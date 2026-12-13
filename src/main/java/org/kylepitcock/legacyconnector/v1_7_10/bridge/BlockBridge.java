@@ -371,6 +371,17 @@ public final class BlockBridge {
     }
 
     /**
+     * Whether {@code old -> now} may be added: not a self alias, {@code old} is no registered entry, the alias is not there already
+     * (a block item asks for the pair its block asked for before; NeoForge 21.1.222 reports that as a loop) and {@code now} does not lead back to {@code old}.
+     */
+    static boolean aliasable(ResourceLocation old, ResourceLocation now, java.util.function.Predicate<ResourceLocation> registered,
+            java.util.function.UnaryOperator<ResourceLocation> resolve) {
+        if (old.equals(now) || registered.test(old)) return false;
+        if (now.equals(resolve.apply(old))) return false;
+        return !old.equals(resolve.apply(now));
+    }
+
+    /**
      * Forge 1.5.2/1.6.4 blocks that a mod constructed (which put them in {@code Block.blocksList}) and never passed to
      * {@code GameRegistry.registerBlock}: the game still had them, with whatever item the mod wrote to {@code Item.itemsList}
      * (Forestry's ore block). They are registered under their unlocalized name, for the mod whose package owns the class.

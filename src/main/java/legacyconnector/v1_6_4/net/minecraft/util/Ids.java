@@ -377,6 +377,22 @@ public final class Ids {
         }
     }
 
+    /** Only a mod whose own config file lists ids can be told to change one there; the others (no such option) just have the id moved. */
+    private static String configHint(String owner, String holder, String kind) {
+        for (String who : new String[] {owner, holder}) {
+            try {
+                String mod = who.startsWith("mod ") ? who.substring(4) : who;
+                java.nio.file.Path cfg = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve(mod + ".cfg");
+                if (java.nio.file.Files.isRegularFile(cfg) && java.nio.file.Files.readString(cfg).toLowerCase(java.util.Locale.ROOT).contains(kind)) {
+                    return "; if " + mod + " fails to load or misbehaves, its config file lists " + kind + " ids you can change";
+                }
+            } catch (Exception | LinkageError e) {
+                // no config folder (unit tests), unreadable file
+            }
+        }
+        return "";
+    }
+
     /**
      * A numeric id that two legacy mods asked for (default ids of old mods collide; players fixed them in the configs). Forge threw
      * "Slot N is already occupied"; the layer moves the later one to a free id and says so in the log and the degraded report, naming both
@@ -385,8 +401,7 @@ public final class Ids {
      */
     private static void noteConflict(String kind, int requested, int movedTo, Object obj, String owner, String holder) {
         String message = "numeric " + kind + " id " + requested + " is wanted by " + owner + " (" + obj + ") and already held by " + holder
-                + ": moved to " + movedTo + ". Change the " + kind + " id in the config of one of the two mods (config/<mod>.cfg, the key named after the "
-                + kind + ") if the mod fails to load or misbehaves";
+                + ": the layer moved it to " + movedTo + " (nothing needs doing" + configHint(owner, holder, kind) + ")";
         try {
             org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.ID_CONFLICT,
                     owner.startsWith("mod ") ? owner.substring(4) : owner, kind + " " + requested, message);
