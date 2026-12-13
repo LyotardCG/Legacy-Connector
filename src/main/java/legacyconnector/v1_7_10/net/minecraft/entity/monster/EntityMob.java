@@ -80,8 +80,12 @@ public abstract class EntityMob extends EntityCreature implements IMob {
     }
 
     protected boolean isValidLightLevel() {
-        if (!(mcc$entity != null && mcc$entity.level() instanceof ServerLevel level)) return true;
-        return Monster.isDarkEnoughToSpawn(level, mcc$entity.blockPosition(), level.getRandom());
+        if (mcc$entity == null) return true;
+        // chunk-generation spawning sets the generation region as the override: the light is read there, never from the live level off its
+        // thread (which waits on the chunk being generated), and the random is the new mob's own (the level's throws when two threads share it)
+        var level = mcc$worldOverride != null ? mcc$worldOverride : mcc$entity.level();
+        if (!(level instanceof net.minecraft.world.level.ServerLevelAccessor sla)) return true;
+        return Monster.isDarkEnoughToSpawn(sla, mcc$entity.blockPosition(), mcc$entity.getRandom());
     }
 
     @Override

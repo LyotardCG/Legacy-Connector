@@ -702,10 +702,12 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         }
         var level = world.mcc$level();
         if (!(level instanceof net.minecraft.server.level.ServerLevel)) return;
-        double dx = level.random.nextFloat() * 0.5F + 0.25D;
-        double dy = level.random.nextFloat() * 0.5F + 0.25D;
-        double dz = level.random.nextFloat() * 0.5F + 0.25D;
-        var entity = new net.minecraft.world.entity.item.ItemEntity(level, pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz,
+        // the legacy world's own random, as 1.12 (worldIn.rand): drops happen during generation too, and the level's random throws when a
+        // generation thread and the server thread draw from it together
+        double dx = world.rand.nextFloat() * 0.5F + 0.25D;
+        double dy = world.rand.nextFloat() * 0.5F + 0.25D;
+        double dz = world.rand.nextFloat() * 0.5F + 0.25D;
+        var entity = org.kylepitcock.legacyconnector.core.worldgen.GenerationSafe.itemEntity(level, pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz,
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
         entity.setDefaultPickUpDelay();
         world.mcc$access().addFreshEntity(entity); // the region while a chunk generates

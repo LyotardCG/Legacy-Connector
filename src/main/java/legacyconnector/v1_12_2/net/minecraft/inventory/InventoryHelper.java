@@ -38,7 +38,7 @@ public class InventoryHelper {
         while (!stack.isEmpty()) {
             var part = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack.splitStack(RANDOM.nextInt(21) + 10));
             if (part.isEmpty()) continue;
-            var entity = new net.minecraft.world.entity.item.ItemEntity(level, x + f, y + f1, z + f2, part);
+            var entity = org.kylepitcock.legacyconnector.core.worldgen.GenerationSafe.itemEntity(level, x + f, y + f1, z + f2, part);
             entity.setDeltaMovement(RANDOM.nextGaussian() * 0.05D, RANDOM.nextGaussian() * 0.05D + 0.2D, RANDOM.nextGaussian() * 0.05D);
             level.addFreshEntity(entity);
         }

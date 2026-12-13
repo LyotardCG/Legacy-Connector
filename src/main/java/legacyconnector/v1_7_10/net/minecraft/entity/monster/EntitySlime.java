@@ -18,7 +18,8 @@ public class EntitySlime extends EntityLiving implements IMob {
     /** 1.7.10's slime rule: at night in swamps, or deep down in slime chunks (never merely because it is dark). */
     @Override
     public boolean getCanSpawnHere() {
-        if (mcc$entity == null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return super.getCanSpawnHere();
+        // during chunk generation (an override region) the live level is not read off its thread: the generic rules answer, as on 1.12.2
+        if (mcc$entity == null || mcc$worldOverride != null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return super.getCanSpawnHere();
         if (getSlimeSize() != 1 && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return false;
         var pos = mcc$entity.blockPosition();
         var random = level.getRandom();

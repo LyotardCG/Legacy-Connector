@@ -141,8 +141,9 @@ public abstract class MobSpawnerBaseLogic {
         spawnData.getNbt().setString("id", id.toString());
         var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id.mcc$modern());
         if (type.isPresent()) {
-            var level = mcc$level();
-            mcc$spawner.setEntityId(type.get(), mcc$spawnerLevel(), level == null ? net.minecraft.util.RandomSource.create() : level.getRandom(), mcc$pos());
+            // off the server thread (a structure placed during generation) the level's random is not used: it throws when two threads share it
+            var level = mcc$spawnerLevel();
+            mcc$spawner.setEntityId(type.get(), level, level == null ? net.minecraft.util.RandomSource.create() : level.getRandom(), mcc$pos());
         }
         cachedEntity = null;
     }
