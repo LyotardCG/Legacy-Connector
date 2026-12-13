@@ -188,6 +188,32 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
+    void aConfigWhoseListComesFromCodeGetsItsAccessorInterfacesOnly() {
+        // GTNH-style early config: a package, no "mixins" and no plugin; the mod's loader names the mixins at launch
+        ClassNode accessor = mixin("mod/mixins/early/EntityAccessor", "java/lang/Object", SHIM_ENTITY);
+        accessor.access = ACC_PUBLIC | ACC_ABSTRACT | ACC_INTERFACE;
+        MethodNode get = new MethodNode(ACC_PUBLIC | ACC_ABSTRACT, "getPosX", "()D", null, null);
+        AnnotationVisitor av = get.visitAnnotation("Lorg/spongepowered/asm/mixin/gen/Accessor;", true);
+        av.visit("value", "posX");
+        av.visitEnd();
+        accessor.methods.add(get);
+        ClassNode target = plain("mod/Machine");
+        ClassNode behaviour = mixin("mod/mixins/early/MachineMixin", "java/lang/Object", target.name);
+        inject(behaviour, "onTick", "tick");
+        JsonObject cfg = new JsonObject();
+        cfg.addProperty("package", "mod.mixins.early");
+        cfg.addProperty("required", true);
+        LegacyJar jar = new LegacyJar(Path.of("lib.jar"));
+        Map<String, byte[]> other = files("mixins.lib.early.json", cfg.toString());
+        Map<String, ClassNode> nodes = Map.of(accessor.name, accessor, behaviour.name, behaviour, target.name, target);
+        List<String> notes = LegacyMixinConfigs.apply(jar, other, nodes, hierarchy(target));
+        assertEquals(1, jar.mixinConfigResources.size(), String.valueOf(notes));
+        JsonObject out = GSON.fromJson(new String(other.get(jar.mixinConfigResources.getFirst()), StandardCharsets.UTF_8), JsonObject.class);
+        assertEquals(1, out.getAsJsonArray("mixins").size());
+        assertEquals("EntityAccessor", out.getAsJsonArray("mixins").get(0).getAsString());
+    }
+
+    @Test
     void mixinOnAVanillaClassTheShimDoesNotHaveIsDroppedAndTheConfigStays() {
         ClassNode mx = mixin("mod/mixin/WorldMixin", "java/lang/Object", "net/minecraft/world/World");
         LegacyJar jar = new LegacyJar(Path.of("m.jar"));
