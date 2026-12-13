@@ -10,7 +10,9 @@ public class EntityItem extends Entity {
     public int delayBeforeCanPickup;
     @Deprecated
     public int age;
-    public int lifespan = 6000;
+    /** Phantom: how many ticks the item lies before it despawns. */
+    @Deprecated
+    public int lifespan;
     /** Phantom: render bobbing phase. */
     @Deprecated
     public float hoverStart;
@@ -99,6 +101,15 @@ public class EntityItem extends Entity {
     }
 
     public static void mcc$set$age(EntityItem e, int v) {
+        org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(e.mcc$item(), v);
+    }
+
+    public static int mcc$get$lifespan(EntityItem e) {
+        return e.mcc$item().lifespan;
+    }
+
+    public static void mcc$set$lifespan(EntityItem e, int v) {
+        e.mcc$item().lifespan = v;
     }
 
     public ItemStack getEntityItem() {

@@ -30,6 +30,41 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
         this.netManager = manager;
     }
 
+    private static java.lang.reflect.Field mcc$aboveGround;
+
+    private static java.lang.reflect.Field mcc$aboveGroundField() throws ReflectiveOperationException {
+        if (mcc$aboveGround == null) {
+            java.lang.reflect.Field f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("aboveGroundTickCount");
+            f.setAccessible(true);
+            mcc$aboveGround = f;
+        }
+        return mcc$aboveGround;
+    }
+
+    private net.minecraft.server.network.ServerGamePacketListenerImpl mcc$connection() {
+        var sp = playerEntity == null ? null : playerEntity.mcc$serverPlayer();
+        return sp == null ? null : sp.connection;
+    }
+
+    /** How long the player has been in the air without flying (the server kicks for flying at 80): mods that lift a player set it to 0. */
+    public static int mcc$get$floatingTickCount(NetHandlerPlayServer h) {
+        var c = h.mcc$connection();
+        try {
+            return c == null ? 0 : mcc$aboveGroundField().getInt(c);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return 0;
+        }
+    }
+
+    public static void mcc$set$floatingTickCount(NetHandlerPlayServer h, int value) {
+        var c = h.mcc$connection();
+        try {
+            if (c != null) mcc$aboveGroundField().setInt(c, value);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // the kick timer stays as it is
+        }
+    }
+
     @Override
     public legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer getPlayer() {
         return playerEntity;

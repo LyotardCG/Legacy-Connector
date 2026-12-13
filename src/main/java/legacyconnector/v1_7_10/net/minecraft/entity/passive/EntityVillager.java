@@ -62,6 +62,40 @@ public class EntityVillager extends EntityAgeable implements legacyconnector.v1_
         super(modern);
     }
 
+    /**
+     * Phantom: the trades the villager offers. Trade handlers of mods add to it directly (instead of to the list they are given, from which the
+     * villager picks): while they run it is a list of its own, whose entries the villager then offers.
+     */
+    @Deprecated
+    public MerchantRecipeList buyingList;
+    private MerchantRecipeList mcc$added;
+    private boolean mcc$collecting;
+
+    public static MerchantRecipeList mcc$get$buyingList(EntityVillager e) {
+        var v = e.villager();
+        return v == null || e.mcc$collecting ? e.mcc$added : VillagerBridge.recipesOf(v);
+    }
+
+    public static void mcc$set$buyingList(EntityVillager e, MerchantRecipeList list) {
+        var v = e.villager();
+        if (v == null || e.mcc$collecting) e.mcc$added = list;
+        else VillagerBridge.replaceOffers(v, list);
+    }
+
+    /** Runs trade handlers and returns what they added to {@code buyingList} (null: nothing). */
+    public MerchantRecipeList mcc$collectTrades(Runnable handlers) {
+        if (mcc$collecting) return null;
+        mcc$collecting = true;
+        mcc$added = null;
+        try {
+            handlers.run();
+            return mcc$added;
+        } finally {
+            mcc$collecting = false;
+            mcc$added = null;
+        }
+    }
+
     private net.minecraft.world.entity.npc.Villager villager() {
         return mcc$entity instanceof net.minecraft.world.entity.npc.Villager v ? v : null;
     }

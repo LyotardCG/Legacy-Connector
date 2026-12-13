@@ -311,7 +311,10 @@ public final class ForgeEvents1710 {
     private static void potentialSpawns(net.minecraftforge.event.level.LevelEvent.PotentialSpawns e) {
         if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.world.WorldEvent.PotentialSpawns.class)) return;
         legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType type = null;
-        for (var t : legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.values()) if (t.mcc$modern() == e.getMobCategory()) type = t;
+        for (var t : legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.values()) {
+            // the game's own type of the category comes first; the ones mods added after it share its category
+            if (type == null && t.mcc$modern() == e.getMobCategory()) type = t;
+        }
         if (type == null) return;
         Map<legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase.SpawnListEntry, net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData> origin = new IdentityHashMap<>();
         List<legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase.SpawnListEntry> list = new ArrayList<>();

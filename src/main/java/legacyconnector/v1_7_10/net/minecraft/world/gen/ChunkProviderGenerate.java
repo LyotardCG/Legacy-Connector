@@ -117,6 +117,10 @@ public class ChunkProviderGenerate implements IChunkProvider {
     }
 
     public void replaceBlocksForBiome(int cx, int cz, Block[] blocks, byte[] meta, BiomeGenBase[] biomes) {
+        var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.ChunkProviderEvent.ReplaceBiomeBlocks(this, cx, cz, blocks, meta, biomes, worldObj);
+        legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        event.mcc$syncIds();
+        if (event.getResult() == legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.DENY) return;
         double d0 = 0.03125D;
         stoneNoise = surfaceNoise.func_151599_a(stoneNoise, cx * 16, cz * 16, 16, 16, d0 * 2.0D, d0 * 2.0D, 1.0D);
         for (int x = 0; x < 16; x++) {

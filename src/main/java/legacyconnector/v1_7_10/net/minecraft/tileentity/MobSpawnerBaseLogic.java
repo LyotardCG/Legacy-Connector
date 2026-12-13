@@ -48,20 +48,126 @@ public class MobSpawnerBaseLogic {
 
     private final SpawnerBlockEntity host;
 
-    public int spawnDelay = 20;
+    /**
+     * Phantom fields: the spawner's settings. A view of a vanilla spawner block reads and writes the modern spawner's own (mods hold a spawner's
+     * delay or retune it through these each tick); a mod's own spawner keeps them here.
+     */
+    @Deprecated
+    public int spawnDelay;
+    @Deprecated
+    public int minSpawnDelay;
+    @Deprecated
+    public int maxSpawnDelay;
+    @Deprecated
+    public int spawnCount;
+    @Deprecated
+    public int maxNearbyEntities;
+    @Deprecated
+    public int activatingRangeFromPlayer;
+    @Deprecated
+    public int spawnRange;
+    private final int[] mcc$settings = {20, 200, 800, 4, 6, 16, 4};
+    private static final java.lang.reflect.Field[] SETTINGS = settings("spawnDelay", "minSpawnDelay", "maxSpawnDelay", "spawnCount", "maxNearbyEntities",
+            "requiredPlayerRange", "spawnRange");
+
+    private static java.lang.reflect.Field[] settings(String... names) {
+        var out = new java.lang.reflect.Field[names.length];
+        for (int i = 0; i < names.length; i++) {
+            try {
+                out[i] = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.level.BaseSpawner.class, names[i]);
+            } catch (RuntimeException e) {
+                // kept in the view only
+            }
+        }
+        return out;
+    }
+
+    private int mcc$setting(int i) {
+        if (host != null && SETTINGS[i] != null) {
+            try {
+                return SETTINGS[i].getInt(host.getSpawner());
+            } catch (IllegalAccessException e) {
+                // the view's value
+            }
+        }
+        return mcc$settings[i];
+    }
+
+    private void mcc$setting(int i, int value) {
+        mcc$settings[i] = value;
+        if (host == null || SETTINGS[i] == null) return;
+        try {
+            if (SETTINGS[i].getInt(host.getSpawner()) == value) return;
+            SETTINGS[i].setInt(host.getSpawner(), value);
+            if (i > 0) host.setChanged(); // the delay counts down by itself
+        } catch (IllegalAccessException e) {
+            // the modern spawner keeps its value
+        }
+    }
+
+    public static int mcc$get$spawnDelay(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(0);
+    }
+
+    public static void mcc$set$spawnDelay(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(0, v);
+    }
+
+    public static int mcc$get$minSpawnDelay(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(1);
+    }
+
+    public static void mcc$set$minSpawnDelay(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(1, v);
+    }
+
+    public static int mcc$get$maxSpawnDelay(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(2);
+    }
+
+    public static void mcc$set$maxSpawnDelay(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(2, v);
+    }
+
+    public static int mcc$get$spawnCount(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(3);
+    }
+
+    public static void mcc$set$spawnCount(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(3, v);
+    }
+
+    public static int mcc$get$maxNearbyEntities(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(4);
+    }
+
+    public static void mcc$set$maxNearbyEntities(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(4, v);
+    }
+
+    public static int mcc$get$activatingRangeFromPlayer(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(5);
+    }
+
+    public static void mcc$set$activatingRangeFromPlayer(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(5, v);
+    }
+
+    public static int mcc$get$spawnRange(MobSpawnerBaseLogic l) {
+        return l.mcc$setting(6);
+    }
+
+    public static void mcc$set$spawnRange(MobSpawnerBaseLogic l, int v) {
+        l.mcc$setting(6, v);
+    }
+
     private String entityTypeName = "Pig";
     private List potentialEntitySpawns;
     private WeightedRandomMinecart randomEntity;
     /** Rotation of the mob drawn inside the cage, this and the previous frame. */
     public double field_98287_c;
     public double field_98284_d;
-    private int minSpawnDelay = 200;
-    private int maxSpawnDelay = 800;
-    private int spawnCount = 4;
     private Entity cachedEntity;
-    private int maxNearbyEntities = 6;
-    private int activatingRangeFromPlayer = 16;
-    private int spawnRange = 4;
 
     public MobSpawnerBaseLogic() {
         this(null);
@@ -189,10 +295,10 @@ public class MobSpawnerBaseLogic {
         if (host != null) {
             var level = host.getLevel();
             BlockPos p = host.getBlockPos();
-            return level != null && level.hasNearbyAlivePlayer(p.getX() + 0.5D, p.getY() + 0.5D, p.getZ() + 0.5D, activatingRangeFromPlayer);
+            return level != null && level.hasNearbyAlivePlayer(p.getX() + 0.5D, p.getY() + 0.5D, p.getZ() + 0.5D, mcc$get$activatingRangeFromPlayer(this));
         }
         World world = getSpawnerWorld();
-        return world != null && world.getClosestPlayer(getSpawnerX() + 0.5D, getSpawnerY() + 0.5D, getSpawnerZ() + 0.5D, activatingRangeFromPlayer) != null;
+        return world != null && world.getClosestPlayer(getSpawnerX() + 0.5D, getSpawnerY() + 0.5D, getSpawnerZ() + 0.5D, mcc$get$activatingRangeFromPlayer(this)) != null;
     }
 
     /** One spawner tick: counts down, then spawns up to {@code spawnCount} mobs around the spawner (a vanilla spawner ticks its modern logic). */
@@ -209,29 +315,29 @@ public class MobSpawnerBaseLogic {
         if (world.isRemote) {
             world.spawnParticle("smoke", x + world.rand.nextFloat(), y + world.rand.nextFloat(), z + world.rand.nextFloat(), 0.0D, 0.0D, 0.0D);
             world.spawnParticle("flame", x + world.rand.nextFloat(), y + world.rand.nextFloat(), z + world.rand.nextFloat(), 0.0D, 0.0D, 0.0D);
-            if (spawnDelay > 0) --spawnDelay;
+            if (mcc$get$spawnDelay(this) > 0) mcc$set$spawnDelay(this, mcc$get$spawnDelay(this) - 1);
             field_98284_d = field_98287_c;
-            field_98287_c = (field_98287_c + 1000.0F / (spawnDelay + 200.0F)) % 360.0D;
+            field_98287_c = (field_98287_c + 1000.0F / (mcc$get$spawnDelay(this) + 200.0F)) % 360.0D;
             return;
         }
-        if (spawnDelay == -1) resetTimer();
-        if (spawnDelay > 0) {
-            --spawnDelay;
+        if (mcc$get$spawnDelay(this) == -1) resetTimer();
+        if (mcc$get$spawnDelay(this) > 0) {
+            mcc$set$spawnDelay(this, mcc$get$spawnDelay(this) - 1);
             return;
         }
         boolean spawned = false;
-        for (int i = 0; i < spawnCount; ++i) {
+        for (int i = 0; i < mcc$get$spawnCount(this); ++i) {
             Entity entity = EntityList.createEntityByName(getEntityNameToSpawn(), world);
             if (entity == null) return;
             int nearby = world.getEntitiesWithinAABB(entity.getClass(),
-                    AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1).expand(spawnRange * 2, 4.0D, spawnRange * 2)).size();
-            if (nearby >= maxNearbyEntities) {
+                    AxisAlignedBB.getBoundingBox(x, y, z, x + 1, y + 1, z + 1).expand(mcc$get$spawnRange(this) * 2, 4.0D, mcc$get$spawnRange(this) * 2)).size();
+            if (nearby >= mcc$get$maxNearbyEntities(this)) {
                 resetTimer();
                 return;
             }
-            double ex = x + (world.rand.nextDouble() - world.rand.nextDouble()) * spawnRange;
+            double ex = x + (world.rand.nextDouble() - world.rand.nextDouble()) * mcc$get$spawnRange(this);
             double ey = y + world.rand.nextInt(3) - 1;
-            double ez = z + (world.rand.nextDouble() - world.rand.nextDouble()) * spawnRange;
+            double ez = z + (world.rand.nextDouble() - world.rand.nextDouble()) * mcc$get$spawnRange(this);
             EntityLiving living = entity instanceof EntityLiving l ? l : null;
             entity.setLocationAndAngles(ex, ey, ez, world.rand.nextFloat() * 360.0F, 0.0F);
             if (living == null || living.getCanSpawnHere()) {
@@ -268,7 +374,7 @@ public class MobSpawnerBaseLogic {
     private void resetTimer() {
         World world = getSpawnerWorld();
         java.util.Random rand = world != null ? world.rand : new java.util.Random();
-        spawnDelay = maxSpawnDelay <= minSpawnDelay ? minSpawnDelay : minSpawnDelay + rand.nextInt(maxSpawnDelay - minSpawnDelay);
+        mcc$set$spawnDelay(this, mcc$get$maxSpawnDelay(this) <= mcc$get$minSpawnDelay(this) ? mcc$get$minSpawnDelay(this) : mcc$get$minSpawnDelay(this) + rand.nextInt(mcc$get$maxSpawnDelay(this) - mcc$get$minSpawnDelay(this)));
         if (potentialEntitySpawns != null && !potentialEntitySpawns.isEmpty()) {
             setRandomEntity((WeightedRandomMinecart) legacyconnector.v1_7_10.net.minecraft.util.WeightedRandom.getRandomItem(rand, potentialEntitySpawns));
         }
@@ -279,7 +385,7 @@ public class MobSpawnerBaseLogic {
     public boolean setDelayToMin(int id) {
         World world = getSpawnerWorld();
         if (id == 1 && world != null && world.isRemote) {
-            spawnDelay = minSpawnDelay;
+            mcc$set$spawnDelay(this, mcc$get$minSpawnDelay(this));
             return true;
         }
         return false;
@@ -301,7 +407,7 @@ public class MobSpawnerBaseLogic {
 
     public void readFromNBT(NBTTagCompound tag) {
         entityTypeName = tag.getString("EntityId");
-        spawnDelay = tag.getShort("Delay");
+        mcc$set$spawnDelay(this, tag.getShort("Delay"));
         if (tag.hasKey("SpawnPotentials", 9)) {
             potentialEntitySpawns = new ArrayList();
             NBTTagList list = tag.getTagList("SpawnPotentials", 10);
@@ -312,15 +418,15 @@ public class MobSpawnerBaseLogic {
         if (tag.hasKey("SpawnData", 10)) setRandomEntity(new WeightedRandomMinecart(tag.getCompoundTag("SpawnData"), entityTypeName));
         else setRandomEntity(null);
         if (tag.hasKey("MinSpawnDelay", 99)) {
-            minSpawnDelay = tag.getShort("MinSpawnDelay");
-            maxSpawnDelay = tag.getShort("MaxSpawnDelay");
-            spawnCount = tag.getShort("SpawnCount");
+            mcc$set$minSpawnDelay(this, tag.getShort("MinSpawnDelay"));
+            mcc$set$maxSpawnDelay(this, tag.getShort("MaxSpawnDelay"));
+            mcc$set$spawnCount(this, tag.getShort("SpawnCount"));
         }
         if (tag.hasKey("MaxNearbyEntities", 99)) {
-            maxNearbyEntities = tag.getShort("MaxNearbyEntities");
-            activatingRangeFromPlayer = tag.getShort("RequiredPlayerRange");
+            mcc$set$maxNearbyEntities(this, tag.getShort("MaxNearbyEntities"));
+            mcc$set$activatingRangeFromPlayer(this, tag.getShort("RequiredPlayerRange"));
         }
-        if (tag.hasKey("SpawnRange", 99)) spawnRange = tag.getShort("SpawnRange");
+        if (tag.hasKey("SpawnRange", 99)) mcc$set$spawnRange(this, tag.getShort("SpawnRange"));
         cachedEntity = null;
         if (host != null) {
             // the settings have the same names in the modern format; the mob is set by name
@@ -336,24 +442,13 @@ public class MobSpawnerBaseLogic {
 
     public void writeToNBT(NBTTagCompound tag) {
         tag.setString("EntityId", getEntityNameToSpawn());
-        int delay = spawnDelay;
-        if (host != null) {
-            var modern = host.getSpawner().save(new net.minecraft.nbt.CompoundTag());
-            delay = modern.getShort("Delay");
-            minSpawnDelay = modern.getShort("MinSpawnDelay");
-            maxSpawnDelay = modern.getShort("MaxSpawnDelay");
-            spawnCount = modern.getShort("SpawnCount");
-            maxNearbyEntities = modern.getShort("MaxNearbyEntities");
-            activatingRangeFromPlayer = modern.getShort("RequiredPlayerRange");
-            spawnRange = modern.getShort("SpawnRange");
-        }
-        tag.setShort("Delay", (short) delay);
-        tag.setShort("MinSpawnDelay", (short) minSpawnDelay);
-        tag.setShort("MaxSpawnDelay", (short) maxSpawnDelay);
-        tag.setShort("SpawnCount", (short) spawnCount);
-        tag.setShort("MaxNearbyEntities", (short) maxNearbyEntities);
-        tag.setShort("RequiredPlayerRange", (short) activatingRangeFromPlayer);
-        tag.setShort("SpawnRange", (short) spawnRange);
+        tag.setShort("Delay", (short) mcc$get$spawnDelay(this));
+        tag.setShort("MinSpawnDelay", (short) mcc$get$minSpawnDelay(this));
+        tag.setShort("MaxSpawnDelay", (short) mcc$get$maxSpawnDelay(this));
+        tag.setShort("SpawnCount", (short) mcc$get$spawnCount(this));
+        tag.setShort("MaxNearbyEntities", (short) mcc$get$maxNearbyEntities(this));
+        tag.setShort("RequiredPlayerRange", (short) mcc$get$activatingRangeFromPlayer(this));
+        tag.setShort("SpawnRange", (short) mcc$get$spawnRange(this));
         if (getRandomEntity() != null) tag.setTag("SpawnData", getRandomEntity().field_98222_b.copy());
         if (getRandomEntity() != null || potentialEntitySpawns != null && !potentialEntitySpawns.isEmpty()) {
             NBTTagList list = new NBTTagList();

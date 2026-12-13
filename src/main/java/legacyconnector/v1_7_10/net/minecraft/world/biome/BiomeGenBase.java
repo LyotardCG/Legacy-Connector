@@ -306,12 +306,11 @@ public class BiomeGenBase {
     }
 
     public List<SpawnListEntry> getSpawnableList(legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType type) {
-        return switch (type) {
-            case monster -> spawnableMonsterList;
-            case creature -> spawnableCreatureList;
-            case waterCreature -> spawnableWaterCreatureList;
-            default -> spawnableCaveCreatureList;
-        };
+        // no switch: mods add constants to the enum, perhaps after this class was loaded; 1.7.10 had no list for those
+        if (type == legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.monster) return spawnableMonsterList;
+        if (type == legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.creature) return spawnableCreatureList;
+        if (type == legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature) return spawnableWaterCreatureList;
+        return type == legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.ambient ? spawnableCaveCreatureList : null;
     }
 
     /** Forge: the flowers bonemeal and the generator may place in the biome (mods clear and refill it). */

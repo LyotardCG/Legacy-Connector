@@ -86,7 +86,7 @@ public class TileEntityMobSpawner extends TileEntity {
 
     /** The reads of 1.4.7's public fields {@code delay}, {@code yaw} and {@code yaw2} (the cage's spin and its previous value). */
     public int getDelay() {
-        return logic.spawnDelay;
+        return MobSpawnerBaseLogic.mcc$get$spawnDelay(logic);
     }
 
     public double getYaw() {

@@ -9,7 +9,10 @@ import net.minecraft.world.entity.ExperienceOrb;
  * entity instead, which runs that tick with 1.7.10's orb movement as its {@code super.onUpdate()} (see {@code VanillaEntities}).
  */
 public class EntityXPOrb extends Entity {
+    /** Phantom: ticks lived (the modern orb's own for a view, so a mod can keep an orb from expiring). */
+    @Deprecated
     public int xpOrbAge;
+    private int mcc$ownAge;
     /** Ticks lived, which the renderer pulses the colour with. */
     public int xpColor;
     /** Ticks before a player can pick the orb up. */
@@ -64,7 +67,7 @@ public class EntityXPOrb extends Entity {
         mcc$set$motionY(this, mcc$get$motionY(this) * 0.9800000190734863D * (ground ? -0.8999999761581421D : 1.0D));
         mcc$set$motionZ(this, mcc$get$motionZ(this) * friction);
         ++xpColor;
-        if (++xpOrbAge >= 6000) setDead();
+        if (++mcc$ownAge >= 6000) setDead();
     }
 
     @Override
@@ -76,13 +79,13 @@ public class EntityXPOrb extends Entity {
 
     @Override
     protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
-        xpOrbAge = tag.getShort("Age");
+        mcc$ownAge = tag.getShort("Age");
         mcc$ownValue = tag.getShort("Value");
     }
 
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
-        tag.setShort("Age", (short) xpOrbAge);
+        tag.setShort("Age", (short) mcc$ownAge);
         tag.setShort("Value", (short) mcc$ownValue);
     }
 
@@ -90,13 +93,35 @@ public class EntityXPOrb extends Entity {
     @Deprecated
     public int xpValue;
 
-    private static final java.lang.reflect.Field VALUE = find();
+    private static final java.lang.reflect.Field VALUE = find("value");
+    private static final java.lang.reflect.Field AGE = find("age");
 
-    private static java.lang.reflect.Field find() {
+    private static java.lang.reflect.Field find(String name) {
         try {
-            return net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(ExperienceOrb.class, "value");
+            return net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(ExperienceOrb.class, name);
         } catch (RuntimeException e) {
             return null;
+        }
+    }
+
+    public static int mcc$get$xpOrbAge(EntityXPOrb e) {
+        if (e.mcc$entity instanceof ExperienceOrb o && AGE != null) {
+            try {
+                return AGE.getInt(o);
+            } catch (IllegalAccessException ex) {
+                // the own count below
+            }
+        }
+        return e.mcc$ownAge;
+    }
+
+    public static void mcc$set$xpOrbAge(EntityXPOrb e, int v) {
+        e.mcc$ownAge = v;
+        if (!(e.mcc$entity instanceof ExperienceOrb o) || AGE == null) return;
+        try {
+            AGE.setInt(o, v);
+        } catch (IllegalAccessException ex) {
+            // age stays
         }
     }
 

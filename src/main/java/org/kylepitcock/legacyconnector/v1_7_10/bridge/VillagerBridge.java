@@ -281,6 +281,42 @@ public final class VillagerBridge {
         if (!list.isEmpty()) LOG.info("Villager profession {}: {} legacy trade(s)", id, list.size());
     }
 
+    /**
+     * A villager has just made its offers (its first, or those of a new level): the handlers run for this villager, so what they roll or look up is
+     * its own, and what they add to its {@code buyingList} is offered as it is. The trades they put in the list they are given are picked from by
+     * profession and level ({@link #onTrades}).
+     */
+    public static void offersMade(Villager villager) {
+        if (HANDLERS.isEmpty() || villager.level().isClientSide()) return;
+        VillagerProfession profession = villager.getVillagerData().getProfession();
+        int id = idOf(profession);
+        if (profession == VillagerProfession.NONE || id == 0 && profession != VillagerProfession.FARMER || !HANDLERS.containsKey(id)) return;
+        if (!(EntityBridge.wrap(villager) instanceof EntityVillager view)) return;
+        MerchantRecipeList added = view.mcc$collectTrades(() -> applyHandlers(id, view, new MerchantRecipeList(), new Random(villager.getRandom().nextLong())));
+        if (added == null) return;
+        var offers = villager.getOffers();
+        for (Object o : added) {
+            MerchantOffer offer = o instanceof MerchantRecipe r ? listing(r).getOffer(villager, villager.getRandom()) : null;
+            if (offer != null && offers.stream().noneMatch(x -> sameTrade(x, offer))) offers.add(offer);
+        }
+    }
+
+    private static boolean sameTrade(MerchantOffer a, MerchantOffer b) {
+        return net.minecraft.world.item.ItemStack.matches(a.getResult(), b.getResult()) && net.minecraft.world.item.ItemStack.matches(a.getBaseCostA(), b.getBaseCostA())
+                && net.minecraft.world.item.ItemStack.matches(a.getCostB(), b.getCostB());
+    }
+
+    /** A mod gave the villager another trade list. */
+    public static void replaceOffers(Villager villager, MerchantRecipeList list) {
+        var offers = villager.getOffers();
+        offers.clear();
+        if (list == null) return;
+        for (Object o : list) {
+            MerchantOffer offer = o instanceof MerchantRecipe r ? listing(r).getOffer(villager, villager.getRandom()) : null;
+            if (offer != null) offers.add(offer);
+        }
+    }
+
     private static VillagerTrades.ItemListing listing(MerchantRecipe recipe) {
         return (trader, random) -> {
             var buy = ItemStack.mcc$toModern(recipe.getItemToBuy());

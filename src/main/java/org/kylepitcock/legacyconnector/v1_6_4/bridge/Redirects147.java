@@ -201,7 +201,7 @@ public final class Redirects147 {
 
     /** 1.4.7 {@code spawner.delay} (the countdown to the next spawn; it lives in the spawner logic since 1.6). */
     public static void setSpawnerDelay(legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityMobSpawner spawner, int delay) {
-        spawner.getSpawnerBaseLogic().spawnDelay = delay;
+        legacyconnector.v1_7_10.net.minecraft.tileentity.MobSpawnerBaseLogic.mcc$set$spawnDelay(spawner.getSpawnerBaseLogic(), delay);
     }
 
     /** {@code world.setBlockAndMetadataWithNotify(x, y, z, id, meta)}. */

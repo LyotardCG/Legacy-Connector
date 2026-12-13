@@ -304,6 +304,33 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         return mcc$player().isUsingItem() ? ItemStack.mcc$wrap(mcc$player().getUseItem()) : null;
     }
 
+    /** Phantom: the ticks left of the item use. */
+    @Deprecated
+    public int itemInUseCount;
+
+    private static final java.lang.reflect.Field mcc$USE_LEFT = mcc$useLeft();
+
+    private static java.lang.reflect.Field mcc$useLeft() {
+        try {
+            return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.LivingEntity.class, "useItemRemaining");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    public static int mcc$get$itemInUseCount(EntityPlayer p) {
+        return p.getItemInUseCount();
+    }
+
+    /** Mods shorten or lengthen a use in progress this way. */
+    public static void mcc$set$itemInUseCount(EntityPlayer p, int ticks) {
+        try {
+            if (mcc$USE_LEFT != null && p.mcc$player() != null) mcc$USE_LEFT.setInt(p.mcc$player(), ticks);
+        } catch (IllegalAccessException e) {
+            // keeps its length
+        }
+    }
+
     public int getItemInUseCount() {
         return mcc$player().getUseItemRemainingTicks();
     }

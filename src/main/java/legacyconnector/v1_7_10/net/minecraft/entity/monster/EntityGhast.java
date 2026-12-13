@@ -20,7 +20,23 @@ public class EntityGhast extends EntityFlying implements IMob {
     public double waypointX;
     public double waypointY;
     public double waypointZ;
+    /** Phantom: who the ghast shoots at (a view's is the modern ghast's target). */
+    @Deprecated
     public Entity targetedEntity;
+    private Entity mcc$target;
+
+    public static Entity mcc$get$targetedEntity(EntityGhast e) {
+        if (e.mcc$entity instanceof net.minecraft.world.entity.monster.Ghast g) return org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(g.getTarget());
+        return e.mcc$target;
+    }
+
+    public static void mcc$set$targetedEntity(EntityGhast e, Entity target) {
+        e.mcc$target = target;
+        if (e.mcc$entity instanceof net.minecraft.world.entity.monster.Ghast g) {
+            g.setTarget(target != null && target.mcc$entity instanceof net.minecraft.world.entity.LivingEntity living ? living : null);
+        }
+    }
+
     public int aggroCooldown;
     public int prevAttackCounter;
     public int attackCounter;
@@ -94,19 +110,19 @@ public class EntityGhast extends EntityFlying implements IMob {
                 waypointZ = z;
             }
         }
-        if (targetedEntity != null && !targetedEntity.isEntityAlive()) targetedEntity = null;
-        if (targetedEntity == null || aggroCooldown-- <= 0) {
-            targetedEntity = world.getClosestVulnerablePlayerToEntity(this, 100.0D);
-            if (targetedEntity != null) aggroCooldown = 20;
+        if (mcc$target != null && !mcc$target.isEntityAlive()) mcc$target = null;
+        if (mcc$target == null || aggroCooldown-- <= 0) {
+            mcc$target = world.getClosestVulnerablePlayerToEntity(this, 100.0D);
+            if (mcc$target != null) aggroCooldown = 20;
         }
-        if (targetedEntity != null && targetedEntity.getDistanceSqToEntity(this) < 64.0D * 64.0D) {
-            double tx = mcc$get$posX(targetedEntity) - x;
-            double ty = mcc$get$boundingBox(targetedEntity).minY + mcc$get$height(targetedEntity) / 2.0F - (y + mcc$get$height(this) / 2.0F);
-            double tz = mcc$get$posZ(targetedEntity) - z;
+        if (mcc$target != null && mcc$target.getDistanceSqToEntity(this) < 64.0D * 64.0D) {
+            double tx = mcc$get$posX(mcc$target) - x;
+            double ty = mcc$get$boundingBox(mcc$target).minY + mcc$get$height(mcc$target) / 2.0F - (y + mcc$get$height(this) / 2.0F);
+            double tz = mcc$get$posZ(mcc$target) - z;
             float yaw = -((float) Math.atan2(tx, tz)) * 180.0F / (float) Math.PI;
             mcc$set$rotationYaw(this, yaw);
             mcc$set$renderYawOffset(this, yaw);
-            if (canEntityBeSeen(targetedEntity)) {
+            if (canEntityBeSeen(mcc$target)) {
                 int bx = (int) x, by = (int) y, bz = (int) z;
                 if (attackCounter == 10) world.playAuxSFXAtEntity(null, 1007, bx, by, bz, 0);
                 ++attackCounter;
