@@ -59,7 +59,11 @@ public final class LegacyDependencies {
         return out;
     }
 
-    /** Splits at ';' outside brackets. */
+    /** A comma that starts another instruction ({@code required-after:a, after:b}, which loaded on 1.12.2), as {@link LegacyModDecl#SEPARATOR}. */
+    private static final java.util.regex.Pattern NEXT_INSTRUCTION =
+            java.util.regex.Pattern.compile("\\s*(?:client-|server-)?(?:required-)?(?:after|before|required)\\s*:");
+
+    /** Splits at ';' outside brackets, and at a comma that starts another instruction. */
     private static List<String> splitTop(String s) {
         List<String> out = new ArrayList<>();
         int depth = 0, start = 0;
@@ -67,7 +71,7 @@ public final class LegacyDependencies {
             char c = s.charAt(i);
             if (c == '[' || c == '(') depth++;
             else if ((c == ']' || c == ')') && depth > 0) depth--;
-            else if (c == ';' && depth == 0) {
+            else if (depth == 0 && (c == ';' || c == ',' && NEXT_INSTRUCTION.matcher(s).region(i + 1, s.length()).lookingAt())) {
                 out.add(s.substring(start, i));
                 start = i + 1;
             }

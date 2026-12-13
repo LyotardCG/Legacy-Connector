@@ -573,7 +573,9 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
             // a mod that is never loaded (an engine mod, one the pack switched off) is not there: integrations would call its missing classes
             // (Slab Machines extended FastWorkbench's container). Dependencies on it still count as satisfied (obsoleteIds).
-            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null).flatMap(j -> j.mods.stream())
+            // A client-only mod on a dedicated server is not there either: FML dropped it, so isModLoaded said false and its integrations stayed off
+            // (Roots and Mystical World call Just Enough Resources' API when it is loaded).
+            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
                     .map(m -> m.legacyId).toList());
             for (SideBySide.Unit u : apiUnits) present.add(u.modId());
             if (tinkersReplaced) present.add("TConstruct");
@@ -582,7 +584,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             // (Forestry's BuildCraft pipe code is @Optional.Method(modid = "BuildCraftAPI|transport")).
             java.util.Map<String, String> apis = new java.util.LinkedHashMap<>();
             java.util.Set<String> apiPackages = new java.util.LinkedHashSet<>();
-            for (LegacyJar j : legacy) for (String[] api : j.apis) {
+            for (LegacyJar j : legacy) for (String[] api : clientOnlyHere(j) ? java.util.List.<String[]>of() : j.apis) {
                 apis.putIfAbsent(api[0], api[1] == null ? "" : api[1]);
                 apiPackages.add(api[3]);
             }
@@ -1625,6 +1627,11 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         return out.stream().mapToLong(Long::longValue).toArray();
     }
 
+    /** A jar whose mods are all client-only, on a dedicated server: FML never loaded it there. */
+    private static boolean clientOnlyHere(LegacyJar jar) {
+        return jar.hasMods() && "SERVER".equals(currentSide) && jar.mods.stream().allMatch(m -> m.clientSideOnly);
+    }
+
     private static String skipReason(LegacyJar jar) {
         if (jar.otherVersionReason != null) return jar.otherVersionReason;
         Quarantine.Entry quarantined = Quarantine.matching(QUARANTINED, jar);
@@ -1634,7 +1641,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         String dup = DUPLICATE_SKIPS.get(jar);
         if (dup != null) return dup;
         // A client-only mod (@Mod class under @SideOnly(CLIENT), or clientSideOnly = true) has nothing to do on a dedicated server: FML dropped it there.
-        if (jar.hasMods() && "SERVER".equals(currentSide) && jar.mods.stream().allMatch(m -> m.clientSideOnly)) {
+        if (clientOnlyHere(jar)) {
             return "client-only mod (@SideOnly(CLIENT) mod class); not loaded on a dedicated server";
         }
         // A 1.12.2 library whose tweaker only installs its own class transformers (ChickenASM, needed by Forge Multipart) is kept as a library: other mods link against its classes.

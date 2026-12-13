@@ -194,7 +194,9 @@ public final class EntityBridge1122 {
         for (var type : legacyconnector.v1_12_2.net.minecraft.world.DimensionType.values()) {
             if (path.equals(type.getName())) return type.getId();
         }
-        return key.location().hashCode();
+        // a modern mod's level: the number DimensionManager gave it, which maps back to the level (a hash did not: packets sent to an
+        // entity's dimension found no level)
+        return legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.mcc$idOf(key);
     }
 
     /** The modern level of a 1.12 dimension id on the server, or null. */

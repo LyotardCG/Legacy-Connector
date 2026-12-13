@@ -72,7 +72,8 @@ public final class Synth {
                 if (!m.getName().equals(name) || Modifier.isStatic(m.getModifiers()) || !descriptor(m).equals(desc)) continue;
                 try {
                     m.setAccessible(true);
-                    return Optional.of(MethodHandles.lookup().unreflect(m));
+                    // fixed arity: invokeWithArguments passes a varargs method's array as it came, not wrapped in a second one
+                    return Optional.of(MethodHandles.lookup().unreflect(m).asFixedArity());
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     LOG.debug("Cannot dispatch {}{} to {}", name, desc, c.getName(), e);
                     return Optional.empty();

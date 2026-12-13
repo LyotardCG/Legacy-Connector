@@ -156,6 +156,36 @@ public final class ReflectiveEventBus {
      * Registers instance handlers of {@code target}, or static handlers if {@code target} is a {@link Class}
      * (the 1.12 {@code @EventBusSubscriber} style).
      */
+    /**
+     * A handler marked {@code @SideOnly(CLIENT)}, on a dedicated server: FML removed it there, so it never subscribed. The loader keeps such a
+     * method when its signature names no client class, but its body may call client members that were stripped (Thaumcraft's
+     * {@code registerItemsClient} asks each item for its client-only mesh).
+     */
+    private static final boolean DEDICATED_SERVER = dedicatedServer();
+
+    private static boolean dedicatedServer() {
+        try {
+            var dist = net.neoforged.fml.loading.FMLEnvironment.dist;
+            return dist != null && dist.isDedicatedServer();
+        } catch (RuntimeException | LinkageError e) {
+            return false; // outside the game (unit tests)
+        }
+    }
+
+    private static boolean clientOnlyOnServer(Method m) {
+        if (!DEDICATED_SERVER) return false;
+        for (Annotation a : m.getAnnotations()) {
+            if (!a.annotationType().getSimpleName().equals("SideOnly")) continue;
+            try {
+                Object side = a.annotationType().getMethod("value").invoke(a);
+                if (side instanceof Enum<?> e && e.name().equals("CLIENT")) return true;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // not FML's annotation: keep the handler
+            }
+        }
+        return false;
+    }
+
     public synchronized void register(Object target) {
         if (byOwner.containsKey(target)) return;
         boolean statics = target instanceof Class<?>;
@@ -168,6 +198,7 @@ public final class ReflectiveEventBus {
                 Annotation sub = m.getAnnotation(adapter.subscribeAnnotation());
                 if (sub == null) continue;
                 if (SkippedHandlers.skip(c.getName(), m.getName())) continue;
+                if (clientOnlyOnServer(m)) continue;
                 if (Modifier.isStatic(m.getModifiers()) != statics) continue;
                 if (m.getParameterCount() != 1 || !adapter.eventBaseClass().isAssignableFrom(m.getParameterTypes()[0])) {
                     LOG.warn("[{}] Ignoring @SubscribeEvent method {} with invalid signature", name, m);

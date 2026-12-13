@@ -40,6 +40,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class Hosts1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Entities");
+    private static final java.util.Set<Class<?>> ABSTRACT_REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public enum Kind {
         ENTITY, MOB, MONSTER
@@ -265,6 +266,11 @@ public final class Hosts1122 {
                     // a factory making another class: that object took the binding; use it only when it is bound to this host
                     return made.mcc$entity == host ? made : null;
                 }
+            }
+            if (java.lang.reflect.Modifier.isAbstract(cls.getModifiers())) {
+                // a mod registered its abstract base class (1.12 accepted that; making one failed there too)
+                if (ABSTRACT_REPORTED.add(cls)) LOG.warn("1.12.2 entity {} is an abstract class: none can be made", cls.getName());
+                return null;
             }
             Constructor<?> c = cls.getDeclaredConstructor(World.class);
             c.setAccessible(true);

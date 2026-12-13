@@ -46,6 +46,17 @@ class LegacyDependenciesTest {
     }
 
     @Test
+    void splitsInstructionsWrittenWithCommas() {
+        // loaded on 1.12.2; a version range's comma stays inside its entry
+        var deps = LegacyDependencies.parse("required-after:ebwizardry@[4.2,), after:extraalchemy, after:potioncore");
+        assertEquals(3, deps.size());
+        assertEquals("ebwizardry", deps.get(0).id());
+        assertEquals("[4.2,)", deps.get(0).range());
+        assertEquals("extraalchemy", deps.get(1).id());
+        assertEquals("potioncore", deps.get(2).id());
+    }
+
+    @Test
     void reportsMissingRequiredDependencyInPlainWords() {
         LegacyJar te = jar("thermalexpansion", "Thermal Expansion", "5.5.7.1",
                 "required-after:forge@[14.23.5.2768,);required-after:codechickenlib@[3.2.3,);required-after:cofhcore@[4.6.0,4.7.0);after:jei");

@@ -255,6 +255,42 @@ class JavaCompatRedirectsTest implements Opcodes {
     }
 
     @Test
+    void streamToArrayThenTypedCastIsUntouched() {
+        // Stream has no toArray(Object[]); its toArray() gave an Object[] on Java 8 too
+        ClassNode n = node("t/S");
+        MethodNode m = method(n, "f", "(Ljava/util/stream/Stream;)[Ljava/lang/String;");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEINTERFACE, "java/util/stream/Stream", "toArray", "()[Ljava/lang/Object;", true);
+        m.visitTypeInsn(CHECKCAST, "[Ljava/lang/String;");
+        m.visitInsn(ARETURN);
+        assertEquals(0, JavaCompatRedirects.apply(n));
+    }
+
+    @Test
+    void removedUnsafeFieldOffsetGoesToTheCompatClass() {
+        ClassNode n = node("t/U");
+        MethodNode m = method(n, "f", "(Lsun/misc/Unsafe;Ljava/lang/reflect/Field;)I");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitVarInsn(ALOAD, 1);
+        m.visitMethodInsn(INVOKEVIRTUAL, "sun/misc/Unsafe", "fieldOffset", "(Ljava/lang/reflect/Field;)I", false);
+        m.visitInsn(IRETURN);
+        assertEquals(1, JavaCompatRedirects.apply(n));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "UnsafeCompat.fieldOffset(Lsun/misc/Unsafe;Ljava/lang/reflect/Field;)I")), insns(m).toString());
+    }
+
+    @Test
+    void oldTexturesPayloadGetterNamesTheRecordComponent() {
+        String payload = "com/mojang/authlib/yggdrasil/response/MinecraftTexturesPayload";
+        ClassNode n = node("t/P");
+        MethodNode m = method(n, "f", "(L" + payload + ";)Ljava/util/Map;");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEVIRTUAL, payload, "getTextures", "()Ljava/util/Map;", false);
+        m.visitInsn(ARETURN);
+        assertEquals(1, JavaCompatRedirects.apply(n));
+        assertTrue(insns(m).contains(op(INVOKEVIRTUAL, payload + ".textures()Ljava/util/Map;")), insns(m).toString());
+    }
+
+    @Test
     void toArrayOfANonJavaUtilClassIsUntouched() {
         ClassNode n = node("t/L");
         MethodNode m = method(n, "f", "(Lx/Mine;)Ljava/lang/Object;");

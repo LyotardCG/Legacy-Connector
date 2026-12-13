@@ -72,6 +72,8 @@ public final class JavaCompatRedirects {
         // Network calls without timeouts stall the loading thread as long as a dead host takes to give up (NetCompat).
         virtualToStatic("java/net/URL", "openConnection", "()Ljava/net/URLConnection;", COMPAT + "NetCompat");
         virtualToStatic("java/net/URL", "openStream", "()Ljava/io/InputStream;", COMPAT + "NetCompat");
+        // Java 11 removed Unsafe.fieldOffset(Field) (deprecated since 1.7): the object or static field offset it gave (LibrarianLib's field access)
+        virtualToStatic("sun/misc/Unsafe", "fieldOffset", "(Ljava/lang/reflect/Field;)I", COMPAT + "UnsafeCompat");
         // Java 20+: Thread.stop/suspend/resume throw UnsupportedOperationException.
         virtualToStatic("java/lang/Thread", "stop", "()V", COMPAT + "JdkCompat");
         // Java 9+: Arrays.asList(array).toArray() is an Object[] (it was the array's own type on Java 8).
@@ -111,6 +113,12 @@ public final class JavaCompatRedirects {
                 "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/Layout;"
                         + "Lorg/apache/logging/log4j/core/Filter;Ljava/lang/String;Ljava/lang/String;Lorg/apache/logging/log4j/core/config/Configuration;)"
                         + "Lorg/apache/logging/log4j/core/appender/RandomAccessFileAppender;", COMPAT + "Log4jCompat", "createAppender");
+        // authlib 6: MinecraftTexturesPayload became a record (getTimestamp/getProfileId/getProfileName/isPublic/getTextures -> component names)
+        for (String[] m : new String[][] {{"getTimestamp", "timestamp", "()J"}, {"getProfileId", "profileId", "()Ljava/util/UUID;"},
+                {"getProfileName", "profileName", "()Ljava/lang/String;"}, {"getTextures", "textures", "()Ljava/util/Map;"}}) {
+            String payload = "com/mojang/authlib/yggdrasil/response/MinecraftTexturesPayload";
+            INVOKES.put(payload + "." + m[0] + m[2], new MethodInsnNode(Opcodes.INVOKEVIRTUAL, payload, m[1], m[2], false));
+        }
         INVOKES.put("org/lwjgl/PointerBuffer.getBuffer()Ljava/nio/ByteBuffer;", new MethodInsnNode(Opcodes.INVOKESTATIC, COMPAT + "LibraryCompat",
                 "pointerBufferGetBuffer", "(Lorg/lwjgl/PointerBuffer;)Ljava/nio/ByteBuffer;", false));
         // log4j 2.0-beta9 Logger.log(Marker, fqcn, Level, Message, Throwable) became logMessage(fqcn, Level, Marker, Message, Throwable) (EnderCore's logger)
@@ -567,7 +575,9 @@ public final class JavaCompatRedirects {
      */
     private static boolean typedToArray(MethodNode method, MethodInsnNode call) {
         InsnList insns = method.instructions;
-        if (!call.name.equals("toArray") || !call.desc.equals("()[Ljava/lang/Object;") || !call.owner.startsWith("java/util/")) return false;
+        // collections only: a stream's toArray() gave an Object[] on Java 8 too, and Stream has no toArray(Object[]) (Embers' CraftTweaker getters)
+        if (!call.name.equals("toArray") || !call.desc.equals("()[Ljava/lang/Object;") || !call.owner.startsWith("java/util/")
+                || call.owner.startsWith("java/util/stream/")) return false;
         AbstractInsnNode next = call.getNext();
         while (next != null && next.getOpcode() < 0) next = next.getNext();
         if (!(next instanceof org.objectweb.asm.tree.TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST) return false;

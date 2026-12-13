@@ -20,8 +20,12 @@ import net.minecraft.sounds.SoundEvents;
  */
 public abstract class AbstractSkeleton extends EntityMob implements legacyconnector.v1_12_2.net.minecraft.entity.IRangedAttackMob {
     private static final DataParameter<Boolean> SWINGING_ARMS = EntityDataManager.createKey(AbstractSkeleton.class, DataSerializers.BOOLEAN);
-    private legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIBase aiArrowAttack;
-    private legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIBase aiAttackOnCollide;
+    // made with the object, as in 1.12 (field initializers): subclasses read them in their constructors (by field index, too); the
+    // modern goals behind them are made on first use
+    private final legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackRangedBow aiArrowAttack =
+            new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackRangedBow(this, 1.0D, 20, 15.0F);
+    private final legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee aiAttackOnCollide =
+            new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.2D, false);
 
     public AbstractSkeleton(World world) {
         super(world);
@@ -64,10 +68,7 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
     /** A bow in the main hand shoots arrows, anything else fights in melee (hosted skeletons only; the modern one decides for views). */
     public void setCombatTask() {
         if (!mcc$hosted() || mcc$entity == null || mcc$entity.level().isClientSide()) return;
-        if (aiAttackOnCollide == null) {
-            aiAttackOnCollide = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.2D, false);
-            aiArrowAttack = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackRanged(this, 1.0D, 20, 15.0F);
-        }
+        if (aiAttackOnCollide == null) return; // called by a superclass constructor, before this class's fields exist; the constructor calls it again
         tasks.removeTask(aiAttackOnCollide);
         tasks.removeTask(aiArrowAttack);
         if (getHeldItemMainhand().getItem() == legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:bow")) tasks.addTask(4, aiArrowAttack);

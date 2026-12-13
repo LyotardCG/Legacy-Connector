@@ -396,6 +396,7 @@ item	porkchop_cooked	cooked_porkchop
 item	porkchop_raw	porkchop
 item	potato_baked	baked_potato
 item	potato_poisonous	poisonous_potato
+item	potion_bottle_drinkable	potion
 item	potion_bottle_empty	glass_bottle
 item	potion_bottle_lingering	lingering_potion
 item	potion_bottle_splash	splash_potion
