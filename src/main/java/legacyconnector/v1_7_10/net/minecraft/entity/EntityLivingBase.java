@@ -37,6 +37,15 @@ public abstract class EntityLivingBase extends Entity {
     /** Phantom field: ticks since a player (or a machine that says so) last hit it; 0 means no experience and rare drops. */
     @Deprecated
     public int recentlyHit;
+    /** Phantom fields: the arm swing (the modern {@code swinging}, {@code swingTime}, {@code attackAnim}, {@code oAttackAnim}). */
+    @Deprecated
+    public boolean isSwingInProgress;
+    @Deprecated
+    public int swingProgressInt;
+    @Deprecated
+    public float swingProgress;
+    @Deprecated
+    public float prevSwingProgress;
     @Deprecated
     public int deathTime;
     @Deprecated
@@ -239,6 +248,38 @@ public abstract class EntityLivingBase extends Entity {
         if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurtByPlayerTime(e.mcc$living(), v);
     }
 
+    public static boolean mcc$get$isSwingInProgress(EntityLivingBase e) {
+        return e.mcc$entity != null && e.mcc$living().swinging;
+    }
+
+    public static void mcc$set$isSwingInProgress(EntityLivingBase e, boolean v) {
+        if (e.mcc$entity != null) e.mcc$living().swinging = v;
+    }
+
+    public static int mcc$get$swingProgressInt(EntityLivingBase e) {
+        return e.mcc$entity == null ? 0 : e.mcc$living().swingTime;
+    }
+
+    public static void mcc$set$swingProgressInt(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) e.mcc$living().swingTime = v;
+    }
+
+    public static float mcc$get$swingProgress(EntityLivingBase e) {
+        return e.mcc$entity == null ? 0 : e.mcc$living().attackAnim;
+    }
+
+    public static void mcc$set$swingProgress(EntityLivingBase e, float v) {
+        if (e.mcc$entity != null) e.mcc$living().attackAnim = v;
+    }
+
+    public static float mcc$get$prevSwingProgress(EntityLivingBase e) {
+        return e.mcc$entity == null ? 0 : e.mcc$living().oAttackAnim;
+    }
+
+    public static void mcc$set$prevSwingProgress(EntityLivingBase e, float v) {
+        if (e.mcc$entity != null) e.mcc$living().oAttackAnim = v;
+    }
+
     public static int mcc$get$hurtTime(EntityLivingBase e) {
         return e.mcc$entity == null ? 0 : e.mcc$living().hurtTime;
     }
@@ -351,6 +392,8 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public boolean isOnLadder() {
+        // a hosted mob's modern onClimbable asks this method when the mod overrides it: the base answers with the vanilla rule instead
+        if (mcc$host() != null) return mcc$host().mcc$superOnClimbable();
         return mcc$entity != null && mcc$living().onClimbable();
     }
 
