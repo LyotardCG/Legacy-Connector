@@ -108,6 +108,7 @@ public final class ClientEvents1122 {
      * {@code PlayerSPPushOutOfBlocksEvent}, and {@code Entity.move} asks {@code World.getCollisionBoxes} for the movement box, which posts
      * {@code GetCollisionBoxesEvent} (mods add custom collision boxes and measure the player's surroundings there; The Betweenlands recomputes
      * its view-obstruction distance in that event: never asked, the distance stayed 0 and its full-screen black overlay covered the game).
+     * A moving player posts the latter from its movement ({@code CollisionBoxes1122}); a player that does not move (spectators, riders) here.
      */
     private static void postPushOut() {
         var mc = Minecraft.getInstance();
@@ -121,7 +122,7 @@ public final class ClientEvents1122 {
             post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.PlayerSPPushOutOfBlocksEvent(player,
                     legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB.mcc$of(box)), "player push-out");
         }
-        if (boxes) {
+        if (boxes && (mc.player.noPhysics || mc.player.isPassenger())) {
             var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(mc.level);
             if (world != null) {
                 world.getCollisionBoxes(player, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB.mcc$of(

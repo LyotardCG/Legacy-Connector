@@ -114,6 +114,7 @@ public final class EventBridge1710 {
     }
 
     public static void register(IEventBus gameBus) {
+        CustomItemEntities1710.register(gameBus);
         // the legacy ore names learn the modern ore blocks once the tags are there
         gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW,
                 (net.minecraftforge.event.TagsUpdatedEvent e) -> OreDictBridge.publishModernOres());
