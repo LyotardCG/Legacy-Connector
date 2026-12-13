@@ -899,4 +899,11 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         }
         super.handleEntityEvent(id);
     }
+
+    /** 1.7.10 {@code getMaxSpawnedInChunk}: the biggest spawn pack of this mob. */
+    @Override
+    public int getMaxSpawnClusterSize() {
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving l && LegacyHosts.overrides(legacy.getClass(), "getMaxSpawnedInChunk")) return l.getMaxSpawnedInChunk();
+        return super.getMaxSpawnClusterSize();
+    }
 }

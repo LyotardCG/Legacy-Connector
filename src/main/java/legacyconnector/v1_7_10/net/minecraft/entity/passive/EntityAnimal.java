@@ -108,8 +108,10 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     }
 
     private static void consumeBreedingItem(EntityPlayer player, ItemStack held) {
-        if (player.capabilities.isCreativeMode) return;
-        if (--held.stackSize <= 0) player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+        if (legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) return;
+        int left = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$get$stackSize(held) - 1;
+        legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$set$stackSize(held, left);
+        if (left <= 0) player.inventory.setInventorySlotContents(legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer.mcc$get$currentItem(player.inventory), null);
     }
 
     @Override
