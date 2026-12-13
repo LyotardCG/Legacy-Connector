@@ -965,6 +965,9 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         var level = world.mcc$access();
         if (level == null) return;
         var mp = pos.mcc$modern();
+        // a generator asks about blocks past its region (a face looking for a wall next to the chunk being decorated): the region throws
+        // for a chunk it does not hold, and 1.12 had nothing there to collide with while the chunk was not generated
+        if (level instanceof net.minecraft.server.level.WorldGenRegion region && !region.hasChunk(mp.getX() >> 4, mp.getZ() >> 4)) return;
         for (var box : level.getBlockState(mp).getCollisionShape(level, mp).toAabbs()) {
             addCollisionBoxToList(pos, entityBox, collidingBoxes, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB.mcc$of(box));
         }
