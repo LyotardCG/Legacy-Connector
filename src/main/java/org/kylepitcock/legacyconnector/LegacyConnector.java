@@ -192,6 +192,9 @@ public final class LegacyConnector {
             }
         });
         modBus.addListener(LegacyConnector::registerCapabilities);
+        // legacy chunk loader tickets (ForgeChunkManager, all versions) are forced chunks of NeoForge's own manager
+        modBus.addListener(org.kylepitcock.legacyconnector.core.LegacyChunkLoading::register);
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.init();
         // Optional: Create's contraption movement checks follow the legacy piston rules (also used by Create Aeronautics).
         if (net.neoforged.fml.ModList.get().isLoaded("create")) org.kylepitcock.legacyconnector.compat.create.CreateCompat.init();
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.Client1710.register(modBus);

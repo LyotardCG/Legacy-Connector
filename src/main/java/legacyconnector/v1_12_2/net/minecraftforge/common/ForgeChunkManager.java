@@ -13,14 +13,134 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.common.config.Configuration;
 
 /**
- * Forge's chunk loading tickets. A forced chunk holds a modern force ticket (forced chunks load and tick like vanilla's
- * {@code /forceload}), limited by the counts of forgeChunkLoading.cfg. Tickets are not saved with the world: chunk loaders
- * force their chunks again when their tile entities load.
+ * Forge's chunk loading tickets. Each ticket owns its chunks in NeoForge's forced chunk manager ({@link org.kylepitcock.legacyconnector.core.LegacyChunkLoading}):
+ * forced chunks load and tick like {@code /forceload}, keep a level with no player in it ticking, and stay loaded while any ticket holds
+ * them (Forge's per-ticket counting). Limits come from forgeChunkLoading.cfg. The tickets of each level are saved with it (saved data, as
+ * Forge's forcedchunks.dat) and handed back to their mod's {@link LoadingCallback} when the server has started.
  */
 public class ForgeChunkManager {
     private static Configuration config;
-    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> TICKET =
-            net.minecraft.server.level.TicketType.create("legacyconnector_1122", java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
+    private static final String STORE_NAME = "legacyconnector_forced_chunk_tickets";
+    private static final Map<net.minecraft.server.level.ServerLevel, Store> STORES = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/ChunkLoading");
+
+    /** The tickets of one level as saved data: written from the live tickets on save, read back once when the server starts. */
+    private static final class Store extends net.minecraft.world.level.saveddata.SavedData {
+        net.minecraft.nbt.ListTag loaded;
+        net.minecraft.server.level.ServerLevel owner;
+
+        @Override
+        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+            net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
+            for (Ticket t : liveTickets()) {
+                if (owner == null || t.ticketType != Type.NORMAL || serverLevel(t.world) != owner) continue; // an entity ticket is bound again by its entity
+                net.minecraft.nbt.CompoundTag e = new net.minecraft.nbt.CompoundTag();
+                e.putString("mod", t.modId);
+                e.putInt("depth", t.maxDepth);
+                if (t.player != null) e.putString("player", t.player);
+                e.put("data", t.modData.mcc$modern().copy());
+                net.minecraft.nbt.ListTag chunks = new net.minecraft.nbt.ListTag();
+                for (ChunkPos c : t.getChunkList()) chunks.add(net.minecraft.nbt.LongTag.valueOf(net.minecraft.world.level.ChunkPos.asLong(c.x, c.z)));
+                if (chunks.isEmpty()) continue;
+                e.put("chunks", chunks);
+                out.add(e);
+            }
+            tag.put("tickets", out);
+            return tag;
+        }
+    }
+
+    private static synchronized Set<Ticket> liveTickets() {
+        return new LinkedHashSet<>(TICKETS);
+    }
+
+    private static Store store(net.minecraft.server.level.ServerLevel level) {
+        return STORES.computeIfAbsent(level, l -> {
+            Store st = l.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<Store>(Store::new, (tag, reg) -> {
+                Store loaded = new Store();
+                loaded.loaded = tag.getList("tickets", 10);
+                return loaded;
+            }, null), STORE_NAME);
+            st.owner = l;
+            return st;
+        });
+    }
+
+    private static void markDirty(net.minecraft.server.level.ServerLevel level) {
+        try {
+            store(level).setDirty();
+        } catch (RuntimeException e) {
+            // saved data is unavailable this early or late: the tickets are then just not persisted
+        }
+    }
+
+    /** Hands the tickets a level saved to their mods' callbacks (Forge does it when a world loads). */
+    private static void restoreTickets(net.minecraft.server.level.ServerLevel level) {
+        Store st = store(level);
+        net.minecraft.nbt.ListTag saved = st.loaded;
+        st.loaded = null;
+        if (saved == null || saved.isEmpty()) return;
+        World world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        Map<String, List<Ticket>> byMod = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < saved.size(); i++) {
+            net.minecraft.nbt.CompoundTag e = saved.getCompound(i);
+            String mod = e.getString("mod");
+            Ticket t = new Ticket(mod, Type.NORMAL, world, e.contains("player") ? e.getString("player") : null);
+            t.maxDepth = e.getInt("depth");
+            net.minecraft.nbt.CompoundTag data = e.getCompound("data");
+            for (String k : data.getAllKeys()) t.modData.mcc$modern().put(k, data.get(k).copy());
+            synchronized (ForgeChunkManager.class) {
+                TICKETS.add(t);
+            }
+            net.minecraft.nbt.ListTag chunks = e.getList("chunks", 4);
+            for (int c = 0; c < chunks.size(); c++) {
+                long packed = ((net.minecraft.nbt.LongTag) chunks.get(c)).getAsLong();
+                ChunkPos pair = new ChunkPos(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed));
+                synchronized (t) {
+                    t.requestedChunks.add(pair);
+                }
+                org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, t.id, pair.x, pair.z, true);
+            }
+            byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>()).add(t);
+        }
+        for (var entry : byMod.entrySet()) {
+            LoadingCallback callback = CALLBACKS.get(entry.getKey());
+            List<Ticket> tickets = entry.getValue();
+            if (callback == null) {
+                for (Ticket t : tickets) releaseTicket(t); // the mod is gone
+                continue;
+            }
+            try {
+                if (callback instanceof OrderedLoadingCallback ordered) {
+                    List<Ticket> kept = ordered.ticketsLoaded(tickets, world, getMaxTicketLengthFor(entry.getKey()));
+                    if (kept == null) kept = tickets;
+                    for (Ticket t : tickets) if (!kept.contains(t)) releaseTicket(t);
+                    callback.ticketsLoaded(kept, world);
+                } else {
+                    callback.ticketsLoaded(tickets, world);
+                }
+            } catch (RuntimeException | LinkageError ex) {
+                LOG.error("Chunk loading callback of {} failed on load", entry.getKey(), ex);
+            }
+        }
+        markDirty(level);
+    }
+
+    static {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) -> {
+            for (var level : e.getServer().getAllLevels()) {
+                try {
+                    restoreTickets(level);
+                } catch (RuntimeException | LinkageError ex) {
+                    LOG.error("Could not restore the chunk loading tickets of {}", level.dimension().location(), ex);
+                }
+            }
+        });
+        // the tickets and their mod data are written from the live objects on every save of the level
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Save e) -> {
+            if (e.getLevel() instanceof net.minecraft.server.level.ServerLevel level && !liveTickets().isEmpty()) markDirty(level);
+        });
+    }
     private static final Map<Object, LoadingCallback> CALLBACKS = new java.util.IdentityHashMap<>();
     private static final Set<Ticket> TICKETS = new LinkedHashSet<>();
 
@@ -49,6 +169,8 @@ public class ForgeChunkManager {
         private final Set<ChunkPos> requestedChunks = new LinkedHashSet<>();
         private int maxDepth;
         private legacyconnector.v1_12_2.net.minecraft.entity.Entity entity;
+        /** The owner of this ticket's chunks in NeoForge's forced chunk manager. */
+        final java.util.UUID id = java.util.UUID.randomUUID();
 
         Ticket(String modId, Type type, World world, String player) {
             this.modId = modId;
@@ -185,8 +307,8 @@ public class ForgeChunkManager {
             ticket.requestedChunks.add(chunk);
         }
         post(new ForceChunkEvent(ticket, chunk));
-        var pos = chunk.mcc$modern();
-        level.getServer().execute(() -> level.getChunkSource().addRegionTicket(TICKET, pos, 2, pos, true));
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.x, chunk.z, true);
+        markDirty(level);
     }
 
     public static void unforceChunk(Ticket ticket, ChunkPos chunk) {
@@ -197,8 +319,9 @@ public class ForgeChunkManager {
         }
         post(new UnforceChunkEvent(ticket, chunk));
         if (level == null) return;
-        var pos = chunk.mcc$modern();
-        level.getServer().execute(() -> level.getChunkSource().removeRegionTicket(TICKET, pos, 2, pos, true));
+        // the chunk stays loaded while another ticket holds it: each ticket is its own owner of the native forced chunk
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.x, chunk.z, false);
+        markDirty(level);
     }
 
     public static void reorderChunk(Ticket ticket, ChunkPos chunk) {
@@ -245,6 +368,8 @@ public class ForgeChunkManager {
     /** Tickets of a level that unloaded are dropped (the modern tickets went with it). */
     public static synchronized void mcc$unloadWorld(World world) {
         TICKETS.removeIf(t -> t.world == world || t.world != null && t.world.equals(world));
+        var level = serverLevel(world);
+        if (level != null) STORES.remove(level);
     }
 
     private static void post(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event event) {
