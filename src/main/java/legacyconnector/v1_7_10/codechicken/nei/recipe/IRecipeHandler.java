@@ -11,6 +11,14 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 public interface IRecipeHandler {
     String getRecipeName();
 
+    /**
+     * The overlay (recipe transfer) id of the handler, null for none. Later NEI forks ask any handler for it (bookmark and pattern
+     * add-ons); {@link TemplateRecipeHandler} and the crafting handlers answer their own.
+     */
+    default String getOverlayIdentifier() {
+        return null;
+    }
+
     int numRecipes();
 
     /** NEI 1.6/1.7 shape. A handler of the 1.4.7/1.5.2 shape ({@link #drawBackground(legacyconnector.v1_7_10.codechicken.nei.forge.GuiContainerManager, int)}) is reached through here. */

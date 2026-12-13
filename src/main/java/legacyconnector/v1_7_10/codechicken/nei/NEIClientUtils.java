@@ -23,6 +23,21 @@ public class NEIClientUtils {
         return stack != null && stack.getItem() != null;
     }
 
+    /** Whether a shift key is held (NEI: left or right shift; handlers show alternative recipes or amounts with it). */
+    public static boolean shiftKey() {
+        return legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen.isShiftKeyDown();
+    }
+
+    /** Whether a control key is held (the command key on macOS, as the game's own check). */
+    public static boolean controlKey() {
+        return legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen.isCtrlKeyDown();
+    }
+
+    /** Whether an alt key is held. */
+    public static boolean altKey() {
+        return net.minecraft.client.gui.screens.Screen.hasAltDown();
+    }
+
     /** NEI translated its own keys; the name of a recipe handler falls back to the key. */
     public static String translate(String key, Object... params) {
         return key;

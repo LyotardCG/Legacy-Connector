@@ -8,6 +8,12 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 
 /** NEI's shapeless crafting handler (see {@link ShapedRecipeHandler}). */
 public class ShapelessRecipeHandler extends TemplateRecipeHandler {
+    /**
+     * NEI's slot order for shapeless ingredients ({column, row} of the 3x3 grid): the first six fill the two left columns, the last three the
+     * right one. Handlers that lay out their own shapeless recipes index it per ingredient.
+     */
+    public int[][] stackorder = new int[][] {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, 2}, {1, 2}, {2, 0}, {2, 1}, {2, 2}};
+
     public class CachedShapelessRecipe extends CachedRecipe {
         public ArrayList<PositionedStack> ingredients = new ArrayList<>();
         public PositionedStack result;
@@ -33,7 +39,10 @@ public class ShapelessRecipeHandler extends TemplateRecipeHandler {
             ingredients.clear();
             for (int ingred = 0; ingred < items.size(); ingred++) {
                 if (items.get(ingred) == null) continue;
-                PositionedStack stack = new PositionedStack(items.get(ingred), 25 + ingred % 3 * 18, 6 + ingred / 3 * 18);
+                // NEI's own order; past nine ingredients (not a crafting grid) row by row as before
+                int column = ingred < stackorder.length ? stackorder[ingred][0] : ingred % 3;
+                int row = ingred < stackorder.length ? stackorder[ingred][1] : ingred / 3;
+                PositionedStack stack = new PositionedStack(items.get(ingred), 25 + column * 18, 6 + row * 18);
                 stack.setMaxSize(1);
                 ingredients.add(stack);
             }
