@@ -18,7 +18,10 @@ final class DataSync1122 {
     /** All entries of the legacy data manager, or null when it has none or cannot be written. */
     static CompoundTag encode(Entity legacy) {
         EntityDataManager dm = legacy.getDataManager();
-        if (dm == null || dm.isEmpty()) return null;
+        return dm == null || dm.isEmpty() ? null : encode(legacy, dm, dm.mcc$revisions());
+    }
+
+    private static CompoundTag encode(Entity legacy, EntityDataManager dm, int[] revisions) {
         var raw = io.netty.buffer.Unpooled.buffer();
         try {
             dm.writeEntries(new PacketBuffer(raw));
@@ -26,6 +29,7 @@ final class DataSync1122 {
             raw.readBytes(bytes);
             CompoundTag tag = new CompoundTag();
             tag.putByteArray("d", bytes);
+            tag.putIntArray("r", revisions);
             return tag;
         } catch (Exception | LinkageError e) {
             if (FAILED.add(legacy.getClass())) {
@@ -41,11 +45,10 @@ final class DataSync1122 {
     static CompoundTag changed(Entity legacy) {
         EntityDataManager dm = legacy.getDataManager();
         if (dm == null || !dm.isDirty()) return null;
-        dm.setClean();
-        return encode(legacy);
+        return dm.isEmpty() ? null : encode(legacy, dm, dm.mcc$markSent());
     }
 
-    /** Client: applies values received from the server and tells the legacy entity which keys changed. */
+    /** Client: applies the values received from the server that changed there and tells the legacy entity about them. */
     static void apply(Entity legacy, CompoundTag tag) {
         if (tag == null || !tag.contains("d")) return;
         EntityDataManager dm = legacy.getDataManager();
@@ -54,6 +57,9 @@ final class DataSync1122 {
         try {
             var entries = EntityDataManager.readEntries(new PacketBuffer(raw));
             if (entries == null) return;
+            // every value travels (a client that starts tracking needs them all); as in 1.12 only those the server changed are set and announced
+            var fresh = dm.mcc$changedSince(tag.contains("r") ? tag.getIntArray("r") : null);
+            if (fresh != null) entries.removeIf(e -> !fresh.contains(e.getKey().getId()));
             dm.setEntryValues(entries);
             for (var e : entries) {
                 try {

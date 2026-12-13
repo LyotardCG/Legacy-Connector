@@ -210,7 +210,10 @@ public final class MixedViews1122 {
     }
 
     private static LegacyPayload payload(net.minecraft.world.entity.Entity modern, CompoundTag data) {
-        return new LegacyPayload(FAMILY, "", modern.getId(), data.getByteArray("d"));
+        // the revisions (id, revision pairs) go as text in the channel field, which this family does not use for routing
+        StringBuilder revisions = new StringBuilder();
+        for (int r : data.getIntArray("r")) revisions.append(revisions.isEmpty() ? "" : ",").append(r);
+        return new LegacyPayload(FAMILY, revisions.toString(), modern.getId(), data.getByteArray("d"));
     }
 
     /** Client: data manager values of a mixed view, from the server. */
@@ -223,6 +226,13 @@ public final class MixedViews1122 {
             if (v == null) return;
             CompoundTag tag = new CompoundTag();
             tag.putByteArray("d", payload.data());
+            if (!payload.channel().isEmpty()) {
+                try {
+                    tag.putIntArray("r", java.util.Arrays.stream(payload.channel().split(",")).mapToInt(Integer::parseInt).toArray());
+                } catch (NumberFormatException e) {
+                    // every value counts as changed
+                }
+            }
             DataSync1122.apply(v, tag);
         });
     }

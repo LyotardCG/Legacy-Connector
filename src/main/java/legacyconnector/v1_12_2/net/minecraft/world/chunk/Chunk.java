@@ -426,7 +426,8 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
             // Client cache slots can be replaced without a Forge ChunkEvent.Unload.
             return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false) == access;
         }
-        return true;
+        // the server marks a chunk unloaded before its unload event and save: mods free what they keep per chunk then
+        return !(access instanceof net.minecraft.world.level.chunk.LevelChunk chunk) || chunk.loaded;
     }
 
     public void markLoaded(boolean value) {

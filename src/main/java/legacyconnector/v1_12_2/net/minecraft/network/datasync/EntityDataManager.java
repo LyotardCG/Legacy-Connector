@@ -209,6 +209,59 @@ public class EntityDataManager {
         for (DataEntry<?> e : entries.values()) e.setDirty(false);
     }
 
+    private boolean mcc$received;
+
+    /**
+     * Server: the entries changed since the last call become sent, each with a revision of its own; returns (id, revision) of every entry. 1.12 sent and
+     * announced only the changed entries: a client asks {@link #mcc$changedSince} which of the values it receives are new.
+     */
+    public synchronized int[] mcc$markSent() {
+        int[] out = new int[entries.size() * 2];
+        int i = 0;
+        for (DataEntry<?> e : entries.values()) {
+            if (e.isDirty()) {
+                e.mcc$revision++;
+                e.setDirty(false);
+            }
+            out[i++] = e.getKey().getId();
+            out[i++] = e.mcc$revision;
+        }
+        dirty = false;
+        return out;
+    }
+
+    /** Server: (id, revision) of every entry, without marking anything sent. */
+    public synchronized int[] mcc$revisions() {
+        int[] out = new int[entries.size() * 2];
+        int i = 0;
+        for (DataEntry<?> e : entries.values()) {
+            out[i++] = e.getKey().getId();
+            out[i++] = e.mcc$revision;
+        }
+        return out;
+    }
+
+    /**
+     * Client: the ids whose revision differs from the one last received (all of them the first time, or when the server sent no revisions), which
+     * are taken as received.
+     */
+    public synchronized java.util.Set<Integer> mcc$changedSince(int[] revisions) {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        boolean all = !mcc$received || revisions == null;
+        mcc$received = true;
+        if (revisions == null) return null;
+        for (int i = 0; i + 1 < revisions.length; i += 2) {
+            DataEntry<?> e = entries.get(revisions[i]);
+            if (e == null) {
+                out.add(revisions[i]);
+                continue;
+            }
+            if (all || e.mcc$revision != revisions[i + 1]) out.add(revisions[i]);
+            e.mcc$revision = revisions[i + 1];
+        }
+        return out;
+    }
+
     public Entity mcc$entity() {
         return entity;
     }
@@ -218,6 +271,8 @@ public class EntityDataManager {
         private final DataParameter<T> key;
         private T value;
         private boolean dirty;
+        /** How often the server sent a change of this value. */
+        int mcc$revision;
         /** Made by a read or write of a key that was not registered yet. */
         boolean placeholder;
 
