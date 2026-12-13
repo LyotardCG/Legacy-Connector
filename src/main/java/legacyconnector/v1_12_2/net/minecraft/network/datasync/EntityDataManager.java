@@ -84,7 +84,7 @@ public class EntityDataManager {
         else if (s == DataSerializers.STRING) v = "";
         else if (s == DataSerializers.BOOLEAN) v = false;
         else if (s == DataSerializers.ITEM_STACK) v = legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
-        else if (s == DataSerializers.OPTIONAL_BLOCK_POS || s == DataSerializers.OPTIONAL_UNIQUE_ID || s == DataSerializers.OPTIONAL_BLOCK_STATE) v = java.util.Optional.empty();
+        else if (s == DataSerializers.OPTIONAL_BLOCK_POS || s == DataSerializers.OPTIONAL_UNIQUE_ID || s == DataSerializers.OPTIONAL_BLOCK_STATE) v = com.google.common.base.Optional.absent(); // Guava's, as the serializers and 1.12 mods use
         return (T) v;
     }
 

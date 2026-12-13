@@ -59,6 +59,39 @@ public final class Hosts1122 {
 
     private Hosts1122() {}
 
+    private static final ClassValue<boolean[]> SAVE_OVERRIDES = new ClassValue<>() {
+        @Override
+        protected boolean[] computeValue(Class<?> type) {
+            return new boolean[] {overridden(type, "writeToNBTOptional"), overridden(type, "writeToNBTAtomically")};
+        }
+
+        private boolean overridden(Class<?> type, String name) {
+            try {
+                var m = type.getMethod(name, legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class);
+                return !m.getDeclaringClass().getName().startsWith("legacyconnector.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /**
+     * Whether the legacy entity wants to be saved: 1.12 saved an entity in its chunk when {@code writeToNBTOptional} returned true and as a
+     * passenger when {@code writeToNBTAtomically} did (the mods that never save an entity, a multipart dummy among them, return false).
+     * Only a legacy class that overrides the method is asked (with a scratch tag); the shim's own answer is the modern one.
+     */
+    static boolean legacyKeeps(Host1122 host, boolean asPassenger) {
+        var legacy = host.mcc$legacy();
+        if (legacy == null || !SAVE_OVERRIDES.get(legacy.getClass())[asPassenger ? 1 : 0]) return true;
+        try {
+            var scratch = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+            return asPassenger ? legacy.writeToNBTAtomically(scratch) : legacy.writeToNBTOptional(scratch);
+        } catch (RuntimeException | LinkageError e) {
+            nbtFailure(host.mcc$self(), "asking whether to save", e);
+            return true;
+        }
+    }
+
     static void nbtFailure(net.minecraft.world.entity.Entity host, String what, Throwable e) {
         if (NBT_FAILED.add(host.getClass())) {
             LOG.warn("A 1.12.2 entity threw while {} its NBT ({}); its saved data may be incomplete: {}", what, host.getType().getDescriptionId(), e.toString());

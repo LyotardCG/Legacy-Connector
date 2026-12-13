@@ -59,6 +59,33 @@ public final class LegacyHosts {
      * Legacy entity code throwing while its NBT is read or written (a rocket without its type, a projectile without its shooter)
      * must not take down the chunk save or the load: the entity keeps what it had, and the first failure per class is logged.
      */
+    private static final ClassValue<Boolean> SAVE_OVERRIDE = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                var m = type.getMethod("writeToNBTOptional", legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound.class);
+                return !m.getDeclaringClass().getName().startsWith("legacyconnector.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return Boolean.FALSE;
+            }
+        }
+    };
+
+    /**
+     * Whether the legacy entity wants to be saved: the chunk saved an entity when {@code writeToNBTOptional} returned true (a mod entity
+     * that is never saved returns false). Only a legacy class that overrides it is asked, with a scratch tag.
+     */
+    static boolean legacyKeeps(LegacyHost host) {
+        var legacy = host.mcc$legacy();
+        if (legacy == null || !SAVE_OVERRIDE.get(legacy.getClass())) return true;
+        try {
+            return legacy.writeToNBTOptional(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound());
+        } catch (RuntimeException | LinkageError e) {
+            nbtFailure((net.minecraft.world.entity.Entity) host, "asking whether to save", e);
+            return true;
+        }
+    }
+
     static void nbtFailure(net.minecraft.world.entity.Entity host, String what, Throwable e) {
         if (NBT_FAILED.add(host.getClass())) {
             LOG.warn("A legacy entity threw while {} its NBT ({}); its saved data may be incomplete: {}", what, host.getType().getDescriptionId(), e.toString());
