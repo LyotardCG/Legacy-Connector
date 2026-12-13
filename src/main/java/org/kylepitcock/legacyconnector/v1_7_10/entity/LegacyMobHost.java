@@ -883,4 +883,20 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     public boolean mcc$superOnClimbable() {
         return super.onClimbable();
     }
+
+    /**
+     * Entity events from World.setEntityState (hearts of breeding, taming smoke, a mod's own animation ids): the legacy object sees them first, then
+     * the modern ones (hurt flash, death) run.
+     */
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (legacy != null && level().isClientSide()) {
+            try {
+                legacy.handleHealthUpdate(id);
+            } catch (RuntimeException | LinkageError ignored) {
+                // an event handler must not break the packet that carried it
+            }
+        }
+        super.handleEntityEvent(id);
+    }
 }

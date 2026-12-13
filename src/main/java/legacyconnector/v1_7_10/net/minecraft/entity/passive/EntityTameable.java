@@ -109,7 +109,21 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
         return aiSit;
     }
 
+    /** Hearts (tamed) or smoke (failed) around the animal; the client plays it for entity events 7 and 6. */
     protected void playTameEffect(boolean success) {
+        if (mcc$world() == null) return;
+        String particle = success ? "heart" : "smoke";
+        for (int i = 0; i < 7; i++) {
+            mcc$world().spawnParticle(particle, mcc$x() + rand.nextFloat() * mcc$get$width(this) * 2.0F - mcc$get$width(this), mcc$y() + 0.5D + rand.nextFloat() * mcc$get$height(this),
+                    mcc$z() + rand.nextFloat() * mcc$get$width(this) * 2.0F - mcc$get$width(this), rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D);
+        }
+    }
+
+    @Override
+    public void handleHealthUpdate(byte state) {
+        if (state == 7) playTameEffect(true);
+        else if (state == 6) playTameEffect(false);
+        else super.handleHealthUpdate(state);
     }
 
     @Override

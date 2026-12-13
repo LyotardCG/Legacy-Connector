@@ -62,6 +62,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
             return;
         }
         inLove = 600;
+        if (mcc$world() != null) mcc$world().setEntityState(this, (byte) 18);
     }
 
     public void resetInLove() {
@@ -77,7 +78,50 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (inLove > 0) --inLove;
+        if (getGrowingAge() != 0) inLove = 0;
+        if (inLove > 0) {
+            --inLove;
+            if (inLove % 10 == 0 && mcc$world() != null) {
+                mcc$world().spawnParticle("heart", mcc$x() + (rand.nextFloat() * 2.0F - 1.0F) * mcc$get$width(this) * 0.5D, mcc$y() + 0.5D + rand.nextFloat() * mcc$get$height(this),
+                        mcc$z() + (rand.nextFloat() * 2.0F - 1.0F) * mcc$get$width(this) * 0.5D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D);
+            }
+        }
+    }
+
+    /** 1.7.10 EntityAnimal.interact: feeding the breeding item puts an adult in love and speeds up a baby. */
+    @Override
+    protected boolean interact(EntityPlayer player) {
+        var held = player == null ? null : player.inventory.getCurrentItem();
+        if (mcc$hosted() && held != null && isBreedingItem(held)) {
+            if (getGrowingAge() == 0 && inLove <= 0) {
+                consumeBreedingItem(player, held);
+                func_146082_f(player);
+                return true;
+            }
+            if (isChild()) {
+                consumeBreedingItem(player, held);
+                addGrowth((int) (-(getGrowingAge() / 20) * 0.1F));
+                return true;
+            }
+        }
+        return super.interact(player);
+    }
+
+    private static void consumeBreedingItem(EntityPlayer player, ItemStack held) {
+        if (player.capabilities.isCreativeMode) return;
+        if (--held.stackSize <= 0) player.inventory.setInventorySlotContents(player.inventory.currentItem, null);
+    }
+
+    @Override
+    public void handleHealthUpdate(byte state) {
+        if (state == 18 && mcc$world() != null) {
+            for (int i = 0; i < 7; i++) {
+                mcc$world().spawnParticle("heart", mcc$x() + (rand.nextFloat() * 2.0F - 1.0F) * mcc$get$width(this), mcc$y() + 0.5D + rand.nextFloat() * mcc$get$height(this),
+                        mcc$z() + (rand.nextFloat() * 2.0F - 1.0F) * mcc$get$width(this), rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D);
+            }
+        } else {
+            super.handleHealthUpdate(state);
+        }
     }
 
     @Override

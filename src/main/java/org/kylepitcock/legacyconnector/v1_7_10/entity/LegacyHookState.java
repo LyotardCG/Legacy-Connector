@@ -121,6 +121,11 @@ final class LegacyHookState {
 
     // ------------------------------------------------------------------ which legacy hooks a mod class changed (cached per class)
 
+    /** A legacy fishing hook on the server with no angler (reloaded from a save, or spawned without a cast): it can never reel in, so it goes. */
+    static boolean anglerless(Entity legacy) {
+        return legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFishHook h && h.angler == null;
+    }
+
     static boolean customWalking(Entity legacy) {
         return LegacyHosts.overrides(legacy.getClass(), "canTriggerWalking");
     }

@@ -127,6 +127,11 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
             if (!level().isClientSide()) discard();
             return;
         }
+        // 1.7.10 removed a hook whose angler was gone (EntityFishHook.onUpdate); a mod's own onUpdate reads the angler without a check
+        if (!level().isClientSide() && LegacyHookState.anglerless(legacy)) {
+            discard();
+            return;
+        }
         try {
             legacy.onUpdate();
             failedTicks = 0;
