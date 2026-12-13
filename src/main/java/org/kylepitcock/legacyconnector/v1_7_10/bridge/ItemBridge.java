@@ -63,7 +63,8 @@ public final class ItemBridge {
     private static final Map<Item, Integer> IDS = new IdentityHashMap<>();
     private static final Map<Block, Item> BLOCK_ITEMS = new IdentityHashMap<>();
     private static final Map<Item, Block> ITEM_BLOCKS = new IdentityHashMap<>();
-    private static final Map<net.minecraft.world.item.Item, Object[]> VANILLA_REVERSE = new IdentityHashMap<>();
+    /** modern vanilla item -> {legacy wrapper, meta}, built on first use ({@link #buildVanillaReverse}) and read-only afterwards. */
+    private static volatile Map<net.minecraft.world.item.Item, Object[]> vanillaReverse;
     private static final List<Item> MOD_ITEMS = new ArrayList<>();
     private static final Map<String, ItemStack> CUSTOM_STACKS = new HashMap<>();
     private static int nextId = FIRST_MOD_ID;
@@ -1018,7 +1019,15 @@ public final class ItemBridge {
                 if (deep != null) VANILLA_REVERSE.put(deep, e.getValue());
             }
         }
-        return VANILLA_REVERSE.get(modern);
+        // a deepslate ore is the stone ore to legacy code (the stack itself stays the deepslate one)
+        for (var e : new ArrayList<>(rev.entrySet())) {
+            net.minecraft.world.item.Item deep = VanillaFlattening.deepslateOreItem(e.getKey());
+            if (deep != null) rev.put(deep, e.getValue());
+        }
+        Map<net.minecraft.world.item.Item, Object[]> published = vanillaReverse;
+        if (published != null) return published;
+        if (!rev.isEmpty()) vanillaReverse = rev; // empty: asked before the vanilla wrappers exist, built again on the next call
+        return rev;
     }
 
     public static int legacyDamage(Item item, net.minecraft.world.item.ItemStack stack) {

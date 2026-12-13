@@ -1127,7 +1127,11 @@ public class World implements IBlockAccess {
     }
 
     private static final class BiomeCells {
-        Object level;
+        /**
+         * A weak reference to the level the cells belong to: generation threads are pooled and outlive a world, so a strong reference kept the
+         * stopped server's level and its cells (typed Object: the field's shape is part of the shim's member list).
+         */
+        Object level = new java.lang.ref.WeakReference<>(null);
         final java.util.HashMap<Long, Biome> map = new java.util.HashMap<>();
     }
 
@@ -1140,8 +1144,8 @@ public class World implements IBlockAccess {
                 // the generator's multi-noise sampler is costly and legacy generators ask per block or per vein point (CustomOreGen was a third
                 // of its generation time here): the answer is per 4x4x4 cell, kept per thread and level
                 var cells = GENERATOR_BIOMES.get();
-                if (cells.level != sl) {
-                    cells.level = sl;
+                if (((java.lang.ref.WeakReference<?>) cells.level).get() != sl) {
+                    cells.level = new java.lang.ref.WeakReference<>(sl);
                     cells.map.clear();
                 }
                 long key = ((long) (x >> 2) & 0x3FFFFFFL) << 38 | ((long) (z >> 2) & 0x3FFFFFFL) << 12 | ((y >> 2) & 0xFFFL);

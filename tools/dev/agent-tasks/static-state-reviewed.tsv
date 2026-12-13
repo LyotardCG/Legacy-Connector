@@ -116,3 +116,53 @@ vb1_7_3.ProjectileTexturesB173	SPRITES	ok	sprites by name
 vb1_7_3.client.NativeIconsClientB173	CACHE	ok	resource locations by id
 nei.ItemList	items	ok	stacks mods registered; no registry holder
 input.Keyboard	QUEUE	ok	input scratch
+# 2026-12-12 thread-safety pass (render, server, generation/meshing threads): lazily built static tables
+v1_7_10.bridge.ItemBridge	vanillaReverse	fixed	2026-12-12: built in place on first use from any thread (stack conversions on server, render and generation threads); now built into its own map and published through a volatile field
+v1_12_2.net.minecraft.world.World$BiomeCells	level	fixed	2026-12-12: per-thread biome cell cache of pooled generation threads held the stopped server's level strongly; now a weak reference
+v1_12_2.bridge.WorldBridge1122	*	ok	2026-12-12 thread check: wrap and release are synchronized
+v1_12_2.bridge.TileViews1122	*	ok	2026-12-12 thread check: both weak maps are used under their own lock
+v1_12_2.bridge.ChunkBiomes1122	VIEWS	ok	2026-12-12 thread check: synchronized methods
+v1_7_10.bridge.GenerationFarReads	TABLES	ok	2026-12-12 thread check: created under the map's lock, AtomicReferenceArray slots
+v1_7_10.adapter.GenerationTiles	KEPT	ok	2026-12-12 thread check: synchronized methods
+v1_7_10.bridge.RawStorageWrites	*	ok	2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
+v1_7_10.bridge.CoremodSitesRender	TILE_VIEWS	ok	2026-12-12 thread check: block entity renderer hooks, render thread only
+core.flatten.VanillaFlattening	FIXED_IDS	ok	2026-12-12 thread check: read and written inside synchronized item()/saveFixedItems()
+core.NameMappings	SUBTYPES	ok	2026-12-12 thread check: under the ALIASES lock
+v1_12_2.bridge.Vanilla1122	CONCRETE	ok	2026-12-12 thread check: synchronized concreteSubclass
+v1_7_10.net.minecraft.world.gen.layer.IntCache	*	ok	2026-12-12 thread check: fresh arrays per request (no shared pool)
+core.network.LightRecheck	PENDING	fixed	2026-12-12: keyed by ServerLevel and never removed (every world of a session stayed reachable); removed on LevelEvent.Unload
+core.worldgen.GenerationTurns	PLAYERS	ok	keyed by dimension key; entries replaced per pass, no level object kept
+v1_12_2.dimension.DimensionTime1122	LEGACY	ok	dimension key to a flag
+v1_7_10.dimension.DimensionTime1710	LEGACY	ok	dimension key to a flag
+compat.twilightforest.TwilightForestNative1122	DIMENSION	ok	a resource key constant
+core.LevelViews	RESOLVERS	ok	resolver functions registered at load
+v1_12_2.bridge.DimensionPhysics1122	cachedLevel	left	identity compare with the level asked next (per tick); keeps one old level until then (memory only)
+v1_12_2.client.CoremodSitesRender1122	announcedEntity	left	identity compare with the next drawn entity; one reference (memory only)
+v1_7_10.bridge.CoremodSitesClient	providerLevel	left	identity compare with the current client level, reset on change (memory only)
+v1_7_10.client.HeldItemHolder	current	ok	set and restored around one draw
+v1_7_10.entity.SelfTestClock	*	ok	self test only
+client.renderoracle.OracleScenarios	*	ok	render oracle test tool only
+v1_12_2.adapter.LegacyOverrideLookup1122	CACHE	ok	ClassValue per legacy class
+v1_12_2.advancement.Advancements1122	FS_CACHE	ok	jar file systems of the mods' own jars
+v1_12_2.bridge.Registries1122	BIOME_REGISTRY_NAMES	ok	name table
+v1_12_2.bridge.ApiLibraryHolders1122	holders	ok	holders of library objects registered at load
+v1_12_2.adapter.ItemCallbacks1122	legacyEnchantments	ok	ids to the mods' shim enchantments (no holder)
+v1_7_10.bridge.CoremodFields	PLACEHOLDER_OF	ok	reflection table
+v1_7_10.bridge.CraftingStations	*	ok	class scan answers and station stacks of registered blocks
+v1_7_10.client.ItemDrawHooks	HOOKS	ok	hooks registered at load
+core.ModernNames	cached	ok	name tables
+v1_12_2.client.LegacyItemStackRenderer1122	TILES	ok	one render tile per class, render thread; legacy tile views without a world
+compat.tinkers.Tinkers1122On1710	HOLDERS	ok	name table
+compat.mods.redpower.RedPowerMicroblocksNei	coverRecipe	ok	one recipe object of the mod
+v1_12_2.net.minecraftforge.oredict.OreDictionary	idToStackUn	ok	ore dictionary of the mods (legacy stacks)
+v1_7_10.codechicken.nei.ItemList	itemMap	ok	stacks mods registered; no registry holder
+v1_7_10.cpw.mods.fml.common.registry.GameData	customItemStacks	ok	stacks mods registered
+v1_7_10.forestry.api.apiculture.BeeManager	*	ok	API tables mods fill at load (legacy stacks, no registry holder)
+v1_7_10.forestry.api.apiculture.FlowerManager	*	ok	API tables mods fill at load (legacy stacks, no registry holder)
+v1_7_10.forestry.api.fuels.FuelManager	*	ok	API tables mods fill at load (legacy stacks, no registry holder)
+v1_7_10.forestry.api.genetics.AlleleManager	*	ok	API tables mods fill at load (legacy stacks, no registry holder)
+v1_7_10.forestry.api.storage.BackpackManager	*	ok	API tables mods fill at load (legacy stacks, no registry holder)
+v1_7_10.forestry.api.core.BiomeHelper	isBiomeHellishCache	ok	biome id to a flag
+v1_12_2.morph.avaritia.init.ModItems	*	ok	stand-in API constants
+compat.nei.LegacyCraftingManagers	STATIONS	ok	NEI station stacks of registered items
+compat.nei.LegacyMachineRecipes	STATIONS	ok	NEI station stacks of registered items
