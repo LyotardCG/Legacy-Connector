@@ -223,6 +223,23 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return OVERRIDES_LOCATE.get(provider.getClass());
     }
 
+    private static final ClassValue<Boolean> OVERRIDES_SEED = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                Class<?> declaring = type.getMethod("getSeed").getDeclaringClass();
+                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /** Whether a mod's world provider answers {@code getSeed} itself (Forge's {@code World.getSeed()} asks the provider). */
+    public static boolean providerOverridesSeed(legacyconnector.v1_7_10.net.minecraft.world.WorldProvider provider) {
+        return OVERRIDES_SEED.get(provider.getClass());
+    }
+
     // ------------------------------------------------------------------ recreateStructures
 
     /** Chunks loaded from disk whose structure starts the mod's provider is to rebuild ({@code IChunkProvider.recreateStructures}), per level. */
@@ -232,6 +249,9 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     /** 0 = unknown, 1 = the provider overrides recreateStructures, 2 = it does not. */
     private volatile int overridesRecreate;
     private static int recreateFailures;
+    private static long recreateNanos;
+    private static int recreateChunks;
+    private static long recreateWorstNanos;
 
     /**
      * 1.7.10's {@code ChunkProviderServer.loadChunk} called {@code recreateStructures} for a chunk read from disk, so the provider's structure
@@ -288,11 +308,19 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 Long packed = queue.poll();
                 if (packed == null) break;
                 if (!level.hasChunk(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed))) continue;
+                long started = System.nanoTime();
                 try {
                     synchronized (LegacyGeneration.monitor(provider)) {
                         synchronized (provider) {
                             provider.recreateStructures(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed));
                         }
+                    }
+                    long took = System.nanoTime() - started;
+                    recreateNanos += took;
+                    recreateWorstNanos = Math.max(recreateWorstNanos, took);
+                    if (++recreateChunks % 128 == 0 || recreateChunks == 1) {
+                        LOG.info("recreateStructures: {} chunks so far, {} ms in total, worst chunk {} ms (the monitor wait counts)", recreateChunks,
+                                recreateNanos / 1_000_000L, recreateWorstNanos / 1_000_000L);
                     }
                 } catch (RuntimeException | LinkageError failure) {
                     if (recreateFailures++ < 3) LOG.warn("recreateStructures of {} failed for chunk {}", provider.getClass().getName(), new net.minecraft.world.level.ChunkPos(packed), failure);
