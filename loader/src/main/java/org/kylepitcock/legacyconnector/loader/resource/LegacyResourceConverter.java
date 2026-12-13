@@ -515,13 +515,16 @@ public final class LegacyResourceConverter {
 
     /**
      * 1.7.10 read .mcmeta leniently; mods shipped trailing commas and comments, which the strict 1.21 reader rejects (and
-     * then drops the whole sprite). Parse leniently, drop the null an extra comma leaves in an array, write strict JSON.
+     * then drops the whole sprite). Parse leniently, drop the null an extra comma leaves in an array, write strict JSON. Like 1.7.10/1.12's
+     * reader, only the first JSON value counts: text after it (an extra closing brace, a second object) is dropped.
      */
     static byte[] sanitizeMcmeta(byte[] data) {
         try {
             String text = new String(data, StandardCharsets.UTF_8);
             if (text.startsWith("\uFEFF")) text = text.substring(1);
-            JsonElement root = JsonParser.parseString(text);
+            com.google.gson.stream.JsonReader reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(text));
+            reader.setLenient(true);
+            JsonElement root = JsonParser.parseReader(reader);
             dropNullElements(root);
             return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
         } catch (RuntimeException e) {
