@@ -227,10 +227,13 @@ public class Item {
         return isDamageable() && isDamaged(stack);
     }
 
-    /** Forge: 0 (full) to 1 (broken) fraction for the bar. */
+    /**
+     * Forge: 0 (full) to 1 (broken) fraction for the bar. As Forge 1.7.10, the display damage over the stack's maximum: items that keep
+     * their charge in the stack's tag (energy tools) answer getDisplayDamage and getMaxDamage(stack) from it and leave this to the default.
+     */
     public double getDurabilityForDisplay(ItemStack stack) {
         int max = getMaxDamage(stack);
-        return max <= 0 ? 0 : (double) getDamage(stack) / max;
+        return max <= 0 ? 0 : (double) getDisplayDamage(stack) / max;
     }
 
     public boolean isDamaged(ItemStack stack) {
