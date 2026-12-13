@@ -25,6 +25,13 @@ public class Teleporter {
         // Vanilla would look for or create a portal; arriving entities stay where they were put. A 1.2.5 mod teleporter (Twilight Forest, Tropicraft)
         // overrides the three hooks below, which the 1.2.5 game called with the world and the entity; the layer's dimension travel reaches them here.
         mcc125$onDimensionChanged(worldServerInstance, entity);
+        // 1.7.10's own flow (a mod teleporter that extends this class and overrides only the two hooks relies on it; the End's platform is the provider's)
+        if (worldServerInstance != null && World.mcc$get$provider(worldServerInstance).dimensionId != 1) {
+            if (!placeInExistingPortal(entity, x, y, z, yaw)) {
+                makePortal(entity);
+                placeInExistingPortal(entity, x, y, z, yaw);
+            }
+        }
     }
 
     /** 1.2.5's {@code placeInPortal(world, entity)}: find a portal, else make one and find it. A mod's override is emitted by the loader under this name. */

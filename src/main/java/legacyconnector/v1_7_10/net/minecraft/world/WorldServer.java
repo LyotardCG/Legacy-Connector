@@ -89,6 +89,28 @@ public class WorldServer extends World {
     /** Forge: the teleporters of mods registered for this world (kept so their portal caches are cleaned with the world's). */
     public java.util.List<Teleporter> customTeleporters = new java.util.ArrayList<>();
 
+    /** Forge's {@code transferPlayerToDimension} remembered the teleporter it was given (bounded: mods pass a fresh one per transfer). */
+    public void mcc$rememberTeleporter(Teleporter teleporter) {
+        if (teleporter == null || teleporter == mcc$defaultTeleporter) return;
+        synchronized (customTeleporters) {
+            for (Teleporter known : customTeleporters) if (known == teleporter) return;
+            if (customTeleporters.size() >= 64) customTeleporters.remove(0);
+            customTeleporters.add(teleporter);
+        }
+    }
+
+    /** {@code WorldServer.tick}: the world's teleporter and each custom one forget the portals nobody used lately. */
+    public void mcc$removeStalePortals(long worldTime) {
+        Teleporter own = mcc$defaultTeleporter;
+        if (own != null) own.removeStalePortalLocations(worldTime);
+        Teleporter[] custom;
+        synchronized (customTeleporters) {
+            if (customTeleporters.isEmpty()) return;
+            custom = customTeleporters.toArray(new Teleporter[0]);
+        }
+        for (Teleporter t : custom) t.removeStalePortalLocations(worldTime);
+    }
+
     /** Where entities arrive from an end portal in this world (the provider's: the End's platform). */
     public legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates getEntrancePortalLocation() {
         return mcc$get$provider(this).getEntrancePortalLocation();

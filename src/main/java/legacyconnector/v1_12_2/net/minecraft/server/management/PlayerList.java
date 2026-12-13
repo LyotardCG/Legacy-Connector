@@ -275,6 +275,7 @@ public class PlayerList {
         if (target == null) return;
         if (target != sp.serverLevel()) sp.teleportTo(target, sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
         if (teleporter != null) {
+            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
             legacyconnector.v1_12_2.net.minecraft.world.Teleporter.mcc$loadDestination(target, sp.getX(), sp.getZ());
             teleporter.placeEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target), player, sp.getYRot());
             // the teleporter moved the server-side player: tell its client where it is now

@@ -105,6 +105,11 @@ public final class LegacyDimensions {
 
     /** The dimension type of a mod dimension: 1.7.10's 0-255 world with the provider's sky and ambient light. */
     static JsonObject dimensionType(boolean sky, float ambient) {
+        return dimensionType(sky, ambient, true);
+    }
+
+    /** {@code bedWorks}: the provider's {@code canRespawnHere} (a bed where players cannot respawn explodes, as 1.7.10's did). */
+    static JsonObject dimensionType(boolean sky, float ambient, boolean bedWorks) {
         JsonObject type = new JsonObject();
         type.addProperty("ultrawarm", false);
         type.addProperty("natural", true);
@@ -115,7 +120,7 @@ public final class LegacyDimensions {
         type.addProperty("monster_spawn_light_level", 7);
         type.addProperty("monster_spawn_block_light_limit", 0);
         type.addProperty("piglin_safe", false);
-        type.addProperty("bed_works", true);
+        type.addProperty("bed_works", bedWorks);
         type.addProperty("respawn_anchor_works", false);
         type.addProperty("has_raids", false);
         type.addProperty("logical_height", 256);
@@ -139,16 +144,18 @@ public final class LegacyDimensions {
             if (PROVIDER_PROPS.containsKey(e.getKey())) continue;
             float sky = 1.0F;
             float ambient = 0.0F;
+            float respawn = 1.0F;
             try {
                 var ctor = e.getValue().getDeclaredConstructor();
                 ctor.setAccessible(true);
                 WorldProvider p = (WorldProvider) ctor.newInstance();
                 sky = p.hasNoSky ? 0.0F : 1.0F;
                 ambient = p.mcc$ambientLight();
+                respawn = p.canRespawnHere() ? 1.0F : 0.0F;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 // keep the overworld-like defaults
             }
-            PROVIDER_PROPS.put(e.getKey(), new float[] {sky, ambient});
+            PROVIDER_PROPS.put(e.getKey(), new float[] {sky, ambient, respawn});
         }
     }
 
@@ -162,7 +169,7 @@ public final class LegacyDimensions {
             float[] props = PROVIDER_PROPS.get(id);
             boolean sky = props[0] > 0.5F;
             float ambient = props[1];
-            JsonObject type = dimensionType(sky, ambient);
+            JsonObject type = dimensionType(sky, ambient, props[2] > 0.5F);
             byte[] typeBytes = type.toString().getBytes(StandardCharsets.UTF_8);
             String name = PREFIX + id;
             out.put("data/" + NAMESPACE + "/dimension_type/" + name + ".json", () -> typeBytes);

@@ -179,6 +179,7 @@ public final class EventBridge1122 {
             if (legacy.isCanceled()) e.setCanceled(true);
             else if (legacy.getComponent() != component && legacy.getComponent() != null) e.setMessage(legacy.getComponent().mcc$modern());
         });
+        DimensionHooks1122.register(bus);
         registerLiving(bus);
         ArmorBridge1122.register(bus);
         registerInteractions(bus);

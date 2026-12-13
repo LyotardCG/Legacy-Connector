@@ -18,6 +18,27 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
     private final java.util.TreeSet<legacyconnector.v1_12_2.net.minecraft.world.NextTickListEntry> pendingTickListEntriesTreeSet = new java.util.TreeSet<>();
     private final Teleporter worldTeleporter;
 
+    /** Forge's transferPlayerToDimension remembered the teleporter it was given (bounded: mods pass a fresh one per transfer). */
+    public void mcc$rememberTeleporter(Object teleporter) {
+        if (!(teleporter instanceof Teleporter t) || t == worldTeleporter) return;
+        synchronized (customTeleporters) {
+            for (Teleporter known : customTeleporters) if (known == t) return;
+            if (customTeleporters.size() >= 64) customTeleporters.remove(0);
+            customTeleporters.add(t);
+        }
+    }
+
+    /** WorldServer.tick: the world's teleporter and each custom one forget the portals nobody used lately. */
+    public void mcc$removeStalePortals(long worldTime) {
+        worldTeleporter.removeStalePortalLocations(worldTime);
+        Teleporter[] custom;
+        synchronized (customTeleporters) {
+            if (customTeleporters.isEmpty()) return;
+            custom = customTeleporters.toArray(new Teleporter[0]);
+        }
+        for (Teleporter t : custom) t.removeStalePortalLocations(worldTime);
+    }
+
     /**
      * 1.12's lightning aiming: a living entity near the column that can see the sky draws the strike (its position is returned);
      * with none, the highest position of the column (two blocks up when that is the void floor).
