@@ -41,6 +41,7 @@ public class OpenGlHelper {
     }
 
     public static void glBlendFunc(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBlendFunc", srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.setBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
         RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);

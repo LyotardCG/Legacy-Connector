@@ -1304,6 +1304,9 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glScissor(p0, p1, p2, p3);
     }
 
+    /** The last legacy scissor box (render thread only). */
+    private static final int[] mcc$scissor = {Integer.MIN_VALUE, 0, 0, 0};
+
     public static void glSelectBuffer(java.nio.IntBuffer p0) {
         // not in the core profile
     }

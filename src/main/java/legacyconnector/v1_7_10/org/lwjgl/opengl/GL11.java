@@ -293,6 +293,8 @@ public class GL11 extends GL11Guard {
         if (!RenderSystem.isOnRenderThread()) return;
         if (target == org.lwjgl.opengl.GL11.GL_TEXTURE_2D) {
             var tex = RenderContext.bindCurrentTextureToGl();
+            mcc$beforeTexParameter(target, pname, param);
+            org.kylepitcock.legacyconnector.v1_7_10.client.LegacyTextureFilters.record(tex, pname, param);
             if (pname == org.lwjgl.opengl.GL11.GL_TEXTURE_MAG_FILTER && tex instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.DynamicTexture.Modern m) {
                 m.mcc$linear = param == org.lwjgl.opengl.GL11.GL_LINEAR;
             }

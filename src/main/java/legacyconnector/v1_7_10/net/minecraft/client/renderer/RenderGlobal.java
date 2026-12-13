@@ -40,7 +40,9 @@ public class RenderGlobal {
     }
 
     public static void mcc$set$theWorld(RenderGlobal self, legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient world) {
-        // the world is the game's current level; a mod's setWorldAndLoadRenderers call changes nothing
+        // the game's instance draws the current level; a mod's own instance remembers its world (see sortAndRender)
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        if (mc == null || self != mc.renderGlobal) self.mcc$boundWorld = world;
     }
 
     public static legacyconnector.v1_7_10.net.minecraft.client.Minecraft mcc$get$mc(RenderGlobal self) {

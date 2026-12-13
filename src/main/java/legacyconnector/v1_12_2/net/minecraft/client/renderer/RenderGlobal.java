@@ -55,8 +55,31 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
         }
     }
 
-    // The pass entry points of 1.12's chunk renderer. The modern level renderer owns these passes; a mod calling them (to draw a world
-    // of its own into a framebuffer, as NTM's FakeWorldRenderer does) gets no output, but links and runs.
+    // The pass entry points of 1.12's chunk renderer. The modern level renderer owns these passes. On the game's own instance they draw
+    // nothing (the modern renderer has drawn the frame). A mod's own instance bound to the client's world draws the block layers again
+    // under its own camera (a second view: iChunUtil's world portals in Portal Gun, see client/SecondWorldView); one bound to a world of
+    // its own (a world drawn into a framebuffer, as NTM's FakeWorldRenderer does) gets no output, but links and runs.
+
+    /** The world a mod bound to its own instance ({@link #setWorldAndLoadRenderers}); null: the client's world. */
+    private legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient mcc$boundWorld;
+
+    /** Whether this is a mod's own instance drawing the client's world (a second view), not the game's instance. */
+    private boolean mcc$secondView() {
+        if (this == instance) return false;
+        var world = Minecraft.mcc$get$world(mc);
+        if (mcc$boundWorld == null || mcc$boundWorld == world) return world != null;
+        try {
+            return world != null && mcc$boundWorld.mcc$level() == world.mcc$level();
+        } catch (RuntimeException e) {
+            return false; // a world of the mod's own without a level
+        }
+    }
+
+    /** 1.12 bound the renderer to a world and rebuilt its chunks; the modern renderer's chunks follow the client level. */
+    public void setWorldAndLoadRenderers(legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient worldClientIn) {
+        if (this == instance) return;
+        mcc$boundWorld = worldClientIn;
+    }
 
     /** Tile entities drawn outside their chunks (the modern renderer tracks block entities itself). */
     public Set<Object> setTileEntities = new java.util.HashSet<>();
@@ -68,9 +91,13 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
     public void updateChunks(long finishTimeNano) {
     }
 
-    /** Draws a chunk layer; the modern renderer has drawn them already, so no chunk was rendered here. */
+    /**
+     * Draws a chunk layer. The game's instance draws nothing (the modern renderer has drawn the layers); a second view draws the layer's
+     * sections under the camera the mod loaded, from {@code entityIn}'s position (see client/SecondWorldView).
+     */
     public int renderBlockLayer(legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer blockLayerIn, double partialTicks, int pass, Entity entityIn) {
-        return 0;
+        if (blockLayerIn == null || entityIn == null || !mcc$secondView()) return 0;
+        return org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(blockLayerIn.ordinal(), entityIn.mcc$entity, partialTicks);
     }
 
     public void renderEntities(Entity renderViewEntity, legacyconnector.v1_12_2.net.minecraft.client.renderer.culling.ICamera camera, float partialTicks) {
@@ -343,7 +370,11 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
     public boolean displayListEntitiesDirty;
 
     public static legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient mcc$get$world(RenderGlobal r) {
-        return Minecraft.mcc$get$world(r.mc);
+        return r.mcc$boundWorld != null ? r.mcc$boundWorld : Minecraft.mcc$get$world(r.mc);
+    }
+
+    public static void mcc$set$world(RenderGlobal r, legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient w) {
+        if (r != instance) r.mcc$boundWorld = w;
     }
 
     public static boolean mcc$get$displayListEntitiesDirty(RenderGlobal r) {
