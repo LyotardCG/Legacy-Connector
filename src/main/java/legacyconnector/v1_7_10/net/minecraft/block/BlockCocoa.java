@@ -10,6 +10,18 @@ public class BlockCocoa extends BlockDirectional implements IGrowable {
         super(info);
     }
 
+    /** 1.7.10: the pod faces the log it hangs on (top and bottom clicks count as the north side), as a Direction 0 south, 1 west, 2 north, 3 east. */
+    @Override
+    public int onBlockPlaced(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
+        if (side == 1 || side == 0) side = 2;
+        return switch (side ^ 1) {
+            case 2 -> 2;
+            case 3 -> 0;
+            case 4 -> 1;
+            default -> 3;
+        };
+    }
+
     @Override
     public boolean canFertilize(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, boolean isClient) {
         return true;

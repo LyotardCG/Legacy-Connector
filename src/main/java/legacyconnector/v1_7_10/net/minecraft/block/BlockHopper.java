@@ -18,6 +18,13 @@ public class BlockHopper extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         this(legacyconnector.v1_7_10.net.minecraft.block.material.Material.iron);
     }
 
+    /** 1.7.10: the output faces away from the clicked side (never up). */
+    @Override
+    public int onBlockPlaced(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
+        int facing = side ^ 1;
+        return facing == 1 ? 0 : facing;
+    }
+
     /** The facing of a hopper's output (0 down, 2-5 sides) from its metadata. */
     public static int getDirectionFromMetadata(int meta) {
         return meta & 7;

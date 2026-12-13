@@ -67,20 +67,19 @@ public class BlockLadder extends Block {
 
     @Override
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        if (mcc$vanilla != null) return super.canPlaceBlockAt(world, x, y, z);
         return world.isSideSolid(x - 1, y, z, ForgeDirection.EAST) || world.isSideSolid(x + 1, y, z, ForgeDirection.WEST)
                 || world.isSideSolid(x, y, z - 1, ForgeDirection.SOUTH) || world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH);
     }
 
+    /**
+     * 1.7.10's choice of the wall, for vanilla ladders too (mods that place one from code ask for it: {@code Blocks.ladder.onBlockPlaced}):
+     * the clicked side if that wall holds it, otherwise the first wall that does while the metadata is still 0.
+     */
     @Override
     public int onBlockPlaced(World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
-        if (mcc$vanilla != null) return super.onBlockPlaced(world, x, y, z, side, hitX, hitY, hitZ, meta);
-        int result = meta;
-        if ((result == 0 || side == 2) && world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH)) result = 2;
-        if ((result == 0 || side == 3) && world.isSideSolid(x, y, z - 1, ForgeDirection.SOUTH)) result = 3;
-        if ((result == 0 || side == 4) && world.isSideSolid(x + 1, y, z, ForgeDirection.WEST)) result = 4;
-        if ((result == 0 || side == 5) && world.isSideSolid(x - 1, y, z, ForgeDirection.EAST)) result = 5;
-        return result;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.LadderPlacement1710.meta(side, meta,
+                world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH), world.isSideSolid(x, y, z - 1, ForgeDirection.SOUTH),
+                world.isSideSolid(x + 1, y, z, ForgeDirection.WEST), world.isSideSolid(x - 1, y, z, ForgeDirection.EAST));
     }
 
     @Override

@@ -64,7 +64,6 @@ public class BlockTorch extends Block {
 
     @Override
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        if (mcc$vanilla != null) return super.canPlaceBlockAt(world, x, y, z);
         return world.isSideSolid(x - 1, y, z, ForgeDirection.EAST, true) || world.isSideSolid(x + 1, y, z, ForgeDirection.WEST, true)
                 || world.isSideSolid(x, y, z - 1, ForgeDirection.SOUTH, true) || world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH, true)
                 || canPlaceTorchOn(world, x, y - 1, z);
@@ -72,7 +71,6 @@ public class BlockTorch extends Block {
 
     @Override
     public int onBlockPlaced(World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
-        if (mcc$vanilla != null) return super.onBlockPlaced(world, x, y, z, side, hitX, hitY, hitZ, meta);
         int result = meta;
         if (side == 1 && canPlaceTorchOn(world, x, y - 1, z)) result = 5;
         if (side == 2 && world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH, true)) result = 4;
