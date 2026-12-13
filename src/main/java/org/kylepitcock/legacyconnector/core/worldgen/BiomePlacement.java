@@ -84,7 +84,7 @@ public final class BiomePlacement {
 
     /** Registers the TerraBlender regions (a required dependency). */
     public static synchronized void registerTerraBlender() {
-        if (terraBlenderRegistered || !commonSetupDone || !ModList.get().isLoaded("terrablender")) return;
+        if (terraBlenderRegistered || !commonSetupDone || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("terrablender")) return;
         List<Entry> list = entries();
         if (list.isEmpty() || org.kylepitcock.legacyconnector.core.LegacyConfig.legacyBiomeFrequency() <= 0) return;
         int total = 0;

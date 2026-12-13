@@ -47,12 +47,12 @@ public final class EntitySizes1710 {
     /** Whether {@link #setEyeHeight} reaches the modern player (the size bridge is linked), so its eye height already holds a legacy change. */
     public static boolean appliesEyeHeight() {
         if (attempted) return setEyeHeight != null;
-        if (!ModList.get().isLoaded("pehkui")) return false;
+        if (!org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("pehkui")) return false;
         return helper("setEyeHeight") != null;
     }
 
     private static MethodHandle helper(String method) {
-        if (!ModList.get().isLoaded("pehkui")) {
+        if (!org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("pehkui")) {
             warn("Pehkui is not installed; legacy Entity.setSize and eyeHeight requests will be ignored.", null);
             return null;
         }

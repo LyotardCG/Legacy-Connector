@@ -31,7 +31,7 @@ public final class QuestBookBridge {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
-            if (!LegacyConfig.bridgeEnabled("betterquesting") || !ModList.get().isLoaded("ftbquests")) return;
+            if (!LegacyConfig.bridgeEnabled("betterquesting") || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("ftbquests")) return;
             try {
                 convert(FMLPaths.GAMEDIR.get(), new RuntimeItems());
             } catch (IOException | RuntimeException | LinkageError ex) {

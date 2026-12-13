@@ -39,7 +39,7 @@ public final class HqmBridge {
 
     public static void register() {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
-            if (!LegacyConfig.bridgeEnabled(NAME) || !ModList.get().isLoaded("ftbquests")) return;
+            if (!LegacyConfig.bridgeEnabled(NAME) || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("ftbquests")) return;
             try {
                 convert(FMLPaths.GAMEDIR.get(), new Runtime());
             } catch (IOException | RuntimeException | LinkageError ex) {

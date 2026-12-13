@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 public final class SharedItemModels {
     private static final Map<ResourceLocation, String> FILES = new ConcurrentHashMap<>();
     private static final boolean ENABLED = org.kylepitcock.legacyconnector.core.LegacyConfig.perfShareItemModels()
-            && !net.minecraftforge.fml.ModList.get().isLoaded("modernfix");
+            && !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("modernfix");
     private static boolean registered;
 
     private SharedItemModels() {}
