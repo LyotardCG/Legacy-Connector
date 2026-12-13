@@ -237,16 +237,20 @@ public class Item {
     }
 
     public boolean isDamaged(ItemStack stack) {
-        return stack.getItemDamage() > 0;
+        return stack.mcc$legacyDamage() > 0;
     }
 
     public int getDamage(ItemStack stack) {
         // 1.7.10: the stack's itemDamage, which is the metadata for items that are not damageable.
-        return stack.getItemDamage();
+        return stack.mcc$legacyDamage();
     }
 
     public void setDamage(ItemStack stack, int damage) {
-        stack.mcc$setRawDamage(Math.max(0, damage));
+        // 1.7.10 (Forge): stack.itemDamage = damage, one field for wear and metadata. A stack whose modern item has durability keeps it as wear;
+        // any other (an item with subtypes that counts something in its damage: a gun's spent ammunition) keeps it as its metadata, where
+        // getItemDamage reads it back (as wear the modern stack had no room for it and it stayed 0)
+        // (the stored-value path does both, and keeps the wildcard 32767 of a damageable stack)
+        stack.mcc$setLegacyDamage(Math.max(0, damage));
     }
 
     public int getMetadata(int damage) {
@@ -446,7 +450,7 @@ public class Item {
     }
 
     public int getDisplayDamage(ItemStack stack) {
-        return stack.getItemDamage();
+        return stack.mcc$legacyDamage();
     }
 
     public boolean isBeaconPayment(ItemStack stack) {

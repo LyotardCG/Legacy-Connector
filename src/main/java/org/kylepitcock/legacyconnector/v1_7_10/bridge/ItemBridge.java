@@ -1146,7 +1146,7 @@ public final class ItemBridge {
         }
         nbt.setShort("id", (short) numeric);
         nbt.setByte("Count", (byte) stack.mcc$count());
-        nbt.setShort("Damage", (short) stack.getItemDamage());
+        nbt.setShort("Damage", (short) stack.mcc$legacyDamage()); // the field, as 1.7.10's writeToNBT
         // a stack of size 0 keeps its item (its modern stack is empty and names air: read back, the stack was air)
         nbt.setString("mcc:item", BuiltInRegistries.ITEM.getKey(stack.mcc$displayStack().getItem()).toString());
         String legacyName = nameOf(stack.getItem());

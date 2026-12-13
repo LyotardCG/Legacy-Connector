@@ -179,11 +179,11 @@ public final class ItemStack {
     }
 
     public static int mcc$get$itemDamage(ItemStack s) {
-        return s.getItemDamage();
+        return s.mcc$legacyDamage(); // the field itself, as the Forge hooks' defaults read it
     }
 
     public static void mcc$set$itemDamage(ItemStack s, int value) {
-        s.setItemDamage(value);
+        s.mcc$setLegacyDamage(value);
     }
 
     public static NBTTagCompound mcc$get$stackTagCompound(ItemStack s) {
@@ -239,7 +239,25 @@ public final class ItemStack {
         this.mcc$stack = replacement;
     }
 
+    /** Inside this stack's own Item damage hook: a hook that reads the stack's damage gets the field (no endless recursion). */
+    private boolean mcc$inDamageHook;
+
+    /**
+     * Forge 1.7.10: the item's {@code getDamage(stack)}, so items that keep their wear elsewhere (an energy tool's charge) answer it.
+     * {@link #mcc$legacyDamage} is the stored value the hook's default returns.
+     */
     public int getItemDamage() {
+        if (mcc$item == null || mcc$inDamageHook) return mcc$legacyDamage();
+        mcc$inDamageHook = true;
+        try {
+            return mcc$item.getDamage(this);
+        } finally {
+            mcc$inDamageHook = false;
+        }
+    }
+
+    /** The stored damage or metadata (1.7.10's itemDamage field). */
+    public int mcc$legacyDamage() {
         if (mcc$item == null && mcc$deferredBlock != null) {
             mcc$resolveDeferred();
             if (mcc$deferredBlock != null) return Math.max(0, mcc$deferredMeta);
@@ -249,10 +267,31 @@ public final class ItemStack {
     }
 
     public int getItemDamageForDisplay() {
-        return getItemDamage();
+        if (mcc$item == null || mcc$inDamageHook) return mcc$legacyDamage();
+        mcc$inDamageHook = true;
+        try {
+            return mcc$item.getDisplayDamage(this);
+        } finally {
+            mcc$inDamageHook = false;
+        }
     }
 
+    /** Forge 1.7.10: the item's {@code setDamage(stack, damage)}, so items that turn wear into a drained charge do. */
     public void setItemDamage(int damage) {
+        if (mcc$item == null || mcc$inDamageHook) {
+            mcc$setLegacyDamage(damage);
+            return;
+        }
+        mcc$inDamageHook = true;
+        try {
+            mcc$item.setDamage(this, damage);
+        } finally {
+            mcc$inDamageHook = false;
+        }
+    }
+
+    /** Stores damage or metadata (1.7.10's itemDamage field). */
+    public void mcc$setLegacyDamage(int damage) {
         if (mcc$item == null && mcc$deferredBlock != null) {
             // a stack of a block with no item yet keeps its metadata for when it binds (Thermal Expansion's sawmill sets it per Forestry log, #382)
             mcc$resolveDeferred();
@@ -287,7 +326,14 @@ public final class ItemStack {
     }
 
     public boolean isItemDamaged() {
-        return isItemStackDamageable() && getItemDamage() > 0;
+        if (!isItemStackDamageable()) return false;
+        if (mcc$inDamageHook) return mcc$legacyDamage() > 0;
+        mcc$inDamageHook = true;
+        try {
+            return mcc$item.isDamaged(this);
+        } finally {
+            mcc$inDamageHook = false;
+        }
     }
 
     public boolean getHasSubtypes() {
