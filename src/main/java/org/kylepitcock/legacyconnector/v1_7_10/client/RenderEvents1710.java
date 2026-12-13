@@ -56,9 +56,10 @@ public final class RenderEvents1710 {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !MinecraftForge.EVENT_BUS.mcc$hasListeners(RenderWorldLastEvent.class)) return;
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
-        RenderManager.renderPosX = cam.x;
-        RenderManager.renderPosY = cam.y;
-        RenderManager.renderPosZ = cam.z;
+        var origin = legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        RenderManager.renderPosX = origin.x;
+        RenderManager.renderPosY = origin.y;
+        RenderManager.renderPosZ = origin.z;
         var buffers = mc.renderBuffers().bufferSource();
         // Camera-relative and turned to the camera: at this stage neither the pose stack nor RenderSystem's model-view matrix
         // holds the camera rotation (only the event's model-view does), so everything legacy code drew here was unrotated
