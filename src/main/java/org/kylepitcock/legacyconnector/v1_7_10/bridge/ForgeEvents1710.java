@@ -228,6 +228,7 @@ public final class ForgeEvents1710 {
 
         // first, so legacy listeners see the dimension generator's entries too
         game.addListener(EventPriority.HIGH, ProviderSpawns1710::onPotentialSpawns);
+        org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.register(game);
         game.addListener((net.minecraftforge.event.level.LevelEvent.PotentialSpawns e) -> potentialSpawns(e));
 
         game.addListener(EventPriority.LOWEST, (net.minecraftforge.event.entity.living.LivingChangeTargetEvent e) -> {

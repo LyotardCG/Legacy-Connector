@@ -206,6 +206,102 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         populate(level, chunk, true);
     }
 
+    private static final ClassValue<Boolean> OVERRIDES_LOCATE = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                Class<?> declaring = type.getMethod("findClosestStructure", World.class, String.class, int.class, int.class, int.class).getDeclaringClass();
+                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /** Whether a mod's chunk provider answers {@code findClosestStructure} itself (the shim's and the layer's providers defer to the modern locator). */
+    public static boolean providerOverridesLocate(IChunkProvider provider) {
+        return OVERRIDES_LOCATE.get(provider.getClass());
+    }
+
+    // ------------------------------------------------------------------ recreateStructures
+
+    /** Chunks loaded from disk whose structure starts the mod's provider is to rebuild ({@code IChunkProvider.recreateStructures}), per level. */
+    private static final java.util.Map<net.minecraft.server.level.ServerLevel, java.util.Queue<Long>> RECREATE = new java.util.WeakHashMap<>();
+    private static final int RECREATE_PER_TICK = 8;
+    private static final int RECREATE_QUEUE_MAX = 8192;
+    /** 0 = unknown, 1 = the provider overrides recreateStructures, 2 = it does not. */
+    private volatile int overridesRecreate;
+    private static int recreateFailures;
+
+    /**
+     * 1.7.10's {@code ChunkProviderServer.loadChunk} called {@code recreateStructures} for a chunk read from disk, so the provider's structure
+     * generators knew the starts around it (mob spawn lists asked for a fortress or a temple, structure lookups). A chunk the game generated
+     * ran {@code provideChunk}, which records them. The listener only queues; the server thread drains the queue a few chunks per tick.
+     */
+    public static void register(net.neoforged.bus.api.IEventBus gameBus) {
+        gameBus.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load e) -> {
+            if (e.isNewChunk() || !(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+            if (!(level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator)) return;
+            java.util.Queue<Long> queue;
+            synchronized (RECREATE) {
+                queue = RECREATE.computeIfAbsent(level, k -> new java.util.concurrent.ConcurrentLinkedQueue<>());
+            }
+            if (queue.size() < RECREATE_QUEUE_MAX) queue.add(e.getChunk().getPos().toLong());
+        });
+        gameBus.addListener((net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) -> {
+            if (!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+            java.util.Queue<Long> queue;
+            synchronized (RECREATE) {
+                queue = RECREATE.get(level);
+            }
+            if (queue == null || queue.isEmpty() || !(level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator generator)) return;
+            generator.drainRecreate(level, queue);
+        });
+    }
+
+    private void drainRecreate(net.minecraft.server.level.ServerLevel level, java.util.Queue<Long> queue) {
+        if (overridesRecreate == 2) {
+            queue.clear();
+            return;
+        }
+        IChunkProvider provider = legacy();
+        if (provider == null) {
+            queue.clear();
+            return;
+        }
+        if (overridesRecreate == 0) {
+            boolean own = false;
+            try {
+                Class<?> declaring = provider.getClass().getMethod("recreateStructures", int.class, int.class).getDeclaringClass();
+                own = !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // no such method: nothing to call
+            }
+            overridesRecreate = own ? 1 : 2;
+            if (!own) {
+                queue.clear();
+                return;
+            }
+        }
+        {
+            for (int n = 0; n < RECREATE_PER_TICK; n++) {
+                Long packed = queue.poll();
+                if (packed == null) break;
+                if (!level.hasChunk(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed))) continue;
+                try {
+                    synchronized (LegacyGeneration.monitor(provider)) {
+                        synchronized (provider) {
+                            provider.recreateStructures(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed));
+                        }
+                    }
+                } catch (RuntimeException | LinkageError failure) {
+                    if (recreateFailures++ < 3) LOG.warn("recreateStructures of {} failed for chunk {}", provider.getClass().getName(), new net.minecraft.world.level.ChunkPos(packed), failure);
+                    org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy recreateStructures", provider, failure);
+                }
+            }
+        }
+    }
+
     /** The legacy {@code populate} of one chunk, then (unless a vanilla feature runs them in this dimension) the mods' world generators. */
     void populate(WorldGenLevel level, ChunkAccess chunk, boolean worldGenerators) {
         IChunkProvider provider = legacy();

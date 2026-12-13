@@ -2540,6 +2540,21 @@ public class World implements IBlockAccess {
      * structure locator (what eyes of ender use), within 100 chunks. Null when there is none or this is not the server thread.
      */
     public ChunkPosition findClosestStructure(String name, int x, int y, int z) {
+        // 1.7.10: World.func_147440_a asked the chunk provider; a mod dimension's provider answers for the structures it generates itself
+        var legacy = org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyProviderOf(this);
+        if (legacy != null && org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.providerOverridesLocate(legacy)) {
+            try {
+                return legacy.findClosestStructure(this, name, x, y, z);
+            } catch (RuntimeException | LinkageError failure) {
+                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy findClosestStructure", legacy, failure);
+                return null;
+            }
+        }
+        return mcc$locateStructure(name, x, y, z);
+    }
+
+    /** What the game itself knows: the modern structure locator (the default answer of a chunk provider that has none of its own). */
+    public ChunkPosition mcc$locateStructure(String name, int x, int y, int z) {
         if (name == null || !(mcc$liveLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
         String[] ids = switch (name) {
             case "Stronghold" -> new String[] {"stronghold"};

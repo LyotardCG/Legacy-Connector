@@ -14,6 +14,12 @@ import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
  * the modern chunk cache, so the lists here are empty and the operations answer through the world.
  */
 public class ChunkProviderServer implements IChunkProvider {
+    /** 1.7.10: the server's provider passed the lookup to the generator; here the world asks the mod's own provider when it has one. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.world.ChunkPosition findClosestStructure(World world, String name, int x, int y, int z) {
+        return world == null ? null : world.findClosestStructure(name, x, y, z);
+    }
+
     public final World mcc$world;
     public Set<Long> chunksToUnload = new HashSet<>();
     public boolean loadChunkOnProvideRequest = true;
