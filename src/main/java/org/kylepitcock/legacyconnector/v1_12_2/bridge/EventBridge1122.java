@@ -127,6 +127,9 @@ public final class EventBridge1122 {
                 e.setCanceled(true);
             }
         });
+        // World.addEventListener: the listeners of a legacy world view hear of every entity of the level, not only of those added through its API
+        bus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent e) -> worldListenerEntity(e.getLevel(), e.getEntity(), true));
+        bus.addListener((net.minecraftforge.event.entity.EntityLeaveLevelEvent e) -> worldListenerEntity(e.getLevel(), e.getEntity(), false));
         bus.addListener((net.minecraftforge.event.level.LevelEvent.Load e) -> {
             // a world type with its own generator: the mod's generator exists before the mods hear of the world (RTG's onWorldLoad reads it)
             if (e.getLevel() instanceof net.minecraft.server.level.ServerLevel sl) {
@@ -619,5 +622,24 @@ public final class EventBridge1122 {
             if (picked.isEmpty()) return;
             post(new PlayerEvent.ItemPickupEvent(player(e.getEntity()), item, Stacks1122.fromModern(picked)));
         });
+    }
+
+    private static boolean listenerFailureLogged;
+
+    /** Tells the world view's listeners ({@code World.addEventListener}) that an entity joined or left; nothing happens without a view and listeners. */
+    private static void worldListenerEntity(net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity entity, boolean added) {
+        legacyconnector.v1_12_2.net.minecraft.world.World world = WorldBridge1122.peek(level);
+        if (world == null || world.mcc$listeners().isEmpty()) return;
+        try {
+            var view = EntityBridge1122.wrap(entity);
+            if (view == null) return;
+            if (added) world.onEntityAdded(view);
+            else world.onEntityRemoved(view);
+        } catch (RuntimeException | LinkageError ex) {
+            if (!listenerFailureLogged) {
+                listenerFailureLogged = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("A world event listener failed on an entity event", ex);
+            }
+        }
     }
 }

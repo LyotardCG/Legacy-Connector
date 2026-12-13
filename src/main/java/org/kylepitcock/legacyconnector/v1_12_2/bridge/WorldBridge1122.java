@@ -35,6 +35,11 @@ public final class WorldBridge1122 {
                 : l.isClientSide() ? new legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient(l) : new WorldView(l));
     }
 
+    /** The view of a level when one exists already (null otherwise): hooks that only matter to an existing view must not create one. */
+    public static synchronized World peek(Level level) {
+        return level == null ? null : WORLDS.get(level);
+    }
+
     static {
         // perf.releaseUnloadedLevels: a view holds its level, so every level ever wrapped stayed in memory
         org.kylepitcock.legacyconnector.core.LevelReleases.onLevelUnload(level -> {

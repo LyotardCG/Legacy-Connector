@@ -12,6 +12,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122;
 
 /**
  * Modern menu hosting a 1.12.2 {@link Container}. Clicking, dragging and slot syncing are modern (through {@link LegacySlot1122}s);
@@ -115,15 +116,62 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
      * The client's legacy container can have other slots than the server's (a tile entity that has not arrived yet when the GUI was
      * built): the slots that exist are filled and the rest ignored instead of disconnecting.
      */
+    /** Per container class: which of the packet-side and drag hooks a mod overrides (asked per packet and per click). */
+    private static final ClassValue<boolean[]> HOOKS = new ClassValue<>() {
+        @Override
+        protected boolean[] computeValue(Class<?> type) {
+            return new boolean[] {
+                Hosts1122.overrides(type, "setAll", List.class),
+                Hosts1122.overrides(type, "putStackInSlot", int.class, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class),
+                Hosts1122.overrides(type, "canDragIntoSlot", legacyconnector.v1_12_2.net.minecraft.inventory.Slot.class),
+                Hosts1122.overrides(type, "canMergeSlot", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class,
+                        legacyconnector.v1_12_2.net.minecraft.inventory.Slot.class)};
+        }
+    };
+
+    /**
+     * The client's legacy container can have other slots than the server's (a tile entity that has not arrived yet when the GUI was
+     * built): the slots that exist are filled and the rest ignored instead of disconnecting. 1.12's client applied the window-items
+     * packet through {@code Container.setAll} (the base stores into the slots and never comes back here, so a super call cannot loop).
+     */
     @Override
     public void initializeContents(int stateId, List<net.minecraft.world.item.ItemStack> items, net.minecraft.world.item.ItemStack carried) {
-        for (int i = 0; i < items.size() && i < slots.size(); i++) getSlot(i).set(items.get(i));
+        boolean[] hooks = HOOKS.get(legacy.getClass());
+        int n = Math.min(items.size(), slots.size());
+        if (hooks[0]) {
+            List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> all = new java.util.ArrayList<>(n);
+            for (int i = 0; i < n; i++) all.add(Stacks1122.fromModern(items.get(i)));
+            legacy.setAll(all);
+        } else if (hooks[1]) {
+            for (int i = 0; i < n; i++) legacy.putStackInSlot(i, Stacks1122.fromModern(items.get(i)));
+        } else {
+            for (int i = 0; i < n; i++) getSlot(i).set(items.get(i));
+        }
         setCarried(carried);
     }
 
+    /** The set-slot packet went through {@code Container.putStackInSlot} (a mod's override sees it). */
     @Override
     public void setItem(int slot, int stateId, net.minecraft.world.item.ItemStack stack) {
-        if (slot >= 0 && slot < slots.size()) super.setItem(slot, stateId, stack);
+        if (slot < 0 || slot >= slots.size()) return;
+        if (HOOKS.get(legacy.getClass())[1]) {
+            legacy.putStackInSlot(slot, Stacks1122.fromModern(stack));
+            for (int guard = 0; getStateId() != stateId && guard < 32768; guard++) incrementStateId();
+            return;
+        }
+        super.setItem(slot, stateId, stack);
+    }
+
+    @Override
+    public boolean canDragTo(net.minecraft.world.inventory.Slot slot) {
+        if (HOOKS.get(legacy.getClass())[2] && slot instanceof LegacySlot1122 s) return legacy.canDragIntoSlot(s.legacy());
+        return super.canDragTo(slot);
+    }
+
+    @Override
+    public boolean canTakeItemForPickAll(net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot) {
+        if (HOOKS.get(legacy.getClass())[3] && slot instanceof LegacySlot1122 s && !legacy.canMergeSlot(Stacks1122.fromModern(stack), s.legacy())) return false;
+        return super.canTakeItemForPickAll(stack, slot);
     }
 
     /** A progress bar value from the server's {@code sendWindowProperty}. */

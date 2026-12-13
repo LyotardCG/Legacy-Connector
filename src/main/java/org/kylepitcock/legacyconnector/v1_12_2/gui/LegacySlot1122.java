@@ -151,8 +151,25 @@ public final class LegacySlot1122 extends Slot {
     @Override
     public com.mojang.datafixers.util.Pair<net.minecraft.resources.ResourceLocation, net.minecraft.resources.ResourceLocation> getNoItemIcon() {
         String name = legacy.getSlotTexture();
+        net.minecraft.resources.ResourceLocation atlas = net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS;
+        // a mod that draws its own sprite (AE2's size-one slots, BuildCraft's filtered buffer) overrides these; the base's answers are
+        // the name above on the blocks atlas, so only an override is asked
+        Class<?> type = legacy.getClass();
+        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(type, "getBackgroundSprite")) {
+            var sprite = legacy.getBackgroundSprite();
+            name = sprite == null ? null : sprite.getIconName();
+        }
         if (name == null || name.isEmpty()) return null;
-        return com.mojang.datafixers.util.Pair.of(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS,
-                org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.modernName(name));
+        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(type, "getBackgroundLocation")) {
+            var location = legacy.getBackgroundLocation();
+            if (location != null) atlas = location.mcc$modern();
+        }
+        return com.mojang.datafixers.util.Pair.of(atlas, org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.modernName(name));
+    }
+
+    /** Whether two slots share an inventory (a mod's slot may compare its own wrapper); the base answer is the same as the modern one. */
+    @Override
+    public boolean isSameInventory(Slot other) {
+        return other instanceof LegacySlot1122 o ? legacy.isSameInventory(o.legacy) : super.isSameInventory(other);
     }
 }

@@ -153,6 +153,7 @@ public abstract class TileEntity implements ICapabilityProvider {
             ctor.setAccessible(true);
             TileEntity te = ctor.newInstance();
             te.setWorld(world);
+            te.mcc$worldCreate(world);
             te.readFromNBT(compound);
             return te;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -235,6 +236,11 @@ public abstract class TileEntity implements ICapabilityProvider {
     /** Sets the world while the tile entity is created (before it is added; chunk loading). */
     protected void setWorldCreate(World worldIn) {
         this.world = worldIn;
+    }
+
+    /** {@code TileEntity.create} called {@code setWorldCreate} before {@code readFromNBT} (the bridges loading saved tile entities do the same). */
+    public final void mcc$worldCreate(World worldIn) {
+        setWorldCreate(worldIn);
     }
 
     /** 1.12's tile entity logger (mods fetch it by reflection or method handle to report load failures). */

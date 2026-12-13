@@ -82,6 +82,7 @@ public final class TileEntityBridge1122 {
         }
         if (te != null) {
             te.setWorld(world);
+            te.mcc$worldCreate(world);
             te.readFromNBT(tag);
         }
         return te;
