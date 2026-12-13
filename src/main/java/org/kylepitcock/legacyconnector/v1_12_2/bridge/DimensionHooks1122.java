@@ -37,7 +37,7 @@ public final class DimensionHooks1122 {
         try {
             if (!(e.getEntity() instanceof ServerPlayer sp) || e.isFromEndFight()) return;
             DimensionTransition original = e.getDimensionTransition();
-            if (!original.missingRespawnBlock()) return;
+            if (sp.getRespawnPosition() != null && !original.missingRespawnBlock()) return;
             ServerLevel died = sp.serverLevel();
             if (died.dimension() == Level.OVERWORLD || !(WorldBridge1122.wrap(died) instanceof WorldServer ws)) return;
             WorldProvider provider = World.mcc$get$provider(ws);
@@ -49,7 +49,7 @@ public final class DimensionHooks1122 {
                 target = WorldBridge1122.levelOf(died.getServer(), dim);
                 if (target == null) return;
             }
-            if (target.dimension() == Level.OVERWORLD) return;
+            if (target == original.newLevel()) return;
             var pos = target.getSharedSpawnPos();
             target.getChunk(pos);
             var spot = target.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos);

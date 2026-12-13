@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory;
 public final class DimensionHooks1710 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
     private static volatile int failures;
+    private static int diag;
 
     private DimensionHooks1710() {}
 
@@ -52,8 +53,13 @@ public final class DimensionHooks1710 {
         try {
             if (!(e.getEntity() instanceof ServerPlayer sp) || e.isFromEndFight()) return;
             DimensionTransition original = e.getDimensionTransition();
-            // a valid bed (or anchor) decides, as the stored bed of the dimension did
-            if (!original.missingRespawnBlock()) return;
+            if (diag++ < 12) {
+                LOG.info("respawn position event: died in {}, vanilla transition to {} (missing respawn block: {}, stored respawn {} in {}, forced {})",
+                        sp.serverLevel().dimension().location(), original.newLevel().dimension().location(), original.missingRespawnBlock(), sp.getRespawnPosition(),
+                        sp.getRespawnDimension().location(), sp.isRespawnForced());
+            }
+            // a valid bed (or anchor) decides, as the stored bed of the dimension did (without a stored one the transition is not marked as missing)
+            if (sp.getRespawnPosition() != null && !original.missingRespawnBlock()) return;
             ServerLevel died = sp.serverLevel();
             if (died.dimension() == Level.OVERWORLD || !(World.mcc$wrap(died) instanceof WorldServer ws)) return;
             WorldProvider provider = World.mcc$get$provider(ws);
@@ -65,8 +71,8 @@ public final class DimensionHooks1710 {
                 target = DimensionBridge.level(died.getServer(), dim);
                 if (target == null) return;
             }
-            // the overworld is NeoForge's own answer (its world spawn)
-            if (target.dimension() == Level.OVERWORLD || target == original.newLevel()) return;
+            // the layer already lands a death without a bed in the dimension it happened in; only a different answer needs a transition
+            if (target == original.newLevel()) return;
             net.minecraft.core.BlockPos spot = EntityBridge.safeSpot(target, target.getSharedSpawnPos());
             e.setDimensionTransition(new DimensionTransition(target, Vec3.atBottomCenterOf(spot), Vec3.ZERO, target.getSharedSpawnAngle(), 0.0F,
                     original.missingRespawnBlock(), original.postDimensionTransition()));
