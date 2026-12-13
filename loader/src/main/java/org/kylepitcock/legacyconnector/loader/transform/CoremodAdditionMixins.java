@@ -187,6 +187,34 @@ final class CoremodAdditionMixins {
         }
     }
 
+    /**
+     * Makes the linker see what the generated mixins among {@code nodes} (this jar's own, already in the jar's names) add: each public instance method is
+     * recorded on every target class, so the mod's calls of it link to the added method instead of a stub of a missing member (a coremod that adds
+     * methods to vanilla containers and calls them from its own code). Returns how many methods were recorded.
+     */
+    static int registerAdded(java.util.Collection<ClassNode> nodes, Hierarchy hierarchy) {
+        int n = 0;
+        for (ClassNode node : nodes) {
+            if (!node.name.startsWith(PACKAGE) || node.invisibleAnnotations == null) continue;
+            List<String> targets = new ArrayList<>();
+            for (AnnotationNode a : node.invisibleAnnotations) {
+                if (!MIXIN_DESC.equals(a.desc) || a.values == null) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if (!"value".equals(a.values.get(i)) || !(a.values.get(i + 1) instanceof List<?> list)) continue;
+                    for (Object t : list) if (t instanceof Type type) targets.add(type.getInternalName());
+                }
+            }
+            for (MethodNode m : node.methods) {
+                if (m.name.startsWith("<") || (m.access & Opcodes.ACC_STATIC) != 0 || (m.access & Opcodes.ACC_PUBLIC) == 0) continue;
+                for (String target : targets) {
+                    hierarchy.addMixinMethod(target, m.name + m.desc);
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     /** The mixin config of the generated classes among {@code translated} (class names of the translated jar), or null when the jar has none. */
     static byte[] config(LegacyJar jar, Set<String> translated) {
         String pkg = packageOf(jar);

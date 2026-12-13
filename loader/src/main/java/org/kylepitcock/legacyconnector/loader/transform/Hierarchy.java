@@ -226,15 +226,32 @@ public final class Hierarchy {
             if (c == null) continue;
             Integer access = c.methods.get(name + desc);
             if (access != null) return access;
+            if (mixinAdds(n, name + desc)) return org.objectweb.asm.Opcodes.ACC_PUBLIC;
             if (c.superName != null) todo.add(c.superName);
             todo.addAll(c.interfaces);
         }
         return null;
     }
 
+    /** Instance methods a generated coremod mixin of the jar being linked adds to a class (owner -> name + descriptor): see {@link #addMixinMethod}. */
+    private final Map<String, java.util.Set<String>> mixinMethods = new HashMap<>();
+
+    /**
+     * Records that a mixin generated into the jar being linked adds this public instance method to {@code owner} (a coremod's added method on a shim
+     * class: {@code CoremodAdditionMixins}). Calls of it then resolve, and reach the method the mixin adds instead of a stub of a missing member.
+     */
+    public void addMixinMethod(String owner, String nameAndDesc) {
+        mixinMethods.computeIfAbsent(owner, k -> new java.util.HashSet<>()).add(nameAndDesc);
+    }
+
+    private boolean mixinAdds(String owner, String nameAndDesc) {
+        var added = mixinMethods.get(owner);
+        return added != null && added.contains(nameAndDesc);
+    }
+
     private Lookup searchMethod(ClassInfo c, String name, String desc, java.util.Set<String> seen) {
         if (!seen.add(c.name)) return Lookup.MISSING_MEMBER;
-        if (c.hasMethod(name, desc)) return Lookup.FOUND;
+        if (c.hasMethod(name, desc) || mixinAdds(c.name, name + desc)) return Lookup.FOUND;
         // Signature-polymorphic methods (MethodHandle.invoke*, VarHandle.*) accept any descriptor.
         if ((c.name.equals("java/lang/invoke/MethodHandle") || c.name.equals("java/lang/invoke/VarHandle"))
                 && c.methods.keySet().stream().anyMatch(k -> k.startsWith(name + "("))) {

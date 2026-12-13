@@ -583,6 +583,8 @@ public final class LegacyJarTransformer {
         }
 
         if (optionalCaptures > 0) result.notes.add(optionalCaptures + " local-capturing mixin callback(s) on shim classes skip the injection if the target locals differ");
+        // methods this jar's generated coremod mixins add to Minecraft classes link as present (CoremodAdditionMixins.addTo put the mixins in the jar)
+        CoremodAdditionMixins.registerAdded(nodes.values(), hierarchy);
 
         if (version == LegacyVersion.V1_12_2) {
             int bridgedAccessors = 0;

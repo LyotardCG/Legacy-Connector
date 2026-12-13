@@ -102,4 +102,29 @@ class CoremodAdditionMixinsTest {
         assertNotNull(CoremodAdditionMixins.mixin(chunk(), extended(), "mcc_coremod/j1/", Set.of("mod/IExtraChunkData"), done));
         assertNull(CoremodAdditionMixins.mixin(chunk(), extended(), "mcc_coremod/j1/", Set.of("mod/IExtraChunkData"), done));
     }
+    /** A method a generated mixin adds to a Minecraft class resolves for the linker, so the mod's own calls of it are not stubbed as missing. */
+    @Test
+    void methodsAGeneratedMixinAddsResolve() {
+        ClassNode before = chunk();
+        ClassNode after = chunk();
+        MethodNode added = new MethodNode(Opcodes.ACC_PUBLIC, "mod$rowSize", "()I", null, null);
+        added.visitIntInsn(Opcodes.BIPUSH, 9);
+        added.visitInsn(Opcodes.IRETURN);
+        added.visitMaxs(1, 1);
+        after.methods.add(added);
+        ClassNode mixin = CoremodAdditionMixins.mixin(before, after, "mcc_coremod/j1/", Set.of(), new HashSet<>(), true, true, n -> false);
+        assertNotNull(mixin);
+        var hierarchy = new Hierarchy(org.kylepitcock.legacyconnector.loader.shim.ShimIndex.empty(), getClass().getClassLoader());
+        hierarchy.addLocal(org.kylepitcock.legacyconnector.loader.shim.ClassInfo.of(chunk()));
+        ClassNode sub = new ClassNode();
+        sub.name = "mod/MyChunk";
+        sub.superName = CHUNK;
+        hierarchy.addLocal(org.kylepitcock.legacyconnector.loader.shim.ClassInfo.of(sub));
+        assertEquals(Hierarchy.Lookup.MISSING_MEMBER, hierarchy.resolveMethod("mod/MyChunk", "mod$rowSize", "()I"));
+        assertEquals(1, CoremodAdditionMixins.registerAdded(List.of(mixin), hierarchy));
+        assertEquals(Hierarchy.Lookup.FOUND, hierarchy.resolveMethod(CHUNK, "mod$rowSize", "()I"));
+        assertEquals(Hierarchy.Lookup.FOUND, hierarchy.resolveMethod("mod/MyChunk", "mod$rowSize", "()I"));
+        assertEquals(Integer.valueOf(Opcodes.ACC_PUBLIC), hierarchy.resolvedMethodAccess("mod/MyChunk", "mod$rowSize", "()I"));
+        assertEquals(Hierarchy.Lookup.MISSING_MEMBER, hierarchy.resolveMethod(CHUNK, "mod$other", "()I"));
+    }
 }
