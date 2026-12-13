@@ -28,7 +28,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  *
  * <p>Site forms, after {@code <class>.<method><desc>#}:
  * <ul>
- * <li>{@code head-cancel}: called first; the method returns when the hook answers true;</li>
+ * <li>{@code head-cancel}: called first; the method returns on the hook's answer (true, or false where the list's op column says {@code ifne_return});</li>
  * <li>{@code replace:<name><desc>}: stands in for that call (the hook takes the receiver first);</li>
  * <li>{@code const:<value>}: receives or replaces that constant;</li>
  * <li>{@code tail}: called before the method's last return;</li>
@@ -40,6 +40,9 @@ public final class CoremodHookDiscovery {
     private CoremodHookDiscovery() {}
 
     /** One hook call: where it is, what is called, and the other instructions of the same edit. */
+    /** {@link Hook#combineOp()} of a hook after which the method returns when the hook answers false. */
+    public static final String RETURNS_ON_FALSE = "ifne_return";
+
     public record Hook(String site, String owner, String name, String desc, List<String> added, List<String> removed) {
         /**
          * The arithmetic instruction the transformer put right after the call ({@code fmul}: the value on the stack is combined with the hook's result
@@ -47,8 +50,11 @@ public final class CoremodHookDiscovery {
          */
         public String combineOp() {
             int at = added.indexOf("invokestatic " + owner + "." + name + desc);
-            if (at < 0 || at + 1 >= added.size() || !removed.isEmpty()) return "";
+            if (at < 0 || at + 1 >= added.size()) return "";
             String next = added.get(at + 1);
+            // a head hook that jumps over the return when it answers true: the method returns when it answers false
+            if (next.equals("ifne") && at + 2 < added.size() && added.get(at + 2).endsWith("return") && desc.endsWith(")Z")) return RETURNS_ON_FALSE;
+            if (!removed.isEmpty()) return "";
             if (!next.matches("[ifd](mul|div|add|sub)|iand|ior|ixor")) return "";
             // Only record the simple proven shape: DUP, reference-argument loads, hook, operation. Other stack edits are not inferred.
             boolean duplicate = !added.isEmpty() && added.get(0).equals("dup")

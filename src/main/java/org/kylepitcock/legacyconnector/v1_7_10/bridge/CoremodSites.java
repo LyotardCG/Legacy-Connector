@@ -42,6 +42,9 @@ public final class CoremodSites {
     private static final String SYNTH = "legacyconnector_synth.v1_7_10.";
 
     /** A discovered hook call: where, and the static method. */
+    /** The loader's op column for a head hook that returns on false (CoremodHookDiscovery.RETURNS_ON_FALSE). */
+    static final String RETURNS_ON_FALSE = "ifne_return";
+
     private record Listed(String site, String owner, String name, String desc, String op) {}
 
     /** The same, keyed with the {@code @n} of repeats kept (the first occurrence has none): a place key written {@code =site@3} asks for that occurrence only. */
@@ -1089,7 +1092,9 @@ public final class CoremodSites {
         public boolean cancels(Object... values) {
             boolean cancel = false;
             for (Bound b : bound()) {
-                if (!b.combiner && Boolean.TRUE.equals(call(b, values))) cancel = true;
+                if (b.combiner) continue;
+                // a coremod that jumps over its return on true (ifne) returns on false
+                if (RETURNS_ON_FALSE.equals(b.op) ? Boolean.FALSE.equals(call(b, values)) : Boolean.TRUE.equals(call(b, values))) cancel = true;
             }
             return cancel;
         }
@@ -1133,7 +1138,7 @@ public final class CoremodSites {
                 Object r = call(b, values);
                 if (r == null) continue;
                 boolean duplicated = b.op.endsWith("_dup");
-                String op = duplicated ? b.op.substring(0, b.op.length() - 4) : b.op;
+                String op = RETURNS_ON_FALSE.equals(b.op) ? "" : duplicated ? b.op.substring(0, b.op.length() - 4) : b.op;
                 boolean useOp = !op.isEmpty() && (duplicated || !takes(b, index));
                 Bound combine = takes(b, index) || useOp ? null : combiner(all, b);
                 if (useOp && values[index] instanceof Boolean v && r instanceof Boolean n) {
