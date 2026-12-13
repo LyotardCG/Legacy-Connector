@@ -250,6 +250,9 @@ public class DamageSource {
         Entity direct = getImmediateSource();
         var attacker = trueSource == null ? null : trueSource.mcc$entity;
         var directModern = direct == null ? null : direct.mcc$entity;
+        // the flags through their methods: a mod's source may override them instead of calling the setters
+        boolean projectile = isProjectile(), magicDamage = isMagicDamage(), explosion = isExplosion(), fireDamage = isFireDamage();
+        boolean unblockable = isUnblockable();
         switch (damageType) {
             case "inFire": return sources.inFire();
             case "lightningBolt": return sources.lightningBolt();
@@ -276,9 +279,10 @@ public class DamageSource {
         if (attacker instanceof net.minecraft.world.entity.LivingEntity l && !projectile && !magicDamage && !explosion) return sources.mobAttack(l);
         if (magicDamage) return directModern != null ? sources.indirectMagic(directModern, attacker) : sources.magic();
         if (explosion) return sources.explosion(directModern, attacker);
-        if (fireDamage) return isUnblockable ? sources.onFire() : sources.inFire();
+        if (fireDamage) return unblockable ? sources.onFire() : sources.inFire();
         if (projectile && directModern != null) return sources.thrown(directModern, attacker);
-        return sources.generic();
+        // modern generic() bypasses armor; a mod's own type that never asked to bypass it must be reduced by armor and wear it
+        return unblockable || isDamageAbsolute() ? sources.generic() : sources.cactus();
     }
 
     // ------------------------------------------------------------------ projectile and explosion sources, messages (area E, 1.12.2)

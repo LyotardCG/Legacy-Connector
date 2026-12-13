@@ -304,7 +304,8 @@ public final class ItemStack {
 
     public boolean attemptDamageItem(int amount, Random random) {
         if (!isItemStackDamageable()) return false;
-        int damage = getItemDamage() + amount;
+        // added as a long and stopped just past breaking: a huge amount wrapped negative and repaired the item
+        int damage = (int) Math.min((long) getItemDamage() + amount, (long) getMaxDamage() + 1);
         setItemDamage(damage);
         return damage > getMaxDamage();
     }

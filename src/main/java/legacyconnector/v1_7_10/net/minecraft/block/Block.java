@@ -693,8 +693,20 @@ public class Block {
         return !getMaterial().blocksMovement();
     }
 
+    /** Forge 1.7.10: the wither and the dragon may not break the blocks the game protects from them (the modern immunity tags). */
     public boolean canEntityDestroy(IBlockAccess world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        return true;
+        var modern = entity == null ? null : entity.mcc$entity;
+        boolean wither = modern instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
+        boolean dragon = modern instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+        if ((!wither && !dragon) || world == null) return true;
+        net.minecraft.world.level.block.state.BlockState state;
+        try {
+            state = world.mcc$modernState(x, y, z);
+        } catch (RuntimeException e) {
+            return true;
+        }
+        if (state == null) return true;
+        return !state.is(wither ? net.minecraft.tags.BlockTags.WITHER_IMMUNE : net.minecraft.tags.BlockTags.DRAGON_IMMUNE);
     }
 
     public void velocityToAddToEntity(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,

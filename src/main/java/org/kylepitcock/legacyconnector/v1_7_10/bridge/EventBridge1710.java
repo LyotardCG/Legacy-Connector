@@ -1296,6 +1296,10 @@ public final class EventBridge1710 {
 
     static DamageSource legacySource(net.minecraft.world.damagesource.DamageSource modern) {
         String type = modern.getMsgId();
+        // 1.7.10's anvil and falling-block damage had no entity; the modern ones carry the falling block entity, which legacy mobs would take
+        // as their attacker (EntityMob.attackEntityFrom keeps the source's entity as its target and casts it to a living entity)
+        if (type.equals("anvil")) return DamageSource.anvil;
+        if (type.equals("fallingBlock") || type.equals("fallingStalactite")) return DamageSource.fallingBlock;
         if (modern.getDirectEntity() != null || modern.getEntity() != null) return DamageSource.mcc$wrap(modern);
         // Vanilla environmental sources are the legacy singletons (mods compare with == or read the flags: ProjectE's fire immunity).
         switch (type) {
@@ -1354,6 +1358,12 @@ public final class EventBridge1710 {
                     && adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor armor) points += armor.damageReduceAmount;
         }
         return points;
+    }
+
+    /** At most the wear that can still matter: enough to break the stack even if Unbreaking spared every point it could (per-point loops stay short). */
+    public static int cappedWear(net.minecraft.world.item.ItemStack stack, int amount) {
+        long left = (long) stack.getMaxDamage() - stack.getDamageValue() + 1;
+        return (int) Math.max(1, Math.min(amount, left * 4));
     }
 
     /** Applies the 1.7.10 armour a living entity wears to incoming damage, as Forge 1.7.10's ApplyArmor (1.7.10 slots: 0 boots .. 3 helmet). */

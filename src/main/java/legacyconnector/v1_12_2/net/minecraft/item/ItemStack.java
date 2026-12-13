@@ -432,7 +432,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             net.minecraft.world.entity.EquipmentSlot slot = l.getMainHandItem() == b ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
                     : l.getOffhandItem() == b ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : null;
             if (slot != null) {
-                b.hurtAndBreak(amount, l, mcc$e -> mcc$e.broadcastBreakEvent(slot));
+                b.hurtAndBreak(mcc$cappedDamage(amount), l, mcc$e -> mcc$e.broadcastBreakEvent(slot));
                 return;
             }
         }
@@ -448,6 +448,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (amount > 0) {
             int unbreaking = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
                     legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("unbreaking"), this);
+            // never more points than can still matter: a huge hit (an instant-kill source through ISpecialArmor) looped billions of times
+            amount = (int) Math.min(amount, ((long) getMaxDamage() - getItemDamage() + 1) * (unbreaking + 1));
             int saved = 0;
             for (int i = 0; unbreaking > 0 && i < amount; i++) {
                 if (random.nextInt(unbreaking + 1) > 0) saved++;
@@ -455,8 +457,13 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             amount -= saved;
             if (amount <= 0) return false;
         }
-        setItemDamage(getItemDamage() + amount);
+        setItemDamage((int) Math.min((long) getItemDamage() + amount, (long) getMaxDamage() + 1));
         return getItemDamage() > getMaxDamage();
+    }
+
+    /** A damage amount cut to what can still matter for this stack (modern per-point loops stay short). */
+    private int mcc$cappedDamage(int amount) {
+        return (int) Math.max(0, Math.min(amount, ((long) getMaxDamage() - getItemDamage() + 1) * 4));
     }
 
     public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability,
