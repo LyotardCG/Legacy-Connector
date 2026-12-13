@@ -388,6 +388,8 @@ public class World implements IBlockAccess {
         if (key != Long.MIN_VALUE && w.mcc$entityList != null && w.mcc$entityListKey == key) return w.mcc$entityList;
         List<Entity> out = new ArrayList<>();
         if (live instanceof ServerLevel s) {
+            // only the server thread may walk the entity storage (a mod's worker or a generation thread on the live view raced its adds and removes)
+            if (!s.getServer().isSameThread()) return out;
             for (var e : s.getAllEntities()) out.add(EntityBridge1122.wrap(e));
         } else if (live != null && live.isClientSide()) {
             for (var e : org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldClient1122.entities(live)) out.add(EntityBridge1122.wrap(e));
@@ -401,7 +403,8 @@ public class World implements IBlockAccess {
 
     /** The legacy tile entities of the loaded chunks (a snapshot, built once per tick). */
     public static List<TileEntity> mcc$get$loadedTileEntityList(World w) {
-        if (w.serverLevel() == null) return new ArrayList<>();
+        // the chunk map is the server thread's: another thread walking it raced chunk loads and unloads
+        if (w.serverLevel() == null || !w.serverLevel().getServer().isSameThread()) return new ArrayList<>();
         long key = mcc$tickKey(w.serverLevel());
         if (w.mcc$tileList != null && w.mcc$tileListKey == key) return w.mcc$tileList;
         List<TileEntity> out = new ArrayList<>();
@@ -1782,7 +1785,7 @@ public class World implements IBlockAccess {
     }
 
     public int countEntities(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType type, boolean forSpawnCount) {
-        if (!(mcc$liveLevel() instanceof ServerLevel sl)) return 0;
+        if (!(mcc$liveLevel() instanceof ServerLevel sl) || !sl.getServer().isSameThread()) return 0;
         var category = switch (type.name()) {
             case "MONSTER" -> net.minecraft.world.entity.MobCategory.MONSTER;
             case "CREATURE" -> net.minecraft.world.entity.MobCategory.CREATURE;

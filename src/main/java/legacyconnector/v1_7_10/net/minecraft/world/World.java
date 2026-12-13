@@ -588,7 +588,7 @@ public class World implements IBlockAccess {
      * read cost entities squared per tick. Entities legacy code spawns or removes through this world are added or dropped at once.
      */
     public static List mcc$get$loadedEntityList(World w) {
-        Level level = w.mcc$fullLevel();
+        Level level = w.mcc$levelObject();
         if (!(level instanceof ServerLevel s)) {
             if (level == null || !level.isClientSide()) return new ArrayList<>();
             // the client's world held its entities too: Traincraft finds the train of its GUI (openGui x = entity id) in it
@@ -599,6 +599,9 @@ public class World implements IBlockAccess {
             w.mcc$entityListTick = clientTick;
             return clientOut;
         }
+        // only the server thread may walk the level's entity storage: a generation thread (a region view on C2ME's or the game's workers) iterating
+        // it raced the server's adds and removes; such a thread sees no loaded entities (its region's own come through getEntitiesWithinAABB)
+        if (!s.getServer().isSameThread()) return new ArrayList<>();
         int tick = s.getServer().getTickCount();
         // entities of the chunks around players arrive a few ticks after the chunk (a player just moved here): wait for them
         boolean waited = s.getServer().isSameThread() && org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityLoading.awaitAround(s);
@@ -2453,7 +2456,8 @@ public class World implements IBlockAccess {
 
     /** How many entities of the spawn category the world holds ({@code forSpawnCount}: only those that count against the mob cap). */
     public int countEntities(legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType type, boolean forSpawnCount) {
-        if (type == null || !(mcc$fullLevel() instanceof ServerLevel s)) return 0;
+        // the server thread only (see mcc$get$loadedEntityList): a generator's spawn checks count nothing rather than race the entity storage
+        if (type == null || !(mcc$levelObject() instanceof ServerLevel s) || !s.getServer().isSameThread()) return 0;
         var category = type.mcc$modern();
         int n = 0;
         for (var e : s.getAllEntities()) {
