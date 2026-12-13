@@ -331,7 +331,18 @@ public class World implements IBlockAccess {
     // Per-tick snapshots of the entity, tile entity and player lists. Mods read these fields on every step of a loop or for every mob
     // (Scape and Run Parasites scan loadedEntityList in each mob's AI), so building them per read cost entities squared per tick.
     // A snapshot is a plain list, so a mob spawned while iterating cannot throw ConcurrentModificationException.
-    private List<Entity> mcc$entityList;
+    private volatile List<Entity> mcc$entityList;
+    /** Entities generators spawned into generation regions that the live level does not hold yet (see mcc$get$loadedEntityList). */
+    private final java.util.concurrent.ConcurrentLinkedQueue<Entity> mcc$generated = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** Server thread: forgets generator-spawned entities that joined the level (they are in the list now) or were removed. */
+    private void mcc$pruneGenerated() {
+        if (mcc$generated.isEmpty()) return;
+        mcc$generated.removeIf(e -> {
+            var m = e.mcc$modern();
+            return m == null || m.isRemoved() || m.isAddedToLevel();
+        });
+    }
     private long mcc$entityListKey = Long.MIN_VALUE;
     private List<TileEntity> mcc$tileList;
     private long mcc$tileListKey = Long.MIN_VALUE;
@@ -384,8 +395,19 @@ public class World implements IBlockAccess {
 
     public static List<Entity> mcc$get$loadedEntityList(World w) {
         Level live = w.mcc$liveLevel();
+        if (live == null && w.level instanceof ServerLevel) {
+            // a generator thread (the world is a generation region here, which must not reach the live level's entity sections): 1.12 generated
+            // and decorated on the server thread with the live list in hand, and mods cap what they spawn while generating by its size (The
+            // Betweenlands' chunk-time mob spawning stops at its hard entity limit). The list the server thread built last stands for it.
+            // plus what generators spawned since: those sit in proto chunks the live level does not hold yet (1.12 listed them at once)
+            List<Entity> published = w.mcc$entityList;
+            List<Entity> out = published != null ? new ArrayList<>(published) : new ArrayList<>();
+            out.addAll(w.mcc$generated);
+            return out;
+        }
         long key = mcc$tickKey(live);
         if (key != Long.MIN_VALUE && w.mcc$entityList != null && w.mcc$entityListKey == key) return w.mcc$entityList;
+        w.mcc$pruneGenerated();
         List<Entity> out = new ArrayList<>();
         if (live instanceof ServerLevel s) {
             // only the server thread may walk the entity storage (a mod's worker or a generation thread on the live view raced its adds and removes)
