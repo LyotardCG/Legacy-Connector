@@ -310,13 +310,15 @@ public class Item {
 
     /** Whether the mod's own class (not the shim) overrides {@code getCreativeTabs}. */
     public boolean mcc$overridesCreativeTabs() {
-        for (Class<?> c = getClass(); c != null && c != Object.class && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            try {
-                c.getDeclaredMethod("getCreativeTabs");
-                return true;
-            } catch (NoSuchMethodException e) {
-                // next superclass
-            }
+        return MCC_OVERRIDES_TABS.computeIfAbsent(getClass(), Item::mcc$scanOverridesCreativeTabs);
+    }
+
+    /** The answer per class: the lookup throws a NoSuchMethodException per class level and ran per item per tab (JEI's creative list froze the client for 30 s). */
+    private static final java.util.Map<Class<?>, Boolean> MCC_OVERRIDES_TABS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean mcc$scanOverridesCreativeTabs(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Object.class && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().equals("getCreativeTabs") && m.getParameterCount() == 0) return true;
         }
         return false;
     }
