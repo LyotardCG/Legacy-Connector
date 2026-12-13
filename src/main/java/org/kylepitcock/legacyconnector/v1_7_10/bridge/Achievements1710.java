@@ -132,9 +132,6 @@ public final class Achievements1710 {
         desc.addProperty("translate", a.mcc$descriptionKey());
         display.add("title", title);
         display.add("description", desc);
-        // earning it pops the game's advancement toast and chat line, as 1.7.10 showed its achievement banner (the tab roots stay quiet)
-        display.addProperty("show_toast", true);
-        display.addProperty("announce_to_chat", true);
         JsonObject json = new JsonObject();
         json.addProperty("parent", parent.toString());
         json.add("display", display);
