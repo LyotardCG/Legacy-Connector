@@ -25,6 +25,7 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
     private final int meta;
     private final boolean customName;
     private final boolean customRarity;
+    private final boolean customBookEnchant;
 
     public LegacyItemAdapter(Item legacy, int meta, Properties properties) {
         super(properties);
@@ -32,6 +33,8 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
         this.meta = meta;
         this.customName = LegacyBlockAdapter.overrides(legacy, "getItemStackDisplayName", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
         this.customRarity = LegacyBlockAdapter.overrides(legacy, "getRarity", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
+        this.customBookEnchant = LegacyBlockAdapter.overrides(legacy, "isBookEnchantable", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class,
+                legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
     }
 
     @Override
