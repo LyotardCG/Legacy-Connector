@@ -77,13 +77,27 @@ public final class DeferredGenWrites {
         // walls again at every step (Advanced Lightsabers' crystal caves filled the whole queue, and other structures lost their blocks)
         BlockState before = STATES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(key, state);
         if (before == state) return;
-        // a different block now waits here: the stand-in tile entity made for the earlier block is not this block's (The Betweenlands'
-        // dungeon puts urns, rune doors and alcoves on the same spot in turn and casts what getTileEntity returns)
-        if (before != null && before.getBlock() != state.getBlock()) {
+        // another block: its tile entity is a new one (1.7.10/1.12 TileEntity.shouldRefresh), never the replaced block's stand-in
+        if (before != null && !sameBlock(before, state)) {
             Map<BlockPos, Object> tiles = TILES.get(level);
             if (tiles != null) tiles.remove(key);
         }
         add(level, new Write(key, state, -1));
+    }
+
+    /** Whether two states are the same block to legacy code (members of one flattened legacy block are). */
+    private static boolean sameBlock(BlockState a, BlockState b) {
+        if (a.is(b.getBlock())) return true;
+        if (a.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter x
+                && b.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter y) return x.baseBlock() == y.baseBlock();
+        if (a.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) return false;
+        return a.getBlock().getClass() == b.getBlock().getClass(); // a vanilla block's colours and kinds were one block
+    }
+
+    /** A tile entity write whose block has been replaced by a later write still waiting: the stand-in there belongs to that one. */
+    private static boolean superseded(ServerLevel level, BlockPos pos, BlockState placed) {
+        BlockState waiting = pendingState(level, pos);
+        return waiting != null && !sameBlock(waiting, placed);
     }
 
     /** A Beta generation callback already handled this write before it entered the deferred queue. */
@@ -363,6 +377,7 @@ public final class DeferredGenWrites {
             if(w.durable!=0){applyIntercepted(level,region,w,net.minecraft.world.level.ChunkPos.asLong(chunkX,chunkZ));continue;}
             try {
                 if (w.attach != null) {
+                    if (superseded(level, w.pos, region.getBlockState(w.pos))) continue;
                     BlockEntity be = region.getBlockEntity(w.pos);
                     if (be != null) w.attach.accept(be);
                     Map<BlockPos, Object> tiles = TILES.get(level);
@@ -405,6 +420,7 @@ public final class DeferredGenWrites {
                     continue;
                 }
                 if (w.attach != null) {
+                    if (superseded(level, w.pos, level.getBlockState(w.pos))) continue;
                     BlockEntity be = level.getBlockEntity(w.pos);
                     if (be != null) w.attach.accept(be);
                     Map<BlockPos, Object> tiles = TILES.get(level);

@@ -87,6 +87,31 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
         super.render(entity, yaw, partialTicks, pose, buffers, light);
     }
 
+    /** Whether an entity class answers its own brightness (the mod's class, not the shim's). */
+    private static final ClassValue<Boolean> OWN_BRIGHTNESS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return !type.getMethod("getBrightnessForRender").getDeclaringClass().getName().startsWith("legacyconnector.");
+            } catch (NoSuchMethodException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /**
+     * 1.12's RenderManager lit an entity with its {@code getBrightnessForRender} (full when burning): glowing entities, and ones inside a
+     * wall that sample the light in front of it. The packing (sky << 20 | block << 4) is the modern one.
+     */
+    private static int ownLight(legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy, int light) {
+        if (!OWN_BRIGHTNESS.get(legacy.getClass())) return light;
+        try {
+            return legacy.isBurning() ? 15728880 : legacy.getBrightnessForRender();
+        } catch (RuntimeException | LinkageError e) {
+            return light;
+        }
+    }
+
     /** Runs the legacy renderer of {@code legacy} (the view of {@code entity}); false when there is none or it failed (or is disabled). */
     protected boolean drawLegacy(legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy, Entity entity, float partialTicks, PoseStack pose,
             MultiBufferSource buffers, int light) {
@@ -96,6 +121,7 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
             Render<legacyconnector.v1_12_2.net.minecraft.entity.Entity> renderer = manager.getEntityRenderObject(legacy);
             if (renderer != null && FAILURES.getOrDefault(renderer.getClass(), 0) < MAX_FAILURES) {
                 this.shadowRadius = renderer.mcc$shadowSize();
+                light = ownLight(legacy, light);
                 Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
                 updateView(manager, partialTicks);
                 // 1.12 drew entities relative to the viewer's feet (renderPosX), the eye offset lived in the view matrix: a renderer that places

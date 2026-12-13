@@ -78,7 +78,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public int getItemStackLimit(ItemStack stack) {
-        return maxStackSize;
+        return getItemStackLimit(); // Forge 1.12.2: mods that override only the no-arg form are asked
     }
 
     public Item setMaxDamage(int max) {
@@ -97,7 +97,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public int getMaxDamage(ItemStack stack) {
-        return maxDamage;
+        return getMaxDamage(); // Forge 1.12.2: mods that override only the no-arg form are asked
     }
 
     public boolean isDamageable() {

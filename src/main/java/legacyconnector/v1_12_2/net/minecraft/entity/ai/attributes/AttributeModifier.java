@@ -10,6 +10,14 @@ public class AttributeModifier {
     private final UUID id;
     /** Whether the modifier is written to the entity's NBT. */
     private boolean isSaved = true;
+    /** The applied modern modifier this one was read from; re-applying it must restore that id (an item's own modifier). */
+    private net.minecraft.world.entity.ai.attributes.AttributeModifier mcc$origin;
+
+    public AttributeModifier mcc$readFrom(net.minecraft.world.entity.ai.attributes.AttributeModifier origin, boolean saved) {
+        this.mcc$origin = origin;
+        this.isSaved = saved;
+        return this;
+    }
 
     public AttributeModifier(String name, double amount, int operation) {
         this(UUID.randomUUID(), name, amount, operation);
@@ -51,6 +59,7 @@ public class AttributeModifier {
 
     /** The modern modifier (id from the UUID, operation by index). */
     public net.minecraft.world.entity.ai.attributes.AttributeModifier mcc$modern() {
+        if (mcc$origin != null) return mcc$origin;
         var op = net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.values()[operation];
         // 1.20.1 modifiers keep 1.12's UUID and name
         return new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, name, amount, op);

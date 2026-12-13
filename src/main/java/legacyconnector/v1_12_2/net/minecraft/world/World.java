@@ -747,7 +747,9 @@ public class World implements IBlockAccess {
         // A proto chunk keeps the block entity of the block that stood here before (a structure block of a template that a generator turns into a
         // chest or spawner, Twilight Forest's data markers): it must go, or getTileEntity answers a structure block's view for the new block.
         var stale = chunk.getBlockEntity(p);
-        if (stale != null && !stale.getType().isValid(state)) {
+        // Also when another block took the place: all legacy tile entities share one type, and 1.12 made a new one for a new block
+        // (TileEntity.shouldRefresh), so a generator that casts the tile entity got the old block's.
+        if (stale != null && (!stale.getType().isValid(state) || !stale.getBlockState().is(state.getBlock()))) {
             chunk.removeBlockEntity(p);
         }
         if (!state.hasBlockEntity() || !(state.getBlock() instanceof net.minecraft.world.level.block.EntityBlock entityBlock)) return;
@@ -1573,17 +1575,20 @@ public class World implements IBlockAccess {
         // a client level refuses addFreshEntity (the server sends entities), but 1.12's WorldClient.spawnEntity added client-side entities
         // (Techguns' flying gibs of its gore death effect)
         if (acc() instanceof Level l && l.isClientSide()) return org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldClient1122.spawnClientEntity(l, modern);
-        if (modern instanceof net.minecraft.world.entity.item.FallingBlockEntity falling && acc() instanceof net.minecraft.server.level.ServerLevel sl) {
-            // 1.12's EntityFallingBlock removed the block at its origin on its first tick and died at once when its state was air; the modern
-            // entity does neither (it turns air into sand)
-            var fallState = falling.getBlockState();
-            if (fallState.isAir()) return false;
-            var origin = falling.blockPosition();
-            if (sl.getBlockState(origin).is(fallState.getBlock())) sl.removeBlock(origin, false);
-        }
+        if (modern instanceof net.minecraft.world.entity.item.FallingBlockEntity falling && falling.time == 0) clearFallingStart(falling);
         boolean added = acc().addFreshEntity(modern);
         if (added && acc() instanceof net.minecraft.server.level.WorldGenRegion) rememberGenerated(modern);
         return added;
+    }
+
+    /**
+     * 1.12's falling block removed the block it started from on its first tick; the modern game does that in FallingBlockEntity.fall, so a
+     * block that only spawned the entity stayed in place and landed as a copy.
+     */
+    private void clearFallingStart(net.minecraft.world.entity.item.FallingBlockEntity falling) {
+        var start = falling.blockPosition();
+        if (unloaded(start) || !acc().getBlockState(start).is(falling.getBlockState().getBlock())) return;
+        acc().setBlock(start, acc().getFluidState(start).createLegacyBlock(), 3);
     }
 
     /**
