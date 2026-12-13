@@ -571,6 +571,9 @@ public final class RenderContext {
             s.drawBuffer = null;
             s.lineBuffer = null;
             source.endLastBatch();
+            // the item sheet is one of the source's fixed buffers, which endLastBatch never ends: 1.12 item renderers draw their models into it,
+            // and an item drawn inside a legacy stencil pass came out later, outside it (the items reflected by The Betweenlands' Beam Origin)
+            source.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
         }
     }
 
@@ -1605,6 +1608,12 @@ public final class RenderContext {
     /** Entity-style buffer for the bound texture, used by legacy models. */
     public static VertexConsumer modelBuffer() {
         State s = st();
+        VertexConsumer buffer = modelBuffer(s);
+        // a legacy texture matrix (a model's 0-1 UVs mapped onto an atlas sprite by translate and scale in GL_TEXTURE mode) moves the UVs of the boxes
+        return s.textureMatrix != null && s.texture2d && buffer != DISCARD ? new TextureMatrixConsumer(buffer, s.textureMatrix) : buffer;
+    }
+
+    private static VertexConsumer modelBuffer(State s) {
         // model boxes count as drawn geometry too (an inventory block handler drawing a TESR model: Thaumcraft's crystals)
         s.quadCount++;
         MultiBufferSource buffers = buffers(s);
