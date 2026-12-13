@@ -62,6 +62,53 @@ public final class WorldEvents1122 {
                 ? l : null;
     }
 
+    /** Chunks whose legacy ChunkEvent.Load went out before the modern one (per level, packed chunk positions). */
+    private static final java.util.Map<Level, java.util.Set<Long>> EARLY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** {@code -Dlegacyconnector.earlyChunkLoad=false} turns the early load off (for comparing against the old order). */
+    private static final boolean EARLY_LOAD = !"false".equals(System.getProperty("legacyconnector.earlyChunkLoad"));
+
+    private static boolean consumeEarly(Level level, long pos) {
+        java.util.Set<Long> set = EARLY.get(level);
+        return set != null && set.remove(pos);
+    }
+
+    /**
+     * 1.12 populated a chunk after it was loaded: ChunkEvent.Load (a mod links the chunk into its own world storage there) preceded the
+     * decoration of the chunk and of its neighbours. The modern game posts it when the chunk is promoted to a full chunk, after its
+     * features. So before a chunk of a generation region is decorated, the legacy Load goes out for it and for every neighbour of the
+     * region that is still being generated; the modern event of those chunks is then not forwarded a second time. Runs on the generation
+     * thread and only hands the handlers views of the region's chunks (the handlers read blocks through the region).
+     */
+    public static void earlyLoad(net.minecraft.world.level.WorldGenLevel region, int cx, int cz) {
+        if (!EARLY_LOAD || !(listens(ChunkEvent.Load.class) || ChunkCapabilities1122.listened())) return;
+        Level level = region.getLevel();
+        java.util.Set<Long> set = EARLY.computeIfAbsent(level, k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int x = cx + dx, z = cz + dz;
+                net.minecraft.world.level.chunk.ChunkAccess access;
+                try {
+                    if (!region.hasChunk(x, z)) continue;
+                    access = region.getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (access == null || access instanceof net.minecraft.world.level.chunk.LevelChunk) continue;
+                if (!set.add(net.minecraft.world.level.ChunkPos.asLong(x, z))) continue;
+                var world = world(level);
+                legacyconnector.v1_12_2.net.minecraft.world.World.mcc$inChunkLoad.set(Boolean.TRUE);
+                try {
+                    var chunk = legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world, access);
+                    ChunkCapabilities1122.attach(chunk);
+                    if (listens(ChunkEvent.Load.class)) TerrainEvents1122.exclusive(() -> post(new ChunkEvent.Load(chunk)));
+                } finally {
+                    legacyconnector.v1_12_2.net.minecraft.world.World.mcc$inChunkLoad.remove();
+                }
+            }
+        }
+    }
+
     public static void register() {
         var b = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         b.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, net.minecraftforge.event.level.LevelEvent.Unload.class, e -> {
@@ -81,12 +128,14 @@ public final class WorldEvents1122 {
             try {
                 var chunk = legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world(l), e.getChunk());
                 ChunkCapabilities1122.attach(chunk);
-                if (listens(ChunkEvent.Load.class)) TerrainEvents1122.exclusive(() -> post(new ChunkEvent.Load(chunk)));
+                // posted early, before this chunk's decoration (see earlyLoad): not twice
+                if (listens(ChunkEvent.Load.class) && !consumeEarly(l, e.getChunk().getPos().toLong())) TerrainEvents1122.exclusive(() -> post(new ChunkEvent.Load(chunk)));
             } finally {
                 legacyconnector.v1_12_2.net.minecraft.world.World.mcc$inChunkLoad.remove();
             }
         });
         b.addListener((net.minecraftforge.event.level.ChunkEvent.Unload e) -> {
+            if (e.getLevel() instanceof Level ul) consumeEarly(ul, e.getChunk().getPos().toLong());
             if (!listens(ChunkEvent.Unload.class) || !(e.getLevel() instanceof Level l)) return;
             var chunk = legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$of(world(l), e.getChunk());
             TerrainEvents1122.exclusive(() -> post(new ChunkEvent.Unload(chunk)));

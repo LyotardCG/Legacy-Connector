@@ -171,6 +171,11 @@ public final class WorldGenBridge {
         // in ordinary dimensions the generators with a placed feature of their own run from it (after this one, in legacy order)
         if (!modDimension) gens = gens.stream().filter(e -> !org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.covered(level, e.generator)).toList();
         World world = World.mcc$wrap(level);
+        try {
+            EventBridge1710.earlyLoad(level, chunkX, chunkZ);
+        } catch (RuntimeException | LinkageError ex) {
+            LOG.warn("1.7.10 chunk load events failed before decorating chunk {},{}: {}", chunkX, chunkZ, ex.toString());
+        }
         Random fmlRandom = new Random(worldSeed);
         long chunkSeed = chunkSeed(worldSeed, chunkX, chunkZ);
         // FML's generateWorld passed the world's own chunk provider (ChunkProviderServer) as the last argument: generators call

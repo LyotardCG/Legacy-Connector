@@ -180,6 +180,11 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
         WorldGenLevel previous = World.mcc$enterRegion(level);
         try {
+            try {
+                org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldEvents1122.earlyLoad(level, cx, cz);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.error("1.12.2 dimension {}: chunk load events failed before chunk {}", dimension, chunk.getPos(), e);
+            }
             if (generator != null) {
                 try {
                     long t0 = System.nanoTime();

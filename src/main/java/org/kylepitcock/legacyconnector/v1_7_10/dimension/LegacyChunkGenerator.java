@@ -307,6 +307,11 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         IChunkProvider provider = legacy();
         LevelAccessor previous = World.mcc$enterRegion(level);
         try {
+            try {
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.earlyLoad(level, chunk.getPos().x, chunk.getPos().z);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Dimension {}: chunk load events failed before chunk {}: {}", dimension, chunk.getPos(), e.toString());
+            }
             boolean intercepted = false;
             if (provider != null) {
                 try {

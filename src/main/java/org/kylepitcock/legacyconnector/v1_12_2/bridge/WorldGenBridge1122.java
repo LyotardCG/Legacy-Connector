@@ -206,6 +206,11 @@ public final class WorldGenBridge1122 {
         boolean events = TerrainEvents1122.wanted();
         if (gens.isEmpty() && !events) return;
         World world = WorldBridge1122.wrap(level);
+        try {
+            WorldEvents1122.earlyLoad(level, chunkX, chunkZ);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("1.12.2 chunk load events failed before decorating chunk {},{}: {}", chunkX, chunkZ, e.toString());
+        }
         legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$beginPopulating(chunkX, chunkZ);
         try {
             // 1.12 populated the chunk (with its terrain events) before GameRegistry ran the mods' generators
