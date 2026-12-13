@@ -46,9 +46,18 @@ public final class CoremodSites1122 {
             "net/minecraft/block/BlockFire.canCatchFire(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z#after:invokevirtual net/minecraft/block/Block.isFlammable(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z").returns(boolean.class);
 
     public static final Site FIRE_BURN = CoremodSites.site("block flammability", new Class<?>[] {int.class, WORLD, BLOCK_POS},
-            "net/minecraft/block/BlockFire.tryCatchFire(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;ILjava/util/Random;ILnet/minecraft/util/EnumFacing;)V#after:invokevirtual net/minecraft/block/Block.getFlammability(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I").returns(int.class);
+            "net/minecraft/block/BlockFire.tryCatchFire(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;ILjava/util/Random;ILnet/minecraft/util/EnumFacing;)V#after:invokevirtual net/minecraft/block/Block.getFlammability(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I",
+            // Forge's Block.getFlammability, last thing (a coremod written against Forge's class hooks the block's method instead of the fire's call);
+            // its answer reaches the fire through the same call. Forge's isFlammable (getFlammability > 0, asked by canCatchFire) is not re-asked.
+            "net/minecraft/block/Block.getFlammability(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I#tail").returns(int.class);
     public static final Site FIRE_SPREAD = CoremodSites.site("neighbor fire encouragement", new Class<?>[] {int.class, WORLD, BLOCK_POS, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.class},
             "net/minecraft/block/BlockFire.func_176538_m(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)I#after:invokevirtual net/minecraft/block/Block.getFireSpreadSpeed(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I").returns(int.class);
+    /**
+     * Forge's Block.getFireSpreadSpeed, last thing: the hook answers the neighbour's encouragement. Values: the value, the world, the NEIGHBOUR's position
+     * (the block's own, where {@link #FIRE_SPREAD} gets the fire's), the face of the neighbour towards the fire. Place: the same call of the fire.
+     */
+    public static final Site FIRE_SPREAD_AT = CoremodSites.site("fire encouragement of a block", new Class<?>[] {int.class, WORLD, BLOCK_POS, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.class},
+            "net/minecraft/block/Block.getFireSpreadSpeed(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)I#tail").returns(int.class);
 
     /** World.isRainingAt, last thing: the hook answers the value. Values: the value, the world, the position. */
     public static final Site RAINING_AT = CoremodSites.site("rain at a position", new Class<?>[] {boolean.class, WORLD, BLOCK_POS},
@@ -238,6 +247,14 @@ public final class CoremodSites1122 {
     public static final Site SLIPPERINESS = CoremodSites.site("ground slipperiness", new Class<?>[] {float.class, LIVING, BLOCK},
             "net/minecraft/entity/EntityLivingBase.func_191986_a(FFF)V#after:fmul").returns(float.class);
 
+    /**
+     * EntityLivingBase.travel, right after Forge's {@code Block.getSlipperiness(state, world, pos, entity)} (both calls of 1.12.2's travel; 1.21 asks the
+     * friction once): the hook answers the slipperiness itself, before the 0.91 of {@link #SLIPPERINESS}. Values: the value, the entity, the block below.
+     */
+    public static final Site SLIPPERINESS_RAW = CoremodSites.site("ground slipperiness (raw)", new Class<?>[] {float.class, LIVING, BLOCK},
+            "net/minecraft/entity/EntityLivingBase.func_191986_a(FFF)V#after:invokevirtual net/minecraft/block/Block.getSlipperiness(Lnet/minecraft/block/state/IBlockState;"
+                    + "Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/entity/Entity;)F").returns(float.class);
+
     /** InventoryPlayer.dropAllItems, after each non-empty check: a hook answering false keeps the stack. Values: the inventory, the slot, the stack. */
     public static final Site PLAYER_DROPS = CoremodSites.site("stack dropped from a dead player", new Class<?>[] {INVENTORY_PLAYER, int.class, ITEM_STACK},
             "net/minecraft/entity/player/InventoryPlayer.func_70436_m()V#after:aload 0").returns(boolean.class);
@@ -301,7 +318,10 @@ public final class CoremodSites1122 {
     /** Enchantment.canApply, last thing: a hook answering true makes the item fit (or-ed with the game's answer). Values: the enchantment, the stack. */
     public static final Site ENCHANT_FITS = CoremodSites.site("enchantment fits an item", new Class<?>[] {ENCHANTMENT, ITEM_STACK},
             "net/minecraft/enchantment/Enchantment.func_92089_a(Lnet/minecraft/item/ItemStack;)Z#after:invokevirtual net/minecraft/enchantment/EnumEnchantmentType.func_77557_a("
-                    + "Lnet/minecraft/item/Item;)Z");
+                    + "Lnet/minecraft/item/Item;)Z",
+            // the same edit on Forge's class (canApply asks Forge's canApplyAtEnchantingTable); keys recorded since the scan applies Forge's patches
+            "net/minecraft/enchantment/Enchantment.func_92089_a(Lnet/minecraft/item/ItemStack;)Z#after:invokevirtual net/minecraft/enchantment/Enchantment.canApplyAtEnchantingTable("
+                    + "Lnet/minecraft/item/ItemStack;)Z");
 
     /** EnchantmentDamage.canApply (sharpness, smite, bane of arthropods), same: the hook only gets the stack. */
     public static final Site DAMAGE_ENCHANT_FITS = CoremodSites.site("damage enchantment fits an item", new Class<?>[] {ENCHANTMENT, ITEM_STACK},
@@ -481,6 +501,14 @@ public final class CoremodSites1122 {
         if (block == null) return slipperiness;
         float changed = ((Number) SLIPPERINESS.modify(0, slipperiness * 0.91F, EntityBridge1122.wrap(entity), block)).floatValue();
         return changed / 0.91F;
+    }
+
+    /** {@link #SLIPPERINESS_RAW}: the slipperiness of the ground after the hooks that read it as Forge's getSlipperiness returned it. */
+    public static float slipperinessRaw(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.level.block.state.BlockState ground, float slipperiness) {
+        if (!SLIPPERINESS_RAW.active()) return slipperiness;
+        legacyconnector.v1_12_2.net.minecraft.block.Block block = StatesBridge1122.legacyBlock(ground);
+        if (block == null) return slipperiness;
+        return ((Number) SLIPPERINESS_RAW.modify(0, slipperiness, EntityBridge1122.wrap(entity), block)).floatValue();
     }
 
     /** {@link #PLAYER_DROPS}: false when a hook keeps the stack. */

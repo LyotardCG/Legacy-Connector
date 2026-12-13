@@ -31,6 +31,8 @@ public abstract class FireCatchHook1122Mixin {
     @WrapOperation(method = "getIgniteOdds(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)I", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getFireSpreadSpeed(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I", remap = false), require = 0)
     private int legacyconnector$spread(BlockState state, BlockGetter level, BlockPos neighbor, Direction neighborFace, Operation<Integer> original) {
         int value = original.call(state, level, neighbor, neighborFace);
+        // Forge's Block.getFireSpreadSpeed (the neighbour's own method, its position) first, then the fire's use of it (the fire's position)
+        if (CoremodSites1122.FIRE_SPREAD_AT.listed()) value = CoremodSites1122.fireRate(CoremodSites1122.FIRE_SPREAD_AT, value, level, neighbor, neighborFace);
         return CoremodSites1122.FIRE_SPREAD.listed()
                 ? CoremodSites1122.fireRate(CoremodSites1122.FIRE_SPREAD, value, level, neighbor.relative(neighborFace), neighborFace.getOpposite()) : value;
     }
