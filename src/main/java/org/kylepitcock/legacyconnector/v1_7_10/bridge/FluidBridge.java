@@ -63,6 +63,11 @@ public final class FluidBridge {
 
     private FluidBridge() {}
 
+    /** The modern fluid of every registered legacy fluid, by legacy name (a copy). */
+    public static synchronized Map<String, Fluid> modernFluids() {
+        return new java.util.LinkedHashMap<>(MODERN);
+    }
+
     /** Registers a modern fluid for every legacy fluid (call while registries are open). */
     public static synchronized void register() {
         for (var e : FluidRegistry.getRegisteredFluids().entrySet()) {

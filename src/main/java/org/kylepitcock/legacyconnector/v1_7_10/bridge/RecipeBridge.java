@@ -715,6 +715,7 @@ public final class RecipeBridge {
                 }
             }
             items.add(tag.toString(), e.getValue());
+            addFoodKind(items, e.getKey(), e.getValue());
             if (ore) {
                 oreItems.addAll(e.getValue());
                 for (String id : e.getValue()) oreNamesOf.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(e.getKey());
@@ -728,6 +729,21 @@ public final class RecipeBridge {
         oreGroundTags(items, blockTags, oreItems, oreNamesOf);
         items.tags().forEach((tag, ids) -> putTag(out, "item", ResourceLocation.parse(tag), ids));
         blockTags.tags().forEach((tag, ids) -> putTag(out, "block", ResourceLocation.parse(tag), ids));
+    }
+
+    /**
+     * The food kind of a food ore dictionary name ({@code listAllfruit}: {@code c:foods/fruit}), in addition to the private tag the recipes
+     * keep using (a recipe asking for any fruit of the legacy list must not start to accept vanilla's golden apple). Vanilla's own items stay
+     * as NeoForge classifies them.
+     */
+    public static void addFoodKind(CommonTags items, String oreName, Set<String> ids) {
+        if (!org.kylepitcock.legacyconnector.core.LegacyConfig.commonTags()) return;
+        String food = org.kylepitcock.legacyconnector.core.tags.CommonTagRules.foodTagFor(oreName);
+        if (food == null) return;
+        Set<String> mods = new LinkedHashSet<>();
+        for (String id : ids) if (!id.startsWith("minecraft:")) mods.add(id);
+        items.add(food, mods);
+        items.add("c:foods", mods);
     }
 
     /**
@@ -800,18 +816,7 @@ public final class RecipeBridge {
     }
 
     private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
-        JsonObject json = new JsonObject();
-        json.addProperty("replace", false);
-        JsonArray values = new JsonArray();
-        for (String id : ids) {
-            JsonObject v = new JsonObject();
-            v.addProperty("id", id);
-            v.addProperty("required", false);
-            values.add(v);
-        }
-        json.add("values", values);
-        byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-        out.merge("data/" + tag.getNamespace() + "/tags/" + kind + "/" + tag.getPath() + ".json", () -> bytes, (a, b) -> a);
+        org.kylepitcock.legacyconnector.core.tags.TagFiles.add(out, kind, tag.toString(), ids);
     }
 
     private static void collectIds(JsonElement ing, Set<String> into) {

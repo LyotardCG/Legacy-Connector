@@ -178,6 +178,10 @@ public final class LegacyConfig {
             perf.packSpill = true
             # A legacy mod texture location remembers the modern one it binds (no new location per bind and frame).
             perf.cacheTextureLocations = true
+            # Common tags for legacy content, derived from what the legacy objects say: c:bosses (and the capture and teleport exclusions) for
+            # bosses, minecraft:undead / arthropod / aquatic for mobs of those kinds, c:foods and its kinds, c:tools/*, c:buckets, c:gaseous,
+            # c:milk, c:honey, c:experience. Data only; false leaves the legacy items, mobs and fluids out of these tags.
+            tags.common.enabled = true
             """;
     private static Properties values;
     private static volatile long modAliasRevision;
@@ -275,6 +279,11 @@ public final class LegacyConfig {
     /** {@code legacy.deepWorld1122} (on): 1.12.2 code can access blocks below y=0 (see World.isOutsideBuildHeight). */
     public static boolean deepWorld1122() {
         return bool("legacy.deepWorld1122", true);
+    }
+
+    /** {@code tags.common.enabled} (on): common and vanilla category tags for legacy bosses, mobs, foods, tools, buckets and fluids. */
+    public static boolean commonTags() {
+        return bool("tags.common.enabled", true);
     }
 
     private static boolean bool(String key, boolean fallback) {

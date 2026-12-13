@@ -19,6 +19,7 @@ public final class Data1122 implements GeneratedPack.Contributor {
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Records1122.contribute(out);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.ToolTags1122.contribute(out);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.contributeTags(out);
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CommonTags1122.contribute(out);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.contribute(out);
         org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.contribute(out);
         if (net.minecraftforge.fml.ModList.get().isLoaded("curios")) org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122.data(out);
