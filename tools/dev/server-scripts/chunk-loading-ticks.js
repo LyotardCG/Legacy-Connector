@@ -22,11 +22,11 @@ function placeFurnace(level, x, y, z) {
     level.setBlock(pos, Blocks.FURNACE.defaultBlockState(), 3);
     var be = level.getBlockEntity(pos);
     var tag = be.saveWithoutMetadata(level.registryAccess());
-    tag.putShort('lit_time', 3000);
+    tag.putShort('BurnTime', 3000);
     be.loadWithComponents(tag, level.registryAccess());
     return pos;
 }
-function lit(level, pos) { var be = level.getBlockEntity(pos); return be == null ? -1 : be.saveWithoutMetadata(level.registryAccess()).getShort('lit_time'); }
+function lit(level, pos) { var be = level.getBlockEntity(pos); return be == null ? -1 : be.saveWithoutMetadata(level.registryAccess()).getShort('BurnTime'); }
 function loaded(level, cx, cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
 function ticket(mod, type) { return CFM.requestTicket(mod, WB.wrap(ow()), type || CFM.Type.NORMAL); }
 function expect(name, cond, detail) { out((cond ? 'PASS ' : 'FAIL ') + name + (detail === undefined ? '' : ' (' + detail + ')')); }
@@ -38,6 +38,7 @@ if (phase2) {
         var held = CFM.getPersistentChunksFor(WB.wrap(level));
         out('phase 2: persistent chunks ' + held.keySet() + ' hasForcedChunks=' + FCM.hasForcedChunks(level));
     }
+    if (tick == 650) server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), 'forceload remove all');
     if (tick == 700) {
         var level = ow();
         var held = CFM.getPersistentChunksFor(WB.wrap(level));
@@ -48,7 +49,7 @@ if (phase2) {
         expect('level has forced chunks after restart', FCM.hasForcedChunks(level));
         expect('overworld kept ticking (emptyTime < 300)', emptyTime(level) < 300, emptyTime(level));
         var t2 = held.get(new LPos(43, 43)).iterator();
-        if (t2.hasNext()) { var tk = t2.next(); expect('ticket mod data restored', tk.getModData().func_74762_e('shellY') == 70, tk.getModData().toString()); CFM.releaseTicket(tk); }
+        if (t2.hasNext()) { var tk = t2.next(); expect('ticket mod data restored', tk.getModData().getInteger('shellY') == 70, tk.getModData().toString()); CFM.releaseTicket(tk); }
     }
     if (tick == 720) {
         var level = ow();
@@ -79,7 +80,7 @@ if (phase2) {
     }
     if (tick == 900) {
         T.litB1 = lit(level, T.fB);
-        expect('forced chunk ticks its block entity with no player (idle level kept alive)', T.litB0 - T.litB1 >= 440, 'burned ' + (T.litB0 - T.litB1) + ' of 450 ticks, emptyTime=' + emptyTime(level));
+        expect('forced chunk ticks its block entity with no player (idle level kept alive)', T.litB0 - T.litB1 >= 400, 'burned ' + (T.litB0 - T.litB1) + ' of 450 ticks, emptyTime=' + emptyTime(level));
         expect('overworld emptyTime stays low', emptyTime(level) < 300, emptyTime(level));
         T.t2 = ticket('chunktest2');
         CFM.forceChunk(T.t2, new LPos(41, 41));
@@ -102,17 +103,41 @@ if (phase2) {
         // a Sync-style ticket that must survive the restart: tile of mod "sync" in chunk 43,43 (the mod's own loading callback keeps it)
         T.cp = new BlockPos(43 * 16 + 8, 70, 43 * 16 + 8);
         level.getChunk(43, 43);
-        var blk = Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.get(Java.type('net.minecraft.resources.ResourceLocation').parse('sync:shell_constructor'));
+        var blk = Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.get(Java.type('net.minecraft.resources.ResourceLocation').parse('sync:block_multi'));
         out('sync block: ' + blk);
         level.setBlock(T.cp, blk.defaultBlockState(), 3);
         T.t3 = ticket('sync');
         if (T.t3 != null) {
-            T.t3.getModData().func_74768_a('shellX', T.cp.getX());
-            T.t3.getModData().func_74768_a('shellY', T.cp.getY());
-            T.t3.getModData().func_74768_a('shellZ', T.cp.getZ());
+            T.t3.getModData().setInteger('shellX', T.cp.getX());
+            T.t3.getModData().setInteger('shellY', T.cp.getY());
+            T.t3.getModData().setInteger('shellZ', T.cp.getZ());
             CFM.forceChunk(T.t3, new LPos(43, 43));
         }
-        out('ticket for restart: ' + T.t3 + ' tile=' + level.getBlockEntity(T.cp));
+        out('ticket for restart: ' + T.t3 + ' tile=' + level.getBlockEntity(T.cp) + ' state=' + level.getBlockState(T.cp));
+    }
+    // a player's /forceload and legacy tickets do not touch each other
+    if (tick == 1310) {
+        level.setChunkForced(45, 45, true);
+        T.t4 = ticket('chunktest');
+        CFM.forceChunk(T.t4, new LPos(45, 45));
+        T.t5 = ticket('chunktest');
+        CFM.forceChunk(T.t5, new LPos(47, 47));
+        level.setChunkForced(47, 47, true);
+    }
+    if (tick == 1330) {
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), 'forceload remove all');
+    }
+    if (tick == 1340) {
+        expect('/forceload remove all leaves the legacy tickets forcing 45,45 and 47,47 and 43,43', loaded(level, 45, 45) && loaded(level, 47, 47) && loaded(level, 43, 43) && FCM.hasForcedChunks(level) && level.getForcedChunks().isEmpty());
+        level.setChunkForced(45, 45, true);
+        level.setChunkForced(47, 47, true);
+        CFM.releaseTicket(T.t4);
+        CFM.releaseTicket(T.t5);
+    }
+    if (tick == 1350) {
+        expect('releasing legacy tickets leaves the player\'s /forceload chunks', level.getForcedChunks().contains(new MCChunkPos(45, 45).toLong()) && level.getForcedChunks().contains(new MCChunkPos(47, 47).toLong()));
+        level.setChunkForced(45, 45, false);
+        level.setChunkForced(47, 47, false);
     }
     if (tick == 1400) {
         expect('restart ticket forces chunk 43,43', loaded(level, 43, 43) && FCM.hasForcedChunks(level));

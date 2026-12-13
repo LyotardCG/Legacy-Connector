@@ -99,10 +99,13 @@ public class ForgeChunkManager {
                 synchronized (t) {
                     t.requestedChunks.add(pair);
                 }
+                // Forge had the chunks of a saved ticket loaded when the mod's callback ran (its tile entity is read there)
+                level.getChunk(pair.x, pair.z);
                 org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, t.id, pair.x, pair.z, true);
             }
             byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>()).add(t);
         }
+        LOG.info("Restoring chunk loading tickets of {} (callbacks: {})", byMod.keySet(), CALLBACKS.keySet());
         for (var entry : byMod.entrySet()) {
             LoadingCallback callback = CALLBACKS.get(entry.getKey());
             List<Ticket> tickets = entry.getValue();
@@ -252,6 +255,16 @@ public class ForgeChunkManager {
 
     private static String modIdOf(Object mod) {
         if (mod instanceof String s) return s;
+        // the mod object's own container (a request from gameplay code runs outside any mod's lifecycle phase)
+        if (mod != null) {
+            try {
+                for (var c : legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader.instance().getModList()) {
+                    if (c.getMod() == mod) return c.getModId();
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // fall through to the active container
+            }
+        }
         var container = org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
         if (container != null) return container.getModId();
         return mod == null ? "unknown" : mod.getClass().getName();

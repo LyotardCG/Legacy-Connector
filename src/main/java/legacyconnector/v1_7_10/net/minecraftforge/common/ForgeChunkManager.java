@@ -121,6 +121,7 @@ public class ForgeChunkManager {
             }
             byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>()).add(t);
         }
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/ChunkLoading").info("Restoring chunk loading tickets of {} (callbacks: {})", byMod.keySet(), CALLBACKS.keySet());
         for (var entry : byMod.entrySet()) {
             LoadingCallback callback = CALLBACKS.get(entry.getKey());
             java.util.List<Ticket> tickets = entry.getValue();
