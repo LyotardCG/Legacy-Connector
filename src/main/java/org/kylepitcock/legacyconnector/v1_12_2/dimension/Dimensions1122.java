@@ -106,6 +106,58 @@ public final class Dimensions1122 {
         return type;
     }
 
+    /**
+     * Whether the provider's {@code init()} (the most derived one) stores a constant {@code false} into {@code hasSkyLight}. The dimension type is built from a
+     * provider made without a world, whose {@code init()} cannot run (providers build their biome provider from the world there first);
+     * a dimension without sky light (a cave dimension) would otherwise get the overworld's sky light.
+     */
+    static boolean initClearsSkyLight(Class<?> provider) {
+        boolean[] cleared = {false};
+        boolean[] declared = {false};
+        for (Class<?> c = provider; c != null && c != WorldProvider.class && c != Object.class; c = c.getSuperclass()) {
+            String name = c.getName().replace('.', '/');
+            try (var in = c.getResourceAsStream("/" + name + ".class")) {
+                if (in == null) continue;
+                new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                    @Override
+                    public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String descriptor, String signature, String[] exceptions) {
+                        if (!"()V".equals(descriptor) || !("init".equals(method) || "func_76572_b".equals(method))) return null;
+                        declared[0] = true;
+                        return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                            private int lastConst = -1;
+
+                            @Override
+                            public void visitInsn(int opcode) {
+                                lastConst = opcode == org.objectweb.asm.Opcodes.ICONST_0 ? 0 : opcode == org.objectweb.asm.Opcodes.ICONST_1 ? 1 : -1;
+                            }
+
+                            @Override
+                            public void visitFieldInsn(int opcode, String owner, String field, String fieldDescriptor) {
+                                if (opcode == org.objectweb.asm.Opcodes.PUTFIELD && "Z".equals(fieldDescriptor)
+                                        && ("hasSkyLight".equals(field) || "field_191067_f".equals(field))) {
+                                    if (lastConst == 0) cleared[0] = true;
+                                    else if (lastConst == 1) cleared[0] = false;
+                                }
+                                lastConst = -1;
+                            }
+
+                            @Override public void visitVarInsn(int opcode, int var) { lastConst = -1; }
+                            @Override public void visitMethodInsn(int opcode, String owner, String n, String d, boolean itf) { lastConst = -1; }
+                            @Override public void visitLdcInsn(Object value) { lastConst = -1; }
+                            @Override public void visitIntInsn(int opcode, int operand) { lastConst = -1; }
+                            @Override public void visitTypeInsn(int opcode, String type) { lastConst = -1; }
+                            @Override public void visitJumpInsn(int opcode, org.objectweb.asm.Label label) { lastConst = -1; }
+                        };
+                    }
+                }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
+                // unreadable: keep what the probe said
+            }
+            if (declared[0]) return cleared[0]; // the most derived init() is the one that runs
+        }
+        return false;
+    }
+
     /** Data pack entries of every mod dimension registered by the end of legacy loading. */
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         // the generic types of dimensions a mod registers while the server runs (RuntimeDimensions1122; Galacticraft's planets)
