@@ -598,7 +598,7 @@ public final class FluidBridge1122 {
         public boolean isFluidValid(int tank, FluidStack stack) {
             IFluidTankProperties[] p = target().getTankProperties();
             var legacy = fromModern(stack);
-            return legacy != null && p != null && tank < p.length && p[tank].canFillFluidType(legacy);
+            return legacy != null && p != null && tank < p.length && p[tank].canFill() && p[tank].canFillFluidType(legacy);
         }
 
         @Override
