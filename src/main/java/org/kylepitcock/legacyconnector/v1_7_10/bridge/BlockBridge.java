@@ -988,6 +988,41 @@ public final class BlockBridge {
 
     private static final java.util.Set<Block> UNREGISTERED_WARNED = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
 
+    /**
+     * Forge 1.7.10's {@code Block.rotateBlock} default for the game's own blocks ({@code RotationHelper.rotateVanillaBlock}): wrenches rotate stairs,
+     * pistons, furnaces, dispensers, logs and the like about {@code axis}. A facing the block has turns by Forge's rotation matrix; any other block of
+     * a vertical axis takes the modern quarter turn ({@code BlockState.rotate}: logs, stairs, chests...). Done on the server only; the client call answers
+     * whether the block would turn, so the wrench swings.
+     */
+    public static boolean rotateVanilla(Block block, legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection axis) {
+        net.minecraft.world.level.Level level = world == null ? null : world.mcc$fullLevel();
+        if (level == null || axis == null || axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UNKNOWN) return false;
+        net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+        BlockState state = level.getBlockState(pos);
+        if (legacyBlock(state) != block) return false;
+        BlockState turned = null;
+        for (net.minecraft.world.level.block.state.properties.Property<?> property : state.getProperties()) {
+            if (property instanceof net.minecraft.world.level.block.state.properties.DirectionProperty facing
+                    && (facing == net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING
+                            || facing == net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING_HOPPER)) {
+                var from = legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.getOrientation(state.getValue(facing).get3DDataValue());
+                var to = from.getRotation(axis).mcc$modern();
+                if (to != null && to != state.getValue(facing) && facing.getPossibleValues().contains(to)) turned = state.setValue(facing, to);
+                break;
+            }
+        }
+        if (turned == null && (axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UP
+                || axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.DOWN)) {
+            BlockState r = state.rotate(axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UP
+                    ? net.minecraft.world.level.block.Rotation.CLOCKWISE_90 : net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90);
+            if (r != state) turned = r;
+        }
+        if (turned == null) return false;
+        if (!level.isClientSide) level.setBlock(pos, turned, net.minecraft.world.level.block.Block.UPDATE_ALL);
+        return true;
+    }
+
     public static BlockState toModern(Block block, int meta) {
         if (block == null) return Blocks.AIR.defaultBlockState();
         var equivalent = VanillaEquivalents.block(block, meta);

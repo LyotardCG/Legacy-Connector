@@ -621,7 +621,8 @@ public class Block {
 
     /** Wrench/rotation: rotates this block about {@code axis}; false when it cannot. */
     public boolean rotateBlock(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, ForgeDirection axis) {
-        return false;
+        // Forge's default rotated the game's own blocks (RotationHelper); a mod's block that does not override this does not rotate
+        return mcc$vanilla != null && BlockBridge.rotateVanilla(this, world, x, y, z, axis);
     }
 
     public ForgeDirection[] getValidRotations(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
