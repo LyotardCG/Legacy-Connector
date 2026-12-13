@@ -40,6 +40,9 @@ public final class TileEntityBridge {
      * that picked the same name must still save both, so the later class gets {@code id@className}: the first keeps the plain id, as before.
      */
     public static synchronized String addMapping(Class<?> cls, String id) {
+        // 1.7.10 kept the mapping in plain maps, which took a null class without complaint: Iron Chests registers every chest type in a
+        // loop, and its wood type has no tile entity class. Nothing to map, and it must not fail the mod's init.
+        if (cls == null || id == null) return id;
         String known = IDS.get(cls);
         if (id.equals(known)) return known;
         String use = id;
