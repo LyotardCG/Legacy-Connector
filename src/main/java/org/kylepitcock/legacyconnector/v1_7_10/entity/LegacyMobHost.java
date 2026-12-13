@@ -30,7 +30,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.SoundBridge;
  * movement/look/jump control, attributes, equipment, combat and despawning; the legacy object's overrides run in
  * their place (tick -> onUpdate, aiStep -> onLivingUpdate, AI step -> updateAITasks / updateEntityActionState, ...).
  */
-public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, IEntityAdditionalSpawnData,
+public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, org.kylepitcock.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData,
         net.minecraft.world.entity.monster.RangedAttackMob {
     static final EntityDataAccessor<CompoundTag> WATCHER = SynchedEntityData.defineId(LegacyMobHost.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -386,10 +386,25 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, IE
             super.travel(input);
             return;
         }
+        limbTouched = false;
         l.moveEntityWithHeading((float) input.x, (float) input.z);
+        // a client copy whose override neither reached the base nor wrote the limb fields still walks from its position deltas
+        if (!limbTouched && level().isClientSide()) calculateEntityAnimation(false);
     }
 
     private boolean inTravel;
+    private boolean limbTouched;
+
+    @Override
+    public void mcc$limbTouched() {
+        limbTouched = true;
+    }
+
+    @Override
+    public void calculateEntityAnimation(boolean flying) {
+        limbTouched = true;
+        super.calculateEntityAnimation(flying);
+    }
 
     public void mcc$jump() {
         jumpFromGround();

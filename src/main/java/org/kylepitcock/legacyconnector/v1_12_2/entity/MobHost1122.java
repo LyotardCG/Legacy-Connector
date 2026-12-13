@@ -30,7 +30,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.compat.srparasites.SrpStationary1
  * jump control, attributes, equipment, combat and despawning; the legacy object's overrides run in their place (tick -> onUpdate,
  * aiStep -> onLivingUpdate, the server AI step -> the legacy task lists and updateAITasks, ...).
  */
-public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
+public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.kylepitcock.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
         net.minecraft.world.entity.PlayerRideableJumping {
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(MobHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -353,10 +353,25 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, IEntit
             super.travel(input);
             return;
         }
+        limbTouched = false;
         l.travel((float) input.x, (float) input.y, (float) input.z);
+        // a client copy whose override neither reached the base nor wrote the limb fields still walks from its position deltas
+        if (!limbTouched && level().isClientSide()) calculateEntityAnimation(false);
     }
 
     private boolean inTravel;
+    private boolean limbTouched;
+
+    @Override
+    public void mcc$limbTouched() {
+        limbTouched = true;
+    }
+
+    @Override
+    public void calculateEntityAnimation(boolean flying) {
+        limbTouched = true;
+        super.calculateEntityAnimation(flying);
+    }
 
     @Override
     public void mcc$superTravel(float strafe, float vertical, float forward) {

@@ -71,6 +71,44 @@ public abstract class EntityLivingBase extends Entity {
     public boolean isJumping;
     private boolean mcc$local_isJumping;
     private boolean mcc$jumpPulse;
+
+    /** Phantom fields: the legacy limb swing is the modern walk animation (position, speed, previous speed), see {@code core.LimbSwing}. */
+    @Deprecated
+    public float limbSwing;
+    private float mcc$local_limbSwing;
+    @Deprecated
+    public float limbSwingAmount;
+    private float mcc$local_limbSwingAmount;
+    @Deprecated
+    public float prevLimbSwingAmount;
+    private float mcc$local_prevLimbSwingAmount;
+
+    public static float mcc$get$limbSwing(EntityLivingBase e) {
+        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.swing(l) : e.mcc$local_limbSwing;
+    }
+
+    public static void mcc$set$limbSwing(EntityLivingBase e, float v) {
+        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.swing(l, v);
+        else e.mcc$local_limbSwing = v;
+    }
+
+    public static float mcc$get$limbSwingAmount(EntityLivingBase e) {
+        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.amount(l) : e.mcc$local_limbSwingAmount;
+    }
+
+    public static void mcc$set$limbSwingAmount(EntityLivingBase e, float v) {
+        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.amount(l, v);
+        else e.mcc$local_limbSwingAmount = v;
+    }
+
+    public static float mcc$get$prevLimbSwingAmount(EntityLivingBase e) {
+        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l) : e.mcc$local_prevLimbSwingAmount;
+    }
+
+    public static void mcc$set$prevLimbSwingAmount(EntityLivingBase e, float v) {
+        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l, v);
+        else e.mcc$local_prevLimbSwingAmount = v;
+    }
     /** Phantom field: the horizontal speed in the air (the host's flying speed reads it). */
     @Deprecated
     public float jumpMovementFactor;

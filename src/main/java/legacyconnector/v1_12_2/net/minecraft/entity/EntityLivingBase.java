@@ -432,11 +432,13 @@ public abstract class EntityLivingBase extends Entity {
 
     public static float mcc$get$limbSwing(EntityLivingBase e) {
         var l = e.mcc$living();
-        return l != null ? l.walkAnimation.position() : e.mcc$local_limbSwing;
+        return l != null ? org.kylepitcock.legacyconnector.core.LimbSwing.swing(l) : e.mcc$local_limbSwing;
     }
 
     public static void mcc$set$limbSwing(EntityLivingBase e, float v) {
-        e.mcc$local_limbSwing = v;
+        var l = e.mcc$living();
+        if (l != null) org.kylepitcock.legacyconnector.core.LimbSwing.swing(l, v);
+        else e.mcc$local_limbSwing = v;
     }
 
     public static float mcc$get$limbSwingAmount(EntityLivingBase e) {
@@ -446,17 +448,19 @@ public abstract class EntityLivingBase extends Entity {
 
     public static void mcc$set$limbSwingAmount(EntityLivingBase e, float v) {
         var l = e.mcc$living();
-        if (l != null) l.walkAnimation.setSpeed(v);
+        if (l != null) org.kylepitcock.legacyconnector.core.LimbSwing.amount(l, v);
         else e.mcc$local_limbSwingAmount = v;
     }
 
     public static float mcc$get$prevLimbSwingAmount(EntityLivingBase e) {
         var l = e.mcc$living();
-        return l != null ? l.walkAnimation.speed(0.0F) : e.mcc$local_prevLimbSwingAmount;
+        return l != null ? org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l) : e.mcc$local_prevLimbSwingAmount;
     }
 
     public static void mcc$set$prevLimbSwingAmount(EntityLivingBase e, float v) {
-        e.mcc$local_prevLimbSwingAmount = v;
+        var l = e.mcc$living();
+        if (l != null) org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l, v);
+        else e.mcc$local_prevLimbSwingAmount = v;
     }
 
     public static boolean mcc$get$isJumping(EntityLivingBase e) {
