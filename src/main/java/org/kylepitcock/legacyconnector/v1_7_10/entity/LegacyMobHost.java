@@ -180,6 +180,21 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         super.remove(reason);
     }
 
+    private final org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts parts = new org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts();
+
+    @Override
+    public boolean isMultipartEntity() {
+        return getParts().length > 0;
+    }
+
+    /** The legacy entity's hit boxes (see {@link org.kylepitcock.legacyconnector.core.host.LegacyPartEntity}). */
+    @Override
+    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+        // on a client whose spawn data has not arrived there is no legacy entity to ask yet
+        if (legacy == null) return new net.neoforged.neoforge.entity.PartEntity<?>[0];
+        return parts.get(this, () -> LegacyHosts.parts(legacy));
+    }
+
     @Override
     public void tick() {
         if (legacy == null) {
@@ -193,6 +208,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         } catch (RuntimeException | LinkageError e) {
             if (LegacyHosts.tickFailed(this, legacy.getClass(), e, ++failedTicks)) discard();
         }
+        parts.follow();
     }
 
     @Override

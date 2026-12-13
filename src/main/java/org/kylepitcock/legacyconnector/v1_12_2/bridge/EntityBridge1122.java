@@ -36,6 +36,7 @@ public final class EntityBridge1122 {
 
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
+        if (modern instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
         Entity view = ENTITIES.get(modern);
         if (view != null) return view;
         synchronized (ENTITIES) {

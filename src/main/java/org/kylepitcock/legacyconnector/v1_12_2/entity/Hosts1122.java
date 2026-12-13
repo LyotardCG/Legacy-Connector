@@ -434,4 +434,42 @@ public final class Hosts1122 {
             event.put(living, supplier);
         }
     }
+
+    /** The hit boxes of a multi-part entity; a part the mod puts into the level as an entity of its own is left to it. */
+    static java.util.List<org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Face> parts(legacyconnector.v1_12_2.net.minecraft.entity.Entity owner) {
+        legacyconnector.v1_12_2.net.minecraft.entity.Entity[] parts = owner.getParts();
+        if (parts == null || parts.length == 0) return java.util.List.of();
+        java.util.List<org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Face> out = new java.util.ArrayList<>();
+        for (var part : parts) {
+            if (part == null || part == owner) continue;
+            out.add(new org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Face() {
+                @Override
+                public Object legacy() {
+                    return part;
+                }
+
+                @Override
+                public net.minecraft.world.phys.AABB box() {
+                    var box = part.getEntityBoundingBox();
+                    return box == null ? null : box.mcc$modern();
+                }
+
+                @Override
+                public boolean stands() {
+                    return part.mcc$entity == null || !part.mcc$entity.isAddedToLevel();
+                }
+
+                @Override
+                public boolean pickable() {
+                    return part.canBeCollidedWith();
+                }
+
+                @Override
+                public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+                    return part.attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(source), amount);
+                }
+            });
+        }
+        return out;
+    }
 }

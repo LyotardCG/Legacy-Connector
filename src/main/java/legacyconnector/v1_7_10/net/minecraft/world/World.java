@@ -1782,6 +1782,7 @@ public class World implements IBlockAccess {
         List<Entity> out = new ArrayList<>();
         AABB modern = box.mcc$modern();
         for (var e : lvl().getEntities((net.minecraft.world.entity.Entity) null, modern, World::visibleToLegacy)) {
+            if (e instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity) continue; // only the query below knew the parts of multi-part entities
             Entity legacy = EntityBridge.wrap(e);
             if (type.isInstance(legacy) && (selector == null || selector.isEntityApplicable(legacy))) out.add(legacy);
         }
@@ -1791,7 +1792,10 @@ public class World implements IBlockAccess {
     public List getEntitiesWithinAABBExcludingEntity(Entity except, AxisAlignedBB box) {
         List<Entity> out = new ArrayList<>();
         var exceptModern = except == null ? null : except.mcc$entity();
-        for (var e : lvl().getEntities(exceptModern, box.mcc$modern(), World::visibleToLegacy)) out.add(EntityBridge.wrap(e));
+        for (var e : lvl().getEntities(exceptModern, box.mcc$modern(), World::visibleToLegacy)) {
+            if (e instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity part && (part.getParent() == exceptModern || part.legacy() == except || !part.stands())) continue;
+            out.add(EntityBridge.wrap(e));
+        }
         return out;
     }
 
@@ -2161,6 +2165,18 @@ public class World implements IBlockAccess {
     }
 
     /** How many levels the sky light is darkened by the time of day and weather (0 at noon .. 11 at night). */
+    /** Phantom: how much darker than full daylight the sky is (0 by day, 11 at night). */
+    @Deprecated
+    public int skylightSubtracted;
+
+    public static int mcc$get$skylightSubtracted(World w) {
+        return w.lvl().getSkyDarken();
+    }
+
+    /** Not kept: the level works it out again every tick, as 1.7.10's did. */
+    public static void mcc$set$skylightSubtracted(World w, int v) {
+    }
+
     public int calculateSkylightSubtracted(float partial) {
         return (int) ((1.0F - getSunBrightnessFactor(partial)) * 11.0F);
     }

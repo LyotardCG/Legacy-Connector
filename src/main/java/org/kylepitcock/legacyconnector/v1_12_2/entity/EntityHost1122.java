@@ -63,6 +63,21 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
 
     // ------------------------------------------------------------------ ticking
 
+    private final org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts parts = new org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts();
+
+    @Override
+    public boolean isMultipartEntity() {
+        return getParts().length > 0;
+    }
+
+    /** The legacy entity's hit boxes (see {@link org.kylepitcock.legacyconnector.core.host.LegacyPartEntity}). */
+    @Override
+    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+        // on a client whose spawn data has not arrived there is no legacy entity to ask yet
+        if (legacy == null) return new net.neoforged.neoforge.entity.PartEntity<?>[0];
+        return parts.get(this, () -> Hosts1122.parts(legacy));
+    }
+
     @Override
     public void tick() {
         if (legacy == null) {
@@ -75,6 +90,7 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
         } catch (RuntimeException | LinkageError e) {
             if (Hosts1122.tickFailed(this, legacy.getClass(), e, ++failedTicks)) discard();
         }
+        parts.follow();
         syncData();
     }
 

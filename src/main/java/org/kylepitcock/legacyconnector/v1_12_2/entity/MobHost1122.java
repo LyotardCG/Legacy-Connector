@@ -173,6 +173,21 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     // ------------------------------------------------------------------ ticking
 
+    private final org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts parts = new org.kylepitcock.legacyconnector.core.host.LegacyPartEntity.Parts();
+
+    @Override
+    public boolean isMultipartEntity() {
+        return getParts().length > 0;
+    }
+
+    /** The legacy entity's hit boxes (see {@link org.kylepitcock.legacyconnector.core.host.LegacyPartEntity}). */
+    @Override
+    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+        // on a client whose spawn data has not arrived there is no legacy entity to ask yet
+        if (legacy == null) return new net.neoforged.neoforge.entity.PartEntity<?>[0];
+        return parts.get(this, () -> Hosts1122.parts(legacy));
+    }
+
     @Override
     public void tick() {
         if (legacy == null) {
@@ -185,6 +200,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         } catch (RuntimeException | LinkageError e) {
             if (Hosts1122.tickFailed(this, legacy.getClass(), e, ++failedTicks)) discard();
         }
+        parts.follow();
         if (!level().isClientSide()) {
             CompoundTag changed = DataSync1122.changed(legacy);
             if (changed != null) entityData.set(DATA, changed);

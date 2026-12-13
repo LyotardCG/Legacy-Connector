@@ -81,6 +81,7 @@ public final class EntityBridge {
 
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
+        if (modern instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
         // perf.entityViewCache: the view kept on the entity (wrapped for every legacy event and callback of every entity each tick);
         // VIEWS stays the record of all views (saving, sweeping), the field only mirrors it
         if (org.kylepitcock.legacyconnector.core.perf.Perf.ENTITY_VIEW_CACHE
