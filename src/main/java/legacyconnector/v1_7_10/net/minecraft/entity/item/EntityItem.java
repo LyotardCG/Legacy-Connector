@@ -69,8 +69,7 @@ public class EntityItem extends Entity {
     private static net.minecraft.world.level.Level mcc$anyLevel() {
         try {
             if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
-                var level = ClientLevelAccess.get();
-                if (level != null) return level;
+                if (ClientLevelAccess.get() instanceof net.minecraft.world.level.Level level) return level;
             }
             var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
             return server == null ? null : server.overworld();
@@ -79,9 +78,9 @@ public class EntityItem extends Entity {
         }
     }
 
-    /** Isolated so a dedicated server never loads client classes. */
+    /** Isolated so a dedicated server never loads client classes; typed Object so verifying it needs no client class either. */
     private static final class ClientLevelAccess {
-        static net.minecraft.world.level.Level get() {
+        static Object get() {
             return net.minecraft.client.Minecraft.getInstance().level;
         }
     }
