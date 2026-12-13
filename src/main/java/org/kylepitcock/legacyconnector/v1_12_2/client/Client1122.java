@@ -122,8 +122,10 @@ public final class Client1122 {
                 }
             };
             for (var item : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
-                var variants = org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).values();
-                if (!variants.isEmpty()) e.registerItem(ext, variants.toArray(new net.minecraft.world.item.Item[0]));
+                // a name another hosted version registered first stays that version's item (LegacyRegistrar keeps the first): not ours to draw
+                var variants = org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).values().stream()
+                        .filter(v -> v.getClass().getName().startsWith("org.kylepitcock.legacyconnector.v1_12_2.")).toArray(net.minecraft.world.item.Item[]::new);
+                if (variants.length > 0) e.registerItem(ext, variants);
             }
         });
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {

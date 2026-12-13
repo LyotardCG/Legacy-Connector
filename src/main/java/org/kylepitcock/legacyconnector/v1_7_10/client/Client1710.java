@@ -249,7 +249,10 @@ public final class Client1710 {
         };
         for (var twin : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) event.registerItem(custom, twin.item());
         for (Item item : ItemBridge.modItems()) {
-            var variants = item.mcc$variants.values().toArray(new net.minecraft.world.item.Item[0]);
+            // a name another hosted version registered first stays that version's item (LegacyRegistrar keeps the first): not ours to draw
+            var variants = item.mcc$variants.values().stream()
+                    .filter(v -> !v.getClass().getName().startsWith("org.kylepitcock.legacyconnector.v1_12_2.")).toArray(net.minecraft.world.item.Item[]::new);
+            if (variants.length == 0) continue;
             try {
                 if (item instanceof ItemBlock ib && isChestStyle(ib.mcc$block())) {
                     event.registerItem(chest, variants);
