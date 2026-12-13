@@ -168,6 +168,58 @@ public final class CustomModels1122 {
         }
     }
 
+    /** The loader's model, drawn with the json parts of its variant that the game baked at the same location (a wall's post and sides). */
+    private static BakedModel withJsonParts(com.google.gson.JsonObject source, BakedModel json, BakedModel loader) {
+        if (json == null || loader == null || !source.has(org.kylepitcock.legacyconnector.v1_12_2.Assets1122.JSON_PARTS)) return loader;
+        // a model file several states share is joined once
+        return new JsonAndLoaderModel(json instanceof JsonAndLoaderModel joined ? joined.json() : json, loader);
+    }
+
+    /** Two modern models drawn together; particle, transforms and lighting are the json model's. */
+    static final class JsonAndLoaderModel extends net.neoforged.neoforge.client.model.BakedModelWrapper<BakedModel> {
+        private final BakedModel loader;
+
+        JsonAndLoaderModel(BakedModel json, BakedModel loader) {
+            super(json);
+            this.loader = loader;
+        }
+
+        BakedModel json() {
+            return originalModel;
+        }
+
+        @Override
+        public java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> getQuads(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.core.Direction side, net.minecraft.util.RandomSource rand) {
+            var all = new java.util.ArrayList<>(originalModel.getQuads(state, side, rand));
+            all.addAll(loader.getQuads(state, side, rand));
+            return all;
+        }
+
+        @Override
+        public java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> getQuads(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.core.Direction side, net.minecraft.util.RandomSource rand, net.neoforged.neoforge.client.model.data.ModelData data,
+                net.minecraft.client.renderer.RenderType renderType) {
+            var all = new java.util.ArrayList<net.minecraft.client.renderer.block.model.BakedQuad>();
+            for (BakedModel m : new BakedModel[] {originalModel, loader}) {
+                if (renderType == null || m.getRenderTypes(state, rand, data).contains(renderType)) all.addAll(m.getQuads(state, side, rand, data, renderType));
+            }
+            return all;
+        }
+
+        @Override
+        public net.neoforged.neoforge.client.ChunkRenderTypeSet getRenderTypes(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.util.RandomSource rand, net.neoforged.neoforge.client.model.data.ModelData data) {
+            return net.neoforged.neoforge.client.ChunkRenderTypeSet.union(originalModel.getRenderTypes(state, rand, data), loader.getRenderTypes(state, rand, data));
+        }
+
+        @Override
+        public net.neoforged.neoforge.client.model.data.ModelData getModelData(net.minecraft.world.level.BlockAndTintGetter level, net.minecraft.core.BlockPos pos,
+                net.minecraft.world.level.block.state.BlockState state, net.neoforged.neoforge.client.model.data.ModelData data) {
+            return loader.getModelData(level, pos, state, originalModel.getModelData(level, pos, state, data));
+        }
+    }
+
     /** The locations of the loader models baked for states beyond a block's metadata. */
     private static final java.util.Set<net.minecraft.resources.ResourceLocation> STATE_MODELS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -199,13 +251,14 @@ public final class CustomModels1122 {
                     // a state beyond the block's metadata (a connection): its own model, chosen by the actual state (ActualStateModels1122)
                     var location = Models1122.stateLocations().get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(variant.state()));
                     if (location != null) {
-                        models.put(location, Models1122.modern(baked));
+                        models.put(location, withJsonParts(variant.source(), models.get(location), Models1122.modern(baked)));
                         STATE_MODELS.add(location);
                     }
                     continue;
                 }
                 var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.defaultBlockState().setValue(org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block.META, variant.meta()));
-                models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state), Models1122.modern(baked));
+                var stateLocation = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+                models.put(stateLocation, withJsonParts(variant.source(), models.get(stateLocation), Models1122.modern(baked)));
             } catch (RuntimeException | LinkageError ex) {
                 LOG.warn("Could not bake the loader model {}:{} of {} meta {} ({}): {}", variant.ns(), variant.path(), variant.block(), variant.meta(),
                         variant.source(), ex.toString(), ex);

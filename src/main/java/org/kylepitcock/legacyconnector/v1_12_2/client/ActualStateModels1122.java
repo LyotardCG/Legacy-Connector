@@ -64,7 +64,7 @@ final class ActualStateModels1122 {
                 boolean custom = false;
                 for (int meta = 0; meta < 16; meta++) {
                     BakedModel m = models.get(BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, meta))));
-                    if (m instanceof Models1122.ModernView || m instanceof View) custom = true; // a mod model: it is asked with the actual state itself
+                    if (m instanceof Models1122.ModernView || m instanceof View || m instanceof CustomModels1122.JsonAndLoaderModel) custom = true; // a mod model: it is asked with the actual state itself
                     byMeta[meta] = m;
                 }
                 boolean putStates = false;
