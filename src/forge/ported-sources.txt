@@ -4747,3 +4747,6 @@ org/kylepitcock/legacyconnector/core/worldgen/GenerationSafe.java
 org/kylepitcock/legacyconnector/v1_7_10/client/TextureMatrixConsumer.java
 org/kylepitcock/legacyconnector/mixin/NoiseSurfaceHookMixin.java
 org/kylepitcock/legacyconnector/mixin/VillagerOffersHookMixin.java
+org/kylepitcock/legacyconnector/v1_12_2/bridge/EntityEvents1122.java
+org/kylepitcock/legacyconnector/v1_12_2/dimension/DimensionTime1122.java
+org/kylepitcock/legacyconnector/v1_12_2/entity/HostForwards1122.java

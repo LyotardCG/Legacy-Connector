@@ -72,21 +72,40 @@ public class ServerConfigurationManager {
         // 1.7.10 had no positions below 0, and teleporters search a mod dimension's column for ground without a lower bound
         double y = target.dimension().location().getNamespace().equals("minecraft") ? sp.getY() : Math.max(sp.getY(), 1.0);
         float yaw = sp.getYRot();
-        sp.teleportTo(target, x, y, z, yaw, sp.getXRot());
-        if (teleporter != null) {
-            // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
-            // teleporter raises the player until nothing in worldObj collides with them, which never ends inside the destination's rock (#388)
-            var before = player.mcc$worldOverride;
-            player.mcc$worldOverride = from;
-            try {
-                mcc$place(teleporter, player, x, y, z, yaw);
-            } catch (RuntimeException | LinkageError e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").error("The teleporter {} failed", teleporter.getClass().getName(), e);
-            } finally {
-                player.mcc$worldOverride = before;
-            }
-            mcc$syncPosition(sp);
+        // FML posted PlayerChangedDimensionEvent at the end of the transfer, after the teleporter placed the player: handlers that send
+        // the player elsewhere (back out of a dimension) must not be undone by the placement that follows
+        java.util.List<Runnable> held = new java.util.ArrayList<>();
+        var outer = MCC_HELD_EVENTS.get();
+        MCC_HELD_EVENTS.set(held);
+        try {
+            sp.teleportTo(target, x, y, z, yaw, sp.getXRot());
+        } finally {
+            MCC_HELD_EVENTS.set(outer);
         }
+        try {
+            if (teleporter != null) mcc$placeAndSync(teleporter, player, sp, from, x, y, z, yaw);
+        } finally {
+            for (Runnable r : held) r.run();
+        }
+    }
+
+    /** Set while a legacy transfer runs: the dimension change events wait there until the player was placed. */
+    public static final ThreadLocal<java.util.List<Runnable>> MCC_HELD_EVENTS = new ThreadLocal<>();
+
+    private static void mcc$placeAndSync(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
+            net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel from, double x, double y, double z, float yaw) {
+        // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
+        // teleporter raises the player until nothing in worldObj collides with them, which never ends inside the destination's rock (#388)
+        var before = player.mcc$worldOverride;
+        player.mcc$worldOverride = from;
+        try {
+            mcc$place(teleporter, player, x, y, z, yaw);
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").error("The teleporter {} failed", teleporter.getClass().getName(), e);
+        } finally {
+            player.mcc$worldOverride = before;
+        }
+        mcc$syncPosition(sp);
     }
 
     /** Runs the teleporter with block reads loading the chunks they touch (1.7.10 generated them on demand: portal searches scan 128 blocks). */

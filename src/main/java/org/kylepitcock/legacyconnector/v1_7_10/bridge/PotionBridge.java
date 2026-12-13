@@ -123,6 +123,16 @@ public final class PotionBridge {
             this.potion = potion;
         }
 
+        /** Asked each time, as 1.7.10 did: a potion may cycle its colour. */
+        @Override
+        public int getColor() {
+            try {
+                return potion.getLiquidColor();
+            } catch (RuntimeException | LinkageError e) {
+                return super.getColor();
+            }
+        }
+
         /** The 1.7.10 name key ({@code potion.<name>}, from the mod's lang), set after the potion was constructed. */
         @Override
         public String getDescriptionId() {

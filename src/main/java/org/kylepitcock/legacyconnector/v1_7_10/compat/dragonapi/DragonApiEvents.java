@@ -107,7 +107,8 @@ public final class DragonApiEvents {
             if (entity instanceof net.minecraft.world.entity.item.ItemEntity) {
                 if (ITEM_UPDATE.wanted()) ITEM_UPDATE.post(EntityBridge.wrap(entity));
             } else if (entity instanceof net.minecraft.world.entity.ExperienceOrb) {
-                if (XP_UPDATE.wanted()) XP_UPDATE.post(EntityBridge.wrap(entity));
+                // the mod's own hook at the end of the orb's tick posts it when present
+                if (XP_UPDATE.wanted() && !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.XP_ORB_TICK.active()) XP_UPDATE.post(EntityBridge.wrap(entity));
             }
         });
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.PlayerTickEvent.Post e) -> {

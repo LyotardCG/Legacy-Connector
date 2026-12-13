@@ -31,6 +31,7 @@ public final class LegacyEffectIcons {
             public boolean renderInventoryIcon(MobEffectInstance instance, EffectRenderingInventoryScreen<?> screen, GuiGraphics graphics, int x, int y,
                     int blitOffset) {
                 draw(instance, graphics, x, y + 7, 1.0F);
+                renderInventoryEffect(instance, graphics, x, y);
                 return true; // the icon only: names and durations are drawn separately
             }
 
@@ -42,6 +43,42 @@ public final class LegacyEffectIcons {
             }
         }, effects.toArray(new MobEffect[0]));
     }
+
+    /** Forge 1.7.10's InventoryEffectRenderer called the potion's {@code renderInventoryEffect} for each row, at the row's corner (mods draw their icon there). */
+    private static void renderInventoryEffect(MobEffectInstance instance, GuiGraphics graphics, int x, int y) {
+        Potion potion = PotionBridge.legacyOf(instance.getEffect().value());
+        if (potion == null || !OWN_ROW.get(potion.getClass())) return;
+        ResourceLocation previous = RenderContext.texture();
+        RenderContext.beginGui(graphics);
+        try {
+            potion.renderInventoryEffect(x, y, legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect.mcc$wrap(instance),
+                    legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
+        } catch (RuntimeException | LinkageError e) {
+            // the row keeps the icon drawn above
+        } finally {
+            RenderContext.end();
+            if (previous != null) RenderContext.bindTexture(previous);
+        }
+    }
+
+    /** Whether the potion's class draws something of its own in the inventory. */
+    private static final ClassValue<Boolean> OWN_ROW = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            for (Class<?> k = type; k != null && k != Potion.class; k = k.getSuperclass()) {
+                try {
+                    k.getDeclaredMethod("renderInventoryEffect", int.class, int.class, legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect.class,
+                            legacyconnector.v1_7_10.net.minecraft.client.Minecraft.class);
+                    return true;
+                } catch (NoSuchMethodException ignored) {
+                    // keep looking up
+                } catch (LinkageError e) {
+                    return false;
+                }
+            }
+            return false;
+        }
+    };
 
     private static void draw(MobEffectInstance instance, GuiGraphics graphics, int x, int y, float alpha) {
         Potion potion = PotionBridge.legacyOf(instance.getEffect());

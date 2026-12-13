@@ -32,6 +32,19 @@ public class ChunkProviderGenerate implements IChunkProvider {
     private double[] noise6;
     private BiomeGenBase[] biomesForGeneration;
     private final MapGenBase caveGenerator = new MapGenCaves();
+    /**
+     * The overworld's structure generators (mods read them, ChromatiCraft's structure map reads the strongholds). The modern game places
+     * the structures; the stronghold generator answers with the modern stronghold positions.
+     */
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenStronghold strongholdGenerator =
+            new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenStronghold();
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage villageGenerator =
+            new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage();
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenMineshaft mineshaftGenerator =
+            new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenMineshaft();
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenScatteredFeature scatteredFeatureGenerator =
+            new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenScatteredFeature();
+    public MapGenBase ravineGenerator = new MapGenRavine();
 
     public ChunkProviderGenerate(World world, long seed, boolean mapFeaturesEnabled) {
         this.worldObj = world;

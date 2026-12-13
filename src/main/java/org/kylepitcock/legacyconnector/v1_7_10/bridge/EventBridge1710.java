@@ -188,7 +188,11 @@ public final class EventBridge1710 {
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) -> {
             if (wants(fml(), PlayerEvent.PlayerChangedDimensionEvent.class)) {
-                fml().post(new PlayerEvent.PlayerChangedDimensionEvent(player(e.getEntity()), WorldProvider.dimensionId(e.getFrom()), WorldProvider.dimensionId(e.getTo())));
+                var event = new PlayerEvent.PlayerChangedDimensionEvent(player(e.getEntity()), WorldProvider.dimensionId(e.getFrom()), WorldProvider.dimensionId(e.getTo()));
+                // a legacy transfer posts it once its teleporter placed the player, as FML did
+                var held = legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager.MCC_HELD_EVENTS.get();
+                if (held != null) held.add(() -> fml().post(event));
+                else fml().post(event);
             }
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemCraftedEvent e) -> {
