@@ -224,7 +224,7 @@ public class WorldProvider {
     }
 
     public long getSeed() {
-        return worldObj == null ? 0L : worldObj.getSeed();
+        return worldObj == null ? 0L : worldObj.mcc$levelSeed();
     }
 
     public long getWorldTime() {

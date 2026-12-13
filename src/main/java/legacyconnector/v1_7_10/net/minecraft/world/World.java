@@ -1473,6 +1473,10 @@ public class World implements IBlockAccess {
     }
 
     public void removeEntity(Entity entity) {
+        // 1.7.10 only marked the entity dead (a player also left the player list): portal code removes a player, sets isDead back to false and
+        // places it in the other world (Caveworld's portals do), and the entity was still there. The modern player is removed by its
+        // disconnect only, so for a player this does nothing; discarding it would end the transfer with a removed player.
+        if (entity.mcc$entity instanceof net.minecraft.world.entity.player.Player) return;
         entity.setDead();
     }
 
@@ -2005,7 +2009,15 @@ public class World implements IBlockAccess {
         return lvl().getTimeOfDay(partial);
     }
 
+    /** Forge's {@code World.getSeed()} is {@code provider.getSeed()}: a mod dimension's provider answers it (Caveworld loads its dimension data there). */
     public long getSeed() {
+        WorldProvider p = mcc$get$provider(this);
+        if (p != null && org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.providerOverridesSeed(p)) return p.getSeed();
+        return mcc$levelSeed();
+    }
+
+    /** The seed of the level itself (what the shim's default {@code WorldProvider.getSeed} returns). */
+    public long mcc$levelSeed() {
         if (lvl() instanceof WorldGenLevel g) return g.getSeed();
         return mcc$levelObject() instanceof ServerLevel s ? s.getSeed() : 0L;
     }
