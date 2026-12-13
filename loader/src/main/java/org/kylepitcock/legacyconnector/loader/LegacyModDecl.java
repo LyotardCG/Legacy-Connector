@@ -28,6 +28,14 @@ public final class LegacyModDecl {
     public boolean modLoader;
     /** Set by {@link SideBySidePlanner} when this copy of a library runs isolated next to another one: the FML id it loads as. */
     public String fmlIdOverride;
+    /**
+     * Set by {@link SideBySidePlanner} for the older copy of a mod that another LEGACY version also hosts in full, when that copy is of the 1.7.10
+     * family (1.2.5 to 1.7.10): the registry namespace its blocks, items and other content take at runtime (its unit id). Both copies registered the
+     * same names under one namespace before, and the second registration of each name was dropped. Those versions have no model or blockstate files
+     * named after registry ids (the layer generates them from what is registered), so the copy's assets need no change. {@link #modernId()} is not
+     * affected: the loader keeps the mod's own id for files, ids and checks.
+     */
+    public String namespaceOverride;
     public boolean clientSideOnly;
     public boolean serverSideOnly;
 

@@ -99,7 +99,8 @@ public final class ModMetadataGenerator {
             for (String[] sp : jar.sidedProxies) proxies.add(sp[0] + "#" + sp[1]);
             o.add("sidedProxies", proxies);
             o.addProperty("legacyId", mod.legacyId);
-            o.addProperty("modernId", mod.modernId());
+            // the registry namespace at runtime (a 1.7.10-family copy next to another legacy version's copy has its own, see LegacyModDecl)
+            o.addProperty("modernId", mod.namespaceOverride != null ? mod.namespaceOverride : mod.modernId());
             o.addProperty("mainClass", mod.mainClass.replace('/', '.'));
             o.addProperty("name", mod.name);
             o.addProperty("version", mod.version);

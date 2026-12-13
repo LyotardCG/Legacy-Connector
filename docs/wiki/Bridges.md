@@ -108,7 +108,12 @@ the dependents' dependency entries and `ModList.isLoaded("<id>")` calls); its Ja
 and in every mod of the same legacy version (class references, descriptors, annotation and string constants such as `Class.forName` and mixin targets, `META-INF/services`
 files and their contents, access transformers, mixin config `package`/`plugin`); renamed mixin configs (`x_l1201.mixins.json`); and a unique translated jar name,
 so module names never clash. Registry namespaces and `assets`/`data` stay the library's own (`citadel:` ids resolve for the dependents); a library that registers the
-same ids as its native build would clash at registration, which is the open limit of the policy. Older versions (1.4.7 to 1.12.2) already relocate packages shared
+same ids as its native build would clash at registration, which is the open limit of the policy. One exception: when two legacy versions of one mod are
+both hosted in full and the isolated older copy is of the 1.7.10 family (1.2.5 to 1.7.10), that copy registers its content under its unit id
+(Tinkers' Construct 1.7.10 next to 1.12.2: `tconstruct_l1710:...`, the 1.12.2 copy keeps `tconstruct:...`). Both copies registered the same names
+before, and the second registration of each was dropped. Those versions have no asset files named after registry ids, so nothing else moves; legacy
+lookups by name (`GameRegistry.findItem("TConstruct", ...)`) are unchanged. A world that already holds the older copy's items under the shared
+names reads them as the newer copy's. Report line: `side-by-side: ... its content registered as <id>_l1710:...`. Older versions (1.4.7 to 1.12.2) already relocate packages shared
 with modern mods or another version through `CrossVersionPackages`; the unit adds the id isolation there. Per-library overrides: `experimental.sideBySideLibraries.include`/`.exclude`.
 Implementation: `loader/.../SideBySide.java` (plan, relocation), `SideBySidePlanner.java` (decision), `Forge1201Transformer` (1.20.1 application).
 

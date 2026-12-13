@@ -162,6 +162,27 @@ class SideBySideTest {
     }
 
     @Test
+    void anOlderCopyOfTheOneSevenTenFamilyRegistersUnderItsOwnNamespace(@TempDir Path dir) throws IOException {
+        // two legacy versions of one mod hosted in full: the 1.7.10 copy is the unit, and its content leaves the shared namespace
+        LegacyJar old = legacy(jar(dir, "tc-1710.jar", "tconstruct/TConstruct.class"), LegacyVersion.V1_7_10, "TConstruct");
+        LegacyJar newer = legacy(jar(dir, "tc-1122.jar", "slimeknights/tconstruct/TConstruct.class"), LegacyVersion.V1_12_2, "tconstruct");
+        SideBySide.Unit unit = new SideBySide.Unit(LegacyVersion.V1_7_10, "tconstruct", SideBySide.newIdFor("tconstruct", LegacyVersion.V1_7_10), Set.of(), "1.12.2 copy");
+        SideBySidePlanner.Result r = SideBySidePlanner.plan(List.of(old, newer), Set.of(), new Properties(), List.of(unit));
+        LegacyModDecl m = old.mods.get(0);
+        assertEquals("tconstruct_l1710", m.fmlId());
+        assertEquals("tconstruct_l1710", m.namespaceOverride, "registry namespace of the older copy");
+        assertEquals("tconstruct", m.modernId(), "the loader keeps the mod's own id");
+        assertNull(newer.mods.get(0).namespaceOverride, "the newer copy keeps the namespace");
+        assertTrue(r.notes().get(old).contains("registered as tconstruct_l1710:"));
+        // a 1.12.2 copy (isolated next to a 1.20.1 one) names its asset files after its ids: it keeps the namespace
+        assertTrue(SideBySidePlanner.ownNamespace(LegacyVersion.V1_6_4));
+        assertTrue(SideBySidePlanner.ownNamespace(LegacyVersion.V1_2_5));
+        assertTrue(!SideBySidePlanner.ownNamespace(LegacyVersion.V1_12_2));
+        assertTrue(!SideBySidePlanner.ownNamespace(LegacyVersion.V1_20_1));
+        NativeLibraries1201.setIsolated(Set.of());
+    }
+
+    @Test
     void twoLegacyVersionsOfOneLibraryGetDistinctIds() {
         SideBySide plan = SideBySide.of(List.of(new SideBySide.Unit(LegacyVersion.V1_7_10, "ccl", SideBySide.newIdFor("ccl", LegacyVersion.V1_7_10), Set.of(), "1.12.2 copy")));
         assertEquals("ccl_l1710", plan.newId(LegacyVersion.V1_7_10, "ccl"));

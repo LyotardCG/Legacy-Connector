@@ -62,8 +62,12 @@ public final class SideBySidePlanner {
                 SideBySide.Unit u = byKey.get(jar.version.id() + ":" + m.modernId());
                 if (u == null || !u.roots().isEmpty() && !isolated.contains(jar) || u.roots().isEmpty() && !crossVersion.contains(u)) continue;
                 m.fmlIdOverride = u.newId();
+                // two legacy versions of one mod, both hosted in full: the older 1.7.10-family copy registers under its own namespace
+                boolean ownNamespace = crossVersion.contains(u) && ownNamespace(jar.version);
+                if (ownNamespace) m.namespaceOverride = u.newId();
                 notes.put(jar, "  side-by-side: " + m.modernId() + " loads as " + u.newId() + " next to its other copy (" + u.reason() + ")"
-                        + (u.roots().isEmpty() ? "" : ", packages " + u.roots() + " relocated under " + SideBySide.prefix(u.version())) + "\n");
+                        + (u.roots().isEmpty() ? "" : ", packages " + u.roots() + " relocated under " + SideBySide.prefix(u.version()))
+                        + (ownNamespace ? ", its content registered as " + u.newId() + ":..." : "") + "\n");
             }
         }
         NativeLibraries1201.setIsolated(isolated);
