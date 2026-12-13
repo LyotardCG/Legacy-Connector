@@ -331,6 +331,9 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     }
 
     /** The legacy {@code populate} of one chunk, then (unless a vanilla feature runs them in this dimension) the mods' world generators. */
+    /** {@code -Dlegacyconnector.deferredGenApply=false}: wait for the chunk load (the old behaviour; for comparisons). */
+    private static final boolean APPLY_PENDING = !"false".equals(System.getProperty("legacyconnector.deferredGenApply")) && !"false".equals(System.getenv("LEGACYCONNECTOR_DEFERRED_GEN_APPLY"));
+
     void populate(WorldGenLevel level, ChunkAccess chunk, boolean worldGenerators) {
         IChunkProvider provider = legacy();
         LevelAccessor previous = World.mcc$enterRegion(level);
@@ -341,6 +344,9 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 LOG.warn("Dimension {}: chunk load events failed before chunk {}: {}", dimension, chunk.getPos(), e.toString());
             }
             boolean intercepted = false;
+            // blocks that populators of neighbouring chunks wrote into this one earlier (a tree that grew across the border) go in first,
+            // as 1.7.10 wrote them into the chunk the moment it was generated; waiting for the chunk's load placed them late or, after a restart, never
+            if (APPLY_PENDING) org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, chunk.getPos().x, chunk.getPos().z);
             if (provider != null) {
                 try {
                     synchronized (LegacyGeneration.LOCK) {

@@ -71,6 +71,23 @@ public final class DeferredGenWrites {
     private DeferredGenWrites() {
     }
 
+    private static final AtomicInteger QUEUED_TOTAL = new AtomicInteger(), APPLIED_GEN = new AtomicInteger(), APPLIED_LOADED = new AtomicInteger();
+
+    /** Counters for diagnostics: writes queued, placed during their chunk's generation, placed in loaded chunks, and still waiting. */
+    public static String stats() {
+        int waitingChunks = 0;
+        for (var m : PENDING.values()) waitingChunks += m.size();
+        return "queued=" + QUEUED_TOTAL.get() + " placedDuringGeneration=" + APPLIED_GEN.get() + " placedInLoadedChunks=" + APPLIED_LOADED.get()
+                + " waiting=" + COUNT.get() + " inChunks=" + waitingChunks;
+    }
+
+    /** Chunks of a level that still have writes waiting (diagnostics): packed chunk positions. */
+    public static long[] pendingChunks(ServerLevel level) {
+        Map<Long, Queue<Write>> m = PENDING.get(level);
+        if (m == null) return new long[0];
+        return m.keySet().stream().mapToLong(Long::longValue).toArray();
+    }
+
     public static void block(ServerLevel level, BlockPos pos, BlockState state) {
         BlockPos key = pos.immutable();
         // writing the block that is already waiting there changes nothing and must not use up the queue's room: cave carvers line their
@@ -304,6 +321,8 @@ public final class DeferredGenWrites {
                     write.source == null ? "(unknown)" : write.source, write.pos, level.dimension().location());
         }
         listen();
+        QUEUED_TOTAL.incrementAndGet();
+        VERSION.incrementAndGet();
         boolean[] created = {false};
         PENDING.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).compute(key, (k,queue) -> {
             if(queue==null){created[0]=true;queue=new ConcurrentLinkedQueue<>();}
@@ -324,6 +343,104 @@ public final class DeferredGenWrites {
             if(!warnedFull){warnedFull=true;LOG.warn("Too many deferred legacy generation writes; further Beta writes were not admitted");}
             return false;
         }if(COUNT.compareAndSet(count,count+1))return true;}
+    }
+
+
+    // ---- persistence: writes still waiting for their chunk survive a restart ----
+
+    private static final AtomicInteger VERSION = new AtomicInteger();
+    private static final Map<ServerLevel, Integer> SAVED = new ConcurrentHashMap<>();
+    private static final java.util.Set<ServerLevel> RESTORED = ConcurrentHashMap.newKeySet();
+    private static volatile boolean installed;
+
+    /**
+     * Keeps the pending writes of each level in a file of its own ({@code data/legacyconnector_deferred.nbt} in the dimension's folder):
+     * saved with the level, restored when it loads. Without it a tree or a building that reached into a chunk nobody had generated yet was
+     * cut off for good once the server restarted before that chunk came. Only plain block and metadata writes are kept (no tile entity
+     * attachments, Beta interception writes keep their own store); the pending count bound applies when they are restored.
+     */
+    public static synchronized void install() {
+        if (installed) return;
+        installed = true;
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.addListener((net.neoforged.neoforge.event.level.LevelEvent.Load e) -> {
+            if (e.getLevel() instanceof ServerLevel level) restore(level);
+        });
+        bus.addListener((net.neoforged.neoforge.event.level.LevelEvent.Save e) -> {
+            if (e.getLevel() instanceof ServerLevel level) save(level);
+        });
+    }
+
+    private static java.nio.file.Path file(ServerLevel level) {
+        var root = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        return net.minecraft.world.level.dimension.DimensionType.getStorageFolder(level.dimension(), root).resolve("data").resolve("legacyconnector_deferred.nbt");
+    }
+
+    private static void save(ServerLevel level) {
+        try {
+            Map<Long, Queue<Write>> byChunk = PENDING.get(level);
+            Integer last = SAVED.get(level);
+            int version = VERSION.get();
+            if (last != null && last == version) return;
+            var f = file(level);
+            var palette = new java.util.LinkedHashMap<BlockState, Integer>();
+            var data = new java.util.ArrayList<int[]>();
+            if (byChunk != null) {
+                for (Queue<Write> q : byChunk.values()) {
+                    for (Write w : q) {
+                        if (w.attach != null || w.durable != 0 || w.intercepted || w.meta == REDSTONE_UPDATE || (w.state == null && w.meta < 0)) continue;
+                        int v = w.state != null ? palette.computeIfAbsent(w.state, k -> palette.size()) : -1 - w.meta;
+                        data.add(new int[] {w.pos.getX(), w.pos.getY(), w.pos.getZ(), v});
+                    }
+                }
+            }
+            if (data.isEmpty()) {
+                if (RESTORED.contains(level) || java.nio.file.Files.exists(f)) java.nio.file.Files.deleteIfExists(f);
+                SAVED.put(level, version);
+                return;
+            }
+            var tag = new net.minecraft.nbt.CompoundTag();
+            var list = new net.minecraft.nbt.ListTag();
+            for (BlockState st : palette.keySet()) list.add(net.minecraft.nbt.NbtUtils.writeBlockState(st));
+            tag.put("palette", list);
+            int[] flat = new int[data.size() * 4];
+            for (int i = 0; i < data.size(); i++) System.arraycopy(data.get(i), 0, flat, i * 4, 4);
+            tag.putIntArray("writes", flat);
+            java.nio.file.Files.createDirectories(f.getParent());
+            net.minecraft.nbt.NbtIo.writeCompressed(tag, f);
+            SAVED.put(level, version);
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("Could not save the pending generation writes of {}", level.dimension().location(), e);
+        }
+    }
+
+    private static void restore(ServerLevel level) {
+        if ("false".equals(System.getenv("LEGACYCONNECTOR_DEFERRED_RESTORE"))) return; // for comparisons
+        try {
+            var f = file(level);
+            if (!java.nio.file.Files.exists(f)) return;
+            var tag = net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var lookup = level.holderLookup(net.minecraft.core.registries.Registries.BLOCK);
+            var list = tag.getList("palette", 10);
+            BlockState[] palette = new BlockState[list.size()];
+            for (int i = 0; i < palette.length; i++) palette[i] = net.minecraft.nbt.NbtUtils.readBlockState(lookup, list.getCompound(i));
+            int[] flat = tag.getIntArray("writes");
+            RESTORED.add(level);
+            int n = 0;
+            for (int i = 0; i + 3 < flat.length; i += 4) {
+                var pos = new BlockPos(flat[i], flat[i + 1], flat[i + 2]);
+                int v = flat[i + 3];
+                Write w = v >= 0 ? (v < palette.length ? new Write(pos, palette[v], -1, null, false, 0L, "restored") : null)
+                        : new Write(pos, null, -1 - v, null, false, 0L, "restored");
+                if (w == null) continue;
+                queue(level, w, key(pos));
+                n++;
+            }
+            SAVED.put(level, VERSION.get());
+            LOG.info("Restored {} pending legacy generation writes of {}", n, level.dimension().location());
+        } catch (java.io.IOException | RuntimeException e) {
+            LOG.warn("Could not restore the pending generation writes of {}", level.dimension().location(), e);
+        }
     }
 
     private static synchronized void listen() {
@@ -368,6 +485,8 @@ public final class DeferredGenWrites {
         Queue<Write> writes = byChunk.remove(net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
         if (writes == null) return;
         release(writes);
+        APPLIED_GEN.addAndGet(writes.size());
+        VERSION.incrementAndGet();
         for (Write w : writes) {
             if (w.meta == REDSTONE_UPDATE) {
                 // the chunk is not full yet: waits for its load
@@ -404,6 +523,8 @@ public final class DeferredGenWrites {
         Queue<Write> writes = byChunk.remove(key);
         if (writes == null) return;
         release(writes);
+        APPLIED_LOADED.addAndGet(writes.size());
+        VERSION.incrementAndGet();
         for (Write w : writes) {
             try {
                 // a block on a chunk border whose neighbouring chunk is not loaded (onPlace of hoppers, rails, redstone reads the
