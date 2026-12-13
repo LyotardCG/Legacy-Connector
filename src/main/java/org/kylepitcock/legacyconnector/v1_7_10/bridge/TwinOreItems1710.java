@@ -88,6 +88,8 @@ public final class TwinOreItems1710 {
                 String name = OreDictionary.getOreName(ore);
                 if (name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3))) names.put(name, true);
             }
+            // "Block of Cavenium" (ore dictionary blockCavenium only) shares the ore's block but is no ore: no deepslate item
+            if (BlockFlattening1710.isStorageSubtype(item, meta)) continue;
             if (names.isEmpty() && !named) continue;
             if (names.keySet().stream().anyMatch(n -> n.startsWith("oreNether") || n.startsWith("oreEnd"))) continue;
             List<String> texts = new ArrayList<>(names.keySet());
