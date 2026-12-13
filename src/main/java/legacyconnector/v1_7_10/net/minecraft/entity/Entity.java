@@ -1306,8 +1306,13 @@ public abstract class Entity implements ICommandSender {
         return 900;
     }
 
+    /** Pushes the entity out of the blocks it is stuck in; true when it moved (the base asks the modern game to do it for a hosted entity). */
     public boolean pushOutOfBlocks(double x, double y, double z) {
-        return false;
+        var host = mcc$host();
+        if (host == null || mcc$entity == null) return false;
+        double px = mcc$entity.getX(), py = mcc$entity.getY(), pz = mcc$entity.getZ();
+        host.mcc$superPushOut(x, y, z);
+        return mcc$entity.getX() != px || mcc$entity.getY() != py || mcc$entity.getZ() != pz;
     }
 
     public float getEyeHeight() {
@@ -1534,6 +1539,11 @@ public abstract class Entity implements ICommandSender {
         return true;
     }
 
+    /** Host hook: a mod class's {@code canTriggerWalking} (protected in the legacy API). */
+    public final boolean mcc$canTriggerWalking() {
+        return canTriggerWalking();
+    }
+
     /** How many spawn points a teleport or spawn search tries (3 for most entities). */
     public int getMaxSafePointTries() {
         return 3;
@@ -1713,8 +1723,17 @@ public abstract class Entity implements ICommandSender {
         return teleportDirection;
     }
 
-    /** Fall bookkeeping of the entity; the modern game tracks fall distance itself. */
+    /**
+     * 1.7.10's per-move fall bookkeeping ({@code moveEntity} called it with the vertical movement and the ground flag): a mod's override
+     * runs from the host's {@code checkFallDamage}; the base hands the move back to the modern fall tracking.
+     */
     protected void updateFallState(double y, boolean onGround) {
+        var host = mcc$host();
+        if (host != null) host.mcc$superFallState(y, onGround);
+    }
+
+    public final void mcc$updateFallState(double y, boolean onGround) {
+        updateFallState(y, onGround);
     }
 
     /**

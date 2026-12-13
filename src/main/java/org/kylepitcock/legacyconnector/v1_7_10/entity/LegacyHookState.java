@@ -45,6 +45,151 @@ final class LegacyHookState {
         }
     }
 
+    // ------------------------------------------------------------------ fall bookkeeping (updateFallState)
+
+    /** The vanilla checkFallDamage of the host. */
+    interface FallStateFunction {
+        void apply(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos);
+    }
+
+    boolean inFallState;
+    private net.minecraft.world.level.block.state.BlockState fallStateBlock;
+    private net.minecraft.core.BlockPos fallStatePos;
+
+    /** Runs the legacy {@code updateFallState} for a modern move; its base hands it back through {@link #superFallState}. */
+    void fallState(Entity legacy, double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        fallStateBlock = state;
+        fallStatePos = pos;
+        inFallState = true;
+        try {
+            legacy.mcc$updateFallState(y, onGround);
+        } finally {
+            inFallState = false;
+            fallStateBlock = null;
+            fallStatePos = null;
+        }
+    }
+
+    void superFallState(double y, boolean onGround, FallStateFunction vanilla, net.minecraft.world.entity.Entity self) {
+        var state = fallStateBlock;
+        var pos = fallStatePos;
+        if (state == null || pos == null) {
+            pos = self.getOnPos();
+            state = self.level().getBlockState(pos);
+        }
+        boolean was = inFallState;
+        inFallState = true;
+        try {
+            vanilla.apply(y, onGround, state, pos);
+        } finally {
+            inFallState = was;
+        }
+    }
+
+    // ------------------------------------------------------------------ pushOutOfBlocks, isOnLadder
+
+    boolean inPushOut;
+    boolean inLadder;
+
+    void pushOut(Entity legacy, double x, double y, double z) {
+        inPushOut = true;
+        try {
+            legacy.pushOutOfBlocks(x, y, z);
+        } finally {
+            inPushOut = false;
+        }
+    }
+
+    void superPushOut(Runnable vanilla) {
+        boolean was = inPushOut;
+        inPushOut = true;
+        try {
+            vanilla.run();
+        } finally {
+            inPushOut = was;
+        }
+    }
+
+    boolean ladder(Entity legacy) {
+        inLadder = true;
+        try {
+            return ((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) legacy).isOnLadder();
+        } finally {
+            inLadder = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ which legacy hooks a mod class changed (cached per class)
+
+    static boolean customWalking(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "canTriggerWalking");
+    }
+
+    static boolean customFallState(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "updateFallState", double.class, boolean.class);
+    }
+
+    static boolean customLadder(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "isOnLadder");
+    }
+
+    static boolean customBorder(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "getCollisionBorderSize");
+    }
+
+    static boolean customAttackable(Entity legacy) {
+        Class<?> c = legacy.getClass();
+        return LegacyHosts.overrides(c, "canAttackWithItem") || LegacyHosts.overrides(c, "hitByEntity", Entity.class);
+    }
+
+    static boolean customSolidBox(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "getBoundingBox");
+    }
+
+    static boolean customCollisionBox(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "getCollisionBox", Entity.class);
+    }
+
+    static boolean customPushOut(Entity legacy) {
+        return LegacyHosts.overrides(legacy.getClass(), "pushOutOfBlocks", double.class, double.class, double.class);
+    }
+
+    /**
+     * 1.7.10 {@code canAttackWithItem}/{@code hitByEntity}: a player's attack on this entity is dropped when the first says no or the second
+     * says it handled the hit itself (modern {@code skipAttackInteraction}).
+     */
+    static boolean skipAttack(Entity legacy, net.minecraft.world.entity.Entity attacker) {
+        if (!customAttackable(legacy)) return false;
+        if (!legacy.canAttackWithItem()) return true;
+        Entity wrapped = EntityBridge.wrap(attacker);
+        return wrapped != null && legacy.hitByEntity(wrapped);
+    }
+
+    /**
+     * Modern "solid" ({@code canBeCollidedWith}): 1.7.10 made an entity solid for everything that moves by returning a box from {@code getBoundingBox}
+     * (boats, carts, a mod's platforms), not by {@code canBeCollidedWith} (which only meant "can be targeted").
+     */
+    static boolean solid(Entity legacy) {
+        if (!customSolidBox(legacy)) return false;
+        try {
+            return legacy.getBoundingBox() != null;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** Modern {@code canCollideWith(other)}: the mover collides with {@code other} when its {@code getCollisionBox(other)} gives a box. */
+    static boolean collidesWith(Entity legacy, net.minecraft.world.entity.Entity other) {
+        if (!customCollisionBox(legacy)) return false;
+        Entity wrapped = EntityBridge.wrap(other);
+        if (wrapped == null) return false;
+        try {
+            return legacy.getCollisionBox(wrapped) != null;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     static EntityLightningBolt wrapBolt(net.minecraft.world.entity.LightningBolt bolt) {
         return EntityBridge.wrap(bolt) instanceof EntityLightningBolt b ? b : null;
     }

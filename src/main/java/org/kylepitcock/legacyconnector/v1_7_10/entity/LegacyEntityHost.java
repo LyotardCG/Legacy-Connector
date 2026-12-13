@@ -442,4 +442,65 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
             EntityBridge.bind(legacy, this);
         }
     }
+
+    // ------------------------------------------------------------------ Entity hooks the modern movement, collision and attack code reaches
+
+    /** 1.7.10 {@code canTriggerWalking}: false means no step sounds, no trampling and no step events. */
+    @Override
+    protected net.minecraft.world.entity.Entity.MovementEmission getMovementEmission() {
+        if (legacy != null && LegacyHookState.customWalking(legacy) && !legacy.mcc$canTriggerWalking()) return net.minecraft.world.entity.Entity.MovementEmission.NONE;
+        return super.getMovementEmission();
+    }
+
+    /** 1.7.10 {@code updateFallState}, called by moveEntity on every move. */
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        if (legacy == null || hooks.inFallState || !LegacyHookState.customFallState(legacy)) super.checkFallDamage(y, onGround, state, pos);
+        else hooks.fallState(legacy, y, onGround, state, pos);
+    }
+
+    @Override
+    public void mcc$superFallState(double y, boolean onGround) {
+        hooks.superFallState(y, onGround, (yy, g, s, p) -> super.checkFallDamage(yy, g, s, p), this);
+    }
+
+    /** 1.7.10 {@code getCollisionBorderSize}: the margin added around the box when projectiles and the crosshair test it. */
+    @Override
+    public float getPickRadius() {
+        if (legacy != null && LegacyHookState.customBorder(legacy)) return legacy.getCollisionBorderSize();
+        return super.getPickRadius();
+    }
+
+    /** 1.7.10 {@code canAttackWithItem} and {@code hitByEntity}: a player's melee attack that this entity swallows. */
+    @Override
+    public boolean skipAttackInteraction(net.minecraft.world.entity.Entity attacker) {
+        if (legacy != null && LegacyHookState.skipAttack(legacy, attacker)) return true;
+        return super.skipAttackInteraction(attacker);
+    }
+
+    /** 1.7.10 {@code getBoundingBox}: a box other entities collide with makes this entity solid. */
+    @Override
+    public boolean canBeCollidedWith() {
+        if (legacy != null && LegacyHookState.solid(legacy)) return true;
+        return super.canBeCollidedWith();
+    }
+
+    /** 1.7.10 {@code getCollisionBox(other)}: the box this entity collides with when it touches {@code other}. */
+    @Override
+    public boolean canCollideWith(net.minecraft.world.entity.Entity other) {
+        if (legacy != null && LegacyHookState.collidesWith(legacy, other) && !isPassengerOfSameVehicle(other)) return true;
+        return super.canCollideWith(other);
+    }
+
+    /** 1.7.10 {@code pushOutOfBlocks}, which items, orbs and players called to get out of a block. */
+    @Override
+    protected void moveTowardsClosestSpace(double x, double y, double z) {
+        if (legacy != null && !hooks.inPushOut && LegacyHookState.customPushOut(legacy)) hooks.pushOut(legacy, x, y, z);
+        else super.moveTowardsClosestSpace(x, y, z);
+    }
+
+    @Override
+    public void mcc$superPushOut(double x, double y, double z) {
+        hooks.superPushOut(() -> super.moveTowardsClosestSpace(x, y, z));
+    }
 }
