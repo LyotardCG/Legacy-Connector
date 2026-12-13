@@ -457,6 +457,31 @@ public final class LegacyHosts {
     /** Consecutive failing server ticks after which an entity is removed (it would otherwise be stuck broken). */
     static final int MAX_FAILED_TICKS = 200;
 
+    private static final java.util.Set<String> LOGGED_SET_DEAD_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * True when a host removed for {@code reason} should first run the mod's {@code setDead()} override: 1.7.10 ended a death
+     * (EntityLivingBase.onDeathUpdate) and /kill (onKillCommand) in setDead(), which mods override as their last act; the modern
+     * game removes a killed entity without it. Server only (the client's removal already calls it), and only for a class that
+     * overrides the method (the shim's own setDead only removes the entity).
+     */
+    static boolean runsSetDeadOnRemoval(net.minecraft.world.entity.Entity host, legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy,
+            net.minecraft.world.entity.Entity.RemovalReason reason) {
+        return reason == net.minecraft.world.entity.Entity.RemovalReason.KILLED && legacy != null && !host.isRemoved() && host.level() != null
+                && !host.level().isClientSide() && overrides(legacy.getClass(), "setDead");
+    }
+
+    /** Runs the mod's setDead() override of a killed host; a failure is logged once per class and the removal goes on. */
+    static void killedSetDead(legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy) {
+        try {
+            legacy.setDead();
+        } catch (RuntimeException | LinkageError t) {
+            if (LOGGED_SET_DEAD_FAILURES.add(legacy.getClass().getName())) {
+                LOG.error("setDead() of legacy entity {} failed when it was killed (logged once)", legacy.getClass().getName(), t);
+            }
+        }
+    }
+
     /**
      * A legacy entity threw while ticking. Logged once per class, side and exception type; never removes anything on
      * the client (where failures are usually particles or client-only effects), and on the server only removes an

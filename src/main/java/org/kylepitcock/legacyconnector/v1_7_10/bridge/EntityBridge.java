@@ -197,6 +197,12 @@ public final class EntityBridge {
             server.getServer().execute(() -> server.addFreshEntity(late));
             return true;
         }
+        // 1.7.10 took a second entity with a UUID already in the world (a copy rebuilt from saved NBT next to its original: captured,
+        // cloned or moved mobs); the modern level refuses it and the entity is lost. The copy gets a UUID of its own, as spawn eggs do.
+        if (world.mcc$level() instanceof ServerLevel sl) {
+            var same = sl.getEntity(entity.mcc$entity.getUUID());
+            if (same != null && same != entity.mcc$entity && !same.isRemoved()) entity.mcc$entity.setUUID(java.util.UUID.randomUUID());
+        }
         return world.mcc$level().addFreshEntity(entity.mcc$entity);
     }
 

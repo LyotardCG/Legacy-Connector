@@ -75,7 +75,13 @@ public class LegacyMenu extends AbstractContainerMenu {
         return stack != net.minecraft.world.item.ItemStack.EMPTY && stack.isEmpty();
     }
 
+    /** The button of a modern swap with the offhand (the swap-hands key over a slot). */
+    static final int OFFHAND_SWAP_BUTTON = 40;
+
     private void runClick(int slotId, int button, ClickType type, Player player) {
+        // 1.7.10 had no offhand: its containers guard only the moves it knew (a held bag's screen refuses clicks on the bag), and the swap-hands
+        // key would move such an item out from under the open screen
+        if (type == ClickType.SWAP && button == OFFHAND_SWAP_BUTTON) return;
         if (slotId >= 0 && slotId < slots.size() && getSlot(slotId) instanceof LegacySlot slot
                 && slot.isAm2SpellBook() && swapAm2SpellBook(slot, button, type, player)) return;
         if (!overridesSlotClick || inSlotClick || mustRunModern(preDragEra, type)) {

@@ -73,8 +73,20 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
 
     private boolean notifyingDead;
 
+    private boolean inLegacySetDead;
+
     @Override
     public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
+        if (!inLegacySetDead && LegacyHosts.runsSetDeadOnRemoval(this, legacy, reason)) {
+            // the override's own super.setDead() removes the host (discard); then that removal is the one that counts
+            inLegacySetDead = true;
+            try {
+                LegacyHosts.killedSetDead(legacy);
+            } finally {
+                inLegacySetDead = false;
+            }
+            if (isRemoved()) return;
+        }
         legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker.mcc$noteRemoved(legacy, level());
         super.remove(reason);
         if (level() != null && level().isClientSide()) notifyClientRemoved();

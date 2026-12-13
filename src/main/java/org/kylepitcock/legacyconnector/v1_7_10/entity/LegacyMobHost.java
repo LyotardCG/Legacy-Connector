@@ -173,8 +173,20 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         bossEvent = null;
     }
 
+    private boolean inLegacySetDead;
+
     @Override
     public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
+        if (!inLegacySetDead && LegacyHosts.runsSetDeadOnRemoval(this, legacy, reason)) {
+            // the override's own super.setDead() removes the host (discard); then that removal is the one that counts
+            inLegacySetDead = true;
+            try {
+                LegacyHosts.killedSetDead(legacy);
+            } finally {
+                inLegacySetDead = false;
+            }
+            if (isRemoved()) return;
+        }
         clearBossBar();
         legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker.mcc$noteRemoved(legacy, level());
         super.remove(reason);
@@ -291,7 +303,13 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (legacy == null) return super.hurt(source, amount);
-        return legacy.attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source), amount);
+        boolean hit = legacy.attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source), amount);
+        // /kill: 1.7.10's command killed only its sender, so mods filter damage without expecting it; the modern command reaches every
+        // entity through this damage type, which vanilla lets past invulnerability. A mob whose own filter refused it dies the vanilla way.
+        if (!hit && isAlive() && !level().isClientSide() && source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)) {
+            return super.hurt(source, amount);
+        }
+        return hit;
     }
 
     @Override

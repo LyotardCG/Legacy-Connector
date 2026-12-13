@@ -541,6 +541,8 @@ public final class EventBridge1710 {
         });
         gameBus.addListener((EntityTickEvent.Pre e) -> {
             if (!(e.getEntity() instanceof LivingEntity l) || !wants(forge(), LivingEvent.LivingUpdateEvent.class)) return;
+            // 1.7.10 had no armor stand: every non-player living entity was a mob, and handlers act on that (a worn jetpack flies its mob)
+            if (l instanceof net.minecraft.world.entity.decoration.ArmorStand) return;
             EntityLivingBase view = (EntityLivingBase) EntityBridge.wrap(l);
             if (forge().post(new LivingEvent.LivingUpdateEvent(view))) e.setCanceled(true);
             view.mcc$syncPreviousEquipment();
