@@ -23,6 +23,11 @@ public interface Host1122 {
     /** Vanilla landing (causeFallDamage, with the multiplier and source of the fall being processed). */
     void mcc$superFall(float distance, float multiplier);
 
+    /** Vanilla ladder rule (LivingEntity.onClimbable); false for entities that are not living. */
+    default boolean mcc$superOnClimbable() {
+        return false;
+    }
+
     /** Vanilla handling of being below the world (onBelowWorld). */
     void mcc$superOutOfWorld();
 

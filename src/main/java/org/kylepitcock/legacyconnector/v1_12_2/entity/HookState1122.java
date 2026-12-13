@@ -110,4 +110,46 @@ final class HookState1122 {
         return Hosts1122.overrides(legacy.getClass(), "setPositionAndRotationDirect", double.class, double.class, double.class, float.class, float.class,
                 int.class, boolean.class);
     }
+
+    // ------------------------------------------------------------------ hooks of 1.12's Entity that modern movement code reaches
+
+    boolean inFallState;
+    boolean inLadder;
+
+    void fallState(Entity legacy, double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        var legacyState = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
+        inFallState = true;
+        try {
+            legacy.mcc$updateFallState(y, onGround, legacyState, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
+        } finally {
+            inFallState = false;
+        }
+    }
+
+    boolean ladder(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase legacy) {
+        inLadder = true;
+        try {
+            return legacy.isOnLadder();
+        } finally {
+            inLadder = false;
+        }
+    }
+
+    static boolean customWalking(Entity legacy) {
+        return Hosts1122.overrides(legacy.getClass(), "canTriggerWalking");
+    }
+
+    static boolean customFallState(Entity legacy) {
+        return Hosts1122.overrides(legacy.getClass(), "updateFallState", double.class, boolean.class,
+                legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class);
+    }
+
+    static boolean customStepSound(Entity legacy) {
+        return Hosts1122.overrides(legacy.getClass(), "playStepSound", legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class,
+                legacyconnector.v1_12_2.net.minecraft.block.Block.class);
+    }
+
+    static boolean customPick(Entity legacy) {
+        return Hosts1122.overrides(legacy.getClass(), "getPickedResult", legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult.class);
+    }
 }
