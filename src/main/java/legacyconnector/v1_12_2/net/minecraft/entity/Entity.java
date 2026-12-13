@@ -2485,6 +2485,23 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         }
     }
 
+    /** For the hosts (HostForwards1122): the protected methods a mod may override. */
+    public final boolean mcc$canFitPassenger(Entity passenger) {
+        return canFitPassenger(passenger);
+    }
+
+    public final void mcc$addPassenger(Entity passenger) {
+        addPassenger(passenger);
+    }
+
+    public final void mcc$removePassenger(Entity passenger) {
+        removePassenger(passenger);
+    }
+
+    public final boolean mcc$shouldDismountInWater(Entity rider) {
+        return shouldDismountInWater(rider);
+    }
+
     /** Whether the bounding box moved by the offset would be free of blocks and liquids. */
     public boolean isOffsetPositionInLiquid(double x, double y, double z) {
         return mcc$entity != null && mcc$entity.isFree(x, y, z);

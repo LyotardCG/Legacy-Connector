@@ -987,4 +987,57 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
             EntityBridge1122.bind(legacy, this);
         }
     }
+
+    // ------------------------------------------------------------------ 1.12.2 methods the game asked the entity (HostForwards1122)
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        HostForwards1122.added(legacy);
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        HostForwards1122.removed(legacy);
+    }
+
+    @Override
+    protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
+        Boolean fits = HostForwards1122.canFit(legacy, passenger);
+        return fits != null ? fits : super.canAddPassenger(passenger);
+    }
+
+    @Override
+    protected void addPassenger(net.minecraft.world.entity.Entity passenger) {
+        if (!HostForwards1122.addPassenger(legacy, passenger)) super.addPassenger(passenger);
+    }
+
+    @Override
+    protected void removePassenger(net.minecraft.world.entity.Entity passenger) {
+        if (!HostForwards1122.removePassenger(legacy, passenger)) super.removePassenger(passenger);
+    }
+
+    @Override
+    public boolean canRiderInteract() {
+        Boolean interact = HostForwards1122.riderInteract(legacy);
+        return interact != null ? interact : super.canRiderInteract();
+    }
+
+    @Override
+    public boolean dismountsUnderwater() {
+        Boolean off = HostForwards1122.dismountsUnderwater(legacy, getFirstPassenger());
+        return off != null ? off : super.dismountsUnderwater();
+    }
+
+    @Override
+    public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
+        return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        Boolean blocked = HostForwards1122.movementBlocked(legacy);
+        return blocked != null ? blocked : super.isImmobile();
+    }
 }
