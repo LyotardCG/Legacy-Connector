@@ -538,7 +538,7 @@ public final class LegacyHosts {
 
                 @Override
                 public boolean stands() {
-                    return part.mcc$entity == null || !part.mcc$entity.isAddedToLevel();
+                    return part.mcc$entity == null || !part.mcc$entity.isAddedToWorld();
                 }
 
                 @Override

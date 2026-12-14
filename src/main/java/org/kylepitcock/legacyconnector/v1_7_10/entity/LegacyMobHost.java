@@ -189,9 +189,9 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
 
     /** The legacy entity's hit boxes (see {@link org.kylepitcock.legacyconnector.core.host.LegacyPartEntity}). */
     @Override
-    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+    public net.minecraftforge.entity.PartEntity<?>[] getParts() {
         // on a client whose spawn data has not arrived there is no legacy entity to ask yet
-        if (legacy == null) return new net.neoforged.neoforge.entity.PartEntity<?>[0];
+        if (legacy == null) return new net.minecraftforge.entity.PartEntity<?>[0];
         return parts.get(this, () -> LegacyHosts.parts(legacy));
     }
 
@@ -859,5 +859,10 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
             legacy = read;
             EntityBridge.bind(legacy, this);
         }
+    }
+
+    @Override
+    public boolean mcc$superOnClimbable() {
+        return super.onClimbable();
     }
 }

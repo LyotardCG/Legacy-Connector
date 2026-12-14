@@ -385,4 +385,21 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Legacy dimension " + dimension);
     }
+
+    private static final ClassValue<Boolean> OVERRIDES_SEED = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                Class<?> declaring = type.getMethod("getSeed").getDeclaringClass();
+                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /** Whether a mod's world provider answers {@code getSeed} itself (Forge's {@code World.getSeed()} asks the provider). */
+    public static boolean providerOverridesSeed(legacyconnector.v1_7_10.net.minecraft.world.WorldProvider provider) {
+        return OVERRIDES_SEED.get(provider.getClass());
+    }
 }

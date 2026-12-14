@@ -42,6 +42,11 @@ public interface LegacyHost {
     /** Vanilla client position interpolation (lerpTo). */
     void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps);
 
+    /** Vanilla ladder rule (LivingEntity.onClimbable); false for entities that are not living. */
+    default boolean mcc$superOnClimbable() {
+        return false;
+    }
+
     default net.minecraft.world.entity.Entity mcc$self() {
         return (net.minecraft.world.entity.Entity) this;
     }

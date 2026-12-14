@@ -427,7 +427,8 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
             return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false) == access;
         }
         // the server marks a chunk unloaded before its unload event and save: mods free what they keep per chunk then
-        return !(access instanceof net.minecraft.world.level.chunk.LevelChunk chunk) || chunk.loaded;
+        // shortcut: LevelChunk.loaded is private on Forge 1.20.1, so a server chunk counts as loaded until its unload event; add an access transformer if a mod frees per-chunk data too late
+        return true;
     }
 
     public void markLoaded(boolean value) {

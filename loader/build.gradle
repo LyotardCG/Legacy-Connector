@@ -59,6 +59,9 @@ dependencies {
     compileOnly "org.slf4j:slf4j-api:2.0.9"
     compileOnly "com.google.code.gson:gson:2.10.1"
     compileOnly "org.jetbrains:annotations:24.1.0"
+    // the game ships log4j (Forge 1.20.1: 2.19.0): LegacyLogParts takes legacy coremods' old log filters out
+    compileOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    compileOnly "org.apache.logging.log4j:log4j-api:2.19.0"
     api "org.ow2.asm:asm:${asm_version}"
     api "org.ow2.asm:asm-commons:${asm_version}"
     api "org.ow2.asm:asm-tree:${asm_version}"

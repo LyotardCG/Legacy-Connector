@@ -7,7 +7,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.entity.PartEntity;
+import net.minecraftforge.entity.PartEntity;
 
 /**
  * One hit box of a hosted multi-part legacy entity ({@code Entity.getParts()}), as a NeoForge part of its host. Legacy chunks added the parts
@@ -119,7 +119,7 @@ public final class LegacyPartEntity extends PartEntity<Entity> {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData() {
     }
 
     @Override

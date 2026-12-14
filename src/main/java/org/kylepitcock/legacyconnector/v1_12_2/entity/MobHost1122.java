@@ -182,9 +182,9 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     /** The legacy entity's hit boxes (see {@link org.kylepitcock.legacyconnector.core.host.LegacyPartEntity}). */
     @Override
-    public net.neoforged.neoforge.entity.PartEntity<?>[] getParts() {
+    public net.minecraftforge.entity.PartEntity<?>[] getParts() {
         // on a client whose spawn data has not arrived there is no legacy entity to ask yet
-        if (legacy == null) return new net.neoforged.neoforge.entity.PartEntity<?>[0];
+        if (legacy == null) return new net.minecraftforge.entity.PartEntity<?>[0];
         return parts.get(this, () -> Hosts1122.parts(legacy));
     }
 
