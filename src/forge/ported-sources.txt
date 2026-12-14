@@ -4741,3 +4741,4 @@ org/kylepitcock/legacyconnector/v1_7_10/entity/TileProbe1710.java
 org/kylepitcock/legacyconnector/mixin/LivingEntityLegacyArmorMixin.java
 org/kylepitcock/legacyconnector/core/LimbSwing.java
 org/kylepitcock/legacyconnector/mixin/WalkAnimationAccess.java
+org/kylepitcock/legacyconnector/v1_7_10/bridge/LadderPlacement1710.java
