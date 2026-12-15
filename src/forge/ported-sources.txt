@@ -4773,3 +4773,7 @@ org/kylepitcock/legacyconnector/v1_12_2/bridge/CommonTags1122.java
 org/kylepitcock/legacyconnector/v1_7_10/bridge/CommonTags1710.java
 org/kylepitcock/legacyconnector/core/NativeMods.java
 org/kylepitcock/legacyconnector/core/degraded/Ledgers.java
+# 1.6.4 layer (port/1.6.4 branch)
+legacyconnector/v1_6_4/**
+org/kylepitcock/legacyconnector/v1_6_4/**
+org/kylepitcock/legacyconnector/core/MLPropConfig.java
