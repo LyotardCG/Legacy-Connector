@@ -74,7 +74,7 @@ public class MobSpawnerBaseLogic {
         var out = new java.lang.reflect.Field[names.length];
         for (int i = 0; i < names.length; i++) {
             try {
-                out[i] = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.level.BaseSpawner.class, names[i]);
+                out[i] = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.level.BaseSpawner.class, names[i]);
             } catch (RuntimeException e) {
                 // kept in the view only
             }

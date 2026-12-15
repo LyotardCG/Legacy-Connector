@@ -312,7 +312,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
 
     private static java.lang.reflect.Field mcc$useLeft() {
         try {
-            return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.LivingEntity.class, "useItemRemaining");
+            return net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.world.entity.LivingEntity.class, "useItemRemaining");
         } catch (RuntimeException e) {
             return null;
         }

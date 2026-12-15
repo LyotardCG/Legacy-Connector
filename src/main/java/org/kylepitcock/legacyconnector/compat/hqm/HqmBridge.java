@@ -12,11 +12,11 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import org.kylepitcock.legacyconnector.compat.betterquesting.ConversionLedger;
 import org.kylepitcock.legacyconnector.compat.betterquesting.RuntimeItems;
 import org.kylepitcock.legacyconnector.core.LegacyConfig;
@@ -38,7 +38,7 @@ public final class HqmBridge {
     private HqmBridge() {}
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
             if (!LegacyConfig.bridgeEnabled(NAME) || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("ftbquests")) return;
             try {
                 convert(FMLPaths.GAMEDIR.get(), new Runtime());

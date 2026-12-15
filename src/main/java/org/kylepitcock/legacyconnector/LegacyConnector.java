@@ -4,14 +4,14 @@ import org.kylepitcock.legacyconnector.core.flags.Flags;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.registries.DeferredHolder;
+import net.minecraftforge.registries.DeferredRegister;
 import org.kylepitcock.legacyconnector.core.LegacyLifecycle;
 import org.kylepitcock.legacyconnector.core.LegacyMods;
 import org.kylepitcock.legacyconnector.core.data.CompatComponents;
@@ -124,13 +124,13 @@ public final class LegacyConnector {
 
     private static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu>> LEGACY_MENU_1_7_10 =
-            MENUS.register("legacy_1_7_10", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+            MENUS.register("legacy_1_7_10", () -> net.minecraftforge.common.extensions.IMenuTypeExtension.create(
                     org.kylepitcock.legacyconnector.v1_7_10.bridge.GuiBridge::clientMenu));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<org.kylepitcock.legacyconnector.v1_12_2.gui.LegacyMenu1122>> LEGACY_MENU_1_12_2 =
-            MENUS.register("legacy_1_12_2", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+            MENUS.register("legacy_1_12_2", () -> net.minecraftforge.common.extensions.IMenuTypeExtension.create(
                     org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122::clientMenu));
     public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Menu>> LEGACY_MENU_B1_7_3 =
-            MENUS.register("legacy_b1_7_3", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+            MENUS.register("legacy_b1_7_3", () -> net.minecraftforge.common.extensions.IMenuTypeExtension.create(
                     org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Menu::client));
 
     public LegacyConnector(IEventBus modBus, ModContainer container) {
@@ -184,7 +184,7 @@ public final class LegacyConnector {
         modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts::onSpawnPlacements);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122::onSpawnPlacements);
         MENUS.register(modBus);
-        modBus.addListener((net.neoforged.neoforge.registries.RegisterEvent e) -> {
+        modBus.addListener((net.minecraftforge.registries.RegisterEvent e) -> {
             if (e.getRegistryKey().equals(Registries.MENU)) {
                 org.kylepitcock.legacyconnector.v1_7_10.bridge.GuiBridge.setMenuType(LEGACY_MENU_1_7_10.get());
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.setMenuType(LEGACY_MENU_1_12_2.get());
@@ -196,7 +196,7 @@ public final class LegacyConnector {
         modBus.addListener(org.kylepitcock.legacyconnector.core.LegacyChunkLoading::register);
         org.kylepitcock.legacyconnector.core.LegacyChunkLoading.init();
         // Optional: Create's contraption movement checks follow the legacy piston rules (also used by Create Aeronautics).
-        if (net.neoforged.fml.ModList.get().isLoaded("create")) org.kylepitcock.legacyconnector.compat.create.CreateCompat.init();
+        if (net.minecraftforge.fml.ModList.get().isLoaded("create")) org.kylepitcock.legacyconnector.compat.create.CreateCompat.init();
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.Client1710.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.Client1122.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.vb1_7_3.client.ClientB173.register(modBus);
@@ -254,9 +254,9 @@ public final class LegacyConnector {
             if (type == net.minecraft.server.packs.PackType.SERVER_DATA) org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173.generate(out);
         });
 
-        IEventBus game = NeoForge.EVENT_BUS;
+        IEventBus game = MinecraftForge.EVENT_BUS;
         // translated 1.20.1 mods read enchantments in their tags-updated handlers: the registries of that reload are the ones to read from (before the server exists)
-        game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.TagsUpdatedEvent e) -> org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.remember(e.getRegistryAccess()));
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (net.minecraftforge.event.TagsUpdatedEvent e) -> org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.remember(e.getRegistryAccess()));
         org.kylepitcock.legacyconnector.core.LevelReleases.register(game);
         org.kylepitcock.legacyconnector.core.WorldStateReset.register(game);
         org.kylepitcock.legacyconnector.core.pack.LegacyRecipeSync.register(game);
@@ -273,9 +273,9 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.vb1_7_3.SpawnSchedulerB173.register(game);
         org.kylepitcock.legacyconnector.vb1_7_3.BlockHeightmapsB173.register(game);
         // issue 113: nothing of the previous world's component encodings (failed ones included) is carried into the next world of the same session
-        game.addListener((net.neoforged.neoforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
-        game.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
-        game.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> {
+        game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
+        game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
+        game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> {
             if (!e.getServer().isDedicatedServer()) return;
             // Legacy mods start non-daemon thread pools (IC2 and others) they never stop, which keep a stopped dedicated server's JVM alive.
             Thread exit = new Thread(() -> {
@@ -301,7 +301,7 @@ public final class LegacyConnector {
         int stopTicks = Flags.AUTOSTOP_TICKS.getInt(0);
         if (stopTicks > 0) {
             int[] ticks = {0};
-            game.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
+            game.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
                 if (++ticks[0] != stopTicks) return;
                 org.kylepitcock.legacyconnector.v1_6_4.bridge.SelfTest164.report();
                 LOGGER.info("Test autostop after {} ticks: saving and stopping", stopTicks);
@@ -335,7 +335,7 @@ public final class LegacyConnector {
     }
 
     /** Hoppers, comparators-by-capability and modern item pipes can use legacy tile entity inventories. */
-    private static void registerCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
+    private static void registerCapabilities(net.minecraftforge.capabilities.RegisterCapabilitiesEvent event) {
         // public addon API: addons' rules are asked first, then the 1.12.2 built-ins (see api/LegacyCapabilities)
         org.kylepitcock.legacyconnector.api.internal.CapabilityRules.apply(event);
         org.kylepitcock.legacyconnector.v1_7_10.bridge.EnergyBridge.registerCapabilities(event);
@@ -347,7 +347,7 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.v1_12_2.bridge.EnergyBridge1122.registerItems(event);
         var type = org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge.type();
         if (type == null) return;
-        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, type, (be, side) ->
+        event.registerBlockEntity(net.minecraftforge.capabilities.Capabilities.ItemHandler.BLOCK, type, (be, side) ->
                 org.kylepitcock.legacyconnector.api.internal.BuiltinAdapters.inventory1710(be.legacy(), side, be));
     }
 }

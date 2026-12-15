@@ -68,10 +68,10 @@ public class EntityItem extends Entity {
     /** The client's level on a client, else the server's overworld; null before either exists. */
     private static net.minecraft.world.level.Level mcc$anyLevel() {
         try {
-            if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
                 if (ClientLevelAccess.get() instanceof net.minecraft.world.level.Level level) return level;
             }
-            var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             return server == null ? null : server.overworld();
         } catch (RuntimeException | LinkageError e) {
             return null;

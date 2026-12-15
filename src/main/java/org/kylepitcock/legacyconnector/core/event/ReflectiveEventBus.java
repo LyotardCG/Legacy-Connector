@@ -165,7 +165,7 @@ public final class ReflectiveEventBus {
 
     private static boolean dedicatedServer() {
         try {
-            var dist = net.neoforged.fml.loading.FMLEnvironment.dist;
+            var dist = net.minecraftforge.fml.loading.FMLEnvironment.dist;
             return dist != null && dist.isDedicatedServer();
         } catch (RuntimeException | LinkageError e) {
             return false; // outside the game (unit tests)

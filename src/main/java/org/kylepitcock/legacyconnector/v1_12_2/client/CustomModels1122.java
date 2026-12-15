@@ -176,7 +176,7 @@ public final class CustomModels1122 {
     }
 
     /** Two modern models drawn together; particle, transforms and lighting are the json model's. */
-    static final class JsonAndLoaderModel extends net.neoforged.neoforge.client.model.BakedModelWrapper<BakedModel> {
+    static final class JsonAndLoaderModel extends net.minecraftforge.client.model.BakedModelWrapper<BakedModel> {
         private final BakedModel loader;
 
         JsonAndLoaderModel(BakedModel json, BakedModel loader) {
@@ -198,7 +198,7 @@ public final class CustomModels1122 {
 
         @Override
         public java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> getQuads(net.minecraft.world.level.block.state.BlockState state,
-                net.minecraft.core.Direction side, net.minecraft.util.RandomSource rand, net.neoforged.neoforge.client.model.data.ModelData data,
+                net.minecraft.core.Direction side, net.minecraft.util.RandomSource rand, net.minecraftforge.client.model.data.ModelData data,
                 net.minecraft.client.renderer.RenderType renderType) {
             var all = new java.util.ArrayList<net.minecraft.client.renderer.block.model.BakedQuad>();
             for (BakedModel m : new BakedModel[] {originalModel, loader}) {
@@ -208,14 +208,14 @@ public final class CustomModels1122 {
         }
 
         @Override
-        public net.neoforged.neoforge.client.ChunkRenderTypeSet getRenderTypes(net.minecraft.world.level.block.state.BlockState state,
-                net.minecraft.util.RandomSource rand, net.neoforged.neoforge.client.model.data.ModelData data) {
-            return net.neoforged.neoforge.client.ChunkRenderTypeSet.union(originalModel.getRenderTypes(state, rand, data), loader.getRenderTypes(state, rand, data));
+        public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.util.RandomSource rand, net.minecraftforge.client.model.data.ModelData data) {
+            return net.minecraftforge.client.ChunkRenderTypeSet.union(originalModel.getRenderTypes(state, rand, data), loader.getRenderTypes(state, rand, data));
         }
 
         @Override
-        public net.neoforged.neoforge.client.model.data.ModelData getModelData(net.minecraft.world.level.BlockAndTintGetter level, net.minecraft.core.BlockPos pos,
-                net.minecraft.world.level.block.state.BlockState state, net.neoforged.neoforge.client.model.data.ModelData data) {
+        public net.minecraftforge.client.model.data.ModelData getModelData(net.minecraft.world.level.BlockAndTintGetter level, net.minecraft.core.BlockPos pos,
+                net.minecraft.world.level.block.state.BlockState state, net.minecraftforge.client.model.data.ModelData data) {
             return loader.getModelData(level, pos, state, originalModel.getModelData(level, pos, state, data));
         }
     }

@@ -9,8 +9,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
-import net.neoforged.neoforge.common.world.chunk.TicketController;
+import net.minecraftforge.common.world.chunk.RegisterTicketControllersEvent;
+import net.minecraftforge.common.world.chunk.TicketController;
 
 /**
  * Legacy chunk loader tickets (Forge's {@code ForgeChunkManager}, every legacy version) on NeoForge's own forced chunk manager: the
@@ -41,7 +41,7 @@ public final class LegacyChunkLoading {
     }
 
     public static void init() {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
             if (PENDING.isEmpty()) return;
             for (Iterator<Map.Entry<ServerLevel, Map<String, Pending>>> it = PENDING.entrySet().iterator(); it.hasNext();) {
                 var entry = it.next();
@@ -60,7 +60,7 @@ public final class LegacyChunkLoading {
                 }
             }
         });
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Unload e) -> {
             if (e.getLevel() instanceof ServerLevel s) PENDING.remove(s);
         });
     }

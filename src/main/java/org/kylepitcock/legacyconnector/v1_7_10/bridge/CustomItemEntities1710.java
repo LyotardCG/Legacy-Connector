@@ -7,9 +7,9 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemHolder;
 
 /**

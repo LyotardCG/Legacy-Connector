@@ -258,8 +258,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
      * generators knew the starts around it (mob spawn lists asked for a fortress or a temple, structure lookups). A chunk the game generated
      * ran {@code provideChunk}, which records them. The listener only queues; the server thread drains the queue a few chunks per tick.
      */
-    public static void register(net.neoforged.bus.api.IEventBus gameBus) {
-        gameBus.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load e) -> {
+    public static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
+        gameBus.addListener((net.minecraftforge.event.level.ChunkEvent.Load e) -> {
             if (e.isNewChunk() || !(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
             if (!(level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator)) return;
             java.util.Queue<Long> queue;
@@ -268,7 +268,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             }
             if (queue.size() < RECREATE_QUEUE_MAX) queue.add(e.getChunk().getPos().toLong());
         });
-        gameBus.addListener((net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) -> {
+        gameBus.addListener((net.minecraftforge.event.tick.LevelTickEvent.Post e) -> {
             if (!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
             java.util.Queue<Long> queue;
             synchronized (RECREATE) {

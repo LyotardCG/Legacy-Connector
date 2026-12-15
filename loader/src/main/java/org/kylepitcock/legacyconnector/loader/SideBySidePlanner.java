@@ -78,4 +78,9 @@ public final class SideBySidePlanner {
     static String key(String id) {
         return id.toLowerCase(Locale.ROOT);
     }
+
+    /** Copies of the 1.7.10 family register under a namespace of their own; 1.12.2 and 1.20.1 copies name their asset files after their registry ids. */
+    static boolean ownNamespace(LegacyVersion version) {
+        return version.family() == LegacyVersion.V1_7_10;
+    }
 }

@@ -382,7 +382,7 @@ public final class Ids {
         for (String who : new String[] {owner, holder}) {
             try {
                 String mod = who.startsWith("mod ") ? who.substring(4) : who;
-                java.nio.file.Path cfg = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve(mod + ".cfg");
+                java.nio.file.Path cfg = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve(mod + ".cfg");
                 if (java.nio.file.Files.isRegularFile(cfg) && java.nio.file.Files.readString(cfg).toLowerCase(java.util.Locale.ROOT).contains(kind)) {
                     return "; if " + mod + " fails to load or misbehaves, its config file lists " + kind + " ids you can change";
                 }
