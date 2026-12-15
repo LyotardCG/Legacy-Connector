@@ -42,6 +42,14 @@ public interface LegacyHost {
     /** Vanilla client position interpolation (lerpTo). */
     void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps);
 
+    /** Vanilla fall tracking of a move (checkFallDamage), for the state the legacy updateFallState is processing. */
+    default void mcc$superFallState(double y, boolean onGround) {
+    }
+
+    /** Vanilla push out of blocks (moveTowardsClosestSpace). */
+    default void mcc$superPushOut(double x, double y, double z) {
+    }
+
     /** Vanilla ladder rule (LivingEntity.onClimbable); false for entities that are not living. */
     default boolean mcc$superOnClimbable() {
         return false;

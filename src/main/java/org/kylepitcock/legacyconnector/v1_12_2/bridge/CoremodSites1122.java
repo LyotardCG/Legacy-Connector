@@ -748,4 +748,16 @@ public final class CoremodSites1122 {
                     && EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item) ITEM_ENTITY_TICK.fire(item);
         });
     }
+    /** Forge's World.getSunBrightnessBody (1.20: ClientLevel.getSkyDarken), the 0.8 of its result {@code f * 0.8 + 0.2}: the hook answers the scale. */
+    public static final Site SKY_BRIGHTNESS_SCALE = CoremodSites.site("sky brightness scale", new Class<?>[0],
+            "net/minecraft/world/World.getSunBrightnessBody(F)F#const:0.8").returns(float.class);
+    /** The same method, the 0.2 floor of its result. */
+    public static final Site SKY_BRIGHTNESS_FLOOR = CoremodSites.site("sky brightness floor", new Class<?>[0],
+            "net/minecraft/world/World.getSunBrightnessBody(F)F#const:0.2").returns(float.class);
+
+    /** {@link #SKY_BRIGHTNESS_SCALE} and {@link #SKY_BRIGHTNESS_FLOOR}: the constant after the hooks. */
+    public static float skyBrightnessConstant(Site site, float value) {
+        return site.active() ? ((Number) site.modify(0, value)).floatValue() : value;
+    }
+
 }

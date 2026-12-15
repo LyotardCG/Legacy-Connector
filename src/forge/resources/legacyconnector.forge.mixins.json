@@ -108,6 +108,7 @@
     "BlockStateLargeCollisionMixin"
   ],
   "client": [
+    "ClientLevelSkyDarkenHookMixin",
     "LegacyInsetFaceLightMixin",
     "BlockColorsAccess",
     "ItemColorsAccess",

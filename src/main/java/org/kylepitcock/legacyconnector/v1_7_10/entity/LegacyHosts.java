@@ -39,7 +39,11 @@ public final class LegacyHosts {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Entities");
 
     public enum Kind {
-        ENTITY, MOB, MONSTER
+        ENTITY, MOB, MONSTER;
+
+        public boolean living() {
+            return this == MOB || this == MONSTER;
+        }
     }
 
     /** {@code translationKey}: the legacy entity name key ("entity.Thaumcraft.Firebat.name"). */

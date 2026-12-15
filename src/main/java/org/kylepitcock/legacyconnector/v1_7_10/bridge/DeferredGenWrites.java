@@ -407,7 +407,7 @@ public final class DeferredGenWrites {
             for (int i = 0; i < data.size(); i++) System.arraycopy(data.get(i), 0, flat, i * 4, 4);
             tag.putIntArray("writes", flat);
             java.nio.file.Files.createDirectories(f.getParent());
-            net.minecraft.nbt.NbtIo.writeCompressed(tag, f);
+            net.minecraft.nbt.NbtIo.writeCompressed(tag, f.toFile());
             SAVED.put(level, version);
         } catch (java.io.IOException | RuntimeException e) {
             LOG.warn("Could not save the pending generation writes of {}", level.dimension().location(), e);
@@ -419,7 +419,7 @@ public final class DeferredGenWrites {
         try {
             var f = file(level);
             if (!java.nio.file.Files.exists(f)) return;
-            var tag = net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var tag = net.minecraft.nbt.NbtIo.readCompressed(f.toFile());
             var lookup = level.holderLookup(net.minecraft.core.registries.Registries.BLOCK);
             var list = tag.getList("palette", 10);
             BlockState[] palette = new BlockState[list.size()];

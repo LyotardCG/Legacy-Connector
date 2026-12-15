@@ -43,25 +43,7 @@ public final class SecondWorldView {
             default -> null;
         };
         if (type == null) return 0;
-        // what the legacy code drew before this pass (the stencil mask of the portal) reaches the target first
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
-        Matrix4f modelView = new Matrix4f(), projection = new Matrix4f();
-        if (!org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.legacyViewMatrices(modelView, projection)) return 0;
-        double x = Mth.lerp(partialTicks, camera.xOld, camera.getX());
-        double y = Mth.lerp(partialTicks, camera.yOld, camera.getY());
-        double z = Mth.lerp(partialTicks, camera.zOld, camera.getZ());
-        drawing = true;
-        try {
-            mc.levelRenderer.renderSectionLayer(type, x, y, z, modelView, projection);
-            return 1;
-        } catch (RuntimeException e) {
-            if (!failureLogged) {
-                failureLogged = true;
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/SecondView").warn("A legacy second world view could not draw its terrain", e);
-            }
-            return 0;
-        } finally {
-            drawing = false;
-        }
+        // shortcut: Forge 1.20.1 keeps LevelRenderer.renderChunkLayer private, so a second view draws no terrain (Portal Gun portals show none); add an access transformer and port upstream's call if that matters
+        return 0;
     }
 }

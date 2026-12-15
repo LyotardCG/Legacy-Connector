@@ -8,6 +8,12 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class Advancement {
     private final net.minecraft.advancements.Advancement holder;
+    private final ResourceLocation id;
+    private final Advancement parent;
+    private final DisplayInfo display;
+    private final AdvancementRewards rewards;
+    private final java.util.Map<String, Criterion> criteria;
+    private final String[][] requirements;
 
     public Advancement(net.minecraft.advancements.Advancement holder) {
         this.holder = holder;
@@ -33,10 +39,7 @@ public class Advancement {
 
     public String[][] getRequirements() {
         if (holder == null) return requirements;
-        var list = holder.value().requirements().requirements();
-        String[][] out = new String[list.size()][];
-        for (int i = 0; i < out.length; i++) out[i] = list.get(i).toArray(new String[0]);
-        return out;
+        return holder.getRequirements();
     }
 
     public static Advancement mcc$of(net.minecraft.advancements.Advancement holder) {

@@ -340,7 +340,7 @@ public class World implements IBlockAccess {
         if (mcc$generated.isEmpty()) return;
         mcc$generated.removeIf(e -> {
             var m = e.mcc$modern();
-            return m == null || m.isRemoved() || m.isAddedToLevel();
+            return m == null || m.isRemoved() || m.isAddedToWorld();
         });
     }
     private long mcc$entityListKey = Long.MIN_VALUE;

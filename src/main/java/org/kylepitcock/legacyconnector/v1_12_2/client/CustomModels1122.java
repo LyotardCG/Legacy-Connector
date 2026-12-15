@@ -170,7 +170,8 @@ public final class CustomModels1122 {
 
     /** The loader's model, drawn with the json parts of its variant that the game baked at the same location (a wall's post and sides). */
     private static BakedModel withJsonParts(com.google.gson.JsonObject source, BakedModel json, BakedModel loader) {
-        if (json == null || loader == null || !source.has(org.kylepitcock.legacyconnector.v1_12_2.Assets1122.JSON_PARTS)) return loader;
+        // shortcut: upstream's json-parts marking (Assets1122.markLoaderParts) needs its loader-variant tables, not ported; the loader's model is drawn alone as before
+        if (json == null || loader == null || !source.has("legacyconnector:json_parts")) return loader;
         // a model file several states share is joined once
         return new JsonAndLoaderModel(json instanceof JsonAndLoaderModel joined ? joined.json() : json, loader);
     }

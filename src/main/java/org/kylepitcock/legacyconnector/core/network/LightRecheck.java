@@ -39,7 +39,7 @@ public final class LightRecheck {
             if (event.phase == net.minecraftforge.event.TickEvent.Phase.END && event.level instanceof ServerLevel level) flush(level);
         });
         // a level's pending checks go with it: keyed by the level object, they kept every world of a session (and its chunks) alive
-        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.event.level.LevelEvent.Unload.class, event -> {
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Unload event) -> {
             if (event.getLevel() instanceof ServerLevel level) PENDING.remove(level);
         });
     }

@@ -149,7 +149,7 @@ public final class BlockFlattening1710 {
         }
         base.linkMembers(members, enabled ? byMeta : null);
         List<LegacyBlockAdapter> made = new ArrayList<>(members);
-        if (base.deepVariant() != null) made.addAll(flattenDeep(base.deepVariant(), members, ib));
+        if (base.deepVariant() != null) made.addAll(flattenDeep(base.deepVariant(), members));
         return made;
     }
 

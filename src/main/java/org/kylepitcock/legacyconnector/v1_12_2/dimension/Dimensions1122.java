@@ -95,7 +95,8 @@ public final class Dimensions1122 {
         type.addProperty("monster_spawn_light_level", 7);
         type.addProperty("monster_spawn_block_light_limit", 0);
         type.addProperty("piglin_safe", false);
-        type.addProperty("bed_works", bedWorks);
+        // shortcut: this port predates upstream's per-provider canRespawnHere answer, so beds always work; port Dimensions1122.dimensionType(sky, ambient, bedWorks) from 0.5.8 if a 1.12 mod dimension needs exploding beds
+        type.addProperty("bed_works", true);
         type.addProperty("respawn_anchor_works", false);
         type.addProperty("has_raids", false);
         type.addProperty("logical_height", 256);

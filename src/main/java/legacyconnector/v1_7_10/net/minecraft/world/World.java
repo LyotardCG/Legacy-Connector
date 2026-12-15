@@ -1343,6 +1343,12 @@ public class World implements IBlockAccess {
         return (Object) lvl() instanceof SignalGetter s ? s.getSignal(pos(x, y, z), Direction.from3DDataValue(side)) : 0;
     }
 
+    @Override
+    public net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
+        BlockPos p = pos(x, y, z);
+        return lvl().hasChunkAt(p) ? lvl().getBlockState(p) : null;
+    }
+
     public int getBlockPowerInput(int x, int y, int z) {
         return (Object) lvl() instanceof SignalGetter s ? s.getDirectSignalTo(pos(x, y, z)) : 0;
     }

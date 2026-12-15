@@ -35,6 +35,9 @@ public class RenderGlobal {
     @Deprecated
     public legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc;
 
+    // shortcut: remembered only; this port's sortAndRender does not yet read it, port upstream's check if a mod renders a second world with its own RenderGlobal
+    private legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient mcc$boundWorld;
+
     public static legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient mcc$get$theWorld(RenderGlobal self) {
         return legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$theWorld(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
     }

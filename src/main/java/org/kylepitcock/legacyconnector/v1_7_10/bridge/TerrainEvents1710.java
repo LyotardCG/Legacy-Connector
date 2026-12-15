@@ -66,7 +66,7 @@ public final class TerrainEvents1710 {
                 || !MinecraftForge.EVENT_BUS.mcc$hasListeners(ReplaceBiomeBlocks.class) && !MinecraftForge.EVENT_BUS.mcc$hasListeners(ChunkProviderEvent.class)) return false;
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
         boolean[] denied = new boolean[1];
-        try (var turn = org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.turn(LOCK, region.getLevel(), cx, cz)) {
+        try {
             exclusive(() -> denied[0] = postSurface(World.mcc$wrap(region), chunk, cx, cz));
         } catch (RuntimeException | LinkageError e) {
             if (SURFACE_FAILS.incrementAndGet() <= 5) {

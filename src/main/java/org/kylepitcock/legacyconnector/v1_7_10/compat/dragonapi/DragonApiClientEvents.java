@@ -67,7 +67,7 @@ public final class DragonApiClientEvents {
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
         // 1.7.10's origin: the viewing player, also in third person (see RenderEvents1710.legacyOrigin)
-        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick());
         RenderManager.renderPosX = origin.x;
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;

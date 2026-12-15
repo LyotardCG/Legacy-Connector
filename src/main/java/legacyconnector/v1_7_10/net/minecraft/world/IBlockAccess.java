@@ -38,4 +38,9 @@ public interface IBlockAccess {
     default int mcc$blockTint(int x, int y, int z, int kind) {
         return 0xFFFFFF;
     }
+
+    /** The modern block state at a loaded position: null where the view has none or the chunk is not loaded. */
+    default net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
+        return null;
+    }
 }

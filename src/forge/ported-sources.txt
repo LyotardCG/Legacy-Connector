@@ -4771,3 +4771,5 @@ org/kylepitcock/legacyconnector/core/tags/LegacyProbe.java
 org/kylepitcock/legacyconnector/core/tags/TagFiles.java
 org/kylepitcock/legacyconnector/v1_12_2/bridge/CommonTags1122.java
 org/kylepitcock/legacyconnector/v1_7_10/bridge/CommonTags1710.java
+org/kylepitcock/legacyconnector/core/NativeMods.java
+org/kylepitcock/legacyconnector/core/degraded/Ledgers.java

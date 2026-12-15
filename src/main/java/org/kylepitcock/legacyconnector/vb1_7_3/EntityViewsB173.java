@@ -99,7 +99,7 @@ public final class EntityViewsB173 {
                 touched.target,touched.hostState,touched.neutralState,touched.extra,touched.placement,touched.movementSpeed));
     }
     static boolean liveOffThread(net.minecraft.world.entity.Entity modern){
-        return modern.level() instanceof net.minecraft.server.level.ServerLevel level&&modern.isAddedToLevel()&&!level.getServer().isSameThread();
+        return modern.level() instanceof net.minecraft.server.level.ServerLevel level&&modern.isAddedToWorld()&&!level.getServer().isSameThread();
     }
     private static float movementSpeed(Entity view){return view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity living?living.mcc$movementSpeed():Float.NaN;}
     private static final java.util.Map<net.minecraft.world.entity.Entity,Entity> VIEWS =

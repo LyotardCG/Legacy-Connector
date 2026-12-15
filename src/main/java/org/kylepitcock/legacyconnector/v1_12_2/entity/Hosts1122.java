@@ -43,7 +43,11 @@ public final class Hosts1122 {
     private static final java.util.Set<Class<?>> ABSTRACT_REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public enum Kind {
-        ENTITY, MOB, MONSTER
+        ENTITY, MOB, MONSTER;
+
+        public boolean living() {
+            return this == MOB || this == MONSTER;
+        }
     }
 
     /** {@code translationKey}: the legacy entity name key ("entity.thaumcraft.Firebat.name"). */

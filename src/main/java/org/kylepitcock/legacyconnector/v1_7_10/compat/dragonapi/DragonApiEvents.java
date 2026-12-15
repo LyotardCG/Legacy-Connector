@@ -139,7 +139,7 @@ public final class DragonApiEvents {
             if (ev != null && FAR_DESPAWN.send(ev)) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingBreatheEvent e) -> {
-            if (!DECREASE_AIR.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.LOSES_AIR.active()) return; // the mod's own hook posts it
+            if (!DECREASE_AIR.wanted() || false /* shortcut: CoremodSitesWorld not ported, the layer always posts */) return; // the mod's own hook posts it
             // the patched test: ALLOW loses air (even out of water), DENY keeps it, DEFAULT is vanilla's "inside water"
             Event ev = DECREASE_AIR.create(EntityBridge.wrap(e.getEntity()));
             if (ev == null) return;
@@ -155,7 +155,7 @@ public final class DragonApiEvents {
         // SetBlockEvent.Post: NeoForge has no event for every block change; a neighbour notification follows each change made
         // with the "update neighbours" flag (players, most mod and vanilla block changes), which is where this posts it.
         bus.addListener((net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent e) -> {
-            if (!SET_BLOCK_POST.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.SET_BLOCK_POST.active() // the mod's own hook posts it, for every change
+            if (!SET_BLOCK_POST.wanted() || false /* shortcut: CoremodSitesWorld not ported, the layer always posts */ // the mod's own hook posts it, for every change
                     || !(e.getLevel() instanceof Level level)) return;
             var p = e.getPos();
             var chunk = World.mcc$wrap(level).getChunkFromChunkCoords(p.getX() >> 4, p.getZ() >> 4);

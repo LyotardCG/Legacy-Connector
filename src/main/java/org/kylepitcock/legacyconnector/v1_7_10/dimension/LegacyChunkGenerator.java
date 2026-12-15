@@ -240,6 +240,12 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return OVERRIDES_SEED.get(provider.getClass());
     }
 
+    /** The mod's chunk provider of a world's level, null where a legacy provider does not make its terrain. */
+    public static IChunkProvider legacyProviderOf(legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        if (world == null || !(world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level)) return null;
+        return level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator generator ? generator.legacy() : null;
+    }
+
     // ------------------------------------------------------------------ recreateStructures
 
     /** Chunks loaded from disk whose structure starts the mod's provider is to rebuild ({@code IChunkProvider.recreateStructures}), per level. */
@@ -268,7 +274,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             }
             if (queue.size() < RECREATE_QUEUE_MAX) queue.add(e.getChunk().getPos().toLong());
         });
-        gameBus.addListener((net.minecraftforge.event.tick.LevelTickEvent.Post e) -> {
+        gameBus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent.Post e) -> {
             if (!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
             java.util.Queue<Long> queue;
             synchronized (RECREATE) {
@@ -310,7 +316,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 if (!level.hasChunk(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed))) continue;
                 long started = System.nanoTime();
                 try {
-                    synchronized (LegacyGeneration.monitor(provider)) {
+                    synchronized (LegacyGeneration.LOCK) {
                         synchronized (provider) {
                             provider.recreateStructures(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed));
                         }
@@ -519,22 +525,5 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Legacy dimension " + dimension);
-    }
-
-    private static final ClassValue<Boolean> OVERRIDES_SEED = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            try {
-                Class<?> declaring = type.getMethod("getSeed").getDeclaringClass();
-                return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylepitcock.");
-            } catch (ReflectiveOperationException | LinkageError e) {
-                return false;
-            }
-        }
-    };
-
-    /** Whether a mod's world provider answers {@code getSeed} itself (Forge's {@code World.getSeed()} asks the provider). */
-    public static boolean providerOverridesSeed(legacyconnector.v1_7_10.net.minecraft.world.WorldProvider provider) {
-        return OVERRIDES_SEED.get(provider.getClass());
     }
 }

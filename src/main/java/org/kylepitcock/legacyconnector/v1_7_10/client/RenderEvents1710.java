@@ -56,7 +56,7 @@ public final class RenderEvents1710 {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !MinecraftForge.EVENT_BUS.mcc$hasListeners(RenderWorldLastEvent.class)) return;
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
-        var origin = legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var origin = legacyOrigin(e.getCamera(), e.getPartialTick());
         RenderManager.renderPosX = origin.x;
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;
@@ -119,5 +119,17 @@ public final class RenderEvents1710 {
         } finally {
             RenderContext.end();
         }
+    }
+
+    /**
+     * Where 1.7.10's world drawing had its origin: the viewing player's interpolated position (its posY is the eye), also in third person,
+     * where the camera stands behind it. In first person this is the camera.
+     */
+    public static net.minecraft.world.phys.Vec3 legacyOrigin(net.minecraft.client.Camera camera, float partial) {
+        var cam = camera.getPosition();
+        var local = Minecraft.getInstance().player;
+        if (!camera.isDetached() || local == null || camera.getEntity() != local) return cam;
+        return new net.minecraft.world.phys.Vec3(net.minecraft.util.Mth.lerp(partial, local.xo, local.getX()),
+                net.minecraft.util.Mth.lerp(partial, local.yo, local.getY()) + local.getEyeHeight(), net.minecraft.util.Mth.lerp(partial, local.zo, local.getZ()));
     }
 }

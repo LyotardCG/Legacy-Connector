@@ -90,7 +90,7 @@ public final class WorldEvents1122 {
                 net.minecraft.world.level.chunk.ChunkAccess access;
                 try {
                     if (!region.hasChunk(x, z)) continue;
-                    access = region.getChunk(x, z, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false);
+                    access = region.getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
                 } catch (RuntimeException e) {
                     continue;
                 }

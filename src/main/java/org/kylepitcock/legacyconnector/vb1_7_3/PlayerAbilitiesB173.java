@@ -60,7 +60,7 @@ public final class PlayerAbilitiesB173 {
         try(var scope=new Scope(key,Hook.WATER)){return PlayerApiB173.waterPredicate(view,baseline.getAsBoolean());}
     }
     public static boolean nativeWater(Player player,boolean baseline){
-        if(!PlayerApiB173.hasAbility("isInWater")||active(player,Hook.WATER)||!player.isAddedToLevel())return baseline;
+        if(!PlayerApiB173.hasAbility("isInWater")||active(player,Hook.WATER)||!player.isAddedToWorld())return baseline;
         // Guard before first view initialization: sync itself queries the native water predicate.
         try(var scope=new Scope(player,Hook.WATER)){return PlayerApiB173.waterPredicate(view(player),baseline);}
     }
@@ -75,7 +75,7 @@ public final class PlayerAbilitiesB173 {
     }
     public static double nativeDistance(net.minecraft.world.entity.Entity entity,double x,double y,double z,double baseline){
         if(!(entity instanceof Player player)||!PlayerApiB173.hasAbility("getDistanceSq")||active(player,Hook.DISTANCE)
-                ||!player.isAddedToLevel()||player.isRemoved())return baseline;
+                ||!player.isAddedToWorld()||player.isRemoved())return baseline;
         // A geometry query must never initialize a player extension or refresh over pending callback writes.
         ClientPlayerEntity actor=PlayerApiB173.currentPlayer();
         if(actor==null||actor.mcc$modern!=player)actor=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$currentPlayerContext();

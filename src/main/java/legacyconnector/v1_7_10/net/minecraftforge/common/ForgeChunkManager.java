@@ -383,9 +383,11 @@ public class ForgeChunkManager {
         if (ticket == null || chunk == null || !ticket.requestedChunks.remove(chunk)) return;
         if (!(ticket.world.mcc$fullLevel() instanceof ServerLevel level)) return;
         SetMultimap<ChunkCoordIntPair, Ticket> forced = FORCED.get(level);
+        boolean stillHeld = false; // another ticket keeps the chunk forced (Forge's per-ticket counting)
         if (forced != null) {
             synchronized (forced) {
                 forced.remove(chunk, ticket);
+                stillHeld = forced.containsKey(chunk);
             }
         }
         if (!stillHeld) level.setChunkForced(chunk.chunkXPos, chunk.chunkZPos, false);
