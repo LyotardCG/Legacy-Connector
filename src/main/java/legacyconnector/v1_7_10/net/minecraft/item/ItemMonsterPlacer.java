@@ -29,9 +29,10 @@ public class ItemMonsterPlacer extends Item {
 
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIconFromDamageForRenderPass(int damage, int pass) {
-        if (pass > 0 && mcc$vanilla == null && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-            return EGG_ICONS.registerIcon("minecraft:spawn_egg_overlay");
-        }
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return super.getIconFromDamageForRenderPass(damage, pass);
+        if (pass > 0 && mcc$vanilla == null) return EGG_ICONS.registerIcon("minecraft:spawn_egg_overlay");
+        // The vanilla egg answers with 1.7.10's shell and spots too: mods' eggs (Twilight Forest) borrow Item.spawn_egg's pass icons.
+        if (mcc$vanilla != null) return EGG_ICONS.registerIcon(pass > 0 ? "minecraft:spawn_egg_overlay" : "minecraft:spawn_egg");
         return super.getIconFromDamageForRenderPass(damage, pass);
     }
 
