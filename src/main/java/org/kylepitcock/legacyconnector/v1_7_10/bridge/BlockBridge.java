@@ -286,6 +286,10 @@ public final class BlockBridge {
                 || block instanceof net.minecraft.world.level.block.TorchBlock) {
             return Material.circuits;
         }
+        // Forge 1.20.1 fills blocksMotion() from the state cache only after registration, so it was false for every block here
+        // (stone, ores: plants, not solid; the TF hydra dug forever); the collision shape is computed without the cache
+        boolean motion = block != net.minecraft.world.level.block.Blocks.COBWEB
+                && !s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty();
         var sound = s.getSoundType();
         if (block instanceof net.minecraft.world.level.block.LeavesBlock) return Material.leaves;
         if (block instanceof net.minecraft.world.level.block.SpreadingSnowyDirtBlock) return Material.grass;
@@ -297,9 +301,9 @@ public final class BlockBridge {
         }
         if (path.equals("clay")) return Material.clay;
         if (path.equals("gravel")) return Material.sand;
-        if (sound == net.minecraft.world.level.block.SoundType.WOOD && block.defaultBlockState().blocksMotion()) return Material.wood;
-        if (s.canBeReplaced() && !s.blocksMotion()) return Material.vine;
-        if (!s.blocksMotion()) return Material.plants;
+        if (sound == net.minecraft.world.level.block.SoundType.WOOD && motion) return Material.wood;
+        if (s.canBeReplaced() && !motion) return Material.vine;
+        if (!motion) return Material.plants;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.GLASS) return Material.glass;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.METAL) return Material.iron;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.WOOD) return Material.wood;
