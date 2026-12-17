@@ -63,6 +63,8 @@ final class BundledLibraries {
             new Group("vecmath", "vecmath", List.of("vecmath-"), List.of("javax/vecmath/"), true, true),
             new Group("activation", "javax.activation", List.of("jakarta.activation-"), List.of("javax/activation/"), false, true),
             new Group("lzma", "lzma (LZMA.LzmaInputStream, a Forge 1.7.10 library)", List.of("lzma-"), List.of("LZMA/"), false, true),
+            // Forge 1.20.1 builds: the runtime's mixins use MixinExtras, which NeoForge ships and Forge does not; another mod's copy serves too.
+            new Group("mixinextras", "MixinExtras (Forge)", List.of("mixinextras-forge-"), List.of("com/llamalad7/mixinextras/"), true, true),
             new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true),
             // The 1.7.10 / 1.12.2 dedicated servers had commons-codec as well as the clients; the 1.21.1 client still does, its dedicated
             // server does not: a legacy mod's Base64 / DigestUtils failed with NoClassDefFoundError only there. Loaded where the game lacks it.

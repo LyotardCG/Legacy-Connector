@@ -25,6 +25,11 @@ public final class LegacyIcons {
     public static void ensure() {
         if (!RenderSystem.isOnRenderThread()) return;
         if (done) return;
+        // the host still ships the sheet (Minecraft before 1.20.2): composing it would replace the real one with an empty one
+        if (net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(LOCATION).isPresent()) {
+            done = true;
+            return;
+        }
         found = 0;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);

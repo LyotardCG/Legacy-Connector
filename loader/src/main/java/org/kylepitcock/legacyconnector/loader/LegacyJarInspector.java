@@ -449,6 +449,9 @@ public final class LegacyJarInspector {
 
     /** {@code fallbackEvidence}: what the caller already established when the toml itself names no version (null: then the jar is not taken). */
     static LegacyJar inspectForge1201(ZipFile zip, Path path, String tomlEntry, String fallbackEvidence) throws IOException {
+        // This build runs on Forge 1.20.1: its mods are native, so they are never legacy jars (not translated, not moved into mods/1.20.1).
+        // shortcut: this also keeps the 0.6.0 1.16.5-1.19.2 sources off (their layers are not in the Forge build); lift per version when ported
+        if (true) return null;
         String text;
         try (InputStream in = zip.getInputStream(zip.getEntry(tomlEntry))) {
             text = new String(in.readAllBytes(), StandardCharsets.UTF_8);

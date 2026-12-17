@@ -106,13 +106,13 @@ public final class VanillaReplacements {
         Gson gson = new Gson();
         List<String> changed = new ArrayList<>();
         try (var vanilla = ServerPacksSource.createVanillaPackSource()) {
-            vanilla.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (location, supplier) -> {
+            vanilla.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (location, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonObject recipe = JsonParser.parseReader(in).getAsJsonObject();
                     if (!rewrite(recipe, replaced)) return;
                     byte[] bytes = gson.toJson(recipe).getBytes(StandardCharsets.UTF_8);
                     out.put("data/minecraft/" + location.getPath(), () -> bytes);
-                    changed.add(location.getPath().substring("recipe/".length()).replace(".json", ""));
+                    changed.add(location.getPath().substring("recipes/".length()).replace(".json", ""));
                 } catch (java.io.IOException | RuntimeException e) {
                     LOG.warn("Could not read the vanilla recipe {}: {}", location, e.toString());
                 }
@@ -127,9 +127,9 @@ public final class VanillaReplacements {
         boolean changed = false;
         if (recipe.has("result") && recipe.get("result").isJsonObject()) {
             JsonObject result = recipe.getAsJsonObject("result");
-            String to = result.has("id") ? replaced.get(result.get("id").getAsString()) : null;
+            String to = result.has("item") ? replaced.get(result.get("item").getAsString()) : null; // 1.20.1 result key
             if (to != null) {
-                result.addProperty("id", to);
+                result.addProperty("item", to);
                 changed = true;
             }
         }

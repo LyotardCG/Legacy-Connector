@@ -426,10 +426,44 @@ public final class JavaCompatRedirects {
                 || !owner.startsWith("java/") && (owner.endsWith("Exception") || owner.endsWith("Error"));
     }
 
+    private static final java.util.Set<String> WINDOWS = java.util.Set.of("javax/swing/JFrame", "javax/swing/JDialog", "javax/swing/JWindow",
+            "java/awt/Frame", "java/awt/Dialog", "java/awt/Window");
+
+    /**
+     * A class that extends a window but never uses it (only {@code super()}, no inherited call on itself) gets {@link Object} as its
+     * superclass: the game runs headless, so constructing the window threw HeadlessException and failed the mod (Jenny Mod registers
+     * such a class as its client tick handler).
+     * shortcut: other classes calling window methods on it are not checked; widen to a no-op window stand-in when a mod needs that.
+     */
+    static int unusedWindowSuper(ClassNode node) {
+        if (node.superName == null || !WINDOWS.contains(node.superName)) return 0;
+        java.util.Set<String> own = new java.util.HashSet<>();
+        for (MethodNode m : node.methods) own.add(m.name + m.desc);
+        java.util.List<MethodInsnNode> supers = new java.util.ArrayList<>();
+        for (MethodNode m : node.methods) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f && (f.owner.equals(node.superName)
+                        || f.owner.equals(node.name) && node.fields.stream().noneMatch(x -> x.name.equals(f.name)))) return 0;
+                if (!(insn instanceof MethodInsnNode call)) continue;
+                boolean onSuper = call.owner.equals(node.superName), onSelf = call.owner.equals(node.name);
+                if (!onSuper && !onSelf) continue;
+                if (onSuper && call.name.equals("<init>")) {
+                    if (!call.desc.equals("()V") || !m.name.equals("<init>")) return 0;
+                    supers.add(call);
+                } else if (onSuper || !own.contains(call.name + call.desc)) {
+                    return 0; // the window is used
+                }
+            }
+        }
+        for (MethodInsnNode call : supers) call.owner = "java/lang/Object";
+        node.superName = "java/lang/Object";
+        return 1;
+    }
+
     /** @return number of rewritten call sites */
     public static int apply(ClassNode node) {
         if (runsOutsideTheGame(node.name)) return 0;
-        int count = 0;
+        int count = unusedWindowSuper(node);
         for (MethodNode method : node.methods) {
             InsnList insns = method.instructions;
             for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
