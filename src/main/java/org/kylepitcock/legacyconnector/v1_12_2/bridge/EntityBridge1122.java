@@ -61,25 +61,6 @@ public final class EntityBridge1122 {
         return modern == null ? null : ENTITIES.get(modern);
     }
 
-    /**
-     * Runs a legacy constructor of a mod class that extends a shim view class (the class swap): the shim's base constructor adopts {@code modern} instead of
-     * making a stand-in. Returns what the constructor made.
-     */
-    public static Object construct(net.minecraft.world.entity.Entity modern, java.util.concurrent.Callable<?> constructor) throws ReflectiveOperationException {
-        var previous = VIEW_BINDING.get();
-        VIEW_BINDING.set(modern);
-        try {
-            return constructor.call();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ReflectiveOperationException(e);
-        } finally {
-            if (previous != null) VIEW_BINDING.set(previous);
-            else VIEW_BINDING.remove();
-        }
-    }
-
     /** Called by the legacy constructors: the modern entity to view, if a view is being made on this thread (read once). */
     public static net.minecraft.world.entity.Entity takeViewBinding() {
         var m = VIEW_BINDING.get();
@@ -90,11 +71,6 @@ public final class EntityBridge1122 {
     private static Entity create(net.minecraft.world.entity.Entity modern) {
         if (modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122 h && h.mcc$legacy() != null) return h.mcc$legacy();
         if (modern instanceof net.minecraftforge.common.util.FakePlayer fp) return new legacyconnector.v1_12_2.net.minecraftforge.common.util.FakePlayer(fp);
-        {
-            // a coremod made the game construct a mod subclass of this class (a player's, or any entity's): the legacy view is an instance of it
-            Entity swapped = PlayerSwaps1122.view(modern);
-            if (swapped != null) return swapped;
-        }
         if (modern instanceof ServerPlayer sp) return new legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP(sp);
         if (modern instanceof net.minecraft.world.entity.player.Player p) {
             if (!p.level().isClientSide()) return new PlayerView(p);

@@ -164,7 +164,7 @@ public final class CreativeTabBridge {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static List<net.minecraft.world.item.ItemStack> unlistedContents(List<Item> items) {
-        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         for (Item item : items) {
             List raw = new ArrayList();
             try {
@@ -183,11 +183,11 @@ public final class CreativeTabBridge {
                 if (o instanceof ItemStack s && safeNonEmpty(s)) {
                     net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();
                     m.setCount(1);
-                    out.add(m);
+                    if (out.stream().noneMatch(x -> net.minecraft.world.item.ItemStack.isSameItemSameTags(x, m))) out.add(m);
                 }
             }
         }
-        return new ArrayList<>(out);
+        return out;
     }
 
     /**
@@ -265,7 +265,7 @@ public final class CreativeTabBridge {
             List raw = new ArrayList();
             tab.displayAllReleventItems(raw);
             int empty = 0, dup = 0, ok = 0;
-            java.util.Set<net.minecraft.world.item.ItemStack> seen = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+            List<net.minecraft.world.item.ItemStack> seen = new ArrayList<>();
             List<String> samples = new ArrayList<>();
             for (Object o : raw) {
                 if (!(o instanceof ItemStack s) || !safeNonEmpty(s)) {
@@ -275,11 +275,12 @@ public final class CreativeTabBridge {
                 }
                 net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();
                 m.setCount(1);
-                if (!seen.add(m)) {
+                if (seen.stream().anyMatch(x -> net.minecraft.world.item.ItemStack.isSameItemSameTags(x, m))) {
                     dup++;
                     if (samples.size() < 12) samples.add("dup:" + m.getItem());
                     continue;
                 }
+                seen.add(m);
                 ok++;
             }
             java.util.Set<net.minecraft.world.item.Item> listed = new java.util.HashSet<>();
@@ -336,16 +337,15 @@ public final class CreativeTabBridge {
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Creative tab {} failed to list items", tab.getTabLabel(), e);
         }
-        // hashed by item and components, in listing order (a linear scan per stack took minutes on tabs listing tens of thousands of subtypes)
-        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         for (Object o : raw) {
             if (o instanceof ItemStack s && safeNonEmpty(s)) {
                 net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();
                 m.setCount(1);
-                out.add(m);
+                if (out.stream().noneMatch(x -> net.minecraft.world.item.ItemStack.isSameItemSameTags(x, m))) out.add(m);
             }
         }
-        return new ArrayList<>(out);
+        return out;
     }
 
     private static boolean safeNonEmpty(ItemStack s) {
@@ -368,10 +368,7 @@ public final class CreativeTabBridge {
                 continue;
             }
             if (tab == null || tab.mcc$vanillaTab() == null) continue;
-            String tabId = tab.mcc$vanillaTab();
-            // a vanilla tab's path, or a modern mod's tab (namespace:path) a bridged library's legacy tab stands for
-            ResourceKey<CreativeModeTab> target = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
-                    tabId.indexOf(':') >= 0 ? ResourceLocation.parse(tabId) : ResourceLocation.withDefaultNamespace(tabId));
+            ResourceKey<CreativeModeTab> target = ResourceKey.create(Registries.CREATIVE_MODE_TAB, ResourceLocation.withDefaultNamespace(tab.mcc$vanillaTab()));
             if (!target.equals(key)) continue;
             List<Object> list = new ArrayList<>();
             try {

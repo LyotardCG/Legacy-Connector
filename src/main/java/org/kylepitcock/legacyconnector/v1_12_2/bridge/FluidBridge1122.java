@@ -102,7 +102,7 @@ public final class FluidBridge1122 {
 
     /** Registers a modern fluid for every 1.12.2 fluid (call while registries are open, after the mods registered theirs). */
     public static synchronized void register() {
-        int flowing = 0, buckets = 0, holders = 0;
+        int flowing = 0, buckets = 0;
         for (var e : FluidRegistry.getRegisteredFluids().entrySet()) {
             String name = e.getKey();
             if (MODERN.containsKey(name)) continue;
@@ -207,31 +207,20 @@ public final class FluidBridge1122 {
     }
 
     public static synchronized void contributeTags(Map<String, java.util.function.Supplier<byte[]>> out) {
-        // 1.12 treated a fluid by its block's material: Material.WATER fluids were water (entities swam and breathed in them, swimming mobs
-        // pathed through them), Material.LAVA fluids were lava. 1.21 asks the fluid tags, so the fluids go in minecraft:water / minecraft:lava
-        // (without it a mod's water fish lie on the bottom: the swim pathfinder treats a fluid outside minecraft:water as solid)
-        var water = new com.google.gson.JsonArray();
-        var lava = new com.google.gson.JsonArray();
+        var values = new com.google.gson.JsonArray();
         for (var e : MODERN.entrySet()) {
             var legacy = FluidRegistry.getFluid(e.getKey());
-            if (legacy == null || e.getKey().equals("lava") || e.getKey().equals("water")) continue;
-            var values = isLavaLike(legacy) ? lava : isWaterLike(legacy) ? water : null;
-            if (values == null) continue;
+            if (legacy == null || e.getKey().equals("lava") || e.getKey().equals("water") || !isLavaLike(legacy)) continue;
             Fluid[] pair = FLOWING.get(e.getKey());
             if (pair != null) for (Fluid f : pair) values.add(BuiltInRegistries.FLUID.getKey(f).toString());
             else values.add(BuiltInRegistries.FLUID.getKey(e.getValue()).toString());
         }
-        tag(out, "data/minecraft/tags/fluid/water.json", water);
-        tag(out, "data/minecraft/tags/fluid/lava.json", lava);
-    }
-
-    private static void tag(Map<String, java.util.function.Supplier<byte[]>> out, String path, com.google.gson.JsonArray values) {
         if (values.isEmpty()) return;
         var json = new com.google.gson.JsonObject();
         json.addProperty("replace", false);
         json.add("values", values);
         byte[] bytes = json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        out.put(path, () -> bytes);
+        out.put("data/minecraft/tags/fluid/lava.json", () -> bytes);
     }
 
     /** Whether the legacy fluid is water in 1.12 terms: its block's material is {@code Material.WATER} (what splashes and sounds like water to a swimmer). */
@@ -251,37 +240,10 @@ public final class FluidBridge1122 {
 
     /** Fluid types of fluids with the water material (not vanilla water). */
     private static final java.util.List<FluidType> WATER_LIKE = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /**
-     * Whether a modern fluid type is water in 1.12 terms: vanilla water or a legacy fluid of the water material. 1.12's {@code inWater} and
-     * drowning went by the material (handleMaterialAcceleration with Material.WATER), so a mod's own water counted: The Betweenlands' fish
-     * refill their air while {@code inWater} and drowned in the dimension's swamp water, which is not vanilla water here.
-     */
-    public static boolean isWaterType(FluidType type) {
-        return type == net.minecraftforge.common.MinecraftForgeMod.WATER_TYPE.value() || WATER_LIKE.contains(type);
-    }
-
-    /** Whether the entity is in water in 1.12 terms (see {@link #isWaterType}). */
-    public static boolean inWater(net.minecraft.world.entity.Entity entity) {
-        if (entity.isInWater()) return true;
-        for (FluidType type : WATER_LIKE) {
-            if (entity.isInFluidType(type)) return true;
-        }
-        return false;
-    }
-    /** Whether the entity's eyes are in water in 1.12 terms (see {@link #isWaterType}). */
-    public static boolean eyeInWater(net.minecraft.world.entity.Entity entity) {
-        if (entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return true;
-        for (FluidType type : WATER_LIKE) {
-            if (entity.isEyeInFluidType(type)) return true;
-        }
-        return false;
-    }
-
     /** Fluid types of fluids with the lava material (not vanilla lava). */
     private static final java.util.List<FluidType> LAVA_LIKE = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Entities inside a water-like fluid, with where they were a tick before: a player's own motion is not known on the server, its positions are. */
-    private static final Map<net.minecraft.world.entity.Entity, net.minecraft.world.phys.Vec3> SWIMMERS = new com.google.common.collect.MapMaker().weakKeys().makeMap(); // identity: Entity.equals compares ids (client and server twins)
+    private static final Map<net.minecraft.world.entity.Entity, net.minecraft.world.phys.Vec3> SWIMMERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     public static void register(net.minecraftforge.eventbus.api.IEventBus game) {
         game.addListener(FluidBridge1122::onEntityTick);
@@ -360,24 +322,14 @@ public final class FluidBridge1122 {
         if (stack == null || stack.amount <= 0 || stack.getFluid() == null) return FluidStack.EMPTY;
         Fluid fluid = MODERN.get(stack.getFluid().getName());
         if (fluid == null) fluid = STAND_IN_FLUIDS.get(stack.getFluid().getName());
-        if (fluid == null) return FluidStack.EMPTY;
-        var out = new FluidStack(fluid, stack.amount);
-        // the stack's tag rides along (Thermal's potion fluid keeps the potion in it): a recipe viewer or a modern tank that took the
-        // stack without it showed every potion in the default colour and the tanks in the world as water
-        if (stack.tag != null && !stack.tag.mcc$modern().isEmpty())
-            out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(stack.tag.mcc$modern().copy()));
-        return out;
+        return fluid == null ? FluidStack.EMPTY : new FluidStack(fluid, stack.amount);
     }
 
     public static synchronized legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack fromModern(FluidStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         var legacy = legacyOf(stack.getFluid());
         if (legacy == null) legacy = standIn(stack.getFluid());
-        if (legacy == null) return null;
-        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data == null || data.isEmpty()) return new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount());
-        return new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount(),
-                new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(data.copyTag()));
+        return legacy == null ? null : new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount());
     }
 
     private static final Map<String, Fluid> STAND_IN_FLUIDS = new HashMap<>();

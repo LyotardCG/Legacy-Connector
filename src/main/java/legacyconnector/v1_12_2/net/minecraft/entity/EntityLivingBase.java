@@ -521,11 +521,6 @@ public abstract class EntityLivingBase extends Entity {
 
     /** One tick of the living update: movement input, AI (EntityLiving), travel, pushing. */
     public void onLivingUpdate() {
-        // a coremod's swapped player class runs this override from the modern aiStep (PlayerSwapRuntime): its super call is the modern aiStep itself
-        if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity living && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.LIVING_UPDATE)) {
-            living.aiStep();
-            return;
-        }
         var h = mcc$livingHost();
         if (h != null) h.mcc$superAiStep();
     }
@@ -915,10 +910,7 @@ public abstract class EntityLivingBase extends Entity {
 
     public void knockBack(Entity source, float strength, double xRatio, double zRatio) {
         var l = mcc$living();
-        if (l == null) return;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(l, org.kylepitcock.legacyconnector.core.swap.SwapSlot.KNOCKBACK)) {
-            l.knockback(strength, xRatio, zRatio);
-        }
+        if (l != null) l.knockback(strength, xRatio, zRatio);
     }
 
     public boolean canEntityBeSeen(Entity other) {
@@ -1074,8 +1066,6 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void dismountEntity(Entity vehicle) {
-        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.DISMOUNT; // coremod hook site (no-op unless listed)
-        if (site.listed() && site.active() && site.stands(this, vehicle)) return;
         if (mcc$entity == null) return;
         if (vehicle != null && vehicle.mcc$entity != null && mcc$entity instanceof LivingEntity l) {
             var spot = vehicle.mcc$entity.getDismountLocationForPassenger(l);
@@ -1590,7 +1580,6 @@ public abstract class EntityLivingBase extends Entity {
 
     /** A shield took a hit: the attacker is pushed back from the blocker. */
     protected void blockUsingShield(EntityLivingBase attacker) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.shieldBlocked(this, attacker); // coremod hook site (no-op unless listed)
         if (attacker != null) attacker.knockBack(this, 0.5F, mcc$x() - attacker.mcc$x(), mcc$z() - attacker.mcc$z());
     }
 }

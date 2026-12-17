@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar;
 import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block;
-import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122PlainBlock;
 import org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreBlock1122;
 import org.kylepitcock.legacyconnector.v1_12_2.adapter.TwinOreItem1122;
 import org.slf4j.Logger;
@@ -44,7 +43,7 @@ public final class TwinOres1122 {
      * @param compat the variant of a split block ({@link SubtypeBlocks1122}) none of whose stone ores is in the original block: it only exists
      *     so that saved worlds and the items of its subtypes keep their ids, and carries no tags of its own
      */
-    public record Twin(Block legacy, Legacy1122PlainBlock base, Legacy1122PlainBlock block, Map<Integer, net.minecraft.world.item.Item> items,
+    public record Twin(Block legacy, Legacy1122Block base, Legacy1122Block block, Map<Integer, net.minecraft.world.item.Item> items,
             Set<Integer> metas, Set<String> oreNames, boolean compat) {}
 
     private static final Map<net.minecraft.world.level.block.Block, Twin> BY_BASE = new java.util.concurrent.ConcurrentHashMap<>();
@@ -117,7 +116,7 @@ public final class TwinOres1122 {
         for (Block block : BlockBridge1122.modBlocks()) {
             try {
                 var base = BlockBridge1122.modern(block);
-                if (base == null || base.getClass() != org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122PlainBlock.class || BY_BASE.containsKey(base)) continue;
+                if (base == null || base.getClass() != Legacy1122Block.class || BY_BASE.containsKey(base)) continue;
                 ResourceLocation id = BuiltInRegistries.BLOCK.getKey(base);
                 if ("minecraft".equals(id.getNamespace()) || "legacyconnector".equals(id.getNamespace())) continue;
                 // stone-hosted entries only: the nether and end ore names say another rock
@@ -126,13 +125,9 @@ public final class TwinOres1122 {
                     var stone = names.stream().filter(TwinOres1122::isOreEntry).toList();
                     if (!stone.isEmpty()) ores.put(meta, new LinkedHashSet<>(stone));
                 });
-                if (foreignHost(id.getPath())) {
-                    skipped(id);
-                    continue;
-                }
-                if (ores.isEmpty() && !oreNamed(id.getPath())) continue;
+                if (foreignHost(id.getPath()) || ores.isEmpty() && !oreNamed(id.getPath())) continue;
                 if (block.getMaterialLegacy() != Material.ROCK || !block.getDefaultState().isFullCube()) continue;
-                register(block, (Legacy1122PlainBlock) base, id, ores);
+                register(block, (Legacy1122Block) base, id, ores);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("No deepslate variant for {}: {}", block.getRegistryName(), e.toString());
             }
@@ -175,7 +170,7 @@ public final class TwinOres1122 {
         return OreHost.of(texts, tool);
     }
 
-    private static void register(Block legacy, Legacy1122PlainBlock base, ResourceLocation id, Map<Integer, Set<String>> ores) {
+    private static void register(Block legacy, Legacy1122Block base, ResourceLocation id, Map<Integer, Set<String>> ores) {
         ResourceLocation twinId = id.withSuffix("_deepslate");
         if (BuiltInRegistries.BLOCK.containsKey(twinId)) return;
         Item item = ItemBridge1122.itemOf(legacy);
@@ -191,22 +186,15 @@ public final class TwinOres1122 {
                 stone.add(meta);
                 oreNames.addAll(names);
             }
-            if (!candidates.isEmpty() && stone.isEmpty()) {
-                skipped(id);
-                return;
-            }
+            if (!candidates.isEmpty() && stone.isEmpty()) return;
             if (stone.size() < candidates.size()) metas = Set.copyOf(stone);
         } else {
             ores.values().forEach(oreNames::addAll);
-            if (OreHost.of(oreNames, null) != null) { // no item to ask: the ore names alone say a ground other than stone
-                skipped(id);
-                return;
-            }
         }
         BlockBehaviour.Properties p = BlockBehaviour.Properties.copy(base).sound(SoundType.DEEPSLATE);
         float hardness = base.defaultDestroyTime();
         if (hardness > 0) p.destroyTime(hardness * 1.5F);
-        Legacy1122PlainBlock twin = new TwinOreBlock1122(legacy, p);
+        Legacy1122Block twin = new TwinOreBlock1122(legacy, p);
         if (LegacyRegistrar.register(BuiltInRegistries.BLOCK, twinId, (net.minecraft.world.level.block.Block) twin) != twin) return;
         Map<Integer, net.minecraft.world.item.Item> items = new LinkedHashMap<>();
         if (item != null) {
@@ -241,27 +229,13 @@ public final class TwinOres1122 {
             if (stone.isEmpty() || BuiltInRegistries.BLOCK.containsKey(partTwinId)) continue;
             BlockBehaviour.Properties pp = BlockBehaviour.Properties.copy(part.block()).sound(SoundType.DEEPSLATE);
             if (hardness > 0) pp.destroyTime(hardness * 1.5F);
-            Legacy1122PlainBlock partTwin = new TwinOreBlock1122(legacy, pp);
+            Legacy1122Block partTwin = new TwinOreBlock1122(legacy, pp);
             if (LegacyRegistrar.register(BuiltInRegistries.BLOCK, partTwinId, (net.minecraft.world.level.block.Block) partTwin) != partTwin) continue;
             var own = items.get(stone.iterator().next());
             if (own != null) net.minecraft.world.item.Item.BY_BLOCK.put(partTwin, own);
-            Twin pt = new Twin(legacy, (Legacy1122PlainBlock) part.block(), partTwin, Map.of(), Set.copyOf(stone), Set.copyOf(names), false);
+            Twin pt = new Twin(legacy, (Legacy1122Block) part.block(), partTwin, Map.of(), Set.copyOf(stone), Set.copyOf(names), false);
             TWINS.add(pt);
             BY_BASE.put(part.block(), pt);
-        }
-    }
-
-    /**
-     * No deepslate form for this block: a twin id of an earlier build (saved worlds, items in chests) reads as the plain ore instead of
-     * a missing entry.
-     */
-    private static void skipped(ResourceLocation id) {
-        try {
-            ResourceLocation twin = id.withSuffix("_deepslate");
-            if (!BuiltInRegistries.BLOCK.containsKey(twin)) BuiltInRegistries.BLOCK.addAlias(twin, id);
-            if (!BuiltInRegistries.ITEM.containsKey(twin) && BuiltInRegistries.ITEM.containsKey(id)) BuiltInRegistries.ITEM.addAlias(twin, id);
-        } catch (RuntimeException e) {
-            // an alias is a courtesy to old worlds, never a reason to fail a registration
         }
     }
 
@@ -274,12 +248,11 @@ public final class TwinOres1122 {
     /** {@code oreCopper}, not the nether and end variants (their host rock is never deepslate). */
     private static boolean isOreEntry(String name) {
         return name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3))
-                && OreHost.of(List.of(name), null) == null;
+                && !name.startsWith("oreNether") && !name.startsWith("oreEnd");
     }
 
     private static boolean foreignHost(String path) {
-        return path.contains("nether") || path.startsWith("end_") || path.contains("_end") || path.contains("deepslate")
-                || OreHost.of(List.of(path), null) != null;
+        return path.contains("nether") || path.startsWith("end_") || path.contains("_end") || path.contains("deepslate");
     }
 
     private static boolean oreNamed(String path) {

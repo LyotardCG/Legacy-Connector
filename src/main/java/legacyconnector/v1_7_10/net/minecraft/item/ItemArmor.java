@@ -14,10 +14,7 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
         super(info);
         int type = 1;
         int defense = 0;
-        // (info.modern() is often not the item itself: the modern item is looked up by name, as the item bridge does)
-        net.minecraft.world.item.ArmorItem armor = info.modern() instanceof net.minecraft.world.item.ArmorItem a0 ? a0
-                : org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.vanillaItem(info.legacyName(), 0) instanceof net.minecraft.world.item.ArmorItem a1 ? a1 : null;
-        if (armor instanceof net.minecraft.world.item.ArmorItem a) {
+        if (info.modern() instanceof net.minecraft.world.item.ArmorItem a) {
             type = switch (a.getType()) {
                 case HELMET -> 0;
                 case CHESTPLATE -> 1;
@@ -28,15 +25,8 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
         }
         this.armorType = type;
         this.damageReduceAmount = defense;
-        this.material = armor != null ? mcc$material(armor) : ArmorMaterial.IRON;
-        // 1.7.10's render index (armor texture prefix): cloth 0, chain 1, iron 2, diamond 3, gold 4
-        this.renderIndex = switch (material) {
-            case CLOTH -> 0;
-            case CHAIN -> 1;
-            case DIAMOND -> 3;
-            case GOLD -> 4;
-            default -> 2;
-        };
+        this.renderIndex = 0;
+        this.material = info.modern() instanceof net.minecraft.world.item.ArmorItem a ? mcc$material(a) : ArmorMaterial.IRON;
     }
 
     private static ArmorMaterial mcc$material(net.minecraft.world.item.ArmorItem a) {

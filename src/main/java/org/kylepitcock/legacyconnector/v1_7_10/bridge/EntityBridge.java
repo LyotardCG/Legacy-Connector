@@ -79,35 +79,6 @@ public final class EntityBridge {
         return VIEWS.get(modern);
     }
 
-    /** The modern player a mod subclass of the player class (a coremod's class swap) is being constructed as a view of, on this thread. */
-    private static final ThreadLocal<net.minecraft.world.entity.Entity> VIEW_BINDING = new ThreadLocal<>();
-
-    /**
-     * Runs a legacy constructor of a mod class that extends a shim player class (the class swap): the shim's base constructors adopt {@code modern}
-     * instead of making a stand-in fake player. Returns what the constructor made.
-     */
-    public static Object construct(net.minecraft.world.entity.Entity modern, java.util.concurrent.Callable<?> constructor) throws ReflectiveOperationException {
-        var previous = VIEW_BINDING.get();
-        VIEW_BINDING.set(modern);
-        try {
-            return constructor.call();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ReflectiveOperationException(e);
-        } finally {
-            if (previous != null) VIEW_BINDING.set(previous);
-            else VIEW_BINDING.remove();
-        }
-    }
-
-    /** Called by the shim player constructors: the modern player being viewed by the class a swap constructs (read once), or null. */
-    public static net.minecraft.world.entity.Entity takeViewBinding() {
-        var m = VIEW_BINDING.get();
-        if (m != null) VIEW_BINDING.remove();
-        return m;
-    }
-
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
@@ -134,18 +105,8 @@ public final class EntityBridge {
         return view;
     }
 
-    /** The view already made for a modern entity, or null (no view is created). */
-    public static Entity existing(net.minecraft.world.entity.Entity modern) {
-        return modern == null ? null : VIEWS.get(modern);
-    }
-
     private static Entity create(net.minecraft.world.entity.Entity modern) {
         if (modern instanceof net.minecraftforge.common.util.FakePlayer fp) return new legacyconnector.v1_7_10.net.minecraftforge.common.util.FakePlayer(fp);
-        if (modern instanceof Player swappedPlayer) {
-            // a coremod made the game construct a mod subclass of the player class: the legacy view is an instance of it
-            Entity swapped = PlayerSwaps1710.view(swappedPlayer);
-            if (swapped != null) return swapped;
-        }
         if (modern instanceof ServerPlayer sp) return new EntityPlayerMP(sp);
         if (modern instanceof Player p) {
             if (!p.level().isClientSide()) return new EntityPlayerClient(p);
@@ -156,11 +117,6 @@ public final class EntityBridge {
             }
             return local ? new legacyconnector.v1_7_10.net.minecraft.client.entity.EntityClientPlayerMP(p)
                     : new legacyconnector.v1_7_10.net.minecraft.client.entity.EntityOtherPlayerMP(p);
-        }
-        if (org.kylepitcock.legacyconnector.core.swap.ClassSwaps.NON_PLAYER) {
-            // a coremod made the game construct a mod subclass of this entity's class (dormant unless a swap names a class other than a player's)
-            Entity swapped = PlayerSwaps1710.view(modern);
-            if (swapped != null) return swapped;
         }
         if (modern instanceof ItemEntity item) return new EntityItem(item);
         if (modern instanceof net.minecraft.world.entity.ExperienceOrb orb) return new legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb(orb);
@@ -174,9 +130,6 @@ public final class EntityBridge {
         if (modern instanceof net.minecraft.world.entity.item.FallingBlockEntity falling) return new legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock(falling);
         if (modern instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal crystal) return new legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal(crystal);
         if (modern instanceof net.minecraft.world.entity.LightningBolt bolt) return new legacyconnector.v1_7_10.net.minecraft.entity.effect.EntityLightningBolt(bolt);
-        if (modern instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow && !(modern instanceof net.minecraft.world.entity.projectile.ThrownTrident)) {
-            return new legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow(arrow);
-        }
         if (modern instanceof net.minecraft.world.entity.projectile.FishingHook hook) return new legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFishHook(hook);
         if (modern instanceof LivingEntity living) {
             Entity typed = VanillaMobViews.create(living);
@@ -203,9 +156,6 @@ public final class EntityBridge {
         // the level object only (entity lookup, host creation); the entity is added through world.mcc$level(), the generation region while generating
         Level level = world.mcc$levelObject();
         if (level == null) return false;
-        // a mod's own plain arrow entity is shot as a vanilla arrow (ModArrows1710)
-        if (org.kylepitcock.legacyconnector.v1_7_10.entity.ModArrows1710.replace(entity, level)) return true;
-        if (entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow arrow) arrow.mcc$beforeSpawn();
         if (entity.mcc$entity == null) {
             // Constructed without a world (or before the world was known): give it a host now.
             var host = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.adopt(entity, world);
@@ -238,31 +188,22 @@ public final class EntityBridge {
             client.putNonPlayerEntity(entity.mcc$entity.getId(), entity.mcc$entity);
             return true;
         }
-        var target = world.mcc$level();
-        // A generator that spawns outside the chunks of its generation region (CandyCraft's underground village places its villagers
-        // across a chunk border): 1.7.10 loaded that chunk; the region throws "Requested chunk unavailable". The entity joins the real
-        // level on the server thread instead, where its chunk loads as any other entity's would.
-        if (target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel) && level instanceof ServerLevel sl
-                && !region.hasChunk(net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockX()),
-                        net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockZ()))) {
-            var e = entity.mcc$entity;
-            sl.getServer().execute(() -> {
-                if (!e.isRemoved() && sl.getEntity(e.getUUID()) == null) sl.addFreshEntity(e);
-            });
+        // A populator spawning past its generation region (1.7.10 loaded any chunk): the region throws and takes the chunk down with it,
+        // so the entity joins the level on the server thread.
+        if (world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region
+                && !region.hasChunk(entity.mcc$entity.blockPosition().getX() >> 4, entity.mcc$entity.blockPosition().getZ() >> 4)) {
+            ServerLevel server = region.getLevel();
+            var late = entity.mcc$entity;
+            server.getServer().execute(() -> server.addFreshEntity(late));
             return true;
         }
         // 1.7.10 took a second entity with a UUID already in the world (a copy rebuilt from saved NBT next to its original: captured,
         // cloned or moved mobs); the modern level refuses it and the entity is lost. The copy gets a UUID of its own, as spawn eggs do.
-        if (target instanceof ServerLevel sl) {
+        if (world.mcc$level() instanceof ServerLevel sl) {
             var same = sl.getEntity(entity.mcc$entity.getUUID());
             if (same != null && same != entity.mcc$entity && !same.isRemoved()) entity.mcc$entity.setUUID(java.util.UUID.randomUUID());
         }
-        org.kylepitcock.legacyconnector.core.worldgen.GenerationTraders.deferTrades(target, entity.mcc$entity);
-        boolean added = target.addFreshEntity(entity.mcc$entity);
-        if (added && target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel)) {
-            DeferredGenWrites.entityAdded(region, entity.mcc$entity);
-        }
-        return added;
+        return world.mcc$level().addFreshEntity(entity.mcc$entity);
     }
 
     public static void travelToDimension(Entity entity, int dimension) {

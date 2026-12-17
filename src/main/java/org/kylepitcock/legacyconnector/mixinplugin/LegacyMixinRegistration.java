@@ -1,7 +1,7 @@
 package org.kylepitcock.legacyconnector.mixinplugin;
 
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
+import org.spongepowered.asm.mixin.Mixins;
 
 /** Maps runtime registration calls from LaunchWrapper plugins to the config NeoForge registered at startup. */
 // Mixin 0.8.5 on Forge 1.20.1 has no IMixinConfigSource overloads; legacy mods never call them
@@ -25,17 +25,8 @@ public final class LegacyMixinRegistration {
         return false;
     }
 
-    /** {@code MixinBootstrap.init()} of a LaunchWrapper plugin: Mixin is already running under NeoForge, so there is nothing to start. */
-    public static void init() {
-    }
-
-    /**
-     * The translator rewrote every config of a legacy jar it could apply and registered it under {@link #PREFIX}. A config a legacy plugin
-     * names that is not among those is the untranslated original (its mixins aim at vanilla classes, its refmap at 1.12 names): registered,
-     * one failing injection is a fatal apply error, so it is left out.
-     */
     public static void addConfiguration(String config) {
-        if (!alreadyRegistered(config)) skipped(config);
+        if (!alreadyRegistered(config)) Mixins.addConfiguration(config);
     }
 
     public static void addConfigurations(String... configs) {

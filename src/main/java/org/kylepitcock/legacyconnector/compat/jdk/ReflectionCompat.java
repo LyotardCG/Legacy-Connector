@@ -107,10 +107,38 @@ public final class ReflectionCompat {
         }
     }
 
-    /** A SecureJar module reader's null {@code list()} answered with the jar's entries (see {@link ModuleReaders}). */
+    /** SecureJarHandler's module reader currently returns null from list(), although the JDK contract
+     * requires a stream. Older scanning libraries use this reflective call to discover annotated classes.
+     * Enumerate the very same mounted SecureJar, including its union and filtering semantics. */
     private static Object restoreModuleReaderList(java.lang.reflect.Method method, Object target, Object[] args, Object result)
             throws java.lang.reflect.InvocationTargetException {
-        return ModuleReaders.restoreList(method, target, args, result);
+        if (result != null || target == null || !method.getName().equals("list") || (args != null && args.length != 0)
+                || !target.getClass().getName().equals("cpw.mods.cl.JarModuleFinder$JarModuleReader")) return result;
+        try {
+            Field readerJar = target.getClass().getDeclaredField("jar");
+            Object provider = UNSAFE.getObject(target, UNSAFE.objectFieldOffset(readerJar));
+            if (provider == null) return null;
+            cpw.mods.jarhandling.SecureJar owner = null;
+            for (Field field : provider.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !cpw.mods.jarhandling.SecureJar.class.isAssignableFrom(field.getType())) continue;
+                if (!openDeclaringPackage(field.getDeclaringClass()) || !field.trySetAccessible()) return null;
+                Object value = field.get(provider);
+                if (value instanceof cpw.mods.jarhandling.SecureJar jar && jar.moduleDataProvider() == provider) {
+                    if (owner != null && owner != jar) return null;
+                    owner = jar;
+                }
+            }
+            if (owner == null) return null;
+            // VirtualJar's provider has no resources: both findFile and open return Optional.empty().
+            if (owner.getClass().getName().equals("cpw.mods.jarhandling.VirtualJar")) return java.util.stream.Stream.empty();
+            java.nio.file.Path root = owner.getRootPath();
+            try (var files = java.nio.file.Files.walk(root)) {
+                return files.filter(java.nio.file.Files::isRegularFile)
+                        .map(path -> root.relativize(path).toString().replace('\\', '/')).toList().stream();
+            }
+        } catch (ReflectiveOperationException | java.io.IOException | RuntimeException e) {
+            throw new java.lang.reflect.InvocationTargetException(e);
+        }
     }
 
     /** A reflected legacy call may still pass an id where the modern method now accepts its registry key. */
@@ -196,73 +224,8 @@ public final class ReflectionCompat {
             }
             java.lang.reflect.Method notch = notchMethod(owner, name, true, types);
             if (notch != null) return notch;
-            java.lang.reflect.Method near = shimNear(owner, name, true, types);
-            if (near != null) return near;
             throw e;
         }
-    }
-
-    /**
-     * A reflective method lookup on a class of the layer's legacy API (shim or synthesized) that found nothing under the exact signature: a shim
-     * method of that name whose parameters take the requested types (the shim declared a wider type than the original) stands in when it is the
-     * only one. Whatever still misses is logged once per member, so every FML/Forge internal a mod reaches by reflection shows up in the log
-     * and gets added to the shim under its original name and signature.
-     */
-    private static final java.util.Set<String> REPORTED_GAPS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    private static java.lang.reflect.Method shimNear(Class<?> owner, String name, boolean declared, Class<?>[] types) {
-        if (owner == null || name == null || !owner.getName().startsWith("legacyconnector")) return null;
-        Class<?>[] want = types == null ? new Class<?>[0] : types;
-        java.lang.reflect.Method found = null;
-        int matches = 0;
-        for (java.lang.reflect.Method m : declared ? owner.getDeclaredMethods() : owner.getMethods()) {
-            if (!m.getName().equals(name) || m.getParameterCount() != want.length || m.isBridge()) continue;
-            Class<?>[] have = m.getParameterTypes();
-            boolean ok = true;
-            for (int i = 0; i < want.length && ok; i++) ok = want[i] == null || boxed(have[i]).isAssignableFrom(boxed(want[i]));
-            if (ok) {
-                found = m;
-                matches++;
-            }
-        }
-        if (matches == 1) return found;
-        // getDeclaredMethod on a subclass of a class that declares the method misses on the original game too (a mod probing which classes
-        // override it): not a gap of the layer's API
-        if (declared && inherited(owner.getSuperclass(), name, want)) return null;
-        StringBuilder sig = new StringBuilder(owner.getName()).append('.').append(name).append('(');
-        for (int i = 0; i < want.length; i++) sig.append(i == 0 ? "" : ",").append(want[i] == null ? "?" : want[i].getName());
-        sig.append(')');
-        if (REPORTED_GAPS.add(sig.toString())) {
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").warn(
-                    "A legacy mod looks up {} by reflection; the layer's legacy API does not have it yet", sig);
-        }
-        return null;
-    }
-
-    private static boolean inherited(Class<?> type, String name, Class<?>[] want) {
-        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
-                if (!m.getName().equals(name) || m.getParameterCount() != want.length) continue;
-                Class<?>[] have = m.getParameterTypes();
-                boolean ok = true;
-                for (int i = 0; i < want.length && ok; i++) ok = want[i] == null || boxed(have[i]).isAssignableFrom(boxed(want[i]));
-                if (ok) return true;
-            }
-        }
-        return false;
-    }
-
-    private static Class<?> boxed(Class<?> c) {
-        if (!c.isPrimitive()) return c;
-        if (c == int.class) return Integer.class;
-        if (c == boolean.class) return Boolean.class;
-        if (c == long.class) return Long.class;
-        if (c == float.class) return Float.class;
-        if (c == double.class) return Double.class;
-        if (c == byte.class) return Byte.class;
-        if (c == short.class) return Short.class;
-        if (c == char.class) return Character.class;
-        return Void.class;
     }
 
     private static final String[] LEGACY_ROOTS = {"net.minecraft.", "net.minecraftforge.", "cpw.mods.fml."};
@@ -397,9 +360,6 @@ public final class ReflectionCompat {
             }
             Field notch = notchField(owner, name, true);
             if (notch != null) return notch;
-            // a field a legacy coremod's transformer added to this game class: a stand-in over the per-object coremod state
-            Field added = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflect(owner, name, true);
-            if (added != null) return added;
             throw e;
         }
     }
@@ -418,8 +378,6 @@ public final class ReflectionCompat {
             }
             Field notch = notchField(owner, name, false);
             if (notch != null) return notch;
-            Field added = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflect(owner, name, false);
-            if (added != null) return added;
             throw e;
         }
     }
@@ -455,34 +413,7 @@ public final class ReflectionCompat {
             }
             java.lang.reflect.Method notch = notchMethod(owner, name, false, types);
             if (notch != null) return notch;
-            java.lang.reflect.Method near = shimNear(owner, name, false, types);
-            if (near != null) return near;
             throw e;
-        }
-    }
-
-    /** Whether reads of the field are redirected (a virtual field of the shim, or a field a coremod added): a plain handle sees the empty one. */
-    private static boolean isRedirected(Field field, boolean write) {
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field) || virtualAccessor(field, write) != null;
-    }
-
-    /** The getter handle of a field, through {@link #get} for redirected fields (mods' reflection helpers turn fields into handles). */
-    public static java.lang.invoke.MethodHandle unreflectGetter(java.lang.invoke.MethodHandles.Lookup lookup, Field field)
-            throws IllegalAccessException {
-        java.util.Objects.requireNonNull(lookup);
-        java.util.Objects.requireNonNull(field);
-        if (!isRedirected(field, false)) return lookup.unreflectGetter(field);
-        try {
-            var getter = java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "get",
-                    java.lang.invoke.MethodType.methodType(Object.class, Field.class, Object.class));
-            getter = java.lang.invoke.MethodHandles.insertArguments(getter, 0, field);
-            if (Modifier.isStatic(field.getModifiers())) {
-                getter = java.lang.invoke.MethodHandles.insertArguments(getter, 0, new Object[] { null });
-                return getter.asType(java.lang.invoke.MethodType.methodType(field.getType()));
-            }
-            return getter.asType(java.lang.invoke.MethodType.methodType(field.getType(), field.getDeclaringClass()));
-        } catch (NoSuchMethodException impossible) {
-            throw new AssertionError(impossible);
         }
     }
 
@@ -496,16 +427,6 @@ public final class ReflectionCompat {
                 lookup.unreflectSetter(field); // retain caller access and accessibility checks
                 return java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "setModifierBits",
                         java.lang.invoke.MethodType.methodType(void.class, Field.class, int.class));
-            }
-            if (isRedirected(field, true)) {
-                var setter = java.lang.invoke.MethodHandles.lookup().findStatic(ReflectionCompat.class, "set",
-                        java.lang.invoke.MethodType.methodType(void.class, Field.class, Object.class, Object.class));
-                setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, field);
-                if (Modifier.isStatic(field.getModifiers())) {
-                    setter = java.lang.invoke.MethodHandles.insertArguments(setter, 0, new Object[] { null });
-                    return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getType()));
-                }
-                return setter.asType(java.lang.invoke.MethodType.methodType(void.class, field.getDeclaringClass(), field.getType()));
             }
             if (!isUnfinalized(field) || !Modifier.isFinal(field.getModifiers())) return lookup.unreflectSetter(field);
             try {
@@ -548,10 +469,7 @@ public final class ReflectionCompat {
     }
 
     public static void setInt(Field field, Object target, int value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
+        if (standIn(field)) return;
         if (field.equals(MODIFIERS_PLACEHOLDER)) {
             if (target instanceof Field f) setModifierBits(f, value);
             return;
@@ -565,10 +483,6 @@ public final class ReflectionCompat {
     }
 
     public static void set(Field field, Object target, Object value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
         if (value == null && target == null && field.getDeclaringClass().getName().startsWith("legacyconnector.") && NULLED_STATICS.incrementAndGet() <= 5) {
             // a mod clearing a game static (Biomes O' Plenty's vanilla biomes): name who did it
             StackTraceElement[] st = new Throwable().getStackTrace();
@@ -589,10 +503,7 @@ public final class ReflectionCompat {
     }
 
     public static void setBoolean(Field field, Object target, boolean value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
+        if (standIn(field)) return;
         try {
             field.setBoolean(target, value);
         } catch (IllegalAccessException e) {
@@ -601,10 +512,7 @@ public final class ReflectionCompat {
     }
 
     public static void setLong(Field field, Object target, long value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
+        if (standIn(field)) return;
         try {
             field.setLong(target, value);
         } catch (IllegalAccessException e) {
@@ -614,10 +522,7 @@ public final class ReflectionCompat {
     }
 
     public static void setFloat(Field field, Object target, float value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
+        if (standIn(field)) return;
         try {
             field.setFloat(target, value);
         } catch (IllegalAccessException e) {
@@ -627,10 +532,7 @@ public final class ReflectionCompat {
     }
 
     public static void setDouble(Field field, Object target, double value) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
-            return;
-        }
+        if (standIn(field)) return;
         try {
             field.setDouble(target, value);
         } catch (IllegalAccessException e) {
@@ -643,7 +545,6 @@ public final class ReflectionCompat {
         // Reached when the JVM refused the write: a final field, or a private field of a JDK class.
         if (!isStaticOk(field, target)) return false;
         boolean isStatic = Modifier.isStatic(field.getModifiers());
-        if (isStatic) initialize(field.getDeclaringClass());
         Object base = isStatic ? UNSAFE.staticFieldBase(field) : target;
         long offset = isStatic ? UNSAFE.staticFieldOffset(field) : UNSAFE.objectFieldOffset(field);
         Class<?> t = field.getType();
@@ -736,7 +637,6 @@ public final class ReflectionCompat {
     }
 
     public static Object get(Field field, Object target) throws IllegalAccessException {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectGet(field, target);
         java.lang.reflect.Method getter = virtualAccessor(field, false);
         if (getter != null) return invokeVirtual(getter, field, target);
         if (target instanceof FieldSync sync) sync.mcc$beforeFieldRead(field);
@@ -748,43 +648,28 @@ public final class ReflectionCompat {
         }
     }
 
-    // A field a coremod or the shim only provides virtually has no value until something writes it; a primitive one reads as its default then.
-
     public static int getInt(Field field, Object target) throws IllegalAccessException {
-        return get(field, target) instanceof Number n ? n.intValue() : 0;
+        return ((Number) get(field, target)).intValue();
     }
 
     public static long getLong(Field field, Object target) throws IllegalAccessException {
-        return get(field, target) instanceof Number n ? n.longValue() : 0L;
+        return ((Number) get(field, target)).longValue();
     }
 
     public static boolean getBoolean(Field field, Object target) throws IllegalAccessException {
-        return get(field, target) instanceof Boolean b && b;
+        return (Boolean) get(field, target);
     }
 
     public static float getFloat(Field field, Object target) throws IllegalAccessException {
-        return get(field, target) instanceof Number n ? n.floatValue() : 0.0F;
+        return ((Number) get(field, target)).floatValue();
     }
 
     public static double getDouble(Field field, Object target) throws IllegalAccessException {
-        return get(field, target) instanceof Number n ? n.doubleValue() : 0.0D;
-    }
-
-    /**
-     * Field.get/set initialize the declaring class; Unsafe does not, so a static read through it before anything else touched the class saw the
-     * default (Kotlin's objectInstance read a Kotlin object's INSTANCE as null: "null cannot be cast to non-null type T").
-     */
-    private static void initialize(Class<?> c) {
-        try {
-            Class.forName(c.getName(), true, c.getClassLoader());
-        } catch (ClassNotFoundException | LinkageError ignored) {
-            // the reflective access reports the class's own failure
-        }
+        return ((Number) get(field, target)).doubleValue();
     }
 
     private static Object unsafeGet(Field field, Object target) {
         boolean isStatic = Modifier.isStatic(field.getModifiers());
-        if (isStatic) initialize(field.getDeclaringClass());
         Object base = isStatic ? UNSAFE.staticFieldBase(field) : target;
         long offset = isStatic ? UNSAFE.staticFieldOffset(field) : UNSAFE.objectFieldOffset(field);
         Class<?> t = field.getType();

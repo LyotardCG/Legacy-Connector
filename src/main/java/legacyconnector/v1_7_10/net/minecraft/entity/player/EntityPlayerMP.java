@@ -50,13 +50,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
      */
     public EntityPlayerMP(MinecraftServer server, WorldServer world, com.mojang.authlib.GameProfile profile,
             legacyconnector.v1_7_10.net.minecraft.server.management.ItemInWorldManager manager) {
-        this(mcc$boundOrFake(world, profile));
-    }
-
-    /** The server player a coremod's class swap is constructing this class as a view of, else NeoForge's fake player of the profile. */
-    private static ServerPlayer mcc$boundOrFake(WorldServer world, com.mojang.authlib.GameProfile profile) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof ServerPlayer bound) return bound;
-        return org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get((net.minecraft.server.level.ServerLevel) world.mcc$fullLevel(), profile);
+        this(net.minecraftforge.common.util.FakePlayerFactory.get((net.minecraft.server.level.ServerLevel) world.mcc$fullLevel(), profile));
     }
 
     /** 1.6.4 shape {@code new EntityPlayerMP(server, world, name, manager)}: an offline profile of that name. */

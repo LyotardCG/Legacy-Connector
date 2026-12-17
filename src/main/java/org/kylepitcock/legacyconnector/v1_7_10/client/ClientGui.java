@@ -19,28 +19,12 @@ import org.slf4j.LoggerFactory;
 public final class ClientGui {
     private ClientGui() {}
 
-    /**
-     * Plain screens (no container) a client GUI handler returned for a GUI the server opened with a container: FML showed whatever the
-     * client handler returned and kept the server's window id on the player's open container, so the menu stays and the mod's own screen is
-     * shown over it (a class-selection screen opened from a block); before, an empty container screen was drawn instead.
-     */
-    private static final java.util.Map<Object, GuiScreen> PLAIN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
-    public static void onRegisterScreens(RegisterMenuScreensEvent event) {
-        event.register(GuiBridge.menuType(), ClientGui::screenFor);
+    public static void onRegisterScreens(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(GuiBridge.menuType(), ClientGui::screenFor));
     }
 
     private static net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<LegacyMenu> screenFor(LegacyMenu menu, Inventory inv, net.minecraft.network.chat.Component title) {
-        net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<LegacyMenu> screen = menu.clientGui() instanceof GuiScreen && !(menu.clientGui() instanceof GuiContainer)
-                ? new LegacyHostedScreen(menu, inv, title) : new LegacyContainerScreen(menu, inv, title);
-        GuiScreen plain = PLAIN.remove(menu);
-        if (plain != null) {
-            Minecraft mc = Minecraft.getInstance();
-            mc.execute(() -> {
-                if (mc.screen == screen) display(plain);
-            });
-        }
-        return screen;
+        return menu.clientGui() instanceof GuiScreen && !(menu.clientGui() instanceof GuiContainer) ? new LegacyHostedScreen(menu, inv, title) : new LegacyContainerScreen(menu, inv, title);
     }
 
     public static LegacyMenu createMenu(MenuType<LegacyMenu> type, IGuiHandler handler, int windowId, Inventory inv, int id, int x, int y, int z) {
@@ -59,10 +43,8 @@ public final class ClientGui {
             var own = LegacyHostedScreen.containerOf(gs);
             if (own != null) return new LegacyMenu(type, windowId, inv, own, gs);
         }
-        var menu = new LegacyMenu(type, windowId, inv, new Empty(), null);
-        if (gui instanceof GuiScreen plain) PLAIN.put(menu, plain);
-        else LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
-        return menu;
+        LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
+        return new LegacyMenu(type, windowId, inv, new Empty(), null);
     }
 
     /** The local player as a plain Player (a client class kept out of server-loaded bridges), or null. */
@@ -230,27 +212,12 @@ public final class ClientGui {
      * Progress bar values that arrived before their container was the player's open menu (IC2 sends its first values when it adds the
      * player as a listener, and sends a value again only when it changes: a dropped first value left a full BatBox showing 0).
      */
-    private static final java.util.Set<Class<?>> FAILED_BARS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /**
-     * A legacy container's updateProgressBar that throws (a Thaumcraft furnace container whose client tile was not found) loses that
-     * value only: thrown out of the payload handler it made NeoForge drop the connection ("Network Protocol Error"). Logged once per class.
-     */
-    private static void applyBar(LegacyMenu menu, int id, int value) {
-        try {
-            menu.legacy().updateProgressBar(id, value);
-        } catch (RuntimeException | LinkageError e) {
-            if (FAILED_BARS.add(menu.legacy().getClass()))
-                LoggerFactory.getLogger("LegacyConnector/Gui").warn("Progress bar {} of {} failed; value dropped", id, menu.legacy().getClass().getName(), e);
-        }
-    }
-
     private static final java.util.ArrayDeque<int[]> PENDING_BARS = new java.util.ArrayDeque<>();
 
     public static void progressBar(int windowId, int id, int value) {
         var p = Minecraft.getInstance().player;
         if (p != null && p.containerMenu instanceof LegacyMenu menu && menu.containerId == windowId) {
-            applyBar(menu, id, value);
+            menu.legacy().updateProgressBar(id, value);
             return;
         }
         synchronized (PENDING_BARS) {
@@ -266,7 +233,7 @@ public final class ClientGui {
             all = PENDING_BARS.toArray(new int[0][]);
             PENDING_BARS.clear();
         }
-        for (int[] bar : all) if (bar[0] == windowId) applyBar(menu, bar[1], bar[2]);
+        for (int[] bar : all) if (bar[0] == windowId) menu.legacy().updateProgressBar(bar[1], bar[2]);
     }
 
     /** True if a class below the shim overrides the named method. */

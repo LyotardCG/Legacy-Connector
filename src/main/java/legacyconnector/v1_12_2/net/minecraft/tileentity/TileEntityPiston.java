@@ -88,31 +88,19 @@ public class TileEntityPiston extends TileEntity implements ITickable {
             lastProgress = progress;
             world.removeTileEntity(pos);
             invalidate();
-            if (pistonState != null) {
-                // coremod hook site (no-op unless listed)
-                if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
-                // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
-            }
+            if (pistonState != null) world.setBlockState(pos, pistonState, 3);
         }
     }
 
     @Override
     public void update() {
-        if (mcc$moving != null) return; // the game's moving block: its tick is the hook place (PistonMovingGame1122Mixin)
-        // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_TICK, this);
+        if (mcc$moving != null) return;
         lastProgress = progress;
         if (lastProgress >= 1.0F) {
             if (world != null && pistonState != null) {
                 world.removeTileEntity(pos);
                 invalidate();
-                // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonFinishing(world, pos);
-                // coremod hook site (no-op unless listed)
-                if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
-                // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
+                world.setBlockState(pos, pistonState, 3);
             }
         } else {
             progress = Math.min(1.0F, progress + 0.5F);

@@ -14,9 +14,6 @@ public final class Stacks1122 {
         if (stack == null || stack.isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
         Item item = stack.getItem();
         net.minecraft.world.item.Item modern = ItemBridge1122.modern(item, stack.getMetadata());
-        // a mod's own plain item of later vanilla is the vanilla item (LaterVanilla1122)
-        net.minecraft.world.item.Item later = LaterVanilla1122.ITEMS.modern(item);
-        if (later != null) modern = later;
         // Forge's universal bucket (not a registered item): the modern bucket of the fluid in its tag
         if (modern == null && item instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket) return FluidBridge1122.modernUniversalBucket(stack);
         if (modern == null) return net.minecraft.world.item.ItemStack.EMPTY;
@@ -151,8 +148,6 @@ public final class Stacks1122 {
 
     /** The legacy item a modern item stands for (null when it has none). */
     private static Item legacyOf(net.minecraft.world.item.Item item) {
-        Item later = LaterVanilla1122.ITEMS.legacy(item);
-        if (later != null) return later;
         if (item instanceof Legacy1122Item i) return i.legacy();
         if (item instanceof Legacy1122BlockItem b) return b.legacy();
         Object[] variant = Vanilla1122.legacyVariant(item);
@@ -168,36 +163,6 @@ public final class Stacks1122 {
             return backing;
         }
         return toModern(stack);
-    }
-
-    /**
-     * A legacy mod that sets the damage of a stack of a subtype item (IC2 Classic's mower and Nano saber switch on and off that way) selects
-     * another subtype, which is another modern item: the stack the view stands for becomes that item in place (1.12 changed the stack
-     * the slot held, and the modern stack's item is final, so it goes through the accessor, as 1.7.10's ItemStack.setItem does).
-     */
-    /** The legacy-meta component type, or null while the registry is not bound (unit tests, early loading). */
-    private static net.minecraft.core.component.DataComponentType<Integer> legacyMetaType() {
-        var holder = org.kylepitcock.legacyconnector.core.data.CompatComponents.LEGACY_META;
-        return holder.isBound() ? holder.get() : null;
-    }
-
-    public static void followSubtype(ItemStack view, net.minecraft.world.item.ItemStack backing, int meta) {
-        Item item = view.getItem();
-        if (item == null || item.mcc$vanillaModern != null || item.isDamageable() || item.getMaxDamage() > 0) return;
-        var meta$ = legacyMetaType();
-        if (meta$ == null) return;
-        if (!ItemBridge1122.hasVariant(item, meta)) {
-            // no subtype for this value: it stays on the stack as a component
-            if (meta > 0 && meta < Short.MAX_VALUE) backing.set(meta$, meta); else backing.remove(meta$);
-            return;
-        }
-        backing.remove(meta$);
-        net.minecraft.world.item.Item variant = ItemBridge1122.modern(item, meta);
-        if (variant == null || variant == backing.getItem()) return;
-        var patch = backing.getComponentsPatch();
-        var access = (org.kylepitcock.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
-        access.legacyconnector$setItem(variant);
-        access.legacyconnector$setComponents(net.minecraft.core.component.PatchedDataComponentMap.fromPatch(variant.components(), patch));
     }
 
     public static void touched(ItemStack view) {
@@ -238,10 +203,6 @@ public final class Stacks1122 {
         } else if (stack.getItem() instanceof Legacy1122BlockItem b) {
             legacy = b.legacy();
             meta = b.meta();
-        } else if (LaterVanilla1122.ITEMS.legacy(stack.getItem()) != null) {
-            // a vanilla item a mod's own plain item stands for (LaterVanilla1122): that mod item, so the mod's own checks match
-            legacy = LaterVanilla1122.ITEMS.legacy(stack.getItem());
-            meta = 0;
         } else {
             Object[] variant = Vanilla1122.legacyVariant(stack.getItem());
             legacy = variant != null ? (Item) variant[0] : Vanilla1122.legacyOf(stack.getItem());
@@ -251,7 +212,7 @@ public final class Stacks1122 {
                 if (bucket != null) return bucket;
                 // an item 1.12.2 never had (a post-1.12 vanilla item, a modern mod's): its legacy stand-in, so legacy code can hold, move and hand it back
                 standIn = true;
-                legacy = Vanilla1122.standIn(org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignBase("1.12.2", stack.getItem()));
+                legacy = Vanilla1122.standIn(stack.getItem());
             }
             meta = variant != null ? (Integer) variant[1] : 0;
         }
@@ -262,21 +223,14 @@ public final class Stacks1122 {
         } else if (legacy.isDamageable() || stack.isDamageableItem()) {
             meta = stack.getDamageValue();
         }
-        if (standIn) {
-            int foreign = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignDamage("1.12.2", stack);
-            if (foreign >= 0) meta = foreign;
-        }
-        var mapId = stack.get(DataComponents.MAP_ID);
-        if (mapId != null) meta = mapId.id();
-        var legacyMetaType = legacyMetaType();
-        var legacyMeta = standIn || legacyMetaType == null ? null : stack.get(legacyMetaType);
-        if (legacyMeta != null && legacyMeta > 0) meta = legacyMeta;
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        net.minecraft.nbt.CompoundTag dataTag = data == null ? null : data.copyTag();
-        dataTag = WrittenBooks1122.mergeFromModern(stack, dataTag);
-        if (dataTag != null && !standIn && dataTag.contains(DAMAGE_VALUE, 3)) {
-            meta = dataTag.getInt(DAMAGE_VALUE);
-            dataTag.remove(DAMAGE_VALUE);
+        net.minecraft.nbt.CompoundTag dataTag = stack.getTag() == null ? null : stack.getTag().copy();
+        if (dataTag != null) {
+            if (stack.getItem() == net.minecraft.world.item.Items.FILLED_MAP && dataTag.contains("map", 99)) meta = dataTag.getInt("map");
+            dataTag.remove("Damage"); // legacy metadata carries it
+            if (!standIn && dataTag.contains(DAMAGE_VALUE, 3)) {
+                meta = dataTag.getInt(DAMAGE_VALUE);
+                dataTag.remove(DAMAGE_VALUE);
+            }
             if (dataTag.isEmpty()) dataTag = null;
         }
         ItemStack out = new ItemStack(legacy, stack.getCount(), meta);

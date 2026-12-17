@@ -122,8 +122,6 @@ public final class LegacySlot extends Slot {
 
     @Override
     public boolean mayPickup(Player player) {
-        Boolean hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.SLOT_TAKE.listed() ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.slotTake(legacy, player) : null;
-        if (hooked != null) return hooked;
         return legacy.canTakeStack(player(player));
     }
 

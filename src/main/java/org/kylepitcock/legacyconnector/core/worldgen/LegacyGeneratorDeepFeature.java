@@ -34,36 +34,23 @@ public class LegacyGeneratorDeepFeature extends Feature<LegacyGeneratorDeepFeatu
 
     @Override
     public boolean place(FeaturePlaceContext<Config> ctx) {
-        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
+        ResourceLocation id = ctx.config().generator();
+        LegacyGenerators.Generator g = LegacyGenerators.byId(id);
+        if (g == null || g.deepRunner() == null) {
+            if (UNKNOWN.add(id)) LOG.warn("No legacy world generator {} with a shifted pass is loaded; its deep feature does nothing", id);
+            return false;
+        }
+        int bottom = Math.max(ctx.origin().getY(), ctx.level().getMinBuildHeight());
+        if (bottom >= 0 || !LegacyGenerators.shifted(g)) return false;
         try {
-            org.kylepitcock.legacyconnector.core.SafeLog.repair(); // a thread whose log4j state broke (see SafeLog)
-            if (org.kylepitcock.legacyconnector.core.worldgen.LegacyWorldGenFeature.legacyGeneratorsOff()) return false;
-            ResourceLocation id = ctx.config().generator();
-            LegacyGenerators.Generator g = LegacyGenerators.byId(id);
-            if (g == null || g.deepRunner() == null) {
-                if (UNKNOWN.add(id)) LOG.warn("No legacy world generator {} with a shifted pass is loaded; its deep feature does nothing", id);
-                return false;
+            g.deepRunner().run(ctx.level(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4, bottom);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            int n = FAILURES.incrementAndGet();
+            if (n <= 3 || n % 200 == 0) {
+                LOG.error("Legacy world generator {} ({}) failed in its shifted pass ({} failures so far)", id, g.generator().getClass().getName(), n, e);
             }
-            int bottom = Math.max(ctx.origin().getY(), ctx.level().getMinBuildHeight());
-            if (bottom >= 0 || !LegacyGenerators.shifted(g)) return false;
-            try {
-                var audit = org.kylepitcock.legacyconnector.core.worldgen.GenAudit.begin(g.modId(), g.generator(), org.kylepitcock.legacyconnector.core.worldgen.GenAudit.dimensionOf(ctx.level()) + " (shifted deep pass)");
-                try {
-                    g.deepRunner().run(ctx.level(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4, bottom);
-                } finally {
-                    org.kylepitcock.legacyconnector.core.worldgen.GenAudit.end(audit);
-                }
-                return true;
-            } catch (RuntimeException | LinkageError e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy world generator " + id + " (shifted pass)", g.generator(), e);
-                int n = FAILURES.incrementAndGet();
-                if (n <= 3 || n % 200 == 0) {
-                    org.kylepitcock.legacyconnector.core.SafeLog.error(LOG, "Legacy world generator {} ({}) failed in its shifted pass ({} failures so far)", id, g.generator().getClass().getName(), n, e);
-                }
-                return false;
-            }
-        } finally {
-            org.kylepitcock.legacyconnector.core.ServerWork.exit();
+            return false;
         }
     }
 }

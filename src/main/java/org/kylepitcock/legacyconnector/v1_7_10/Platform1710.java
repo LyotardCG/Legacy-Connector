@@ -68,11 +68,7 @@ public final class Platform1710 implements LegacyPlatform {
         mod.platformData = container;
         LegacyModContainer1710.setActive(container);
         try {
-            // @Mod(modLanguageAdapter): the adapter constructs the mod and sets its proxies (Kotlin objects), as FML's FMLModContainer did
-            legacyconnector.v1_7_10.cpw.mods.fml.common.ILanguageAdapter adapter = languageAdapter(mod, loader);
-            if (adapter != null) {
-                mod.instance = adapter.getNewInstance(container, mod.mainClass, loader, null);
-            } else if (scalaModule != null) {
+            if (scalaModule != null) {
                 mod.instance = scalaModule.getField("MODULE$").get(null);
             } else {
                 var ctor = mod.mainClass.getDeclaredConstructor();
@@ -80,9 +76,7 @@ public final class Platform1710 implements LegacyPlatform {
                 mod.instance = ctor.newInstance();
             }
             injectInstanceAndMetadata(mod, container);
-            injectProxies(mod, loader, adapter);
-            if (adapter != null) adapter.setInternalProxies(container, FMLEnvironment.dist.isClient()
-                    ? legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side.CLIENT : legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side.SERVER, loader);
+            injectProxies(mod, loader);
             // 1.6.4's @NetworkMod: the channels and handlers it declares are registered as FML did when the mod loaded
             if ("1.6.4".equals(mod.version) || "1.5.2".equals(mod.version) || "1.4.7".equals(mod.version)) org.kylepitcock.legacyconnector.v1_6_4.bridge.NetworkModHook.apply(mod);
         } finally {
@@ -201,28 +195,7 @@ public final class Platform1710 implements LegacyPlatform {
     }
 
     /** @SidedProxy may sit on any class of the mod; FML found them through its annotation scan, as we do. */
-    /** The mod's {@code @Mod(modLanguageAdapter)} class, constructed; null when it names none (or it cannot be made: the mod is then built as a Java mod). */
-    private static legacyconnector.v1_7_10.cpw.mods.fml.common.ILanguageAdapter languageAdapter(LegacyModRecord mod, ClassLoader loader) {
-        Mod annotation = mod.mainClass.getAnnotation(Mod.class);
-        if (annotation == null) {
-            try {
-                annotation = Class.forName(mod.mainClassName, false, loader).getAnnotation(Mod.class);
-            } catch (ClassNotFoundException | LinkageError e) {
-                return null;
-            }
-        }
-        if (annotation == null || annotation.modLanguageAdapter().isEmpty()) return null;
-        try {
-            var ctor = Class.forName(annotation.modLanguageAdapter(), true, loader).getDeclaredConstructor();
-            ctor.setAccessible(true);
-            return (legacyconnector.v1_7_10.cpw.mods.fml.common.ILanguageAdapter) ctor.newInstance();
-        } catch (ReflectiveOperationException | LinkageError | ClassCastException e) {
-            LOG.error("{}: language adapter {} could not be created: {}", mod.legacyId, annotation.modLanguageAdapter(), e.toString());
-            return null;
-        }
-    }
-
-    private static void injectProxies(LegacyModRecord mod, ClassLoader loader, legacyconnector.v1_7_10.cpw.mods.fml.common.ILanguageAdapter adapter) throws Exception {
+    private static void injectProxies(LegacyModRecord mod, ClassLoader loader) throws Exception {
         List<ModFileScanData.AnnotationData> found = new ArrayList<>();
         var scan = mod.container.getModInfo().getOwningFile().getFile().getScanResult();
         if (scan != null) {
@@ -262,36 +235,8 @@ public final class Platform1710 implements LegacyPlatform {
                 LOG.error("{}: proxy class {} not found", mod.legacyId, cls);
                 continue;
             }
-            if (adapter != null) {
-                adapter.setProxy(f, owner, proxy);
-                continue;
-            }
             f.setAccessible(true);
-            if (Modifier.isStatic(f.getModifiers())) {
-                f.set(null, proxy);
-                continue;
-            }
-            // FML saw every @SidedProxy of the mod's jar: a jar of two Scala `object` mods has each object's proxy field on its own
-            // singleton (FML's Scala adapter set it through Foo$.MODULE$), never on the other mod's instance
-            Object receiver = owner.isInstance(mod.instance) ? mod.instance : scalaModule(owner);
-            if (receiver == null) {
-                LOG.warn("{}: @SidedProxy field {}.{} is an instance field of a class that is not the mod's; left unset", mod.legacyId, owner.getName(), f.getName());
-                continue;
-            }
-            f.set(receiver, proxy);
-        }
-    }
-
-    /** The Scala singleton ({@code MODULE$}) of {@code owner} ({@code Foo$} itself or the companion of {@code Foo}), or null. */
-    public static Object scalaModule(Class<?> owner) {
-        try {
-            Class<?> module = owner.getName().endsWith("$") ? owner : Class.forName(owner.getName() + "$", true, owner.getClassLoader());
-            Field instance = module.getField("MODULE$");
-            if (!Modifier.isStatic(instance.getModifiers())) return null;
-            Object value = instance.get(null);
-            return owner.isInstance(value) ? value : null;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            return null;
+            f.set(Modifier.isStatic(f.getModifiers()) ? null : mod.instance, proxy);
         }
     }
 
@@ -353,12 +298,6 @@ public final class Platform1710 implements LegacyPlatform {
     }
 
     @Override
-    public void beforePreInit() {
-        // content holders of libraries a native successor replaces, read by add-ons in their preInit
-        org.kylepitcock.legacyconnector.compat.Compat1710.beforePreInit();
-    }
-
-    @Override
     public void coreModPhase(String phase) {
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$postToCoreModBuses(switch (phase) {
             case "construct" -> new legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLConstructionEvent();
@@ -379,7 +318,6 @@ public final class Platform1710 implements LegacyPlatform {
             dispatch(mod, new FMLPreInitializationEvent(mod));
         } finally {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.setDeferDiscovery(false);
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.flush(); // potions the phase left unnamed register by number
         }
     }
 
@@ -393,9 +331,7 @@ public final class Platform1710 implements LegacyPlatform {
             // initializes the mod's classes, and in 1.7.10 nothing called it before init had set them up in their own order
             // (ChromatiCraft's ResearchLevel must initialize before ChromaResearchManager, which init guarantees). Stacks built
             // meanwhile keep their legacy item and meta and resolve to the variant once it exists.
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.markInitDone(mod.modernId);
             org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.retryFailedDiscovery(mod.modernId);
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.flush();
         }
     }
 
@@ -403,14 +339,6 @@ public final class Platform1710 implements LegacyPlatform {
     public void interMod(LegacyModRecord mod) throws Exception {
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$setState(legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.INITIALIZATION);
         // IMC is delivered after every mod's init and before any postInit, like FML 7.10.
-        // bridges that talk to a mod through its own IMC API queue their messages now, when every mod's init has registered its content
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.ImcHooks.beforeDelivery(mod.legacyId);
-        var messages = FMLInterModComms.mcc$drain(mod.legacyId);
-        if (!messages.isEmpty()) dispatch(mod, new FMLInterModComms.IMCEvent(messages));
-    }
-
-    @Override
-    public void lateInterMod(LegacyModRecord mod) throws Exception {
         var messages = FMLInterModComms.mcc$drain(mod.legacyId);
         if (!messages.isEmpty()) dispatch(mod, new FMLInterModComms.IMCEvent(messages));
     }
@@ -424,19 +352,12 @@ public final class Platform1710 implements LegacyPlatform {
     @Override
     public void postInit(LegacyModRecord mod) throws Exception {
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$setState(legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.POSTINITIALIZATION);
-        try {
-            dispatch(mod, new FMLPostInitializationEvent());
-        } finally {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.flush();
-        }
+        dispatch(mod, new FMLPostInitializationEvent());
     }
 
     @Override
     public void afterPostInit() {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.flush();
         BlockBridge.registerImplicit();
-        BlockBridge.flushPendingOreTwins();
-        BlockBridge.registerNamedTwins(); // the generators have said what their ores replace
         org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.registerImplicit();
         injectObjectHolders();
         org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710.ensureListener();
@@ -444,7 +365,6 @@ public final class Platform1710 implements LegacyPlatform {
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$setState(legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.AVAILABLE);
         List<LegacyBlockAdapter> adapters = new ArrayList<>();
         for (var b : BlockBridge.modBlocks()) if (b.mcc$modern instanceof LegacyBlockAdapter a) adapters.add(a);
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.markAllInitDone();
         org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.retryFailedDiscovery();
         // every subtype item exists now: the subtypes' blocks, which the host block entity type below must accept
         adapters.addAll(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockFlattening1710.register());
@@ -463,11 +383,8 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.core.DevConsoles.registerServerScript();
         org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySelfTest.register();
         org.kylepitcock.legacyconnector.v1_7_10.entity.BlockSelfTest.register();
-        org.kylepitcock.legacyconnector.v1_7_10.entity.OracleSelfTest.register();
         org.kylepitcock.legacyconnector.v1_7_10.entity.DimensionSelfTest.register();
         org.kylepitcock.legacyconnector.v1_7_10.entity.WorldGenSelfTest.register();
-        // after the dimension self test: its chunks count in the modern terrain self test (the verdicts are logged either way)
-        org.kylepitcock.legacyconnector.v1_7_10.dimension.ModernTerrain1710.register();
         org.kylepitcock.legacyconnector.v1_7_10.entity.VillageSelfTest.register();
         org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.registerSaving();
         org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.register();
@@ -476,8 +393,6 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.core.RecipeSyncGuard.register();
         // shortcut: JoinPayloadSizeTest (1.21 packet size diagnostic) is not ported to Forge 1.20.1
         org.kylepitcock.legacyconnector.core.ArrivalUnstick.register();
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();
         LOG.info("1.7.10: {} block(s), {} item(s), {} recipe(s) translated", adapters.size(),
                 org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.modItems().size(), org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge.count());
     }

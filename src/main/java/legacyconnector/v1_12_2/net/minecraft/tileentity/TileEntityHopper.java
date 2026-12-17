@@ -104,7 +104,7 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_HOPPER, 64); // coremod hook site (no-op unless listed)
+        return 64;
     }
 
     @Override

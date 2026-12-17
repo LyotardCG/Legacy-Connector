@@ -109,12 +109,10 @@ public final class LegacyGeneratorStructures {
         synchronized (STRUCTURES) {
             for (ResourceLocation feature : features) {
                 ResourceLocation id = STRUCTURES.computeIfAbsent(feature, LegacyGeneratorStructures::newId);
-                write(id, feature.toString(), on, out);
+                write(id, feature, on, out);
                 ids.add(id.toString());
             }
         }
-        // the structure classes inside the generators, each a structure of its own (LegacyStructureClasses)
-        LegacyStructureClasses.contribute(LegacyGeneratorStructures::taken, (id, generator) -> write(id, generator, on, out));
         if (on && !ids.isEmpty() && !announced) {
             announced = true;
             LOG.info("{} legacy world generator(s) are locatable structures (recorded where they build): {}", ids.size(), String.join(", ", ids));
@@ -149,13 +147,13 @@ public final class LegacyGeneratorStructures {
         return false;
     }
 
-    private static void write(ResourceLocation id, String generator, boolean on, Map<String, Supplier<byte[]>> out) {
+    private static void write(ResourceLocation id, ResourceLocation feature, boolean on, Map<String, Supplier<byte[]>> out) {
         String ns = id.getNamespace(), path = id.getPath();
         String tag = ns + ":has_structure/" + path;
 
         JsonObject structure = new JsonObject();
         structure.addProperty("type", "legacyconnector:legacy_generator_structure");
-        structure.addProperty("generator", generator);
+        structure.addProperty("generator", feature.toString());
         structure.addProperty("biomes", "#" + tag);
         structure.add("spawn_overrides", new JsonObject());
         structure.addProperty("step", "top_layer_modification");
@@ -215,9 +213,6 @@ public final class LegacyGeneratorStructures {
         final WorldGenRegion region;
         final ResourceLocation structure;
         final Observation outer;
-        /** The structure class building (LegacyStructureClasses), looked up at the first made block; null: the generator's own id. */
-        ResourceLocation sub;
-        boolean subChecked;
         int builds;
         int made;
         int solid;
@@ -235,13 +230,7 @@ public final class LegacyGeneratorStructures {
             if (!InPlaceStructureGuard.isBuild(prev, next)) return;
             builds++;
             if (!next.isAir() && next.getFluidState().isEmpty()) solid++;
-            if (next.hasBlockEntity() || !next.isAir() && !natural(next)) {
-                made++;
-                if (!subChecked) {
-                    subChecked = true;
-                    sub = LegacyStructureClasses.attribute();
-                }
-            }
+            if (next.hasBlockEntity() || !next.isAir() && !natural(next)) made++;
             int x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < minX) minX = x;
             if (y < minY) minY = y;
@@ -379,10 +368,8 @@ public final class LegacyGeneratorStructures {
     private static void mark(Observation o) {
         WorldGenRegion region = o.region;
         ServerLevel level = region.getLevel();
-        // the structure class that built it, if it has an id, else the generator's own
-        ResourceLocation id = o.sub != null ? o.sub : o.structure;
-        if (!LegacyStructureRegistry.generatesIn(level, id)) return; // no such set here (superflat, a mod dimension)
-        Structure structure = region.registryAccess().registry(Registries.STRUCTURE).map(r -> r.get(id)).orElse(null);
+        if (!LegacyStructureRegistry.generatesIn(level, o.structure)) return; // no such set here (superflat, a mod dimension)
+        Structure structure = region.registryAccess().registry(Registries.STRUCTURE).map(r -> r.get(o.structure)).orElse(null);
         if (structure == null) return;
         BoundingBox box = new BoundingBox(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ);
         ChunkPos centre = region.getCenter();
@@ -405,10 +392,10 @@ public final class LegacyGeneratorStructures {
         }
         // StructureCheck (what /locate asks) keeps what it read of loaded chunks: refresh this one
         level.onStructureStartsAvailable(chunk);
-        LegacyStructureIndex.record(level, id, (o.minX + o.maxX) >> 1, (o.minZ + o.maxZ) >> 1);
+        LegacyStructureIndex.record(level, o.structure, (o.minX + o.maxX) >> 1, (o.minZ + o.maxZ) >> 1);
         int n = MARKS.incrementAndGet();
         if (n <= 5 || n % 500 == 0) {
-            LOG.info("Legacy structure {} recorded at {} {} {} ({} blocks; {} recorded so far)", id, (o.minX + o.maxX) >> 1, o.minY,
+            LOG.info("Legacy structure {} recorded at {} {} {} ({} blocks; {} recorded so far)", o.structure, (o.minX + o.maxX) >> 1, o.minY,
                     (o.minZ + o.maxZ) >> 1, o.builds, n);
         }
     }
@@ -422,7 +409,6 @@ public final class LegacyGeneratorStructures {
         private static final Set<ResourceLocation> SEEN = ConcurrentHashMap.newKeySet();
 
         static void failed(ResourceLocation id, Throwable e) {
-            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("recording legacy structure " + id, null, e);
             if (SEEN.add(id)) LOG.warn("Recording legacy structure {} failed (logged once): {}", id, e.toString());
         }
     }

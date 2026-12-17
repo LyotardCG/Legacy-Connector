@@ -40,7 +40,6 @@ public final class ClientEvents1710 {
 
     public static void register(IEventBus bus) {
         bus.addListener(ClientEvents1710::onFog);
-        bus.addListener((net.minecraftforge.event.entity.player.ItemTooltipEvent e) -> org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.hideNoCooldownLine(e));
         bus.addListener(ClientEvents1710::onFov);
         bus.addListener(ClientEvents1710::onCameraAngles);
         bus.addListener(ClientEvents1710::onBlockOverlay);
@@ -243,7 +242,6 @@ public final class ClientEvents1710 {
         if (!wants(RenderItemInFrameEvent.class)) return;
         if (!(EntityBridge.wrap(e.getItemFrameEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItemFrame frameEntity)) return;
         RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-        RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS); // RenderItemFrame bound the blocks atlas before posting
         try {
             if (MinecraftForge.EVENT_BUS.post(new RenderItemInFrameEvent(frameEntity,
                     legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItemFrame.INSTANCE))) e.setCanceled(true);

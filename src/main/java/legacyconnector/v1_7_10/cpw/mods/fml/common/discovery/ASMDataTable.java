@@ -15,13 +15,6 @@ import net.minecraftforge.fml.ModList;
 public class ASMDataTable {
     private static ASMDataTable instance;
     private final Map<String, Set<ASMData>> byAnnotation = new HashMap<>();
-    /** The annotations by the mod file they were found in, built on the first {@link #getAnnotationsFor} after a change (asked once per mod). */
-    private Map<File, com.google.common.collect.SetMultimap<String, ASMData>> byFile;
-
-    private synchronized void mcc$add(String annotation, ASMData data) {
-        byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
-        byFile = null;
-    }
     private final Map<String, Set<ModCandidate>> byPackage = new HashMap<>();
 
     public static synchronized ASMDataTable mcc$get() {
@@ -41,53 +34,15 @@ public class ASMDataTable {
                 // file system without java.io.File paths
             }
             ModCandidate candidate = new ModCandidate(file);
-            for (var c : scanData.getClasses()) {
-                if (discovered(c.clazz().getInternalName())) candidate.mcc$addClass(c.clazz().getInternalName());
-            }
+            for (var c : scanData.getClasses()) candidate.mcc$addClass(c.clazz().getInternalName());
             for (String pkg : candidate.getContainedPackages()) byPackage.computeIfAbsent(pkg, k -> new LinkedHashSet<>()).add(candidate);
             for (var a : scanData.getAnnotations()) {
-                if (!discovered(a.clazz().getInternalName())) continue;
                 String annotation = a.annotationType().getClassName();
                 String className = a.clazz().getClassName();
-                ASMData data = new ASMData(candidate, annotation, className, a.memberName(), convert(a.annotationData()));
-                mcc$add(annotation, data);
+                ASMData data = new ASMData(candidate, annotation, className, a.memberName(), new HashMap<>(a.annotationData()));
+                byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
             }
         }
-    }
-
-    /**
-     * FML 1.7.10's class file pattern ({@code ModDiscoverer.classFile}): a Scala object's module class {@code Foo$.class} never matched it, so
-     * FML's table had no annotations of module classes, only of their companion's static forwarders. Mods relied on that: LambdaLib calls
-     * each {@code @RegPreInitCallback} method it finds with a null receiver, which only the static forwarder takes (AcademyCraft failed preInit).
-     */
-    private static final java.util.regex.Pattern CLASS_FILE = java.util.regex.Pattern.compile("[^\\s\\$]+(\\$[^\\s]+)?\\.class$");
-
-    static boolean discovered(String internalName) {
-        return internalName == null || CLASS_FILE.matcher(internalName + ".class").matches();
-    }
-
-    /** NeoForge's scan data holds its own enum holders; legacy code casts them to FML's (or to an accessor mixin of FML's). */
-    private static Map<String, Object> convert(Map<String, Object> data) {
-        Map<String, Object> out = new HashMap<>();
-        for (var e : data.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
-        return out;
-    }
-
-    private static Object convertValue(Object v) {
-        if (v instanceof net.minecraftforge.fml.loading.modscan.ModAnnotation.EnumHolder h) {
-            return new legacyconnector.v1_7_10.cpw.mods.fml.common.discovery.asm.ModAnnotation.EnumHolder(h.desc(), h.value());
-        }
-        if (v instanceof java.util.List<?> list) {
-            java.util.List<Object> out = new java.util.ArrayList<>();
-            for (Object o : list) out.add(convertValue(o));
-            return out;
-        }
-        if (v instanceof Map<?, ?> map) {
-            Map<Object, Object> out = new HashMap<>();
-            for (var e : map.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
-            return out;
-        }
-        return v;
     }
 
     public Set<ASMData> getAll(String annotation) {
@@ -101,22 +56,11 @@ public class ASMDataTable {
         com.google.common.collect.SetMultimap<String, ASMData> out = com.google.common.collect.LinkedHashMultimap.create();
         File source = container == null ? null : container.getSource();
         if (source == null) return out;
-        Map<File, com.google.common.collect.SetMultimap<String, ASMData>> index;
-        synchronized (this) {
-            if (byFile == null) {
-                index = new HashMap<>();
-                for (var e : byAnnotation.entrySet()) {
-                    for (ASMData d : e.getValue()) {
-                        File file = d.getCandidate() == null ? null : d.getCandidate().getModContainer();
-                        if (file != null) index.computeIfAbsent(file, k -> com.google.common.collect.LinkedHashMultimap.create()).put(e.getKey(), d);
-                    }
-                }
-                byFile = index;
+        for (var e : byAnnotation.entrySet()) {
+            for (ASMData d : e.getValue()) {
+                if (d.getCandidate() != null && source.equals(d.getCandidate().getModContainer())) out.put(e.getKey(), d);
             }
-            index = byFile;
         }
-        var own = index.get(source);
-        if (own != null) out.putAll(own);
         return out;
     }
 
@@ -125,7 +69,7 @@ public class ASMDataTable {
     }
 
     public void addASMData(ModCandidate candidate, String annotation, String className, String objectName, Map<String, Object> info) {
-        mcc$add(annotation, new ASMData(candidate, annotation, className, objectName, info));
+        byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(new ASMData(candidate, annotation, className, objectName, info));
     }
 
     public static final class ASMData implements Cloneable {

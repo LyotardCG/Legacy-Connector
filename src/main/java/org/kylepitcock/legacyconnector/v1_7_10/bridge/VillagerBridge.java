@@ -208,7 +208,6 @@ public final class VillagerBridge {
             villager.setVillagerData(villager.getVillagerData().setProfession(p));
             villager.setVillagerXp(1);
         }
-        org.kylepitcock.legacyconnector.core.worldgen.GenerationTraders.deferTrades(accessor, villager);
         accessor.addFreshEntityWithPassengers(villager);
     }
 

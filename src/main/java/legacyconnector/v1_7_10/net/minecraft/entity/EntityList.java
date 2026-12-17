@@ -123,9 +123,7 @@ public class EntityList {
     }
 
     public static Entity createEntityByName(String name, World world) {
-        Class<?> type = stringToClassMapping.get(name);
-        if (type == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("entity", String.valueOf(name));
-        return mcc$create(type, world);
+        return mcc$create(stringToClassMapping.get(name), world);
     }
 
     public static Entity createEntityByID(int id, World world) {
@@ -168,11 +166,6 @@ public class EntityList {
 
     public static int getEntityID(Entity entity) {
         Integer id = entity == null ? null : classToIDMapping.get(entity.getClass());
-        if (id == null && entity != null && entity.mcc$entity != null && !(entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer)) {
-            // a view of a modern mob without a class of its own (squid, mobs 1.7.10 never had): the id of its type, if it has one
-            int legacy = org.kylepitcock.legacyconnector.v1_7_10.bridge.SpawnEggIds.legacyIdOf(entity.mcc$entity.getType());
-            if (legacy >= 0) return legacy;
-        }
         return id == null ? 0 : id;
     }
 

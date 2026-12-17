@@ -312,33 +312,28 @@ public final class LegacyVillagePoolElement extends StructurePoolElement {
 
     @Override
     public boolean place(StructureTemplateManager manager, WorldGenLevel level, StructureManager structureManager, ChunkGenerator generator,
-            BlockPos offset, BlockPos pivot, Rotation rotation, BoundingBox box, RandomSource random, LiquidSettings liquidSettings, boolean keepJigsaws) {
-        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
-        try {
-            int mode = mode(rotation);
-            if (shape(mode) == null) return false;
-            Group group = build(offset.getX(), offset.getY() + PLAN_Y, offset.getZ(), mode, handler.hashCode(), true);
-            if (group.parts().isEmpty()) return false;
-            StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
-            World world = World.mcc$wrap(level);
-            Random rand = new Random(random.nextLong());
-            // planned at PLAN_Y: down to the street the jigsaw put it on (the village's stand-ins too, which components may keep)
-            for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -PLAN_Y, 0);
-            int ground = group.parts().get(0).getBoundingBox().minY;
-            for (StructureComponent component : group.parts()) {
-                // ground level already found (no 1.7.10 averaging)
-                if (component instanceof StructureVillagePieces.Village v) v.mcc$setGroundLevel(ground);
-                if (!component.getBoundingBox().intersectsWith(chunk)) continue;
-                try {
-                    component.addComponentParts(world, rand, chunk);
-                } catch (RuntimeException | LinkageError e) {
-                    if (REPORTED.incrementAndGet() <= 12) LOG.warn("Legacy village building {} failed at {}", component.getClass().getName(), offset, e);
-                }
+            BlockPos offset, BlockPos pivot, Rotation rotation, BoundingBox box, RandomSource random, boolean keepJigsaws) {
+        int mode = mode(rotation);
+        if (shape(mode) == null) return false;
+        Group group = build(offset.getX(), offset.getY() + PLAN_Y, offset.getZ(), mode, handler.hashCode(), true);
+        if (group.parts().isEmpty()) return false;
+        StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+        World world = World.mcc$wrap(level);
+        Random rand = new Random(random.nextLong());
+        // planned at PLAN_Y: down to the street the jigsaw put it on (the village's stand-ins too, which components may keep)
+        for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -PLAN_Y, 0);
+        int ground = group.parts().get(0).getBoundingBox().minY;
+        for (StructureComponent component : group.parts()) {
+            // ground level already found (no 1.7.10 averaging)
+            if (component instanceof StructureVillagePieces.Village v) v.mcc$setGroundLevel(ground);
+            if (!component.getBoundingBox().intersectsWith(chunk)) continue;
+            try {
+                component.addComponentParts(world, rand, chunk);
+            } catch (RuntimeException | LinkageError e) {
+                if (REPORTED.incrementAndGet() <= 12) LOG.warn("Legacy village building {} failed at {}", component.getClass().getName(), offset, e);
             }
-            return true;
-        } finally {
-            org.kylepitcock.legacyconnector.core.ServerWork.exit();
         }
+        return true;
     }
 
     @Override

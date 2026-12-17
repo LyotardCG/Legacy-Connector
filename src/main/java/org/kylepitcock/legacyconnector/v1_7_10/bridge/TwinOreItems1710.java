@@ -72,8 +72,7 @@ public final class TwinOreItems1710 {
     private static void register(Block block) {
         if (!(block.mcc$modern instanceof LegacyBlockAdapter base) || base.deepVariant() == null) return;
         if (!(Item.getItemFromBlock(block) instanceof ItemBlock item)) return;
-        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(base.block());
-        if (BlockBridge.nonStoneHost(block)) return; // a generator puts this ore into netherrack, end stone, sand...: no deepslate form
+        ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(base);
         boolean named = BlockBridge.isOre(block, blockId.getPath());
         List<Integer> metas = new ArrayList<>(item.mcc$variants.keySet());
         metas.sort(java.util.Comparator.reverseOrder()); // metadata 0 last: it becomes the variant block's own item
@@ -95,12 +94,6 @@ public final class TwinOreItems1710 {
             if (names.keySet().stream().anyMatch(n -> n.startsWith("oreNether") || n.startsWith("oreEnd"))) continue;
             List<String> texts = new ArrayList<>(names.keySet());
             texts.add(id.getPath());
-            try {
-                String unlocalized = item.getUnlocalizedName(stack);
-                if (unlocalized != null) texts.add(unlocalized);
-            } catch (RuntimeException | LinkageError e) {
-                // the registry name and the ore names tell
-            }
             if (OreHost.of(texts, null) != null) continue;
             int blockMeta = item.getMetadata(meta) & 15;
             var twin = new TwinOreItem1710(base, base.deepVariant(), item, meta, org.kylepitcock.legacyconnector.core.host.HostProperties.item());
@@ -121,7 +114,7 @@ public final class TwinOreItems1710 {
                 || !(event.getLevel() instanceof net.minecraft.world.level.Level level)) return;
         long now = level.getGameTime();
         if (BROKEN.size() > 256) BROKEN.values().removeIf(e -> e.getKey() != now);
-        BROKEN.put(new Broken(level, event.getPos().asLong()), Map.entry(now, a.block()));
+        BROKEN.put(new Broken(level, event.getPos().asLong()), Map.entry(now, a));
     }
 
     /** The legacy drop code only knows the ore's own item: that item appearing where the variant was just mined is the variant's. */

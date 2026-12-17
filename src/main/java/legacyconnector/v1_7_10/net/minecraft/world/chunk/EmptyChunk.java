@@ -47,24 +47,7 @@ public class EmptyChunk extends Chunk {
     }
 
     public boolean setBlockIDWithMetadata(int x, int y, int z, Block block, int meta) {
-        mcc$rawStorageWrite(x, y, z, block == null ? Blocks.air : block, meta);
         return true;
-    }
-
-    /**
-     * A generator that writes {@code ExtendedBlockStorage} of a chunk it got from {@code getChunkFromChunkCoords} outside the generation
-     * region (giant trees cut at the 3x3 area): the write goes through the world, which queues it for the chunk (DeferredGenWrites).
-     */
-    @Override
-    public void mcc$rawStorageWrite(int x, int y, int z, Block block, int meta) {
-        if (worldObj == null || y < 0 || y > 255) return;
-        try {
-            int wx = (xPosition << 4) + (x & 15), wz = (zPosition << 4) + (z & 15);
-            if (block != null) worldObj.setBlock(wx, y, wz, block, meta < 0 ? 0 : meta, 2);
-            else if (meta >= 0) worldObj.setBlockMetadataWithNotify(wx, y, wz, meta, 2);
-        } catch (RuntimeException e) {
-            // never break a generator over a write that has no place to go
-        }
     }
 
     @Override

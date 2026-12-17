@@ -160,7 +160,7 @@ public final class LegacyDimensionEffects extends DimensionSpecialEffects {
         WorldProvider p = provider();
         IRenderHandler handler = p == null || FAILED.contains(p.getClass().getName() + ":sky") ? null : p.getSkyRenderer();
         if (p != null && REPORTED.add(p.getClass().getName())) {
-            LOG.info("Sky of dimension {} ({}): legacy sky renderer {}, cloud renderer {}, hasNoSky {}", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(p.dimensionId), p.getClass().getName(),
+            LOG.info("Sky of dimension {} ({}): legacy sky renderer {}, cloud renderer {}, hasNoSky {}", p.dimensionId, p.getClass().getName(),
                     handler == null ? "none (the vanilla sky is drawn)" : handler.getClass().getName(), p.getCloudRenderer() == null ? "none" : "set", p.hasNoSky);
         }
         if (handler == null) return false;

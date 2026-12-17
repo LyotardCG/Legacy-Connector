@@ -124,8 +124,6 @@ public class ModelRenderer {
     }
 
     private void transform(PoseStack pose, float scale) {
-        // a legacy armor part takes the pose of the wearer's modern model (LegacyArmorPose)
-        if (org.kylepitcock.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
         pose.translate(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
         if (rotateAngleX != 0 || rotateAngleY != 0 || rotateAngleZ != 0) {
             pose.mulPose(new Quaternionf().rotationZYX(rotateAngleZ, rotateAngleY, rotateAngleX));
@@ -141,8 +139,8 @@ public class ModelRenderer {
             pose.scale(scale * 16.0F, scale * 16.0F, scale * 16.0F);
         }
         var buffer = RenderContext.modelBuffer();
-        int light = RenderContext.lightOrForced(), overlay = RenderContext.overlay(), color = RenderContext.argb();
-        for (Object o : cubeList) ((ModelBox) o).mcc$cube.compile(pose.last(), buffer, light, overlay, color);
+        int light = RenderContext.light(), overlay = RenderContext.overlay(), color = RenderContext.argb();
+        for (Object o : cubeList) ((ModelBox) o).mcc$cube.compile(pose.last(), buffer, light, overlay, (color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, (color >>> 24) / 255.0F);
         if (rescale) pose.popPose();
     }
 }

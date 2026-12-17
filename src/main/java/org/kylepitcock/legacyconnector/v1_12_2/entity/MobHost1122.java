@@ -30,7 +30,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.compat.srparasites.SrpStationary1
  * jump control, attributes, equipment, combat and despawning; the legacy object's overrides run in their place (tick -> onUpdate,
  * aiStep -> onLivingUpdate, the server AI step -> the legacy task lists and updateAITasks, ...).
  */
-public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.kylepitcock.legacyconnector.core.LimbSwing.Touch, IEntityWithComplexSpawn, net.minecraft.world.entity.monster.RangedAttackMob,
+public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.kylepitcock.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
         net.minecraft.world.entity.PlayerRideableJumping {
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(MobHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
@@ -129,87 +129,16 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
             if (cls != null) legacy = Hosts1122.construct(cls, this, level);
         }
         if (legacy != null) EntityBridge1122.bind(legacy, this);
-        syncNavigation();
-    }
-
-    /** The legacy navigator the modern navigation was last chosen for. */
-    private Object boundNavigator;
-
-    /**
-     * Chooses the modern navigation for the legacy navigator, again whenever the mob replaces it (a mob that swaps between a ground and a
-     * swimming navigator as it enters and leaves water assigns {@code navigator} at runtime).
-     */
-    private void syncNavigation() {
-        if (!(legacy instanceof EntityLiving l)) return;
-        var legacyNav = l.getNavigator();
-        if (legacyNav == null || legacyNav == boundNavigator) return;
-        boolean first = boundNavigator == null;
-        boundNavigator = legacyNav;
-        var processor = legacyNav.getNodeProcessor();
-        var current = navigation;
-        switch (navigationKind(legacyNav, legacy)) {
-            case FLYING -> {
-                if (current instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation) return;
-                var control = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level());
-                if (processor != null) {
-                    control.setCanFloat(processor.getCanSwim());
-                    control.setCanOpenDoors(processor.getCanOpenDoors());
-                    control.setCanPassDoors(processor.getCanEnterDoors());
-                }
-                navigation = control;
+        if (legacy instanceof EntityLiving l && l.getNavigator() instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying flying) {
+            var control = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level);
+            var processor = flying.getNodeProcessor();
+            if (processor != null) {
+                control.setCanFloat(processor.getCanSwim());
+                control.setCanOpenDoors(processor.getCanOpenDoors());
+                control.setCanPassDoors(processor.getCanEnterDoors());
             }
-            case WATER -> {
-                if (!(current instanceof net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation)) {
-                    navigation = new net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation(this, level());
-                }
-            }
-            default -> {
-                if (!first && !(current instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) navigation = createNavigation(level());
-            }
+            navigation = control;
         }
-        if (current != navigation && current != null) current.stop();
-    }
-
-    private enum NavigationKind { GROUND, FLYING, WATER }
-
-    /**
-     * The modern navigation that moves the mob like its 1.12 navigator: a swimmer's stays in water (a ground navigation clamps
-     * targets to the floor and refuses water nodes, so fish lay still on the bottom), a flyer's flies. A mod's own navigator that
-     * extends PathNavigate directly (not the ground one) is a swimmer when its node processor is, and otherwise a flyer when the mob
-     * floats (no gravity) or finds its nodes with a processor of its own: 1.12's ground walking lives in PathNavigateGround.
-     */
-    private static NavigationKind navigationKind(legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigate nav, Entity legacy) {
-        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying) return NavigationKind.FLYING;
-        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateSwimmer) return NavigationKind.WATER;
-        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround) return NavigationKind.GROUND;
-        var processor = nav.getNodeProcessor();
-        if (processor instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.SwimNodeProcessor) return NavigationKind.WATER;
-        boolean floats;
-        try {
-            floats = legacy.hasNoGravity();
-        } catch (RuntimeException | LinkageError e) {
-            floats = false;
-        }
-        if (floats) return NavigationKind.FLYING;
-        if (processor != null && !(processor instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.WalkNodeProcessor)) return NavigationKind.FLYING;
-        return NavigationKind.GROUND;
-    }
-
-    /**
-     * Modern random strolls and spawn placement rate positions with this; 1.12 mobs rated them with {@code getBlockPathWeight} (fish
-     * prefer water, many mobs grass or darkness). Without this every water position of a fish scored 0 and was never picked.
-     */
-    @Override
-    public float getWalkTargetValue(net.minecraft.core.BlockPos pos, net.minecraft.world.level.LevelReader reader) {
-        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature
-                && Hosts1122.overrides(legacy.getClass(), "getBlockPathWeight", legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class)) {
-            try {
-                return creature.getBlockPathWeight(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
-            } catch (RuntimeException | LinkageError e) {
-                Hosts1122.failed(legacy.getClass(), "getBlockPathWeight", e);
-            }
-        }
-        return super.getWalkTargetValue(pos, reader);
     }
 
     @Override
@@ -314,7 +243,6 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     @Override
     protected void customServerAiStep() {
-        syncNavigation();
         if (legacy instanceof EntityLiving l) l.mcc$serverAiStep();
     }
 
@@ -355,24 +283,6 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public void mcc$superActuallyHurt(DamageSource source, float amount) {
         super.actuallyHurt(source, amount);
-    }
-
-    /**
-     * The /kill command (and anything else calling {@code kill()}): genericKill damage first, through the legacy attackEntityFrom. A legacy mob
-     * that refuses direct damage (bosses taking damage only through their parts) is still killed, as the command promises: health 0 and the
-     * mob's own death, so its death animation, drops and death hooks run as they would after a fatal hit.
-     */
-    @Override
-    public void kill() {
-        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "onKillCommand")) {
-            legacy.onKillCommand();
-            return;
-        }
-        super.kill();
-        if (legacy == null || isRemoved() || isDeadOrDying()) return;
-        setHealth(0.0F);
-        die(damageSources().genericKill());
-        if (!isDeadOrDying() && !isRemoved()) discard();
     }
 
     @Override
@@ -630,16 +540,6 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         super.rideTick();
     }
 
-    /**
-     * Client: the server's velocity packet. 1.12 delivered it through setVelocity, which projectiles that move themselves override (they keep
-     * the packet's velocity next to the interpolated position).
-     */
-    @Override
-    public void lerpMotion(double x, double y, double z) {
-        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "setVelocity", double.class, double.class, double.class)) legacy.setVelocity(x, y, z);
-        else super.lerpMotion(x, y, z);
-    }
-
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
@@ -752,8 +652,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public boolean canDrownInFluidType(net.minecraftforge.fluids.FluidType type) {
         EntityLivingBase l = living();
-        // any water of 1.12 (a mod's own water fluid too, see FluidBridge1122.isWaterType)
-        if (l != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.isWaterType(type) && l.canBreatheUnderwater()) return false;
+        if (l != null && type == net.minecraftforge.common.ForgeMod.WATER_TYPE.get() && l.canBreatheUnderwater()) return false;
         return super.canDrownInFluidType(type);
     }
 
@@ -1102,14 +1001,14 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     // ------------------------------------------------------------------ 1.12.2 methods the game asked the entity (HostForwards1122)
 
     @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
         HostForwards1122.added(legacy);
     }
 
     @Override
-    public void onRemovedFromLevel() {
-        super.onRemovedFromLevel();
+    public void onRemovedFromWorld() {
+        super.onRemovedFromWorld();
         HostForwards1122.removed(legacy);
     }
 
@@ -1146,66 +1045,9 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
     }
 
-    // ------------------------------------------------------------------ Entity hooks the modern movement code reaches
-
-    /** 1.12 {@code canTriggerWalking}: false means no step sounds, trampling or step events. */
-    @Override
-    protected net.minecraft.world.entity.Entity.MovementEmission getMovementEmission() {
-        if (legacy != null && HookState1122.customWalking(legacy) && !legacy.mcc$canTriggerWalking()) return net.minecraft.world.entity.Entity.MovementEmission.NONE;
-        return super.getMovementEmission();
-    }
-
-    /** 1.12 {@code updateFallState}, called by move() with the block landed on. */
-    @Override
-    protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
-        if (legacy == null || hooks.inFallState || !HookState1122.customFallState(legacy)) super.checkFallDamage(y, onGround, state, pos);
-        else hooks.fallState(legacy, y, onGround, state, pos);
-    }
-
-    /** 1.12 {@code playStepSound(pos, block)}. */
-    @Override
-    protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
-        if (legacy != null && HookState1122.customStepSound(legacy)) {
-            legacy.mcc$playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos),
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(state));
-        } else {
-            super.playStepSound(pos, state);
-        }
-    }
-
-    /** 1.12 / Forge {@code getPickedResult}: the stack the middle click gives. */
-    @Override
-    public net.minecraft.world.item.ItemStack getPickResult() {
-        if (legacy != null && HookState1122.customPick(legacy)) {
-            var stack = legacy.getPickedResult(null);
-            return stack == null || stack.isEmpty() ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
-        }
-        return super.getPickResult();
-    }
-
-    /** 1.12 {@code isOnLadder}. */
-    @Override
-    public boolean onClimbable() {
-        if (legacy != null && !hooks.inLadder && Hosts1122.overrides(legacy.getClass(), "isOnLadder")) return hooks.ladder((EntityLivingBase) legacy);
-        return super.onClimbable();
-    }
-
-    @Override
-    public boolean mcc$superOnClimbable() {
-        return super.onClimbable();
-    }
-
-    /** 1.12 {@code isMovementBlocked}: the mob stands still (freezes, is held) while it says so. */
     @Override
     protected boolean isImmobile() {
-        if (legacy instanceof EntityLivingBase l && Hosts1122.overrides(legacy.getClass(), "isMovementBlocked")) return l.mcc$isMovementBlocked();
-        return super.isImmobile();
-    }
-
-    /** 1.12 {@code getMaxSpawnedInChunk}: the biggest spawn pack. */
-    @Override
-    public int getMaxSpawnClusterSize() {
-        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving l && Hosts1122.overrides(legacy.getClass(), "getMaxSpawnedInChunk")) return l.getMaxSpawnedInChunk();
-        return super.getMaxSpawnClusterSize();
+        Boolean blocked = HostForwards1122.movementBlocked(legacy);
+        return blocked != null ? blocked : super.isImmobile();
     }
 }

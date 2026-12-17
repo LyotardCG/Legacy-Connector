@@ -24,15 +24,13 @@ public class ModelManager {
     }
 
     public IBakedModel getMissingModel() {
-        var manager = net.minecraft.client.Minecraft.getInstance().getModelManager();
-        if (manager == null) return Models1122.unbaked();
-        var missing = manager.getMissingModel();
+        var missing = net.minecraft.client.Minecraft.getInstance().getModelManager().getMissingModel();
         if (missing == null) {
             // during the first bake (ModelBakeEvent) the manager has none yet: the one being baked stands in (Extra Utilities 2 compares models with it)
             var baking = org.kylepitcock.legacyconnector.v1_12_2.client.CustomModels1122.baking();
             if (baking != null) missing = baking.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION);
         }
-        return missing == null ? Models1122.unbaked() : Models1122.legacy(missing);
+        return Models1122.legacy(missing);
     }
 
     public TextureMap getTextureMap() {

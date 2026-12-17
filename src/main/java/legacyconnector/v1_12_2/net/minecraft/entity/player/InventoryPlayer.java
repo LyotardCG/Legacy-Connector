@@ -31,23 +31,11 @@ public class InventoryPlayer implements IInventory {
     private NonNullList<ItemStack> mcc$armor;
     private NonNullList<ItemStack> mcc$offhand;
 
-    /**
-     * Detached mode ({@code new InventoryPlayer(null)}, as mods keep a second inventory for a bound item or a corpse): the 41 slots
-     * live here (0-35 main, 36-39 armor, 40 off hand) and nothing reaches a player.
-     */
-    private ItemStack[] mcc$own;
-    private int mcc$ownSelected;
-
     public InventoryPlayer(EntityPlayer player) {
         this.player = player;
-        if (player == null) {
-            mcc$own = new ItemStack[41];
-            java.util.Arrays.fill(mcc$own, ItemStack.EMPTY);
-        }
     }
 
     private Inventory inv() {
-        if (mcc$own != null) throw new IllegalStateException("A detached InventoryPlayer (created without a player) has no player inventory behind it");
         return player.mcc$player().getInventory();
     }
 
@@ -67,15 +55,10 @@ public class InventoryPlayer implements IInventory {
     }
 
     private ItemStack view(int index) {
-        if (mcc$own != null) return mcc$own[index];
         return LiveStacks1122.view(player.mcc$entity, "inv:" + index, slot(index));
     }
 
     private void put(int index, ItemStack stack) {
-        if (mcc$own != null) {
-            mcc$own[index] = stack == null ? ItemStack.EMPTY : stack;
-            return;
-        }
         LiveStacks1122.put(player.mcc$entity, "inv:" + index, slot(index), stack == null ? ItemStack.EMPTY : stack);
     }
 
@@ -160,7 +143,6 @@ public class InventoryPlayer implements IInventory {
     }
 
     public static int mcc$get$timesChanged(InventoryPlayer inv) {
-        if (inv.mcc$own != null) return 0;
         if (MCC$TIMES_CHANGED == null) return 0;
         try {
             return MCC$TIMES_CHANGED.getInt(inv.inv());
@@ -170,7 +152,6 @@ public class InventoryPlayer implements IInventory {
     }
 
     public static void mcc$set$timesChanged(InventoryPlayer inv, int v) {
-        if (inv.mcc$own != null) return;
         if (MCC$TIMES_CHANGED == null) return;
         try {
             MCC$TIMES_CHANGED.setInt(inv.inv(), v);
@@ -180,20 +161,15 @@ public class InventoryPlayer implements IInventory {
     }
 
     public static int mcc$get$currentItem(InventoryPlayer inv) {
-        if (inv.mcc$own != null) return inv.mcc$ownSelected;
         return inv.inv().selected;
     }
 
     public static void mcc$set$currentItem(InventoryPlayer inv, int slot) {
-        if (inv.mcc$own != null) {
-            if (slot >= 0 && slot < 9) inv.mcc$ownSelected = slot;
-            return;
-        }
         if (Inventory.isHotbarSlot(slot)) inv.inv().selected = slot;
     }
 
     public ItemStack getCurrentItem() {
-        int sel = mcc$own != null ? mcc$ownSelected : inv().selected;
+        int sel = inv().selected;
         return isHotbar(sel) ? view(sel) : ItemStack.EMPTY;
     }
 
@@ -240,10 +216,6 @@ public class InventoryPlayer implements IInventory {
     }
 
     public int getFirstEmptyStack() {
-        if (mcc$own != null) {
-            for (int i = 0; i < 36; i++) if (mcc$own[i].isEmpty()) return i;
-            return -1;
-        }
         return inv().getFreeSlot();
     }
 
@@ -273,17 +245,11 @@ public class InventoryPlayer implements IInventory {
     }
 
     public boolean hasItemStack(ItemStack stack) {
-        if (mcc$own != null) {
-            if (stack == null || stack.isEmpty()) return false;
-            for (ItemStack s : mcc$own) if (!s.isEmpty() && ItemStack.areItemsEqual(s, stack) && ItemStack.areItemStackTagsEqual(s, stack)) return true;
-            return false;
-        }
         return stack != null && !stack.isEmpty() && inv().contains(Stacks1122.toModern(stack));
     }
 
     public boolean addItemStackToInventory(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
-        if (mcc$own != null) return mcc$addOwn(stack);
         var modern = Stacks1122.toModern(stack);
         boolean added = inv().add(modern);
         // vanilla shrank the passed stack by what fitted
@@ -291,39 +257,9 @@ public class InventoryPlayer implements IInventory {
         return added;
     }
 
-    /** Detached mode: merges into matching stacks of the main slots, then fills empty ones; the stack is shrunk by what fitted. */
-    private boolean mcc$addOwn(ItemStack stack) {
-        int before = stack.getCount();
-        for (int i = 0; i < 36 && !stack.isEmpty(); i++) {
-            ItemStack s = mcc$own[i];
-            if (s.isEmpty() || !ItemStack.areItemsEqual(s, stack) || !ItemStack.areItemStackTagsEqual(s, stack)) continue;
-            int room = Math.min(s.getMaxStackSize(), 64) - s.getCount();
-            if (room <= 0) continue;
-            int n = Math.min(room, stack.getCount());
-            s.grow(n);
-            stack.shrink(n);
-        }
-        for (int i = 0; i < 36 && !stack.isEmpty(); i++) {
-            if (!mcc$own[i].isEmpty()) continue;
-            ItemStack copy = stack.copy();
-            int n = Math.min(Math.min(stack.getMaxStackSize(), 64), stack.getCount());
-            copy.setCount(n);
-            mcc$own[i] = copy;
-            stack.shrink(n);
-        }
-        return stack.getCount() < before;
-    }
-
     /** Puts the stack into the given slot when it is empty (any free slot for -1); the stack is shrunk by what fitted. */
     public boolean add(int slot, ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
-        if (mcc$own != null) {
-            if (slot < 0) return mcc$addOwn(stack);
-            if (!mcc$own[slot].isEmpty()) return false;
-            mcc$own[slot] = stack.copy();
-            stack.setCount(0);
-            return true;
-        }
         var modern = Stacks1122.toModern(stack);
         boolean added = slot < 0 ? inv().add(modern) : inv().add(slot, modern);
         stack.setCount(modern.getCount());
@@ -368,10 +304,6 @@ public class InventoryPlayer implements IInventory {
     }
 
     public void dropAllItems() {
-        if (mcc$own != null) {
-            clear();
-            return;
-        }
         inv().dropAll();
     }
 
@@ -384,7 +316,6 @@ public class InventoryPlayer implements IInventory {
 
     /** The stack on the mouse cursor in the open container. */
     public ItemStack getItemStack() {
-        if (mcc$own != null) return ItemStack.EMPTY;
         var menu = player.mcc$player().containerMenu;
         return LiveStacks1122.view(player.mcc$entity, "carried", new LiveStacks1122.Slot() {
             @Override
@@ -400,7 +331,6 @@ public class InventoryPlayer implements IInventory {
     }
 
     public void setItemStack(ItemStack stack) {
-        if (mcc$own != null) return;
         var menu = player.mcc$player().containerMenu;
         LiveStacks1122.put(player.mcc$entity, "carried", new LiveStacks1122.Slot() {
             @Override
@@ -416,53 +346,22 @@ public class InventoryPlayer implements IInventory {
     }
 
     public NBTTagList writeToNBT(NBTTagList list) {
-        if (mcc$own != null) {
-            for (int i = 0; i < 41; i++) {
-                if (mcc$own[i].isEmpty()) continue;
-                legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
-                tag.setByte("Slot", (byte) (i < 36 ? i : i < 40 ? i - 36 + 100 : 150));
-                mcc$own[i].writeToNBT(tag);
-                list.appendTag(tag);
-            }
-            return list;
-        }
         LiveStacks1122.flushAll();
         inv().save(list.mcc$modern());
         return list;
     }
 
     public void readFromNBT(NBTTagList list) {
-        if (mcc$own != null) {
-            java.util.Arrays.fill(mcc$own, ItemStack.EMPTY);
-            for (int i = 0; i < list.tagCount(); i++) {
-                legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag = list.getCompoundTagAt(i);
-                int slot = tag.getByte("Slot") & 255;
-                ItemStack stack = new ItemStack(tag);
-                if (stack.isEmpty()) continue;
-                if (slot < 36) mcc$own[slot] = stack;
-                else if (slot >= 100 && slot < 104) mcc$own[slot - 100 + 36] = stack;
-                else if (slot == 150) mcc$own[40] = stack;
-            }
-            return;
-        }
         LiveStacks1122.flushAll();
         inv().load(list.mcc$modern());
     }
 
     public void copyInventory(InventoryPlayer other) {
-        if (mcc$own != null || other.mcc$own != null) {
-            for (int i = 0; i < 41; i++) {
-                ItemStack s = other.getStackInSlot(i);
-                setInventorySlotContents(i, s.isEmpty() ? ItemStack.EMPTY : s.copy());
-            }
-            return;
-        }
         LiveStacks1122.flushAll();
         inv().replaceWith(other.inv());
     }
 
     public int getTimesChanged() {
-        if (mcc$own != null) return 0;
         return inv().getTimesChanged();
     }
 
@@ -545,16 +444,11 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public int getSizeInventory() {
-        if (mcc$own != null) return 41;
         return inv().getContainerSize();
     }
 
     @Override
     public boolean isEmpty() {
-        if (mcc$own != null) {
-            for (ItemStack s : mcc$own) if (!s.isEmpty()) return false;
-            return true;
-        }
         return inv().isEmpty();
     }
 
@@ -565,28 +459,12 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public ItemStack decrStackSize(int index, int count) {
-        if (mcc$own != null) {
-            if (index < 0 || index >= 41 || mcc$own[index].isEmpty() || count <= 0) return ItemStack.EMPTY;
-            ItemStack s = mcc$own[index];
-            ItemStack out = s.copy();
-            int n = Math.min(count, s.getCount());
-            out.setCount(n);
-            s.shrink(n);
-            if (s.isEmpty()) mcc$own[index] = ItemStack.EMPTY;
-            return out;
-        }
         LiveStacks1122.flushAll();
         return Stacks1122.fromModern(inv().removeItem(index, count));
     }
 
     @Override
     public ItemStack removeStackFromSlot(int index) {
-        if (mcc$own != null) {
-            if (index < 0 || index >= 41) return ItemStack.EMPTY;
-            ItemStack s = mcc$own[index];
-            mcc$own[index] = ItemStack.EMPTY;
-            return s;
-        }
         LiveStacks1122.flushAll();
         return Stacks1122.fromModern(inv().removeItemNoUpdate(index));
     }
@@ -598,19 +476,16 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        if (mcc$own != null) return 64;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_PLAYER, inv().getMaxStackSize()); // coremod hook site (no-op unless listed)
+        return inv().getMaxStackSize();
     }
 
     @Override
     public void markDirty() {
-        if (mcc$own != null) return;
         inv().setChanged();
     }
 
     @Override
     public boolean isUsableByPlayer(EntityPlayer p) {
-        if (mcc$own != null) return false;
         return p != null && inv().stillValid(p.mcc$player());
     }
 
@@ -643,10 +518,6 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public void clear() {
-        if (mcc$own != null) {
-            java.util.Arrays.fill(mcc$own, ItemStack.EMPTY);
-            return;
-        }
         inv().clearContent();
     }
 

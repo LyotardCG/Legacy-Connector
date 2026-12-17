@@ -5,12 +5,10 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraftforge.common.world.chunk.RegisterTicketControllersEvent;
-import net.minecraftforge.common.world.chunk.TicketController;
+import net.minecraftforge.common.world.ForgeChunkManager;
 
 /**
  * Legacy chunk loader tickets (Forge's {@code ForgeChunkManager}, every legacy version) on NeoForge's own forced chunk manager: the
@@ -23,10 +21,8 @@ import net.minecraftforge.common.world.chunk.TicketController;
  * native tickets of an earlier run are dropped when a level loads (validation callback) and put back from that data.
  */
 public final class LegacyChunkLoading {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_chunk_loading");
-    public static final TicketController CONTROLLER = new TicketController(ID, (level, helper) -> {
-        for (UUID owner : java.util.List.copyOf(helper.getEntityTickets().keySet())) helper.removeAllTickets(owner);
-    });
+    /** Forge 1.20.1: the layer's forced chunks are owned by this mod id (Forge's TicketController id). */
+    private static final String MOD_ID = "legacyconnector";
 
     /** Chunks asked for that were not loaded yet: loaded by a temporary ticket first, then forced natively (the native call loads synchronously). */
     private static final TicketType<String> PENDING_TICKET = TicketType.<String>create("legacyconnector_forced_pending", java.util.Comparator.<String>naturalOrder());
@@ -36,12 +32,16 @@ public final class LegacyChunkLoading {
 
     private LegacyChunkLoading() {}
 
-    public static void register(RegisterTicketControllersEvent e) {
-        e.register(CONTROLLER);
+    private static void forceChunk(ServerLevel level, UUID owner, int x, int z, boolean add) {
+        ForgeChunkManager.forceChunk(level, MOD_ID, owner, x, z, add, true);
     }
 
     public static void init() {
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
+        // the native tickets of an earlier run are dropped: the version's ForgeChunkManager shim puts them back from its own data
+        ForgeChunkManager.setForcedChunkLoadingCallback(MOD_ID, (level, helper) -> {
+            for (UUID owner : java.util.List.copyOf(helper.getEntityTickets().keySet())) helper.removeAllTickets(owner);
+        });
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent.Post e) -> {
             if (PENDING.isEmpty()) return;
             for (Iterator<Map.Entry<ServerLevel, Map<String, Pending>>> it = PENDING.entrySet().iterator(); it.hasNext();) {
                 var entry = it.next();
@@ -53,7 +53,7 @@ public final class LegacyChunkLoading {
                         Pending pending = p.getValue();
                         if (level.getChunkSource().getChunkNow(pending.x, pending.z) == null) continue;
                         pi.remove();
-                        CONTROLLER.forceChunk(level, pending.owner, pending.x, pending.z, true, true);
+                        forceChunk(level, pending.owner, pending.x, pending.z, true);
                         level.getChunkSource().removeRegionTicket(PENDING_TICKET, new ChunkPos(pending.x, pending.z), 2, p.getKey(), true);
                     }
                     if (map.isEmpty()) it.remove();
@@ -80,7 +80,7 @@ public final class LegacyChunkLoading {
         String key = key(owner, x, z);
         if (add) {
             if (level.getChunkSource().getChunkNow(x, z) != null) {
-                CONTROLLER.forceChunk(level, owner, x, z, true, true);
+                forceChunk(level, owner, x, z, true);
                 return;
             }
             Map<String, Pending> map = PENDING.computeIfAbsent(level, l -> new HashMap<>());
@@ -101,6 +101,6 @@ public final class LegacyChunkLoading {
                 return;
             }
         }
-        CONTROLLER.forceChunk(level, owner, x, z, false, true);
+        forceChunk(level, owner, x, z, false);
     }
 }

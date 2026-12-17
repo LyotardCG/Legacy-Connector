@@ -914,4 +914,14 @@ public final class LegacyConfig {
     public static boolean quarantineEnabled() {
         return bool("quarantine.enabled", false);
     }
+
+    /** {@code deepLayer.keepAboveY} (64): the legacy height from which shifted-mode ores keep their own height (1000 and above: none). */
+    // kept for the port's pre-0.6.0 World classes (pending-upstream.txt)
+    public static int deepKeepAboveY() {
+        int v = keepAboveY;
+        if (v < 0) keepAboveY = v = nonNegativeInt("deepLayer.keepAboveY", 64);
+        return v;
+    }
+
+    private static volatile int keepAboveY = -1;
 }

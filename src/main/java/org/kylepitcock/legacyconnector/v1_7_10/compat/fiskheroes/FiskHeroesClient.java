@@ -102,8 +102,7 @@ public final class FiskHeroesClient {
     // ------------------------------------------------------------------ camera
 
     private static void onCameraAngles(ViewportEvent.ComputeCameraAngles e) {
-        var player = Minecraft.getInstance().player;
-        if (!enabled() || player == null || player.isSpectator() || e.getCamera().getEntity() != player) return;
+        if (!enabled() || Minecraft.getInstance().player == null || e.getCamera().getEntity() != Minecraft.getInstance().player) return;
         try {
             CAMERA.identity();
             orient.invoke(null, renderProxy, (float) e.getPartialTick());
@@ -154,7 +153,6 @@ public final class FiskHeroesClient {
             var render = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.instance.mcc$playerRenderer();
             Object legacy = EntityBridge.wrap(e.getPlayer());
             RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-            if (e.getPlayer() instanceof net.minecraft.client.player.AbstractClientPlayer skinned) RenderContext.bindTexture(skinned.getSkin().texture()); // as renderItemInFirstPerson
             try {
                 boolean defaultArm = (boolean) renderArm.invoke(null, render, legacy);
                 if (!defaultArm) e.setCanceled(true);

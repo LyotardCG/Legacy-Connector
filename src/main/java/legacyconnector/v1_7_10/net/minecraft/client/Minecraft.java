@@ -113,8 +113,13 @@ public class Minecraft {
         return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.blockAtlas();
     }
 
+    private static final legacyconnector.v1_7_10.net.minecraft.client.shader.Framebuffer FRAMEBUFFER = new legacyconnector.v1_7_10.net.minecraft.client.shader.Framebuffer();
+
     public legacyconnector.v1_7_10.net.minecraft.client.shader.Framebuffer getFramebuffer() {
-        return legacyconnector.v1_7_10.net.minecraft.client.shader.Framebuffer.mcc$main();
+        var target = mc().getMainRenderTarget();
+        FRAMEBUFFER.framebufferWidth = FRAMEBUFFER.framebufferTextureWidth = target.width;
+        FRAMEBUFFER.framebufferHeight = FRAMEBUFFER.framebufferTextureHeight = target.height;
+        return FRAMEBUFFER;
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.resources.ResourcePackRepository getResourcePackRepository() {
@@ -242,13 +247,9 @@ public class Minecraft {
         return camera == null ? null : (legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) EntityBridge.wrap(camera);
     }
 
-    /**
-     * Mods move the camera by setting it (Thermal Dynamics' duct transport). A camera entity the mod built itself without a world has no
-     * modern entity: it gets a client-only stand-in that follows its position and rotation ({@code LegacyViewEntities}).
-     */
+    /** Mods move the camera by setting it (Thermal Dynamics' duct transport). */
     public static void mcc$set$renderViewEntity(Minecraft m, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity) {
-        net.minecraft.world.entity.Entity modern = entity == null ? null : entity.mcc$entity;
-        if (modern == null && entity != null) modern = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyViewEntities.view(entity);
+        var modern = entity == null ? null : entity.mcc$entity;
         mc().setCameraEntity(modern != null ? modern : org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local());
     }
 
@@ -350,12 +351,12 @@ public class Minecraft {
     }
 
     public void refreshResources() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        mc().reloadResourcePacks();
     }
 
     /** Reloads the resource packs at the end of the tick (mods ask for it from anywhere; the reload itself runs on the render thread). */
     public void scheduleResourcesRefresh() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        mc().execute(() -> mc().reloadResourcePacks());
     }
 
     /** Whether the game runs on a 64-bit Java. */

@@ -133,34 +133,8 @@ public class TextureAtlasSprite implements IIcon {
     }
 
     public void loadSprite(BufferedImage[] images, AnimationMetadataSection animation, boolean anisotropic) {
-        mcc$loadFired = false;
-        if (!mcc$loadSprite(images, animation)) return;
-        // 1.7.10 coremods hook the end of this method (CoremodSitesSprite.SPRITE_LOADED): the animation as loaded is kept, so the modern atlas can tell
-        // whether a hook replaced it
-        AnimationMetadataSection loaded = animationMetadata;
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesSprite.spriteLoaded(this)) {
-            mcc$loadedAnimation = loaded;
-            mcc$loadFired = true;
-        }
-    }
-
-    /** The animation {@link #loadSprite} left before the sprite-load coremod place ran; {@link #mcc$loadFired}: that place ran for this sprite. */
-    public AnimationMetadataSection mcc$loadedAnimation;
-    public boolean mcc$loadFired;
-
-    /** The sprite's animation (read and set by the sprite-load coremod place, {@code CoremodSitesSprite}). */
-    public AnimationMetadataSection mcc$animation() {
-        return animationMetadata;
-    }
-
-    public void mcc$setAnimation(AnimationMetadataSection animation) {
-        this.animationMetadata = animation;
-    }
-
-    /** The body of {@link #loadSprite}: false when there was no image to load. */
-    private boolean mcc$loadSprite(BufferedImage[] images, AnimationMetadataSection animation) {
         resetSprite();
-        if (images == null || images.length == 0 || images[0] == null) return false;
+        if (images == null || images.length == 0 || images[0] == null) return;
         this.animationMetadata = animation;
         this.width = images[0].getWidth();
         this.height = images[0].getHeight();
@@ -173,42 +147,8 @@ public class TextureAtlasSprite implements IIcon {
             img.getRGB(0, 0, img.getWidth(), img.getHeight(), pixels, 0, img.getWidth());
             frame[i] = pixels;
         }
-        if (animation == null || height <= width || height % width != 0) {
-            framesTextureData.add(frame);
-            return true;
-        }
-        // 1.7.10: an animation strip is split into square frames (each mip level too), and a strip without a frame list plays in order
-        int frameCount = height / width;
-        for (int f = 0; f < frameCount; f++) {
-            int[][] data = new int[levels][];
-            for (int i = 0; i < levels; i++) {
-                if (frame[i] == null) break;
-                int side = Math.max(1, width >> i);
-                data[i] = new int[side * side];
-                if ((f + 1) * data[i].length <= frame[i].length) System.arraycopy(frame[i], f * data[i].length, data[i], 0, data[i].length);
-            }
-            framesTextureData.add(data);
-        }
-        if (animation.getFrameCount() <= 0) {
-            List<legacyconnector.v1_7_10.net.minecraft.client.resources.data.AnimationFrame> order = new ArrayList<>();
-            for (int f = 0; f < frameCount; f++) order.add(new legacyconnector.v1_7_10.net.minecraft.client.resources.data.AnimationFrame(f));
-            this.animationMetadata = new AnimationMetadataSection(order, width, width, animation.getFrameTime());
-        }
-        this.height = width;
-        return true;
+        framesTextureData.add(frame);
     }
-
-    /** The size a {@link Stitcher} places: the loaded pixels (a mod's own atlas), else the icon size. */
-    int mcc$stitchWidth() {
-        return width > 0 ? width : getIconWidth();
-    }
-
-    int mcc$stitchHeight() {
-        return height > 0 ? height : getIconHeight();
-    }
-
-    /** Placed by a legacy {@link Stitcher} into a mod's own atlas texture: only then does {@link #updateAnimation} upload frames. */
-    boolean mcc$ownAtlas;
 
     public void loadSprite(BufferedImage[] images, AnimationMetadataSection animation) {
         loadSprite(images, animation, false);
@@ -246,20 +186,7 @@ public class TextureAtlasSprite implements IIcon {
         return animationMetadata != null;
     }
 
-    /**
-     * 1.7.10: advances the animation and uploads the new frame into the bound texture at this sprite's place. Only for sprites of a mod's own
-     * atlas (its texture object binds itself, then ticks its sprites); the modern atlases animate their sprites themselves.
-     */
     public void updateAnimation() {
-        if (!mcc$ownAtlas || animationMetadata == null || animationMetadata.getFrameCount() <= 0 || framesTextureData.size() < 2) return;
-        if (++tickCounter < animationMetadata.getFrameTimeSingle(frameCounter)) return;
-        int previous = animationMetadata.getFrameIndex(frameCounter);
-        frameCounter = (frameCounter + 1) % animationMetadata.getFrameCount();
-        tickCounter = 0;
-        int current = animationMetadata.getFrameIndex(frameCounter);
-        if (previous != current && current >= 0 && current < framesTextureData.size()) {
-            TextureUtil.uploadTextureMipmap(getFrameTextureData(current), width, height, originX, originY, false, false);
-        }
     }
 
     /** The loaded pixel size (the icon size reports the atlas size once on the client). */
@@ -281,15 +208,9 @@ public class TextureAtlasSprite implements IIcon {
 
     // ------------------------------------------------------------------ IIcon
 
-    /** The UVs of this icon with the atlas generation they belong to (one object: meshing threads read it too). */
-    private volatile AtlasUV.Slot mcc$uvSlot;
-
     private float[] uv() {
-        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return null;
-        AtlasUV.Slot slot = AtlasUV.of(org.kylepitcock.legacyconnector.v1_7_10.client.DeepSprites.sprite(iconName), mcc$uvSlot);
-        if (slot == null) return null;
-        mcc$uvSlot = slot;
-        return slot.uv();
+        return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()
+                ? AtlasUV.of(org.kylepitcock.legacyconnector.v1_7_10.client.DeepSprites.sprite(iconName)) : null;
     }
 
     @Override

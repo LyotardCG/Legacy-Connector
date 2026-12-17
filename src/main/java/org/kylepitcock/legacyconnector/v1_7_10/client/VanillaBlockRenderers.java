@@ -115,7 +115,7 @@ public final class VanillaBlockRenderers {
             try {
                 block.setBlockBoundsBasedOnState(world, x, y, z);
                 renderer.setRenderBoundsFromBlock(block);
-                return renderer.mcc$standardBlock(block, x, y, z); // renderBlockByRenderType's call (a coremod place)
+                return renderer.renderStandardBlock(block, x, y, z);
             } finally {
                 renderer.setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
             }
@@ -300,9 +300,8 @@ public final class VanillaBlockRenderers {
     }
 
     /**
-     * A vanilla render type whose shape RenderBlocks.renderBlockByRenderType already draws (torches, fire, ladders, rails, levers, cacti, beds,
-     * vines, stems, fences and fence gates, lily pads, logs, quartz pillars, liquids, redstone parts, pistons, cauldrons, brewing stands, cocoa, flower pots,
-     * beacons, anvils, hoppers...): the block's bounds first, then 1.7.10's own dispatcher. A block whose class does not
+     * A vanilla render type whose shape RenderBlocks.renderBlockByRenderType already draws (torches, ladders, rails, levers, cacti, beds,
+     * vines, stems, fences and fence gates, lily pads, logs): the block's bounds first, then 1.7.10's own dispatcher. A block whose class does not
      * fit the type it claims is drawn as a cube by the dispatcher itself.
      */
     private static final class ByType implements ISimpleBlockRenderingHandler {
@@ -345,16 +344,6 @@ public final class VanillaBlockRenderers {
             java.util.Map.entry(7, DOOR), java.util.Map.entry(18, PANE), java.util.Map.entry(41, PANE), java.util.Map.entry(32, WALL),
             java.util.Map.entry(2, new ByType(2)), java.util.Map.entry(10, new ByType(10)), java.util.Map.entry(11, new ByType(11)), java.util.Map.entry(8, new ByType(8)), java.util.Map.entry(9, new ByType(9)),
             java.util.Map.entry(12, new ByType(12)), java.util.Map.entry(13, new ByType(13)), java.util.Map.entry(14, new ByType(14)),
-            java.util.Map.entry(3, new ByType(3)), java.util.Map.entry(39, new ByType(39)),
             java.util.Map.entry(19, new ByType(19)), java.util.Map.entry(20, new ByType(20)), java.util.Map.entry(21, new ByType(21)),
-            java.util.Map.entry(23, new ByType(23)), java.util.Map.entry(31, new ByType(31)),
-            // the rest of 1.7.10's dispatcher: liquids (4), redstone wire (5), repeater (15), piston base and head (16, 17), cauldron (24),
-            // brewing stand (25), end portal frame (26), cocoa (28), tripwire hook and wire (29, 30), flower pot (33), beacon (34), anvil (35),
-            // diode and comparator (36, 37), hopper (38)
-            java.util.Map.entry(4, new ByType(4)), java.util.Map.entry(5, new ByType(5)), java.util.Map.entry(15, new ByType(15)),
-            java.util.Map.entry(16, new ByType(16)), java.util.Map.entry(17, new ByType(17)), java.util.Map.entry(24, new ByType(24)),
-            java.util.Map.entry(25, new ByType(25)), java.util.Map.entry(26, new ByType(26)), java.util.Map.entry(28, new ByType(28)),
-            java.util.Map.entry(29, new ByType(29)), java.util.Map.entry(30, new ByType(30)), java.util.Map.entry(33, new ByType(33)),
-            java.util.Map.entry(34, new ByType(34)), java.util.Map.entry(35, new ByType(35)), java.util.Map.entry(36, new ByType(36)),
-            java.util.Map.entry(37, new ByType(37)), java.util.Map.entry(38, new ByType(38)));
+            java.util.Map.entry(23, new ByType(23)), java.util.Map.entry(31, new ByType(31)));
 }

@@ -99,7 +99,6 @@ public final class DragonApiEvents {
     }
 
     public static void register(IEventBus bus) {
-        DragonApiItemSprites.register(); // particle textures of sprite-sheet items
         org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.addPopulationInterceptor((world, chunkX, chunkZ, generator) ->
                 CHUNK_POPULATION.wanted() && CHUNK_POPULATION.post(world, chunkX, chunkZ, generator, generator));
         bus.addListener(EventPriority.HIGH, (net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent e) -> onPlace(e));
@@ -112,8 +111,8 @@ public final class DragonApiEvents {
                 if (XP_UPDATE.wanted() && !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.XP_ORB_TICK.active()) XP_UPDATE.post(EntityBridge.wrap(entity));
             }
         });
-        bus.addListener((net.minecraftforge.event.tick.PlayerTickEvent.Post e) -> {
-            if (!ITEMSTACK_UPDATE.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.ITEM_TICK.active()) return; // the mod's own hook posts it
+        bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.PlayerTickEvent.Post e) -> {
+            if (!ITEMSTACK_UPDATE.wanted()) return;
             var player = e.getEntity();
             var items = player.getInventory().items;
             Object legacy = null;
@@ -132,15 +131,15 @@ public final class DragonApiEvents {
             // DragonAPI: DENY keeps the farmland, ALLOW tramples, DEFAULT keeps vanilla's decision (NeoForge only asks when vanilla would trample)
             if (ev != null && (FARMLAND_TRAMPLE.send(ev) || ev.getResult() == Event.Result.DENY)) e.setCanceled(true);
         });
-        bus.addListener((net.minecraftforge.event.entity.living.MobDespawnEvent e) -> {
-            if (e.getResult() != net.minecraftforge.event.entity.living.MobDespawnEvent.Result.DEFAULT || e.getEntity().isPersistenceRequired()
-                    || !FAR_DESPAWN.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.FAR_DESPAWN.active()) return; // the mod's own hook posts it
+        bus.addListener((net.minecraftforge.event.entity.living.MobSpawnEvent.AllowDespawn e) -> {
+            if (e.getResult() != net.minecraftforge.eventbus.api.Event.Result.DEFAULT || e.getEntity().isPersistenceRequired()
+                    || !FAR_DESPAWN.wanted()) return;
             // the patched canDespawn() returned "vanilla && !post(event)": a cancelled event keeps the mob
             Event ev = FAR_DESPAWN.create(EntityBridge.wrap(e.getEntity()));
             if (ev != null && FAR_DESPAWN.send(ev)) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingBreatheEvent e) -> {
-            if (!DECREASE_AIR.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.LOSES_AIR.active()) return; // the mod's own hook posts it
+            if (!DECREASE_AIR.wanted() || false /* shortcut: CoremodSitesWorld not ported, the layer always posts */) return; // the mod's own hook posts it
             // the patched test: ALLOW loses air (even out of water), DENY keeps it, DEFAULT is vanilla's "inside water"
             Event ev = DECREASE_AIR.create(EntityBridge.wrap(e.getEntity()));
             if (ev == null) return;
@@ -156,7 +155,7 @@ public final class DragonApiEvents {
         // SetBlockEvent.Post: NeoForge has no event for every block change; a neighbour notification follows each change made
         // with the "update neighbours" flag (players, most mod and vanilla block changes), which is where this posts it.
         bus.addListener((net.minecraftforge.event.level.BlockEvent.NeighborNotifyEvent e) -> {
-            if (!SET_BLOCK_POST.wanted() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.SET_BLOCK_POST.active() // the mod's own hook posts it, for every change
+            if (!SET_BLOCK_POST.wanted() || false /* shortcut: CoremodSitesWorld not ported, the layer always posts */ // the mod's own hook posts it, for every change
                     || !(e.getLevel() instanceof Level level)) return;
             var p = e.getPos();
             var chunk = World.mcc$wrap(level).getChunkFromChunkCoords(p.getX() >> 4, p.getZ() >> 4);

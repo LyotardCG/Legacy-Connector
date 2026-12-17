@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code IntCache} hands out fresh arrays, so vanilla layers keep no shared state.
  */
 public final class LegacyGeneration {
+    /** One monitor for legacy generation calls (the port's pre-0.6.0 generator classes still use it). */
+    public static final Object LOCK = new Object();
     private static final Map<Object, Object> MONITORS = new ConcurrentHashMap<>();
 
     private LegacyGeneration() {}

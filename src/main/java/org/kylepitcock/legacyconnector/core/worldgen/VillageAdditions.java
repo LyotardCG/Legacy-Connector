@@ -111,13 +111,13 @@ public final class VillageAdditions {
      * The legacy buildings of one village, as the legacy getStructureVillageWeightedPieceList made them: every handler is asked for its
      * weight with the village's random (most give a random limit), and a building whose limit is 0 is left out of that village.
      */
-    private static List<Candidate> candidates(String type, Random rand, net.minecraft.world.level.ChunkPos start) {
+    private static List<Candidate> candidates(String type, Random rand) {
         List<Candidate> out = new ArrayList<>();
         for (LegacyVillageSource source : SOURCES) {
             if (!source.active()) continue;
             for (LegacyVillageSource.Building b : source.buildings(type)) {
                 try {
-                    var w = b.weigh(rand, start.x, start.z);
+                    var w = b.weigh(rand);
                     if (w != null && w.weight() > 0 && w.limit() > 0) out.add(new Candidate(b, w.weight(), w.limit()));
                 } catch (RuntimeException | LinkageError e) {
                     // left out of this village
@@ -146,7 +146,7 @@ public final class VillageAdditions {
         }
         if (streets.isEmpty()) return;
         Random rand = new Random(context.seed() ^ context.chunkPos().toLong() * 0x9E3779B97F4A7C15L);
-        List<Candidate> candidates = candidates(type, rand, context.chunkPos());
+        List<Candidate> candidates = candidates(type, rand);
         if (candidates.isEmpty()) {
             if (VILLAGES_LOGGED.getAndIncrement() < 20) LOG.info("{} village at chunk {}: {} houses, no legacy building rolled for it", type, context.chunkPos(), buildings);
             return;
@@ -171,66 +171,14 @@ public final class VillageAdditions {
                 rejects[r]++;
             }
         }
-        int beard = placed.isEmpty() ? 0 : beard(builder, context, streets, added);
         if (VILLAGES_LOGGED.getAndIncrement() < 20) {
             StringBuilder why = new StringBuilder();
             for (int i = 0; i < rejects.length; i++) if (rejects[i] > 0) why.append(why.isEmpty() ? "" : ", ").append(REJECTS[i]).append(' ').append(rejects[i]);
             StringBuilder what = new StringBuilder();
             placed.forEach((c, k) -> what.append(what.isEmpty() ? "" : ", ").append(c.building()).append(k > 1 ? " x" + k : ""));
             LOG.info("{} village at chunk {}: {} houses, {} legacy building(s) rolled, target {}, added {}{}", type, context.chunkPos(), buildings,
-                    candidates.size(), target, what.isEmpty() ? "none" : what, why.isEmpty() ? "" : " (plots rejected: " + why + ")"
-                    + (beard > 0 ? ", " + beard + " water tile(s) bearded" : ""));
+                    candidates.size(), target, what.isEmpty() ? "none" : what, why.isEmpty() ? "" : " (plots rejected: " + why + ")");
         }
-    }
-
-    /** How far around the streets legacy components build (village walls, fences, outer paths: 1.7.10 mods built up to ten blocks out). */
-    private static final int AREA_MARGIN = 11;
-    private static final int TILE = 8;
-    private static final int MAX_LAYERS = 6;
-
-    /**
-     * Land under the water of a village that got legacy buildings. A legacy component may build anywhere around the village (a wall
-     * ringing it, a fence, outer paths), and its ground scans stop only at solid ground: across a modern river, much deeper than
-     * 1.7.10's, it builds down on the river bed, under the water. So the water in the village area (streets plus {@link #AREA_MARGIN},
-     * legacy pieces plus a block) gets the village's own terrain adaptation (vanilla: beard_thin) under it, the way the noise step
-     * already builds land under vanilla's houses: one marker piece per {@link #TILE}-block water tile, its bottom at the water surface,
-     * several for deep water (the beard's fill fades with depth, and the pieces add up). Marker pieces place nothing. Returns the
-     * number of tiles.
-     */
-    private static int beard(StructurePiecesBuilder builder, Structure.GenerationContext context, List<BoundingBox> streets, List<BoundingBox> added) {
-        if (LegacyMarkerPiece.TYPE == null) return 0;
-        List<BoundingBox> area = new ArrayList<>();
-        for (BoundingBox b : streets) area.add(b.inflatedBy(AREA_MARGIN, 0, AREA_MARGIN));
-        for (BoundingBox b : added) area.add(b.inflatedBy(1, 0, 1));
-        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        for (BoundingBox b : area) {
-            minX = Math.min(minX, b.minX());
-            minZ = Math.min(minZ, b.minZ());
-            maxX = Math.max(maxX, b.maxX());
-            maxZ = Math.max(maxZ, b.maxZ());
-        }
-        int tiles = 0;
-        for (int x = Math.floorDiv(minX, TILE) * TILE; x <= maxX; x += TILE) {
-            for (int z = Math.floorDiv(minZ, TILE) * TILE; z <= maxZ; z += TILE) {
-                int cx = x + TILE / 2, cz = z + TILE / 2;
-                boolean inside = false;
-                for (BoundingBox b : area) {
-                    if (cx >= b.minX() && cx <= b.maxX() && cz >= b.minZ() && cz <= b.maxZ()) {
-                        inside = true;
-                        break;
-                    }
-                }
-                if (!inside) continue;
-                int surface = groundY(context, cx, cz);
-                int floor = context.chunkGenerator().getFirstOccupiedHeight(cx, cz, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
-                int depth = surface - floor;
-                if (depth <= 0) continue;
-                BoundingBox tile = new BoundingBox(x, surface, z, x + TILE - 1, surface, z + TILE - 1);
-                for (int layer = Math.min(MAX_LAYERS, 1 + depth / 2); layer > 0; layer--) builder.addPiece(new LegacyMarkerPiece(tile));
-                tiles++;
-            }
-        }
-        return tiles;
     }
 
     private static final String[] REJECTS = {"no footprint", "water", "slope", "occupied"};

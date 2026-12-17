@@ -29,9 +29,6 @@ import org.slf4j.LoggerFactory;
  * fishing and critical hits. What 1.12 handlers decide (cancel, results, changed values) is carried back to the modern event.
  */
 public final class ForgeEvents1122 {
-    /** Set while a legacy mod's {@code Entity.changeDimension} runs: the travel then posts the legacy EntityTravelToDimensionEvent, as Forge 1.12 did. */
-    public static final ThreadLocal<Boolean> LEGACY_TRAVEL = new ThreadLocal<>();
-
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Events");
     private static final Map<Class<?>, Long> LAST_WARNING = new ConcurrentHashMap<>();
 
@@ -42,7 +39,6 @@ public final class ForgeEvents1122 {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 event " + event.getClass().getSimpleName() + " handler", null, e);
             long now = System.currentTimeMillis();
             Long last = LAST_WARNING.get(event.getClass());
             if (last == null || now - last > 60_000L) {
@@ -347,10 +343,6 @@ public final class ForgeEvents1122 {
         });
         game.addListener((net.minecraftforge.event.entity.EntityTravelToDimensionEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityTravelToDimensionEvent.class)) return;
-            // Forge 1.12 posted it only for Entity.changeDimension (portals and mods that call it); commands, other mods' teleporters and
-            // PlayerList.transferPlayerToDimension moved entities without it. The modern event fires for every dimension change: a mod that
-            // gates portals (cancelling here) would otherwise block /tp, /execute in and every other teleport too.
-            if (!Boolean.TRUE.equals(LEGACY_TRAVEL.get()) && e.getEntity().portalProcess == null) return;
             var view = entity(e.getEntity());
             if (view == null) return;
             int id = org.kylepitcock.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(e.getDimension());

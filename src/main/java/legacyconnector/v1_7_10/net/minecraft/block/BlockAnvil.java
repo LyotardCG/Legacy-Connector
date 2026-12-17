@@ -47,7 +47,7 @@ public class BlockAnvil extends BlockFalling {
             if (anvilIcons != null && anvilIcons[damage] != null) return anvilIcons[damage];
             return mcc$vanillaIcon(anvilIconNames[damage]);
         }
-        if (mcc$ownIcon() == null) return mcc$vanillaIcon("anvil_base");
+        if (blockIcon == null) return mcc$vanillaIcon("anvil_base");
         return blockIcon;
     }
 

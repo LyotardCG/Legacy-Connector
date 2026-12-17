@@ -32,51 +32,6 @@ public class OreDictionary {
 
     static {
         VanillaOres.register();
-        // modern ore blocks join the dictionary once tags are bound, as in the 1.7.10 one
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernOres1122.init();
-    }
-
-    /** Phantom: Forge's item key to ore ids table (key: item id, or item id | (damage + 1) << 16 for one damage). */
-    @Deprecated private static Map<Integer, List<Integer>> stackToId;
-
-    /**
-     * Live view: reads the ore lists each time; putting key -> ore ids registers the keyed stack under those ores (as a mod editing Forge's
-     * table meant), removing a key takes the stack off its ores.
-     */
-    public static Map<Integer, List<Integer>> mcc$get$stackToId() {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.map(OreDictionary::mcc$stackTable, (key, ids) -> {
-            ItemStack stack = mcc$stackOfKey(key);
-            if (stack == null || ids == null) return;
-            for (Integer id : ids) if (id != null && id >= 0 && id < ID_TO_NAME.size()) registerOre(getOreName(id), stack);
-        }, key -> {
-            ItemStack stack = mcc$stackOfKey(key);
-            if (stack == null) return;
-            synchronized (OreDictionary.class) {
-                for (var list : idToStack) list.removeIf(s -> s != null && !s.isEmpty() && s.getItem() == stack.getItem() && s.getItemDamage() == stack.getItemDamage());
-            }
-        });
-    }
-
-    private static ItemStack mcc$stackOfKey(Integer key) {
-        if (key == null) return null;
-        var item = legacyconnector.v1_12_2.net.minecraft.item.Item.getItemById(key & 0xFFFF);
-        if (item == null) return null;
-        int meta = (key >>> 16) == 0 ? WILDCARD_VALUE : (key >>> 16) - 1;
-        return new ItemStack(item, 1, meta);
-    }
-
-    private static synchronized Map<Integer, List<Integer>> mcc$stackTable() {
-        Map<Integer, List<Integer>> out = new HashMap<>();
-        for (int oreId = 0; oreId < idToStack.size(); oreId++) {
-            for (ItemStack ore : idToStack.get(oreId)) {
-                if (ore == null || ore.isEmpty() || ore.getItem() == null) continue;
-                int item = legacyconnector.v1_12_2.net.minecraft.item.Item.getIdFromItem(ore.getItem());
-                int key = ore.getItemDamage() == WILDCARD_VALUE ? item : item | ((ore.getItemDamage() + 1) << 16);
-                List<Integer> ids = out.computeIfAbsent(key, k -> new ArrayList<>());
-                if (!ids.contains(oreId)) ids.add(oreId);
-            }
-        }
-        return out;
     }
 
     public static synchronized int getOreID(String name) {
@@ -98,35 +53,15 @@ public class OreDictionary {
         return id >= 0 && id < ID_TO_NAME.size() ? ID_TO_NAME.get(id) : "Unknown";
     }
 
-    public static String[] getOreNames() {
-        // names other legacy versions registered (CrossOreDict) get ids here too; looked up outside the lock, as the other versions lock theirs
-        for (String name : org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossVersion1122.foreignOreNames()) getOreID(name);
-        synchronized (OreDictionary.class) {
-            return ID_TO_NAME.toArray(new String[0]);
-        }
+    public static synchronized String[] getOreNames() {
+        return ID_TO_NAME.toArray(new String[0]);
     }
 
-    public static boolean doesOreNameExist(String name) {
-        synchronized (OreDictionary.class) {
-            if (NAME_TO_ID.containsKey(name)) return true;
-        }
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossVersion1122.foreignOreNames().contains(name);
+    public static synchronized boolean doesOreNameExist(String name) {
+        return NAME_TO_ID.containsKey(name);
     }
 
-    public static int[] getOreIDs(ItemStack stack) {
-        int[] own = ownOreIDs(stack);
-        if (stack == null || stack.isEmpty()) return own;
-        java.util.Set<String> foreign = new java.util.LinkedHashSet<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossVersion1122.foreignOreNames(stack));
-        // the names of the item's modern tags (a modern mod's copper ingot in c:ingots/copper is ingotCopper), as the 1.7.10 dictionary has it
-        foreign.addAll(org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernOres1122.namesOf(stack));
-        if (foreign.isEmpty()) return own;
-        java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
-        for (int id : own) ids.add(id);
-        for (String name : foreign) ids.add(getOreID(name));
-        return ids.stream().mapToInt(Integer::intValue).toArray();
-    }
-
-    private static synchronized int[] ownOreIDs(ItemStack stack) {
+    public static synchronized int[] getOreIDs(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return new int[0];
         List<Integer> ids = new ArrayList<>();
         for (int oreId = 0; oreId < idToStack.size(); oreId++) {
@@ -142,32 +77,22 @@ public class OreDictionary {
         return out;
     }
 
-    public static NonNullList<ItemStack> getOres(String name) {
+    public static synchronized NonNullList<ItemStack> getOres(String name) {
         return getOres(name, true);
     }
 
-    public static NonNullList<ItemStack> getOres(String name, boolean alwaysCreateEntry) {
+    public static synchronized NonNullList<ItemStack> getOres(String name, boolean alwaysCreateEntry) {
         NonNullList<ItemStack> out = NonNullList.create();
-        synchronized (OreDictionary.class) {
-            Integer id = alwaysCreateEntry ? Integer.valueOf(getOreID(name)) : NAME_TO_ID.get(name);
-            if (id != null) for (ItemStack s : idToStack.get(id)) if (!s.isEmpty()) out.add(s);
-        }
-        // what other legacy versions registered under the name (CrossOreDict), as 1.12.2 stacks; outside the lock (the other versions lock theirs)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossVersion1122.addForeignOres(name, out);
-        // modern items carrying the name's tag (any modern mod's copper ingot for ingotCopper), once tags are bound
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernOres1122.addTagged(name, out);
-        if (out.isEmpty()) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
+        Integer id = alwaysCreateEntry ? Integer.valueOf(getOreID(name)) : NAME_TO_ID.get(name);
+        if (id != null) for (ItemStack s : idToStack.get(id)) if (!s.isEmpty()) out.add(s);
         return out;
     }
 
-    /** The ore id's stacks, with what other versions and modern tags have under its name, as {@link #getOres(String)} (the 1.7.10 dictionary answers both alike). */
-    public static NonNullList<ItemStack> getOres(Integer id) {
-        String name;
-        synchronized (OreDictionary.class) {
-            if (id == null || id < 0 || id >= idToStack.size()) return NonNullList.create();
-            name = ID_TO_NAME.get(id);
-        }
-        return getOres(name, false);
+    public static synchronized NonNullList<ItemStack> getOres(Integer id) {
+        NonNullList<ItemStack> out = NonNullList.create();
+        List<ItemStack> list = id != null && id >= 0 && id < idToStack.size() ? idToStack.get(id) : null;
+        if (list != null) for (ItemStack s : list) if (!s.isEmpty()) out.add(s);
+        return out;
     }
 
     public static boolean itemMatches(ItemStack target, ItemStack input, boolean strict) {
@@ -196,7 +121,6 @@ public class OreDictionary {
             for (ItemStack have : idToStack.get(id)) if (ItemStack.areItemsEqual(have, ore)) return;
             idToStack.get(id).add(ore.copy());
         }
-        org.kylepitcock.legacyconnector.core.crossversion.CrossOreDict.changed("1.12.2");
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, ore));
     }
 

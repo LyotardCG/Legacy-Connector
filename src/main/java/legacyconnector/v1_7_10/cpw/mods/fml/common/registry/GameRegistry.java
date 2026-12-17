@@ -163,15 +163,11 @@ public class GameRegistry {
     }
 
     public static Block findBlock(String modId, String name) {
-        Block found = BlockBridge.byName(modId + ":" + name);
-        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("block", modId + ":" + name);
-        return found;
+        return BlockBridge.byName(modId + ":" + name);
     }
 
     public static Item findItem(String modId, String name) {
-        Item found = ItemBridge.byName(modId + ":" + name);
-        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("item", modId + ":" + name);
-        return found;
+        return ItemBridge.byName(modId + ":" + name);
     }
 
     public static ItemStack findItemStack(String modId, String name, int stackSize) {

@@ -65,12 +65,8 @@ public final class TextureLocations {
     }
 
     public static ResourceLocation modern(String domain, String path) {
-        // a domain a mod serves through its own manager in domainResourceManagers (DragonAPI's custom_path)
-        ResourceLocation served = ClasspathTextures.modServed(domain, path);
-        if (served != null) return served;
+        // "/Reika/RotaryCraft/Textures/GUI/x.png": a class path file, not an asset (an empty path segment is invalid in every pack)
         String ns = Ids.namespace(domain);
-        // "/Reika/RotaryCraft/Textures/GUI/x.png" in the default domain: a class path file, not an asset; a mod domain's leading slash
-        // is dropped below (the mod's own assets)
         if (ns.equals("minecraft") && ClasspathTextures.isClasspath(path)) return ClasspathTextures.location(path);
         String p = Ids.normalizePath(path);
         while (p.startsWith("/")) p = p.substring(1);
@@ -93,13 +89,13 @@ public final class TextureLocations {
         if (ns.equals("minecraft") && p.equals("textures/entity/zombie_pigman.png")) return LegacyEntityTextures.pigman(32);
         // the bat's 64x64 sheet of 1.7.10 and 1.12 (1.20.5 drew a new, 32x32 bat), composed from the modern one
         if (ns.equals("minecraft") && p.equals("textures/entity/bat.png")) return LegacyEntityTextures.bat();
-        // 1.7.10's single painting sheet (mods' painting item renderers draw from it), composed from the per-painting files
-        if (ns.equals("minecraft") && p.equals("textures/painting/paintings_kristoffer_zetterstrand.png")) return LegacyEntityTextures.paintings();
         if (ns.equals("minecraft") && p.equals("textures/gui/icons.png")) LegacyIcons.ensure();
         if (ns.equals("minecraft") && p.equals("textures/gui/widgets.png")) LegacyWidgets.ensure();
-        if (ns.equals("minecraft") && p.equals("textures/gui/toasts.png")) LegacyToastSheet.ensure();
-        if (ns.equals("minecraft") && p.equals("textures/gui/container/creative_inventory/tabs.png")) LegacyCreativeTabs.ensure();
-        if (ns.equals("minecraft") && (p.startsWith("textures/particle/") || p.equals("textures/entity/explosion.png") || p.equals("textures/entity/sweep.png"))) {
+        if (ns.equals("minecraft") && p.equals("textures/gui/container/creative_inventory/tabs.png")) {
+            ResourceLocation legacyTabs = LegacyCreativeTabs.ensure();
+            if (legacyTabs != null) return legacyTabs;
+        }
+        if (ns.equals("minecraft") && (p.startsWith("textures/particle/") || p.equals("textures/entity/explosion.png"))) {
             ResourceLocation sheet = LegacyParticleSheets.forPath(p);
             if (sheet != null) return sheet;
         }

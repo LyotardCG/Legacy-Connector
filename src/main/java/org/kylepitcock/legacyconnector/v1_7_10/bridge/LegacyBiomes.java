@@ -176,18 +176,6 @@ public final class LegacyBiomes {
      * {@code #minecraft:is_overworld}, ...): a legacy biome joins every tag that contains the vanilla biome it is modelled on.
      */
     private static void contributeTags(Map<String, Supplier<byte[]>> out) {
-        Map<String, String> templates = new java.util.LinkedHashMap<>();
-        for (BiomeGenBase b : modBiomes()) {
-            // A biome in no BiomeManager list never generated in a default overworld (it belongs to a mod dimension, like one built on the
-            // plains template for it): it joins no vanilla or common tag, or the overworld's mob spawns, ores and structures that key on
-            // those tags would apply in the dimension too.
-            if (inBiomeManagerList(b)) templates.put(b.mcc$modernId().toString(), "minecraft:" + templateFor(b));
-        }
-        contributeTags(out, templates);
-    }
-
-    /** Biome tags for legacy biomes of any version: each modern biome id joins the tags of its vanilla template ({@code minecraft:plains}). */
-    public static void contributeTags(Map<String, Supplier<byte[]>> out, Map<String, String> templateOf) {
         boolean cache = org.kylepitcock.legacyconnector.core.LegacyConfig.perfBiomeJarCache();
         List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> keys = cache ? TAG_KEYS : null;
         if (keys == null) keys = biomeTagKeys();
@@ -195,8 +183,12 @@ public final class LegacyBiomes {
         // the members of the vanilla and NeoForge biome tags come from their jars, the same for the whole session
         Map<String, java.util.Set<String>> memberCache = cache ? TAG_MEMBERS : new HashMap<>();
         Map<String, List<String>> membership = new HashMap<>();
-        for (var biome : templateOf.entrySet()) {
-            String template = biome.getValue();
+        for (BiomeGenBase b : modBiomes()) {
+            // A biome in no BiomeManager list never generated in a default overworld (it belongs to a mod dimension, like OreSpawn's Utopia
+            // and Village built on the plains template): it joins no vanilla or common tag, or the overworld's mob spawns, ores and
+            // structures that key on those tags would apply in the dimension too.
+            if (!inBiomeManagerList(b)) continue;
+            String template = "minecraft:" + templateFor(b);
             for (var key : keys) {
                 java.util.Set<String> members;
                 synchronized (memberCache) {
@@ -204,7 +196,7 @@ public final class LegacyBiomes {
                 }
                 if (!members.contains(template)) continue;
                 membership.computeIfAbsent("data/" + key.location().getNamespace() + "/tags/worldgen/biome/" + key.location().getPath() + ".json", k -> new ArrayList<>())
-                        .add(biome.getKey());
+                        .add(b.mcc$modernId().toString());
             }
         }
         writeTags(out, membership);
@@ -334,43 +326,33 @@ public final class LegacyBiomes {
         JsonObject spawners = json.has("spawners") && json.get("spawners").isJsonObject() ? json.getAsJsonObject("spawners") : new JsonObject();
         json.add("spawners", spawners);
         String[] categories = {"monster", "creature", "water_creature", "ambient"};
-        // every type, as 1.7.10's spawner went through them: those mods add to the enum spawn under the modern category they stand for
-        var types = legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.values();
-        int[] category = new int[types.length];
-        for (int i = 0; i < types.length; i++) category[i] = Math.max(0, List.of(categories).indexOf(types[i].mcc$modern().getSerializedName()));
-        LegacyEntitySpawns.collectListed();
-        JsonArray[] lists = new JsonArray[categories.length];
-        boolean[] failed = new boolean[categories.length];
-        for (int i = 0; i < categories.length; i++) lists[i] = new JsonArray();
-        for (int i = 0; i < types.length; i++) {
+        var types = new legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType[] {
+                legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.monster, legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.creature,
+                legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature, legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.ambient};
+        for (int i = 0; i < categories.length; i++) {
+            JsonArray list = new JsonArray();
             try {
                 var entries = b.getSpawnableList(types[i]);
-                if (entries == null) continue;
-                for (var entry : entries) {
-                    ResourceLocation typeId = SpawnClasses.modernId(entry.entityClass);
-                    if (typeId == null || entry.itemWeight <= 0) continue;
-                    // a type has one modern category and the modifiers' lists must match it ("added under AMBIENT but registered as CREATURE"
-                    // made mobs count against another cap): the type's own category decides the list, a MISC one takes the legacy list's
-                    int target = category[i];
-                    var modern = SpawnClasses.modernType(entry.entityClass);
-                    // vanilla turns a MISC type in a spawn list into a pig (SpawnerData's constructor): a mob the class hierarchy could not
-                    // place takes the category its mod listed it under, as in 1.7.10
-                    LegacyEntitySpawns.adoptMiscCategory(modern, types[i].mcc$modern());
-                    if (modern != null) {
-                        for (int c = 0; c < categories.length; c++) if (categories[c].equals(modern.getCategory().getSerializedName())) target = c;
+                if (entries != null) {
+                    for (var entry : entries) {
+                        ResourceLocation typeId = SpawnClasses.modernId(entry.entityClass);
+                        if (typeId == null || entry.itemWeight <= 0) continue;
+                        // vanilla turns a MISC type in a spawn list into a pig (SpawnerData's constructor): a mob the class hierarchy could not
+                        // place (ChromatiCraft's ball lightning is a bare EntityLiving) takes the category its mod listed it under, as in 1.7.10
+                        LegacyEntitySpawns.adoptMiscCategory(SpawnClasses.modernType(entry.entityClass), types[i].mcc$modern());
+                        JsonObject o = new JsonObject();
+                        o.addProperty("type", typeId.toString());
+                        o.addProperty("weight", entry.itemWeight);
+                        o.addProperty("minCount", Math.max(1, entry.minGroupCount));
+                        o.addProperty("maxCount", Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount));
+                        list.add(o);
                     }
-                    JsonObject o = new JsonObject();
-                    o.addProperty("type", typeId.toString());
-                    o.addProperty("weight", entry.itemWeight);
-                    o.addProperty("minCount", Math.max(1, entry.minGroupCount));
-                    o.addProperty("maxCount", Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount));
-                    lists[target].add(o);
                 }
             } catch (RuntimeException | LinkageError e) {
-                failed[category[i]] = true; // keep the template's list for this category
+                continue; // keep the template's list for this category
             }
+            spawners.add(categories[i], list);
         }
-        for (int i = 0; i < categories.length; i++) if (!failed[i]) spawners.add(categories[i], lists[i]);
     }
 
     /**
@@ -463,16 +445,7 @@ public final class LegacyBiomes {
         long a = rand.nextLong() / 2L * 2L + 1L;
         long b = rand.nextLong() / 2L * 2L + 1L;
         rand.setSeed(chunkX * a + chunkZ * b ^ level.getSeed());
-        // under the biome's mod lock, as its world generators run: a 1.7.10 biome has one decorator object that keeps the chunk it
-        // decorates in fields (currentWorld, chunk_X, chunk_Z). Two workers decorating the same biome at once (C2ME) made one
-        // decorate the other's region: both wrote the same chunk section ("Accessing PalettedContainer from multiple threads"),
-        // the chunk upgrade failed and the server waited for its spawn area for ever.
-        World world = World.mcc$wrap(level);
-        org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(org.kylepitcock.legacyconnector.core.LegacyModLocks.of(legacy),
-                () -> {
-                    // coremod place BIOME_DECORATOR (ChunkProviderGenerate.populate's biome.decorate call): a hook that decorated leaves the biome's own out
-                    if (!CoremodSitesGen.biomeDecorator(legacy, world, rand, chunkX << 4, chunkZ << 4)) legacy.decorate(world, rand, chunkX << 4, chunkZ << 4);
-                });
+        legacy.decorate(World.mcc$wrap(level), rand, chunkX << 4, chunkZ << 4);
         return true;
     }
 

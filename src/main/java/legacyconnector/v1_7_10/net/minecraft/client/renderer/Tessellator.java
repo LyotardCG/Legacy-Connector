@@ -133,7 +133,6 @@ public class Tessellator {
     }
 
     public int draw() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.draw", this);
         if (!isDrawing) throw new IllegalStateException("Not tesselating!");
         mcc$applyRaw();
         isDrawing = false;
@@ -164,51 +163,42 @@ public class Tessellator {
 
     /** Drops what was recorded since the last draw (GTNH's and later Forge's {@code reset()}); an unfinished draw is abandoned. */
     public void reset() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.reset", this);
         mcc$reset();
     }
 
     public void startDrawingQuads() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.startDrawingQuads", this);
         startDrawing(LegacyVertices.GL_QUADS);
     }
 
     public void startDrawing(int mode) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.startDrawing", this, mode);
         if (isDrawing) throw new IllegalStateException("Already tesselating!");
         isDrawing = true;
         vertices.begin(mode);
     }
 
     public void setTextureUV(double u, double v) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setTextureUV", this, u, v);
         vertices.uv(u, v);
     }
 
     public void setBrightness(int brightness) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setBrightness", this, brightness);
         this.brightness = brightness;
         vertices.light(brightness);
     }
 
     public void setColorOpaque_F(float r, float g, float b) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorOpaque_F", this, r, g, b);
         setColorRGBA_F(r, g, b, 1.0F);
     }
 
     public void setColorRGBA_F(float r, float g, float b, float a) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorRGBA_F", this, r, g, b, a);
         vertices.color(r, g, b, a);
         note(to255(r), to255(g), to255(b), to255(a));
     }
 
     public void setColorOpaque(int r, int g, int b) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorOpaque", this, r, g, b);
         setColorRGBA(r, g, b, 255);
     }
 
     public void setColorRGBA(int r, int g, int b, int a) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorRGBA", this, r, g, b, a);
         // 1.7.10 clamped each component to 0-255: a fade computed past its end (CandyCraft's weather, alpha -510) is 0, not its low byte
         r = Math.max(0, Math.min(255, r));
         g = Math.max(0, Math.min(255, g));
@@ -236,12 +226,10 @@ public class Tessellator {
     }
 
     public void setColorOpaque_I(int rgb) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorOpaque_I", this, rgb);
         setColorOpaque(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255);
     }
 
     public void setColorRGBA_I(int rgb, int alpha) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setColorRGBA_I", this, rgb, alpha);
         setColorRGBA(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, alpha);
     }
 
@@ -256,33 +244,27 @@ public class Tessellator {
     }
 
     public void disableColor() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.disableColor", this);
         vertices.disableColor();
     }
 
     public void setNormal(float x, float y, float z) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setNormal", this, x, y, z);
         vertices.normal(x, y, z);
     }
 
     public void setTranslation(double x, double y, double z) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.setTranslation", this, x, y, z);
         vertices.translation(x, y, z);
     }
 
     public void addTranslation(float x, float y, float z) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.addTranslation", this, x, y, z);
         vertices.addTranslation(x, y, z);
     }
 
     public void addVertexWithUV(double x, double y, double z, double u, double v) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.addVertexWithUV", this, x, y, z, u, v);
         setTextureUV(u, v);
         addVertex(x, y, z);
     }
 
     public void addVertex(double x, double y, double z) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.addVertex", this, x, y, z);
         vertices.vertex(x, y, z);
     }
 
@@ -292,7 +274,6 @@ public class Tessellator {
     public boolean defaultTexture = false;
 
     public void func_154352_a(byte r, byte g, byte b) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("T7.func_154352_a", this, r, g, b);
         setColorOpaque(r & 255, g & 255, b & 255);
     }
 

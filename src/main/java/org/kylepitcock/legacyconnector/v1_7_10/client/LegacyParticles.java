@@ -53,10 +53,7 @@ public final class LegacyParticles {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         // no legacy particles: no state setup and no flush of the buffer source (ImmediatelyFast's / Sodium's fully buffered
         // source walks all its buffers on every endBatch: 0.14% of the render thread in ATM10 with none alive)
-        EffectRenderer effects = effects();
-        // a mod's own renderer (DragonAPI's ThrottleableEffectRenderer) keeps its particles outside the layers: always ask it
-        boolean own = effects.mcc$ownRender();
-        if (!own && effects.mcc$isEmpty()) return;
+        if (effects().mcc$isEmpty()) return;
         var camera = event.getCamera();
         var cam = camera.getPosition();
         EntityFX.interpPosX = cam.x;
@@ -75,25 +72,7 @@ public final class LegacyParticles {
                 RenderContext.KIND_PARTICLES);
         try {
             RenderContext.setBlend(true);
-            float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-            if (own) {
-                // as 1.7.10's EntityRenderer did: the renderer's own renderParticles and renderLitParticles, on the camera basis
-                legacyconnector.v1_7_10.net.minecraft.client.renderer.ActiveRenderInfo.mcc$update(camera.getYRot(), camera.getXRot());
-                var viewer = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$renderViewEntity(
-                        legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
-                EffectRenderer.mcc$beginFrame(event.getFrustum(), CULL_BUILT_IN, CULL_MODS);
-                try {
-                    effects.renderParticles(viewer, partialTicks);
-                    effects.renderLitParticles(viewer, partialTicks);
-                } catch (RuntimeException | LinkageError e) {
-                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Particles").debug("Legacy particle renderer {} failed: {}",
-                            effects.getClass().getName(), e.toString());
-                } finally {
-                    EffectRenderer.mcc$endFrame();
-                }
-            } else {
-                effects.mcc$render(partialTicks, rx, rxz, rz, ryz, rxy, event.getFrustum(), CULL_BUILT_IN, CULL_MODS);
-            }
+            effects().mcc$render(event.getPartialTick(), rx, rxz, rz, ryz, rxy, event.getFrustum(), CULL_BUILT_IN, CULL_MODS);
         } finally {
             RenderContext.end();
         }

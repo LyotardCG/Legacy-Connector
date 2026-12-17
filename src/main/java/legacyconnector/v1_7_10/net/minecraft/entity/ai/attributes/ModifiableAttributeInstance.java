@@ -86,7 +86,7 @@ public class ModifiableAttributeInstance implements IAttributeInstance {
         if (mcc$reach) mcc$applyReach();
     }
 
-    private static final net.minecraft.resources.ResourceLocation MCC_REACH = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_reach_attribute");
+    private static final java.util.UUID MCC_REACH = java.util.UUID.nameUUIDFromBytes("legacyconnector:legacy_reach_attribute".getBytes(java.nio.charset.StandardCharsets.UTF_8));
     /** 1.7.10's server-side block reach (Forge's ItemInWorldManager.blockReachDistance default). */
     private static final double MCC_LEGACY_REACH = 5.0D;
     private final boolean mcc$reach;
@@ -105,12 +105,12 @@ public class ModifiableAttributeInstance implements IAttributeInstance {
     private void mcc$applyReach() {
         net.minecraft.world.entity.LivingEntity owner = attributeMap.mcc$owner();
         if (!(owner instanceof net.minecraft.world.entity.player.Player player) || player.level().isClientSide) return;
-        var range = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE);
+        var range = player.getAttribute(net.minecraftforge.common.ForgeMod.BLOCK_REACH.get());
         if (range == null) return;
         double extra = getAttributeValue() - MCC_LEGACY_REACH;
         range.removeModifier(MCC_REACH);
-        if (Math.abs(extra) > 1.0E-6D) range.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(MCC_REACH, extra,
-                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+        if (Math.abs(extra) > 1.0E-6D) range.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(MCC_REACH, "Legacy reach", extra,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
     }
 
     @Override

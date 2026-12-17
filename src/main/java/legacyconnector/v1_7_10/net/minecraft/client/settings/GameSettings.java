@@ -10,47 +10,7 @@ public class GameSettings {
     public boolean fancyGraphics = true;
     /** 0 off, 1 minimum, 2 maximum (an int in 1.7.10). */
     public int ambientOcclusion = 2;
-    /**
-     * Phantom: the render distance in chunks, live from the modern options (it was a snapshot taken around a few hooks, so a mod reading it
-     * elsewhere saw a stale value, 8 before any hook ran). Writes go to the modern options, see {@link #mcc$set$renderDistanceChunks}.
-     */
-    @Deprecated
-    public int renderDistanceChunks;
-
-    /** 1.7.10's largest render distance: the game crashed above it without OptiFine, so mods lowered the option to it. */
-    static final int LEGACY_MAX_RENDER_DISTANCE = 16;
-
-    public static int mcc$get$renderDistanceChunks(GameSettings s) {
-        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return 8;
-        try {
-            return modern().getEffectiveRenderDistance();
-        } catch (RuntimeException | LinkageError e) {
-            return 8;
-        }
-    }
-
-    public static void mcc$set$renderDistanceChunks(GameSettings s, int chunks) {
-        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
-        try {
-            setRenderDistance(modern().renderDistance(), chunks);
-        } catch (RuntimeException | LinkageError ignored) {
-        }
-    }
-
-    /**
-     * A legacy write of the render distance. Lowering it to 1.7.10's maximum from above is that game's crash guard (a mod
-     * checks the option and lowers it to 16; 1.6.4's "far" is 16 too), and the modern game draws farther without crashing, so the
-     * player's larger setting stays. Any other value is set, within the modern slider's range.
-     */
-    static void setRenderDistance(net.minecraft.client.OptionInstance<Integer> option, int chunks) {
-        if (keepsLargerDistance(option.get(), chunks)) return;
-        option.set(Math.max(2, Math.min(32, chunks)));
-    }
-
-    /** Whether a legacy write of {@code chunks} is 1.7.10's crash guard on a {@code current} distance the modern game can draw. */
-    static boolean keepsLargerDistance(int current, int chunks) {
-        return chunks == LEGACY_MAX_RENDER_DISTANCE && current > LEGACY_MAX_RENDER_DISTANCE;
-    }
+    public int renderDistanceChunks = 8;
     public int particleSetting = 0;
     public float gammaSetting = 0.0F;
     /** Phantom: 1.7.10 third-person camera mode (0 first-person, 1 third-person back, 2 third-person front). */
@@ -136,48 +96,8 @@ public class GameSettings {
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
-    /** Phantom: the F1 switch. */
-    @Deprecated
-    public boolean hideGUI;
-
-    public static boolean mcc$get$hideGUI(GameSettings s) {
-        return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null && modern().hideGui;
-    }
-
-    public static void mcc$set$hideGUI(GameSettings s, boolean v) {
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().hideGui = v;
-    }
-
-    /** Phantom: whether the F3 overlay is on. */
-    @Deprecated
-    public boolean showDebugInfo;
-
-    public static boolean mcc$get$showDebugInfo(GameSettings s) {
-        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return false;
-        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
-        return overlay != null && overlay.showDebugScreen();
-    }
-
-    public static void mcc$set$showDebugInfo(GameSettings s, boolean v) {
-        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
-        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
-        if (overlay != null && overlay.showDebugScreen() != v) overlay.toggleOverlay();
-    }
-
-    /** Phantom: view bobbing. */
-    @Deprecated
-    public boolean viewBobbing;
-
-    public static boolean mcc$get$viewBobbing(GameSettings s) {
-        return !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || modern() == null || modern().bobView().get();
-    }
-
-    public static void mcc$set$viewBobbing(GameSettings s, boolean v) {
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().bobView().set(v);
-    }
-
-    /** 1.7.10's cloud switch (with renderDistanceChunks >= 4 it decided shouldRenderClouds); copied from the modern options by the coremod place of that method. */
-    public boolean clouds = true;
+    public boolean hideGUI = false;
+    public boolean showDebugInfo = false;
     public String language = "en_US";
     public boolean advancedItemTooltips = false;
     public int guiScale = 0;
@@ -211,7 +131,7 @@ public class GameSettings {
 
     public static String getKeyDisplayString(int code) {
         return code < 0
-            ? org.kylepitcock.legacyconnector.core.input.MouseButtons.displayName(code + 100)
+            ? legacyconnector.v1_7_10.net.minecraft.client.resources.I18n.format("key.mouseButton", code + 101)
             : legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.getKeyName(code);
     }
 
@@ -280,24 +200,10 @@ public class GameSettings {
         return modern().getSoundSourceVolume(category.mcc$source());
     }
 
-    /**
-     * Sets a slider. Writing back the level it already has changes nothing: mods that add a category (DragonAPI's addSoundCategory) copy
-     * every level into a map of their own and put them back while they load, and the float round trip of the modern double moved the slider,
-     * whose update asks the sound manager the client may not have built yet (a loading thread runs beside the client's startup; ChromatiCraft
-     * then failed in preInit, "Could not add sound category", only on some starts). A real change made off the client thread, or before the
-     * sound manager exists, is applied on the client thread.
-     */
     public void setSoundLevel(legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory category, float volume) {
         if (category == null) return;
-        if (!category.mcc$ownSlider()) {
-            mcc$addedLevels.put(category, volume);
-            return;
-        }
-        net.minecraft.client.OptionInstance<Double> slider = modern().getSoundSourceOptionInstance(category.mcc$source());
-        if (slider.get().floatValue() == volume) return;
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc != null && (!mc.isSameThread() || mc.getSoundManager() == null)) mc.tell(() -> slider.set((double) volume));
-        else slider.set((double) volume);
+        if (!category.mcc$ownSlider()) mcc$addedLevels.put(category, volume);
+        else modern().getSoundSourceOptionInstance(category.mcc$source()).set((double) volume);
     }
 
     /**
@@ -350,15 +256,8 @@ public class GameSettings {
         else modern().save();
     }
 
-    /**
-     * Reads options.txt again. Mods call it while they load (Hardcore Ender Expansion after adding its key binding), when the client is still
-     * being built: the modern options then fail on the parts not made yet (the GPU warnlist) and are left half read. The client read the file
-     * itself at startup, so a call before the client runs, or off its thread, reads it on the client thread.
-     */
     public void loadOptions() {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc != null && (!mc.isSameThread() || mc.getGpuWarnlistManager() == null || mc.getSoundManager() == null)) mc.tell(() -> modern().load());
-        else modern().load();
+        modern().load();
     }
 
     public boolean shouldRenderClouds() {
@@ -417,7 +316,7 @@ public class GameSettings {
             case FOV -> o.fov().set(Math.round(value));
             case GAMMA -> o.gamma().set((double) value);
             case SENSITIVITY -> o.sensitivity().set((double) value);
-            case RENDER_DISTANCE -> setRenderDistance(o.renderDistance(), Math.round(value));
+            case RENDER_DISTANCE -> o.renderDistance().set(Math.round(value));
             case FRAMERATE_LIMIT -> o.framerateLimit().set(Math.round(value));
             case CHAT_OPACITY -> o.chatOpacity().set((double) value);
             case CHAT_SCALE -> o.chatScale().set((double) value);

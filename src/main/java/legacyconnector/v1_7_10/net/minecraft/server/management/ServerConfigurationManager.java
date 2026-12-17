@@ -41,18 +41,6 @@ public class ServerConfigurationManager {
         return true;
     }
 
-    /** Minecraft 1.7.2 name of {@link #getPlayerByUsername} (1.7.6 renamed it when player identity moved to UUIDs). */
-    public EntityPlayerMP getPlayerForUsername(String name) {
-        return getPlayerByUsername(name);
-    }
-
-    /** Minecraft 1.7.2: whether the player of that name is an operator (1.7.6 asks with the {@code GameProfile}, {@link #func_152596_g}). */
-    public boolean isPlayerOpped(String name) {
-        if (name == null) return false;
-        for (String op : getOppedPlayerNames()) if (op.equalsIgnoreCase(name)) return true;
-        return false;
-    }
-
     public EntityPlayerMP getPlayerByUsername(String name) {
         var p = mcc$server.mcc$modern().getPlayerList().getPlayerByName(name);
         return p == null ? null : (EntityPlayerMP) EntityBridge.wrap(p);
@@ -106,7 +94,6 @@ public class ServerConfigurationManager {
 
     private static void mcc$placeAndSync(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
             net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel from, double x, double y, double z, float yaw) {
-        if (legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(sp.serverLevel()) instanceof legacyconnector.v1_7_10.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
         // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
         // teleporter raises the player until nothing in worldObj collides with them, which never ends inside the destination's rock (#388)
         var before = player.mcc$worldOverride;
@@ -124,7 +111,13 @@ public class ServerConfigurationManager {
     /** Runs the teleporter with block reads loading the chunks they touch (1.7.10 generated them on demand: portal searches scan 128 blocks). */
     private static void mcc$place(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter,
             legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double x, double y, double z, float yaw) {
-        legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> teleporter.placeInPortal(entity, x, y, z, yaw));
+        Boolean before = legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.get();
+        legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.set(Boolean.TRUE);
+        try {
+            teleporter.placeInPortal(entity, x, y, z, yaw);
+        } finally {
+            legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.set(before);
+        }
     }
 
     /**

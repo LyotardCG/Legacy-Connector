@@ -14,12 +14,6 @@ public final class LegacyRegistrar {
     private LegacyRegistrar() {}
 
     public static <T> T register(Registry<T> registry, ResourceLocation id, T value) {
-        if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped) && LegacyLifecycle.isDeferredPhase()) {
-            // a postInit that waited for the native mods' common setup: the registries are frozen by now, so the entry is left out (and counted)
-            org.kylepitcock.legacyconnector.core.problems.LegacyProblems.record(org.kylepitcock.legacyconnector.core.problems.LegacyProblems.Kind.LATE_REGISTRATION,
-                    id.getNamespace(), id + " in " + registry.key().location(), "registered in a postInit that ran after native mods' common setup");
-            return value;
-        }
         if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped)) {
             throw new IllegalStateException("Legacy mod registered " + id + " into " + registry.key().location()
                     + " after registries were frozen. Legacy registrations are only possible during preInit/init/postInit.");
@@ -96,27 +90,7 @@ public final class LegacyRegistrar {
 
     private static boolean isLegacyContent(Object value) {
         String n = value.getClass().getName();
-        if (n.startsWith("org.kylepitcock.legacyconnector.") || n.startsWith("legacyconnector.") || n.startsWith("legacyconnector_synth.")) return true;
-        synchronized (LEGACY_BUILT) {
-            return LEGACY_BUILT.contains(value);
-        }
-    }
-
-    /** Objects a legacy mod built that had no registry holder in its version (see {@link #legacyBuilt}); weak, by identity. */
-    private static final java.util.Set<Object> LEGACY_BUILT = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
-
-    /**
-     * An object a legacy mod built whose type had no registry holder in the mod's version ({@code BlockEntityType} before 1.21: a mod could build one
-     * only to hand its factory around, never registering it). 1.21.1 gives it a holder at construction; if the mod never registers it, it is an orphan
-     * the freeze refuses, so {@link #discardOrphans} drops it, as the mod's version never knew of it. A registered one is unaffected.
-     */
-    public static <T> T legacyBuilt(T value) {
-        if (value != null) {
-            synchronized (LEGACY_BUILT) {
-                LEGACY_BUILT.add(value);
-            }
-        }
-        return value;
+        return n.startsWith("org.kylepitcock.legacyconnector.") || n.startsWith("legacyconnector.") || n.startsWith("legacyconnector_synth.");
     }
 
     private static boolean isFrozen(MappedRegistry<?> registry) {

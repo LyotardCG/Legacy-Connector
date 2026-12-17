@@ -40,8 +40,6 @@ public class EnchantmentHelper {
     public static Map<Enchantment, Integer> getEnchantments(ItemStack stack) {
         Map<Enchantment, Integer> out = new LinkedHashMap<>();
         NBTTagList list = list(stack);
-        // coremod hook site (no-op unless listed)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentList(list, stack);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
             Enchantment enchantment = Enchantment.getEnchantmentByID(e.getShort("id"));
@@ -172,8 +170,7 @@ public class EnchantmentHelper {
         for (Map.Entry<Enchantment, Integer> e : getEnchantments(stack).entrySet()) {
             if (e.getKey() != null) total += e.getKey().calcDamageByCreature(e.getValue(), creatureAttribute);
         }
-        // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyCreatureDamage(total, stack, creatureAttribute);
+        return total;
     }
 
     /** The equipment of the entity (held items and armour) whose enchantments react to it being hurt or hurting. */
@@ -220,8 +217,7 @@ public class EnchantmentHelper {
                 if (e.getKey() != null) total += e.getKey().calcModifierDamage(e.getValue(), source);
             }
         }
-        // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProtection(total, stacks, source);
+        return total;
     }
 
 
@@ -290,16 +286,11 @@ public class EnchantmentHelper {
     }
 
     public static void removeIncompatible(java.util.List<EnchantmentData> list, EnchantmentData data) {
-        // coremod hook site (no-op unless listed)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyRemoveIncompatible(list, data)) return;
         list.removeIf(e -> !data.enchantment.isCompatibleWith(e.enchantment));
     }
 
     /** Every enchantment (at the highest fitting level) the table may put on the stack at a level. */
     public static java.util.List<EnchantmentData> getEnchantmentDatas(int level, ItemStack stack, boolean allowTreasure) {
-        // coremod hook site (no-op unless listed)
-        java.util.List<EnchantmentData> hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyTableCandidates(level, stack, allowTreasure);
-        if (hooked != null) return hooked;
         java.util.List<EnchantmentData> list = new java.util.ArrayList<>();
         boolean book = stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.BOOK;
         Enchantment.getEnchantmentByID(0); // vanilla constants registered

@@ -146,7 +146,7 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_FURNACE, 64); // coremod hook site (no-op unless listed)
+        return 64;
     }
 
     public boolean isBurning() {
@@ -230,8 +230,7 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
     public static int getItemBurnTime(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 0;
         var modern = Stacks1122.toModern(stack);
-        // an item that never reached the registry (a mod's item that failed to register) has no data maps: it is no fuel
-        if (modern.isEmpty() || !modern.getItem().builtInRegistryHolder().isBound()) return 0;
+        if (modern.isEmpty()) return 0;
         return modern.getBurnTime(net.minecraft.world.item.crafting.RecipeType.SMELTING);
     }
 

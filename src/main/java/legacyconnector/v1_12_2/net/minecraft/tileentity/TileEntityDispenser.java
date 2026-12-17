@@ -81,7 +81,7 @@ public class TileEntityDispenser extends TileEntityLockableLoot {
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_DISPENSER, 64); // coremod hook site (no-op unless listed)
+        return 64;
     }
 
     @Override

@@ -35,40 +35,30 @@ public class LegacyGeneratorFeature extends Feature<LegacyGeneratorFeature.Confi
 
     @Override
     public boolean place(FeaturePlaceContext<Config> ctx) {
-        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
+        ResourceLocation id = ctx.config().generator();
+        LegacyGenerators.Generator g = LegacyGenerators.byId(id);
+        if (g == null) {
+            if (UNKNOWN.add(id)) LOG.warn("No legacy world generator {} is loaded; its feature does nothing", id);
+            return false;
+        }
+        int chunkX = ctx.origin().getX() >> 4;
+        int chunkZ = ctx.origin().getZ() >> 4;
+        // what the run builds becomes a locatable structure start (LegacyGeneratorStructures); generation itself is unchanged
+        LegacyGeneratorStructures.Observation observed = LegacyGeneratorStructures.begin(ctx.level(), id);
         try {
-            org.kylepitcock.legacyconnector.core.SafeLog.repair(); // a thread whose log4j state broke (see SafeLog)
-            if (org.kylepitcock.legacyconnector.core.worldgen.LegacyWorldGenFeature.legacyGeneratorsOff()) return false;
-            ResourceLocation id = ctx.config().generator();
-            LegacyGenerators.Generator g = LegacyGenerators.byId(id);
-            if (g == null) {
-                if (UNKNOWN.add(id)) LOG.warn("No legacy world generator {} is loaded; its feature does nothing", id);
-                return false;
+            g.runner().run(ctx.level(), chunkX, chunkZ);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            if (observed != null) observed.undone = true; // a failed run is not recorded
+            int n = FAILURES.incrementAndGet();
+            if (n <= 3) {
+                LOG.error("Legacy world generator {} ({}) failed in chunk {},{}", id, g.generator().getClass().getName(), chunkX, chunkZ, e);
+            } else if (n % 200 == 0) {
+                LOG.error("Legacy world generators failed {} times so far (last: {}: {})", n, id, e.toString());
             }
-            int chunkX = ctx.origin().getX() >> 4;
-            int chunkZ = ctx.origin().getZ() >> 4;
-            // what the run builds becomes a locatable structure start (LegacyGeneratorStructures); generation itself is unchanged
-            LegacyGeneratorStructures.Observation observed = LegacyGeneratorStructures.begin(ctx.level(), id);
-            var audit = org.kylepitcock.legacyconnector.core.worldgen.GenAudit.begin(g.modId(), g.generator(), org.kylepitcock.legacyconnector.core.worldgen.GenAudit.dimensionOf(ctx.level()));
-            try {
-                g.runner().run(ctx.level(), chunkX, chunkZ);
-                return true;
-            } catch (RuntimeException | LinkageError e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy world generator " + id, g.generator(), e);
-                if (observed != null) observed.undone = true; // a failed run is not recorded
-                int n = FAILURES.incrementAndGet();
-                if (n <= 3) {
-                    org.kylepitcock.legacyconnector.core.SafeLog.error(LOG, "Legacy world generator {} ({}) failed in chunk {},{}", id, g.generator().getClass().getName(), chunkX, chunkZ, e);
-                } else if (n % 200 == 0) {
-                    org.kylepitcock.legacyconnector.core.SafeLog.error(LOG, "Legacy world generators failed {} times so far (last: {}: {})", n, id, e.toString());
-                }
-                return false;
-            } finally {
-                org.kylepitcock.legacyconnector.core.worldgen.GenAudit.end(audit);
-                LegacyGeneratorStructures.end(observed);
-            }
+            return false;
         } finally {
-            org.kylepitcock.legacyconnector.core.ServerWork.exit();
+            LegacyGeneratorStructures.end(observed);
         }
     }
 }

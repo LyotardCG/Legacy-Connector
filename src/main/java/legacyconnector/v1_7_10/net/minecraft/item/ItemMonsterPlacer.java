@@ -18,44 +18,6 @@ public class ItemMonsterPlacer extends Item {
         setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabMisc);
     }
 
-    /** 1.7.10's vanilla egg ids ({@code EntityList.entityEggs} held them; here the vanilla eggs are modern items). */
-    private static final int[] MCC_VANILLA_EGGS = {50, 51, 52, 54, 55, 56, 57, 58, 59, 60, 61, 62, 65, 66, 90, 91, 92, 93, 94, 95, 96, 98, 100, 120};
-
-    /**
-     * 1.7.10's listing, one egg per id of {@code EntityList.entityEggs}: the vanilla mobs' and the eggs mods put in the table. The vanilla
-     * item lists only ids that become a modern egg (a mod's egg is its own modern item).
-     */
-    @Override
-    @SuppressWarnings("unchecked")
-    public void getSubItems(Item item, legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs tab, java.util.List list) {
-        var ids = new java.util.LinkedHashSet<Integer>();
-        for (int id : MCC_VANILLA_EGGS) ids.add(id);
-        if (!mcc$vanillaShell()) ids.addAll(EntityList.entityEggs.keySet());
-        for (int id : ids) {
-            ItemStack stack = new ItemStack(item, 1, id);
-            if (mcc$vanillaShell()) {
-                var modern = stack.mcc$modern();
-                if (modern.isEmpty() || !(modern.getItem() instanceof net.minecraft.world.item.SpawnEggItem)) continue;
-            }
-            list.add(stack);
-        }
-    }
-
-    /**
-     * 1.7.10: "Spawn" and the entity's name, or "Spawn" alone for an id with no entity (mods test for that name: Solaris's
-     * Soul Cairn refunds the shot). Ids with an egg keep the modern egg's name.
-     */
-    @Override
-    public String getItemStackDisplayName(ItemStack stack) {
-        if (mcc$vanilla == null || stack == null || org.kylepitcock.legacyconnector.v1_7_10.bridge.SpawnEggIds.eggOf(stack.getItemDamage()) != null) {
-            return super.getItemStackDisplayName(stack);
-        }
-        String name = EntityList.getStringFromID(stack.getItemDamage());
-        String out = "Spawn";
-        if (name != null) out += " " + legacyconnector.v1_7_10.net.minecraft.util.StatCollector.translateToLocal("entity." + name + ".name");
-        return out;
-    }
-
     private static final legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap EGG_ICONS =
             new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(1, "textures/items");
 
@@ -65,17 +27,12 @@ public class ItemMonsterPlacer extends Item {
         return mcc$vanilla == null;
     }
 
-    /**
-     * 1.7.10's egg icons do not depend on the damage: the shell, and the spots on later passes. Mods with an egg item of their own borrow
-     * them from the vanilla egg ({@code Items.spawn_egg.getIconFromDamageForRenderPass(theirId, pass)}, LOTR) and tint them; the vanilla
-     * egg looked the id up as a vanilla mob and drew the placeholder (a barrier) for every id no vanilla mob has.
-     */
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIconFromDamageForRenderPass(int damage, int pass) {
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-            if (pass > 0) return EGG_ICONS.registerIcon("minecraft:spawn_egg_overlay");
-            if (mcc$vanilla != null) return EGG_ICONS.registerIcon("minecraft:spawn_egg");
-        }
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return super.getIconFromDamageForRenderPass(damage, pass);
+        if (pass > 0 && mcc$vanilla == null) return EGG_ICONS.registerIcon("minecraft:spawn_egg_overlay");
+        // The vanilla egg answers with 1.7.10's shell and spots too: mods' eggs (Twilight Forest) borrow Item.spawn_egg's pass icons.
+        if (mcc$vanilla != null) return EGG_ICONS.registerIcon(pass > 0 ? "minecraft:spawn_egg_overlay" : "minecraft:spawn_egg");
         return super.getIconFromDamageForRenderPass(damage, pass);
     }
 

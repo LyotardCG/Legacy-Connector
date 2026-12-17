@@ -17,12 +17,9 @@ import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 public abstract class LevelRainHookMixin {
     @Inject(method = "getRainLevel", at = @At("RETURN"), cancellable = true, require = 0)
     private void legacyconnector$coremodRain(float partialTick, CallbackInfoReturnable<Float> cir) {
-        boolean legacy1710 = CoremodSites.RAIN_STRENGTH.listed();
-        boolean legacy1122 = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.RAIN_STRENGTH.listed();
-        if (!legacy1710 && !legacy1122) return;
+        if (!CoremodSites.RAIN_STRENGTH.listed()) return;
         float strength = cir.getReturnValueF();
-        float changed = legacy1710 ? CoremodSites.rainStrength((Level) (Object) this, strength, partialTick) : strength;
-        if (legacy1122) changed = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.rainStrength((Level) (Object) this, changed, partialTick);
+        float changed = CoremodSites.rainStrength((Level) (Object) this, strength, partialTick);
         if (changed != strength) cir.setReturnValue(changed);
     }
 }

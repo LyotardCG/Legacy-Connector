@@ -115,7 +115,7 @@ public class FMLClientHandler {
     }
 
     public void refreshResources() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        net.minecraft.client.Minecraft.getInstance().reloadResourcePacks();
     }
 
     public legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side getSide() {
@@ -173,34 +173,8 @@ public class FMLClientHandler {
         org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(guiMultiplayer, serverEntry.serverIP, serverEntry);
     }
 
-    /** FML's packs by mod id: one per mod, also in {@link #resourcePackList} (mods insert their own packs next to theirs by index). */
-    private final java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> resourcePackMap = new java.util.concurrent.ConcurrentHashMap<>();
-
     /** The resource pack of a mod's files (its jar or folder), or null for an unknown mod. */
     public legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack getResourcePackFor(String modId) {
-        if (modId == null) return null;
-        var known = resourcePackMap.get(modId);
-        if (known != null) return known;
-        var pack = mcc$newPack(modId);
-        if (pack == null) return null;
-        var first = resourcePackMap.putIfAbsent(modId, pack);
-        if (first != null) return first;
-        try {
-            if (legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager()
-                    instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager manager) manager.mcc$addModPack(pack);
-        } catch (RuntimeException | LinkageError e) {
-            // no client resource manager yet: the pack is still in the list
-        }
-        var list = resourcePackList;
-        if (list != null) {
-            synchronized (list) {
-                if (!list.contains(pack)) list.add(pack);
-            }
-        }
-        return pack;
-    }
-
-    private legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack mcc$newPack(String modId) {
         // a legacy mod: FML's pack over its jar or folder, which knows its mod container
         var legacy = modId == null ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader.instance().getIndexedModList().get(modId);
         if (legacy != null && legacy.getSource() != null && legacy.getSource().exists()) {

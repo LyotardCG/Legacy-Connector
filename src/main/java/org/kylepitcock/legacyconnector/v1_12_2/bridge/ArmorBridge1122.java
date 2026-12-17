@@ -100,8 +100,7 @@ public final class ArmorBridge1122 {
         for (var slot : SLOTS) {
             Item item = legacy(player, slot);
             var stack = player.getItemBySlot(slot);
-            if (item instanceof ItemArmor && !(item instanceof ISpecialArmor) && stack.isDamageableItem())
-                stack.hurtAndBreak(org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.cappedWear(stack, amount), player, slot);
+            if (item instanceof ItemArmor && !(item instanceof ISpecialArmor) && stack.isDamageableItem()) stack.hurtAndBreak(org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710.cappedWear(stack, amount), player, mcc$e -> mcc$e.broadcastBreakEvent(slot));
         }
     }
 }

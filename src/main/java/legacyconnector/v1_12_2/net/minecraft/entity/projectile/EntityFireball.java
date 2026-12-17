@@ -216,12 +216,6 @@ public abstract class EntityFireball extends Entity {
     protected abstract void onImpact(RayTraceResult result);
 
     @Override
-    public boolean mcc$impact(RayTraceResult hit) {
-        onImpact(hit);
-        return true;
-    }
-
-    @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
         tag.setInteger("xTile", xTile);
         tag.setInteger("yTile", yTile);

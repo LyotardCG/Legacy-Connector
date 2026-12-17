@@ -67,14 +67,16 @@ public final class DragonApiClientEvents {
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
         // 1.7.10's origin: the viewing player, also in third person (see RenderEvents1710.legacyOrigin)
-        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick());
         RenderManager.renderPosX = origin.x;
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;
         var buffers = mc.renderBuffers().bufferSource();
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getModelViewMatrix());
-        if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
-        int previousPass = ForgeHooksClient.mcc$swapRenderPass(pass); // MinecraftForgeClient.getRenderPass(), as during renderEntities
+        var pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.last().pose().set(e.getPoseStack().last().pose());
+        pose.last().normal().set(e.getPoseStack().last().normal());
+        int previousPass = ForgeHooksClient.mcc$get$renderPass();
+        ForgeHooksClient.mcc$set$renderPass(pass); // MinecraftForgeClient.getRenderPass(), as during renderEntities
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         try {
             ENTITY_RENDERING_LOOP.send(ev);

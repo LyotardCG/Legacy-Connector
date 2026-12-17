@@ -43,19 +43,6 @@ public final class NetworkBridge {
         return CHANNELS.computeIfAbsent(name, Channel::new);
     }
 
-    /**
-     * A channel message a tile's description packet carried ({@code getDescriptionPacket} returning {@code wrapper.getPacketFrom(message)}: OpenModularTurrets'
-     * turret bases, Minechem's decomposer): handled by the channel's client handler on the client thread, as FML did when that packet arrived. No reply.
-     */
-    public static void deliverToClient(String channelName, int discriminator, byte[] data) {
-        Channel channel = CHANNELS.get(channelName);
-        if (channel == null) {
-            LOG.debug("Description message on unknown legacy channel {}", channelName);
-            return;
-        }
-        channel.handleClient(new LegacyPayload(VERSION, channelName, discriminator, data));
-    }
-
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         Channel channel = CHANNELS.get(payload.channel());
         if (channel == null) {
@@ -109,37 +96,12 @@ public final class NetworkBridge {
             return encode(message);
         }
 
-        void handleClient(LegacyPayload payload) {
-            var handler = clientHandlers.get(payload.discriminator());
-            Class<? extends IMessage> type = types.get(payload.discriminator());
-            if (handler == null && type != null) handler = clientByType.get(type);
-            if (handler == null || type == null) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.packetDropped("no client handler", name, "#" + payload.discriminator());
-                if (unhandled.add("false:" + payload.discriminator())) {
-                    LOG.warn("Legacy message #{} ({}) in a tile description on channel {} has no client handler: dropped", payload.discriminator(),
-                            type == null ? "unknown type" : type.getName(), name);
-                }
-                return;
-            }
-            try {
-                var ctor = type.getDeclaredConstructor();
-                ctor.setAccessible(true);
-                IMessage message = ctor.newInstance();
-                message.fromBytes(org.kylepitcock.legacyconnector.core.network.LegacyBuffers.message(payload.discriminator(), payload.data()));
-                handler.onMessage(message, new MessageContext(Side.CLIENT, null));
-            } catch (Exception e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy network message handler", type, e);
-                LOG.error("Legacy description message {} on channel {} failed", type.getName(), name, e);
-            }
-        }
-
         void handle(LegacyPayload payload, IPayloadContext context) {
             boolean toServer = context.player() instanceof ServerPlayer;
             var handler = (toServer ? serverHandlers : clientHandlers).get(payload.discriminator());
             Class<? extends IMessage> type = types.get(payload.discriminator());
             if (handler == null && type != null) handler = (toServer ? serverByType : clientByType).get(type);
             if (handler == null || type == null) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.packetDropped(toServer ? "no server handler" : "no client handler", name, "#" + payload.discriminator());
                 if (unhandled.add(toServer + ":" + payload.discriminator())) {
                     LOG.warn("Legacy message #{} ({}) arrived {} on channel {}, which has no handler for it: dropped", payload.discriminator(),
                             type == null ? "unknown type" : type.getName(), toServer ? "at the server" : "at the client", name);
@@ -155,16 +117,9 @@ public final class NetworkBridge {
                         ? new MessageContext(Side.SERVER, new NetHandlerPlayServer((EntityPlayerMP) EntityBridge.wrap(context.player())))
                         : new MessageContext(Side.CLIENT, null);
                 if (TRACE && traced++ < 400) LOG.info("Legacy message {} on channel {} arrived {} (player {})", type.getName(), name, toServer ? "at the server" : "at the client", context.player().getName().getString());
-                // a player's packet is one explicit action: the server-side handler's reads load chunks as in 1.7.10 (LOTR's map travel
-                // reads the destination's surface height before it moves the player)
-                IMessage[] reply0 = new IMessage[1];
-                var h = handler;
-                if (toServer) legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> reply0[0] = h.onMessage(message, ctx));
-                else reply0[0] = handler.onMessage(message, ctx);
-                IMessage reply = reply0[0];
+                IMessage reply = handler.onMessage(message, ctx);
                 if (reply != null) context.reply(encode(reply));
             } catch (Exception e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy network message handler", type, e);
                 LOG.error("Legacy message {} on channel {} failed", type.getName(), name, e);
             }
         }
@@ -196,7 +151,6 @@ public final class NetworkBridge {
                 message.fromBytes(org.kylepitcock.legacyconnector.core.network.LegacyBuffers.message(payload.discriminator(), payload.data()));
                 handler.onMessage(message, new MessageContext(Side.SERVER, new NetHandlerPlayServer((EntityPlayerMP) EntityBridge.wrap(player))));
             } catch (Exception e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy network message handler", type, e);
                 LOG.error("Legacy message {} on channel {} failed", type.getName(), name, e);
             }
         }

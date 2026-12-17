@@ -71,134 +71,8 @@ public final class CoremodSites1122 {
     public static final Site ITEM_ENTITY_TICK = CoremodSites.site("item entity tick", new Class<?>[] {ENTITY_ITEM},
             "net/minecraft/entity/item/EntityItem.func_70071_h_()V#after:aload 0", "net/minecraft/entity/item/EntityItem.func_70071_h_()V#head");
 
-    /**
-     * The gravity constants themselves, where a hook stands in for the number (0.08 in the living travel, 0.04 item, 0.05 arrow): the modern gravity is scaled by
-     * the hook's answer over that number (the same places as {@code CoremodSites.GRAVITY_*}, with 1.12.2 views). Value: the entity.
-     */
-    public static final Site GRAVITY_LIVING = CoremodSites.site("living entity gravity constant (1.12.2)", new Class<?>[] {ENTITY},
-            "net/minecraft/entity/EntityLivingBase.func_191986_a(FFF)V#const:0.08");
-    public static final Site GRAVITY_ITEM = CoremodSites.site("item gravity constant (1.12.2)", new Class<?>[] {ENTITY},
-            "net/minecraft/entity/item/EntityItem.func_70071_h_()V#const:0.03999999910593033").returns(double.class);
-    public static final Site GRAVITY_ARROW = CoremodSites.site("arrow gravity constant (1.12.2)", new Class<?>[] {ENTITY},
-            "net/minecraft/entity/projectile/EntityArrow.func_70071_h_()V#const:0.05");
-
-    /** World.getRainStrength: a hook that stands in for the whole answer (a tail hook returning its own value, or a head hook). Values: world, partial tick. */
-    public static final Site RAIN_STRENGTH = CoremodSites.site("rain strength (1.12.2)", new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.world.World.class, float.class},
-            "net/minecraft/world/World.func_72867_j(F)F#tail", "net/minecraft/world/World.func_72867_j(F)F#after:aload 0").returns(float.class);
-
-    private static final ThreadLocal<Boolean> IN_RAIN = new ThreadLocal<>();
-
-    /** {@link #RAIN_STRENGTH}; a hook that asks the world itself gets the game's answer. */
-    public static float rainStrength(net.minecraft.world.level.Level level, float strength, float partialTick) {
-        if (!RAIN_STRENGTH.active() || IN_RAIN.get() != null) return strength;
-        IN_RAIN.set(Boolean.TRUE);
-        try {
-            return RAIN_STRENGTH.replace(strength, WorldBridge1122.wrap(level), partialTick) instanceof Number n ? n.floatValue() : strength;
-        } finally {
-            IN_RAIN.remove();
-        }
-    }
-
-    /** {@link #GRAVITY_LIVING}, {@link #GRAVITY_ITEM}, {@link #GRAVITY_ARROW}. */
-    public static double gravityConstant(net.minecraft.world.entity.Entity entity, double gravity) {
-        if (gravity == 0.0) return gravity;
-        Site site = entity instanceof net.minecraft.world.entity.LivingEntity ? GRAVITY_LIVING
-                : entity instanceof net.minecraft.world.entity.item.ItemEntity ? GRAVITY_ITEM
-                : entity instanceof net.minecraft.world.entity.projectile.AbstractArrow ? GRAVITY_ARROW : null;
-        if (site == null || !site.active()) return gravity;
-        double constant = site == GRAVITY_LIVING ? 0.08 : site == GRAVITY_ITEM ? 0.03999999910593033 : 0.05;
-        return CoremodSites.scaleGravity(site, constant, gravity, EntityBridge1122.wrap(entity));
-    }
-
-    /** Whether one of the gravity constant sites has a hook (known from the start). */
-    public static boolean gravityConstantListed() {
-        return GRAVITY_LIVING.listed() || GRAVITY_ITEM.listed() || GRAVITY_ARROW.listed();
-    }
-
-    private static final Class<?> LEGACY_WORLD = legacyconnector.v1_12_2.net.minecraft.world.World.class;
-    private static final Class<?> LEGACY_VEC3D = legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.class;
-
-    /** EntityRenderer.updateFogColor, after the fog colour vector was computed: the hook answers the colour (client). Values: the world. */
-    public static final Site FOG_COLOR = CoremodSites.site("fog colour (1.12.2)", new Class<?>[] {LEGACY_WORLD},
-            "net/minecraft/client/renderer/EntityRenderer.func_78466_h(F)V#after:astore 9").returns(LEGACY_VEC3D);
-
-    /** EntityRenderer.updateFogColor, after the sky colour vector was computed (client). Values: the world. */
-    public static final Site SKY_COLOR = CoremodSites.site("sky colour (1.12.2)", new Class<?>[] {LEGACY_WORLD},
-            "net/minecraft/client/renderer/EntityRenderer.func_78466_h(F)V#after:astore 5").returns(LEGACY_VEC3D);
-
-    /**
-     * Forge's World.getSunBrightnessBody (client sky brightness, 1.21: ClientLevel.getSkyDarken), the 0.8 of its result {@code f * 0.8 + 0.2}: the hook
-     * answers the scale. Values: none.
-     */
-    public static final Site SKY_BRIGHTNESS_SCALE = CoremodSites.site("sky brightness scale", new Class<?>[0],
-            "net/minecraft/world/World.getSunBrightnessBody(F)F#const:0.8").returns(float.class);
-    /**
-     * The same method, the 0.2 floor of its result. The key names the first patched 0.2; the method has two (also in {@code cos * 2 + 0.2}), and the
-     * place is the floor of the result, the one coremods recorded under this key patch. Values: none.
-     */
-    public static final Site SKY_BRIGHTNESS_FLOOR = CoremodSites.site("sky brightness floor", new Class<?>[0],
-            "net/minecraft/world/World.getSunBrightnessBody(F)F#const:0.2").returns(float.class);
-
-    /** {@link #SKY_BRIGHTNESS_SCALE} and {@link #SKY_BRIGHTNESS_FLOOR}: the constant after the hooks. */
-    public static float skyBrightnessConstant(Site site, float value) {
-        return site.active() ? ((Number) site.modify(0, value)).floatValue() : value;
-    }
-
-    /** EntityRenderer.updateLightmap, the call of {@code World.getSunBrightness}: the hook answers in its place (client). Values: the world. */
-    public static final Site WORLD_BRIGHTNESS = CoremodSites.site("sun brightness of the lightmap (1.12.2)", new Class<?>[] {LEGACY_WORLD},
-            "net/minecraft/client/renderer/EntityRenderer.func_78472_g(F)V#replace:func_72971_b(F)F").returns(float.class);
-
-    /** EntityRenderer.orientCamera, after the third-person distance was read: the hook answers the distance (client). Values: the distance. */
-    public static final Site CAMERA_ZOOM = CoremodSites.site("third-person camera distance (1.12.2)", new Class<?>[] {double.class},
-            "net/minecraft/client/renderer/EntityRenderer.func_78467_g(F)V#after:dstore 10").returns(double.class);
-
-    private static final ThreadLocal<Boolean> IN_VIEW = new ThreadLocal<>();
-
-    /** {@link #FOG_COLOR} / {@link #SKY_COLOR}: the hook's colour (a hook that asks the world itself gets the game's answer), or the game's. */
-    public static net.minecraft.world.phys.Vec3 viewColor(Site site, net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 colour) {
-        if (!site.listed() || !site.active() || IN_VIEW.get() != null) return colour;
-        IN_VIEW.set(Boolean.TRUE);
-        try {
-            return site.replace(null, WorldBridge1122.wrap(level)) instanceof legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d v
-                    ? new net.minecraft.world.phys.Vec3(v.x, v.y, v.z) : colour;
-        } finally {
-            IN_VIEW.remove();
-        }
-    }
-
-    /** {@link #WORLD_BRIGHTNESS}. */
-    public static float lightmapBrightness(net.minecraft.world.level.Level level, float brightness) {
-        if (!WORLD_BRIGHTNESS.listed() || !WORLD_BRIGHTNESS.active() || IN_VIEW.get() != null) return brightness;
-        IN_VIEW.set(Boolean.TRUE);
-        try {
-            return WORLD_BRIGHTNESS.replace(brightness, WorldBridge1122.wrap(level)) instanceof Number n ? n.floatValue() : brightness;
-        } finally {
-            IN_VIEW.remove();
-        }
-    }
-
-    /** {@link #CAMERA_ZOOM}. */
-    public static float cameraZoom(float distance) {
-        if (!CAMERA_ZOOM.listed() || !CAMERA_ZOOM.active()) return distance;
-        return CAMERA_ZOOM.replace((double) distance, (double) distance) instanceof Number n ? n.floatValue() : distance;
-    }
-
     private static final Class<?> LIVING = legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class;
     private static final Class<?> BLOCK_STATE = legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class;
-
-    /**
-     * EntityLivingBase.attackEntityFrom, the damage a falling anvil or block does to the helmet: the hook's factor multiplies it (two places of the same
-     * arithmetic, each hook method counted once). Values: the entity.
-     */
-    public static final Site HELMET_DAMAGE = CoremodSites.site("helmet damage factor", new Class<?>[] {LIVING},
-            "net/minecraft/entity/EntityLivingBase.func_70097_a(Lnet/minecraft/util/DamageSource;F)Z#after:aload 0",
-            "net/minecraft/entity/EntityLivingBase.func_70097_a(Lnet/minecraft/util/DamageSource;F)Z#after:fmul").returns(float.class);
-
-    /** {@link #HELMET_DAMAGE}: the damage the game does to the helmet, scaled by the hook's factor. */
-    public static float helmetDamage(net.minecraft.world.entity.LivingEntity entity, float damage) {
-        if (!HELMET_DAMAGE.listed() || !HELMET_DAMAGE.active()) return damage;
-        return HELMET_DAMAGE.replace(1.0F, EntityBridge1122.wrap(entity)) instanceof Number n ? damage * n.floatValue() : damage;
-    }
 
     /** BlockFalling.canFallThrough, last thing: the hook answers the value. Values: the value, the state. */
     public static final Site FALL_THROUGH = CoremodSites.site("block falls through a state", new Class<?>[] {boolean.class, BLOCK_STATE},
@@ -866,8 +740,7 @@ public final class CoremodSites1122 {
     public static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
         if (!CoremodSites.any()) return;
         CoremodSites.reportOnStart(gameBus);
-        CoremodSitesMore1122.register(gameBus); // round 6 (also initialises its sites before the start report)
-        if (ENTITY_TICK.listed()) gameBus.addListener((net.minecraftforge.event.tick.EntityTickEvent.Pre e) -> {
+        if (ENTITY_TICK.listed()) gameBus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Pre e) -> {
             if (ENTITY_TICK.active()) ENTITY_TICK.fire(EntityBridge1122.wrap(e.getEntity()));
         });
         if (ITEM_ENTITY_TICK.listed()) gameBus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Pre e) -> {

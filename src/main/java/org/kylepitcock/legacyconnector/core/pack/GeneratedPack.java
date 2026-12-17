@@ -41,12 +41,7 @@ public final class GeneratedPack implements PackResources {
 
     private final String location;
     private final PackType type;
-    /**
-     * The pack's files. Several generators write the same tag file (the 1.7.10 and 1.12.2 tool tags both write {@code minecraft:pickaxes},
-     * {@code enchantable/mining}, {@code mineable/pickaxe}, ...): a tag file written twice holds the values of both ({@link TagFileMap}),
-     * so one legacy version's tags no longer replace another's.
-     */
-    private final TreeMap<String, Supplier<byte[]>> files = new TagFileMap();
+    private final TreeMap<String, Supplier<byte[]>> files = new TreeMap<>();
 
     private GeneratedPack(String location, PackType type, boolean recipes) {
         this(location, type, recipes, false);
@@ -84,89 +79,23 @@ public final class GeneratedPack implements PackResources {
         List<Contributor> all = new java.util.ArrayList<>(recipes ? RECIPE_CONTRIBUTORS : CONTRIBUTORS);
         if (!recipes) all.addAll(LATE_CONTRIBUTORS);
         BUILDING.incrementAndGet();
-        StringBuilder slow = new StringBuilder();
-        long started = System.nanoTime();
         try {
             for (Contributor c : all) {
-                long t = System.nanoTime();
                 try {
                     c.contribute(type, files);
                 } catch (RuntimeException | LinkageError e) {
                     LoggerFactory.getLogger("LegacyConnector/Pack").error("Generated pack contributor {} failed", c, e);
                 }
-                long ms = (System.nanoTime() - t) / 1_000_000;
-                if (ms >= 100) slow.append(' ').append(contributorName(c)).append('=').append(ms);
             }
         } finally {
             BUILDING.decrementAndGet();
         }
-        if (type == PackType.CLIENT_RESOURCES && !recipes) addLegacyAtlasFolders(files);
-        LoggerFactory.getLogger("LegacyConnector/Pack").info("[LegacyConnector/Perf] {} pack built in {} ms; contributors over 100 ms:{}",
-                type == PackType.SERVER_DATA ? "data" : "asset", (System.nanoTime() - started) / 1_000_000, slow.isEmpty() ? " none" : slow);
-        dump();
+        if (type == PackType.SERVER_DATA) org.kylepitcock.legacyconnector.forge.compat.data.DataFormat120.apply(files);
         if (SPILL && !files.isEmpty()) {
             PackSpill spill = new PackSpill(location);
             files.replaceAll((path, data) -> spill.wrap(data));
         }
-        LoggerFactory.getLogger("LegacyConnector/Pack").info("Generated {} {} file(s) for legacy mods (opened by {})", files.size(),
-                type == PackType.SERVER_DATA ? "data" : "asset", openedBy());
-    }
-
-    /** A contributor's class, or for a lambda the class that declared it (its name up to "$$Lambda"). */
-    /**
-     * The legacy texture folders ({@code textures/blocks}, {@code textures/items}) join the modern block atlas as directory sources, once.
-     * Translated jars used to carry these sources each; the atlas merges the configuration of every pack, so a pack with a hundred
-     * legacy jars listed every pack two hundred times while the resources reloaded (seconds, on one thread).
-     */
-    private static void addLegacyAtlasFolders(Map<String, Supplier<byte[]>> out) {
-        String path = "assets/minecraft/atlases/blocks.json";
-        Supplier<byte[]> existing = out.get(path);
-        com.google.gson.JsonObject atlas;
-        try {
-            atlas = existing == null ? new com.google.gson.JsonObject()
-                    : com.google.gson.JsonParser.parseString(new String(existing.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (RuntimeException e) {
-            LoggerFactory.getLogger("LegacyConnector/Pack").warn("The generated block atlas configuration could not be read; the legacy folders are added to a new one", e);
-            atlas = new com.google.gson.JsonObject();
-        }
-        com.google.gson.JsonArray sources = atlas.has("sources") ? atlas.getAsJsonArray("sources") : new com.google.gson.JsonArray();
-        com.google.gson.JsonArray merged = new com.google.gson.JsonArray();
-        for (String folder : new String[] {"blocks", "items"}) {
-            com.google.gson.JsonObject dir = new com.google.gson.JsonObject();
-            dir.addProperty("type", "directory");
-            dir.addProperty("source", folder);
-            dir.addProperty("prefix", folder + "/");
-            merged.add(dir);
-        }
-        for (var s : sources) if (!merged.contains(s)) merged.add(s);
-        atlas.add("sources", merged);
-        byte[] bytes = atlas.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        out.put(path, () -> bytes);
-    }
-
-    private static String contributorName(Contributor c) {
-        String n = c.getClass().getName();
-        int lambda = n.indexOf("$$Lambda");
-        if (lambda >= 0) n = n.substring(0, lambda);
-        return n.substring(n.lastIndexOf('.') + 1);
-    }
-
-    /**
-     * The game code that opened the pack (the first frames outside this class and the pack machinery): every build translates all legacy
-     * assets or data again, so an unexpected extra build shows in the log with its cause.
-     */
-    private static String openedBy() {
-        try {
-            return StackWalker.getInstance().walk(frames -> frames
-                    .filter(f -> !f.getClassName().startsWith("org.kylepitcock.legacyconnector.core.pack.")
-                            && !f.getClassName().startsWith("net.minecraft.server.packs.")
-                            && !f.getClassName().startsWith("java.") && !f.getClassName().startsWith("jdk."))
-                    .limit(3)
-                    .map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
-                    .collect(java.util.stream.Collectors.joining(" < ")));
-        } catch (RuntimeException e) {
-            return "?";
-        }
+        LoggerFactory.getLogger("LegacyConnector/Pack").info("Generated {} {} file(s) for legacy mods", files.size(), type == PackType.SERVER_DATA ? "data" : "asset");
     }
 
     /** perf.packSpill: file contents leave the heap once read (see PackSpill). */
@@ -353,86 +282,5 @@ public final class GeneratedPack implements PackResources {
 
     @Override
     public void close() {
-    }
-
-    /** {@code debug.dumpPacks}: writes this pack's files to {@code <folder>/<pack id>/}, replacing the previous dump of the same pack. */
-    private void dump() {
-        java.nio.file.Path root = org.kylepitcock.legacyconnector.core.LegacyConfig.dumpPacksDir();
-        if (root == null || files.isEmpty()) return;
-        java.nio.file.Path dir = root.resolve(location.id().replaceAll("[^A-Za-z0-9._-]", "_") + (type == PackType.SERVER_DATA ? "_data" : "_assets"));
-        int written = 0;
-        try {
-            if (java.nio.file.Files.isDirectory(dir)) {
-                try (var walk = java.nio.file.Files.walk(dir)) {
-                    for (java.nio.file.Path p : (Iterable<java.nio.file.Path>) walk.sorted(java.util.Comparator.reverseOrder())::iterator) java.nio.file.Files.deleteIfExists(p);
-                }
-            }
-            for (var e : files.entrySet()) {
-                java.nio.file.Path out = dir.resolve(e.getKey()).normalize();
-                if (!out.startsWith(dir)) continue;
-                byte[] bytes;
-                try {
-                    bytes = e.getValue().get();
-                } catch (RuntimeException ex) {
-                    continue;
-                }
-                if (bytes == null) continue;
-                java.nio.file.Files.createDirectories(out.getParent());
-                java.nio.file.Files.write(out, bytes);
-                written++;
-            }
-            LoggerFactory.getLogger("LegacyConnector/Pack").info("Dumped {} generated file(s) to {}", written, dir.toAbsolutePath());
-        } catch (java.io.IOException | RuntimeException e) {
-            LoggerFactory.getLogger("LegacyConnector/Pack").warn("Could not dump the generated pack to {}: {}", dir.toAbsolutePath(), e.toString());
-        }
-    }
-
-    /** A file map that unions the values of a tag file written more than once, instead of keeping only one copy. */
-    static final class TagFileMap extends TreeMap<String, Supplier<byte[]>> {
-        static boolean isTag(String path) {
-            return path.startsWith("data/") && path.contains("/tags/") && path.endsWith(".json");
-        }
-
-        @Override
-        public Supplier<byte[]> put(String key, Supplier<byte[]> value) {
-            Supplier<byte[]> old = super.get(key);
-            if (old == null || value == null || !isTag(key)) return super.put(key, value);
-            return super.put(key, union(old, value));
-        }
-
-        @Override
-        public Supplier<byte[]> merge(String key, Supplier<byte[]> value, java.util.function.BiFunction<? super Supplier<byte[]>, ? super Supplier<byte[]>, ? extends Supplier<byte[]>> fn) {
-            if (!isTag(key)) return super.merge(key, value, fn);
-            Supplier<byte[]> old = super.get(key);
-            Supplier<byte[]> merged = old == null ? value : union(old, value);
-            super.put(key, merged);
-            return merged;
-        }
-
-        static Supplier<byte[]> union(Supplier<byte[]> a, Supplier<byte[]> b) {
-            return () -> {
-                byte[] x = a.get(), y = b.get();
-                try {
-                    com.google.gson.JsonObject jx = com.google.gson.JsonParser.parseString(new String(x, StandardCharsets.UTF_8)).getAsJsonObject();
-                    com.google.gson.JsonObject jy = com.google.gson.JsonParser.parseString(new String(y, StandardCharsets.UTF_8)).getAsJsonObject();
-                    com.google.gson.JsonObject out = new com.google.gson.JsonObject();
-                    boolean replace = (jx.has("replace") && jx.get("replace").getAsBoolean()) || (jy.has("replace") && jy.get("replace").getAsBoolean());
-                    out.addProperty("replace", replace);
-                    com.google.gson.JsonArray values = new com.google.gson.JsonArray();
-                    Set<String> seen = new HashSet<>();
-                    for (com.google.gson.JsonObject j : List.of(jx, jy)) {
-                        if (!j.has("values")) continue;
-                        for (com.google.gson.JsonElement v : j.getAsJsonArray("values")) {
-                            String id = v.isJsonObject() ? v.getAsJsonObject().get("id").getAsString() : v.getAsString();
-                            if (seen.add(id)) values.add(v);
-                        }
-                    }
-                    out.add("values", values);
-                    return out.toString().getBytes(StandardCharsets.UTF_8);
-                } catch (RuntimeException e) {
-                    return y; // not a tag file after all: the later copy, as before
-                }
-            };
-        }
     }
 }

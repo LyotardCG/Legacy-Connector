@@ -115,8 +115,6 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
                     LOG.info("Legacy block renderer {} draws nothing for {} at {} (render id {}): its tile entity {} has a special renderer",
                             handler.getClass().getName(), block.getClass().getName(), pos, renderId, describeTile(level, pos));
                 } else {
-                    org.kylepitcock.legacyconnector.core.degraded.RenderAudit.model(org.kylepitcock.legacyconnector.core.degraded.DegradedOwners.of(block.getClass()),
-                            "block " + block.getClass().getName() + " (render id " + renderId + ")", "ISBRH handler " + handler.getClass().getName() + " baked no quads");
                     LOG.warn("Legacy block renderer {} drew nothing for {} (render id {}, tile entity at {}: {})", handler.getClass().getName(),
                             block.getClass().getName(), renderId, pos, describeTile(level, pos));
                 }
@@ -253,14 +251,8 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
         // the same handler would draw each other's pass (the overlay twice and the stone never: a see-through block). The legacy
         // client had one render thread, so the calls of one handler are made one at a time (different handlers still run in parallel).
         if (builtIn != null) return captureLocked(handler, level, pos, pass);
-        // the capture lock first, then the handler's monitor: the order every thread uses (RenderContext.holdItemLock)
-        RenderContext.holdCaptureLock();
-        try {
-            synchronized (lock) {
-                return captureLocked(handler, level, pos, pass);
-            }
-        } finally {
-            RenderContext.releaseCaptureLock();
+        synchronized (lock) {
+            return captureLocked(handler, level, pos, pass);
         }
     }
 
@@ -287,17 +279,12 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
             if (shifted != null) access = shifted;
             else ox = oz = 0;
             if (builtIn == null) RenderContext.setDefaultSheet(ownSheet147(block));
-            RenderBlocks renderBlocks = new RenderBlocks(access);
-            // 1.7.10's renderBlockByRenderType, before it handed a block to its handler: the block's bounds for this position, then
-            // the render bounds from them. A handler drawing renderStandardBlock without setting bounds drew the block's own box (a
-            // flower pot subclass's pot was a full cube with the default render bounds).
-            try {
-                block.setBlockBoundsBasedOnState(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz);
-            } catch (RuntimeException | LinkageError e) {
-                // the bounds the block already has
-            }
-            renderBlocks.setRenderBoundsFromBlock(block);
-            handler.renderWorldBlock(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz, block, currentRenderId(), renderBlocks);
+            // renderBlockByRenderType gave the handler a renderer that already had the block's bounds (IC2's charge pad: a quarter block high,
+            // set in its constructor, drawn by a handler that only calls renderStandardBlock)
+            RenderBlocks renderer = new RenderBlocks(access);
+            block.setBlockBoundsBasedOnState(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz);
+            renderer.setRenderBoundsFromBlock(block);
+            handler.renderWorldBlock(access, pos.getX() - ox, pos.getY(), pos.getZ() - oz, block, currentRenderId(), renderer);
         } catch (RuntimeException | LinkageError e) {
             if (FAILED.add(block.getClass().getName())) {
                 LOG.error("Legacy block renderer for {} failed; the block keeps its generated model (render id {}, tile entity at {}: {})", block.getClass().getName(),

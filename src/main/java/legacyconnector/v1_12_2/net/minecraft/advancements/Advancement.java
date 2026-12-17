@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * object was never registered by its constructor in 1.12 either).
  */
 public class Advancement {
-    private final net.minecraft.advancements.AdvancementHolder holder;
+    private final net.minecraft.advancements.Advancement holder;
     private final ResourceLocation id;
     private final Advancement parent;
     private final DisplayInfo display;
@@ -39,26 +39,6 @@ public class Advancement {
 
     public String[][] getRequirements() {
         if (holder == null) return requirements;
-        var list = holder.value().requirements().requirements();
-        String[][] out = new String[list.size()][];
-        for (int i = 0; i < out.length; i++) out[i] = list.get(i).toArray(new String[0]);
-        return out;
-    }
-
-    /** 1.12's constructor (id, parent, display, rewards, criteria by name, requirements). */
-    public Advancement(ResourceLocation id, Advancement parent, DisplayInfo display, AdvancementRewards rewards, java.util.Map<String, Criterion> criteria,
-            String[][] requirements) {
-        this.holder = null;
-        this.id = id;
-        this.parent = parent;
-        this.display = display;
-        this.rewards = rewards;
-        this.criteria = criteria == null ? java.util.Map.of() : criteria;
-        this.requirements = requirements == null ? new String[0][] : requirements;
-    }
-
-    public String[][] getRequirements() {
-        if (holder == null) return requirements;
         return holder.getRequirements();
     }
 
@@ -71,15 +51,11 @@ public class Advancement {
     }
 
     public ResourceLocation getId() {
-        if (holder == null) return id;
-        return new ResourceLocation(holder.id().getNamespace(), holder.id().getPath());
+        return new ResourceLocation(holder.getId().getNamespace(), holder.getId().getPath());
     }
 
     public Advancement getParent() {
-        if (holder == null) return parent;
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        var parent = holder.value().parent().orElse(null);
-        return parent == null || server == null ? null : mcc$of(server.getAdvancements().get(parent));
+        return mcc$of(holder.getParent());
     }
 
     /** The criteria by name (each names its modern trigger). */
@@ -91,41 +67,34 @@ public class Advancement {
     }
 
     public AdvancementRewards getRewards() {
-        if (holder == null) return rewards;
-        return new AdvancementRewards(holder.value().rewards());
+        return new AdvancementRewards(holder.getRewards());
     }
 
     public int getRequirementCount() {
-        if (holder == null) return requirements.length;
-        return holder.value().requirements().size();
+        return holder.getRequirements().length;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent getDisplayText() {
-        if (holder == null) {
-            return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(display != null && display.getTitle() != null
-                    ? display.getTitle().getUnformattedText() : String.valueOf(id));
-        }
-        return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(holder.value().name().map(c -> c.getString()).orElse(getId().toString()));
+        return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(holder.getChatComponent().getString());
     }
 
     /** How it shows in the advancements screen (null for a hidden-root or recipe advancement without display). */
     public DisplayInfo getDisplay() {
-        if (holder == null) return display;
-        return DisplayInfo.mcc$of(holder.value().display().orElse(null));
+        return DisplayInfo.mcc$of(holder.getDisplay());
     }
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof Advancement a && java.util.Objects.equals(a.getId(), getId());
+        return o instanceof Advancement a && a.holder.getId().equals(holder.getId());
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hashCode(getId());
+        return holder.getId().hashCode();
     }
 
     @Override
     public String toString() {
-        return "SimpleAdvancement{id=" + getId() + '}';
+        return "SimpleAdvancement{id=" + holder.getId() + '}';
     }
 }

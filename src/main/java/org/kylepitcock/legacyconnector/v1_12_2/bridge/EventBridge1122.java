@@ -41,7 +41,6 @@ public final class EventBridge1122 {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 event " + event.getClass().getSimpleName() + " handler", null, e);
             long now = System.currentTimeMillis();
             Long last = LAST_WARNING.get(event.getClass());
             if (last == null || now - last > 60_000L) {
@@ -123,17 +122,9 @@ public final class EventBridge1122 {
 
         bus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityJoinWorldEvent.class)) return;
-            Side side = e.getLevel() instanceof net.minecraft.server.level.ServerLevel
-                    ? Side.SERVER
-                    : e.getLevel().isClientSide() ? Side.CLIENT : null;
-            Side previousSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$enterEffectiveSide(side);
-            try {
-                var view = EntityBridge1122.wrap(e.getEntity());
-                if (view != null && post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityJoinWorldEvent(view, WorldBridge1122.wrap(e.getLevel())))) {
-                    e.setCanceled(true);
-                }
-            } finally {
-                legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$restoreEffectiveSide(previousSide);
+            var view = EntityBridge1122.wrap(e.getEntity());
+            if (view != null && post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityJoinWorldEvent(view, WorldBridge1122.wrap(e.getLevel())))) {
+                e.setCanceled(true);
             }
         });
         // World.addEventListener: the listeners of a legacy world view hear of every entity of the level, not only of those added through its API
@@ -173,16 +164,6 @@ public final class EventBridge1122 {
                 e.setOutput(Stacks1122.toModern(legacy.getOutput()));
                 e.setCost(legacy.getCost());
                 e.setMaterialCost(legacy.getMaterialCost());
-            }
-        });
-        // GameRegistry.registerFuelHandler: as in 1.12's furnace, the handlers give the burn time of what is no fuel by the usual rules, for any item
-        bus.addListener((net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent e) -> {
-            if (e.getBurnTime() > 0 || e.getItemStack().isEmpty() || !legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.mcc$hasFuelHandlers()) return;
-            try {
-                int t = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.getFuelValue(Stacks1122.fromModern(e.getItemStack()));
-                if (t > 0) e.setBurnTime(t);
-            } catch (RuntimeException | LinkageError ex) {
-                // a handler that cannot answer for an item it never saw (a modern-only item): no fuel by it
             }
         });
         bus.addListener((net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent e) -> {
@@ -316,7 +297,6 @@ public final class EventBridge1122 {
             var entity = living(e.getEntity());
             if (entity != null) post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEvent.LivingJumpEvent(entity));
         });
-        PlayerSwaps1122.register(bus); // a coremod's subclass of the player class: its overrides are forwarded from the modern player
         CoremodSites1122.register(bus); // hooks of 1.12.2 coremods in Minecraft's own classes, replayed generically
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Pre e) -> {
             if (!(e.getEntity() instanceof net.minecraft.world.entity.LivingEntity)
@@ -357,15 +337,7 @@ public final class EventBridge1122 {
             if (player == null) return;
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, hand(e.getHand()),
                     pos(e.getPos()), face(e.getFace()), vec(e.getHitVec().getLocation()));
-            // handlers that trace the player's look on the server see the click's aim, as onBlockActivated does (ClickAim)
-            AutoCloseable aim = org.kylepitcock.legacyconnector.core.ClickAim.begin(e.getEntity(), e.getHitVec().getLocation());
-            boolean canceled;
-            try {
-                canceled = post(event);
-            } finally {
-                org.kylepitcock.legacyconnector.core.ClickAim.end(aim);
-            }
-            if (canceled) {
+            if (post(event)) {
                 e.setCanceled(true);
                 e.setCancellationResult(result(event.getCancellationResult()));
                 return;

@@ -104,7 +104,6 @@ public final class RecipeBridge1122 {
                     emptyResults++;
                     LOG.debug("Could not translate legacy recipe {}: {}", r.getRegistryName(), e.toString());
                 } else {
-                    org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 recipe conversion", r, e);
                     LOG.warn("Could not translate legacy recipe {}: {}", r.getRegistryName(), e.toString());
                 }
                 dropped(r, e.toString());
@@ -136,7 +135,6 @@ public final class RecipeBridge1122 {
                 out.put("data/legacyconnector/recipe/" + path + ".json", () -> bytes);
                 ids.put(s[0], net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", path));
             } catch (RuntimeException e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 furnace recipe conversion", null, e);
                 LOG.warn("Could not translate a legacy furnace recipe: {}", e.toString());
             }
         }
@@ -338,41 +336,20 @@ public final class RecipeBridge1122 {
             }
         }
         for (String name : TAG_NAMES) tags.computeIfAbsent(name, k -> new LinkedHashSet<>());
-        // as the 1.7.10 export: a grouped common tag is also listed in its parent (c:ingots holds c:ingots/tin), and the blocks of mirrored
-        // tags (storage blocks, logs, planks, saplings, wooden slabs and stairs) get the block tag. Ores have their block tags from ToolTags1122.
-        var items = new org.kylepitcock.legacyconnector.v1_7_10.bridge.CommonTags();
-        Map<String, Set<String>> blockTags = new LinkedHashMap<>();
-        Map<String, Set<String>> itemsOfBlock = null;
         for (var e : tags.entrySet()) {
             var tag = OreDictBridge.tagFor(e.getKey());
-            items.add(tag.toString(), e.getValue());
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge.addFoodKind(items, e.getKey(), e.getValue());
-            if (tags.get(e.getKey()).isEmpty()) items.tags().computeIfAbsent(tag.toString(), k -> new LinkedHashSet<>());
-            if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockTagMirror.mirrored(tag) || tag.toString().startsWith("c:ores")) continue;
-            if (itemsOfBlock == null) itemsOfBlock = itemsOfBlocks();
-            // a 1.12 block holds all its subtypes: it takes the tag only when every item of the block has it (a block of copper and tin is no copper block)
-            for (var b : itemsOfBlock.entrySet()) {
-                if (!b.getKey().startsWith("minecraft:") && e.getValue().containsAll(b.getValue()) && !java.util.Collections.disjoint(e.getValue(), b.getValue())) {
-                    blockTags.computeIfAbsent(tag.toString(), k -> new LinkedHashSet<>()).add(b.getKey());
-                }
+            JsonObject json = new JsonObject();
+            json.addProperty("replace", false);
+            JsonArray values = new JsonArray();
+            for (String id : e.getValue()) {
+                JsonObject v = new JsonObject();
+                v.addProperty("id", id);
+                v.addProperty("required", false);
+                values.add(v);
             }
+            json.add("values", values);
+            byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
+            out.merge("data/" + tag.getNamespace() + "/tags/item/" + tag.getPath() + ".json", () -> bytes, (a, b) -> a);
         }
-        items.tags().forEach((tag, ids) -> writeTag(out, "item", tag, ids));
-        blockTags.forEach((tag, ids) -> writeTag(out, "block", tag, ids));
-    }
-
-    /** Each modern block of a block item, by id, with the ids of every item that places it. */
-    private static Map<String, Set<String>> itemsOfBlocks() {
-        Map<String, Set<String>> out = new LinkedHashMap<>();
-        for (var item : BuiltInRegistries.ITEM) {
-            if (item instanceof net.minecraft.world.item.BlockItem bi) {
-                out.computeIfAbsent(BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString(), k -> new LinkedHashSet<>()).add(BuiltInRegistries.ITEM.getKey(item).toString());
-            }
-        }
-        return out;
-    }
-
-    private static void writeTag(Map<String, Supplier<byte[]>> out, String kind, String tagName, Set<String> ids) {
-        org.kylepitcock.legacyconnector.core.tags.TagFiles.add(out, kind, tagName, ids);
     }
 }

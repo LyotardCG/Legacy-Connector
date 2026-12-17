@@ -58,13 +58,6 @@ public final class DeepLayer1710 {
      */
     private static final Set<String> NUMERIC_ID_GENERATORS = ConcurrentHashMap.newKeySet();
     private static final Set<String> FAILED =ConcurrentHashMap.newKeySet();
-    /**
-     * Generators whose deep pass placed a block with a tile entity (a structure: the deep pass keeps ores only and refused it) and never
-     * kept an ore there. Their deep pass stops: it only cost time and ran the mod's structure bookkeeping for structures never built.
-     */
-    private static final Set<String> BUILDS_STRUCTURES = ConcurrentHashMap.newKeySet();
-    /** Generators whose deep pass kept an ore: they keep their deep pass even when they also build structures (one callback for both). */
-    private static final Set<String> KEEPS_ORES = ConcurrentHashMap.newKeySet();
     private static final Set<String> UNKNOWN = ConcurrentHashMap.newKeySet();
     private static boolean contributing;
 
@@ -136,18 +129,11 @@ public final class DeepLayer1710 {
             String path = g.id.substring(colon + 1);
             put(out, "data/" + ns + "/worldgen/configured_feature/" + path + ".json",
                     "{\"type\":\"legacyconnector:legacy_worldgen_deep\",\"config\":{\"generator\":\"" + g.id + "\"}}");
-            // legacy y=0 at the dimension's bottom (and, in shifted mode, at the evenly spaced heights above it, see OreSpread)
-            int passes = mode(g) == LegacyConfig.DeepMode.SHIFTED ? org.kylepitcock.legacyconnector.core.worldgen.OreSpread.featureCount() : 1;
-            StringBuilder ids = new StringBuilder();
-            for (int k = 0; k < passes; k++) {
-                String pid = k == 0 ? g.id : g.id + "_s" + k;
-                put(out, "data/" + ns + "/worldgen/placed_feature/" + pid.substring(colon + 1) + ".json",
-                        "{\"feature\":\"" + g.id + "\",\"placement\":[{\"type\":\"minecraft:height_range\",\"height\":{\"above_bottom\":" + k * org.kylepitcock.legacyconnector.core.worldgen.OreSpread.step() + "}}]}");
-                if (k > 0) ids.append(',');
-                ids.append('"').append(pid).append('"');
-            }
+            // legacy y=0 at the dimension's bottom; the window ends at modern y=0
+            put(out, "data/" + ns + "/worldgen/placed_feature/" + path + ".json",
+                    "{\"feature\":\"" + g.id + "\",\"placement\":[{\"type\":\"minecraft:height_range\",\"height\":{\"above_bottom\":0}}]}");
             put(out, "data/" + ns + "/neoforge/biome_modifier/" + path + ".json",
-                    "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":[" + ids + "],\"step\":\"underground_ores\"}");
+                    "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":\"" + g.id + "\",\"step\":\"underground_ores\"}");
             FEATURED.add(g.id);
         }
     }
@@ -167,7 +153,7 @@ public final class DeepLayer1710 {
             return false;
         }
         int shift = Math.max(bottomY, level.getMinBuildHeight());
-        if (shift >= 0 || !allowed(g) || BUILDS_STRUCTURES.contains(g.className())) return false;
+        if (shift >= 0 || !allowed(g)) return false;
         World world = World.mcc$wrap(level);
         Random random = new Random();
         long chunkSeed = chunkSeed(level.getSeed(), chunkX, chunkZ);
@@ -191,19 +177,14 @@ public final class DeepLayer1710 {
         List<Generator> gens = generators();
         Random random = new Random();
         for (Generator g : gens) {
-            if (!modDimension && FEATURED.contains(g.id) || !allowed(g) || BUILDS_STRUCTURES.contains(g.className())) continue;
+            if (!modDimension && FEATURED.contains(g.id) || !allowed(g)) continue;
             // a mod dimension's world is not a generation region: its shifted pass cannot tell ores from other writes, so it stays split
-            boolean shifted = !modDimension && mode(g) == LegacyConfig.DeepMode.SHIFTED;
-            int passes = shifted ? org.kylepitcock.legacyconnector.core.worldgen.OreSpread.deepPasses(bottom) : 1;
-            for (int k = 0; k < passes; k++) {
-                int shift = bottom + (shifted ? k * org.kylepitcock.legacyconnector.core.worldgen.OreSpread.step() : 0);
-                if (shifted) World.mcc$enterShiftedPass(shift);
-                else World.mcc$enterDeepPass(shift);
-                try {
-                    run(g, random, chunkSeed, chunkX, chunkZ, world);
-                } finally {
-                    World.mcc$leaveDeepPass();
-                }
+            if (!modDimension && mode(g) == LegacyConfig.DeepMode.SHIFTED) World.mcc$enterShiftedPass(bottom);
+            else World.mcc$enterDeepPass(bottom);
+            try {
+                run(g, random, chunkSeed, chunkX, chunkZ, world);
+            } finally {
+                World.mcc$leaveDeepPass();
             }
         }
     }
@@ -212,18 +193,11 @@ public final class DeepLayer1710 {
     private static void run(Generator g, Random random, long chunkSeed, int chunkX, int chunkZ, World world) {
         // the shifted pass is the mod's own run (its seed), moved down; the split pass is a second, independent run
         random.setSeed(World.mcc$inShiftedPass() ? chunkSeed : chunkSeed ^ DEEP_SEED);
-        World.mcc$takeDeepStructure();
-        World.mcc$takeDeepKept();
         try {
             LegacyModLocks.generation(g.lock, () -> g.generator.generate(random, chunkX, chunkZ, world, WorldGenBridge.providerFor(world), world.getChunkProvider()));
         } catch (RuntimeException | LinkageError ex) {
             if (FAILED.add(g.className())) {
-                org.kylepitcock.legacyconnector.core.SafeLog.warn(LOG, "Legacy world generator {} failed in the deep layer (it keeps running above y=0): {}", g.className(), ex.toString());
-            }
-        } finally {
-            if (World.mcc$takeDeepKept()) KEEPS_ORES.add(g.className());
-            if (World.mcc$takeDeepStructure() && !KEEPS_ORES.contains(g.className()) && BUILDS_STRUCTURES.add(g.className())) {
-                LOG.info("Legacy world generator {} builds structures with tile entities: its deep layer pass stops (the deep layer keeps ores only)", g.className());
+                LOG.warn("Legacy world generator {} failed in the deep layer (it keeps running above y=0): {}", g.className(), ex.toString());
             }
         }
     }

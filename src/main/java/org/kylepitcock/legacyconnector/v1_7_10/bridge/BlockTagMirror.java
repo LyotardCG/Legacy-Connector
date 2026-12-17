@@ -21,10 +21,10 @@ import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
  * unless they are something made of wood: before 1.7 {@code isWood} only meant "leaves next to me do not decay", and Forestry's planks and
  * fences answer it too.
  */
-public final class BlockTagMirror {
+final class BlockTagMirror {
     private BlockTagMirror() {}
 
-    public static boolean mirrored(ResourceLocation tag) {
+    static boolean mirrored(ResourceLocation tag) {
         String s = tag.toString();
         return s.startsWith("c:ores/") || s.startsWith("c:storage_blocks/") || s.equals("minecraft:logs") || s.equals("minecraft:planks")
                 || s.equals("minecraft:saplings") || s.equals("minecraft:wooden_slabs") || s.equals("minecraft:wooden_stairs");

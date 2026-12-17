@@ -278,8 +278,8 @@ final class ForgeEvents {
                     held = FORCED.computeIfAbsent(level, k -> new java.util.HashSet<>());
                 }
                 org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.reconcile(held, wanted,
-                        k -> legacyconnector.v1_7_10.net.minecraftforge.common.ForgeChunkManager.mcc$setForced(level, org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), true),
-                        k -> legacyconnector.v1_7_10.net.minecraftforge.common.ForgeChunkManager.mcc$setForced(level, org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), false));
+                        k -> level.setChunkForced(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), true),
+                        k -> level.setChunkForced(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), false));
             }
 
             @Override

@@ -16,6 +16,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class SimpleReloadableResourceManager implements IReloadableResourceManager {
     private final List<IResourceManagerReloadListener> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Alias retained for mods that reflected the earlier shim field. */
+    private final List<IResourceManagerReloadListener> listeners = reloadListeners;
     /** Per-domain pack stacks mods add their own packs to; lookups ask them first. */
     public final java.util.Map<String, FallbackResourceManager> domainResourceManagers = new java.util.concurrent.ConcurrentHashMap<>();
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer rmMetadataSerializer;
@@ -26,25 +28,11 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     public SimpleReloadableResourceManager(legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer serializer) {
         this.rmMetadataSerializer = serializer;
-        Mcc.SERIALIZER = serializer;
+        SERIALIZER = serializer;
     }
 
-    /**
-     * The layer's own state, kept out of this class's declared fields: 1.12 mods find fields of this class by type (IC2's resource profiles take
-     * the one {@code Map}, the domain managers, and give up when there are two), so the class declares only the fields 1.12's had.
-     */
-    private static final class Mcc {
-        /** The serializer of the game's resource manager (sections mods registered); the lookups of {@link #find} answer metadata with it. */
-        static volatile legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer SERIALIZER;
-        static final java.util.Map<Object, java.util.Map<String, java.util.Optional<java.util.Set<String>>>> NAMES =
-                java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
-        /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
-        static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
-        static volatile ArchiveIndex ARCHIVE_INDEX;
-        /** Listeners told at the start of a reload, per manager (see {@link #mcc$reloading}). */
-        static final java.util.Map<SimpleReloadableResourceManager, Set<IResourceManagerReloadListener>> TOLD =
-                java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-    }
+    /** The serializer of the game's resource manager (sections mods registered); the lookups of {@link #find} answer metadata with it. */
+    private static volatile legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer SERIALIZER;
 
     /** Whether a pack was added for one of its domains (not a 1.12 method). */
     public boolean mcc$has(IResourcePack pack) {
@@ -60,18 +48,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
     }
 
-    /** Lists a mod's own pack in its domains' stacks, as 1.12's reload did; the stacks' lookups skip it (the game serves those files). */
-    public void mcc$addModPack(IResourcePack pack) {
-        if (pack == null) return;
-        for (String domain : pack.getResourceDomains()) {
-            domainResourceManagers.computeIfAbsent(domain, d -> new FallbackResourceManager(rmMetadataSerializer)).mcc$addServed(pack);
-        }
-    }
-
     /** Listeners told at the start of this reload (see {@link #mcc$reloading}); the notification queued when they registered must not repeat it. */
-    private Set<IResourceManagerReloadListener> toldBeforeStitch() {
-        return Mcc.TOLD.computeIfAbsent(this, k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
-    }
+    private final Set<IResourceManagerReloadListener> toldBeforeStitch = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     @Override
     public void registerReloadListener(IResourceManagerReloadListener listener) {
@@ -86,10 +64,10 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
      * once the game has reloaded ({@link #mcc$reloaded}).
      */
     public void mcc$reloading() {
-        Mcc.ARCHIVE_INDEX = null;
+        ARCHIVE_INDEX = null;
         for (var l : reloadListeners) {
-            synchronized (toldBeforeStitch()) {
-                toldBeforeStitch().add(l);
+            synchronized (toldBeforeStitch) {
+                toldBeforeStitch.add(l);
             }
             notify(l, false);
         }
@@ -97,8 +75,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     /** Called after the game reloaded its resources. */
     public void mcc$reloaded() {
-        synchronized (toldBeforeStitch()) {
-            toldBeforeStitch().clear();
+        synchronized (toldBeforeStitch) {
+            toldBeforeStitch.clear();
         }
         for (var l : reloadListeners) notify(l, false);
     }
@@ -106,9 +84,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     private void notify(IResourceManagerReloadListener listener, boolean registration) {
         Runnable run = () -> {
             if (registration) {
-                synchronized (toldBeforeStitch()) {
+                synchronized (toldBeforeStitch) {
                     // the reload already told it, after which the state it rebuilds was filled: this stale call must not clear it
-                    if (toldBeforeStitch().contains(listener)) return;
+                    if (toldBeforeStitch.contains(listener)) return;
                 }
             }
             try {
@@ -131,10 +109,6 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     @Override
     public IResource getResource(ResourceLocation location) throws IOException {
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.listed() && org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.active()) { // coremod hook site (no-op unless listed)
-            Object[] answer = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.answer(location); // a hook for a location subclass of its own: null for other locations
-            if (answer != null && answer[0] instanceof IResource resource) return resource;
-        }
         FallbackResourceManager added = domainResourceManagers.get(location.getNamespace());
         if (added != null) {
             try {
@@ -169,9 +143,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         String raw = location.getPath();
         String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
         for (var file : archivesForNamespace(ns)) {
-            java.util.Set<String> names = namesOf(file, ns);
-            Path p = findModResource(names == null ? file.getFile()::findResource
-                    : parts -> names.contains(String.join("/", parts)) ? file.getFile().findResource(parts) : null, ns, raw, lower);
+            Path p = findModResource(file.getFile()::findResource, ns, raw, lower);
             if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
                 out.add(new Resource(location, Files.readAllBytes(p), Files.isRegularFile(meta) ? Files.readAllBytes(meta) : null, file.getFile().getFileName()));
@@ -182,51 +154,22 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         return out;
     }
 
-    /**
-     * Every file under a mod file's {@code assets/<namespace>} (and its {@code legacyconnector_raw} copy), listed once per mod file and
-     * namespace: a 1.12 resource lookup then tests a set instead of probing up to four paths through the union file system per archive
-     * (thousands of lookups while mods load and models are translated). Mod files do not change while the game runs. Null when the
-     * listing failed: then the paths are probed as before.
-     */
-    // the listing per mod file is Mcc.NAMES
-
-    private static java.util.Set<String> namesOf(net.neoforged.neoforgespi.language.IModFileInfo info, String ns) {
-        var file = info.getFile();
-        var byNs = Mcc.NAMES.computeIfAbsent(file, k -> new java.util.concurrent.ConcurrentHashMap<>());
-        return byNs.computeIfAbsent(ns, k -> {
-            java.util.Set<String> out = new java.util.HashSet<>();
-            try {
-                for (String[] root : new String[][] {{"assets", ns}, {"legacyconnector_raw", "assets", ns}}) {
-                    Path dir = file.findResource(root);
-                    if (dir == null || !Files.isDirectory(dir)) continue;
-                    String prefix = String.join("/", root);
-                    try (var walk = Files.walk(dir)) {
-                        walk.filter(Files::isRegularFile).forEach(f -> {
-                            String rel = dir.relativize(f).toString().replace('\\', '/');
-                            out.add(prefix + "/" + rel);
-                        });
-                    }
-                }
-                return java.util.Optional.of(out);
-            } catch (IOException | RuntimeException e) {
-                return java.util.Optional.empty();
-            }
-        }).orElse(null);
-    }
-
+    /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
+    private static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
 
     /** Cache only the proven archive namespace filter, never resource data or pack results. */
     private record ArchiveIndex(
             List<net.minecraftforge.forgespi.language.IModFileInfo> files,
             java.util.concurrent.ConcurrentMap<String, List<net.minecraftforge.forgespi.language.IModFileInfo>> namespaces) {}
 
+    private static volatile ArchiveIndex ARCHIVE_INDEX;
 
-    private static List<net.neoforged.neoforgespi.language.IModFileInfo> archivesForNamespace(String namespace) {
+    private static List<net.minecraftforge.forgespi.language.IModFileInfo> archivesForNamespace(String namespace) {
         var files = net.minecraftforge.fml.ModList.get().getModFiles();
-        ArchiveIndex index = Mcc.ARCHIVE_INDEX;
+        ArchiveIndex index = ARCHIVE_INDEX;
         if (index == null || !sameFiles(index.files(), files)) {
             index = new ArchiveIndex(List.copyOf(files), new java.util.concurrent.ConcurrentHashMap<>());
-            Mcc.ARCHIVE_INDEX = index;
+            ARCHIVE_INDEX = index;
         }
         final ArchiveIndex snapshot = index;
         return index.namespaces().computeIfAbsent(namespace, name -> snapshot.files().stream()
@@ -250,9 +193,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     }
 
     private static boolean archiveMayContain(Object file, String namespace) {
-        if (Mcc.ARCHIVE_NAMESPACE_CHECK == null) return true;
+        if (ARCHIVE_NAMESPACE_CHECK == null) return true;
         try {
-            return (boolean) Mcc.ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
+            return (boolean) ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return true;
         }
@@ -337,7 +280,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         @Override
         @SuppressWarnings("unchecked")
         public <T extends legacyconnector.v1_12_2.net.minecraft.client.resources.data.IMetadataSection> T getMetadata(String sectionName) {
-            return mcmeta == null ? null : (T) legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer.mcc$parse(Mcc.SERIALIZER, mcmeta, sectionName);
+            return mcmeta == null ? null : (T) legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer.mcc$parse(SERIALIZER, mcmeta, sectionName);
         }
 
         @Override
