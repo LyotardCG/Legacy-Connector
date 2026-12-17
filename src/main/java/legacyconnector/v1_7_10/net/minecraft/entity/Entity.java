@@ -1314,6 +1314,10 @@ public abstract class Entity implements ICommandSender {
     public boolean pushOutOfBlocks(double x, double y, double z) {
         var host = mcc$host();
         if (host == null || mcc$entity == null) return false;
+        // 1.7.10 pushed only out of a full cube at the point; the modern moveTowardsClosestSpace pushes unconditionally (random
+        // kick, speed x0.75), so projectiles calling this every tick (TF hydra mortars) shook and crawled
+        var pos = net.minecraft.core.BlockPos.containing(x, y, z);
+        if (!mcc$entity.level().getBlockState(pos).isCollisionShapeFullBlock(mcc$entity.level(), pos)) return false;
         double px = mcc$entity.getX(), py = mcc$entity.getY(), pz = mcc$entity.getZ();
         host.mcc$superPushOut(x, y, z);
         return mcc$entity.getX() != px || mcc$entity.getY() != py || mcc$entity.getZ() != pz;
