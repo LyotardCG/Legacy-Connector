@@ -563,3 +563,7 @@ kept-ours org/kylepitcock/legacyconnector/v1_7_10/client/VanillaBlockRenderers.j
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/dimension/RuntimeDimensions.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/PlacementSelfTest1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/LegacyBiomes1122.javakept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/ModernAccess1122.java
+excluded org/kylepitcock/legacyconnector/compat/botania/BotaniaFills.java (needs legacyconnector/v1_12_2/compat/botania/**)
+excluded org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixDependencyGate.java (needs the 0.6.0 LegacyModContainer1122 / evidence classes)
+excluded org/kylepitcock/legacyconnector/core/crossversion/CrossCalls.java (cross-version calls: port with CrossFills/CrossFold/CrossImc)
+excluded org/kylepitcock/legacyconnector/core/crossversion/CrossReflect.java

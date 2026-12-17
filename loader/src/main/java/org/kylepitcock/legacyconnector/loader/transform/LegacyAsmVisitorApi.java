@@ -32,7 +32,7 @@ final class LegacyAsmVisitorApi {
         boolean changed = false;
         for (var method : node.methods) {
             if (!method.name.equals("<init>")) continue;
-            for (AbstractInsnNode n = method.instructions.get(0); n != null; n = n.getNext()) {
+            for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
                 if (!(n instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL
                         || !call.owner.equals(node.superName) || !call.name.equals("<init>")
                         || !(call.desc.equals("(I)V") || call.desc.equals("(IL" + node.superName + ";)V"))) continue;

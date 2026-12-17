@@ -35,7 +35,7 @@ final class GuardedLookups1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.tryCatchBlocks == null || m.tryCatchBlocks.isEmpty() || m.instructions.size() == 0) continue;
-            for (AbstractInsnNode i = m.instructions.get(0); i != null; i = i.getNext()) {
+            for (AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) {
                 if (!(i instanceof MethodInsnNode call) || !isLookup(call)) continue;
                 String handlers = handlers(m, call);
                 if (handlers.isEmpty()) continue;

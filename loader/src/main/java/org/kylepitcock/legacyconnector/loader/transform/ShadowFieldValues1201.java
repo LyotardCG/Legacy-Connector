@@ -33,7 +33,7 @@ final class ShadowFieldValues1201 {
             if (!targets.contains(rule.target())) continue;
             for (MethodNode m : node.methods) {
                 if (m.instructions == null) continue;
-                for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                     if (in instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.owner.equals(node.name) && f.desc.equals(rule.desc())
                             && rule.names().contains(f.name)) {
                         MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, rule.helper(), rule.method(), "(" + f.desc + ")" + f.desc, false);

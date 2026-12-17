@@ -364,7 +364,7 @@ public final class LegacyRemapper extends Remapper {
         if (declared.isEmpty()) return;
         for (var m : original.methods) {
             if (m.instructions == null) continue;
-            for (var insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(original.name) && call.name.startsWith("func_")) {
                     String readable = mcp.method(call.name);
                     // a forward version renames some SRG names itself (1.6.4 func_110174_bM -> getMaximumHomeDistance): the final name counts
@@ -388,7 +388,7 @@ public final class LegacyRemapper extends Remapper {
         for (var m : original.methods) declaredRaw.add(m.name + m.desc);
         for (var m : original.methods) {
             if (m.instructions == null) continue;
-            for (var insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call) || !call.owner.equals(original.name)
                         || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL || call.name.startsWith("<")
                         || declaredRaw.contains(call.name + call.desc)) continue;

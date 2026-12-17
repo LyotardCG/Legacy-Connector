@@ -61,7 +61,7 @@ public final class SideOnlyStripper {
     private static boolean namesClientClass(MethodNode m) {
         if (m.desc.contains("/client/") || m.signature != null && m.signature.contains("/client/")) return true;
         if (m.instructions == null) return false;
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             String ref = null;
             if (insn instanceof MethodInsnNode c) ref = c.owner + c.desc;
             else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f) ref = f.owner + f.desc;
@@ -92,7 +92,7 @@ public final class SideOnlyStripper {
         if (m.instructions == null) return false;
         String icon = "L" + shimPrefix + "net/minecraft/util/IIcon;";
         String register = shimPrefix + "net/minecraft/client/renderer/texture/IIconRegister";
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             String owner, desc;
             if (insn instanceof MethodInsnNode c) {
                 owner = c.owner;
@@ -117,7 +117,7 @@ public final class SideOnlyStripper {
     /** name:desc of this class's own fields that {@code m} reads or writes. */
     private static Set<String> ownFieldsUsed(ClassNode node, MethodNode m) {
         Set<String> out = new HashSet<>();
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f && f.owner.equals(node.name)) out.add(f.name + ":" + f.desc);
         }
         return out;
@@ -128,7 +128,7 @@ public final class SideOnlyStripper {
         Set<String> out = new HashSet<>();
         for (MethodNode m : node.methods) {
             if (!listsSubtypes(m) || m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f && f.owner.equals(node.name)) out.add(f.name + ":" + f.desc);
             }
         }
@@ -220,7 +220,7 @@ public final class SideOnlyStripper {
     /** No client package in the signature or anything the body calls, reads, creates or casts to; no invokedynamic. */
     private static boolean noClientTypes(MethodNode m) {
         if (m.instructions == null || clientName(m.desc)) return false;
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn instanceof MethodInsnNode c) {
                 if (clientName(c.owner) || clientName(c.desc)) return false;
             } else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode f) {
@@ -286,7 +286,7 @@ public final class SideOnlyStripper {
     private static Set<String> references(ClassNode node, MethodNode m) {
         Set<String> refs = new HashSet<>();
         if (m.instructions == null) return refs;
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn instanceof InvokeDynamicInsnNode indy) {
                 collect(node, indy.bsm, refs);
                 for (Object arg : indy.bsmArgs) collect(node, arg, refs);

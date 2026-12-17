@@ -45,7 +45,7 @@ final class ModelData1182Pass {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             boolean returnsData = Type.getReturnType(m.desc).getDescriptor().equals(MD);
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call) {
                     if (call.owner.equals(BOX)) continue;
                     String helper = call.owner.equals(MODEL_DATA) && call.getOpcode() == Opcodes.INVOKEVIRTUAL ? helperOf(call) : null;

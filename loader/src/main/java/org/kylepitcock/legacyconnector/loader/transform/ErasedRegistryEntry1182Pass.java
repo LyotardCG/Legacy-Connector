@@ -33,7 +33,7 @@ final class ErasedRegistryEntry1182Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof TypeInsnNode t && t.getOpcode() == Opcodes.INSTANCEOF && t.desc.equals("java/lang/Object")) {
                     MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "isRegistryEntry", "(Ljava/lang/Object;)Z", false);
                     m.instructions.set(t, call);

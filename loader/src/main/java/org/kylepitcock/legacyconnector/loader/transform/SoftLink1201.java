@@ -659,7 +659,7 @@ public final class SoftLink1201 implements Opcodes {
     final Map<String, Set<String>> holders = new HashMap<>();
 
     private void recordHolders(ClassNode node, MethodNode m) {
-        for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
             if (!(in instanceof MethodInsnNode mi) || !mi.owner.equals(RUNTIME) || !(in.getPrevious() instanceof LdcInsnNode l) || !(l.cst instanceof String sym)) continue;
             int at = sym.indexOf(" @ ");
             holders.computeIfAbsent(node.name + "." + m.name + m.desc, k -> new TreeSet<>()).add(at < 0 ? sym : sym.substring(0, at));

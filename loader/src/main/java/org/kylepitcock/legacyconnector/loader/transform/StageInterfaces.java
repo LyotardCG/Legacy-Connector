@@ -111,7 +111,7 @@ public final class StageInterfaces {
         node.superName = adapter;
         for (MethodNode m : node.methods) {
             if (!m.name.equals("<init>") || m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL || !call.owner.equals("java/lang/Object") || !call.name.equals("<init>")) continue;
                 AbstractInsnNode prev = call.getPrevious();
                 while (prev != null && prev.getOpcode() < 0) prev = prev.getPrevious();
@@ -175,7 +175,7 @@ public final class StageInterfaces {
         }
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call) {
                     if (!call.itf || !classes.contains(call.owner)) continue;
                     call.itf = false;
@@ -207,7 +207,7 @@ public final class StageInterfaces {
         int n = 1;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(from)) {
                     call.owner = to;
                     call.itf = false;
@@ -254,7 +254,7 @@ public final class StageInterfaces {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call) {
                     if (call.itf || !interfaces.contains(call.owner)) continue;
                     call.itf = true;

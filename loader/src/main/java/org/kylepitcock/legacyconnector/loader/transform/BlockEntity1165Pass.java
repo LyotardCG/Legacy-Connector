@@ -55,7 +55,7 @@ final class BlockEntity1165Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (!(in instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL || !call.name.equals("<init>")) continue;
                 if (!h.isMinecraft(call.owner) || !(call.owner.equals(BE) || h.isSubclassOf(call.owner, BE))) continue;
                 var members = McMembers1201.get(call.owner);

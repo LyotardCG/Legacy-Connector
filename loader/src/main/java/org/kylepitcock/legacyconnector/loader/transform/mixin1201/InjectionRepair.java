@@ -743,7 +743,7 @@ public final class InjectionRepair {
     private static boolean referenced(ClassNode node, MethodNode target) {
         for (MethodNode m : node.methods) {
             if (m == target) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode mi && mi.owner.equals(node.name) && mi.name.equals(target.name) && mi.desc.equals(target.desc)) return true;
                 if (in instanceof InvokeDynamicInsnNode d) {
                     for (Object arg : d.bsmArgs) {

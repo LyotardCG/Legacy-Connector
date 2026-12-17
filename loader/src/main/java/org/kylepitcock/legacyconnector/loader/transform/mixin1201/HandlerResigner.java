@@ -128,7 +128,7 @@ public final class HandlerResigner {
             insWidth[k] = Type.getType(sorted.get(k).desc()).getSize();
         }
         List<AbstractInsnNode> frames = new ArrayList<>();
-        for (AbstractInsnNode insn = handler.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = handler.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn instanceof VarInsnNode v) v.var += shiftFor(v.var, insSlot, insWidth);
             else if (insn instanceof IincInsnNode ii) ii.var += shiftFor(ii.var, insSlot, insWidth);
             else if (insn instanceof FrameNode) frames.add(insn);

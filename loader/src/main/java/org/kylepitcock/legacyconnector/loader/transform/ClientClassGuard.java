@@ -67,7 +67,7 @@ public final class ClientClassGuard {
     private static void redirectGameDir(ClassNode node, String shimPrefix) {
         String owner = shimPrefix + "net/minecraft/client/Minecraft";
         for (MethodNode m : node.methods) {
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESTATIC && owner.equals(mi.owner)
                         && "getMinecraftDir".equals(mi.name) && "()Ljava/io/File;".equals(mi.desc)) {
                     mi.owner = HELPER;

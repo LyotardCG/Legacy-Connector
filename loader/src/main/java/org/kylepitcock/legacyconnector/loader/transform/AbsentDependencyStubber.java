@@ -183,7 +183,7 @@ public final class AbsentDependencyStubber {
     private static boolean stubMethod(MethodNode m, Hierarchy hierarchy, LinkReport report, String owner) {
         boolean changed = false;
         java.util.Set<org.objectweb.asm.tree.LabelNode> targets = null;
-        AbstractInsnNode insn = m.instructions.get(0);
+        AbstractInsnNode insn = m.instructions.getFirst();
         while (insn != null) {
             if (insn.getOpcode() == Opcodes.INSTANCEOF && !((TypeInsnNode) insn).desc.startsWith("[") && absent(hierarchy, ((TypeInsnNode) insn).desc) != null
                     && hierarchy.requiredLibrary(((TypeInsnNode) insn).desc) == null) {
@@ -250,7 +250,7 @@ public final class AbsentDependencyStubber {
             });
             // Remove line entries whose entire source span was deleted. Keeping the rest preserves
             // useful stack traces; a trailing line at code_length is invalid in a class file.
-            for (AbstractInsnNode n = m.instructions.get(0); n != null; ) {
+            for (AbstractInsnNode n = m.instructions.getFirst(); n != null; ) {
                 AbstractInsnNode after = n.getNext();
                 if (n instanceof org.objectweb.asm.tree.LineNumberNode) {
                     AbstractInsnNode code = after;
@@ -297,7 +297,7 @@ public final class AbsentDependencyStubber {
                 default -> type.getInternalName();
             });
         }
-        for (AbstractInsnNode n = method.instructions.get(0); n != null; n = n.getNext()) {
+        for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
             if (!(n instanceof FrameNode frame)) continue;
             switch (frame.type) {
                 case Opcodes.F_NEW, Opcodes.F_FULL -> locals = new java.util.ArrayList<>(frame.local == null ? java.util.List.of() : frame.local);

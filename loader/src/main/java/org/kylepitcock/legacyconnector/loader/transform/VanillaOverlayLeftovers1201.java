@@ -58,7 +58,7 @@ final class VanillaOverlayLeftovers1201 {
                 }
             }
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof FieldInsnNode f) {
                     // HOTBAR typed as the enum (the native constants are ResourceLocations and stay)
                     boolean constant = f.owner.equals(NATIVE) && f.desc.equals(NATIVE_DESC);

@@ -4979,3 +4979,20 @@ legacyconnector/v1_7_10/forestry/api/genetics/IFlowerGrowthHelper.java
 legacyconnector/v1_7_10/forestry/api/genetics/IHousing.java
 legacyconnector/v1_7_10/forestry/api/genetics/ISpeciesType.java
 legacyconnector/v1_7_10/forestry/api/recipes/ICraftingProvider.java
+org/kylepitcock/legacyconnector/compat/jdk/SideGuard.java
+# 0.6.0 runtime classes the loader links legacy mods to
+org/kylepitcock/legacyconnector/compat/jdk/EnumCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/MpscLinkedQueue.java
+org/kylepitcock/legacyconnector/compat/joml/MatrixStackf.java
+org/kylepitcock/legacyconnector/compat/crafttweaker/NativeBrackets1122.java
+org/kylepitcock/legacyconnector/compat/mods/aoa3/ParticleAtlasSetup.java
+org/kylepitcock/legacyconnector/compat/mods/atum/KilnIngredient.java
+org/kylepitcock/legacyconnector/compat/mods/buildcraft/ChestPairing.java
+org/kylepitcock/legacyconnector/compat/mods/ic2/MinerDepthHooks.java
+org/kylepitcock/legacyconnector/compat/mods/magicbees/RailcraftRenames.java
+org/kylepitcock/legacyconnector/compat/mods/railcraft/OriginalCertificate.java
+org/kylepitcock/legacyconnector/compat/tinkers/OredictCasting1122.java
+org/kylepitcock/legacyconnector/compat/twilightforest/TwilightForestNative1122.java
+org/kylepitcock/legacyconnector/core/SuperWrapperCalls.java
+org/kylepitcock/legacyconnector/mixinplugin/MixinTweaker.java
+org/kylepitcock/legacyconnector/v1_7_10/bridge/Compat172.java

@@ -49,7 +49,7 @@ public final class RegistryTypes1182 {
         String id = null;   // the resource location last made from constants
         String name = null; // the builder's name
         String type = null; // the builder's entry class
-        for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
             if (in instanceof TypeInsnNode t && t.getOpcode() == Opcodes.NEW && t.desc.endsWith("/RegistryBuilder")) {
                 name = null;
                 type = null;

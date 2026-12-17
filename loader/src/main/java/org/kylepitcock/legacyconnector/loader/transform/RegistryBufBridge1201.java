@@ -98,7 +98,7 @@ final class RegistryBufBridge1201 {
     private static int lambdas(ClassNode node, Mc1201Hierarchy hierarchy) {
         int n = 0;
         for (MethodNode m : node.methods) {
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof InvokeDynamicInsnNode indy)) continue;
                 Handle bsm = indy.bsm;
                 if (!LMF.equals(bsm.getOwner()) || !"metafactory".equals(bsm.getName()) || indy.bsmArgs.length != 3) continue;

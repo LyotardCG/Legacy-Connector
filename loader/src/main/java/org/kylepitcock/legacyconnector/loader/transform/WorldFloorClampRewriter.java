@@ -55,7 +55,7 @@ public final class WorldFloorClampRewriter {
             if (fromY.isEmpty()) continue;
             int n = 0;
             InsnList insns = m.instructions;
-            for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn.getOpcode() != Opcodes.ILOAD || !fromY.get(((VarInsnNode) insn).var)) continue;
                 int var = ((VarInsnNode) insn).var;
                 AbstractInsnNode a = insn.getNext();
@@ -126,7 +126,7 @@ public final class WorldFloorClampRewriter {
     /** Locals the method stores a value into that was computed from the tile's {@code yCoord}. */
     private static BitSet yLocals(MethodNode m, String tileEntity, Hierarchy hierarchy, Map<String, Boolean> tiles) {
         BitSet out = new BitSet();
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.ISTORE) continue;
             int reach = 0;
             for (AbstractInsnNode p = insn.getPrevious(); p != null && reach < EXPRESSION_REACH; p = p.getPrevious()) {

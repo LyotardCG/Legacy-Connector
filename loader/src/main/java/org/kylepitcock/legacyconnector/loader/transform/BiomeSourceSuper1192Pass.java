@@ -34,7 +34,7 @@ final class BiomeSourceSuper1192Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (!m.name.equals("<init>") || m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; ) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; ) {
                 AbstractInsnNode next = insn.getNext();
                 if (insn instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESPECIAL && c.owner.equals(BIOME_SOURCE) && c.name.equals("<init>")
                         && (c.desc.equals(STREAM_CTOR) || c.desc.equals(LIST_CTOR) || c.desc.equals(SUPPLIER_CTOR))) {

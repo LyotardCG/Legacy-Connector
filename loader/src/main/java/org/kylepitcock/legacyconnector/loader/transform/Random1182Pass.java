@@ -58,7 +58,7 @@ final class Random1182Pass {
         List<MethodNode> added = new ArrayList<>();
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; ) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; ) {
                 AbstractInsnNode next = insn.getNext();
                 if (insn instanceof MethodInsnNode call && call.desc.contains(RANDOM)) {
                     if (convertCall(m, call, h, rewritten)) n++;

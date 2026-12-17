@@ -29,7 +29,7 @@ final class GenericListenerType1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC || !call.owner.equals(API) || !call.name.equals(NAME)
                         || !call.desc.endsWith(CONSUMER_END)) continue;
                 // (bus, filter, [priority, [receiveCancelled,]] handler); the six-argument form already names the event class

@@ -168,7 +168,7 @@ public final class Mc1201Migration {
             if ((m.access & Opcodes.ACC_BRIDGE) == 0 || m.instructions == null) continue;
             Type ret = Type.getReturnType(m.desc);
             if (ret.getSort() != Type.OBJECT || !ret.getInternalName().startsWith("org/kylepitcock/legacyconnector/v1_20_1/migrate/")) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in.getOpcode() != Opcodes.ARETURN) continue;
                 AbstractInsnNode prev = in.getPrevious();
                 if (prev instanceof org.objectweb.asm.tree.TypeInsnNode cast && cast.getOpcode() == Opcodes.CHECKCAST && cast.desc.equals(ret.getInternalName())) continue;
@@ -793,7 +793,7 @@ public final class Mc1201Migration {
             if (disable) continue;
             for (MethodNode m : node.methods) {
                 if (m.instructions == null) continue;
-                for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                     if (in instanceof MethodInsnNode call && call.name.equals(row[1]) && call.desc.equals(row[2])
                             && (call.getOpcode() == Opcodes.INVOKESPECIAL ? h.isSubclassOf(call.owner, row[0]) && !call.owner.equals(node.name)
                                     : call.getOpcode() == Opcodes.INVOKEVIRTUAL && call.owner.equals(node.name))) {
@@ -896,7 +896,7 @@ public final class Mc1201Migration {
     private static void rewriteBody(MethodNode m, Mc1201Hierarchy h, Mc1201Tables t, Counts c) {
         Deque<TypeInsnNode> news = new ArrayDeque<>();
         AbstractInsnNode next;
-        for (AbstractInsnNode in = m.instructions.get(0); in != null; in = next) {
+        for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = next) {
             next = in.getNext(); // InsnList.set/remove clear the replaced node's links
             if (in instanceof TypeInsnNode ti && ti.getOpcode() == Opcodes.NEW) {
                 news.push(ti);
@@ -980,7 +980,7 @@ public final class Mc1201Migration {
                     c.calls++;
                     // an in-place row keeps the call: what it now names may be a bridged method of a later stage that needs the registry provider
                     // (1.17 super.save(tag) is 1.18 super.saveAdditional(tag), and 1.21.1 adds the provider)
-                    if ((call.getPrevious() != null || m.instructions.get(0) == call) && addProvider(m, call, h, t)) c.providerCalls++;
+                    if ((call.getPrevious() != null || m.instructions.getFirst() == call) && addProvider(m, call, h, t)) c.providerCalls++;
                 } else if (addProvider(m, call, h, t)) {
                     c.providerCalls++;
                 }
@@ -1448,7 +1448,7 @@ public final class Mc1201Migration {
         AbstractInsnNode before = call.getPrevious();
         if (!redirect(m, call, h, t)) return false;
         if (!mark) return true;
-        AbstractInsnNode now = before == null ? m.instructions.get(0) : before.getNext();
+        AbstractInsnNode now = before == null ? m.instructions.getFirst() : before.getNext();
         if (!(now instanceof MethodInsnNode helper) || helper.getOpcode() != Opcodes.INVOKESTATIC) return true;
         InsnList enter = new InsnList();
         enter.add(new VarInsnNode(Opcodes.ALOAD, 0));

@@ -29,7 +29,7 @@ final class StructureFeatureRead1182Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (!(in instanceof TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST || !cast.desc.equals(STAND_IN)) continue;
                 AbstractInsnNode next = cast.getNext();
                 while (next != null && next.getOpcode() < 0) next = next.getNext();   // labels, line numbers, frames
@@ -55,7 +55,7 @@ final class StructureFeatureRead1182Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (!(in instanceof TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST || !cast.desc.equals(STAND_IN)) continue;
                 int pushed = 0;
                 AbstractInsnNode next = cast.getNext();

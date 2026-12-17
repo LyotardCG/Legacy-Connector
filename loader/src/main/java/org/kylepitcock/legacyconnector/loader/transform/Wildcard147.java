@@ -28,7 +28,7 @@ public final class Wildcard147 {
         int n = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m) || !m.owner.startsWith("legacyconnector/") || !m.owner.endsWith(ITEM_STACK)) continue;
                 boolean constructor = m.name.equals("<init>") && m.desc.endsWith(";II)V");
                 if (constructor || m.name.equals("setItemDamage") && m.desc.equals("(I)V")) {

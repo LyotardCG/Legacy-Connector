@@ -33,7 +33,7 @@ final class Carver1165Pass {
         }
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (!(in instanceof MethodInsnNode call)) continue;
                 if (rebased && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(CARVER)) {
                     // super(...) and super.method(...): the stand-in is the super class now

@@ -35,7 +35,7 @@ final class AsmNodeCompat {
             int all = 0;
             for (MethodNode m : node.methods) {
                 if (!m.name.equals("<init>")) continue;
-                for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL || !call.owner.equals(original) || !call.name.equals("<init>")) continue;
                     all++;
                     if (call.desc.equals("()V") || original.equals(METHOD_NODE) && call.desc.equals("(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;)V")) old.add(call);

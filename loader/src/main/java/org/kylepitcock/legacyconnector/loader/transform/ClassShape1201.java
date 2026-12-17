@@ -223,7 +223,7 @@ final class ClassShape1201 {
         node.superName = BLOCK_SOURCE;
         for (MethodNode m : node.methods) {
             if (!m.name.equals("<init>") || m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode mi && mi.getOpcode() == Opcodes.INVOKESPECIAL && mi.owner.equals("java/lang/Object") && mi.name.equals("<init>")) {
                     InsnList nulls = new InsnList();
                     for (int i = 0; i < 4; i++) nulls.add(new InsnNode(Opcodes.ACONST_NULL));

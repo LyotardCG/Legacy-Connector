@@ -108,7 +108,7 @@ public final class ForgeApiRewrites1201 {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             AbstractInsnNode next;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = next) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = next) {
                 next = in.getNext();
                 if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy && indy.bsmArgs != null) {
                     // IEventBus.addListener(Consumer) erases the event type from its descriptor. NeoForge

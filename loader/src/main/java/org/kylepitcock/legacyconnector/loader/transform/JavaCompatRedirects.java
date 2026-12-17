@@ -466,7 +466,7 @@ public final class JavaCompatRedirects {
         int count = unusedWindowSuper(node);
         for (MethodNode method : node.methods) {
             InsnList insns = method.instructions;
-            for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call && typedToArray(method, call)) {
                     count++;
                     continue;
@@ -568,7 +568,7 @@ public final class JavaCompatRedirects {
                         AbstractInsnNode prev = call.getPrevious();
                         insns.insertBefore(call, fix);
                         insns.remove(call);
-                        insn = prev == null ? insns.get(0) : prev;
+                        insn = prev == null ? insns.getFirst() : prev;
                         count++;
                     } else if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
                             && CONSTRUCTOR_FACTORIES.containsKey(call.owner) && !node.name.equals(call.owner)) {
@@ -711,7 +711,7 @@ public final class JavaCompatRedirects {
             if (p instanceof org.objectweb.asm.tree.LabelNode l) labels.add(l);
         }
         if (labels.isEmpty()) return;
-        for (AbstractInsnNode n = insns.get(0); n != null; n = n.getNext()) {
+        for (AbstractInsnNode n = insns.getFirst(); n != null; n = n.getNext()) {
             if (!(n instanceof org.objectweb.asm.tree.FrameNode f)) continue;
             if (f.stack != null) f.stack.removeIf(labels::contains);
             if (f.local != null && f.type == Opcodes.F_FULL) f.local.removeIf(labels::contains);

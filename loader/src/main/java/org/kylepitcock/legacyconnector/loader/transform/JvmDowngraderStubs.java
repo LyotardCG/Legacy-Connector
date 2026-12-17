@@ -42,7 +42,7 @@ public final class JvmDowngraderStubs {
     public static int apply(ClassNode node) {
         int count = 0;
         for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC && call.owner.startsWith("xyz/wagyourtail/jvmdg/")) {
                     Target target = resolve(call.owner, call.name, call.desc);
                     if (target == null) continue;

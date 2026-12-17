@@ -25,7 +25,7 @@ public final class Mc172Calls {
     public static int apply(ClassNode node) {
         int n = 0;
         for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m) || m.getOpcode() != Opcodes.INVOKESPECIAL) continue;
                 if (!m.owner.equals(PROFILE) || !m.name.equals("<init>") || !m.desc.equals(OLD_CTOR)) continue;
                 // stack: ..., id, name  ->  ..., uuid, name

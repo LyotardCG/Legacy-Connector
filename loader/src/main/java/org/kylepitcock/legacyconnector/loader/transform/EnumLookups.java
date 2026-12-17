@@ -51,7 +51,7 @@ public final class EnumLookups {
         for (ClassNode node : nodes.values()) {
             for (MethodNode m : node.methods) {
                 if (m.instructions == null || m.instructions.size() == 0 || m.name.startsWith(TWIN_PREFIX)) continue;
-                for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+                for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC) continue;
                     if (!castToOtherType(call)) continue;
                     if (call.owner.equals(ENUM) && call.name.equals("valueOf") && call.desc.equals(VALUE_OF_DESC)) {
@@ -86,7 +86,7 @@ public final class EnumLookups {
         if ((m.access & Opcodes.ACC_STATIC) == 0) return false;
         if (!Type.getReturnType(m.desc).getDescriptor().equals("L" + ENUM + ";")) return false;
         boolean any = false;
-        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
             if (insn instanceof MethodInsnNode c && c.owner.equals(ENUM) && c.name.equals("valueOf")) {
                 AbstractInsnNode next = real(c.getNext());
                 if (next == null || next.getOpcode() != Opcodes.ARETURN) return false;

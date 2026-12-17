@@ -96,7 +96,7 @@ final class ClientOnlyMethodGuard {
         for (AbstractInsnNode mi : points) m.instructions.insertBefore(mi, new MethodInsnNode(Opcodes.INVOKESTATIC, GUARD, "clientOnly", "()V", false));
         LabelNode start = new LabelNode(), end = new LabelNode(), handler = new LabelNode();
         boolean frames = (owner.version & 0xFFFF) >= Opcodes.V1_7;
-        for (AbstractInsnNode i = m.instructions.get(0); i != null && !frames; i = i.getNext()) frames = i instanceof FrameNode;
+        for (AbstractInsnNode i = m.instructions.getFirst(); i != null && !frames; i = i.getNext()) frames = i instanceof FrameNode;
         m.instructions.insert(start);
         m.instructions.add(end);
         m.instructions.add(handler);
@@ -146,7 +146,7 @@ final class ClientOnlyMethodGuard {
         Set<AbstractInsnNode> seen = new HashSet<>();
         ArrayDeque<AbstractInsnNode> work = new ArrayDeque<>();
         boolean anyClient = false;
-        work.add(insns.get(0));
+        work.add(insns.getFirst());
         while (!work.isEmpty()) {
             AbstractInsnNode insn = work.poll();
             if (insn == null || !seen.add(insn)) continue;
@@ -191,8 +191,8 @@ final class ClientOnlyMethodGuard {
         // the jump target has the method's entry state; a class with stack map frames needs one there (unless the method already
         // starts with a frame, which describes the same state)
         boolean frames = (owner.version & 0xFFFF) >= Opcodes.V1_7;
-        for (AbstractInsnNode i = m.instructions.get(0); i != null && !frames; i = i.getNext()) frames = i instanceof FrameNode;
-        AbstractInsnNode first = m.instructions.get(0);
+        for (AbstractInsnNode i = m.instructions.getFirst(); i != null && !frames; i = i.getNext()) frames = i instanceof FrameNode;
+        AbstractInsnNode first = m.instructions.getFirst();
         while (first != null && first.getOpcode() < 0 && !(first instanceof FrameNode)) first = first.getNext();
         if (frames && !(first instanceof FrameNode)) head.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
         m.instructions.insert(head);

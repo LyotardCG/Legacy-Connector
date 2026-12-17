@@ -161,7 +161,7 @@ public final class PalladiumKubeJS1201 {
         // invocation opcodes as well as constructor calls to Object.<init>().
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+            for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)) continue;
                 boolean kubeEventOwner = call.owner.equals(KUBEJS7_EVENT);
                 boolean kubeLevelEventOwner = call.owner.equals(KUBEJS7_LEVEL_EVENT);
@@ -260,7 +260,7 @@ public final class PalladiumKubeJS1201 {
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
             FieldInsnNode currentHandler = null;
-            for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+            for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
                 if (instruction instanceof FieldInsnNode field
                         && field.getOpcode() == Opcodes.GETSTATIC
                         && field.desc.equals("L" + KUBEJS7_EVENT_HANDLER + ";")) {
@@ -343,7 +343,7 @@ public final class PalladiumKubeJS1201 {
         }
 
         boolean superCallRewritten = false;
-        for (var instruction = constructor.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = constructor.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
             if (instruction instanceof MethodInsnNode call
                     && call.getOpcode() == Opcodes.INVOKESPECIAL
                     && call.owner.equals(KUBEJS6_PLUGIN)
@@ -395,7 +395,7 @@ public final class PalladiumKubeJS1201 {
 
     private static void rewritePluginInitializer(MethodNode init) {
         InvokeDynamicInsnNode eventConsumer = null;
-        for (var instruction = init.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = init.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
             if (instruction instanceof InvokeDynamicInsnNode dynamic
                     && dynamic.name.equals("accept")
                     && dynamic.desc.equals("()Ljava/util/function/Consumer;")) {
@@ -406,8 +406,8 @@ public final class PalladiumKubeJS1201 {
         if (eventConsumer == null) {
             throw new IllegalStateException("PalladiumKubeJSPlugin.init no longer contains the CustomProjectile event-listener lambda");
         }
-        while (init.instructions.get(0) != eventConsumer) {
-            init.instructions.remove(init.instructions.get(0));
+        while (init.instructions.getFirst() != eventConsumer) {
+            init.instructions.remove(init.instructions.getFirst());
         }
         init.maxStack = Math.max(init.maxStack, 2);
         init.maxLocals = Math.max(init.maxLocals, 1);
@@ -607,7 +607,7 @@ public final class PalladiumKubeJS1201 {
      * adapter preserves the exact pack namespace rather than guessing a suffix.
      */
     private static String[] namespaceConcatParts(MethodNode method) {
-        for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
             if (!(instruction instanceof InvokeDynamicInsnNode dynamic)
                     || !dynamic.name.equals("makeConcatWithConstants")
                     || !dynamic.bsm.getOwner().equals("java/lang/invoke/StringConcatFactory")

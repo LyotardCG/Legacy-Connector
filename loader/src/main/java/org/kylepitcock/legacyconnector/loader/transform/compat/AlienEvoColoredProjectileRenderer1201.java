@@ -23,7 +23,7 @@ public final class AlienEvoColoredProjectileRenderer1201 implements Opcodes {
         int matchingSites = 0;
         for (var method : node.methods) {
             if (method.instructions == null) continue;
-            for (var instruction = method.instructions.get(0); instruction != null;) {
+            for (var instruction = method.instructions.getFirst(); instruction != null;) {
                 var next = instruction.getNext();
                 if (instruction instanceof FieldInsnNode field
                         && field.getOpcode() == GETFIELD

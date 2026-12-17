@@ -68,7 +68,7 @@ public final class BridgeMethods {
         int n = 0;
         for (MethodNode method : List.copyOf(node.methods)) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m) || m.owner.startsWith("[")) continue;
                 List<Rule> candidates = byOld.get(m.name + m.desc);
                 if (candidates == null) continue;

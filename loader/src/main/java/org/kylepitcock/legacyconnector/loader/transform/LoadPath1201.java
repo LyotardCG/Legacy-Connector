@@ -80,7 +80,7 @@ public final class LoadPath1201 {
             if (!reached.add(key)) continue;
             MethodNode m = methods.get(key);
             if (m == null || m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode mi) {
                     call(mi.owner, mi.name, mi.desc, related, byName, work, initialized, mi.getOpcode() == Opcodes.INVOKESTATIC);
                 } else if (in instanceof InvokeDynamicInsnNode d) {

@@ -117,7 +117,7 @@ public final class Audit1201 {
             }
             for (MethodNode m : c.methods) {
                 if (m.instructions == null) continue;
-                for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                     if (in instanceof LdcInsnNode l && l.cst instanceof String s && SRG_NAME.matcher(s).matches()) reflect(s, c.name + "." + m.name, srg, t, r);
                 }
             }
@@ -263,7 +263,7 @@ public final class Audit1201 {
                 boolean listens = false;
                 List<Type> classConstants = new ArrayList<>();
                 String lastString = null;
-                for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                     if (in instanceof LdcInsnNode l) {
                         if (l.cst instanceof String s) lastString = s;
                         else if (l.cst instanceof Type ty && ty.getSort() == Type.OBJECT) classConstants.add(ty);

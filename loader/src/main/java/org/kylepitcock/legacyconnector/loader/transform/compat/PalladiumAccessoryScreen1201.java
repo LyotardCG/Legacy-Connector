@@ -125,7 +125,7 @@ public final class PalladiumAccessoryScreen1201 implements Opcodes {
                     && (method.access & (ACC_ABSTRACT | ACC_STATIC)) == 0
                     && method.instructions != null
                     && method.instructions.size() == 1
-                    && method.instructions.get(0).getOpcode() == RETURN) {
+                    && method.instructions.getFirst().getOpcode() == RETURN) {
                 return false; // Already adapted.
             }
             throw new IllegalStateException(
@@ -159,7 +159,7 @@ public final class PalladiumAccessoryScreen1201 implements Opcodes {
                     && (method.access & (ACC_ABSTRACT | ACC_STATIC)) == 0
                     && method.instructions != null
                     && method.instructions.size() == 1
-                    && method.instructions.get(0).getOpcode() == RETURN) {
+                    && method.instructions.getFirst().getOpcode() == RETURN) {
                 return false; // Already adapted.
             }
             throw new IllegalStateException(

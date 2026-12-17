@@ -27,7 +27,7 @@ public final class KeyBindingPatch1122 {
                     || (method.access & Opcodes.ACC_STATIC) == 0) continue;
             // Only the observed original entry sequence is safe to bypass: it reads the same
             // key code as the shim poll, then immediately casts that very argument.
-            var first = next(method.instructions.get(0));
+            var first = next(method.instructions.getFirst());
             var code = next(first == null ? null : first.getNext());
             var save = next(code == null ? null : code.getNext());
             var arg = next(save == null ? null : save.getNext());

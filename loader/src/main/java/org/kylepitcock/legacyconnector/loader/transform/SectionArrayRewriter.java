@@ -62,7 +62,7 @@ public final class SectionArrayRewriter {
     }
 
     private static boolean mentionsSections(MethodNode m) {
-        for (AbstractInsnNode i = m.instructions.get(0); i != null; i = i.getNext()) {
+        for (AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) {
             if (i instanceof MethodInsnNode mi && mi.desc.contains(SECTION_SUFFIX + ";")) return true;
             if (i instanceof org.objectweb.asm.tree.FieldInsnNode fi && fi.desc.contains(SECTION_SUFFIX + ";")) return true;
         }

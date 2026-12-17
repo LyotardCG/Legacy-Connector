@@ -38,7 +38,7 @@ public final class ForwardCalls {
         int count = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode m && !m.owner.startsWith("[")) {
                     // a bridge method (BridgeMethods) calls the mod's own method of the same name under its old descriptor: that call stays
                     if ((method.access & Opcodes.ACC_SYNTHETIC) != 0 && m.owner.equals(node.name) && m.name.equals(method.name)) continue;

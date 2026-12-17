@@ -17,7 +17,7 @@ public final class StellarCoreStringPoolFallback {
         if (!OWNER.equals(node.name)) return false;
         for (var method : node.methods) {
             if (!"initCanonicalizer".equals(method.name) || !"()Ljava/util/function/Function;".equals(method.desc)) continue;
-            for (AbstractInsnNode n = method.instructions.get(0); n != null; n = n.getNext()) {
+            for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
                 if (!(n instanceof TypeInsnNode type) || n.getOpcode() != Opcodes.NEW || !"java/lang/IllegalStateException".equals(type.desc)) continue;
                 AbstractInsnNode dup = next(n), message = next(dup), init = next(message), thrown = next(init);
                 if (dup == null || dup.getOpcode() != Opcodes.DUP || !(message instanceof LdcInsnNode text)

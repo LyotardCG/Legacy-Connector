@@ -51,7 +51,7 @@ public final class PalladiumProjectileExplosion1201 implements Opcodes {
 
         int legacySites = 0;
         int adaptedSites = 0;
-        for (AbstractInsnNode instruction = target.instructions.get(0);
+        for (AbstractInsnNode instruction = target.instructions.getFirst();
                 instruction != null; instruction = instruction.getNext()) {
             if (!(instruction instanceof MethodInsnNode call)) continue;
             if (call.getOpcode() == INVOKESPECIAL

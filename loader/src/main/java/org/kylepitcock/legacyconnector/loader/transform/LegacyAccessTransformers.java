@@ -136,7 +136,7 @@ public final class LegacyAccessTransformers {
             if (!opened.isEmpty()) {
                 // a private method was called with invokespecial; once it is not private that would skip overrides (FML did the same rewrite)
                 for (MethodNode m : node.methods) {
-                    for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                         if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(node.name)) {
                             for (MethodNode o : opened) {
                                 if (o.name.equals(call.name) && o.desc.equals(call.desc) && (o.access & Opcodes.ACC_STATIC) == 0) call.setOpcode(Opcodes.INVOKEVIRTUAL);

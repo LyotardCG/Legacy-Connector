@@ -110,7 +110,7 @@ public final class ChunkSectionIndexRewriter {
     }
 
     private static boolean mentionsCall(MethodNode m) {
-        for (AbstractInsnNode i = m.instructions.get(0); i != null; i = i.getNext()) if (isCall(i)) return true;
+        for (AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) if (isCall(i)) return true;
         return false;
     }
 

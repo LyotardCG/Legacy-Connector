@@ -58,7 +58,7 @@ public final class ForwardRedirects {
         if (rules.isEmpty()) return 0;
         int n = 0;
         for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m)) continue;
                 int op = m.getOpcode();
                 if (op == Opcodes.INVOKESTATIC) {

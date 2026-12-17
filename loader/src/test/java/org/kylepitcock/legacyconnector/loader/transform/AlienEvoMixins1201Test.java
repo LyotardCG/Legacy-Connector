@@ -198,7 +198,7 @@ class AlienEvoMixins1201Test implements Opcodes {
 
         assertEquals(1, AlienEvoMixins1201.apply(node));
         assertEquals("(F)F", handler.desc);
-        assertEquals(FLOAD, ((VarInsnNode) handler.instructions.get(0)).getOpcode());
+        assertEquals(FLOAD, ((VarInsnNode) handler.instructions.getFirst()).getOpcode());
         assertEquals(FLOAD, ((VarInsnNode) handler.instructions.get(1)).getOpcode());
         assertEquals(FMUL, handler.instructions.get(2).getOpcode());
         assertEquals(FRETURN, handler.instructions.get(3).getOpcode());
@@ -214,7 +214,7 @@ class AlienEvoMixins1201Test implements Opcodes {
 
         assertEquals(1, AlienEvoMixins1201.apply(node));
         assertEquals("(F)F", handler.desc);
-        assertEquals(FLOAD, ((VarInsnNode) handler.instructions.get(0)).getOpcode());
+        assertEquals(FLOAD, ((VarInsnNode) handler.instructions.getFirst()).getOpcode());
         assertEquals(FRETURN, handler.instructions.get(1).getOpcode());
         verify(node);
     }
@@ -240,7 +240,7 @@ class AlienEvoMixins1201Test implements Opcodes {
 
         assertEquals(1, AlienEvoMixins1201.apply(node));
         assertEquals("(FLorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;)V", handler.desc);
-        assertEquals(2, ((VarInsnNode) handler.instructions.get(0)).var);
+        assertEquals(2, ((VarInsnNode) handler.instructions.getFirst()).var);
         assertEquals("java/lang/Float", ((org.objectweb.asm.tree.TypeInsnNode) handler.instructions.get(1)).desc);
         assertEquals("java/lang/Float", ((MethodInsnNode) handler.instructions.get(2)).owner);
         assertEquals("floatValue", ((MethodInsnNode) handler.instructions.get(2)).name);

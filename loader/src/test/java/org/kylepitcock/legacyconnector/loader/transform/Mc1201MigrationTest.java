@@ -3593,7 +3593,7 @@ class Mc1201MigrationTest implements Opcodes {
         m.instructions.add(new InsnNode(POP));
         m.instructions.add(new InsnNode(RETURN));
         apply(node);
-        FieldInsnNode uniform = (FieldInsnNode) m.instructions.get(0);
+        FieldInsnNode uniform = (FieldInsnNode) m.instructions.getFirst();
         assertEquals("Lcom/mojang/serialization/MapCodec;", uniform.desc);
         MethodInsnNode toCodec = (MethodInsnNode) m.instructions.get(1);
         assertEquals("com/mojang/serialization/MapCodec", toCodec.owner);

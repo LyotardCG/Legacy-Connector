@@ -186,7 +186,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode instruction = method.instructions.get(0);
+            for (AbstractInsnNode instruction = method.instructions.getFirst();
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -243,7 +243,7 @@ public final class CallRewrites1201 {
 
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode instruction = method.instructions.get(0);
+            for (AbstractInsnNode instruction = method.instructions.getFirst();
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof LdcInsnNode format)
@@ -329,7 +329,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode instruction = method.instructions.get(0);
+            for (AbstractInsnNode instruction = method.instructions.getFirst();
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -351,7 +351,7 @@ public final class CallRewrites1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESTATIC && "java/lang/Enum".equals(c.owner)
                         && "valueOf".equals(c.name) && "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;".equals(c.desc)) {
                     c.owner = HELPERS;
@@ -368,7 +368,7 @@ public final class CallRewrites1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKEVIRTUAL && "name".equals(c.name)
                         && "()Ljava/lang/String;".equals(c.desc)
                         && ("java/lang/Enum".equals(c.owner) || ATTRIBUTE_MODIFIER_OPERATION.equals(c.owner)
@@ -407,7 +407,7 @@ public final class CallRewrites1201 {
             if (method.instructions == null || method.instructions.size() == 0) continue;
 
             int propertiesLocal = -1;
-            for (AbstractInsnNode instruction = method.instructions.get(0);
+            for (AbstractInsnNode instruction = method.instructions.getFirst();
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -454,7 +454,7 @@ public final class CallRewrites1201 {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             Deque<TypeInsnNode> news = new ArrayDeque<>();
             AbstractInsnNode next;
-            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = next) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = next) {
                 // InsnList.set/remove clear the replaced node's links: take the successor first
                 next = in.getNext();
                 if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy && indy.bsmArgs != null) {
@@ -580,7 +580,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode instruction = method.instructions.get(0); instruction != null; ) {
+            for (AbstractInsnNode instruction = method.instructions.getFirst(); instruction != null; ) {
                 AbstractInsnNode next = instruction.getNext();
                 if (!(instruction instanceof MethodInsnNode call)
                         || call.getOpcode() != Opcodes.INVOKEVIRTUAL

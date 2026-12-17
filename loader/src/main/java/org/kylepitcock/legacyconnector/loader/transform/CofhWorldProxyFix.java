@@ -25,7 +25,7 @@ public final class CofhWorldProxyFix {
         int changed = 0;
         for (MethodNode m : node.methods) {
             if (!m.name.equals("<init>")) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof TypeInsnNode t && t.getOpcode() == Opcodes.NEW && t.desc.equals("java/lang/IllegalAccessError")) {
                     // NEW, DUP, LDC message, INVOKESPECIAL <init>, ATHROW -> RETURN
                     AbstractInsnNode end = insn;

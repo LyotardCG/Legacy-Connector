@@ -63,7 +63,7 @@ public final class PalladiumAddonPackManager1201 implements Opcodes {
         boolean alreadyAdaptedConstructor = false;
 
         for (MethodNode method : node.methods) {
-            for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
+            for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)) continue;
 
                 if (call.getOpcode() == INVOKESTATIC

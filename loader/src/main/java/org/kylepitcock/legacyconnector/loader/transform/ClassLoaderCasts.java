@@ -26,7 +26,7 @@ public final class ClassLoaderCasts {
         int count = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn.getOpcode() == Opcodes.CHECKCAST && insn instanceof TypeInsnNode t && t.desc.equals(target)) {
                     MethodInsnNode wrap = new MethodInsnNode(Opcodes.INVOKESTATIC, target, "wrap", "(Ljava/lang/Object;)L" + target + ";", false);
                     method.instructions.set(t, wrap);

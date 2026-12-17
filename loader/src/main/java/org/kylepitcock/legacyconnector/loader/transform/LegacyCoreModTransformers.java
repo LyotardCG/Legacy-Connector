@@ -1079,7 +1079,7 @@ public final class LegacyCoreModTransformers {
          */
         private void neutralizeBridgeCalls(org.objectweb.asm.tree.ClassNode node) {
             for (org.objectweb.asm.tree.MethodNode m : node.methods) {
-                for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.get(0); insn != null; ) {
+                for (org.objectweb.asm.tree.AbstractInsnNode insn = m.instructions.getFirst(); insn != null; ) {
                     org.objectweb.asm.tree.AbstractInsnNode next = insn.getNext();
                     if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.startsWith("org/kylepitcock/legacyconnector/") && namesShimType(call.desc)) {
                         org.objectweb.asm.tree.InsnList code = new org.objectweb.asm.tree.InsnList();
@@ -1167,7 +1167,7 @@ public final class LegacyCoreModTransformers {
             if (JavaCompatRedirects.runsOutsideTheGame(node.name) || node.name.startsWith(COMPAT_JDK)) return bytes;
             boolean changed = false;
             for (org.objectweb.asm.tree.MethodNode m : node.methods) {
-                for (var insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+                for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call) || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL
                             || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESTATIC) continue;
                     String target = null;

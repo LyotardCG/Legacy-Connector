@@ -80,7 +80,7 @@ final class WidenedTypes {
             }
             if (m.localVariables != null) for (LocalVariableNode v : m.localVariables) v.desc = desc(v.desc, widened);
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof TypeInsnNode t) {
                     // new: the class itself; instanceof: the honest question (a BehaviorBuilder task is no Behavior and has none of its members)
                     if (t.getOpcode() == Opcodes.NEW || t.getOpcode() == Opcodes.INSTANCEOF) continue;
@@ -197,7 +197,7 @@ final class WidenedTypes {
         for (MethodNode m : node.methods) {
             if (!desc(m.desc, widened).equals(m.desc)) return true;
             if (m.instructions == null) continue;
-            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof TypeInsnNode t && !internal(t.desc, widened).equals(t.desc)) return true;
                 if (insn instanceof MethodInsnNode c && (widened.containsKey(c.owner) || !desc(c.desc, widened).equals(c.desc))) return true;
                 if (insn instanceof FieldInsnNode f && !desc(f.desc, widened).equals(f.desc)) return true;
