@@ -86,7 +86,7 @@ public final class ModuleReaders {
             }
             if (owner == null) return null;
             // VirtualJar's provider has no resources: both findFile and open return Optional.empty().
-            if (owner.getClass() == cpw.mods.jarhandling.VirtualJar.class) return java.util.stream.Stream.empty();
+            // securejarhandler 2.1 (Forge 1.20.1) has no VirtualJar
             java.nio.file.Path root = owner.getRootPath();
             try (var files = java.nio.file.Files.walk(root)) {
                 return files.filter(java.nio.file.Files::isRegularFile)

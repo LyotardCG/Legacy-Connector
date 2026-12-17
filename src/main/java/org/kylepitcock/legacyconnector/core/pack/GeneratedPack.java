@@ -71,6 +71,37 @@ public final class GeneratedPack implements PackResources {
         return files;
     }
 
+    /**
+     * The legacy texture folders ({@code textures/blocks}, {@code textures/items}) join the modern block atlas as directory sources, once.
+     * Translated jars used to carry these sources each; the atlas merges the configuration of every pack, so a pack with a hundred
+     * legacy jars listed every pack two hundred times while the resources reloaded (seconds, on one thread).
+     */
+    private static void addLegacyAtlasFolders(Map<String, Supplier<byte[]>> out) {
+        String path = "assets/minecraft/atlases/blocks.json";
+        Supplier<byte[]> existing = out.get(path);
+        com.google.gson.JsonObject atlas;
+        try {
+            atlas = existing == null ? new com.google.gson.JsonObject()
+                    : com.google.gson.JsonParser.parseString(new String(existing.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (RuntimeException e) {
+            LoggerFactory.getLogger("LegacyConnector/Pack").warn("The generated block atlas configuration could not be read; the legacy folders are added to a new one", e);
+            atlas = new com.google.gson.JsonObject();
+        }
+        com.google.gson.JsonArray sources = atlas.has("sources") ? atlas.getAsJsonArray("sources") : new com.google.gson.JsonArray();
+        com.google.gson.JsonArray merged = new com.google.gson.JsonArray();
+        for (String folder : new String[] {"blocks", "items"}) {
+            com.google.gson.JsonObject dir = new com.google.gson.JsonObject();
+            dir.addProperty("type", "directory");
+            dir.addProperty("source", folder);
+            dir.addProperty("prefix", folder + "/");
+            merged.add(dir);
+        }
+        for (var s : sources) if (!merged.contains(s)) merged.add(s);
+        atlas.add("sources", merged);
+        byte[] bytes = atlas.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        out.put(path, () -> bytes);
+    }
+
     private void build() {
         if (type == PackType.CLIENT_RESOURCES) {
             GameResourcesFolderPack.setTranslatedBlockstates(Map.of());
@@ -91,6 +122,7 @@ public final class GeneratedPack implements PackResources {
             BUILDING.decrementAndGet();
         }
         if (type == PackType.SERVER_DATA) org.kylepitcock.legacyconnector.forge.compat.data.DataFormat120.apply(files);
+        if (type == PackType.CLIENT_RESOURCES && !recipes) addLegacyAtlasFolders(files);
         if (SPILL && !files.isEmpty()) {
             PackSpill spill = new PackSpill(location);
             files.replaceAll((path, data) -> spill.wrap(data));

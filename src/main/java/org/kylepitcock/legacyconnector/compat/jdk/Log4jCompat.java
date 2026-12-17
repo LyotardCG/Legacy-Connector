@@ -43,10 +43,10 @@ public final class Log4jCompat {
         RandomAccessFileAppender.Builder b = RandomAccessFileAppender.newBuilder();
         b.setFileName(fileName).setAppend(append == null || Boolean.parseBoolean(append)).setAdvertise(Boolean.parseBoolean(advertise))
                 .setAdvertiseURI(advertiseURI);
-        b.setImmediateFlush(immediateFlush == null || Boolean.parseBoolean(immediateFlush));
-        b.setName(name).setIgnoreExceptions(ignore == null || Boolean.parseBoolean(ignore)).setConfiguration(config);
-        if (layout != null) b.setLayout((Layout<? extends Serializable>) layout);
-        b.setFilter(filter);
+        b.withImmediateFlush(immediateFlush == null || Boolean.parseBoolean(immediateFlush)); // log4j 2.19 (Forge 1.20.1): with* builder names
+        b.withName(name).withIgnoreExceptions(ignore == null || Boolean.parseBoolean(ignore)).setConfiguration(config);
+        if (layout != null) b.withLayout((Layout<? extends Serializable>) layout);
+        b.withFilter(filter);
         return b.build();
     }
 

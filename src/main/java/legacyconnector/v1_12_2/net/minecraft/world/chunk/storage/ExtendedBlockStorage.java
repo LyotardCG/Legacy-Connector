@@ -9,6 +9,19 @@ import legacyconnector.v1_12_2.net.minecraft.world.chunk.NibbleArray;
  * chunk (the modern chunk, or a generator's primer); one a mod creates keeps its own states and light.
  */
 public class ExtendedBlockStorage {
+
+    /**
+     * {@code sections[index]} of mod code (loader {@code SectionArrayRewriter}): inside the array as the array; outside it null (no section).
+     * shortcut: a height outside 0-255 of the modern world reads as empty; port 0.6.0's Chunk.mcc$sectionOutside if a mod needs those sections
+     */
+    public static ExtendedBlockStorage mcc$sectionAt(ExtendedBlockStorage[] sections, int index) {
+        return index >= 0 && index < sections.length ? sections[index] : null;
+    }
+
+    /** {@code sections[index] = section} of mod code: outside the array dropped. */
+    public static void mcc$storeSectionAt(ExtendedBlockStorage[] sections, int index, ExtendedBlockStorage section) {
+        if (index >= 0 && index < sections.length) sections[index] = section;
+    }
     private final int yBase;
     private final Chunk mcc$chunk;
     private final IBlockState[] mcc$states;

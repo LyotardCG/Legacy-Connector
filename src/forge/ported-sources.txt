@@ -4996,3 +4996,9 @@ org/kylepitcock/legacyconnector/compat/twilightforest/TwilightForestNative1122.j
 org/kylepitcock/legacyconnector/core/SuperWrapperCalls.java
 org/kylepitcock/legacyconnector/mixinplugin/MixinTweaker.java
 org/kylepitcock/legacyconnector/v1_7_10/bridge/Compat172.java
+org/kylepitcock/legacyconnector/compat/jdk/ThrowableCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/FileCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/InstrumentationCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/LibraryCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/Log4jCompat.java
+org/kylepitcock/legacyconnector/compat/jdk/ModuleReaders.java

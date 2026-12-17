@@ -32,13 +32,13 @@ public final class LibraryCompat {
      * {@code AuthenticationException} of both versions is the same type, so it propagates as it did.
      */
     public static void joinServer(MinecraftSessionService service, GameProfile profile, String authenticationToken, String serverId) throws Exception {
-        service.joinServer(profile.getId(), authenticationToken, serverId);
+        // Forge 1.20.1 ships authlib 4 (the old API): the call goes through unchanged
+        service.joinServer(profile, authenticationToken, serverId);
     }
 
     /** authlib 1.5's {@code hasJoinedServer(user, serverId, address)}: authlib 6 takes the name and returns a result record (null when not joined). */
     public static GameProfile hasJoinedServer(MinecraftSessionService service, GameProfile user, String serverId, java.net.InetAddress address) throws Exception {
-        var result = service.hasJoinedServer(user.getName(), serverId, address);
-        return result == null ? null : result.profile();
+        return service.hasJoinedServer(user, serverId, address);
     }
 
     // ASM 5 never validated descriptors (anything unknown parsed as a method type); ASM 9 throws. Legacy mods that
@@ -70,15 +70,15 @@ public final class LibraryCompat {
 
     /** authlib 6 made Property a record: getName/getValue/getSignature became name()/value()/signature(). */
     public static String getName(com.mojang.authlib.properties.Property property) {
-        return property.name();
+        return property.getName();
     }
 
     public static String getValue(com.mojang.authlib.properties.Property property) {
-        return property.value();
+        return property.getValue();
     }
 
     public static String getSignature(com.mojang.authlib.properties.Property property) {
-        return property.signature();
+        return property.getSignature();
     }
 
     /** authlib 1.5's {@code new YggdrasilAuthenticationService(proxy, clientToken)}: the client token is gone. */
@@ -104,35 +104,7 @@ public final class LibraryCompat {
     /** authlib 1.5's {@code findProfilesByNames(names, Agent.MINECRAFT, callback)}: no agent argument any more (it is always null here). */
     public static void findProfilesByNames(com.mojang.authlib.GameProfileRepository repo, String[] names, Object agent,
             com.mojang.authlib.ProfileLookupCallback callback) {
-        repo.findProfilesByNames(names, new LegacyLookupCallback(callback));
-    }
-
-    /**
-     * Callbacks written against authlib 1.5 implement {@code onProfileLookupFailed(GameProfile, Exception)}; authlib 6 calls
-     * {@code onProfileLookupFailed(String, Exception)}, which such a class does not have (AbstractMethodError).
-     */
-    private record LegacyLookupCallback(com.mojang.authlib.ProfileLookupCallback delegate) implements com.mojang.authlib.ProfileLookupCallback {
-        @Override
-        public void onProfileLookupSucceeded(GameProfile profile) {
-            delegate.onProfileLookupSucceeded(profile);
-        }
-
-        @Override
-        public void onProfileLookupFailed(String name, Exception exception) {
-            try {
-                delegate.onProfileLookupFailed(name, exception);
-                return;
-            } catch (AbstractMethodError missing) {
-                // a legacy callback: fall through to the old signature
-            }
-            try {
-                java.lang.reflect.Method old = delegate.getClass().getMethod("onProfileLookupFailed", GameProfile.class, Exception.class);
-                old.setAccessible(true);
-                old.invoke(delegate, new GameProfile(GameProfileCompat.id(null, name), GameProfileCompat.name(name)), exception);
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                // the lookup simply failed
-            }
-        }
+        repo.findProfilesByNames(names, com.mojang.authlib.Agent.MINECRAFT, callback);
     }
 
     /** text2speech: say(String) gained an interrupt flag; the old call queued the message. */
@@ -182,19 +154,7 @@ public final class LibraryCompat {
     /** authlib 1.5's {@code getTextures(profile, requireSecure)}: the textures by type (authlib 6 returns a record of them). */
     public static java.util.Map<com.mojang.authlib.minecraft.MinecraftProfileTexture.Type, com.mojang.authlib.minecraft.MinecraftProfileTexture> getTextures(
             MinecraftSessionService service, GameProfile profile, boolean requireSecure) {
-        java.util.Map<com.mojang.authlib.minecraft.MinecraftProfileTexture.Type, com.mojang.authlib.minecraft.MinecraftProfileTexture> out = new java.util.EnumMap<>(
-                com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.class);
-        try {
-            var textures = service.getTextures(profile);
-            if (textures != null) {
-                if (textures.skin() != null) out.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN, textures.skin());
-                if (textures.cape() != null) out.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.CAPE, textures.cape());
-                if (textures.elytra() != null) out.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.ELYTRA, textures.elytra());
-            }
-        } catch (RuntimeException e) {
-            // no textures known
-        }
-        return out;
+        return service.getTextures(profile, requireSecure); // authlib 4: the old method itself
     }
 
     /** LWJGL 2's {@code PointerBuffer.getBuffer()}: the buffer's memory as bytes (LWJGL 3 has no such accessor). */
