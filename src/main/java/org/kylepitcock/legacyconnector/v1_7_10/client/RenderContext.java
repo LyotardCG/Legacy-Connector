@@ -703,6 +703,8 @@ public final class RenderContext {
         st.texture = rl;
         st.sheet = null;
         if(st.capture!=null)return;
+        // mods that draw during init (fapcraft pre-renders its girls) run before the game has a texture manager
+        if (net.minecraft.client.Minecraft.getInstance().getTextureManager() == null) return;
         RenderSystem.setShaderTexture(0, rl);
     }
 
