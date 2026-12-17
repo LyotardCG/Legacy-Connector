@@ -249,7 +249,7 @@ public final class SilentFailureChecks {
     private List<String> networkPhases() {
         List<String> out = new ArrayList<>();
         try {
-            Field f = Class.forName("net.neoforged.neoforge.network.registration.NetworkRegistry").getDeclaredField("PAYLOAD_REGISTRATIONS") /* shortcut: NeoForge-only, so on Forge this check logs "skipped"; port to SimpleChannel when needed */;
+            Field f = Class.forName("net.minecraftforge.network.registration.NetworkRegistry").getDeclaredField("PAYLOAD_REGISTRATIONS") /* shortcut: NeoForge-only, so on Forge this check logs "skipped"; port to SimpleChannel when needed */;
             f.setAccessible(true);
             Map<Object, Map<ResourceLocation, ?>> regs = (Map<Object, Map<ResourceLocation, ?>>) f.get(null);
             boolean playSeen = false;

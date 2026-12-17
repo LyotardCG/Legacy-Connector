@@ -495,7 +495,10 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void knockBack(Entity source, float strength, double dx, double dz) {
-        if (mcc$entity != null) mcc$living().knockback(0.4F, dx, dz);
+        if (mcc$entity == null) return;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.KNOCKBACK)) {
+            mcc$living().knockback(0.4F, dx, dz);
+        }
     }
 
     public void renderBrokenItemStack(ItemStack stack) {
@@ -618,6 +621,11 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void onLivingUpdate() {
+        // a coremod's swapped player class runs this override from the modern aiStep (PlayerSwapRuntime): its super call is the modern aiStep itself
+        if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity living && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.LIVING_UPDATE)) {
+            living.aiStep();
+            return;
+        }
         if (attackTime > 0) --attackTime;
         // the modern update below does the walking; the count runs down as the 1.7.10 one did
         if (newPosRotationIncrements > 0) --newPosRotationIncrements;
@@ -836,6 +844,7 @@ public abstract class EntityLivingBase extends Entity {
         return getSoundPitch();
     }
 
+    /** 1.7.10 {@code !worldObj.isRemote}: despite the name, true on the logical server. */
     public boolean isClientWorld() {
         return mcc$entity != null && !mcc$entity.level().isClientSide();
     }
@@ -849,6 +858,10 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     /** A dead mob cannot move or act. */
+    public final boolean mcc$isMovementBlocked() {
+        return isMovementBlocked();
+    }
+
     protected boolean isMovementBlocked() {
         return getHealth() <= 0.0F;
     }

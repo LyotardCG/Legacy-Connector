@@ -52,7 +52,6 @@ kept-ours legacyconnector/v1_7_10/net/minecraft/enchantment/EnchantmentHelper.ja
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/DataWatcher.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/Entity.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/EntityLiving.java
-kept-ours legacyconnector/v1_7_10/net/minecraft/entity/EntityLivingBase.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/ai/attributes/ModifiableAttributeInstance.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/item/EntityItemFrame.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/entity/monster/EntityMob.java
@@ -205,7 +204,6 @@ kept-ours org/kylepitcock/legacyconnector/v1_7_10/adapter/TwinOreItem1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/Achievements1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/BlockBridge.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/BlockFlattening1710.java
-kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/BlockTagMirror.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/Brewing1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/CommandBridge1710.java
 excluded org/kylepitcock/legacyconnector/v1_7_10/bridge/ComponentCarrier.java
@@ -458,7 +456,6 @@ kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/BlockFaces1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/CommandBridge1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/bridge/CoremodSitesR8C1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/NetworkBridge1122.java
-kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/RecipeBridge1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/bridge/SameThings1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/SubtypeBlocks1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/TileEntityBridge1122.java
@@ -550,7 +547,6 @@ kept-ours legacyconnector/v1_7_10/cpw/mods/fml/common/event/FMLInterModComms.jav
 kept-ours legacyconnector/v1_7_10/net/minecraft/client/renderer/texture/Stitcher.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/world/chunk/EmptyChunk.java
 kept-ours legacyconnector/v1_7_10/net/minecraft/world/chunk/storage/ExtendedBlockStorage.java
-kept-ours org/kylepitcock/legacyconnector/core/SilentFailureChecks.java
 kept-ours org/kylepitcock/legacyconnector/core/worldgen/LegacyGeneratorDeepFeature.java
 kept-ours org/kylepitcock/legacyconnector/core/worldgen/LegacyGeneratorFeature.java
 kept-ours org/kylepitcock/legacyconnector/core/worldgen/LegacyGenerators.java
@@ -562,7 +558,8 @@ kept-ours org/kylepitcock/legacyconnector/v1_7_10/client/LegacyDimensionEffects.
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/client/VanillaBlockRenderers.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/dimension/RuntimeDimensions.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/PlacementSelfTest1122.java
-kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/LegacyBiomes1122.javakept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/ModernAccess1122.java
+kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/LegacyBiomes1122.java
+kept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/ModernAccess1122.java
 excluded org/kylepitcock/legacyconnector/compat/botania/BotaniaFills.java (needs legacyconnector/v1_12_2/compat/botania/**)
 excluded org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixDependencyGate.java (needs the 0.6.0 LegacyModContainer1122 / evidence classes)
 excluded org/kylepitcock/legacyconnector/core/crossversion/CrossCalls.java (cross-version calls: port with CrossFills/CrossFold/CrossImc)
