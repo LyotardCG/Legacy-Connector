@@ -15,6 +15,10 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122;
  * are phantoms answered by their {@code mcc$get$} accessors.
  */
 public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.IThreadListener {
+    // 1.12's own state that mixins shadow and mods read: the game's logger, the main loop's running flag, the crash flag
+    private static final org.apache.logging.log4j.Logger LOGGER = org.apache.logging.log4j.LogManager.getLogger("Minecraft");
+    volatile boolean running = true;
+    private boolean hasCrashed;
     /**
      * Whether this is a client. Client-only mods call {@link #getMinecraft()} on dedicated servers too (CTM's preInit); there the
      * client singletons below stay null, since loading them would load modern client classes.
@@ -338,6 +342,18 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         return CLIENT ? legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors.mcc$instance() : null;
     }
 
+    // 1.12's color registries as fields (mods reach them by reflection); reads go to the live instances through the accessors
+    private legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors itemColors;
+    private legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors blockColors;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors mcc$get$itemColors(Minecraft m) {
+        return m.getItemColors();
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors mcc$get$blockColors(Minecraft m) {
+        return m.getBlockColors();
+    }
+
     private legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer entityRendererObject;
     private legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal renderGlobalObject;
 
@@ -602,7 +618,12 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public void refreshResources() {
         if (resourceManager instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) {
             synchronized (defaultResourcePacks) {
-                for (var pack : defaultResourcePacks) if (!m.mcc$has(pack)) m.reloadResourcePack(pack);
+                java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> packs = defaultResourcePacks;
+                if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS.listed()) { // coremod hook site (no-op unless listed): hooks add packs to 1.12's working list
+                    packs = new java.util.ArrayList<>(defaultResourcePacks);
+                    org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS, packs);
+                }
+                for (var pack : packs) if (pack != null && !m.mcc$has(pack)) m.reloadResourcePack(pack);
             }
         }
         if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.refreshResources();
@@ -683,8 +704,12 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public void updateDisplay() {
     }
 
-    /** 1.12 checked the global keys (F1, F2, F3, F11) after a screen took a key; the game handles them itself. */
+    /**
+     * 1.12's global keys of the keyboard event being handled: the fullscreen and screenshot keys, the coremod hooks of this method and the narrator
+     * key (Ctrl+B). While the game handles the key itself its own global keys have already run and only the hooks run here.
+     */
     public void dispatchKeypresses() {
+        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8C1122.dispatchKeypresses(); // coremod hook site (no-op unless listed)
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.datafix.DataFixer getDataFixer() {

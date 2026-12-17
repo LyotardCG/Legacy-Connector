@@ -74,6 +74,22 @@ public final class SideBySide {
         return m == null ? null : m.get(modId);
     }
 
+    /**
+     * The version a jar's units are keyed by (and its packages relocated for): the jar's source version when it is an older generation hosted through the
+     * 1.20.1 forward stages (a 1.18.2 jar), else its version. A 1.18.2 copy of a library is then isolated for the 1.18.2 jars only, and the 1.20.1 jars of
+     * the pack keep linking against the native build. The FML id stays {@link #newIdFor} of the host version ({@code <id>_l1201}), which the runtime knows.
+     */
+    public static LegacyVersion unitVersion(LegacyJar jar) {
+        return unitVersion(jar.version, jar.sourceVersion == null ? null : jar.sourceVersion.id());
+    }
+
+    /** {@link #unitVersion(LegacyJar)} from the host version and the source version's id (the forward stage chain a jar is translated with). */
+    public static LegacyVersion unitVersion(LegacyVersion version, String sourceId) {
+        if (sourceId == null || version != LegacyVersion.V1_20_1) return version;
+        for (LegacyVersion v : LegacyVersion.values()) if (v.forward() == LegacyVersion.V1_20_1 && v.id().equals(sourceId)) return v;
+        return version;
+    }
+
     public static String newIdFor(String modId, LegacyVersion version) {
         return modId + "_l" + version.id().replaceAll("[^a-z0-9]", "");
     }

@@ -19,8 +19,11 @@ public class ContainerWorkbench extends Container {
     private int posX;
     private int posY;
     private int posZ;
+    /** A view of a 1.21 crafting table menu ({@link #mcc$view}): no slots of its own, no recipe lookup of its own. */
+    private final boolean mcc$view;
 
     public ContainerWorkbench(InventoryPlayer inventory, World world, int x, int y, int z) {
+        this.mcc$view = false;
         this.worldObj = world;
         this.posX = x;
         this.posY = y;
@@ -34,10 +37,29 @@ public class ContainerWorkbench extends Container {
         }
         for (int col = 0; col < 9; ++col) addSlotToContainer(new Slot(inventory, col, 8 + col * 18, 142));
         onCraftMatrixChanged(craftMatrix);
+        // coremod place WORKBENCH_INIT: the constructor's tail (before a subclass's own constructor body, as in 1.7.10)
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbenchCreated(this, inventory, world, x, y, z);
+    }
+
+    private ContainerWorkbench(World world, int x, int y, int z) {
+        this.mcc$view = true;
+        this.worldObj = world;
+        this.posX = x;
+        this.posY = y;
+        this.posZ = z;
+    }
+
+    /**
+     * The crafting table container legacy recipes see for a 1.21 crafting table menu (its grid's {@code eventHandler}): position and world of the
+     * crafter, no slots; the caller runs the constructor's coremod hooks on it. {@code inventory} is the crafter's (the hooks read it).
+     */
+    public static ContainerWorkbench mcc$view(InventoryPlayer inventory, World world, int x, int y, int z) {
+        return new ContainerWorkbench(world, x, y, z);
     }
 
     @Override
     public void onCraftMatrixChanged(IInventory inv) {
+        if (mcc$view) return; // the 1.21 menu does its own lookup (this is called from inside it)
         craftResult.setInventorySlotContents(0, CraftingManager.getInstance().findMatchingRecipe(craftMatrix, worldObj));
     }
 

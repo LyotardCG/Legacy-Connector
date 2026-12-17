@@ -51,4 +51,15 @@ class ItemAttackDamageB173Test {
             assertEquals(12F*scale+enchantment,combined,0.00001F);
         }
     }
+
+    /** combat.legacyAttacks off: the bonus follows the native cooldown (1.6 at strength 0 for damage 9); on: always whole. */
+    @Test void legacyAttacksSettingDecidesWhetherTheBonusFollowsTheCooldown() {
+        var item=new PlainItem(){@Override public int getAttackDamage(Entity target){return 9;}};
+        for(float strength:new float[]{0F,0.5F,1F}) {
+            float scale=0.2F+strength*strength*0.8F;
+            assertEquals(8F*scale,LegacyB173Item.attackDamageBonus(item,null,ItemCallbacksB173.bonusStrength(false,strength)),0.00001F);
+            assertEquals(8F,LegacyB173Item.attackDamageBonus(item,null,ItemCallbacksB173.bonusStrength(true,strength)),0.00001F);
+        }
+        assertEquals(1.6F,LegacyB173Item.attackDamageBonus(item,null,ItemCallbacksB173.bonusStrength(false,0F)),0.00001F);
+    }
 }

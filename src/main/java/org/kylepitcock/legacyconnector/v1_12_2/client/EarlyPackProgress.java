@@ -74,7 +74,7 @@ public final class EarlyPackProgress {
             var providerField = ImmediateWindowHandler.class.getDeclaredField("provider");
             if (!Modifier.isStatic(providerField.getModifiers()) || providerField.getType().isPrimitive()) return;
             Object provider = unsafe.getObject(unsafe.staticFieldBase(providerField), unsafe.staticFieldOffset(providerField));
-            if (provider == null || !provider.getClass().getName().equals("net.neoforged.fml.earlydisplay.DisplayWindow")) return;
+            if (provider == null || !provider.getClass().getName().equals("net.minecraftforge.fml.earlydisplay.DisplayWindow")) return;
             var owner = provider.getClass();
             var descriptor = owner.getModule().getDescriptor();
             if (descriptor == null || !"fml_earlydisplay".equals(descriptor.name())

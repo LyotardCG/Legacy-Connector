@@ -48,13 +48,13 @@ lead's `make_tasks.py` (or grep game logs for `is not implemented yet`), and dro
 - Match the surrounding code: short javadoc for non-obvious mappings, the `mcc$` prefix for non-legacy helpers.
 - World-generation code must read blocks through the generation region, must never throw, and must throttle its
   logging (see the gotchas in `CLAUDE.md`).
-- Verify with JDK 21: `./gradlew compileJava --rerun -q`, then `./gradlew generateShimIndex -q`. Both must pass.
+- Verify with JDK 21: `./gradlew compileJava -q`, then `./gradlew generateShimIndex -q`. Both must pass.
 - Commit on the worktree branch (message style `1.7.10: <what> (<why>)` or `1.12.2: ...`, with the session trailers)
   and do not push. Report the branch, the commit, what was implemented, what was skipped and why, and any uncertainty.
 
 ## Merging (lead agent)
 
-Merge each branch into master, rebuild (`compileJava --rerun`, `generateShimIndex`), move the translation cache aside,
+Merge each branch into master, rebuild (`compileJava`, `generateShimIndex`), move the translation cache aside,
 run the 1.7.10 server regression (`run-subtest`, see `CLAUDE.md`) and, for client entries, a quick-shots control session.
 Then push, and delete the entries that were done from these lists.
 - 15 PNGs in docs/screenshots/old-versions/1.4.7 from the round-5 agent are palette-quantized (PNG colour type 3): retake as full-colour JPEG q90 (converting them does not restore colour).

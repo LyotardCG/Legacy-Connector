@@ -15,8 +15,16 @@ public class BossInfoServer extends BossInfo {
     private boolean visible = true;
 
     public BossInfoServer(ITextComponent name, Color color, Overlay overlay) {
-        super(net.minecraft.util.Mth.createInsecureUUID(), name, color, overlay);
-        this.mcc$modern = new net.minecraft.server.level.ServerBossEvent(mcc$text(name), color.mcc$modern(), overlay.mcc$modern());
+        this(new net.minecraft.server.level.ServerBossEvent(mcc$text(name), color.mcc$modern(), overlay.mcc$modern()), name, color, overlay);
+    }
+
+    /**
+     * The legacy bar has the modern bar's id: the client sees the modern one, and mods match it to their boss by that id (Betweenlands' own boss
+     * bars: its overlay handler looks for the boss whose bar id is the event's, else the vanilla bar is drawn).
+     */
+    private BossInfoServer(net.minecraft.server.level.ServerBossEvent modern, ITextComponent name, Color color, Overlay overlay) {
+        super(modern.getId(), name, color, overlay);
+        this.mcc$modern = modern;
     }
 
     private static net.minecraft.network.chat.Component mcc$text(ITextComponent name) {

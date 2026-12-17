@@ -39,6 +39,12 @@ final class Forge1201Client {
         NeoForge.EVENT_BUS.addListener(Forge1201Client::onClientTickPost);
         modBus.addListener(Forge1201Client::onRegisterLayers);
         modBus.addListener(Forge1201Client::onClientSetup);
+        // Forge 1.20.1 model loader names in models made at runtime (forge:empty, forge:fluid_container...)
+        modBus.addListener(ForgeModelLoaders1201::register);
+        // Forge 1.18.2 client events and registries (forward stage B): key bindings, tooltip factories, model registry, stitch, level-last
+        org.kylepitcock.legacyconnector.v1_18_2.client.Client1182.install(modBus, Forge1201Runtime.modIds());
+        // Forge 1.16.5 item renderers given with the item properties (forward stage A1)
+        org.kylepitcock.legacyconnector.v1_16_5.migrate.Client1165.install(modBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Client::onLayerPre);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Forge1201Client::onLayerPost);
     }
@@ -82,11 +88,20 @@ final class Forge1201Client {
         var window = Minecraft.getInstance().getWindow();
         var old = new RenderGuiOverlayEvent.Pre(window, e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), overlay.type());
         if (NeoForge.EVENT_BUS.post(old).isCanceled()) e.setCanceled(true);
+        restoreBlendFunc();
     }
 
     private static void onLayerPost(RenderGuiLayerEvent.Post e) {
         VanillaGuiOverlay overlay = VanillaGuiOverlay.byLayer(e.getName());
         if (overlay == null) return;
         NeoForge.EVENT_BUS.post(new RenderGuiOverlayEvent.Post(Minecraft.getInstance().getWindow(), e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), overlay.type()));
+        restoreBlendFunc();
+    }
+
+    /** Forge 1.20.1 drew each overlay from the default blend function, so legacy overlay handlers (often ones that cancel a layer and draw their own)
+     *  leave whatever function they set. NeoForge 1.21.1 layers inherit it instead, and the next layer (the hotbar after a custom crosshair) draws
+     *  with it: put the default back after the legacy handlers ran, as vanilla's own layers do. */
+    private static void restoreBlendFunc() {
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
     }
 }

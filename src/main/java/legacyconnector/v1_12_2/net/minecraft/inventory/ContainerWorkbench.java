@@ -18,6 +18,10 @@ public class ContainerWorkbench extends Container {
         this.world = worldIn;
         this.pos = posIn;
         this.player = playerInventory.player;
+        // coremod hook site (no-op unless listed): 1.12 called it right after super(); a value it answers is kept in the field its transformer added
+        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchListed()) {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchMade(this, worldIn, posIn);
+        }
         addSlotToContainer(new SlotCrafting(playerInventory.player, craftMatrix, craftResult, 0, 124, 35));
         for (int i = 0; i < 3; ++i) {
             for (int j = 0; j < 3; ++j) addSlotToContainer(new Slot(craftMatrix, j + i * 3, 30 + j * 18, 17 + i * 18));

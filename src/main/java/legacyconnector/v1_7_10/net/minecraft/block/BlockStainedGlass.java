@@ -36,13 +36,12 @@ public class BlockStainedGlass extends BlockBreakable {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_149998_a == null) return super.getIcon(side, meta);
+        if (field_149998_a == null || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         return field_149998_a[meta % field_149998_a.length];
     }
 
     @Override
     public int damageDropped(int meta) {
-        if (mcc$vanilla != null) return super.damageDropped(meta);
         return meta;
     }
 
@@ -72,7 +71,7 @@ public class BlockStainedGlass extends BlockBreakable {
 
     @Override
     public int quantityDropped(Random random) {
-        return mcc$vanilla != null ? super.quantityDropped(random) : 0;
+        return 0;
     }
 
     @Override

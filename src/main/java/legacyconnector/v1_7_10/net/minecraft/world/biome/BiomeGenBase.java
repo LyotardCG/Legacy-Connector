@@ -56,9 +56,9 @@ public class BiomeGenBase {
     public static final BiomeGenBase forestHills = new BiomeGenBase(18).setHeight(height_LowHills).setBiomeName("ForestHills").setTemperatureRainfall(0.7F, 0.8F).setColor(2250012);
     public static final BiomeGenBase taigaHills = new BiomeGenBase(19).setHeight(height_LowHills).setBiomeName("TaigaHills").setTemperatureRainfall(0.25F, 0.8F).setColor(1456435);
     public static final BiomeGenBase extremeHillsEdge = new BiomeGenBase(20).setHeight(height_MidHills.attenuate()).setBiomeName("Extreme Hills Edge").setTemperatureRainfall(0.2F, 0.3F).setColor(7501978);
-    public static final BiomeGenBase jungle = new BiomeGenBase(21).setHeight(new Height(0.2F, 0.4F)).setBiomeName("Jungle").setTemperatureRainfall(0.95F, 0.9F).setColor(5470985);
+    public static final BiomeGenBase jungle = new BiomeGenBase(21).setBiomeName("Jungle").setTemperatureRainfall(0.95F, 0.9F).setColor(5470985);
     public static final BiomeGenBase jungleHills = new BiomeGenBase(22).setHeight(height_LowHills).setBiomeName("JungleHills").setTemperatureRainfall(0.95F, 0.9F).setColor(2900485);
-    public static final BiomeGenBase jungleEdge = new BiomeGenBase(23).setHeight(new Height(0.2F, 0.4F)).setBiomeName("JungleEdge").setTemperatureRainfall(0.95F, 0.8F).setColor(6458135);
+    public static final BiomeGenBase jungleEdge = new BiomeGenBase(23).setBiomeName("JungleEdge").setTemperatureRainfall(0.95F, 0.8F).setColor(6458135);
     public static final BiomeGenBase deepOcean = new BiomeGenBase(24).setHeight(height_DeepOceans).setBiomeName("Deep Ocean").setTemperatureRainfall(0.5F, 0.5F).setColor(48);
     public static final BiomeGenBase stoneBeach = new BiomeGenBase(25).setHeight(height_RockyWaters).setBiomeName("Stone Beach").setTemperatureRainfall(0.2F, 0.3F).setColor(10658436);
     public static final BiomeGenBase coldBeach = new BiomeGenBase(26).setHeight(height_Shores).setBiomeName("Cold Beach").setTemperatureRainfall(0.05F, 0.3F).setEnableSnow().setColor(16445632);
@@ -75,6 +75,54 @@ public class BiomeGenBase {
     public static final BiomeGenBase mesa = new BiomeGenBase(37).setBiomeName("Mesa").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(14238997);
     public static final BiomeGenBase mesaPlateau_F = new BiomeGenBase(38).setHeight(height_HighPlateaus).setBiomeName("Mesa Plateau F").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(11573093);
     public static final BiomeGenBase mesaPlateau = new BiomeGenBase(39).setHeight(height_HighPlateaus).setBiomeName("Mesa Plateau").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(13274213);
+
+    /** While {@link #mcc$addVanillaMutations} runs: the biomes made are vanilla's (no owning mod). No initializer: it must not be reset after the block below. */
+    private static boolean mcc$vanillaMutations;
+
+    static {
+        mcc$addVanillaMutations();
+    }
+
+    /**
+     * 1.7.10's mutated variants (Sunflower Plains, Flower Forest, Ice Plains Spikes, ...) at base id + 128, as its static initialiser made them: the
+     * hills layer turns a biome into its variant where one is registered ({@code getBiome(id + 128) != null}), mods test those ids, and a mod biome
+     * built on one of them takes it over as in 1.7.10. Each generates as the 1.21 biome its id maps to.
+     */
+    private static void mcc$addVanillaMutations() {
+        mcc$vanillaMutations = true;
+        try {
+            mcc$mutation(plains, "Sunflower Plains");
+            mcc$mutation(desert, null);
+            mcc$mutation(forest, "Flower Forest");
+            mcc$mutation(taiga, null);
+            mcc$mutation(swampland, null);
+            mcc$mutation(icePlains, "Ice Plains Spikes");
+            mcc$mutation(jungle, null);
+            mcc$mutation(jungleEdge, null);
+            mcc$mutation(coldTaiga, null);
+            mcc$mutation(savanna, null);
+            mcc$mutation(savannaPlateau, null);
+            mcc$mutation(mesa, "Mesa (Bryce)");
+            mcc$mutation(mesaPlateau_F, null);
+            mcc$mutation(mesaPlateau, null);
+            mcc$mutation(birchForest, null);
+            mcc$mutation(birchForestHills, null);
+            mcc$mutation(roofedForest, null);
+            mcc$mutation(megaTaiga, "Mega Spruce Taiga");
+            mcc$mutation(extremeHills, null);
+            mcc$mutation(extremeHillsPlus, null);
+            mcc$mutation(megaTaigaHills, "Redwood Taiga Hills M");
+        } finally {
+            mcc$vanillaMutations = false;
+        }
+    }
+
+    private static void mcc$mutation(BiomeGenBase base, String name) {
+        int id = base.biomeID + 128;
+        if (id >= biomeList.length || biomeList[id] != null) return;
+        BiomeGenMutated m = new BiomeGenMutated(id, base);
+        if (name != null) m.biomeName = name;
+    }
 
     /** The vanilla biome statics as they were created, to restore one that a mod left null (see {@link #mcc$restoreVanillaStatics}). */
     private static final java.util.Map<java.lang.reflect.Field, BiomeGenBase> VANILLA = new java.util.LinkedHashMap<>();
@@ -167,7 +215,7 @@ public class BiomeGenBase {
 
     public BiomeGenBase(int id, boolean register) {
         var owner = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        this.mcc$owner = owner == null ? mcc$ownerByCaller() : owner.record().modernId;
+        this.mcc$owner = mcc$vanillaMutations ? null : owner == null ? mcc$ownerByCaller() : owner.record().modernId;
         if (register) id = mcc$resolveIdConflict(id, mcc$owner, getClass());
         this.biomeID = id;
         this.rootHeight = height_Default.rootHeight;
@@ -200,13 +248,16 @@ public class BiomeGenBase {
         if (owner == null || id < 0 || id >= biomeList.length) return id;
         BiomeGenBase taken = biomeList[id];
         if (taken == null || taken.mcc$owner == null || taken.mcc$owner.equals(owner)) return id;
+        // from the top down: mods' configs default to low ids (ASJCore's Helheim to 40), and a biome built later checks that its
+        // configured id still holds its own biome, so a moved biome must not take an id another mod has yet to fill
         int free = -1;
-        for (int i = 40; i < biomeList.length && free < 0; i++) {
+        for (int i = biomeList.length - 1; i >= 40 && free < 0; i--) {
             if (i >= 128 && i <= 167) continue; // vanilla's mutated variants
             if (biomeList[i] == null && !RESERVED_IDS.contains(i)) free = i;
         }
         if (free < 0) return id;
         RESERVED_IDS.add(free);
+        MOVED.put(cls.getName() + "@" + id, free);
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").warn("Biome id {} of {} ({}) is already used by {} ({}); it gets the free id {} instead",
                 id, owner, cls.getSimpleName(), taken.mcc$owner, taken.getClass().getSimpleName(), free);
         return free;
@@ -214,6 +265,22 @@ public class BiomeGenBase {
 
     /** Ids handed out by {@link #mcc$resolveIdConflict} (the slot is filled at the end of the constructor). */
     private static final Set<Integer> RESERVED_IDS = new HashSet<>();
+
+    /** Biomes {@link #mcc$resolveIdConflict} moved: "class@configured id" to the id they got. */
+    private static final java.util.Map<String, Integer> MOVED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The id a biome of {@code cls} that its mod configured for {@code configured} holds now: the configured id, or the free id it got
+     * when another mod's biome already held that one. For id registries of library mods that record the config value next to the class
+     * and later check the slot (DragonAPI's collision tracker), so they see where the biome really is.
+     */
+    public static int mcc$idNow(int configured, Class<?> cls) {
+        if (cls == null || configured < 0 || configured >= biomeList.length) return configured;
+        BiomeGenBase at = biomeList[configured];
+        if (at != null && at.getClass() == cls) return configured;
+        Integer moved = MOVED.get(cls.getName() + "@" + configured);
+        return moved != null ? moved : configured;
+    }
 
     /**
      * 1.7.10's constructor gave every biome the vanilla creature lists (biomes and mods then clear or extend them). Mods read them:
@@ -531,7 +598,12 @@ public class BiomeGenBase {
 
     /** True for biomes created by legacy mods (generated as modern biomes by Legacy Connector). */
     public boolean mcc$isModBiome() {
-        return mcc$owner != null && (mcc$isUnlisted() || biomeID > 39 && (biomeID < 128 || biomeID > 167));
+        // a free id between the vanilla mutated ones is the mod's too (Shadow World's Labyrinth at 138 generated as plains), and so is a
+        // mutated vanilla id that a mod's own biome class took over (its Shadow Taiga at 130 and 132 generated as desert and flower forest);
+        // a mod class in a base vanilla id (0-39) replaces that vanilla biome and stays it
+        if (mcc$owner == null) return false;
+        if (mcc$isUnlisted() || !org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.isVanillaBiomeId(biomeID)) return true;
+        return biomeID >= 128 && !getClass().getName().startsWith("legacyconnector.");
     }
 
     private final boolean mcc$offList;
@@ -557,11 +629,17 @@ public class BiomeGenBase {
         return out;
     }
 
-    /** Id of the modern biome generated for this legacy biome. */
+    /**
+     * Id of the modern biome generated for this legacy biome: {@code <owner>:<biome name>}, or the name a mapping list gives it
+     * ({@code biomes.names}, keyed by the biome's id or name; the derived id stays an alias, core/NameMappings).
+     */
     public net.minecraft.resources.ResourceLocation mcc$modernId() {
         String name = biomeName == null || biomeName.isBlank() ? "biome_" + biomeID : biomeName;
-        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(mcc$owner == null ? "legacyconnector" : mcc$owner,
+        var derived = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(mcc$owner == null ? "legacyconnector" : mcc$owner,
                 org.kylepitcock.legacyconnector.core.Ids.normalizePath(name).replace('/', '_'));
+        if (mcc$owner == null) return derived;
+        return org.kylepitcock.legacyconnector.core.NameMappings.mapped(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, derived, null,
+                biomeID, biomeName);
     }
 
     @Override

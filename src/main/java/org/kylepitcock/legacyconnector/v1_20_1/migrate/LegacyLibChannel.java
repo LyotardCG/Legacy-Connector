@@ -17,7 +17,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraftforge.network.event.RegisterPayloadHandlersEvent;
 import org.kylepitcock.legacyconnector.forge.compat.network.IPayloadContext;
 
 /**
@@ -127,6 +127,11 @@ public final class LegacyLibChannel {
         PacketDistributor.sendToServer(p);
     }
 
+    /** The NeoForge context of the packet being handled on this thread, or null outside a handler (a library context's {@code disconnect}). */
+    public static IPayloadContext current() {
+        return REPLY.get();
+    }
+
     /** The answer to the packet being handled (Balm's {@code reply}). */
     public static void reply(Payload p) {
         IPayloadContext ctx = REPLY.get();
@@ -148,7 +153,9 @@ public final class LegacyLibChannel {
         ResourceLocation id = buf.readResourceLocation();
         Reg r = BY_ID.get(id);
         if (r == null) throw new IllegalStateException("Unknown legacy library packet " + id);
-        return new Payload(id, r.decoder.apply(buf));
+        // the 1.20.1 libraries handed the decoder the payload's own buffer: bytes it left unread were dropped with it, where 1.21.1 rejects the packet
+        RegistryFriendlyByteBuf view = new RegistryFriendlyByteBuf(buf.readSlice(buf.readableBytes()), buf.registryAccess());
+        return new Payload(id, r.decoder.apply(view));
     }
 
     private static void handle(Payload p, IPayloadContext ctx) {

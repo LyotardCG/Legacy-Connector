@@ -1,0 +1,5 @@
+# 1.17.1 -> 1.18.2 (forward stage A2). Columns as in forward/1.20.1/mc-bridges.tsv (owner, old name, old descriptor, new name, new descriptor,
+# argument map, result adapter, remember). Overrides of the 1.17.1 signature get the 1.18.2-shaped method, which calls the mod's; the later stages
+# carry that method on to 1.21.1 like a 1.18.2 mod's own.
+# save(tag) wrote the block entity's data and answered the tag; 1.18 calls saveAdditional(tag) for the data
+net/minecraft/world/level/block/entity/BlockEntity	save	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;	saveAdditional	(Lnet/minecraft/nbt/CompoundTag;)V	-	-	-

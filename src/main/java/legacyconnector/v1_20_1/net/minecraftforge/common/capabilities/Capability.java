@@ -2,7 +2,7 @@ package legacyconnector.v1_20_1.net.minecraftforge.common.capabilities;
 
 import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
 import org.kylepitcock.legacyconnector.forge.compat.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.EntityCapability;
+import net.minecraftforge.capabilities.EntityCapability;
 import org.kylepitcock.legacyconnector.forge.compat.capabilities.ItemCapability;
 
 /**
@@ -45,6 +45,36 @@ public final class Capability<T> {
     @SuppressWarnings("unchecked")
     public <R> LazyOptional<R> orEmpty(Capability<R> toCheck, LazyOptional<T> inst) {
         return this == toCheck ? inst.cast() : LazyOptional.empty();
+    }
+
+    // ---- Forge 36 (1.16.5): a capability carried a storage (its NBT form) and a factory of default instances, given to CapabilityManager.register
+
+    private volatile Capability$IStorage<T> storage;
+    private volatile java.util.concurrent.Callable<? extends T> factory;
+
+    void mcc$registered(Capability$IStorage<T> storage, java.util.concurrent.Callable<? extends T> factory) {
+        this.storage = storage;
+        this.factory = factory;
+    }
+
+    public Capability$IStorage<T> getStorage() {
+        return storage;
+    }
+
+    public void readNBT(T instance, net.minecraft.core.Direction side, net.minecraft.nbt.Tag nbt) {
+        if (storage != null) storage.readNBT(this, instance, side, nbt);
+    }
+
+    public net.minecraft.nbt.Tag writeNBT(T instance, net.minecraft.core.Direction side) {
+        return storage == null ? null : storage.writeNBT(this, instance, side);
+    }
+
+    public T getDefaultInstance() {
+        try {
+            return factory == null ? null : factory.call();
+        } catch (Exception e) {
+            throw new RuntimeException("Could not make the default instance of " + name, e);
+        }
     }
 
     @Override

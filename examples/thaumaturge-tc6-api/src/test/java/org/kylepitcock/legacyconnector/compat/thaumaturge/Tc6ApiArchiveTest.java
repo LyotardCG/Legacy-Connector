@@ -3,11 +3,16 @@ package org.kylepitcock.legacyconnector.compat.thaumaturge;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.regex.Pattern;
 import java.util.List;
 import java.util.jar.JarFile;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class Tc6ApiArchiveTest {
     private static final List<String> REQUIRED_ADDON_TYPES = List.of(
@@ -52,21 +57,75 @@ class Tc6ApiArchiveTest {
             "thaumcraft/common/items/IThaumcraftItems.class"
     );
 
+    /** The provider's own classes under Thaumcraft 6 names (replacements that answer through Thaumaturge). */
+    private static final List<String> OWN = List.of(
+            "thaumcraft/common/items/casters/CasterManager.class",
+            "thaumcraft/common/lib/SoundsTC.class",
+            "thaumcraft/common/lib/crafting/ThaumcraftCraftingManager.class",
+            "thaumcraft/common/lib/network/fx/PacketFXShield.class",
+            "thaumcraft/common/lib/network/misc/PacketAuraToClient.class",
+            "thaumcraft/common/world/biomes/BiomeHandler.class");
+
+    private static List<Pattern> patterns(JarFile jar) throws IOException {
+        var entry = jar.getEntry("META-INF/legacyconnector/legacy-classes.txt");
+        assertNotNull(entry, "the provider lists the Thaumcraft 6 classes it takes from the user's jar");
+        List<Pattern> out = new ArrayList<>();
+        for (String line : new String(jar.getInputStream(entry).readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+            int hash = line.indexOf('#');
+            String t = (hash >= 0 ? line.substring(0, hash) : line).strip();
+            if (t.isEmpty()) continue;
+            StringBuilder re = new StringBuilder();
+            for (int i = 0; i < t.length(); i++) {
+                char c = t.charAt(i);
+                if (c == '*' && i + 1 < t.length() && t.charAt(i + 1) == '*') {
+                    boolean slash = i + 2 < t.length() && t.charAt(i + 2) == '/';
+                    re.append(slash ? "(?:.*/)?" : ".*");
+                    i += slash ? 2 : 1;
+                } else if (c == '*') {
+                    re.append("[^/]*");
+                } else {
+                    re.append(Pattern.quote(String.valueOf(c)));
+                }
+            }
+            out.add(Pattern.compile(re.toString()));
+        }
+        return out;
+    }
+
+    private static boolean listed(List<Pattern> patterns, String name) {
+        return patterns.stream().anyMatch(p -> p.matcher(name).matches());
+    }
+
     @Test
-    void packagesTc6TypesRequiredByThaumcraftAddons() throws IOException {
+    void holdsNoThaumcraftClassesOfItsOwn() throws IOException {
         try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
+            var foreign = jar.stream().map(e -> e.getName())
+                    .filter(n -> n.startsWith("thaumcraft/") && n.endsWith(".class") && !OWN.contains(n.replaceAll("\\$.*\\.class$", ".class")))
+                    .toList();
+            assertTrue(foreign.isEmpty(), "Thaumcraft 6 classes come from the user's jar at launch, not from this jar: " + foreign);
+            assertNull(jar.getEntry("assets/thaumcraft/lang/LICENSE"));
+        }
+    }
+
+    @Test
+    void everyTypeAddonsNeedIsOwnOrListedAndInTheUsersJar() throws IOException {
+        try (var jar = new JarFile(System.getProperty("tc6ApiJar")); var tc6 = new JarFile(System.getProperty("translatedTc6Jar"))) {
+            List<Pattern> patterns = patterns(jar);
             for (String entry : REQUIRED_ADDON_TYPES) {
-                assertNotNull(jar.getEntry(entry), "Missing compatibility type " + entry);
+                if (jar.getEntry(entry) != null) continue;
+                assertTrue(listed(patterns, entry), "neither in the provider nor in its list: " + entry);
+                assertNotNull(tc6.getEntry(entry), "listed but not in the translated Thaumcraft 6 jar: " + entry);
             }
         }
     }
 
     @Test
-    void doesNotPackageTheReplacedThaumcraftGameEntrypoint() throws IOException {
+    void doesNotTakeTheReplacedThaumcraftGameEntrypoint() throws IOException {
         try (var jar = new JarFile(System.getProperty("tc6ApiJar"))) {
-            assertNull(jar.getEntry("thaumcraft/Thaumcraft.class"));
-            assertNull(jar.getEntry("thaumcraft/common/config/ConfigEntities.class"));
-            assertNull(jar.getEntry("thaumcraft/common/lib/network/PacketHandler.class"),
+            List<Pattern> patterns = patterns(jar);
+            assertFalse(listed(patterns, "thaumcraft/Thaumcraft.class"));
+            assertFalse(listed(patterns, "thaumcraft/common/config/ConfigEntities.class"));
+            assertFalse(listed(patterns, "thaumcraft/common/lib/network/PacketHandler.class"),
                     "Do not install TC6's full packet channel registrations beside Thaumaturge");
         }
     }

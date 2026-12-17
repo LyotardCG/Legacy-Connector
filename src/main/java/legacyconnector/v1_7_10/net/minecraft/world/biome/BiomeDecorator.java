@@ -111,7 +111,12 @@ public class BiomeDecorator {
         return gen != null && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.generateOre(currentWorld, randomGenerator, gen, chunk_X, chunk_Z, type);
     }
 
-    public void decorateChunk(World world, Random random, BiomeGenBase biome, int chunkX, int chunkZ) {
+    /**
+     * Synchronized: a biome's decorator is one object for every dimension the biome generates in (vanilla biomes in the overworld and in mod
+     * dimensions), and those generate on parallel workers; another thread waits for its turn. A decorate that re-enters on its own thread still
+     * fails as in 1.7.10.
+     */
+    public synchronized void decorateChunk(World world, Random random, BiomeGenBase biome, int chunkX, int chunkZ) {
         if (currentWorld != null) throw new RuntimeException("Already decorating!!");
         this.currentWorld = world;
         this.randomGenerator = random;
@@ -265,7 +270,16 @@ public class BiomeDecorator {
             for (int i = 0; i < flowersPerChunk; i++) {
                 int x = cx + r.nextInt(16) + 8, z = cz + r.nextInt(16) + 8;
                 int y = r.nextInt(w.getHeightValue(x, z) + 32);
-                yellowFlowerGen.generate(w, r, x, y, z);
+                // the biome's flower (dandelion or poppy by default; modded biomes name their own)
+                String name = biome.func_150572_a(r, x, y, z);
+                var flower = name == null ? null : legacyconnector.v1_7_10.net.minecraft.block.BlockFlower.func_149857_e(name);
+                if (flower != null && flower.getMaterial() != legacyconnector.v1_7_10.net.minecraft.block.material.Material.air) {
+                    var gen = new legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenFlowers(flower);
+                    gen.func_150550_a(flower, legacyconnector.v1_7_10.net.minecraft.block.BlockFlower.func_149856_f(name));
+                    gen.generate(w, r, x, y, z);
+                } else {
+                    yellowFlowerGen.generate(w, r, x, y, z);
+                }
             }
         }
         if (deadBushPerChunk > 0 && decorates(w, r, cx, cz, ev[3])) { // DEAD_BUSH

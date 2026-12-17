@@ -1,8 +1,10 @@
 # 1.20.1 libraries that also exist as native NeoForge 1.21.1 mods with the same mod id (NativeLibraries1201): with the 1.21.1 build installed the mod's
 # 1.20.1 copy is not loaded; without either, the log names the build to install.
 # modId TAB name TAB download page of the NeoForge 1.21.1 build [TAB sideBySide]
-# The optional 4th column marks a library whose 1.21.1 API is not compatible with the 1.20.1 one (nothing to bridge to): with the native build installed, the 1.20.1
+# The optional 4th column marks a library whose 1.21.1 API is not compatible with the 1.20.1 one (nothing to bridge to; only for libraries without mixins and entity data: Citadel was marked, but both copies then mix into LivingEntity and define the same synched-data ids, #519): with the native build installed, the 1.20.1
 # copy of the library runs next to it as an isolated unit (SideBySide; config experimental.sideBySideLibraries).
+# The 4th column holds comma separated flags: sideBySide (above) and nativeOnly: the translated 1.20.1 copy cannot start, so it is NOT loaded as the fallback when the
+# native build is missing; the mods that need it are skipped with one line naming the build to install (NativeLibraries1201.refusedFallback).
 architectury	Architectury API	https://modrinth.com/mod/architectury-api
 curios	Curios API	https://modrinth.com/mod/curios
 geckolib	GeckoLib	https://modrinth.com/mod/geckolib
@@ -14,7 +16,7 @@ puzzleslib	Puzzles Lib	https://modrinth.com/mod/puzzles-lib
 jade	Jade	https://modrinth.com/mod/jade
 theoneprobe	The One Probe	https://modrinth.com/mod/the-one-probe
 moonlight	Moonlight Lib	https://modrinth.com/mod/moonlight
-citadel	Citadel	https://modrinth.com/mod/citadel	sideBySide
+citadel	Citadel	https://modrinth.com/mod/citadel
 blueprint	Blueprint	https://modrinth.com/mod/blueprint
 balm	Balm	https://modrinth.com/mod/balm
 kuma_api	KumaAPI	https://modrinth.com/mod/kuma-api
@@ -40,4 +42,33 @@ connectivity	Connectivity (network handshake patch)	https://modrinth.com/mod/con
 fastsuite	FastSuite (recipe manager patch)	https://modrinth.com/mod/fastsuite
 darkmodeeverywhere	Dark Mode Everywhere	https://modrinth.com/mod/dark-mode-everywhere
 colorwheel	Colorwheel	https://modrinth.com/mod/colorwheel
-pehkui	Pehkui	https://modrinth.com/mod/pehkui
+pehkui	Pehkui	https://modrinth.com/mod/pehkui	nativeOnly
+embeddium	Embeddium	https://modrinth.com/mod/embeddium
+fancymenu	FancyMenu	https://modrinth.com/mod/fancymenu
+xaerominimap	Xaero's Minimap	https://modrinth.com/mod/xaeros-minimap
+entity_texture_features	Entity Texture Features	https://modrinth.com/mod/entitytexturefeatures
+entity_model_features	Entity Model Features	https://modrinth.com/mod/entity-model-features
+# added by the dependency census of the 1.20.1 corpus (same mod id verified in the NeoForge 1.21.1 jar; no unresolved references into their packages)
+terrablender	TerraBlender	https://modrinth.com/mod/terrablender
+appleskin	AppleSkin	https://modrinth.com/mod/appleskin
+kotlinforforge	Kotlin for Forge	https://modrinth.com/mod/kotlin-for-forge
+konkrete	Konkrete	https://modrinth.com/mod/konkrete
+melody	Melody	https://modrinth.com/mod/melody
+paucal	Paucal	https://modrinth.com/mod/paucal
+igleelib	Iglee Library	https://modrinth.com/mod/iglee-library
+cerbons_api	Cerbons API	https://modrinth.com/mod/cerbons-api
+necronomicon	Necronomicon	https://modrinth.com/mod/necronomicon
+s_lib	S-Lib	https://modrinth.com/mod/s-lib
+aeroblender	AeroBlender	https://modrinth.com/mod/aeroblender
+azurelib	AzureLib	https://modrinth.com/mod/azurelib
+mutil	MUtil	https://modrinth.com/mod/mutil
+attributefix	AttributeFix	https://modrinth.com/mod/attributefix
+ranged_weapon_api	Ranged Weapon API	https://modrinth.com/mod/ranged-weapon-api
+inline	Inline	https://modrinth.com/mod/inline
+fragmentum	Fragmentum	https://modrinth.com/mod/fragmentum
+octolib	Octo Lib	https://modrinth.com/mod/shatterbyte-lib
+photon	Photon	https://modrinth.com/mod/photon-editor
+rhino	Rhino	https://modrinth.com/mod/rhino
+watermedia	WaterMedia	https://modrinth.com/mod/watermedia
+findme	FindMe	https://modrinth.com/mod/findme
+bettercombat	Better Combat	https://modrinth.com/mod/better-combat

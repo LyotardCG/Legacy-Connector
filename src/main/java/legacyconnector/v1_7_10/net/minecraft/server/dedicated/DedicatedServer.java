@@ -69,6 +69,11 @@ public class DedicatedServer extends MinecraftServer {
         if (key != null && value != null) mcc$changedProperties.put(key, String.valueOf(value));
     }
 
+    /** The value set with {@link #setProperty} in this run, or null (the typed reads of older versions look here before the file). */
+    public String mcc$changedProperty(String key) {
+        return key == null ? null : mcc$changedProperties.get(key);
+    }
+
     /** Writes the values set with {@link #setProperty} into server.properties (the file's other entries stay). */
     public void saveProperties() {
         Path file = Path.of("server.properties");

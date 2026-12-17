@@ -41,11 +41,11 @@ public final class Nae2Bootstrap1122 {
         }
         if (setup == null || preInit == null) return false;
         // The extra call is safe only while the original method's idempotence guard remains present.
-        AbstractInsnNode s = next(setup.instructions.getFirst());
+        AbstractInsnNode s = next(setup.instructions.get(0));
         if (!(s instanceof FieldInsnNode f) || f.getOpcode() != Opcodes.GETSTATIC || !OWNER.equals(f.owner)
                 || !"configManager".equals(f.name) || !(next(s.getNext()) instanceof JumpInsnNode jump)
                 || jump.getOpcode() != Opcodes.IFNONNULL) return false;
-        AbstractInsnNode a = next(preInit.instructions.getFirst());
+        AbstractInsnNode a = next(preInit.instructions.get(0));
         AbstractInsnNode b = next(a == null ? null : a.getNext());
         AbstractInsnNode c = next(b == null ? null : b.getNext());
         AbstractInsnNode d = next(c == null ? null : c.getNext());

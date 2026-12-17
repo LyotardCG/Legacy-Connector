@@ -94,7 +94,7 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
             if (tag == null) return;
             var be = player.level().getBlockEntity(new net.minecraft.core.BlockPos(s35.getX(), s35.getY(), s35.getZ()));
             if (be == null) return;
-            player.connection.send(net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(be, b -> tag));
+            player.connection.send(net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(be, (b, registries) -> tag));
         } else if (packet instanceof legacyconnector.v1_7_10.net.minecraft.network.play.server.S35PacketUpdateTileEntity s35 && s35.getNbtCompound() != null) {
             var pos = new net.minecraft.core.BlockPos(s35.getX(), s35.getY(), s35.getZ());
             var be = player.level().getBlockEntity(pos);

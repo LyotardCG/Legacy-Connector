@@ -226,6 +226,12 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
 
     protected abstract void onImpact(RayTraceResult result);
 
+    @Override
+    public boolean mcc$impact(RayTraceResult hit) {
+        onImpact(hit);
+        return true;
+    }
+
     /** Marks the block the throwable is stuck in (subclasses that stop on blocks). */
     protected final void mcc$stickIn(int x, int y, int z) {
         xTile = x;

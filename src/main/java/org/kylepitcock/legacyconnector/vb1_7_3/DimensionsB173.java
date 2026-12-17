@@ -148,7 +148,7 @@ public final class DimensionsB173 {
             var teleporter=destination.getTeleporter();if(teleporter==null)teleporter=source.getTeleporter();
             if(teleporter!=null){
                 try(var scope=Minecraft.mcc$context(legacy.world,legacy)){
-                    teleporter.moveToPortal(legacy.world,legacy);
+                    var portalSearch=teleporter;legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$loadOnRead(()->portalSearch.moveToPortal(legacy.world,legacy)); // the search loads the chunks it reads, as Beta did
                     if(!finite(legacy.x,legacy.y,legacy.z,legacy.yaw,legacy.pitch))throw new IllegalStateException("Non-finite original teleporter placement");
                     legacy.writeBack();
                 }

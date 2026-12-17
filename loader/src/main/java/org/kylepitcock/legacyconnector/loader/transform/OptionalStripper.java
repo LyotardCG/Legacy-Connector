@@ -63,6 +63,54 @@ public final class OptionalStripper {
         return stripped;
     }
 
+    /**
+     * Methods whose signature names a class that exists nowhere (an absent mod's API: {@code overridePipeConnection(IPipeTile.PipeType, ...)}
+     * left behind when that API's interface was stripped, or kept by a mod that relied on its own coremod to remove it) and that no code of the
+     * mod set calls. They could never be called (no caller can hold such an argument or use such a result), but they make any reflection over the
+     * class ({@code getMethods}, {@code getDeclaredMethods}, used by other mods, capability scans and tooltips) throw NoClassDefFoundError, as
+     * FML's own stripping would have removed them in 1.7.10. Returns the number removed.
+     */
+    public static int stripAbsentSignatures(java.util.Collection<ClassNode> nodes, Hierarchy hierarchy) {
+        java.util.Set<String> called = new java.util.HashSet<>();
+        for (ClassNode node : nodes) {
+            for (MethodNode m : node.methods) {
+                if (m.instructions == null) continue;
+                for (var insn : m.instructions) {
+                    if (insn instanceof org.objectweb.asm.tree.MethodInsnNode mi) called.add(mi.name + mi.desc);
+                    else if (insn instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy && indy.bsmArgs != null) {
+                        for (Object arg : indy.bsmArgs) if (arg instanceof org.objectweb.asm.Handle h) called.add(h.getName() + h.getDesc());
+                    }
+                }
+            }
+        }
+        java.util.Map<String, Boolean> absent = new java.util.HashMap<>();
+        int removed = 0;
+        for (ClassNode node : nodes) {
+            for (var it = node.methods.iterator(); it.hasNext(); ) {
+                MethodNode m = it.next();
+                if (m.name.startsWith("<") || called.contains(m.name + m.desc)) continue;
+                if (namesAbsent(m.desc, hierarchy, absent)) {
+                    it.remove();
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    private static boolean namesAbsent(String desc, Hierarchy hierarchy, java.util.Map<String, Boolean> absent) {
+        org.objectweb.asm.Type t = org.objectweb.asm.Type.getMethodType(desc);
+        if (absentType(t.getReturnType(), hierarchy, absent)) return true;
+        for (org.objectweb.asm.Type a : t.getArgumentTypes()) if (absentType(a, hierarchy, absent)) return true;
+        return false;
+    }
+
+    private static boolean absentType(org.objectweb.asm.Type t, Hierarchy hierarchy, java.util.Map<String, Boolean> absent) {
+        if (t.getSort() == org.objectweb.asm.Type.ARRAY) t = t.getElementType();
+        if (t.getSort() != org.objectweb.asm.Type.OBJECT) return false;
+        return absent.computeIfAbsent(t.getInternalName(), hierarchy::isAbsent);
+    }
+
     private static void check(AnnotationNode a, Set<String> present, Hierarchy hierarchy, List<String> remove) {
         Object iface = value(a, "iface");
         if (!(iface instanceof String name)) return;

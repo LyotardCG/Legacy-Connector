@@ -43,19 +43,38 @@ public final class BlockSelfTest {
     private static final Map<String, Integer> tilesWritten = new java.util.TreeMap<>();
     private static final Map<String, String> tilesWriteThrew = new java.util.TreeMap<>();
     private static int skipped;
+    /** Metadata values of tile entity blocks that the mod itself makes no tile entity for (see {@link #unusedTileMeta}). */
+    private static int unusedMetas;
+
+    /**
+     * A tile entity block whose legacy {@code createTileEntity} gives nothing for this metadata: the mod never places that value (ReactorCraft's
+     * pipe block has machines at 2 and 3 only, BetterStorage's door and armor stand keep their container in the lower half), and 1.7.10 fails
+     * there the same way. Placing it only reports the mod's own null tile entity as a problem.
+     */
+    private static boolean unusedTileMeta(ServerLevel level, LegacyBlockAdapter adapter, int meta) {
+        try {
+            if (!(adapter.legacy() instanceof Block legacy) || !legacy.hasTileEntity(meta)) return false;
+            return legacy.createTileEntity(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level), meta) == null;
+        } catch (RuntimeException | LinkageError e) {
+            return false; // unknown: test it
+        }
+    }
     private static boolean stopping;
 
     private BlockSelfTest() {}
 
     public static void register() {
-        if (!Flags.ENTITY_SELF_TEST.on()) return;
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> start(e.getServer()));
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
+        if (!org.kylepitcock.legacyconnector.core.flags.SelfTests.on("blocks")) return;
+        MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> start(e.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+            if (SelfTestClock.ran()) tick(e.getServer());
+        });
         // Other dev fixtures stop the server early (the fixture mod after its own test): report what there is.
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> {
             if (ticks >= 0 && ticks < 60) {
                 stopping = true;
                 ticks = 59;
+                SelfTestClock.end(e.getServer(), "block");
                 tick(e.getServer());
             }
         });
@@ -89,11 +108,15 @@ public final class BlockSelfTest {
                         skipped++;
                         continue;
                     }
+                    if (modernBlock instanceof LegacyBlockAdapter adapter && unusedTileMeta(level, adapter, meta)) {
+                        unusedMetas++;
+                        continue;
+                    }
                     BlockState state = modernBlock.defaultBlockState();
                     if (modernBlock instanceof LegacyBlockAdapter) {
                         state = state.setValue(LegacyBlockAdapter.META, meta);
-                    } else if (modernBlock instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
-                        state = state.setValue(org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block.META, meta);
+                    } else if (modernBlock instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block m) {
+                        state = m.stateForMeta(meta);
                     }
                     level.setBlock(pos, state, 3);
                     if (!level.getBlockState(pos).is(modernBlock)) {
@@ -127,7 +150,9 @@ public final class BlockSelfTest {
         startFluids(level, baseX, baseZ + 84, y0 + 20);
         biomeArrayTest(level, spawn);
         ticks = 0;
-        LOG.info("Placed {} legacy blocks for the self test ({} outside the loaded area)", placed, skipped);
+        SelfTestClock.begin(server, "block", 60);
+        LOG.info("Placed {} legacy blocks for the self test ({} outside the loaded area, {} metadata values without the mod's own tile entity left out)",
+                placed, skipped, unusedMetas);
     }
 
     /**
@@ -323,6 +348,7 @@ public final class BlockSelfTest {
                 player.closeContainer();
             } catch (RuntimeException | LinkageError ex) {
                 PROBLEMS.putIfAbsent(name, "activation threw " + describe(ex));
+                org.kylepitcock.legacyconnector.core.report.ProbeCommand.selfTestBlock("block-" + name, level, pos, "activation threw " + describe(ex));
             } finally {
                 activationName = null;
             }
@@ -354,7 +380,51 @@ public final class BlockSelfTest {
         itemProblems.forEach((k, v) -> ib.append("\n  ").append(k).append(": ").append(v));
         LOG.info("ITEM SELF TEST: {} items with problems{}", itemProblems.size(), ib);
         LOG.info("TAB SELF TEST:{}", org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge.mcc$selfTest());
+        LOG.info("TOOLTIP SELF TEST:{}", tooltipSweep());
     }
+
+    /**
+     * The tooltip of every mod item, with and without advanced tooltips: a tab build (and the item test above) never computes tooltips, so an
+     * {@code addInformation} that calls {@code super} and came back to itself through the adapter (Caveworld's lumbering axe, a StackOverflowError
+     * only when a client drew the tooltip, #485) stayed invisible offline. A throwable is a problem, a stack overflow included.
+     */
+    private static String tooltipSweep() {
+        StringBuilder out = new StringBuilder();
+        int items = 0, failing = 0;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (id.getNamespace().equals("minecraft")) continue;
+            items++;
+            for (var flag : new net.minecraft.world.item.TooltipFlag[] {net.minecraft.world.item.TooltipFlag.NORMAL, net.minecraft.world.item.TooltipFlag.ADVANCED}) {
+                try {
+                    new net.minecraft.world.item.ItemStack(item).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.EMPTY, null, flag);
+                } catch (Throwable t) {
+                    failing++;
+                    if (failing <= 30) out.append("\n  ").append(id).append(flag.isAdvanced() ? " (advanced): " : ": ").append(t.getClass().getSimpleName()).append(' ').append(String.valueOf(t.getMessage()).replace('\n', ' '));
+                    break;
+                }
+            }
+        }
+        // legacy code also asks one item about another item's stack (a tool mod listing the tooltip, name or rarity of the tool it stands for): a vanilla
+        // wrapper asked about a mod item's stack must not hand the question to the mod item, which asked it
+        var vanilla = legacyconnector.v1_7_10.net.minecraft.init.Items.iron_axe;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (id.getNamespace().equals("minecraft") || vanilla == null) continue;
+            try {
+                var stack = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(item));
+                vanilla.addInformation(stack, null, new java.util.ArrayList<String>(), true);
+                vanilla.getItemStackDisplayName(stack);
+                vanilla.getRarity(stack);
+                vanilla.hasEffect(stack);
+            } catch (Throwable t) {
+                failing++;
+                if (failing <= 30) out.append("\n  iron axe asked about ").append(id).append(": ").append(t.getClass().getSimpleName());
+            }
+        }
+        return " " + items + " mod items, " + failing + " failing" + out;
+    }
+
 
     /** Placed blocks whose middle-click stack is a vanilla item (a mod's leaves picking stone): name -> picked item. */
     private static final Map<String, String> PICK_FOREIGN = new java.util.TreeMap<>();

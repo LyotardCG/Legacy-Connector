@@ -42,7 +42,10 @@ public final class CoreModPlugins {
                     // first line: the plugin class; optional second line: the Minecraft version of its jar
                     String[] lines = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim().split("\\R");
                     String name = lines[0].trim();
-                    if (!name.isEmpty()) {
+                    // a plugin of a jar whose version runs on another platform (1.12.2) is constructed by that platform's runner: once, as FML did
+                    boolean other = lines.length > 1 && !lines[1].isBlank()
+                            && !"1.7.10".equals(org.kylepitcock.legacyconnector.core.LegacyMods.family(lines[1].trim()));
+                    if (!name.isEmpty() && !other) {
                         classes.add(name);
                         if (lines.length > 1 && !lines[1].isBlank()) versions.put(name, lines[1].trim());
                     }

@@ -79,6 +79,11 @@ public final class WorldBridge1122 {
         return new BlockGetterView(getter);
     }
 
+    /** The modern block getter behind a read-only view made by {@link #access}, or null for other block views. */
+    public static net.minecraft.world.level.BlockGetter viewGetter(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess access) {
+        return access instanceof BlockGetterView view ? view.getter : null;
+    }
+
     /** Stable native identity for recursion guards, including short-lived read-only views. */
     static Object accessIdentity(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess access) {
         if (access instanceof BlockGetterView view) return view.getter;
@@ -113,7 +118,11 @@ public final class WorldBridge1122 {
      * else a stable id of the level's name above 1000 (mods compare against 0 for the overworld, so a new dimension must not be 0).
      */
     public static int dimensionId(Level level) {
-        var key = level.dimension();
+        return dimensionId(level.dimension());
+    }
+
+    /** {@link #dimensionId(Level)} by the level's key, also before the server has the level (a config read at startup). */
+    public static int dimensionId(net.minecraft.resources.ResourceKey<Level> key) {
         Integer known = IDS.get(key);
         if (known != null) return known;
         int id;

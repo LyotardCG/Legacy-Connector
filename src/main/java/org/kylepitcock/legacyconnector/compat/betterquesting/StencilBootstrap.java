@@ -9,7 +9,7 @@ public final class StencilBootstrap {
 
     public static void prepare(Minecraft minecraft) {
         boolean present = java.util.Arrays.stream(Flags.PRESENT_LEGACY_MODS.get("").split(","))
-                .anyMatch(id -> id.equalsIgnoreCase("betterquesting"));
+                .anyMatch(id -> id.equalsIgnoreCase("betterquesting") || id.toLowerCase(java.util.Locale.ROOT).endsWith(":betterquesting"));
         if (!present) return;
         try {
             var target = minecraft.getMainRenderTarget();

@@ -43,7 +43,7 @@ public final class LivingCasts152 {
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
             List<AbstractInsnNode> work = new ArrayList<>();
-            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode || insn instanceof FieldInsnNode) work.add(insn);
             }
             for (AbstractInsnNode insn : work) {

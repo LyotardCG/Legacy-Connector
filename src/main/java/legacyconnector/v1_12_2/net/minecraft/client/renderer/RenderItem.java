@@ -98,14 +98,27 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             var living = entity != null && entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l ? l : null;
             var modernStack = Stacks1122.toModern(stack);
             var model = modernRenderer().getModel(modernStack, net.minecraft.client.Minecraft.getInstance().level, living, 0);
-            modernRenderer().render(modernStack, type.mcc$modern(), leftHanded, pose, RenderContext.buffers(), RenderContext.vertexLight(), RenderContext.overlay(), model);
+            // coremod hook site (no-op unless listed): the modern draw asks the held-item hooks for this stack and holder (CoremodSitesRender1122.itemDraw)
+            org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawStart(living, modernStack);
+            try {
+                modernRenderer().render(modernStack, type.mcc$modern(), leftHanded, pose, RenderContext.buffers(), RenderContext.vertexLight(), RenderContext.overlay(), model);
+            } finally {
+                org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawEnd();
+            }
         } catch (RuntimeException e) {
             org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item", e);
         }
     }
 
     public void renderItemIntoGUI(ItemStack stack, int x, int y) {
-        renderGui(stack, x, y);
+        // 1.12.2's renderItemIntoGUI skipped the effect hooks of renderItemAndEffectIntoGUI (CoremodSitesRender1122.guiItem)
+        boolean plain = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem;
+        org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = true;
+        try {
+            renderGui(stack, x, y);
+        } finally {
+            org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = plain;
+        }
     }
 
     public void renderItemAndEffectIntoGUI(ItemStack stack, int xPosition, int yPosition) {
@@ -203,6 +216,8 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         var pose = RenderContext.pose();
         var buffers = RenderContext.buffers();
         if (pose == null || buffers == null || model == null) return;
+        var takenSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_TAKEN_MODEL; // coremod hook site (no-op unless listed)
+        if (takenSite.listed() && takenSite.active() && takenSite.cancels(stack, null, ItemCameraTransforms.TransformType.GUI, true)) return;
         try {
             // a model baked with a mod's private sprite (uvs over a texture of its own, which the mod bound before drawing: Techguns' OBJ guns)
             // draws with the bound texture; through the block atlas its uvs sampled a corner of the atlas and the gun came out black
@@ -260,9 +275,17 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         else renderModel(model, color);
     }
 
-    /** The enchantment glint over a model. */
+    /**
+     * The enchantment glint over a model. 1.12.2 drew it in the colour -8372020 (both passes), which coremods answered instead; another colour draws
+     * the tinted glint (TintedGlint1122), as the game's own item glint does then.
+     */
     public void renderEffect(IBakedModel model) {
-        mcc$quads(model, net.minecraft.client.renderer.RenderType.glint(), -1);
+        // coremod hook site (no-op unless listed): the glint colour hooks (CoremodSitesR8A1122.GLINT_TINT)
+        int color = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.glintColor();
+        net.minecraft.client.renderer.RenderType tinted = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.vanillaGlint(color) ? null
+                : org.kylepitcock.legacyconnector.v1_12_2.client.TintedGlint1122.tinted(net.minecraft.client.renderer.RenderType.glint(), RenderContext.buffers());
+        if (tinted != null) mcc$quads(model, tinted, color | 0xFF000000);
+        else mcc$quads(model, net.minecraft.client.renderer.RenderType.glint(), -1);
     }
 
     private void mcc$quads(IBakedModel model, net.minecraft.client.renderer.RenderType type, int color) {
@@ -298,6 +321,8 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         if (stack == null || stack.isEmpty() || bakedmodel == null) return;
         var pose = RenderContext.pose();
         if (pose == null) return;
+        var displaySite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_DISPLAY_MODEL; // coremod hook site (no-op unless listed)
+        if (displaySite.listed() && displaySite.active()) displaySite.fire(stack, bakedmodel, transform, leftHanded);
         try {
             modernRenderer().render(Stacks1122.toModern(stack), transform == null ? ItemDisplayContext.NONE : transform.mcc$modern(), leftHanded, pose,
                     RenderContext.buffers(), RenderContext.vertexLight(), RenderContext.overlay(), Models1122.modern(bakedmodel));
@@ -311,6 +336,8 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         if (stack == null || stack.isEmpty() || bakedmodel == null) return;
         var gui = RenderContext.gui();
         if (gui == null) return;
+        var modelSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GUI_ITEM_MODEL; // coremod hook site (no-op unless listed)
+        if (modelSite.listed() && modelSite.active()) modelSite.fire(stack, x, y, bakedmodel);
         var modern = Models1122.modern(bakedmodel);
         gui.pose().pushPose();
         try {

@@ -17,7 +17,9 @@ public class IntCache {
     public static final List<int[]> inUseLargeArrays = Collections.synchronizedList(new ArrayList<>());
 
     public static int[] getIntCache(int size) {
-        return new int[size];
+        // the original pool hands out a 256-long array for every request up to 256, so layers that read or write a little past their
+        // request (an off-by-one border) never fail there; fresh arrays keep that length
+        return new int[Math.max(size, 256)];
     }
 
     public static void resetIntCache() {

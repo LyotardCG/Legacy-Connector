@@ -27,6 +27,6 @@ public class BlockObsidian extends BlockStone {
 
     @Override
     public MapColor getMapColor(int meta) {
-        return MapColor.blackColor;
+        return MapColor.obsidianColor;
     }
 }

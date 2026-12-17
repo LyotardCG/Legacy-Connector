@@ -34,6 +34,14 @@ public interface LegacyAddon {
     /** Phase {@link LegacyPhase#DISCOVERED}. */
     default void onLegacyModsDiscovered() {}
 
+    /**
+     * Phase {@link LegacyPhase#INTER_MOD} (added in API 0.4): the legacy mods ran init and their own inter-mod messages are queued, but
+     * none is delivered yet. Send messages to legacy mods with {@code imc}, as {@code FMLInterModComms.sendMessage} would; the target
+     * mod receives them in its IMC event like any other message. {@code imc} is only valid during this call (and the {@code runWhen}
+     * actions of the phase).
+     */
+    default void onLegacyInterMod(LegacyImc imc) {}
+
     /** Phase {@link LegacyPhase#REGISTERED}. */
     default void onLegacyRegistered() {}
 

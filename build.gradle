@@ -108,9 +108,41 @@ legacyForge {
     }
 }
 
+// Unattended test clients stay off the developer's desktop (TestWindow): FML's early loading window is created before any mod
+// code runs, so these runs turn it off in their game directory's config/fml.toml (-PtestWindow=visible keeps it).
+tasks.matching { it.name in ['runClientTest', 'runScreenshotTest'] }.configureEach { t ->
+    t.doFirst {
+        if (project.findProperty('testWindow') == 'visible') return
+        def dir = project.file(t.name == 'runClientTest' ? 'run-clienttest' : (project.findProperty('shotDir') ?: 'run-screenshots'))
+        def toml = new File(dir, 'config/fml.toml')
+        toml.parentFile.mkdirs()
+        def text = toml.exists() ? toml.getText('UTF-8') : ''
+        if (text =~ /(?m)^\s*earlyWindowControl\s*=/) text = text.replaceAll(/(?m)^(\s*earlyWindowControl\s*=\s*).*$/, '$1false')
+        else text = text + (text.isEmpty() || text.endsWith('\n') ? '' : '\n') + 'earlyWindowControl = false\n'
+        toml.setText(text, 'UTF-8')
+        // a fresh game directory opens the first-launch accessibility screen (and its narrator) instead of the title screen
+        def options = new File(dir, 'options.txt')
+        def opts = options.exists() ? options.getText('UTF-8') : ''
+        if (!(opts =~ /(?m)^onboardAccessibility:/)) options.setText(opts + (opts.isEmpty() || opts.endsWith('\n') ? '' : '\n') + 'onboardAccessibility:false\n', 'UTF-8')
+    }
+}
+
 configurations {
     legacyLibs { transitive = false }
     legacyLibsScala210 { transitive = false } // apart from 2.11: in one configuration Gradle's conflict resolution drops it
+}
+
+configurations {
+    sableCompile { canBeConsumed = false; canBeResolved = true } // the Sable jar, to take its bundled companion library out
+}
+
+// Sable's API classes implement interfaces of sable-companion, which Sable ships inside its jar (META-INF/jarjar) and publishes nowhere
+// else: compat/sable compiles against that nested jar, taken out of the resolved Sable artifact.
+tasks.register('extractSableCompanion', Copy) {
+    from({ zipTree(configurations.sableCompile.singleFile).matching { include 'META-INF/jarjar/sable-companion-common-*.jar' } })
+    into layout.buildDirectory.dir('compat-libs')
+    eachFile { path = 'sable-companion-common.jar' }
+    includeEmptyDirs = false
 }
 
 dependencies {
@@ -212,6 +244,29 @@ def generateShimIndex = tasks.register('generateShimIndex', JavaExec) {
 sourceSets.main.resources.srcDir(layout.buildDirectory.dir('generated/shimIndex'))
 tasks.named('processResources') { dependsOn generateShimIndex }
 
+configurations {
+    // The loader with its runtime libraries plus Gson and SLF4J (compileOnly there, provided by FML in the game), to run the loader's
+    // tools (ShimAccessWidener, analyzers, probes) from this project: Gradle 9 refuses to resolve another project's configuration directly.
+    loaderTools { canBeConsumed = false; canBeResolved = true }
+}
+dependencies {
+    loaderTools project(':loader')
+    loaderTools "com.google.code.gson:gson:2.10.1"
+    loaderTools "org.slf4j:slf4j-api:2.0.9"
+}
+
+// The process runner build steps use (Gradle 9 removed Project.exec / Project.javaexec).
+interface InjectedExecOps {
+    @javax.inject.Inject
+    org.gradle.process.ExecOperations getExecOps()
+}
+
+// The file operations build steps use (Gradle 9 removed Project.sync / Project.copy outside tasks' own APIs).
+interface InjectedFileOps {
+    @javax.inject.Inject
+    org.gradle.api.file.FileSystemOperations getFs()
+}
+
 // Legacy mods were compiled with FML access transformers applied to Minecraft; the shim mirrors that by making its
 // classes and members public and non-final after compilation (see ShimAccessWidener). Same step as the NeoForge build.
 tasks.named('compileJava', JavaCompile) {
@@ -223,11 +278,16 @@ tasks.named('compileJava', JavaCompile) {
     options.forkOptions.memoryMaximumSize = '6g'
     def loaderClasspath = project(':loader').sourceSets.main.runtimeClasspath
     doLast {
-        project.javaexec {
-            executable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().executablePath.asFile.absolutePath
+        def out = widenedClasses.get().asFile
+        fileOps.sync {
+            from compiled
+            into out
+        }
+        execOps.javaexec {
+            executable = java21.get().executablePath.asFile.absolutePath
             classpath = loaderClasspath
             mainClass = 'org.kylepitcock.legacyconnector.loader.shim.ShimAccessWidener'
-            args destinationDirectory.get().asFile.absolutePath
+            args out.absolutePath
         }
     }
 }

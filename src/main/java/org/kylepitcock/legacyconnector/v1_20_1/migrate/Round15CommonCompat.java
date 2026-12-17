@@ -46,6 +46,15 @@ public final class Round15CommonCompat {
         return ResourceLocation.parse(id).getPath();
     }
 
+    /** Split before validation, as 1.20.1's protected ResourceLocation helper did. */
+    public static String[] decompose(String id, char separator) {
+        int split = id.indexOf(separator);
+        return new String[] {
+                split > 0 ? id.substring(0, split) : ResourceLocation.DEFAULT_NAMESPACE,
+                split >= 0 ? id.substring(split + 1) : id
+        };
+    }
+
     public static MobEffectsPredicate mobEffectsAny() {
         return new MobEffectsPredicate(Map.of());
     }

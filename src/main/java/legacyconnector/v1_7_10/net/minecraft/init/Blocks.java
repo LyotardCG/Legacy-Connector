@@ -149,8 +149,8 @@ public class Blocks {
     public static final legacyconnector.v1_7_10.net.minecraft.block.BlockBeacon beacon = BlockBridge.vanilla("beacon", legacyconnector.v1_7_10.net.minecraft.block.BlockBeacon.class);
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block cobblestone_wall = BlockBridge.vanilla("cobblestone_wall", legacyconnector.v1_7_10.net.minecraft.block.Block.class);
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block flower_pot = BlockBridge.vanilla("flower_pot", legacyconnector.v1_7_10.net.minecraft.block.Block.class);
-    public static final legacyconnector.v1_7_10.net.minecraft.block.Block carrots = BlockBridge.vanilla("carrots", legacyconnector.v1_7_10.net.minecraft.block.BlockCrops.class);
-    public static final legacyconnector.v1_7_10.net.minecraft.block.Block potatoes = BlockBridge.vanilla("potatoes", legacyconnector.v1_7_10.net.minecraft.block.BlockCrops.class);
+    public static final legacyconnector.v1_7_10.net.minecraft.block.Block carrots = BlockBridge.vanilla("carrots", legacyconnector.v1_7_10.net.minecraft.block.BlockCarrot.class);
+    public static final legacyconnector.v1_7_10.net.minecraft.block.Block potatoes = BlockBridge.vanilla("potatoes", legacyconnector.v1_7_10.net.minecraft.block.BlockPotato.class);
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block wooden_button = BlockBridge.vanilla("wooden_button", legacyconnector.v1_7_10.net.minecraft.block.Block.class);
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block skull = BlockBridge.vanilla("skull", legacyconnector.v1_7_10.net.minecraft.block.Block.class);
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block anvil = BlockBridge.vanilla("anvil", legacyconnector.v1_7_10.net.minecraft.block.Block.class);

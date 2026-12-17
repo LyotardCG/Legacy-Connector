@@ -24,6 +24,8 @@ public class GameRegistry {
 
     @SuppressWarnings("unchecked")
     public static <T extends IForgeRegistryEntry<T>> IForgeRegistry<T> findRegistry(Class<T> registryType) {
+        // the shim's own profession class types the profession registry (it starts untyped, typed by the first class asked for)
+        if (registryType == VillagerRegistry.VillagerProfession.class) org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.VILLAGER_PROFESSIONS.mcc$type("net.minecraftforge.fml.common.registry.VillagerRegistry$VillagerProfession");
         for (IForgeRegistry<?> reg : new IForgeRegistry<?>[] {ForgeRegistries.BLOCKS, ForgeRegistries.ITEMS, ForgeRegistries.POTIONS, ForgeRegistries.ENCHANTMENTS,
                 ForgeRegistries.SOUND_EVENTS, ForgeRegistries.RECIPES, ForgeRegistries.BIOMES, ForgeRegistries.ENTITIES, ForgeRegistries.VILLAGER_PROFESSIONS,
                 ForgeRegistries.POTION_TYPES}) {

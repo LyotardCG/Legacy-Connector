@@ -68,7 +68,7 @@ public final class KeyBindingsB173 {
                 context.enqueueWork(()->{if(context.player() instanceof ServerPlayer player)input(player,id,down,screen);});
             }catch(RuntimeException ignored){}finally{input.release();}
         });
-        var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        var bus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent.Post event)->{
             for(var entry:List.copyOf(HELD.entrySet())){
                 var player=event.getServer().getPlayerList().getPlayer(entry.getKey());if(player==null){HELD.remove(entry.getKey());continue;}

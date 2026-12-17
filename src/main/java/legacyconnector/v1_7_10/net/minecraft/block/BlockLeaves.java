@@ -24,6 +24,26 @@ public class BlockLeaves extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         }
     }
 
+    /**
+     * For the object in {@code Blocks.leaves}/{@code leaves2} after the icon stitch: a mod's stand-in for vanilla leaves registers
+     * its own icon arrays and leaves this one empty, while other mods read {@code Blocks.leaves.field_150129_M} for vanilla's icons
+     * (glowing leaves reading them threw, and their item drew nothing). Empty rows get the vanilla icons; filled ones are kept.
+     */
+    @Override
+    public void mcc$fillMissingVanillaIcons() {
+        if (mcc$vanilla == null) return;
+        boolean newLeaves = mcc$vanilla.legacyName().endsWith("leaves2");
+        String[][] names = newLeaves
+                ? new String[][] {{"leaves_acacia", "leaves_big_oak"}, {"leaves_acacia_opaque", "leaves_big_oak_opaque"}}
+                : new String[][] {LEAVES, {"leaves_oak_opaque", "leaves_spruce_opaque", "leaves_birch_opaque", "leaves_jungle_opaque"}};
+        if (field_150129_M == null || field_150129_M.length < 2) field_150129_M = new legacyconnector.v1_7_10.net.minecraft.util.IIcon[2][];
+        for (int i = 0; i < names.length; i++) {
+            if (field_150129_M[i] != null && field_150129_M[i].length >= names[i].length && field_150129_M[i][0] != null) continue;
+            field_150129_M[i] = new legacyconnector.v1_7_10.net.minecraft.util.IIcon[names[i].length];
+            for (int j = 0; j < names[i].length; j++) field_150129_M[i][j] = mcc$vanillaIcon(names[i][j]);
+        }
+    }
+
     protected BlockLeaves(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
         setTickRandomly(true); // 1.7.10's constructor: leaves tick at random so they can decay

@@ -78,12 +78,12 @@ public final class AnimalsB173 {
     }
     public static void registerEvents(IEventBus bus){
         bus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent e)->{for(var i:BY_TYPE.values())e.put(i.type(),PathfinderMob.createMobAttributes().build());});
-        bus.addListener((net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent event)->{
+        bus.addListener((net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent event)->{
             for(var info:BY_TYPE.values())event.register(info.type(),
                     info.type().getCategory()==MobCategory.WATER_CREATURE?net.minecraft.world.entity.SpawnPlacementTypes.IN_WATER:net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (type,level,reason,pos,random)->true,
-                    net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                    net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
         });
     }
     public static void registerAll(){

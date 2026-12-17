@@ -77,6 +77,23 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
         return dataWatcher.getWatchableObjectString(17);
     }
 
+    /** Minecraft 1.7.2 {@code getOwnerName()}: the owner's player name ("" when untamed or not online; 1.7.6 stores the UUID, {@link #func_152113_b}). */
+    public String getOwnerName() {
+        EntityLivingBase owner = getOwner();
+        return owner instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p ? p.getCommandSenderName() : "";
+    }
+
+    /** Minecraft 1.7.2 {@code setOwner(name)}: tames for the online player of that name (an unknown name leaves the owner as it was, an empty one clears it). */
+    public void setOwner(String name) {
+        if (name == null || name.isEmpty()) {
+            func_152115_b("");
+            return;
+        }
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        var player = server == null ? null : server.getPlayerList().getPlayerByName(name);
+        if (player != null) func_152115_b(player.getUUID().toString());
+    }
+
     public void func_152115_b(String owner) {
         var t = mcc$tamable();
         if (t != null) {

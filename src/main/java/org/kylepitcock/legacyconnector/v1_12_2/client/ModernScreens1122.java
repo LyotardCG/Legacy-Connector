@@ -53,10 +53,14 @@ public final class ModernScreens1122 {
     public static final class CreateWorldView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiCreateWorld implements ScreenEvents1122.Modern {
         private final java.lang.ref.WeakReference<Screen> modern;
 
+        /** The world type index the modern screen shows; a handler that sets {@link #selectedIndex} to another one picks that type. */
+        private int shownIndex;
+
         CreateWorldView(Screen modern) {
             super(null);
             this.modern = new java.lang.ref.WeakReference<>(modern);
             init(this, modern);
+            shownIndex = selectedIndex;
         }
 
         @Override
@@ -68,6 +72,44 @@ public final class ModernScreens1122 {
         public void mcc$sync() {
             Screen s = modern.get();
             if (s != null) setGuiSize(s.width, s.height);
+        }
+
+        /**
+         * 1.12 mods pick the default world type of a new world by setting the create-world screen's {@code selectedIndex} (reflection, from
+         * GuiOpenEvent or InitGuiEvent): the type at that index of {@code WorldType.WORLD_TYPES} becomes the modern screen's world preset (a
+         * mod's type is offered as its generated preset, 1.12's own types as vanilla's). Done once the modern screen lists its presets.
+         */
+        void mcc$applySelection() {
+            if (selectedIndex == shownIndex || !(modern.get() instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen create)) return;
+            var types = legacyconnector.v1_12_2.net.minecraft.world.WorldType.WORLD_TYPES;
+            var type = selectedIndex >= 0 && selectedIndex < types.length ? types[selectedIndex] : null;
+            if (type == null) {
+                shownIndex = selectedIndex;
+                return;
+            }
+            net.minecraft.resources.ResourceLocation wanted = switch (type.getName()) {
+                case "default" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("normal");
+                case "flat" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("flat");
+                case "largeBiomes" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("large_biomes");
+                case "amplified" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("amplified");
+                case "debug_all_block_states" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("debug_all_block_states");
+                default -> type.mcc$owner == null ? null : type.mcc$presetId();
+            };
+            var state = create.getUiState();
+            var all = new java.util.ArrayList<>(state.getNormalPresetList());
+            all.addAll(state.getAltPresetList());
+            if (all.isEmpty()) return; // not listed yet: tried again when the screen is set up
+            shownIndex = selectedIndex;
+            if (wanted == null) return;
+            for (var entry : all) {
+                var key = entry.preset().unwrapKey();
+                if (key.isPresent() && key.get().location().equals(wanted)) {
+                    state.setWorldType(entry);
+                    return;
+                }
+            }
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("World type {} picked for the create-world screen is not offered as a world preset ({})",
+                    type.getName(), wanted);
         }
     }
 

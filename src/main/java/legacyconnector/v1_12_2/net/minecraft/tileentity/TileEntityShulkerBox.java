@@ -12,7 +12,10 @@ import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
  * 1.12.2's shulker box: 27 slots kept when it is broken (saved into the dropped item), and its lid animation. A shulker box of the game
  * is seen through a view over its slots and animation.
  */
-public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable,
+        legacyconnector.v1_12_2.net.minecraft.inventory.ISidedInventory {
+    private static final int[] SLOTS = java.util.stream.IntStream.range(0, 27).toArray();
+
     private NonNullList<ItemStack> items = NonNullList.withSize(27, ItemStack.EMPTY);
     private boolean hasBeenCleared;
     private int openCount;
@@ -56,7 +59,7 @@ public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.
 
     @Override
     public int getInventoryStackLimit() {
-        return 64;
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_SHULKER_BOX, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override
@@ -66,6 +69,33 @@ public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.
 
     public AnimationStatus getAnimationStatus() {
         return animationStatus;
+    }
+
+    /** The box the open lid reaches (1.12.2: the full cube stretched by half the progress towards the facing). */
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        legacyconnector.v1_12_2.net.minecraft.util.EnumFacing f = state != null && state.getPropertyKeys().contains(legacyconnector.v1_12_2.net.minecraft.block.BlockShulkerBox.FACING)
+                ? state.getValue(legacyconnector.v1_12_2.net.minecraft.block.BlockShulkerBox.FACING) : legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP;
+        return getBoundingBox(f);
+    }
+
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getBoundingBox(legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
+        float half = 0.5F * getProgress(1.0F);
+        return legacyconnector.v1_12_2.net.minecraft.block.Block.FULL_BLOCK_AABB.expand(half * facing.getXOffset(), half * facing.getYOffset(), half * facing.getZOffset());
+    }
+
+    @Override
+    public int[] getSlotsForFace(legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        return SLOTS.clone();
+    }
+
+    @Override
+    public boolean canInsertItem(int index, ItemStack stack, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing direction) {
+        return !(legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromItem(stack.getItem()) instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockShulkerBox);
+    }
+
+    @Override
+    public boolean canExtractItem(int index, ItemStack stack, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing direction) {
+        return true;
     }
 
     public float getProgress(float p_190585_1_) {

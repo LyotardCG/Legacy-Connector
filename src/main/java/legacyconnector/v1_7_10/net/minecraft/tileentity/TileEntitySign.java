@@ -37,11 +37,31 @@ public class TileEntitySign extends TileEntity {
         for (int i = 0; i < 4; i++) signText[i] = mcc$seen[i] = text.getMessage(i, false).getString();
     }
 
+    /**
+     * Signs handed out while this thread generates a chunk. 1.7.10 structure generators write {@link #signText} straight after placing a
+     * sign and never mark it changed (a tavern's name sign): the sign was the tile entity itself, so that was enough. Here they are
+     * written back when the generation step ends ({@link #mcc$flushGenerated}).
+     */
+    private static final ThreadLocal<java.util.Set<TileEntitySign>> mcc$GENERATED =
+            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /** Remembers this view for the write-back at the end of the generation step running on this thread. */
+    public void mcc$generated() {
+        if (mcc$sign != null) mcc$GENERATED.get().add(this);
+    }
+
+    /** Writes back every sign handed out during the generation step that just ended on this thread. */
+    public static void mcc$flushGenerated() {
+        var pending = mcc$GENERATED.get();
+        if (pending.isEmpty()) return;
+        var signs = pending.toArray(new TileEntitySign[0]);
+        pending.clear();
+        for (TileEntitySign sign : signs) sign.mcc$flush();
+    }
+
     /** Writes the lines of {@link #signText} a mod changed back into the modern sign. */
     public void mcc$flush() {
-        // a sign of a chunk that is still being generated has no level yet: setText would notify clients through it (a village
-        // building replacing a sign during generation failed with a NullPointerException)
-        if (mcc$sign == null || mcc$sign.getLevel() == null) return;
+        if (mcc$sign == null) return;
         var text = mcc$sign.getFrontText();
         boolean changed = false;
         for (int i = 0; i < 4; i++) {
@@ -52,7 +72,15 @@ public class TileEntitySign extends TileEntity {
                 changed = true;
             }
         }
-        if (changed) mcc$sign.setText(text, true);
+        if (!changed) return;
+        // a sign of a chunk that is still being generated has no level yet: setText would notify clients through it (a village
+        // building replacing a sign during generation failed with a NullPointerException), so the text is set on the sign alone
+        if (mcc$sign.getLevel() == null) {
+            mcc$sign.frontText = text;
+            mcc$sign.setChanged();
+        } else {
+            mcc$sign.setText(text, true);
+        }
     }
 
     @Override

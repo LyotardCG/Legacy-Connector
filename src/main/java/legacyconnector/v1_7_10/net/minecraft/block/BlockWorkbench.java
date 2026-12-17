@@ -25,7 +25,7 @@ public class BlockWorkbench extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_150035_a == null && mcc$vanilla != null) return super.getIcon(side, meta);
+        if (mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (side == 1) return field_150035_a;
         if (side == 0) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.planks.getBlockTextureFromSide(side);
         return side != 2 && side != 4 ? blockIcon : field_150034_b;

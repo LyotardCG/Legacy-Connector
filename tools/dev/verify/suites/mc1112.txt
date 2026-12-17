@@ -1,0 +1,9 @@
+# Minecraft 1.11.2 (alpha, hosted as 1.12.2 through the forward layer), see docs/wiki/Legacy-1.11.2.md. Test jars: test-mods-1112/, never committed.
+1.11.2 Mekanism-1.11.2
+1.11.2 MekanismGenerators-1.11.2
+1.11.2 CodeChickenLib
+1.11.2 BiomesOPlenty
+1.11.2 Botania
+1.11.2 Bookshelf
+1.11.2 ToughAsNails
+1.11.2 refinedstorage

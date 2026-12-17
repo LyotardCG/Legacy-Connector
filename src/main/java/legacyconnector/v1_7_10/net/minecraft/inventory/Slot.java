@@ -55,6 +55,7 @@ public class Slot {
     }
 
     public void putStack(ItemStack stack) {
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.slotPut(this, stack); // 1.7.10 coremods hooked the start
         inventory.setInventorySlotContents(slotIndex, stack);
         onSlotChanged();
     }

@@ -22,26 +22,24 @@ import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.TypeInsnNode;
 
 /**
  * Applies what a legacy coremod added to a Minecraft class (an interface, the fields behind it and their accessors: {@link CoremodHookDiscovery#additions})
  * the way a modern mod would: as a mixin on the shim class. The mixin is generated in legacy names into the jar that owns the added interface, before that
  * jar is translated, so it is relocated and renamed like the mod's own classes; the jar's generated {@code neoforge.mods.toml} registers its config.
  *
- * <p>The added methods keep the transformer's bodies. Their reads and writes of an added field go to the run time's {@code CoremodState} instead of a field
+ * <p>The added methods keep the transformer's bodies. Their reads and writes of an added field go to the run time's {@code CoremodFields} (over {@code CoremodState}) instead of a field
  * of the shim object: shim views of a game object are not all stable (a chunk view is made per lookup), the state is kept per game object.
  *
  * <p>A class that got added methods but no interface gets a mixin with just those methods, in the jar of the transformer that added them (see
  * {@code mixin}). Limits: static members and constructors are not added (no local example: tools/dev/agent-tasks/coremod-structural-additions.md); a class whose
  * additions include an interface that no jar with mods owns is left alone.
  */
-final class CoremodAdditionMixins {
+public final class CoremodAdditionMixins {
     static final String PACKAGE = "mcc_coremod/";
-    static final String STATE = "org/kylepitcock/legacyconnector/v1_7_10/bridge/CoremodState";
+    /** The run time's per-object state of added fields (over {@code CoremodState}, with initialisers and reflection). */
+    static final String STATE = CoremodAddedFields.FIELDS;
     private static final String MIXIN_DESC = "Lorg/spongepowered/asm/mixin/Mixin;";
     /** Minecraft version -> the changes its coremods' transformers make to that Minecraft's classes (this start's scan; absent on cache hits, which need none). */
     private static final Map<String, List<CoremodHookScan.Change>> CHANGES = new ConcurrentHashMap<>();
@@ -50,6 +48,17 @@ final class CoremodAdditionMixins {
 
     static void record(String mc, List<CoremodHookScan.Change> changes) {
         CHANGES.put(mc, List.copyOf(changes));
+    }
+
+    /** Drops the recorded changes once every jar of the start is translated (they hold two ClassNodes per changed class). */
+    public static void clear() {
+        CHANGES.clear();
+        CoremodAddedFields.clear();
+    }
+
+    /** The changes the coremods of a Minecraft version make to its classes (this start's scan), or null. */
+    static List<CoremodHookScan.Change> changes(String mc) {
+        return CHANGES.get(mc);
     }
 
     private static String packageOf(LegacyJar jar) {
@@ -129,8 +138,12 @@ final class CoremodAdditionMixins {
         for (MethodNode m : before.methods) oldMethods.add(m.name + m.desc);
 
         ClassNode mixin = new ClassNode();
-        mixin.version = Opcodes.V1_6;
-        mixin.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_SUPER;
+        // Mixin takes only an interface mixin for an interface target (a coremod that added a default method or a super interface to one): its added
+        // methods stay public default methods, which interface mixins may carry from Java 8 on
+        boolean targetInterface = (before.access & Opcodes.ACC_INTERFACE) != 0;
+        mixin.version = targetInterface ? Opcodes.V1_8 : Opcodes.V1_6;
+        mixin.access = targetInterface ? Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE
+                : Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_SUPER;
         mixin.name = pkg + before.name.substring(before.name.lastIndexOf('/') + 1).replace('$', '_') + "Additions";
         mixin.superName = "java/lang/Object";
         mixin.interfaces.addAll(interfaces);
@@ -146,43 +159,19 @@ final class CoremodAdditionMixins {
             m.accept(copy);
             state(copy.instructions, before.name, added);
             copy.maxStack += 2;
-            for (AbstractInsnNode insn : copy.instructions) if (insn instanceof InvokeDynamicInsnNode) mixin.version = Opcodes.V1_8;
+            for (AbstractInsnNode insn : copy.instructions) if (insn instanceof InvokeDynamicInsnNode && mixin.version < Opcodes.V1_8) mixin.version = Opcodes.V1_8;
             mixin.methods.add(copy);
         }
         if (methodsOnly && mixin.methods.isEmpty()) return null;
         return mixin;
     }
 
-    /** Reads and writes of an added instance field become calls of the per-object state. */
+    /** Reads and writes of an added instance field become calls of the per-object state (the same calls as direct accesses elsewhere: {@link CoremodAddedFields}). */
     private static void state(InsnList code, String owner, Set<String> added) {
         for (AbstractInsnNode insn : code.toArray()) {
             if (!(insn instanceof FieldInsnNode f) || !f.owner.equals(owner) || !added.contains(f.name + ":" + f.desc)) continue;
-            boolean get = f.getOpcode() == Opcodes.GETFIELD;
-            if (!get && f.getOpcode() != Opcodes.PUTFIELD) continue;
-            Type type = Type.getType(f.desc);
-            String kind;
-            String value;
-            switch (type.getSort()) {
-                case Type.BOOLEAN, Type.BYTE, Type.CHAR, Type.SHORT, Type.INT -> { kind = "Int"; value = "I"; }
-                case Type.LONG -> { kind = "Long"; value = "J"; }
-                case Type.FLOAT -> { kind = "Float"; value = "F"; }
-                case Type.DOUBLE -> { kind = "Double"; value = "D"; }
-                default -> { kind = ""; value = "Ljava/lang/Object;"; }
-            }
-            InsnList call = new InsnList();
-            call.add(new LdcInsnNode(owner.substring(owner.lastIndexOf('/') + 1) + "." + f.name));
-            if (get && kind.isEmpty() && type.getSort() == Type.OBJECT) {
-                // with the field's legacy type: a back reference nothing wrote reads as the owner of the object (CoremodState.get)
-                call.add(new LdcInsnNode(type.getInternalName()));
-                call.add(new MethodInsnNode(Opcodes.INVOKESTATIC, STATE, "get", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;", false));
-                call.add(new TypeInsnNode(Opcodes.CHECKCAST, type.getInternalName()));
-            } else if (get) {
-                call.add(new MethodInsnNode(Opcodes.INVOKESTATIC, STATE, "get" + kind, "(Ljava/lang/Object;Ljava/lang/String;)" + value, false));
-                if (kind.isEmpty()) call.add(new TypeInsnNode(Opcodes.CHECKCAST, type.getInternalName()));
-            } else {
-                call.add(new MethodInsnNode(Opcodes.INVOKESTATIC, STATE, "put" + kind, "(Ljava/lang/Object;" + value + "Ljava/lang/String;)V", false));
-            }
-            code.insert(insn, call);
+            if (f.getOpcode() != Opcodes.GETFIELD && f.getOpcode() != Opcodes.PUTFIELD) continue;
+            code.insert(insn, CoremodAddedFields.access(f, owner));
             code.remove(insn);
         }
     }

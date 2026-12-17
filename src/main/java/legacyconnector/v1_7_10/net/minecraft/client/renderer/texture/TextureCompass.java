@@ -73,7 +73,8 @@ public class TextureCompass extends TextureAtlasSprite {
         try {
             var rl = net.minecraft.resources.ResourceLocation.tryParse(iconName);
             if (rl == null) return;
-            var atlas = net.minecraft.client.Minecraft.getInstance().getModelManager().getAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
+            if (atlas == null) return;
             var sprite = atlas.getSprite(rl);
             var contents = sprite.contents();
             if (contents.width() != width || contents.height() != height || frame[0].length < width * height) return;

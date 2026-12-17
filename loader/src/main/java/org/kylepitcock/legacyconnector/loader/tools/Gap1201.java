@@ -72,6 +72,8 @@ public final class Gap1201 {
         nestedMode = 2;
         for (String j : targets.split(",")) if (!j.isBlank()) gap.index(Path.of(j.trim()), gap.target);
         nestedMode = 0;
+        // FML among the targets (its loader jar): its package is indexed, so a reference to an FML class it lacks (a Forge 36 class renamed there) is a gap
+        fmlIndexed = gap.target.containsKey("net/neoforged/fml/ModList");
         // the native mod jars among the targets are what the game's NativeClasses1201 reads for hierarchy-dependent rewrites (a mod class extending a library class)
         {
             List<Path> nativeMods = new ArrayList<>();
@@ -121,8 +123,9 @@ public final class Gap1201 {
             try (Stream<Path> files = Files.walk(jar)) {
                 for (Path f : files.filter(x -> x.toString().endsWith(".class")).toList()) {
                     String rel = jar.relativize(f).toString().replace((char) 92, '/');
-                    // the facades, and the migrate helpers the translated jars call (org/kylepitcock/legacyconnector/v1_20_1/migrate: they exist at run time)
-                    if (!rel.startsWith("legacyconnector/v1_20_1/") && !rel.startsWith("org/kylepitcock/legacyconnector/v1_20_1/")) continue;
+                    // the facades, and the layer classes the translated jars call (org/kylepitcock/legacyconnector/v1_20_1, and the version package of
+                    // every forward stage's helpers, v1_19_2 of stage C down to the oldest: they exist at run time)
+                    if (!rel.startsWith("legacyconnector/v1_20_1/") && !rel.startsWith("org/kylepitcock/legacyconnector/v1_20_1/") && !inStagePackage(rel)) continue;
                     ClassNode n = new ClassNode();
                     new ClassReader(Files.readAllBytes(f)).accept(n, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
                     Cls c = new Cls();
@@ -414,7 +417,7 @@ public final class Gap1201 {
             for (String x : SOFT.getOrDefault(jar, Set.of())) {
                 int sp = x.indexOf(' ');
                 String sym = x.substring(sp + 1);
-                switch (x.substring(0, sp)) {
+                switch (sp < 0 ? "method" : x.substring(0, sp)) {
                     case "class" -> mc.add(sym);
                     case "method" -> mm.add(sym);
                     default -> mf.add(sym);
@@ -451,6 +454,16 @@ public final class Gap1201 {
     }
 
     /** -Dgap.shimIndex=<file>: the real shim index, so the facade classes get the names they have in the game (descriptors of the library tables match). */
+    /** Whether a class file lies in the version package of a forward stage's helpers ({@code org/kylepitcock/legacyconnector/v1_18_2/...} for stage B). */
+    static boolean inStagePackage(String rel) {
+        for (var stage : org.kylepitcock.legacyconnector.loader.transform.ForwardStage.ALL) {
+            String helpers = stage.helperPackage();
+            int version = helpers.indexOf('/', "org/kylepitcock/legacyconnector/".length());
+            if (version > 0 && rel.startsWith(helpers.substring(0, version + 1))) return true;
+        }
+        return false;
+    }
+
     private static org.kylepitcock.legacyconnector.loader.shim.ShimIndex shimIndex() throws IOException {
         String file = LoaderFlags.GAP_SHIM_INDEX.get();
         if (file == null || !Files.isRegularFile(Path.of(file))) return org.kylepitcock.legacyconnector.loader.shim.ShimIndex.empty();
@@ -463,6 +476,24 @@ public final class Gap1201 {
      * -Dgap.translate=true: the jars go through the real Forge1201Transformer first (names, Minecraft migration), so the report shows what is left
      * after the layer. The facade classes of the Forge API (legacyconnector/v1_20_1) are not indexed here and count as present.
      */
+    private static final Map<Path, org.kylepitcock.legacyconnector.loader.LegacyVersion> SOURCES = new java.util.HashMap<>();
+
+    /**
+     * The source version the game would give the jar (the inspector's {@code sourceVersion}: 1.19.2 for a Forge 43 jar), so a mixed set is translated as in
+     * the game; null for a 1.20.1 jar. An explicit {@code -Dgap.source} wins (every jar is then translated from that version).
+     */
+    private static org.kylepitcock.legacyconnector.loader.LegacyVersion detectedSource(Path m) {
+        if (System.getProperty(LoaderFlags.GAP_SOURCE.property()) != null) return null;
+        return SOURCES.computeIfAbsent(m, p -> {
+            try {
+                var j = org.kylepitcock.legacyconnector.loader.LegacyJarInspector.inspect(p);
+                return j != null && j.version == org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_20_1 ? j.sourceVersion : null;
+            } catch (IOException | RuntimeException e) {
+                return null;
+            }
+        });
+    }
+
     private static List<Path> translated(List<Path> mods) throws IOException {
         String keep = LoaderFlags.GAP_TRANSLATED_DIR.get();
         Path dir = keep != null ? Files.createDirectories(Path.of(keep)) : Files.createTempDirectory("gap1201-");
@@ -475,28 +506,47 @@ public final class Gap1201 {
             try {
                 var lj = new org.kylepitcock.legacyconnector.loader.LegacyJar(m);
                 lj.version = org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_20_1;
+                lj.sourceVersion = detectedSource(m);
                 peerSet.add(transformer.scan(lj));
             } catch (RuntimeException | IOException e) {
                 System.out.println("scan failed for " + m.getFileName() + ": " + e);
             }
         }
         var peers = peerSet.classes();
+        long older = SOURCES.values().stream().filter(java.util.Objects::nonNull).count();
+        if (older > 0) System.out.println("source versions: " + older + " of " + mods.size() + " jar(s) run an older stage chain (" + new TreeSet<>(SOURCES.values().stream()
+                .filter(java.util.Objects::nonNull).map(Object::toString).toList()) + ")");
         for (Path m : mods) {
             Path t = dir.resolve(m.getFileName());
             try {
                 var lj = new org.kylepitcock.legacyconnector.loader.LegacyJar(m);
                 lj.version = org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_20_1;
+                lj.sourceVersion = detectedSource(m);
                 var res = transformer.transform(lj, t, peers);
                 if (res.softLinked > 0) SOFT.computeIfAbsent(m.getFileName().toString(), k -> new TreeSet<>()).addAll(res.softSymbols);
                 if (!res.softMixinSymbols.isEmpty()) SOFT_MIXIN.computeIfAbsent(m.getFileName().toString(), k -> new TreeSet<>()).addAll(res.softMixinSymbols);
                 if (res.softLinked > 0) System.out.println("soft-linked " + res.softLinked + " symbol(s) in " + m.getFileName());
                 if (res.softLinked > 0 && LoaderFlags.GAP_SOFTLIST.on()) res.notes.stream().filter(n -> n.startsWith("Soft link: ") && n.length() > 40).forEach(n -> System.out.println("  " + m.getFileName() + " " + n));
                 out.add(t);
+                try {   // the translation audit (docs/wiki/Diagnostics.md): next to the translated jar, read by tools/compat/probe.py
+                    var r = org.kylepitcock.legacyconnector.loader.transform.Audit1201.run(m, t, auditLiveness(), AUDIT_ALLOWLIST, org.kylepitcock.legacyconnector.loader.transform.Audit1201.sourceOf(lj));
+                    Files.writeString(dir.resolve(m.getFileName() + ".audit.json"), r.json().toString(), java.nio.charset.StandardCharsets.UTF_8);
+                } catch (RuntimeException | IOException | LinkageError e) {
+                    System.out.println("audit failed for " + m.getFileName() + ": " + e);
+                }
             } catch (RuntimeException | IOException e) {
                 System.out.println("translation failed for " + m.getFileName() + ": " + e);
             }
         }
         return out;
+    }
+
+    private static final org.kylepitcock.legacyconnector.loader.audit.AuditAllowlist AUDIT_ALLOWLIST = org.kylepitcock.legacyconnector.loader.audit.AuditAllowlist.load();
+    private static org.kylepitcock.legacyconnector.loader.shim.ShimLiveness auditLive;
+
+    private static org.kylepitcock.legacyconnector.loader.shim.ShimLiveness auditLiveness() throws IOException {
+        if (auditLive == null) auditLive = org.kylepitcock.legacyconnector.loader.audit.LivenessSource.load(null, LoaderFlags.GAP_SHIM_INDEX.get()).get();
+        return auditLive;
     }
 
     /** Distinct symbols and jar x symbol occurrences that are Minecraft's own (the area of the migration tables; Forge API gaps are not counted). */
@@ -601,12 +651,14 @@ public final class Gap1201 {
     private static final String[] ASSUMED_NATIVE = LoaderFlags.GAP_ASSUME_NATIVE.get() == null ? null : LoaderFlags.GAP_ASSUME_NATIVE.get().split(",");
 
     /** Libraries a mod gets from the game at run time that this offline tool does not index (annotations, logging, Guava, Gson...). */
+    private static boolean fmlIndexed;
+
     private static boolean isLibrary(String name) {
         if (ASSUMED_NATIVE != null) for (String prefix : ASSUMED_NATIVE) if (name.startsWith(prefix)) return true;
         return name.startsWith("com/google/") || name.startsWith("org/slf4j/") || name.startsWith("org/apache/") || name.startsWith("io/netty/")
                 || name.startsWith("org/lwjgl/") || name.startsWith("org/joml/") || name.startsWith("it/unimi/") || name.startsWith("com/mojang/")
                 || name.startsWith("org/jetbrains/") || name.startsWith("org/objectweb/") || name.startsWith("org/spongepowered/") || name.startsWith("javax/")
-                || name.startsWith("com/electronwill/") || name.startsWith("org/openjdk/") || name.startsWith("net/neoforged/fml/") || name.startsWith("net/neoforged/bus/")
+                || name.startsWith("com/electronwill/") || name.startsWith("org/openjdk/") || (!fmlIndexed && name.startsWith("net/neoforged/fml/")) || name.startsWith("net/neoforged/bus/")
                 || name.startsWith("net/neoforged/neoforgespi/") || name.startsWith("legacyconnector/");
     }
 }

@@ -143,6 +143,10 @@ public final class DisplayLists {
 
     /** {@code glCallList}: runs a compiled list (lists calling lists are followed to a limited depth). */
     public static void call(int list) {
+        if (SectionLists.owns(list)) {
+            SectionLists.call(list);
+            return;
+        }
         Entry e = get(list);
         if (e == null || e.actions.length == 0) return;
         int[] depth = DEPTH.get();

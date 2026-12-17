@@ -70,7 +70,11 @@ public final class ShimLinker {
         report.ownClassChain = owner -> ownChain(hierarchy, owner, 0);
         for (MethodNode method : node.methods) {
             InsnList insns = method.instructions;
-            for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+            // a synthesized class caught by a handler must be a Throwable, or the method fails verification ("Catch type is not a subclass of Throwable")
+            if (demand != null && method.tryCatchBlocks != null) {
+                for (var tcb : method.tryCatchBlocks) if (tcb.type != null && hierarchy.isSynth(tcb.type)) demand.throwables.add(tcb.type);
+            }
+            for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
                 if (demand != null) interfaceEvidence(insn, hierarchy, demand);
                 if (insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.PUTSTATIC && isVanillaSingletonHolder(f.owner)
                         && f.desc.startsWith("L")) {

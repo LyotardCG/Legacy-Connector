@@ -163,6 +163,20 @@ public abstract class WorldProvider {
         return nether;
     }
 
+    /**
+     * The dimension type's ambient light of this provider: the brightness of light level 0 in its table, as the Nether's 0.1 comes from its
+     * own table (Erebus lifts it to 0.1 too). Read off a provider that has no world yet; 0 when its table needs one.
+     */
+    public float mcc$ambientLight() {
+        try {
+            generateLightBrightnessTable();
+            float a = lightBrightnessTable != null && lightBrightnessTable.length > 0 ? lightBrightnessTable[0] : 0.0F;
+            return Float.isFinite(a) ? Math.max(0.0F, Math.min(1.0F, a)) : 0.0F;
+        } catch (RuntimeException | LinkageError e) {
+            return 0.0F;
+        }
+    }
+
     public float[] getLightBrightnessTable() {
         return lightBrightnessTable;
     }
@@ -379,6 +393,8 @@ public abstract class WorldProvider {
         Integer modId = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
         // a mod that replaced the overworld's provider (DimensionManager.unregisterDimension(0) + registerDimension(0, its type)): its provider is the world's
         if (modId == null && key == net.minecraft.world.level.Level.OVERWORLD && org.kylepitcock.legacyconnector.v1_12_2.dimension.SwitchGenerator1122.replaced()) modId = 0;
+        // a mod that replaced the End's provider (DimensionManager.registerDimension(1, its type)): the mod's provider is the End's
+        if (modId == null && key == net.minecraft.world.level.Level.END && org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.replacedEnd() != null) modId = 1;
         if (modId != null) {
             // a mod's dimension: the mod's own provider class (its init() builds the biome provider, light table and so on)
             WorldProvider mod = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.newProvider(modId);

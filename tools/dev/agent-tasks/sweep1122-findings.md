@@ -72,7 +72,7 @@ Method: `tools/dev/quick-shots.sh` with `SCENARIO=control WORLD=minecraft:normal
   (`36e6158bf`) with only `EnderCore` + `EnderIO` + the perf mods + Jade; the same pack without EnderIO reaches the world in about a minute. Sweep 1 ran
   EnderIO fine, so something between (perf mod set, world seed or timing) changed; not diagnosed.
 
-- **F2 Ender IO / EnderCore log 204 `Missing translation for ...` errors at load**: `I18n.canTranslate` (`Lang.canLocalizeExact`) is asked in preInit/init
+- **F2** done since: `LanguageMap.isKeyTranslated` also reads the 1.12 mods' own language files while the game's are not loaded (`earlyEntry`). Was: **Ender IO / EnderCore log 204 `Missing translation for ...` errors at load**: `I18n.canTranslate` (`Lang.canLocalizeExact`) is asked in preInit/init
   before the language files are read. Display names and tooltips later translate fine (`Alloy Smelter`, `Electrical Steel Ingot` checked), so it is log noise
   unless a mod caches the untranslated string. Not checked against a real 1.12.2 client.
 - **F4 AE2 `item/builtin/*` models** (`memory_card`, `biometric_card`, `encoded_pattern`, `color_applicator_colored`) and Ender IO
@@ -80,11 +80,11 @@ Method: `tools/dev/quick-shots.sh` with `SCENARIO=control WORLD=minecraft:normal
   hotbar), so this is a warning only; whether the pattern's output preview and the card/applicator colours work was not checked.
 - **F5 Twilight Forest shaders fail to create** (`Failed to create shader! (VALIDATE)` for twilight_sky, aurora, firefly, starburst, shield, spiral, pulsing
   twice per start; GLSL 1.2 shaders from the mod, AMD driver here). Effects of the mod's own sky/aurora/fireflies are missing; the world renders.
-- **F7 Twilight Forest `Duplicate legacy registration of twilightforest:twilight_leaves_3 in minecraft:item`** and `spiral_bricks` falls back
+- **F7** duplicate: a probable cause fixed, not confirmed (branch triage-runtime, `NameMappings.subtype`): a nameless subtype's `<base>_<meta>` id that a block already holds now moves aside instead of taking that block's item id; confirm the warning is gone with the mod. `spiral_bricks` still open (needs the jar). Was: **Twilight Forest `Duplicate legacy registration of twilightforest:twilight_leaves_3 in minecraft:item`** and `spiral_bricks` falls back
   (`state mapper file minecraft:x_spiral_bricks not found`).
 - **F8 Chisel needs CTM** (`NoClassDefFoundError: team.chisel.ctm...OffsetProviderRegistry` in `ClientProxy.registerModels`; CTM was not in the set, not a
   layer defect) and its `animations/strobe.png.mcmeta` is malformed json (the mod's own file, 1.12's reader was lenient; 1.21 logs
-  `Unable to parse metadata`). A lenient re-parse of mcmeta files in the pack generator would cover it; not done.
+  `Unable to parse metadata`). Done (branch triage-runtime): `LegacyResourceConverter.sanitizeMcmeta` keeps only the first JSON value, as the old reader did (it was already lenient about commas and comments); not run with the mod.
 - **F11 AE2 `EntityEntry ... registered twice`** (3 entities) and `dimension N: fallback biome (plains) answered: no provider/level yet` (5 lines per
   mod dimension, at load) are warnings with no visible effect.
 - Not covered: crafting through recipe GUIs, machine processing (power), AE2 networks across ticks, Blood Magic rituals, Atum/Erebus mobs, Quark features,

@@ -40,6 +40,68 @@ public final class LegacyEnchantments {
         event.register(REGISTRY);
     }
 
+    private static volatile java.lang.reflect.Constructor<net.minecraftforge.registries.RegisterEvent> registerEventConstructor;
+
+    /** Legacy listeners that added enchantments in the registration under the layer's key: the repeat under the vanilla key passes them by. */
+    private static final java.util.Set<Object> REGISTERED_FIRST = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /** The registry's size before a legacy listener has the registration under the layer's key, else -1. */
+    public static int sizeIfFirst(net.minecraftforge.registries.RegisterEvent event) {
+        // either key: the two posts of this registry reach a listener in priority phases, so the vanilla-key one can come first (a NORMAL listener gets it
+        // before the layer-key event's NORMAL phase); whichever a listener registers in first is its registration, the other its repeat
+        return event.getRegistry() == REGISTRY ? REGISTRY.size() : -1;
+    }
+
+    /** After a legacy listener had the registration under the layer's key: one that added entries does not get the repeat. */
+    public static void afterFirst(Object listener, net.minecraftforge.registries.RegisterEvent event, int sizeBefore) {
+        if (sizeBefore >= 0 && event.getRegistry() == REGISTRY && REGISTRY.size() > sizeBefore) REGISTERED_FIRST.add(listener);
+    }
+
+    /**
+     * Whether a legacy listener sits out the repeated registration: it registered in the first one (a listener that resolves either key to the same Forge
+     * registry, such as a library re-posting Forge's registry event, would register every entry twice: "Adding duplicate key").
+     */
+    public static boolean skipRepeat(Object listener, net.minecraftforge.registries.RegisterEvent event) {
+        return event.getRegistry() == REGISTRY && REGISTERED_FIRST.contains(listener);
+    }
+
+    /**
+     * Mod bus listener of the runtime, for the registration of this registry: Forge 1.20.1 fired it under {@code Registries.ENCHANTMENT}, so a mod (or a
+     * library such as a registration helper) that compares the event's key with that one registers nothing in the event NeoForge fires under the layer's
+     * key. The legacy mods' buses get the same registration once more under the vanilla key; what they register lands in this registry
+     * ({@code RegisterEvent.register} writes into the event's registry). A listener that compared with the layer's key registered in the first event.
+     */
+    public static void onRegister(net.minecraftforge.registries.RegisterEvent event, java.util.Collection<String> legacyModIds) {
+        if (!KEY.equals(event.getRegistryKey())) return;
+        net.minecraftforge.registries.RegisterEvent underVanillaKey = vanillaKeyEvent();
+        if (underVanillaKey == null) return;
+        for (String id : legacyModIds) {
+            net.minecraftforge.fml.ModList.get().getModContainerById(id).ifPresent(c -> {
+                if (c.getEventBus() == null) return;
+                try {
+                    c.getEventBus().post(underVanillaKey);
+                } catch (RuntimeException ex) {
+                    LOG.warn("{} failed while registering enchantments: {}", id, ex.toString());
+                }
+            });
+        }
+    }
+
+    static net.minecraftforge.registries.RegisterEvent vanillaKeyEvent() {
+        try {
+            java.lang.reflect.Constructor<net.minecraftforge.registries.RegisterEvent> c = registerEventConstructor;
+            if (c == null) {
+                c = net.minecraftforge.registries.RegisterEvent.class.getDeclaredConstructor(ResourceKey.class, Registry.class);
+                c.setAccessible(true);
+                registerEventConstructor = c;
+            }
+            return c.newInstance(net.minecraft.core.registries.Registries.ENCHANTMENT, REGISTRY);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOG.warn("Could not repeat the enchantment registration under the vanilla key; enchantments registered under it are missing", e);
+            return null;
+        }
+    }
+
     public static ResourceLocation idOf(LegacyEnchantment e) {
         return REGISTRY.getKey(e);
     }
@@ -60,7 +122,7 @@ public final class LegacyEnchantments {
         for (LegacyEnchantment e : all) {
             ResourceLocation id = REGISTRY.getKey(e);
             try {
-                JsonObject json = definition(e, id, all);
+                JsonObject json = definition(e, id, all, out);
                 byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
                 out.put("data/" + id.getNamespace() + "/enchantment/" + id.getPath() + ".json", () -> bytes);
                 String s = id.toString();
@@ -92,7 +154,16 @@ public final class LegacyEnchantments {
         out.put("data/minecraft/tags/enchantment/" + name + ".json", () -> bytes);
     }
 
-    private static JsonObject definition(LegacyEnchantment e, ResourceLocation id, List<LegacyEnchantment> all) {
+    /**
+     * The item tag holding an enchantment's supported items. The enchantment names the tag instead of listing the items: an enchantment that takes any
+     * item listed every item of the pack inline (5.5 MB of NBT in a large pack), and the client refuses a synced registry entry over 2 MiB, so joining
+     * failed. Tags are synced as numeric ids in their own packet, as vanilla's enchantments use theirs ({@code #minecraft:enchantable/...}).
+     */
+    static ResourceLocation supportedItemsTag(ResourceLocation id) {
+        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "enchantable/" + id.getNamespace() + "/" + id.getPath());
+    }
+
+    private static JsonObject definition(LegacyEnchantment e, ResourceLocation id, List<LegacyEnchantment> all, Map<String, Supplier<byte[]>> out) {
         JsonObject json = new JsonObject();
         JsonObject description = new JsonObject();
         description.addProperty("translate", "enchantment." + id.getNamespace() + "." + id.getPath().replace('/', '.'));
@@ -107,10 +178,16 @@ public final class LegacyEnchantments {
             }
             if (ok) items.add(BuiltInRegistries.ITEM.getKey(item).toString());
         }
-        json.add("supported_items", items);
+        ResourceLocation tag = supportedItemsTag(id);
+        JsonObject tagFile = new JsonObject();
+        tagFile.addProperty("replace", false);
+        tagFile.add("values", items);
+        byte[] tagBytes = tagFile.toString().getBytes(StandardCharsets.UTF_8);
+        out.put("data/" + tag.getNamespace() + "/tags/item/" + tag.getPath() + ".json", () -> tagBytes);
+        json.addProperty("supported_items", "#" + tag);
         LegacyEnchantment.Rarity rarity = e.getRarity();
         json.addProperty("weight", rarity.getWeight());
-        int max = Math.max(1, e.getMaxLevel());
+        int max = maxLevel(e.getMaxLevel());
         json.addProperty("max_level", max);
         json.add("min_cost", cost(e.getMinCost(1), max > 1 ? e.getMinCost(2) - e.getMinCost(1) : 0));
         json.add("max_cost", cost(e.getMaxCost(1), max > 1 ? e.getMaxCost(2) - e.getMaxCost(1) : 0));
@@ -128,6 +205,14 @@ public final class LegacyEnchantments {
         if (!exclusive.isEmpty()) json.add("exclusive_set", exclusive);
         json.add("effects", new JsonObject());
         return json;
+    }
+
+    /**
+     * The data file's {@code max_level}: 1.21.1 refuses a value outside 1 to 255 and drops the whole registry load with it (1.20.1 took any int; some mods
+     * answer {@code Short.MAX_VALUE} for "no limit"). Item enchantment levels are capped at 255 in 1.21.1 anyway.
+     */
+    static int maxLevel(int legacy) {
+        return Math.min(255, Math.max(1, legacy));
     }
 
     private static JsonObject cost(int base, int perLevel) {
@@ -171,6 +256,25 @@ public final class LegacyEnchantments {
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * A vanilla enchantment value as the legacy type (a legacy coremod hook called from vanilla code: the loader's vanilla-typed overload of the hook
+     * converts with this). The registry of the running reload or server gives its holder; before one exists the value stands alone.
+     */
+    public static LegacyEnchantment legacyOf(net.minecraft.world.item.enchantment.Enchantment enchantment) {
+        if (enchantment == null) return null;
+        net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder = MigrateContext.registries()
+                .registry(net.minecraft.core.registries.Registries.ENCHANTMENT).map(r -> r.wrapAsHolder(enchantment))
+                .orElseGet(() -> net.minecraft.core.Holder.direct(enchantment));
+        return legacy(holder);
+    }
+
+    /** The vanilla value of a legacy enchantment (the way back for a hook's result), or null when it has none. */
+    public static net.minecraft.world.item.enchantment.Enchantment vanillaOf(LegacyEnchantment enchantment) {
+        if (enchantment == null) return null;
+        net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder = HolderCompat.holder(enchantment);
+        return holder == null ? null : holder.value();
     }
 
     /** A vanilla entry as the legacy type. */

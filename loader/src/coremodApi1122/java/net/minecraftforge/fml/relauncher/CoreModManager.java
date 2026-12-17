@@ -15,6 +15,8 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * it takes the wrappers added to {@code loadPlugins} while a plugin was constructed.
  */
 public class CoreModManager {
+    /** FML's flag for a development (MCP-named) game; hook libraries read it by reflection to pick names. Production: false. */
+    private static boolean deobfuscatedEnvironment = false;
     private static final List<String> ignoredModFiles = new ArrayList<>();
     private static final List<String> reparsedCoremods = new ArrayList<>();
     private static final List<String> loadedCoremods = new ArrayList<>();

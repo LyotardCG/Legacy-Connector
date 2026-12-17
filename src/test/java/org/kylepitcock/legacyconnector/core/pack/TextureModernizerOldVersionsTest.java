@@ -125,6 +125,32 @@ class TextureModernizerOldVersionsTest {
     }
 
     @Test
+    void animatedOreStripKeepsItsFramesAndLosesTheOldBackground() throws IOException {
+        // An 1.12.2 ore texture with fluid overlays: an animation strip of square frames, the old host rock under a moving painting
+        int frames = 3;
+        int[] strip = new int[SIZE * SIZE * frames];
+        int own = 0xFF11CC33;
+        for (int f = 0; f < frames; f++) {
+            int[] art = oldArt(1);
+            for (int y = 4 + f; y < 9 + f; y++) for (int x = 4; x < 9; x++) art[y * SIZE + x] = own;
+            System.arraycopy(art, 0, strip, f * SIZE * SIZE, art.length);
+        }
+        byte[] png = png(strip, SIZE, SIZE * frames);
+        TextureModernizer m = table();
+        String path = "assets/thermalfoundation/textures/blocks/ore/ore_fluid_glowstone.png";
+        assertNull(m.classify(path, png), "1.7.10 ores belong to OreBackgrounds");
+        TextureModernizer.Hit hit = m.classify(path, png, false);
+        assertNotNull(hit);
+        assertEquals(TextureModernizer.Kind.BASE, hit.kind());
+        int[] made = decode(m.apply(hit, png, MODERN_TEXTURES));
+        assertEquals(SIZE * SIZE * frames, made.length);
+        for (int f = 0; f < frames; f++) {
+            assertEquals(0xFF445566, made[f * SIZE * SIZE], "frame " + f + " background");
+            assertEquals(own, made[f * SIZE * SIZE + (6 + f) * SIZE + 6], "frame " + f + " own pixels");
+        }
+    }
+
+    @Test
     void scanFindsCutTilesAndFilesOfATranslatedJar(@TempDir Path dir) throws IOException {
         Path jar = dir.resolve("mod.jar");
         try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(jar))) {

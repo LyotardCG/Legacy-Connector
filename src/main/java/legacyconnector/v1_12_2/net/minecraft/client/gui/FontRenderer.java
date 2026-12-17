@@ -219,7 +219,10 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         if (character == 167) return -1;
         if (character == ' ') return 4;
         if (font() == null) return mcc$defaultWidth(character);
-        return getStringWidth(String.valueOf(character));
+        // measured here, never through getStringWidth: vanilla's getCharWidth read its width tables, and a mod's renderer that overrides
+        // getStringWidth to add up getCharWidth would otherwise recurse until the stack overflows
+        String text = String.valueOf(character);
+        return unicodeFlag ? font().width(mcc$uniform(text)) : font().width(text);
     }
 
     /**

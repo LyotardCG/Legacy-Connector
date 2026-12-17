@@ -10,6 +10,9 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.versioning.Comparab
  * are not run: every mod's result stays {@link Status#PENDING}, so no mod shows an update notice for a 1.12.2 version.
  */
 public class ForgeVersion {
+    /** The update checks' results by mod (nothing is checked here: it stays empty; mods read it by reflection). */
+    private static final java.util.Map<ModContainer, CheckResult> results = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static final int majorVersion = 14;
     public static final int minorVersion = 23;
     public static final int revisionVersion = 5;

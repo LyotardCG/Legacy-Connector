@@ -20,6 +20,10 @@ final class LegacyModReportNotes {
             return "WARNING: ships mixins (" + mixinConfigs + ") targeting legacy Minecraft; only mixins "
                     + "targeting translated mod classes are applied (see notes).";
         }
+        if (version == LegacyVersion.V1_7_10) {
+            return "NOTE: ships mixins (" + mixinConfigs + "); mixins on classes of other legacy mods are applied, "
+                    + "mixins on Minecraft or Forge classes are not (see notes).";
+        }
         return "WARNING: ships mixins (" + mixinConfigs + ") targeting legacy Minecraft; not applied.";
     }
 }

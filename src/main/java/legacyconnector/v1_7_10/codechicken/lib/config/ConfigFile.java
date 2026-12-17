@@ -23,6 +23,23 @@ public class ConfigFile extends ConfigTagParent {
         return "";
     }
 
+    /** CodeChickenLib's covariant form: {@code new ConfigFile(f).setComment(..)} is a ConfigFile (CodeChickenCore's coremod plugin). */
+    @Override
+    public ConfigFile setComment(String comment) {
+        super.setComment(comment);
+        return this;
+    }
+
+    @Override
+    public ConfigFile setNewLineMode(boolean mode) {
+        super.setNewLineMode(mode);
+        return this;
+    }
+
+    public void saveConfig() {
+        save();
+    }
+
     private void load() {
         if (file == null || !file.exists()) return;
         try {

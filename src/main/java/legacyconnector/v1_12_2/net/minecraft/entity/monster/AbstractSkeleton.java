@@ -25,7 +25,19 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
     private final legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackRangedBow aiArrowAttack =
             new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackRangedBow(this, 1.0D, 20, 15.0F);
     private final legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee aiAttackOnCollide =
-            new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.2D, false);
+            new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.2D, false) {
+                @Override
+                public void startExecuting() {
+                    super.startExecuting();
+                    AbstractSkeleton.this.setSwingingArms(true);
+                }
+
+                @Override
+                public void resetTask() {
+                    super.resetTask();
+                    AbstractSkeleton.this.setSwingingArms(false);
+                }
+            };
 
     public AbstractSkeleton(World world) {
         super(world);

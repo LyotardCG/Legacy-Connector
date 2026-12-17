@@ -13,15 +13,14 @@ def localJar = { key ->
     if (!location || !file(location).isFile()) throw new GradleException("Set -P" + key + " to the local input jar")
     file(location)
 }
-// The donor is the user's own Thaumcraft 4.2.3.5 jar (or its translation): only the public API classes are taken from it.
-def donor = localJar('tc4Jar')
+// Compile-only input: the translation of the user's own Thaumcraft 4.2.3.5 jar (for example from `checkLegacyMod -PkeepDir=<dir>`).
+// Nothing of it is packaged: Legacy Connector takes the classes listed in legacy-classes.txt from the user's jar in mods/1.7.10/api/ at launch.
+def donor = localJar('translatedTc4')
 dependencies {
     compileOnly files(donor, localJar('legacyRuntime'), localJar('thaumaturgeJar'))
 }
 
 tasks.named('jar') {
     inputs.file(project.buildFile)
-    from(zipTree(donor)) {
-        include 'thaumcraft/api/**/*.class'
-    }
+    // Holds only this project's code (no Thaumcraft class).
 }

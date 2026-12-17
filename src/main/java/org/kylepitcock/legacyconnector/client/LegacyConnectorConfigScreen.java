@@ -42,8 +42,10 @@ public final class LegacyConnectorConfigScreen extends Screen {
         }
         for (Row r : rows) list.add(r);
         addRenderableWidget(list);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> saveAndClose()).bounds(width / 2 - 155, height - 28, 150, 20).build());
-        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(width / 2 + 5, height - 28, 150, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> saveAndClose()).bounds(width / 2 - 154, height - 28, 100, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(width / 2 - 50, height - 28, 100, 20).build());
+        addRenderableWidget(Button.builder(net.minecraft.network.chat.Component.translatableWithFallback("legacyconnector.hud.button", "Legacy HUD..."),
+                b -> minecraft.setScreen(new org.kylepitcock.legacyconnector.client.hud.HudLayoutScreen(this))).bounds(width / 2 + 54, height - 28, 100, 20).build());
     }
 
     @Override

@@ -2,7 +2,10 @@
 name: batch-worker-verification
 description: "Issue workers make several fixes, then run the gate and tests once per batch, to go faster"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: f84b7b5f-85fe-47a2-9cc7-601d82928132
+  modified: 2026-12-03T03:52:51.776Z
 ---
 
 Parallel issue workers may implement several fixes before verifying: run `tools/dev/gate.sh` and server tests once per batch (about 10 fixes since 2026-12-04), then commit.
@@ -18,3 +21,5 @@ Refined the same day (2026-12-03): workers commit finished work right away witho
 Repeated again on 2026-12-03 (second run), and it covers the lead too: "both you and the agents should only run gates when multiple fixes have been made".
 
 Changed on 2026-12-04: the batch size is about 10 fixes per gate/test run (said by the user mid-run; put "about 10" in worker prompts).
+
+2026-12-12 (user): "Headless runs should only be run at the very end and do all the mods in one go per agent." So each worker fixes its whole queue from code and logs first, then does ONE headless run (server and/or client) at the very end with all its queue's mods loaded together, not a run per issue or per fix. Put this in every worker prompt. (My reading: if mods of different legacy versions or conflicting mods cannot share one instance, one run per version group is the fallback; the user did not say.)

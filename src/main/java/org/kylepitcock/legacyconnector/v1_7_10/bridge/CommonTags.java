@@ -11,13 +11,13 @@ import java.util.Set;
  * ({@code c:ores/tin}, {@code c:ingots/tin}) is also listed in its parent ({@code c:ores}), as NeoForge lists its own: NeoForge only knows
  * the metals of the game, so a mod's tin was in {@code c:ores/tin} and in no {@code c:ores}.
  */
-final class CommonTags {
+public final class CommonTags {
     private static final Set<String> GROUPS = Set.of("c:ores", "c:ingots", "c:nuggets", "c:dusts", "c:gems", "c:storage_blocks",
             "c:raw_materials", "c:rods", "c:gears", "c:plates", "c:crops", "c:seeds");
 
     private final Map<String, Set<String>> tags = new LinkedHashMap<>();
 
-    void add(String tag, Set<String> ids) {
+    public void add(String tag, Set<String> ids) {
         if (ids.isEmpty()) return;
         tags.computeIfAbsent(tag, k -> new LinkedHashSet<>()).addAll(ids);
         int slash = tag.indexOf('/');
@@ -33,7 +33,7 @@ final class CommonTags {
         }
     }
 
-    Map<String, Set<String>> tags() {
+    public Map<String, Set<String>> tags() {
         return tags;
     }
 }

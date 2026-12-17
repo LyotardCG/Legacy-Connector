@@ -70,4 +70,19 @@ class BundledModsTest {
         Files.write(outer, zip(f));
         assertTrue(LegacyModLocator.bundledMods(outer, dir.resolve("nested")).isEmpty());
     }
+
+    @Test
+    void aZippedModpackIsNotABundle(@TempDir Path dir) throws IOException {
+        Map<String, byte[]> f = new LinkedHashMap<>();
+        for (int i = 0; i < 6; i++) f.put("mods/mod_" + i + ".jar", modZip("mod_" + i));
+        Path pack = dir.resolve("1710MODS.zip");
+        Files.write(pack, zip(f));
+        assertEquals(6, LegacyModLocator.modpackArchiveSize(pack), "a pack of mods is reported, never unpacked into second copies");
+        Map<String, byte[]> small = new LinkedHashMap<>();
+        small.put("mod_One.jar", modZip("mod_One"));
+        small.put("mod_OneCore.jar", modZip("mod_OneCore"));
+        Path bundle = dir.resolve("Small.zip");
+        Files.write(bundle, zip(small));
+        assertEquals(0, LegacyModLocator.modpackArchiveSize(bundle), "one mod's distribution bundle still unpacks");
+    }
 }

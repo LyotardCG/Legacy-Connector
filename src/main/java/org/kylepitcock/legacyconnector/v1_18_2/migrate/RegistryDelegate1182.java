@@ -1,0 +1,70 @@
+package org.kylepitcock.legacyconnector.v1_18_2.migrate;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
+import java.util.WeakHashMap;
+import net.minecraft.resources.ResourceLocation;
+
+/**
+ * Forge 1.18.2's {@code IRegistryDelegate} ({@code block.delegate}, {@code item.delegate}; Forge 41 removed it for the entry's holder): the loader
+ * renames the interface to this one and turns reads of an entry's {@code delegate} field into {@link RegistryNames1182#delegate(Object)}, one
+ * delegate per entry. Like Forge's, a delegate is a Supplier of its entry and delegates are equal when their names are, so they keep working as map keys.
+ */
+public interface RegistryDelegate1182<T> extends java.util.function.Supplier<T> {
+    @Override
+    T get();
+
+    ResourceLocation name();
+
+    Class<T> type();
+
+    final class Holder<T> implements RegistryDelegate1182<T> {
+        private static final Map<Object, Holder<?>> ALL = Collections.synchronizedMap(new WeakHashMap<>());
+        private final T entry;
+
+        private Holder(T entry) {
+            this.entry = entry;
+        }
+
+        static Holder<?> of(Object entry) {
+            Objects.requireNonNull(entry, "delegate of null");
+            return ALL.computeIfAbsent(entry, Holder::new);
+        }
+
+        @Override
+        public T get() {
+            return entry;
+        }
+
+        @Override
+        public ResourceLocation name() {
+            return RegistryNames1182.getRegistryName(entry);
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public Class<T> type() {
+            return (Class<T>) entry.getClass();
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Holder<?> other)) return false;
+            ResourceLocation a = name();
+            return a != null ? a.equals(other.name()) : entry == other.entry;
+        }
+
+        @Override
+        public int hashCode() {
+            ResourceLocation a = name();
+            return a != null ? a.hashCode() : System.identityHashCode(entry);
+        }
+
+        @Override
+        public String toString() {
+            return "RegistryDelegate[" + name() + "]";
+        }
+    }
+}

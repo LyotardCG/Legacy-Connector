@@ -120,7 +120,7 @@ public class InventoryBasic implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        return 64;
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_BASIC, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override

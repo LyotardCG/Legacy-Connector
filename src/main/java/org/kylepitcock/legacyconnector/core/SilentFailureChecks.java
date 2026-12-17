@@ -40,6 +40,7 @@ public final class SilentFailureChecks {
 
     public static void register() {
         if (!Flags.ENTITY_SELF_TEST.on()) return;
+        org.kylepitcock.legacyconnector.core.degraded.LedgerSummary.register();
         MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
             try {
                 new SilentFailureChecks().runAll();
@@ -166,12 +167,23 @@ public final class SilentFailureChecks {
     /** 1.7.10 kept a dead entity (and its tracker entry) until the end of the tick; HBM's bullets send their teleport packet after an explosion killed them. */
     private List<String> trackerRemovedEntity() {
         var level = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer().overworld();
-        var pig = EntityType.PIG.create(level);
-        if (pig == null) return List.of("could not create a pig");
-        // in the spawn chunk, which is loaded: chunk (0, 0) is not when the seed puts the spawn a few chunks away, and the check failed
+        // in the spawn chunks: those stay loaded (0, 0 is not loaded in a world whose spawn is elsewhere, and the entity would never be added)
         var spawn = level.getSharedSpawnPos();
-        pig.moveTo(spawn.getX() + 0.5, 100, spawn.getZ() + 0.5, 0, 0);
-        level.addFreshEntity(pig);
+        net.minecraft.world.entity.Entity pig = null;
+        // any tracked entity serves; a mod may refuse a type on purpose (mob-replacement mods cancel vanilla animals joining the world)
+        for (var type : List.<EntityType<?>>of(EntityType.PIG, EntityType.ARMOR_STAND)) {
+            var candidate = type.create(level);
+            if (candidate == null) continue;
+            candidate.moveTo(spawn.getX() + 0.5, level.getMaxBuildHeight() - 10, spawn.getZ() + 0.5, 0, 0);
+            if (level.addFreshEntity(candidate)) {
+                pig = candidate;
+                break;
+            }
+        }
+        if (pig == null) {
+            LOG.info("  skipped: 1.7.10 entity tracker check (the mods refused every test entity joining the world)");
+            return List.of();
+        }
         try {
             var view = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(pig);
             var world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
@@ -194,11 +206,11 @@ public final class SilentFailureChecks {
         Map<EntityType<?>, String> expectLiving = new LinkedHashMap<>();
         for (var i : org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.all()) {
             expectLiving.put(i.type(), i.id().toString());
-            if (i.kind() != org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.Kind.ENTITY) living.put(i.type(), i.id().toString());
+            if (i.kind().living()) living.put(i.type(), i.id().toString());
         }
         for (var i : org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.all()) {
             expectLiving.put(i.type(), i.id().toString());
-            if (i.kind() != org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.Kind.ENTITY) living.put(i.type(), i.id().toString());
+            if (i.kind().living()) living.put(i.type(), i.id().toString());
         }
         // the shared fallback types (unknown legacy entities) carry the same maps
         for (EntityType<?> t : org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.allTypes()) {
@@ -249,7 +261,7 @@ public final class SilentFailureChecks {
     private List<String> networkPhases() {
         List<String> out = new ArrayList<>();
         try {
-            Field f = Class.forName("net.neoforged.neoforge.network.registration.NetworkRegistry").getDeclaredField("PAYLOAD_REGISTRATIONS") /* shortcut: NeoForge-only, so on Forge this check logs "skipped"; port to SimpleChannel when needed */;
+            Field f = Class.forName("net.minecraftforge.network.registration.NetworkRegistry").getDeclaredField("PAYLOAD_REGISTRATIONS") /* shortcut: NeoForge-only, so on Forge this check logs "skipped"; port to SimpleChannel when needed */;
             f.setAccessible(true);
             Map<Object, Map<ResourceLocation, ?>> regs = (Map<Object, Map<ResourceLocation, ?>>) f.get(null);
             boolean playSeen = false;

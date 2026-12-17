@@ -18,8 +18,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /**
- * 1.12.2 rails: a thin block on a solid top, shaped by {@link EnumRailDirection} (the metadata). Carts ride the modern rails; this base
- * keeps the shapes, the support rule and Forge's rail queries for mods' rails.
+ * 1.12.2 rails: a thin block on a solid top, shaped by {@link EnumRailDirection} (the metadata). A mod's track is hosted by a modern rail
+ * ({@code Legacy1122RailBlock}) that asks Forge's rail queries below; this base keeps the shapes and the support rule.
  */
 public abstract class BlockRailBase extends Block {
     protected static final AxisAlignedBB FLAT_AABB = new AxisAlignedBB(0.0D, 0.0D, 0.0D, 1.0D, 0.125D, 1.0D);
@@ -39,6 +39,11 @@ public abstract class BlockRailBase extends Block {
         super(Material.CIRCUITS);
         this.isPowered = isPowered;
         setCreativeTab(CreativeTabs.TRANSPORTATION);
+    }
+
+    /** {@link #isPowered} (the track cannot curve), for the modern rail hosting the track ({@code Legacy1122RailBlock}). */
+    public boolean mcc$isPowered() {
+        return isPowered;
     }
 
     @Override

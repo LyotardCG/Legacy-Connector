@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Diff of the Create API between its Forge 1.20.1 build and its NeoForge 1.21.1 build (the input of the Create bridge tables).
 
-usage: create_api_diff.py <create-1.20.1.jar> <create-1.21.1.jar> <work dir> [--gradle]
+usage: create_api_diff.py <old-1.20.1.jar> <new-1.21.1.jar> <work dir> [--gradle] [--pkgs a/,b/] [--keep nested,names]
+Works for any library: --pkgs are the API packages to compare (default: the Create family), --keep the substrings of the jar-in-jar names that are merged in
+(default: ponder,registrate,flywheel,catnip). One command per library: this, then `gen_create_tables_1201.py <work> --label NAME --family <pkgs>`.
 
 Step 1 merges each Create jar with the jars it bundles (META-INF/jarjar: Ponder, Catnip, Registrate, Flywheel) into <work>/old.jar and
 <work>/new.jar (MixinExtras and other non-API jars are left out). Step 2 (--gradle) runs `./gradlew libApiDiff` over the Create, Ponder, Catnip,
@@ -37,10 +39,21 @@ def merge(create, out):
 
 
 def main():
-    old, new, work = (pathlib.Path(a) for a in sys.argv[1:4])
+    global PKGS, KEEP
+    args = sys.argv[1:]
+    for flag in ("--pkgs", "--keep"):
+        if flag in args:
+            i = args.index(flag)
+            val = args[i + 1]
+            del args[i:i + 2]
+            if flag == "--pkgs":
+                PKGS = val
+            else:
+                KEEP = tuple(val.split(","))
+    old, new, work = (pathlib.Path(a) for a in args[:3])
     work.mkdir(parents=True, exist_ok=True)
     print("old classes", merge(old, work / "old.jar"), "new classes", merge(new, work / "new.jar"))
-    if "--gradle" in sys.argv:
+    if "--gradle" in args:
         renames = work / "renames.tsv"
         renames.write_text("".join((TABLES / f).read_text(encoding="utf8") for f in ("mc-classes.tsv", "lib-classes.tsv")), encoding="utf8")
         subprocess.run(["./gradlew", "libApiDiff", "-q", f"-Pold={work / 'old.jar'}", f"-Pnew={work / 'new.jar'}", f"-Ppkgs={PKGS}",

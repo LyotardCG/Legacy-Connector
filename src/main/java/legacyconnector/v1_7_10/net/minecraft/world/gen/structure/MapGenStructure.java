@@ -193,7 +193,8 @@ public abstract class MapGenStructure extends MapGenBase {
             long i1 = this.rand.nextLong();
             this.rand.setSeed((long) cx * l ^ (long) cz * i1 ^ seed);
             this.rand.nextInt();
-            if (!this.canSpawnStructureAtCoords(cx, cz)) return null;
+            // /place structure asks for a start here whatever the generator's own spacing says (LegacyPlace)
+            if (!org.kylepitcock.legacyconnector.core.worldgen.LegacyPlace.forced() && !this.canSpawnStructureAtCoords(cx, cz)) return null;
             return this.getStructureStart(cx, cz);
         }
     }

@@ -7,6 +7,14 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** FML's registry access point. */
 public class GameData {
+    /** Stacks mods publish by name (GameRegistry.registerCustomItemStack), by mod id and name. */
+    static final com.google.common.collect.Table<String, String, legacyconnector.v1_7_10.net.minecraft.item.ItemStack> customItemStacks =
+            com.google.common.collect.Tables.synchronizedTable(com.google.common.collect.HashBasedTable.create());
+
+    public static void mcc$customItemStack(String modId, String name, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        customItemStacks.put(modId, name, stack);
+    }
+
     /** FML's (deprecated) direct handles on the two registries, the same objects as {@link #getBlockRegistry}/{@link #getItemRegistry}. */
     public static final FMLControlledNamespacedRegistry<Block> blockRegistry = getBlockRegistry();
     public static final FMLControlledNamespacedRegistry<Item> itemRegistry = getItemRegistry();
@@ -31,6 +39,12 @@ public class GameData {
     /** Registers an item under a name at a wanted id; ids are not numbered in the layer, so the wanted id is returned. */
     public int registerItem(Item item, String name, int idHint) {
         legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.registerItem(item, name);
+        return idHint;
+    }
+
+    /** Registers a block under a name at a wanted id (FML's internal entry point, called by reflection); the wanted id is returned. */
+    int registerBlock(Block block, String name, int idHint) {
+        legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.registerBlock(block, name);
         return idHint;
     }
 

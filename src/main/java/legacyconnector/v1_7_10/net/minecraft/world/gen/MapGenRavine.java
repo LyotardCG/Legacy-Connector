@@ -126,7 +126,8 @@ public class MapGenRavine extends MapGenBase {
         return biome == BiomeGenBase.mushroomIsland || biome == BiomeGenBase.beach || biome == BiomeGenBase.desert;
     }
 
-    private BiomeGenBase biomeAt(int x, int z, int chunkX, int chunkZ) {
+    /** The biome of a block of the chunk being carved (overridden where the world must not be read: modern terrain workers). */
+    protected BiomeGenBase biomeAt(int x, int z, int chunkX, int chunkZ) {
         BiomeGenBase biome = worldObj == null ? null : worldObj.getBiomeGenForCoords(x + chunkX * 16, z + chunkZ * 16);
         return biome == null ? BiomeGenBase.plains : biome;
     }

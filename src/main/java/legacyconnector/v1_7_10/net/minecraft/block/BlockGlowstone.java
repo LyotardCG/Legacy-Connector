@@ -18,18 +18,17 @@ public class BlockGlowstone extends Block {
 
     @Override
     public int quantityDroppedWithBonus(int fortune, Random random) {
-        if (mcc$vanilla != null) return super.quantityDroppedWithBonus(fortune, random);
         return Math.max(1, Math.min(4, quantityDropped(random) + random.nextInt(fortune + 1)));
     }
 
     @Override
     public int quantityDropped(Random random) {
-        return mcc$vanilla != null ? super.quantityDropped(random) : 2 + random.nextInt(3);
+        return 2 + random.nextInt(3);
     }
 
     @Override
     public Item getItemDropped(int meta, Random random, int fortune) {
-        return mcc$vanilla != null ? super.getItemDropped(meta, random, fortune) : Items.glowstone_dust;
+        return Items.glowstone_dust;
     }
 
     @Override

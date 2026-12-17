@@ -166,6 +166,7 @@ public class Gui {
     }
 
     public void drawTexturedModelRectFromIcon(int x, int y, IIcon icon, int width, int height) {
+        org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.record(x, y, icon, width, height);
         var gui = RenderContext.gui();
         if (icon == null || (gui == null && RenderContext.pose() == null)) return;
         if (gui == null || !(icon instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite)

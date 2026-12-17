@@ -136,6 +136,16 @@ public final class NotchNames {
         return supers.get(notch);
     }
 
+    /** The notch class name of an MCP class name (slash form; inner classes follow their outer class), or null. */
+    public String notchClass(String mcp) {
+        String direct = byMcp.get(mcp);
+        if (direct != null) return direct;
+        int inner = mcp.lastIndexOf('$');
+        if (inner < 0) return null;
+        String outer = notchClass(mcp.substring(0, inner));
+        return outer == null ? null : outer + mcp.substring(inner);
+    }
+
     /** The MCP class name of a notch class name (no package), or null. */
     public String mcpClass(String notch) {
         return classes.get(notch);

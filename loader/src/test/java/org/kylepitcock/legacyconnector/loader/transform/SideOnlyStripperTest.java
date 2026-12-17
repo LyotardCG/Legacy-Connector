@@ -145,6 +145,21 @@ class SideOnlyStripperTest implements Opcodes {
     }
 
     @Test
+    void strips1122InstanceClientSignatureOnServer() {
+        // Ender IO's ConduitGeometryUtil (an event subscriber): its client-only instance method kept the class's methods unlistable on a server
+        String prefix = "legacyconnector/v1_12_2/";
+        ClassNode node = new ClassNode(); node.name = "t/Geometry"; node.superName = "java/lang/Object";
+        var method = new org.objectweb.asm.tree.MethodNode(ACC_PUBLIC, "addQuads",
+                "(L" + prefix + "net/minecraft/client/renderer/texture/TextureAtlasSprite;)V", null, null);
+        var annotation = new org.objectweb.asm.tree.AnnotationNode("L" + prefix + "net/minecraftforge/fml/relauncher/SideOnly;");
+        annotation.visitEnum("value", "L" + prefix + "net/minecraftforge/fml/relauncher/Side;", "CLIENT");
+        method.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(annotation)); node.methods.add(method);
+        node.methods.add(new org.objectweb.asm.tree.MethodNode(ACC_PUBLIC, "common", "()V", null, null));
+        assertEquals(1, SideOnlyStripper.apply(node, prefix, "SERVER"));
+        assertEquals(Set.of("common"), names(node));
+    }
+
+    @Test
     void retains1122ClientMethodOnClient() {
         String prefix = "legacyconnector/v1_12_2/";
         ClassNode node = new ClassNode(); node.name = "t/TextureConsumer"; node.superName = "java/lang/Object";
@@ -194,6 +209,76 @@ class SideOnlyStripperTest implements Opcodes {
         }
         assertEquals(0, SideOnlyStripper.apply(node, prefix, "SERVER"));
         assertEquals(Set.of("getSubItems", "registerIcons"), names(node));
+    }
+
+    private static org.objectweb.asm.tree.MethodNode clientOnly(String name, String desc) {
+        var m = new org.objectweb.asm.tree.MethodNode(ACC_PUBLIC, name, desc, null, null);
+        var a = new org.objectweb.asm.tree.AnnotationNode("Lcpw/mods/fml/relauncher/SideOnly;");
+        a.visitEnum("value", "Lcpw/mods/fml/relauncher/Side;", "CLIENT");
+        m.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(a));
+        return m;
+    }
+
+    @Test
+    void keeps1710SubtypeListingHelpersWithoutClientTypes() {
+        // Simply Jetpacks: ItemPack.getSubItems (kept on the server) calls PackBase.addSubItems, client-only as well
+        ClassNode node = new ClassNode(); node.name = "t/PackBase"; node.superName = "java/lang/Object";
+        var helper = clientOnly("addSubItems", "(Lt/ItemPack;ILjava/util/List;)V");
+        helper.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, "t/PackBase", "showInCreativeTab", "Z"));
+        helper.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
+        node.methods.add(helper);
+        var drawing = clientOnly("addSubItemsIcon", "(Lnet/minecraft/client/renderer/Tessellator;)V");
+        node.methods.add(drawing);
+        var usesClient = clientOnly("listSubBlocks", "()V");
+        usesClient.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(INVOKESTATIC, "net/minecraft/client/Minecraft", "getMinecraft", "()Lnet/minecraft/client/Minecraft;", false));
+        usesClient.instructions.add(new org.objectweb.asm.tree.InsnNode(RETURN));
+        node.methods.add(usesClient);
+        node.methods.add(clientOnly("getIcon", "()V"));
+        var field = new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC, "showInCreativeTab", "Z", null, null);
+        var fa = new org.objectweb.asm.tree.AnnotationNode("Lcpw/mods/fml/relauncher/SideOnly;");
+        fa.visitEnum("value", "Lcpw/mods/fml/relauncher/Side;", "CLIENT");
+        field.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(fa));
+        node.fields.add(field);
+        SideOnlyStripper.apply(node, "", "SERVER");
+        assertEquals(Set.of("addSubItems"), names(node));
+        assertEquals(java.util.List.of("showInCreativeTab"), node.fields.stream().map(f -> f.name).toList(), "fields the kept helper reads stay");
+    }
+
+    @Test
+    void clientOnlyMethodCalledFromCommonCodeStaysWhenItNamesNoClientType() {
+        ClassWriter cw = new ClassWriter(0);
+        cw.visit(V21, ACC_PUBLIC, OWNER, null, "java/lang/Object", null);
+        // safe(): client-only, only java types; called from common(). renders(): client-only, names a client class; also called.
+        // unused(): client-only, safe, but nobody calls it: removed as before.
+        MethodVisitor safe = method(cw, "safe", true);
+        safe.visitInsn(ACONST_NULL);
+        safe.visitInsn(ARETURN);
+        safe.visitMaxs(1, 0);
+        safe.visitEnd();
+        MethodVisitor renders = method(cw, "renders", true);
+        renders.visitMethodInsn(INVOKESTATIC, "net/minecraft/client/Minecraft", "func_71410_x", "()Lnet/minecraft/client/Minecraft;", false);
+        renders.visitInsn(POP);
+        renders.visitInsn(ACONST_NULL);
+        renders.visitInsn(ARETURN);
+        renders.visitMaxs(1, 0);
+        renders.visitEnd();
+        MethodVisitor unused = method(cw, "unused", true);
+        unused.visitInsn(ACONST_NULL);
+        unused.visitInsn(ARETURN);
+        unused.visitMaxs(1, 0);
+        unused.visitEnd();
+        MethodVisitor common = method(cw, "common", false);
+        common.visitMethodInsn(INVOKESTATIC, OWNER, "safe", "()Ljava/lang/Runnable;", false);
+        common.visitInsn(POP);
+        common.visitMethodInsn(INVOKESTATIC, OWNER, "renders", "()Ljava/lang/Runnable;", false);
+        common.visitInsn(ARETURN);
+        common.visitMaxs(1, 0);
+        common.visitEnd();
+        cw.visitEnd();
+        ClassNode node = new ClassNode();
+        new ClassReader(cw.toByteArray()).accept(node, 0);
+        assertEquals(2, SideOnlyStripper.apply(node, "", "SERVER"));
+        assertEquals(Set.of("safe", "common"), names(node));
     }
 
     @Test

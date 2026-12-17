@@ -65,6 +65,7 @@ public final class FoundryData1710 {
         base = switch (base) {
             case "aluminium" -> "aluminum";
             case "pigiron" -> "pig_iron";
+            case "aluminumbrass", "alubrass" -> "aluminum_brass";
             case "shiny" -> "platinum";
             case "blueslime", "slime_blue", "slimeblue" -> "earth_slime";
             case "stone" -> "seared_stone";
@@ -76,6 +77,55 @@ public final class FoundryData1710 {
             if (exists.test(id)) return id;
         }
         return null;
+    }
+
+    // ---- client: names and render info ---------------------------------------------------------------------------------------------
+
+    /** Minecraft's sixteen formatting colours ({@code §0} to {@code §f}) as RGB, for the legacy {@code tipStyle} of a material. */
+    private static final int[] STYLE_COLORS = {0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555,
+            0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF};
+
+    /**
+     * The RGB colour of a legacy material: its {@code primaryColor} (alpha dropped), or, when that is unset or plain white (the constructors
+     * without a colour), the formatting colour of its {@code tipStyle} ({@code "\u00a7e"}), else a neutral grey.
+     */
+    public static int color(int primaryColor, String tipStyle) {
+        int rgb = primaryColor & 0xFFFFFF;
+        if (rgb != 0 && rgb != 0xFFFFFF) return rgb;
+        if (tipStyle != null) {
+            for (int i = 0; i + 1 < tipStyle.length(); i++) {
+                if (tipStyle.charAt(i) != '\u00a7') continue;
+                int d = Character.digit(tipStyle.charAt(i + 1), 16);
+                if (d >= 0 && STYLE_COLORS[d] != 0xFFFFFF) return STYLE_COLORS[d];
+            }
+        }
+        return rgb != 0 ? rgb : 0x8C8C8C;
+    }
+
+    /** Client render info of a material, {@code assets/<ns>/tinkering/materials/<path>.json}: its colour on the native sprites of a fallback kind. */
+    public static JsonObject renderInfo(int rgb, String snakeName) {
+        JsonObject o = new JsonObject();
+        o.addProperty("color", String.format(Locale.ROOT, "FF%06X", rgb & 0xFFFFFF));
+        JsonArray fallbacks = new JsonArray();
+        fallbacks.add("metal");
+        o.add("fallbacks", fallbacks);
+        return o;
+    }
+
+    /** The English name of a material when the mod gives none: {@code blue_slime} to {@code Blue Slime}. */
+    public static String title(String snakeName) {
+        StringBuilder sb = new StringBuilder();
+        for (String part : snakeName.split("_")) {
+            if (part.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+        }
+        return sb.toString();
+    }
+
+    /** Whether a translation is a real name: not empty and not the untranslated key. */
+    public static boolean isName(String value, String key) {
+        return value != null && !value.isBlank() && !value.equals(key) && !value.startsWith("material.");
     }
 
     // ---- units -------------------------------------------------------------------------------------------------------------------
@@ -248,6 +298,22 @@ public final class FoundryData1710 {
         JsonObject tools = new JsonObject();
         tools.addProperty("tag", NS + ":modifiable");
         o.add("tools", tools);
+        return o;
+    }
+
+    /**
+     * A modifier document whose one module is a stand-in's module type ({@code <stand-in id>:legacy_modifier} or {@code :legacy_trait})
+     * naming the legacy code to run: {@code {"level_display": "<ns>:default", "modules": [{"type": <moduleType>, <field>: <value>}]}}.
+     */
+    public static JsonObject standInModifier(String moduleType, String field, String value) {
+        JsonObject module = new JsonObject();
+        module.addProperty("type", moduleType);
+        module.addProperty(field, value);
+        JsonArray modules = new JsonArray();
+        modules.add(module);
+        JsonObject o = new JsonObject();
+        o.addProperty("level_display", NS + ":default");
+        o.add("modules", modules);
         return o;
     }
 

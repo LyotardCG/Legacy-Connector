@@ -47,6 +47,114 @@ public final class LegacyShaderConverter {
         return true;
     }
 
+    /**
+     * Vanilla core shader programs of 1.20.1 that 1.21.1 no longer ships (the list is the mechanical diff of both versions' {@code shaders/core}:
+     * position_color_normal, position_color_tex, position_tex_color_normal, position_tex_lightmap_color, rendertype_armor_glint,
+     * rendertype_glint_direct, rendertype_translucent_no_crumbling; sources as in 1.20.1; the 1.21.1 renamed counterparts have another
+     * attribute order, so aliasing is not possible). A mod program naming one as its {@code vertex} or {@code fragment} stage (as Botania's halo
+     * does, a "VanillaCopy" of position_color_tex.json) failed with "File not found" and the whole shader reload with it.
+     */
+    private static final java.util.Map<String, String[]> REMOVED_VANILLA_PROGRAMS = java.util.Map.of(
+            "position_color_normal", new String[] {
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nin vec3 Position;\nin vec4 Color;\nin vec3 Normal;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ModelViewProjMat;\nuniform int FogShape;\n\nout float vertexDistance;\nout vec4 vertexColor;\nout vec4 normal;\n\nvoid main() {\n    gl_Position = ModelViewProjMat * vec4(Position, 1.0);\n\n    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);\n    vertexColor = Color;\n    normal = ModelViewProjMat * vec4(Normal, 0.0);\n}\n",
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nuniform vec4 ColorModulator;\nuniform float FogStart;\nuniform float FogEnd;\nuniform vec4 FogColor;\n\nin float vertexDistance;\nin vec4 vertexColor;\nin vec4 normal;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = vertexColor * ColorModulator;\n    if (color.a < 0.1) {\n        discard;\n    }\n    fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);\n}\n"},
+            "position_color_tex", new String[] {
+                    "#version 150\n\nin vec3 Position;\nin vec4 Color;\nin vec2 UV0;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\n\nout vec4 vertexColor;\nout vec2 texCoord0;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    vertexColor = Color;\n    texCoord0 = UV0;\n}\n",
+                    "#version 150\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\n\nin vec4 vertexColor;\nin vec2 texCoord0;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * vertexColor;\n    if (color.a < 0.1) {\n        discard;\n    }\n    fragColor = color * ColorModulator;\n}\n"},
+            "position_tex_color_normal", new String[] {
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nin vec3 Position;\nin vec2 UV0;\nin vec4 Color;\nin vec3 Normal;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\nuniform int FogShape;\n\nout vec2 texCoord0;\nout float vertexDistance;\nout vec4 vertexColor;\nout vec4 normal;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    texCoord0 = UV0;\n    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);\n    vertexColor = Color;\n    normal = ProjMat * ModelViewMat * vec4(Normal, 0.0);\n}\n",
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\nuniform float FogStart;\nuniform float FogEnd;\nuniform vec4 FogColor;\n\nin vec2 texCoord0;\nin float vertexDistance;\nin vec4 vertexColor;\nin vec4 normal;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * vertexColor * ColorModulator;\n    if (color.a < 0.1) {\n        discard;\n    }\n    fragColor = linear_fog(color, vertexDistance, FogStart, FogEnd, FogColor);\n}\n"},
+            "position_tex_lightmap_color", new String[] {
+                    "#version 150\n\nin vec3 Position;\nin vec2 UV0;\nin vec2 UV2;\nin vec4 Color;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\n\nout vec2 texCoord0;\nout vec2 texCoord2;\nout vec4 vertexColor;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    texCoord0 = UV0;\n    texCoord2 = UV2;\n    vertexColor = Color;\n}\n",
+                    "#version 150\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\n\nin vec2 texCoord0;\nin vec2 texCoord2;\nin vec4 vertexColor;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * vertexColor;\n    if (color.a < 0.1) {\n        discard;\n    }\n    fragColor = color * ColorModulator;\n}\n"},
+            "rendertype_armor_glint", new String[] {
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nin vec3 Position;\nin vec2 UV0;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\nuniform mat4 TextureMat;\nuniform int FogShape;\n\nout float vertexDistance;\nout vec2 texCoord0;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);\n    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;\n}\n",
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\nuniform float FogStart;\nuniform float FogEnd;\nuniform float GlintAlpha;\n\nin float vertexDistance;\nin vec2 texCoord0;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * ColorModulator;\n    if (color.a < 0.1) {\n        discard;\n    }\n    float fade = linear_fog_fade(vertexDistance, FogStart, FogEnd) * GlintAlpha;\n    fragColor = vec4(color.rgb * fade, color.a);\n}\n"},
+            "rendertype_glint_direct", new String[] {
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nin vec3 Position;\nin vec2 UV0;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\nuniform mat3 IViewRotMat;\nuniform mat4 TextureMat;\nuniform int FogShape;\n\nout float vertexDistance;\nout vec2 texCoord0;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    vertexDistance = fog_distance(ModelViewMat, IViewRotMat * Position, FogShape);\n    texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;\n}\n",
+                    "#version 150\n\n#moj_import <fog.glsl>\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\nuniform float FogStart;\nuniform float FogEnd;\nuniform float GlintAlpha;\n\nin float vertexDistance;\nin vec2 texCoord0;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * ColorModulator;\n    if (color.a < 0.1) {\n        discard;\n    }\n    float fade = linear_fog_fade(vertexDistance, FogStart, FogEnd) * GlintAlpha;\n    fragColor = vec4(color.rgb * fade, color.a);\n}\n"},
+            "rendertype_translucent_no_crumbling", new String[] {
+                    "#version 150\n\nin vec3 Position;\nin vec4 Color;\nin vec2 UV0;\nin vec2 UV2;\nin vec3 Normal;\n\nuniform mat4 ModelViewMat;\nuniform mat4 ProjMat;\n\nout vec4 vertexColor;\nout vec2 texCoord0;\nout vec2 texCoord2;\nout vec4 normal;\n\nvoid main() {\n    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);\n\n    vertexColor = Color;\n    texCoord0 = UV0;\n    texCoord2 = UV2;\n    normal = ProjMat * ModelViewMat * vec4(Normal, 0.0);\n}\n",
+                    "#version 150\n\nuniform sampler2D Sampler0;\n\nuniform vec4 ColorModulator;\n\nin vec4 vertexColor;\nin vec2 texCoord0;\nin vec2 texCoord2;\nin vec4 normal;\n\nout vec4 fragColor;\n\nvoid main() {\n    vec4 color = texture(Sampler0, texCoord0) * vertexColor;\n    fragColor = color * ColorModulator;\n}\n"});
+    private static final Pattern PROGRAM_STAGE = Pattern.compile("\"(vertex|fragment)\"\\s*:\\s*\"(?:minecraft:)?([a-z0-9_]+)\"");
+
+    /**
+     * For a mod's {@code assets/<ns>/shaders/core/x.json} whose stages name a removed vanilla program: the JSON pointing at a copy of that
+     * program inside the mod's own namespace, plus the copy's sources. Null when the JSON names none.
+     */
+    public static java.util.List<DataConverter1201.Out> restoreRemovedVanillaPrograms(String namespace, String mappedPath, byte[] json) {
+        String text = new String(json, StandardCharsets.UTF_8);
+        var m = PROGRAM_STAGE.matcher(text);
+        java.util.Map<String, String[]> used = new java.util.LinkedHashMap<>();
+        StringBuilder rewritten = new StringBuilder();
+        while (m.find()) {
+            String[] src = REMOVED_VANILLA_PROGRAMS.get(m.group(2));
+            if (src == null) continue;
+            used.put(m.group(2), src);
+            m.appendReplacement(rewritten, java.util.regex.Matcher.quoteReplacement("\"" + m.group(1) + "\": \"" + namespace + ":" + m.group(2) + "\""));
+        }
+        if (used.isEmpty()) return null;
+        m.appendTail(rewritten);
+        java.util.List<DataConverter1201.Out> out = new java.util.ArrayList<>();
+        out.add(new DataConverter1201.Out(mappedPath, rewritten.toString().getBytes(StandardCharsets.UTF_8)));
+        for (var e : used.entrySet()) {
+            String base = "assets/" + namespace + "/shaders/core/" + e.getKey();
+            // the copies call the 1.20.1 fog_distance(mat4, vec3, int) of the include
+            out.add(new DataConverter1201.Out(base + ".vsh", restoreLegacyFog(e.getValue()[0].getBytes(StandardCharsets.UTF_8))));
+            out.add(new DataConverter1201.Out(base + ".fsh", restoreLegacyFog(e.getValue()[1].getBytes(StandardCharsets.UTF_8))));
+        }
+        return out;
+    }
+
+    private static final String BUMPY_JSON = "{\n    \"blend\": { \"func\": \"add\", \"srcrgb\": \"one\", \"dstrgb\": \"zero\" },\n    \"vertex\": \"%1$s:bumpy\",\n    \"fragment\": \"%1$s:bumpy\",\n"
+            + "    \"attributes\": [ \"Position\" ],\n    \"samplers\": [ { \"name\": \"DiffuseSampler\" } ],\n    \"uniforms\": [\n"
+            + "        { \"name\": \"ProjMat\", \"type\": \"matrix4x4\", \"count\": 16, \"values\": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },\n"
+            + "        { \"name\": \"InSize\", \"type\": \"float\", \"count\": 2, \"values\": [ 1.0, 1.0 ] },\n        { \"name\": \"OutSize\", \"type\": \"float\", \"count\": 2, \"values\": [ 1.0, 1.0 ] }\n    ]\n}\n";
+    private static final String BUMPY_VSH = "#version 150\n\nin vec4 Position;\n\nuniform mat4 ProjMat;\nuniform vec2 InSize;\n\nout vec2 texCoord;\nout vec2 oneTexel;\n\nvoid main(){\n"
+            + "    vec4 outPos = ProjMat * vec4(Position.xy, 0.0, 1.0);\n    gl_Position = vec4(outPos.xy, 0.2, 1.0);\n\n    oneTexel = 1.0 / InSize;\n    texCoord = outPos.xy * 0.5 + 0.5;\n}\n";
+    private static final String BUMPY_FSH = "#version 150\n\nuniform sampler2D DiffuseSampler;\n\nin vec2 texCoord;\nin vec2 oneTexel;\n\nout vec4 fragColor;\n\nvoid main(){\n"
+            + "    vec4 c = texture(DiffuseSampler, texCoord);\n    vec4 u = texture(DiffuseSampler, texCoord + vec2(0.0, -oneTexel.y));\n    vec4 d = texture(DiffuseSampler, texCoord + vec2(0.0, oneTexel.y));\n"
+            + "    vec4 l = texture(DiffuseSampler, texCoord + vec2(-oneTexel.x, 0.0));\n    vec4 r = texture(DiffuseSampler, texCoord + vec2(oneTexel.x, 0.0));\n\n"
+            + "    float du = dot(normalize(c), normalize(u));\n    float dd = dot(normalize(c), normalize(d));\n    float dl = dot(normalize(c), normalize(l));\n    float dr = dot(normalize(c), normalize(r));\n\n"
+            + "    float i = 64.0;\n    float f = 1.0;\n    f += (du * i) - (dd * i);\n    f += (dr * i) - (dl * i);\n\n    vec4 color = c * clamp(f, 0.5, 2.0);\n    fragColor = vec4(color.rgb, 1.0);\n}\n";
+
+    /**
+     * A mod's {@code assets/<ns>/shaders/post/x.json} (1.20.1) whose passes name a vanilla program 1.21.1 dropped or renamed: {@code blur} is now
+     * {@code minecraft:box_blur} (same uniforms), {@code bumpy} is shipped as a copy in the mod's namespace. Null when no pass names one.
+     * Other removed programs (sobel, phosphor, ntsc, ...) are not restored: the chain still fails to load, as before.
+     */
+    public static java.util.List<DataConverter1201.Out> restoreRemovedPostPrograms(String namespace, String mappedPath, byte[] json) {
+        com.google.gson.JsonObject root;
+        try {
+            root = com.google.gson.JsonParser.parseString(new String(json, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (RuntimeException e) {
+            return null;
+        }
+        if (!root.has("passes") || !root.get("passes").isJsonArray()) return null;
+        boolean changed = false, bumpy = false;
+        for (var pass : root.getAsJsonArray("passes")) {
+            if (!pass.isJsonObject() || !pass.getAsJsonObject().has("name") || !pass.getAsJsonObject().get("name").isJsonPrimitive()) continue;
+            String name = pass.getAsJsonObject().get("name").getAsString();
+            if (name.equals("blur") || name.equals("minecraft:blur")) {
+                pass.getAsJsonObject().addProperty("name", "minecraft:box_blur");
+                changed = true;
+            } else if (name.equals("bumpy") || name.equals("minecraft:bumpy")) {
+                pass.getAsJsonObject().addProperty("name", namespace + ":bumpy");
+                changed = bumpy = true;
+            }
+        }
+        if (!changed) return null;
+        java.util.List<DataConverter1201.Out> out = new java.util.ArrayList<>();
+        out.add(new DataConverter1201.Out(mappedPath, root.toString().getBytes(StandardCharsets.UTF_8)));
+        if (bumpy) {
+            String base = "assets/" + namespace + "/shaders/program/bumpy";
+            out.add(new DataConverter1201.Out(base + ".json", String.format(BUMPY_JSON, namespace).getBytes(StandardCharsets.UTF_8)));
+            out.add(new DataConverter1201.Out(base + ".vsh", BUMPY_VSH.getBytes(StandardCharsets.UTF_8)));
+            out.add(new DataConverter1201.Out(base + ".fsh", BUMPY_FSH.getBytes(StandardCharsets.UTF_8)));
+        }
+        return out;
+    }
+
     /** Keep legacy callers of the vanilla fog include working without replacing that include for native shaders. */
     static byte[] restoreLegacyFog(byte[] sourceBytes) {
         String source = new String(sourceBytes, StandardCharsets.UTF_8);

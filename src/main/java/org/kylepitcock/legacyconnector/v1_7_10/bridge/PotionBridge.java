@@ -33,32 +33,106 @@ public final class PotionBridge {
         return id > 0 && id < BY_ID.size();
     }
 
-    /** Called from the legacy Potion constructor for every non-vanilla id. */
+    /** A mod potion constructed but not registered yet (it waits for its name), with the mod that constructed it. */
+    private record Pending(Potion potion, String namespace, String legacyModId) {}
+
+    private static final Map<Integer, Pending> PENDING = new java.util.LinkedHashMap<>();
+
+    /**
+     * Called from the legacy Potion constructor for every non-vanilla id. The effect is registered once the potion has its name
+     * ({@link #named}, the {@code setPotionName} a mod chains right after the constructor), so its id is readable ({@code
+     * rotarycraft:frozen_solid}); a potion asked for before (by id) or never named in its mod's phase registers by number.
+     */
     public static void registerLegacy(Potion potion) {
         LegacyModContainer1710 owner = LegacyModContainer1710.active();
-        String ns = owner == null ? "legacyconnector" : owner.record().modernId;
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ns, "legacy_potion_" + potion.id);
+        synchronized (PENDING) {
+            PENDING.put(potion.id, new Pending(potion, owner == null ? "legacyconnector" : owner.record().modernId,
+                    owner == null ? null : owner.record().legacyId));
+        }
+    }
+
+    /** The potion got its name (setPotionName): register it now. */
+    public static void named(Potion potion) {
+        if (!isVanilla(potion.id)) ensure(potion.id);
+    }
+
+    /** Registers every potion still waiting for a name (after each mod's lifecycle phase, before the registries freeze). */
+    public static void flush() {
+        java.util.List<Integer> ids;
+        synchronized (PENDING) {
+            ids = new java.util.ArrayList<>(PENDING.keySet());
+        }
+        for (int id : ids) ensure(id);
+    }
+
+    private static void ensure(int potionId) {
+        Pending p;
+        synchronized (PENDING) {
+            p = PENDING.remove(potionId);
+        }
+        if (p != null) register(p);
+    }
+
+    private static void register(Pending p) {
+        Potion potion = p.potion();
+        var kind = org.kylepitcock.legacyconnector.core.NameMappings.Kind.EFFECT;
+        // <mod>:legacy_potion_<id>, the id earlier versions used: the alias of every other id, so saved effects keep resolving
+        ResourceLocation numbered = ResourceLocation.fromNamespaceAndPath(p.namespace(), "legacy_potion_" + potion.id);
+        ResourceLocation id;
+        if (org.kylepitcock.legacyconnector.core.NameMappings.name(kind, p.legacyModId(), p.namespace(), potion.id) != null) {
+            // a mapping list names it (effects.names)
+            id = org.kylepitcock.legacyconnector.core.NameMappings.mapped(kind, numbered, p.legacyModId(), potion.id);
+        } else {
+            ResourceLocation readable = readableId(p.namespace(), potion);
+            id = readable != null && !BuiltInRegistries.MOB_EFFECT.containsKey(readable) ? readable : numbered;
+            org.kylepitcock.legacyconnector.core.NameMappings.record(kind, p.namespace(), potion.id, id, id == numbered ? "derived" : "name");
+        }
         try {
             MobEffect effect = LegacyRegistrar.register(BuiltInRegistries.MOB_EFFECT, id, new LegacyMobEffect(potion));
-            CUSTOM.put(potion.id, effect);
+            BlockBridge.aliasRenamed(BuiltInRegistries.MOB_EFFECT, numbered, id);
+            CUSTOM.put(potion.id, BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect));
         } catch (RuntimeException e) {
             LOG.warn("Could not register legacy potion {} ({}) as a modern effect: {}", potion.id, potion.getClass().getName(), e.toString());
         }
     }
 
-    public static MobEffect effect(int id) {
+    /**
+     * The id a mod potion's own name gives it: the 1.8-style name's path, else its name key without {@code potion.}, in snake case
+     * ({@code potion.warpWard} -> {@code <mod>:warp_ward}); null when it has none or it is a vanilla key ({@code potion.saturation}).
+     */
+    static ResourceLocation readableId(String namespace, Potion potion) {
+        var named = potion.mcc$getResourceName();
+        String raw = named != null ? named.getResourcePath() : potion.getName();
+        if (raw == null || raw.isBlank()) return null;
+        if (named == null && VANILLA_KEYS.contains(raw)) return null;
+        String path = org.kylepitcock.legacyconnector.core.NameMappings.readablePath(raw, "potion.");
+        if (path != null && path.startsWith("legacy_potion_")) path = null;
+        return path == null ? null : ResourceLocation.fromNamespaceAndPath(namespace, path);
+    }
+
+    /** The 1.7.10 vanilla potions' name keys: a mod potion reusing one is named by number (its own effect is not the vanilla one). */
+    private static final java.util.Set<String> VANILLA_KEYS = java.util.Set.of("potion.moveSpeed", "potion.moveSlowdown", "potion.digSpeed",
+            "potion.digSlowDown", "potion.damageBoost", "potion.heal", "potion.harm", "potion.jump", "potion.confusion", "potion.regeneration",
+            "potion.resistance", "potion.fireResistance", "potion.waterBreathing", "potion.invisibility", "potion.blindness", "potion.nightVision",
+            "potion.hunger", "potion.weakness", "potion.poison", "potion.wither", "potion.healthBoost", "potion.absorption", "potion.saturation");
+
+    public static Holder<MobEffect> effect(int id) {
         if (isVanilla(id)) return BY_ID.get(id);
-        MobEffect h = CUSTOM.get(id);
+        ensure(id);
+        Holder<MobEffect> h = CUSTOM.get(id);
         if (h == null) throw new IllegalArgumentException("Unknown legacy potion id " + id);
         return h;
     }
 
-    public static MobEffect effectOrNull(int id) {
-        return isVanilla(id) ? BY_ID.get(id) : CUSTOM.get(id);
+    public static Holder<MobEffect> effectOrNull(int id) {
+        if (isVanilla(id)) return BY_ID.get(id);
+        ensure(id);
+        return CUSTOM.get(id);
     }
 
     /** The modern effects of mod potions (the client draws their icons, see LegacyEffectIcons). */
     public static java.util.List<MobEffect> legacyEffects() {
+        flush();
         java.util.List<MobEffect> out = new java.util.ArrayList<>();
         out.addAll(CUSTOM.values());
         return out;
@@ -81,6 +155,7 @@ public final class PotionBridge {
     /** Legacy id of a modern effect, or -1. */
     public static int idOf(MobEffect effect) {
         for (int i = 1; i < BY_ID.size(); i++) if (BY_ID.get(i).equals(effect)) return i;
+        flush();
         for (var e : CUSTOM.entrySet()) if (e.getValue().equals(effect)) return e.getKey();
         return -1;
     }
@@ -98,7 +173,8 @@ public final class PotionBridge {
     /** A mod potion's attribute modifier on a vanilla attribute, applied by its modern effect while active (amount x (amplifier + 1)). */
     public static void addModifier(Potion potion, legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.IAttribute attribute,
             legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier modifier) {
-        MobEffect effect = CUSTOM.get(potion.id);
+        ensure(potion.id);
+        Holder<MobEffect> effect = CUSTOM.get(potion.id);
         var target = legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.mcc$modern(attribute);
         if (effect == null || target == null) return;
         var op = switch (modifier.getOperation()) {
@@ -150,12 +226,29 @@ public final class PotionBridge {
         }
 
         @Override
-        public void applyEffectTick(LivingEntity entity, int amplifier) {
+        public boolean applyEffectTick(LivingEntity entity, int amplifier) {
+            if (removedEarlier(entity)) return true;
             try {
                 if (EntityBridge.wrap(entity) instanceof EntityLivingBase living) potion.performEffect(living, amplifier);
             } catch (RuntimeException e) {
                 LOG.debug("Legacy potion {} failed", potion, e);
             }
+        }
+
+        /** Removed entities, with the game time of the tick they were first seen removed. */
+        private static final java.util.Map<LivingEntity, Long> REMOVED = new com.google.common.collect.MapMaker().weakKeys().makeMap(); // identity: Entity.equals compares ids (client and server twins)
+
+        /**
+         * 1.7.10 stopped updating an entity once it was dead ({@code isDead}, set by {@code setDead} at the end of the death animation or
+         * by a mod removing it), so its potions stopped too; only the tick it died in still ran them. A dead player on the modern death
+         * screen keeps ticking its effects (AbyssalCraft's plague raised a zombie from the corpse every few ticks).
+         */
+        private static boolean removedEarlier(LivingEntity entity) {
+            // only the dead: a player is removed for a moment while it changes dimension
+            if (!entity.isRemoved() || !entity.isDeadOrDying()) return false;
+            long now = entity.level().getGameTime();
+            Long first = REMOVED.putIfAbsent(entity, now);
+            return first != null && first != now;
         }
 
         @Override

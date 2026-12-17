@@ -32,6 +32,42 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     public Object mcc$modern;
     /** The modern vanilla item this one stands for, when it is a vanilla item. */
     public net.minecraft.world.item.Item mcc$vanillaModern;
+    /**
+     * What 1.12.2's own item answered (org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122), for the shim's vanilla items only (set when Items or
+     * Vanilla1122 binds them; null for every mod item): the base methods below answer from it before their defaults.
+     */
+    public org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row mcc$vanilla;
+
+    /** Makes this item one of the shim's vanilla items with 1.12.2's answers, and the fields 1.12.2's constructor set. */
+    public final void mcc$vanilla(org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row row) {
+        mcc$vanilla = row;
+        if (row == null) return;
+        Integer i;
+        if ((i = row.integer(0, "stack")) != null) maxStackSize = i;
+        if ((i = row.integer(0, "maxDamage")) != null) maxDamage = i;
+        Boolean b;
+        if ((b = row.bool(0, "subtypes")) != null) hasSubtypes = b;
+        if ((b = row.bool(0, "full3d")) != null) bFull3D = b;
+        String key = row.get("key");
+        if (key != null && key.startsWith("item.")) unlocalizedName = key.substring("item.".length());
+    }
+
+    /** 1.12.2's key of the item ({@code meta} < 0) or of a subtype's stack, or null. */
+    protected final String mcc$vanillaKey(int meta) {
+        if (mcc$vanilla == null) return null;
+        return meta < 0 ? mcc$vanilla.get("key") : mcc$vanilla.get(meta & 15, "name");
+    }
+
+    /** The stacks 1.12.2 listed for the item when it is in the tab, or false when the table does not say. */
+    protected final boolean mcc$vanillaSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
+        String subs = mcc$vanilla == null ? null : mcc$vanilla.get("subs");
+        if (subs == null || subs.isEmpty()) return false;
+        if (!isInCreativeTab(tab)) return true;
+        for (String m : subs.split(",")) {
+            if (!m.isEmpty()) items.add(new ItemStack(this, 1, Integer.parseInt(m)));
+        }
+        return true;
+    }
 
     public Item() {
     }
@@ -42,6 +78,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public String getUnlocalizedName() {
+        String vanilla = mcc$vanillaKey(-1);
+        if (vanilla != null) return vanilla;
         if (unlocalizedName == null) {
             var rn = getRegistryName();
             if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, rn.getPath());
@@ -61,6 +99,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
 
     /** The unoverridden key of a stack (the item's key; an ItemBlock's is its block's). */
     protected String defaultKey(ItemStack stack) {
+        String vanilla = stack == null ? null : mcc$vanillaKey(stack.getMetadata());
+        if (vanilla != null) return vanilla;
         return getUnlocalizedName();
     }
 
@@ -119,6 +159,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public CreativeTabs getCreativeTab() {
+        if (tabToDisplayOn == null && mcc$vanilla != null && mcc$vanilla.get("tab") != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.tab(mcc$vanilla.get("tab"));
         return tabToDisplayOn;
     }
 
@@ -128,11 +169,12 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public Item getContainerItem() {
+        if (containerItem == null && mcc$vanilla != null && mcc$vanilla.get("container") != null) return getByNameOrId(mcc$vanilla.get("container"));
         return containerItem;
     }
 
     public boolean hasContainerItem() {
-        return containerItem != null;
+        return containerItem != null || mcc$vanilla != null && mcc$vanilla.get("container") != null;
     }
 
     /** Forge's stack-aware check (buckets keep their bucket, damaged tools themselves); the item-wide one by default. */
@@ -195,6 +237,12 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
 
     /** The stacks the creative inventory lists for this item: one, or one per subtype for items with subtypes (override). */
     public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
+        mcc$defaultSubItems(tab, items);
+    }
+
+    /** What {@link #getSubItems} does without an override: the target of a 1.11.2 mod's {@code super.getSubItems(item, tab, list)} (see Redirects1112). */
+    public final void mcc$defaultSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
+        if (mcc$vanillaSubItems(tab, items)) return;
         if (isInCreativeTab(tab)) items.add(new ItemStack(this));
     }
 
@@ -210,7 +258,10 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public boolean hasEffect(ItemStack stack) {
-        return false;
+        // 1.12.2: an enchanted stack glints; the vanilla items that always glint (nether star, experience bottle, ...) from the table
+        if (stack != null && stack.isItemEnchanted()) return true;
+        Boolean vanilla = mcc$vanilla == null || stack == null ? null : mcc$vanilla.bool(stack.getMetadata() & 15, "effect");
+        return vanilla != null && vanilla;
     }
 
     /** Tool tiers (an enum in 1.12.2; a class here so mods can add their own through EnumHelper). */
@@ -312,6 +363,11 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public static Item getItemFromBlock(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        if (org.kylepitcock.legacyconnector.v1_12_2.OracleRegistry1122.active) {
+            // the dev-only vanilla oracle's blocks (OracleSelfTest1122) reach here through the base methods they inherit
+            Item oracle = org.kylepitcock.legacyconnector.v1_12_2.OracleRegistry1122.exactItemOf(block);
+            if (oracle != null) return oracle;
+        }
         Item item = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.itemOf(block);
         return item != null ? item : legacyconnector.v1_12_2.net.minecraft.init.Items.AIR;
     }
@@ -384,10 +440,18 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public EnumRarity getRarity(ItemStack stack) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(stack == null ? 0 : stack.getMetadata(), "rarity", EnumRarity.class);
+            if (v != null) return v;
+        }
         return EnumRarity.COMMON;
     }
 
     public int getItemEnchantability() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.integer(0, "ench");
+            if (v != null) return v;
+        }
         return 0;
     }
 
@@ -413,6 +477,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public boolean isEnchantable(ItemStack stack) {
+        Boolean vanilla = mcc$vanilla == null || stack == null || stack.getCount() > 1 ? null : mcc$vanilla.bool(stack.getMetadata() & 15, "enchantable");
+        if (vanilla != null) return vanilla;
         return getItemStackLimit(stack) == 1 && isDamageable();
     }
 
@@ -457,11 +523,13 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public int getMaxItemUseDuration(ItemStack stack) {
-        return 0;
+        Integer vanilla = mcc$vanilla == null || stack == null ? null : mcc$vanilla.integer(stack.getMetadata() & 15, "useTicks");
+        return vanilla != null ? vanilla : 0;
     }
 
     public EnumAction getItemUseAction(ItemStack stack) {
-        return EnumAction.NONE;
+        EnumAction vanilla = mcc$vanilla == null || stack == null ? null : mcc$vanilla.constant(stack.getMetadata() & 15, "use", EnumAction.class);
+        return vanilla != null ? vanilla : EnumAction.NONE;
     }
 
     /** Each tick while the stack is in an entity's inventory. */
@@ -685,7 +753,10 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         var level = worldIn == null ? null : worldIn.mcc$level();
         if (player == null || level == null) return null;
         var eye = player.getEyePosition();
-        var end = eye.add(player.getViewVector(1.0F).scale(player.getBlockReach()));
+        var end = eye.add(player.getViewVector(1.0F).scale(player.blockInteractionRange()));
+        Object[] hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.legacyItemRayTrace(worldIn, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(eye),
+                legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(end), useLiquids); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked[0] instanceof legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult r ? r : null;
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE,
                 useLiquids ? net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY : net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;

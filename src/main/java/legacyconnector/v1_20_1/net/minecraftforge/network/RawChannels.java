@@ -21,12 +21,37 @@ public final class RawChannels {
         CustomPacketPayload payload(FriendlyByteBuf data, int index);
     }
 
+    /**
+     * Builds the payload of a channel from the bytes of a whole 1.20.1 custom payload packet ({@code new ClientboundCustomPayloadPacket(name, buffer)}):
+     * for a {@code SimpleChannel} the first byte is the message index, as Forge wrote it.
+     */
+    @FunctionalInterface
+    public interface WireFactory {
+        CustomPacketPayload payload(byte[] wire);
+    }
+
+    /** A channel payload that can give back the bytes a 1.20.1 packet of it carried ({@code packet.getData()}). */
+    public interface WireBytes {
+        byte[] wireBytes();
+    }
+
     private static final Map<ResourceLocation, Factory> FACTORIES = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, WireFactory> WIRE = new ConcurrentHashMap<>();
 
     private RawChannels() {}
 
     public static void register(ResourceLocation name, Factory factory) {
         FACTORIES.put(name, factory);
+    }
+
+    public static void registerWire(ResourceLocation name, WireFactory factory) {
+        WIRE.put(name, factory);
+    }
+
+    /** The payload of a known channel built from a packet's whole bytes, or null when no channel of that name exists on this side. */
+    public static CustomPacketPayload fromWire(ResourceLocation name, byte[] wire) {
+        WireFactory f = name == null ? null : WIRE.get(name);
+        return f == null ? null : f.payload(wire);
     }
 
     /** The vanilla packet carrying a payload in the given direction. */

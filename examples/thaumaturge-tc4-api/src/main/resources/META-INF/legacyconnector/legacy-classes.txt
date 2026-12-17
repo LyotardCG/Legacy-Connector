@@ -1,0 +1,10 @@
+# Classes of Thaumcraft 4 (4.2.3.5) that 1.7.10 add-ons link against. Legacy Connector takes them from the user's own Thaumcraft 4 jar in
+# mods/1.7.10/api/ (translated at launch, never loaded as a mod) and adds them to this provider when the game starts (loader LegacyApiDonors).
+# This jar holds none of them. One pattern per line: * stays inside one folder, ** spans folders.
+# The public API: aspects, recipes, research data classes, wand and essentia interfaces, the internal method handler.
+thaumcraft/api/**/*.class
+# The internals the add-ons call (ConfigItems, ConfigBlocks, Config, ItemWandCasting, ThaumcraftCraftingManager, utilities, tiles, entities, client helpers).
+# They load as code only: Thaumcraft's own mod class never runs, so nothing of it registers (see Tc4Internals for the static fields).
+thaumcraft/common/**/*.class
+thaumcraft/client/**/*.class
+thaumcraft/codechicken/**/*.class

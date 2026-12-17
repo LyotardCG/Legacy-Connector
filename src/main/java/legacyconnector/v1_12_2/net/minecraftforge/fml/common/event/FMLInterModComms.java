@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.event;
 
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,9 +51,45 @@ public class FMLInterModComms {
     }
 
     private static boolean enqueue(String modId, IMCMessage message) {
-        if (!Loader.isModLoaded(modId)) return false;
         var active = LegacyModContainer1122.active();
-        message.sender = active == null ? "unknown" : active.getModId();
+        return enqueue(modId, message, active == null ? "unknown" : active.getModId());
+    }
+
+    /*
+     * FML's own internals, under FML's names and signatures: mod APIs (the MineFactory Reloaded API copy that many mods bundle, among others)
+     * reach them by reflection to send a message whose value is any object, not only a String, tag or stack.
+     */
+
+    /** FML: {@code private static boolean enqueueStartupMessage(String modTarget, IMCMessage message)}. */
+    private static boolean enqueueStartupMessage(String modTarget, IMCMessage message) {
+        return enqueue(modTarget, message);
+    }
+
+    /** FML: {@code private static void enqueueMessage(Object sourceMod, String modTarget, IMCMessage message)}; the source is a container, a mod instance or a mod id. */
+    private static void enqueueMessage(Object sourceMod, String modTarget, IMCMessage message) {
+        enqueue(modTarget, message, senderOf(sourceMod));
+    }
+
+    private static String senderOf(Object sourceMod) {
+        if (sourceMod instanceof ModContainer c) return c.getModId();
+        if (sourceMod instanceof String id) return id;
+        try {
+            var found = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().findContainerFor(sourceMod);
+            if (found != null) return found.getModId();
+        } catch (RuntimeException ex) {
+            // the active mod below
+        }
+        var active = LegacyModContainer1122.active();
+        return active == null ? "unknown" : active.getModId();
+    }
+
+    private static boolean enqueue(String modId, IMCMessage message, String sender) {
+        if (modId == null || message == null) return false;
+        // a mod of another legacy version (or a 1.20.1 mod) reads its own version's queue
+        if (org.kylepitcock.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.12.2"))
+            return org.kylepitcock.legacyconnector.core.crossversion.CrossImc.forward("1.12.2", modId, message.key, message.value, sender);
+        if (!Loader.isModLoaded(modId)) return false;
+        message.sender = sender;
         QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);
         return true;
     }
@@ -63,6 +100,17 @@ public class FMLInterModComms {
         if (id == null) return com.google.common.collect.ImmutableList.of();
         List<IMCMessage> list = QUEUE.remove(id.toLowerCase(java.util.Locale.ROOT));
         return list == null ? com.google.common.collect.ImmutableList.of() : com.google.common.collect.ImmutableList.copyOf(list);
+    }
+
+    /** A message a mod of another legacy version sent to {@code modId} (see CrossImc): a String, a modern CompoundTag or a modern ItemStack. */
+    public static void mcc$receive(String modId, String key, Object value, String sender) {
+        Object v = value;
+        if (value instanceof net.minecraft.nbt.CompoundTag tag) v = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(tag);
+        else if (value instanceof net.minecraft.world.item.ItemStack stack) v = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
+        if (v == null) return;
+        IMCMessage message = new IMCMessage(key, v);
+        message.sender = sender;
+        QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);
     }
 
     public static List<IMCMessage> mcc$drain(String legacyId) {
@@ -90,6 +138,11 @@ public class FMLInterModComms {
         IMCMessage(String key, Object value) {
             this.key = key;
             this.value = value;
+        }
+
+        /** FML: {@code private void setSender(ModContainer)}. */
+        private void setSender(ModContainer activeModContainer) {
+            this.sender = activeModContainer == null ? null : activeModContainer.getModId();
         }
 
         public String getSender() {

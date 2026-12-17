@@ -22,6 +22,9 @@ public class Vec3 {
         return this;
     }
 
+    /** Minecraft 1.7.2 only (see {@link Vec3Pool}). */
+    public static final Vec3Pool fakePool = Vec3Pool.INSTANCE;
+
     public static Vec3 createVectorHelper(double x, double y, double z) {
         return new Vec3(x, y, z);
     }

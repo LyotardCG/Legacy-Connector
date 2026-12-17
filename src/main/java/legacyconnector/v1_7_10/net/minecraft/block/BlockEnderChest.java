@@ -46,12 +46,12 @@ public class BlockEnderChest extends BlockContainer {
 
     @Override
     public Item getItemDropped(int meta, Random random, int fortune) {
-        return mcc$vanilla != null ? super.getItemDropped(meta, random, fortune) : Item.getItemFromBlock(legacyconnector.v1_7_10.net.minecraft.init.Blocks.obsidian);
+        return Item.getItemFromBlock(legacyconnector.v1_7_10.net.minecraft.init.Blocks.obsidian);
     }
 
     @Override
     public int quantityDropped(Random random) {
-        return mcc$vanilla != null ? super.quantityDropped(random) : 8;
+        return 8;
     }
 
     @Override

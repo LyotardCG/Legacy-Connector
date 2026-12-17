@@ -59,7 +59,7 @@ public final class PalladiumWidgetButtons1201 implements Opcodes {
             java.util.List<FieldInsnNode> oldWidgetFields = new java.util.ArrayList<>();
             java.util.List<MethodInsnNode> oldNineSliceCalls = new java.util.ArrayList<>();
 
-            for (AbstractInsnNode instruction = method.instructions.getFirst();
+            for (AbstractInsnNode instruction = method.instructions.get(0);
                     instruction != null; instruction = instruction.getNext()) {
                 if (instruction instanceof FieldInsnNode field
                         && field.getOpcode() == GETSTATIC

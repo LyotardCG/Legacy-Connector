@@ -2,10 +2,19 @@
 
 Back to [Home](Home.md); see also [World generation](World-Generation.md).
 
-A dimension a legacy mod registers with `DimensionManager.registerDimension` becomes the modern dimension
-`legacyconnector:dim_<id>`. Its chunk generator (`LegacyChunkGenerator`) runs the mod's `WorldProvider.createChunkGenerator()`:
-terrain comes from `provideChunk` (block/metadata arrays), trees, structures and ores from `populate`. Biomes come from the
+A dimension a legacy mod registers with `DimensionManager.registerDimension` becomes a modern dimension, keyed by its name
+(`lotr:middle_earth`, see [dimension names](#dimension-names)) or, without one, `legacyconnector:dim/<id>`. Its chunk generator (`LegacyChunkGenerator`) runs the mod's `WorldProvider.createChunkGenerator()`:
+terrain comes from `provideChunk` (block/metadata arrays; opt-in, from the game's modern noise: see
+[modern terrain](#modern-terrain-for-mod-dimensions)), trees, structures and ores from `populate`. Biomes come from the
 provider's own `WorldChunkManager` layers (`LegacyBiomeSource`), and `World.provider` is an instance of the mod's provider class.
+The chunk manager builds its layers through `getModdedBiomeGenerators`, which posts Forge's `WorldTypeEvent.InitBiomeGens` on the
+terrain bus as Forge did, so a mod that swaps in its own layers for its world type there gets its biomes (CandyCraft's candy
+biomes in its dimension). Each legacy biome the layers answer is mapped by its instance: a mod biome becomes its own modern biome
+even when its legacy id collides with a vanilla id or was moved to a free one (a lookup by id gave such dimensions vanilla biomes).
+Biome lookups need the mod's generation monitor (mods keep layer state in statics); `LegacyBiomeSource`
+looks up 8x8 quarts per hold of the lock and keeps them in a lock-free table, and the server thread reads that table first, so a
+mob asking for its biome does not wait for a worker populating a chunk. Mod dimensions leave out the game's stronghold rings
+(1.7.10 had none there; their placement sampled about a hundred thousand legacy biomes per dimension at every server start).
 After `populate` the mods' IWorldGenerators run, as `Chunk.populateChunk` ran them; hooks that coremods patched around that pass
 run first (`LegacyChunkGenerator.addPopulationInterceptor`, a cancelled hook skips the pass): DragonAPI's `ChunkPopulationEvent`,
 from which ChromatiCraft places its dimension structures. Those are computed whole at startup into per-chunk buffers (about
@@ -13,6 +22,13 @@ from which ChromatiCraft places its dimension structures. Those are computed who
 of chunks nobody generated stay, as in 1.7.10.
 `ServerConfigurationManager.transferPlayerToDimension` and `Teleporter` work as in 1.7.10. Verified with Twilight Forest's
 terrain, portal and fog, and Galacticraft's planets (per-planet gravity, silent space). A dimension takes its fog colour, cloud height, sky/cloud/weather renderers and flat-world horizon from its legacy `WorldProvider`; legacy sky renderers that draw with unsupported GL fall back to the vanilla sky.
+
+Time follows 1.7.10 too (`DimensionTime1710`). A mod that replaces a world's `worldInfo` by reflection (LOTR's own 48000-tick
+Middle-earth clock) gives that level its day time, which the server also sends to the players there, as `S03PacketTimeUpdate`
+carried each world's `getWorldTime()`. A provider that overrides `calculateCelestialAngle` or `getMoonPhase` decides the modern
+level's sun angle and moon phase for that time on both sides (sky, sky light, beds, night mobs). After a night slept through,
+a provider that overrides `resetRainAndThunder` is called, as `wakeAllPlayers` did (LOTR moves its clock to the morning there).
+Textured sky geometry drawn with `GL_ONE` (moons, star boxes) uses an unfogged sky type.
 Dimensions registered while the server runs get the same kind of level on first use (`worldServerForDimension`,
 `DimensionManager.initDimension`, teleports), with a generic dimension type with or without a sky, since dimension types
 cannot be added to a running server. Verified with Mystcraft's instability profiling dimension and a dimension registered at
@@ -22,6 +38,167 @@ verified yet.
 A pack may mix 1.7.10 and 1.12.2 mods. A library shipped for both versions (CodeChickenLib) or an API shaded by mods of both
 keeps one copy per version: the 1.12.2 jars' copy of every package that 1.7.10 jars also define is relocated, so each version's
 mods link to their own, and `Loader.isModLoaded` does not report a mod of the other version.
+
+## Dimension names
+
+Legacy dimensions are numbers. A dimension the shipped list or `dimensions.names` in `config/legacyconnector.properties` names
+(`modid:dimensionId:name`) gets the key `<mod>:<name>`. A dimension neither names gets the name of its provider class: everything up to
+the last `WorldProvider` is dropped and the rest is snake cased (`WorldProviderPocketPlane` -> `<mod>:pocket_plane`,
+`LOTRWorldProviderMiddleEarth` -> `middle_earth`; a class with nothing after it keeps the part before, `BedrockWorldProvider` -> `bedrock`;
+without `WorldProvider`, the name without `Provider`). When that name is taken (one provider class for several dimensions), the id is
+appended (`_<id>`, `_m<id>` for negative ids); only a dimension with no usable class name keeps `legacyconnector:dim/<id>`. The mechanism, the config format and the tools
+are shared with biomes, blocks and effects, see [Name mappings](Name-Mappings.md). `<mod>` is the legacy mod's NeoForge id (its registry
+namespace, or the separate id it gets when a modern mod already uses the name, such as `witchery_legacy`), so a name never takes a modern
+mod's own dimension key. The mod is the one that was active when the dimension was registered (else the mod whose jar holds the provider
+class). Every start writes the ids and names in force to `config/legacyconnector/names.txt`; legacy commands take the name where they take
+a dimension number, and the layer's log lines name dimensions by their key.
+
+The shipped list holds only ids a mod registered with its default config in a server run; a mod whose config moved a dimension keeps the
+plain key for it unless the pack adds an entry for the new id.
+
+| Mod | Dimensions |
+| --- | --- |
+| The Lord of the Rings Mod | `lotr:middle_earth` (100), `lotr:utumno` (101) |
+| CandyCraft | `candycraftmod:candy_world` (23), `candycraftmod:candy_void` (24) |
+| AbyssalCraft | `abyssalcraft:abyssal_wasteland` (50), `:dreadlands` (51), `:omothol` (52), `:dark_realm` (53) |
+| Alfheim | `alfheim:alfheim` (-105), `:niflheim` (-106), `:domains` (-104), `:helheim` (-103) |
+| Shadow World | `shadowworld:shadow` (-45), `:cookie` (-44), `:angel` (-43) |
+| ChromatiCraft | `chromaticraft:chroma_dimension` (60) |
+| Thaumcraft | `thaumcraft:outer_lands` (-42) |
+| Eternal Frost | `eternalfrost:freezer` (4) |
+| Thaumic Tinkerer | `thaumictinkerer:bedrock` (-19) |
+| Thaumic Horizons | `thaumichorizons:pocket_plane` (69) |
+
+Hardcore Ender Expansion and Mariculture have no dimension of their own (HEE replaces the End, see [a replaced End](#a-replaced-end)).
+
+**Plain keys only for unnamed dimensions.** `legacyconnector:dim/<id>` (and the older `legacyconnector:dim_<id>`, an alias of it) exists
+only for a dimension that has no configured or inferred name; a named dimension is not registered under its number at all. A world saved
+under an older key keeps its chunks: when the folder of the dimension's key does not exist and the folder of another of its keys does
+(`dimensions/legacyconnector/dim_100`), the level uses that folder (`DimensionStorageFolderMixin`; also when names are turned off again).
+Players who logged out inside a named dimension under an old key, and commands naming the old key, no longer find it. The level.dat entry
+of an old key names a dimension type that no longer exists, so the game drops it as it loads.
+`LegacyDimensions.idOf` reads every key in force, and the layer's code asks it instead of parsing keys.
+
+## Shared dimension ids
+
+1.7.10 had one global number space, and a pack whose mods' configs pick the same id crashed with Forge's "One is already registered".
+Here a dimension is its provider class's mod plus the id that mod registered (`DimensionIds`), so two mods may both own id 7:
+
+- The first mod keeps 7 as the layer's internal id: a pack without conflicts behaves exactly as before.
+- A later mod registering 7 succeeds and gets a hidden internal id (from `0x40000000`, derived from its mod id and 7, so it is the same on
+  every start and on client and server). Provider type ids are handled the same way. `isDimensionRegistered(7)` answers false to a mod
+  that does not own 7 (it may register it); the same mod registering 7 twice still gets Forge's error.
+- Mods never see a hidden id: a provider's `dimensionId`, an entity's `dimension`, `getStaticDimensionIDs` and `getProviderType` report
+  the mod's own numbers. An id a mod passes in (`getWorld(7)`, `worldServerForDimension(7)`, `travelToDimension(7)`, packets sent to a
+  dimension) is mapped back; only an id two mods own looks at the caller (the nearest class on the stack from one of the owners' jars,
+  else the first owner). Ids without a conflict are a map lookup.
+- The hidden dimension's level key is its configured or inferred name, else `<mod>:dim/<id>`; `legacyconnector:dim/<id>`, where it exists (an unnamed dimension), stays the first
+  owner's. Hidden ids are never saved: levels are keyed by name.
+
+Client and server need the same setting: the client maps the key the server sends back to the legacy id (sky, fog and horizon come from
+the dimension's legacy provider). Names cover the 1.7.10 layer and the versions running on its shim (1.6.4, 1.5.2, 1.4.7, 1.2.5); 1.12.2
+dimensions stay `legacyconnector:dim_<id>`.
+
+## Modern terrain for mod dimensions
+
+Off by default; `worldgen.modernDimensionTerrain = eligible` turns it on for the dimensions it suits: a 1.7.10 mod dimension whose
+generator is built on vanilla's height-noise algorithm gets its terrain from the game's modern noise instead of the mod's
+`provideChunk`; map-driven or hand-shaped ones keep their own. `true` applies it to every mod dimension (those lose their own
+shape), `false` to none; `<id>=off`, `<id>=on` and `<id>=force` in `worldgen.modernDimensionTerrain.dimensions` decide one
+dimension (see [Configuration](Configuration.md)). The mod's biome layout (`LegacyBiomeSource`), its `populate` (biome decorators, structures it builds), its
+structure generators, the IWorldGenerators of all mods and the dimension's sky and physics stay as they are. Only the
+shape of the land changes:
+
+- **Heights.** Each legacy biome's `rootHeight` and `heightVariation` drive the legacy height model on the overworld's
+  modern 3D noise (`BlendedNoise`, which is 1.7.10's limit and main noise divided by 128, with vanilla's vertical smear),
+  read at 4x8x4 cell corners and interpolated as the modern noise chunk does. The biome heights are blended over a smooth
+  radius of 4 quarts (16 blocks). 1.7.10 blended 2 quarts with a steep peak and halved the weight of higher neighbours,
+  which left steps at the borders of high biomes.
+- **Surface.** Each biome's `topBlock` (with its metadata) and `fillerBlock`, laid down as 1.7.10's surface pass did
+  (sand over sandstone, gravel under deep water, ice on cold seas). A biome that overrides `genTerrainBlocks` (layered
+  surfaces) runs its own pass, under the legacy generation lock.
+- **The dimension's own materials.** A probe generates 16 sample chunks with the mod's provider when the server starts and
+  takes the filler (`abyssalcraft:dreadstone`, `shadowworld:shadowstone`, ...), the fluid and its sea level (liquid coralium,
+  quicksilver, a frozen sea at y=191), the bedrock floor and the air convention of the mod's arrays from them. It also
+  calibrates a height offset when a mod raised or lowered the whole algorithm.
+- **Caves and structures.** The provider's vanilla cave and ravine generators run on per-thread copies; its own carvers and
+  its structure generators (which record the starts its `populate` builds from) run under the legacy lock, as its
+  `provideChunk` ran them.
+
+The terrain fill runs without the legacy generation lock, so chunks of a modern-terrain dimension generate in parallel
+(C2ME-style worker pools included); only one biome-layer read per 64x64 block tile and the mod's own carvers and
+structure starts take the lock. The generator never throws: a chunk whose modern fill fails gets the mod's own terrain.
+Detail a mod adds inside its own `provideChunk` beyond the standard algorithm (extra noise, hand-placed shapes) is not
+reproduced: the terrain looks like the mod's, it is not block-exact. Chunks that already exist keep their old terrain, so
+turning the mode on in a world with explored land leaves seams at the edge of the old chunks.
+
+### Eligibility
+
+Decided per dimension, from the generator alone, never from the mod's name:
+
+1. **Static check.** The chunk provider is vanilla's `ChunkProviderGenerate`, a subclass that does not override its terrain
+   methods, or a class whose bytecode carries the standard algorithm: the 684.412 noise scale, the parabolic 5x5 biome blend
+   (10/sqrt(d^2 + 0.2)), a `getBiomesForGeneration` call and reads of the biomes' height fields.
+2. **Probe.** The mod's terrain at the 16 sample chunks must not have a ceiling, a void floor (islands) or be mostly empty;
+   its per-biome mean surface height must agree with the modern terrain's (within 10 blocks after the offset), with a
+   similar relief; and an offset larger than 12 blocks must show in at least 4 biomes. Heights that come from more than
+   the biomes (Middle-earth's map) fail here.
+
+`all` (or `<id>=force`) turns the mode on for a dimension that fails either step, with the probe's materials. Each
+dimension's verdict is logged when the server starts:
+`Modern terrain: dimension 51 (...ChunkProviderDreadlands): on (candidate: own provider with the standard height-noise
+algorithm; probe agrees: mean surface 69.3 (mod) vs 68.1 (modern), offset +1.3, per-biome difference 2.3 over 4 biomes, ...)`.
+The server self test adds a `MODERN TERRAIN SELF TEST` line per dimension that compares the height jumps between
+neighbouring columns of different biomes (and of the same biome) on the mod's terrain and on the modern terrain, for the
+same chunks and biome layout. The 1.12.2 dimensions keep their own terrain for now; the shaper
+(`core/terrain/ModernTerrainShaper`) and the bytecode check are version-neutral, so a 1.12.2 adapter only has to supply
+the biomes' `baseHeight`/`heightVariation` and the probe.
+
+### Results in a 1.7.10 pack
+
+Every dimension the 1.7.10 jars of one 36-jar pack register, with the verdict of the eligibility check (whether the generator
+qualifies; the server test ran with only qualifying dimensions on, Middle-earth forced; server self test, 2026-12-06; mods without a loadable set in that pack checked from their bytecode only):
+
+| Mod | Dimension (id) | Chunk provider | Verdict | Why |
+| --- | --- | --- | --- | --- |
+| AbyssalCraft | Abyssal Wasteland (50) | `ChunkProviderAbyss` | on | standard algorithm; probe agrees (offset +2.8, relief 6.7 vs 6.7); abyssal stone, liquid coralium sea at y=63 |
+| AbyssalCraft | Dreadlands (51) | `ChunkProviderDreadlands` | on | standard algorithm; 4 biomes agree within 1.5 blocks; dreadstone |
+| AbyssalCraft | Omothol (52) | `ChunkProviderOmothol` | ineligible | own algorithm (floating islands: no biome blend, no biome heights) |
+| AbyssalCraft | Dark Realm (53) | `ChunkProviderDarkRealm` | on | standard algorithm with darkstone; probe agrees (offset -0.7); its look comes from population, which stays |
+| CandyCraft | Candy World (23) | `ChunkProviderCandyWorld` | on | standard algorithm; 9 biomes agree within 4.6 blocks |
+| CandyCraft | Candy Void (24) | `ChunkProviderCandyVoid` | ineligible | own algorithm (dungeon void) |
+| Eternal Frost | Freezer (4) | `ChunkProviderFreezerSurface` | on | standard algorithm raised by 124 blocks (frozen sea at y=191); 9 biomes agree within 8.6 blocks after the offset |
+| Shadow World | Shadow World (-45) | `ChunkProviderNew` | on | standard algorithm; 5 biomes agree within 3.5 blocks; shadow stone, quicksilver sea |
+| Shadow World | Cookie World (-44) | `ChunkProviderCookie` | on | standard algorithm; chocolate block, chocolate milk sea |
+| Shadow World | Angel World (-43) | `ChunkProviderAngel` | ineligible | own algorithm |
+| The Lord of the Rings | Middle-earth (100) | `LOTRChunkProvider` | ineligible | the bytecode has the standard algorithm, but the probe fails: its heights come from the map (a +34 block shift over only 2 biomes); `100=force` works and loses the map's shape (its own cave carver expects the map's terrain and is skipped there) |
+| The Lord of the Rings | Utumno (101) | `LOTRChunkProviderUtumno` | ineligible | own algorithm (layered underground) |
+| ChromatiCraft | Dimension (60) | `ChunkProviderChroma` | ineligible | own biome layout (no `getBiomesForGeneration`, no biome heights) |
+| Alfheim | Alfheim, Helheim | `WE_ChunkProvider` (ASJCore WorldEngine) | ineligible (bytecode) | overrides `provideChunk` with its own engine; not loadable in this pack (needs Botania) |
+| Alfheim | Niflheim | `ChunkProviderNiflheim` | ineligible (bytecode) | no 684.412 scale, no `getBiomesForGeneration`, no biome heights |
+| Alfheim | Domains | `ChunkProviderDomains` | ineligible (bytecode) | own algorithm |
+| Hardcore Ender Expansion | The End (replaced) | `ChunkProviderHardcoreEnd` | not a mod dimension | a [replaced End](#a-replaced-end); the mode applies to mod dimensions only |
+| Natura | Nether (replaced provider) | `NetheriteChunkProvider` | not a mod dimension | replaces the Nether's provider; its bytecode has no biome heights either |
+
+Biome borders on the same chunks and biome layout (8x8 chunks, `MODERN TERRAIN SELF TEST`; height jump between
+neighbouring columns of different biomes, mod's terrain -> modern terrain):
+
+| Dimension | Border pairs | Mod's terrain: mean / p95 / max, share >= 4 blocks | Modern terrain | Inside biomes (mean, mod's -> modern) |
+| --- | --- | --- | --- | --- |
+| Shadow World (-45) | 543 | 1.32 / 4 / 32, 5.2% | 0.23 / 1 / 3, 0.0% | 0.83 -> 0.30 |
+| Dreadlands (51) | 169 | 1.01 / 3 / 16, 4.7% | 0.26 / 1 / 2, 0.0% | 0.50 -> 0.30 |
+| Candy World (23) | 1329 | 0.42 / 2 / 16, 1.1% | 0.23 / 1 / 11, 0.8% | 0.49 -> 0.26 |
+| Freezer (4) | 734 | 0.17 / 1 / 3, 0.0% | 0.16 / 1 / 2, 0.0% | 0.18 -> 0.16 |
+| Middle-earth (100, forced) | 164 | 0.37 / 1 / 2, 0.0% | 0.22 / 1 / 2, 0.0% | 0.15 -> 0.11 |
+
+The Abyssal Wasteland, Dark Realm and Cookie World samples lie in one biome each. Modern chunks took 1 to 2 ms each
+(about 3 ms in Shadow World) on one worker without the legacy lock; legacy population ran in every generated chunk
+(49 per dimension in the self test) with no failures. Inside biomes the modern terrain is smoother than these mods'
+providers make it: what they add on top of the standard algorithm is not reproduced.
+
+The same comparison against a reference copy of 1.7.10's terrain algorithm (`ModernTerrainShaperTest`, plains next to
+hills, 3 seeds): border jump mean 1.84 -> 0.72 blocks, p95 4 -> 2, max 8 -> 2, with the same mean height (75.3 / 75.9)
+and roughness inside the biomes (mean jump 0.19 / 0.21; a rough biome alone: relief 12.0 / 14.5).
 
 ## A replaced End
 
@@ -35,13 +212,20 @@ multi-part boss) opens an end gateway when it dies. Not available: dragon breath
 and respawning the vanilla dragon with crystals. Chunks that already exist keep their old terrain, so a new world (or a
 deleted `DIM1`) is needed to see the mod's End. Config `dimensions.replacedEnd`.
 
+The 1.7.10 End provider every such mod extends (`ChunkProviderEnd`) runs Forge's surface pass after its terrain: the overridable
+`replaceBiomeBlocks(x, z, blocks, biomes, meta)`, which posts `ChunkProviderEvent.ReplaceBiomeBlocks`, and its `populate` posts
+`PopulateChunkEvent.Pre`/`Post`. Mods record their map-gen structures in that override: Hardcore Ender Expansion's biome islands
+(Burning Mountains, Enchanted Island, Infested Forest, from 1600 blocks out) and towers start there and are built by its
+`populate`; before the layer ran the pass they never placed. Check: `tools/dev/server-scripts/scenarios/end-islands.js` asks the
+mod's provider where its structures start and counts the blocks around them.
+
 ## Beta 1.7.3 ShockAhPI dimensions
 
 Beta uses the original `DimensionBase` registrations through a separate native adapter. A custom registration becomes
 an owner-scoped realm key, `b173_<owner>:dimension_<number>`, with its own dimension type and biome resources. The
 registration number selects the native level; the original provider's `id` is preserved even when its initialization
 assigns a different value. Vanilla Overworld and Nether registrations retain their existing levels. This does not
-change the `legacyconnector:dim_<id>` mapping used by the later-version adapters above.
+change the `legacyconnector:dim/<id>` (or named) mapping used by the later-version adapters above.
 
 `ChunkGeneratorB173` binds the original provider to the live world and creates its original `ChunkSource` once.
 Terrain comes from `getChunk`: the Beta chunk retains its 32,768-byte array while the provider fills it, with unsigned
@@ -109,3 +293,35 @@ extensions and sleep-time events do not expose a celestial-fraction override. Na
 level events and deferred-write SavedData handle the other dimension lifecycle work. The
 [Beta API/mixin matrix](Legacy-b1.7.3.md#native-apis-and-narrow-mixin-gaps) records the precise remaining gaps, including
 container rendering and inventory input; an available event is preferred whenever it preserves the complete operation.
+
+## Extra relief for flat 1.12.2 dimensions
+
+`worldgen.dimensionRelief` (`core/terrain/DimensionRelief`, hooked into `LegacyChunkGenerator1122`'s copy of the mod's primer): a 1.12.2
+mod dimension that keeps its own terrain can get a few blocks of smooth rise and fall on top of it. Each column of the generated
+terrain moves up or down by a two-octave simplex noise (hills about 100 blocks across plus small bumps, up to the dimension's amplitude);
+only the 16 blocks under the surface move, deeper layers and bedrock stay. It runs before the mod's `populate`, so its trees, plants and
+structures stand on the new ground. The dimension's water line is learnt from its first chunk with one (the most common fluid surface),
+and lowered ground under it fills with that fluid, so shores become ponds instead of holes beside walls of water; raised lake beds
+become islands. Off by default; `default` uses the built-in table, `src/main/resources/legacyconnector/dimension-relief.tsv` (a near-flat swamp dimension gets 4
+blocks); a pack replaces it with `<dimension id>=<blocks>` entries ([Configuration](Configuration.md)). Only new chunks change.
+
+## Parallel terrain for 1.12.2 dimensions (C2ME)
+
+`LegacyChunkGenerator1122` can build a 1.12.2 mod dimension's terrain on several instances of the mod's chunk generator at once
+(`legacyconnector.worldgen.lanes1122`: 0 = half the cores, at most 8; 1 = off), so C2ME's or the game's generation threads are not
+queued behind one instance. Each instance comes from the dimension's world provider (`createChunkGenerator`), like the first one.
+Mods keep per-chunk state on shared objects too (the Betweenlands' biome generators hold their noise and the chunk's biome grid on the
+biome singletons), so a dimension earns it: its first generation builds 64 test chunks on one instance, then twice on several at once,
+and uses them only when every chunk's blocks come out the same (the log says which: "terrain is built by up to N generator instances at
+once" or "... by one generator instance: <why>"). Population stays on the first instance and in order; it learns the structure starts of
+chunks another instance built through `recreateStructures`, the hook 1.12 runs for chunks loaded from disk. Lanes run only beside each
+other, never beside the first instance's terrain, population or structure replay. Thread safety in the shim: `GenLayer`'s chunk seed is
+per thread, `MapGenStructureData` and `MapGenStructure.initializeStructureData` lock the shared per-world structure data. 1.12.2 mod
+dimensions also skip the concentric-ring (stronghold) placement search, which scanned their biome sources at world load.
+
+## Villages (1.7.10)
+
+The overworld's villages are the modern game's. A mod dimension's chunk provider brings its own through `MapGenVillage` or a subclass: those are laid out
+as in 1.7.10 (a well, roads, buildings along them, mods' village buildings included) with the modern village's buildings on the plots, one villager in each
+house. Roads follow the terrain; a building stands at one height, read from the terrain the provider makes there. Villages a mod lays out from
+`StructureVillagePieces.Start` with the world's chunk manager get the same wells and roads.

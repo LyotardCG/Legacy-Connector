@@ -139,6 +139,30 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         return null;
     }
 
+    /**
+     * 1.7.10's BlockLiquid.shouldSideBeRendered: no face against the same liquid, the top always, else the block's check; that call is a coremod place
+     * (CoremodSitesBlockRender.LIQUID_SIDE).
+     */
+    @Override
+    public boolean shouldSideBeRendered(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z, int side) {
+        Block neighbour = world.getBlock(x, y, z);
+        if (neighbour != null && neighbour.getMaterial() == this.blockMaterial) return false;
+        if (side == 1) return true;
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_SIDE.listed()) {
+            Boolean shown = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidSide(this, world, x, y, z, side);
+            if (shown != null) return shown;
+        }
+        return super.shouldSideBeRendered(world, x, y, z, side);
+    }
+
+    /** Water's colour multiplier: a coremod place (CoremodSitesBlockRender.WATER_COLOR) answers it; otherwise white as before. */
+    @Override
+    public int colorMultiplier(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        int color = super.colorMultiplier(world, x, y, z);
+        if (this.blockMaterial != legacyconnector.v1_7_10.net.minecraft.block.material.Material.water || !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.WATER_COLOR.listed()) return color;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.waterMultiplier(world, x, y, z, color);
+    }
+
     @Override
     public boolean isOpaqueCube() {
         return false;

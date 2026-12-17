@@ -1,0 +1,115 @@
+# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/mc-bridges.tsv; helpers live in org/kylepitcock/legacyconnector/v1_19_2/migrate.
+# Columns as in the 1.20.1 file (its header, kept for reference):
+# Methods a mod overrides with the 1.20.1 signature that 1.21.1 never calls (see Mc1201Migration): the class gets the 1.21.1-shaped method, which calls the mod's.
+# owner TAB old name TAB old descriptor TAB new name TAB new descriptor TAB argument map TAB result adapter TAB remember
+# owner: the Minecraft class that declares the new method (the mod class must inherit from it, or from a class we cannot see).
+# argument map: - (the old parameters are the first new ones) or one entry per old parameter: an index into the new parameters, "this", "null", or
+#   Class.method@index (static helper taking that new parameter), or Class.method@this (static helper taking the bridge receiver as Object).
+# result adapter: - (same type, or discarded for a void new method), Class.method (static, old result to new result), or arg:N (return new parameter N).
+#   mark:Interface - no method: the class implements the interface of the migrate package, through which the layer calls the old method.
+#   self:Class.method:Interface - the same, and the new method is the static helper (the bridge receiver as Object, then every new parameter).
+# remember: index of the new parameter handed to MigrateContext.remember first (the registry provider, the entity data builder), or -.
+# A call of the old method that resolves to Minecraft's own implementation (super.load(tag)) gets the missing provider/builder argument from MigrateContext.
+
+# ====================================================================================================
+# stage 1: tables (registry statics, constructor-to-factory rows, level/world/block/commands/network/chat rows, class moves)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 2: stand-ins (creative tabs, Material, com.mojang.math, damage sources, entities, loot)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+net/minecraft/world/level/block/state/BlockBehaviour	getDrops	(Lnet/minecraft/world/level/block/state/BlockState;Lorg/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyLootContextBuilder1192;)Ljava/util/List;	getDrops	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;	0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Loot1192.wrap@1	-	-
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial	getDefenseForSlot	(Lnet/minecraft/world/entity/EquipmentSlot;)I	getDefenseForType	(Lnet/minecraft/world/item/ArmorItem$Type;)I	org/kylepitcock/legacyconnector/v1_19_2/migrate/Entities1192.slot@0	-	-
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial	getDurabilityForSlot	(Lnet/minecraft/world/entity/EquipmentSlot;)I	getDurabilityForType	(Lnet/minecraft/world/item/ArmorItem$Type;)I	org/kylepitcock/legacyconnector/v1_19_2/migrate/Entities1192.slot@0	-	-
+# a 1.19.2 vehicle's positionRider(Entity) (renamed positionRider$1192, mc-overrides.tsv) answers 1.21.1's positionRider(Entity, MoveFunction)
+net/minecraft/world/entity/Entity	positionRider$1192	(Lnet/minecraft/world/entity/Entity;)V	positionRider	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity$MoveFunction;)V	-	-	-
+
+# ====================================================================================================
+# stage 3: client (GUI, rendering, client other)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+# --- BEGIN stage 3 hand rows
+# 1.21.1 calls render(GuiGraphics, ...): a 1.19.2 override with a PoseStack is called from it with the graphics' pose stack (Gui1192.pose also makes
+# that graphics the one GuiComponent helpers draw through). Not for AbstractWidget: its render(GuiGraphics, ...) is final; mc-overrides.tsv turns a
+# widget's render(PoseStack, ...) into its renderButton hook, bridged below. The AbstractWidget row of render(PoseStack, ...) keeps the Renderable row
+# away from widgets (a nearer owner's row wins; it adds nothing itself: the class always declares its own old method).
+net/minecraft/client/gui/components/Renderable	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2,3	-	-
+net/minecraft/client/gui/components/AbstractWidget	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	-	-	-
+net/minecraft/client/gui/components/AbstractWidget	renderButton	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2,3	-	-
+# a widget whose render(PoseStack, ...) became its renderButton keeps answering render(PoseStack, ...) for other classes of its jar that call it
+net/minecraft/client/gui/components/AbstractWidget	renderButton	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	-	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderBg	(Lcom/mojang/blaze3d/vertex/PoseStack;FII)V	renderBg	(Lnet/minecraft/client/gui/GuiGraphics;FII)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2,3	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderLabels	(Lcom/mojang/blaze3d/vertex/PoseStack;II)V	renderLabels	(Lnet/minecraft/client/gui/GuiGraphics;II)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderTooltip	(Lcom/mojang/blaze3d/vertex/PoseStack;II)V	renderTooltip	(Lnet/minecraft/client/gui/GuiGraphics;II)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderSlot	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/inventory/Slot;)V	renderSlot	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1	-	-
+net/minecraft/client/gui/components/AbstractSelectionList$Entry	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIIIIIIZF)V	render	(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIIZF)V	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2,3,4,5,6,7,8,9	-	-
+net/minecraft/client/gui/components/toasts/Toast	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/components/toasts/ToastComponent;J)Lnet/minecraft/client/gui/components/toasts/Toast$Visibility;	render	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/components/toasts/ToastComponent;J)Lnet/minecraft/client/gui/components/toasts/Toast$Visibility;	org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@0,1,2	-	-
+net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent	renderImage	(Lnet/minecraft/client/gui/Font;IILcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/entity/ItemRenderer;I)V	renderImage	(Lnet/minecraft/client/gui/Font;IILnet/minecraft/client/gui/GuiGraphics;)V	0,1,2,org/kylepitcock/legacyconnector/v1_19_2/migrate/Gui1192.pose@3,org/kylepitcock/legacyconnector/v1_19_2/migrate/Render1192.itemRenderer@this,org/kylepitcock/legacyconnector/v1_19_2/migrate/Render1192.zero@this	-	-
+# --- END stage 3 hand rows
+
+
+
+
+
+
+# ====================================================================================================
+# stage 4: data and worldgen (smithing, recipes, worldgen rows, datagen stripping, atlas listing)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+# --- recipes: a 1.19.2 recipe class's result and assembly without the registries
+net/minecraft/world/item/crafting/Recipe	getResultItem	()Lnet/minecraft/world/item/ItemStack;	getResultItem	(Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;	-	-	0
+net/minecraft/world/item/crafting/Recipe	assemble	(Lnet/minecraft/world/Container;)Lnet/minecraft/world/item/ItemStack;	assemble	(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;	BridgeHelpers.container@0	-	1
+net/minecraft/world/item/crafting/ShapedRecipe	assemble	(Lnet/minecraft/world/inventory/CraftingContainer;)Lnet/minecraft/world/item/ItemStack;	assemble	(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;	RoundCompat.craftingContainer@0	-	1
+net/minecraft/world/item/crafting/ShapelessRecipe	assemble	(Lnet/minecraft/world/inventory/CraftingContainer;)Lnet/minecraft/world/item/ItemStack;	assemble	(Lnet/minecraft/world/item/crafting/CraftingInput;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;	RoundCompat.craftingContainer@0	-	1
+# --- resource packs: 1.20 renamed PackResources.getName() to packId(); 1.21.1 answers packId() from location(), which the layer answers from packId()
+net/minecraft/server/packs/PackResources	getName	()Ljava/lang/String;	packId	()Ljava/lang/String;	-	-	-
+
+# ==================================================================================================== end
+# a mod's own UnbakedModel / Forge 41-43 IUnbakedGeometry keeps its ModelBakery-shaped bake/getMaterials; the 1.21.1 bake/resolveParents call them
+net/minecraft/client/resources/model/UnbakedModel	bake	(Lnet/minecraft/client/resources/model/ModelBakery;Ljava/util/function/Function;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/resources/model/BakedModel;	bake	(Lnet/minecraft/client/resources/model/ModelBaker;Ljava/util/function/Function;Lnet/minecraft/client/resources/model/ModelState;)Lnet/minecraft/client/resources/model/BakedModel;	-	self:org/kylepitcock/legacyconnector/v1_19_2/client/model/UnbakedModels1192.bake:org/kylepitcock/legacyconnector/v1_19_2/client/model/UnbakedModels1192$Bake	-
+net/minecraft/client/resources/model/UnbakedModel	getMaterials	(Ljava/util/function/Function;Ljava/util/Set;)Ljava/util/Collection;	resolveParents	(Ljava/util/function/Function;)V	-	self:org/kylepitcock/legacyconnector/v1_19_2/client/model/UnbakedModels1192.resolveParents:org/kylepitcock/legacyconnector/v1_19_2/client/model/UnbakedModels1192$Materials	-
+net/neoforged/neoforge/client/model/geometry/IUnbakedGeometry	bake	(Lnet/neoforged/neoforge/client/model/geometry/IGeometryBakingContext;Lnet/minecraft/client/resources/model/ModelBakery;Ljava/util/function/Function;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/client/renderer/block/model/ItemOverrides;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/resources/model/BakedModel;	bake	(Lnet/neoforged/neoforge/client/model/geometry/IGeometryBakingContext;Lnet/minecraft/client/resources/model/ModelBaker;Ljava/util/function/Function;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/client/renderer/block/model/ItemOverrides;)Lnet/minecraft/client/resources/model/BakedModel;	-	self:org/kylepitcock/legacyconnector/v1_19_2/client/model/Geometries1192.bake:org/kylepitcock/legacyconnector/v1_19_2/client/model/Geometries1192$Bake	-
+net/neoforged/neoforge/client/model/geometry/IUnbakedGeometry	getMaterials	(Lnet/neoforged/neoforge/client/model/geometry/IGeometryBakingContext;Ljava/util/function/Function;Ljava/util/Set;)Ljava/util/Collection;	resolveParents	(Ljava/util/function/Function;Lnet/neoforged/neoforge/client/model/geometry/IGeometryBakingContext;)V	-	self:org/kylepitcock/legacyconnector/v1_19_2/client/model/Geometries1192.resolveParents:org/kylepitcock/legacyconnector/v1_19_2/client/model/Geometries1192$Materials	-
+# a mod's own HolderSet (Structure Gel's filter set) keeps 1.19.2's isValidInRegistry(Registry); 1.19.3's canSerializeIn(HolderOwner) calls it with the
+# owner's registry (HolderSets1192); without it encoding the mod's structure as data hit AbstractMethodError
+net/minecraft/core/HolderSet	isValidInRegistry	(Lnet/minecraft/core/Registry;)Z	canSerializeIn	(Lnet/minecraft/core/HolderOwner;)Z	org/kylepitcock/legacyconnector/v1_19_2/migrate/HolderSets1192.registryOf@0	-	-
+# structure placements: a mod's old isStructureChunk/isPlacementChunk(generator, random state, seed, x, z) answers 1.21.1's (state, x, z) (Placements1192)
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	(Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/levelgen/RandomState;JII)Z	isStructureChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.generator@0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.randomState@0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.seed@0,1,2	-	-
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/levelgen/RandomState;JII)Z	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.generator@0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.randomState@0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Placements1192.seed@0,1,2	-	-
+# foliage placers: a mod's old createFoliage(level, BiConsumer, ...) answers 1.21.1's (level, FoliageSetter, ...) (Foliage1192)
+net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer	createFoliage	(Lnet/minecraft/world/level/LevelSimulatedReader;Ljava/util/function/BiConsumer;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration;ILnet/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment;III)V	createFoliage	(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageSetter;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration;ILnet/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment;III)V	0,org/kylepitcock/legacyconnector/v1_19_2/migrate/Foliage1192.consumer@1,2,3,4,5,6,7,8	-	-
+# a mod's own 1.19.2 pack class (a generated or built-in pack) keeps getResource/hasResource/getRootResource/getResources; the 1.21.1 getResource,
+# getRootResource and listResources answer through them (PackResources1192); without this 1.21.1's resource manager hit AbstractMethodError on world load
+net/minecraft/server/packs/PackResources	getResource	(Lnet/minecraft/server/packs/PackType;Lnet/minecraft/resources/ResourceLocation;)Ljava/io/InputStream;	getResource	(Lnet/minecraft/server/packs/PackType;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/server/packs/resources/IoSupplier;	-	self:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192.supplier:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192$Open	-
+net/minecraft/server/packs/PackResources	hasResource	(Lnet/minecraft/server/packs/PackType;Lnet/minecraft/resources/ResourceLocation;)Z	hasResource	(Lnet/minecraft/server/packs/PackType;Lnet/minecraft/resources/ResourceLocation;)Z	-	mark:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192$Has	-
+net/minecraft/server/packs/PackResources	getRootResource	(Ljava/lang/String;)Ljava/io/InputStream;	getRootResource	([Ljava/lang/String;)Lnet/minecraft/server/packs/resources/IoSupplier;	-	self:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192.root:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192$Root	-
+net/minecraft/server/packs/PackResources	getResources	(Lnet/minecraft/server/packs/PackType;Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Collection;	listResources	(Lnet/minecraft/server/packs/PackType;Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/server/packs/PackResources$ResourceOutput;)V	-	self:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192.list:org/kylepitcock/legacyconnector/v1_19_2/migrate/PackResources1192$Listing	-
+
+# --- ATM8 common gaps (1.19.2 overrides 1.21.1 never calls; helpers in AbstractGaps1192)
+# 1.18.2 and 1.19.2: a BlockGetter and the client flag; 1.20.2 takes a level reader and no flag (stage B jars pass this stage too)
+net/minecraft/world/level/block/BonemealableBlock	isValidBonemealTarget	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z	isValidBonemealTarget	(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z	0,1,2,org/kylepitcock/legacyconnector/v1_20_1/migrate/ApiCompat.levelIsClient@0	-	-
+# 1.20 gave canConvertToSource the level
+net/minecraft/world/level/material/FlowingFluid	canConvertToSource	()Z	canConvertToSource	(Lnet/minecraft/world/level/Level;)Z	-	-	-
+# a mod's own level (fake worlds): 1.19.3 passes the sound as a holder
+net/minecraft/world/level/Level	playSeededSound	(Lnet/minecraft/world/entity/player/Player;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFJ)V	playSeededSound	(Lnet/minecraft/world/entity/player/Player;DDDLnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FFJ)V	0,1,2,3,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.sound@4,5,6,7,8	-	-
+net/minecraft/world/level/Level	playSeededSound	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFJ)V	playSeededSound	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FFJ)V	0,1,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.sound@2,3,4,5,6	-	-
+# a mod's own holder (as for HolderSet above): 1.19.3's canSerializeIn(HolderOwner) asks the old isValidInRegistry(Registry)
+net/minecraft/core/Holder	isValidInRegistry	(Lnet/minecraft/core/Registry;)Z	canSerializeIn	(Lnet/minecraft/core/HolderOwner;)Z	org/kylepitcock/legacyconnector/v1_19_2/migrate/HolderSets1192.registryOf@0	-	-
+# a mod's own entity getter: 1.19.3 passes a consumer that can stop the walk
+net/minecraft/world/level/entity/LevelEntityGetter	get	(Lnet/minecraft/world/level/entity/EntityTypeTest;Ljava/util/function/Consumer;)V	get	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/util/AbortableIterationConsumer;)V	0,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.consumer@1	-	-
+net/minecraft/world/level/entity/LevelEntityGetter	get	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Consumer;)V	get	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)V	0,1,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.consumer@2	-	-
+# a mod's own light listener and light chunk getter (1.20 light engine): runUpdates(max, sky, edges) -> runLightUpdates(), enableLightSources -> setLightEnabled
+net/minecraft/world/level/lighting/LightEventListener	runUpdates	(IZZ)I	runLightUpdates	()I	org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.allUpdates@this,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.yes@this,org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.yes@this	-	-
+net/minecraft/world/level/lighting/LightEventListener	enableLightSources	(Lnet/minecraft/world/level/ChunkPos;Z)V	setLightEnabled	(Lnet/minecraft/world/level/ChunkPos;Z)V	-	-	-
+net/minecraft/world/level/chunk/LightChunkGetter	getChunkForLighting	(II)Lnet/minecraft/world/level/BlockGetter;	getChunkForLighting	(II)Lnet/minecraft/world/level/chunk/LightChunk;	-	org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.lightChunk	-
+# a 1.19.2 game event listener takes the message (GameEventMessage1192); 1.19.4 passes the event, its context and its position
+net/minecraft/world/level/gameevent/GameEventListener	handleGameEvent	(Lnet/minecraft/server/level/ServerLevel;Lorg/kylepitcock/legacyconnector/v1_19_2/migrate/GameEventMessage1192;)Z	handleGameEvent	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/gameevent/GameEvent$Context;Lnet/minecraft/world/phys/Vec3;)Z	0,org/kylepitcock/legacyconnector/v1_19_2/migrate/GameEventMessage1192.of@this+0+1+2+3	-	-
+# a 1.19.2 tree grower answers a holder of the configured feature; 1.19.3 a resource key (LegacyTreeGrower stands in for both)
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTreeGrower	getConfiguredFeature	(Lnet/minecraft/util/RandomSource;Z)Lnet/minecraft/core/Holder;	getConfiguredFeature	(Lnet/minecraft/util/RandomSource;Z)Lnet/minecraft/resources/ResourceKey;	-	org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.featureKey	-
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMegaTreeGrower	getConfiguredMegaFeature	(Lnet/minecraft/util/RandomSource;)Lnet/minecraft/core/Holder;	getConfiguredMegaFeature	(Lnet/minecraft/util/RandomSource;)Lnet/minecraft/resources/ResourceKey;	-	org/kylepitcock/legacyconnector/v1_19_2/migrate/AbstractGaps1192.featureKey	-

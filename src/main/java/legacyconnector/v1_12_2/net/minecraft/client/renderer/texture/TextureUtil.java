@@ -65,13 +65,19 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
     }
 
     public static void allocateTextureImpl(int glTextureId, int mipmapLevels, int width, int height) {
-        // no GL context off the render thread (mods stitch their own atlas during init: Matter Overdrive's particle map): a native call aborts
-        // the JVM with no crash report (#393). A mod's TextureMap shows the modern block atlas, so nothing needs the upload.
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        // no GL context off the render thread (mods stitch their own atlas during init): a native call aborts the JVM with no crash report
+        // (#393). A texture the thread made itself is pending (PendingTextures) and gets the call later; the block atlas, which every
+        // legacy TextureMap reports, is never reallocated.
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(glTextureId, real -> allocateTextureImpl(real, mipmapLevels, width, height));
+            return;
+        }
+        glTextureId = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(glTextureId);
         var atlas = org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.blockAtlas();
         if (atlas != null && glTextureId == atlas.getId()) return; // every legacy TextureMap reports the block atlas: never reallocate it
-        deleteTexture(glTextureId);
-        bindTexture(glTextureId);
+        // 1.12 deleted the name and bound it again, which a compatibility context allows; the core profile makes that bind an error (the
+        // upload then went to whatever texture was bound). Respecifying the levels of the live texture gives the same result.
+        com.mojang.blaze3d.platform.GlStateManager._bindTexture(glTextureId); // through the state cache: a raw bind left the modern renderer skipping its own next bind
         if (mipmapLevels >= 0) {
             org.lwjgl.opengl.GL11C.glTexParameteri(3553, 33085, mipmapLevels);
             org.lwjgl.opengl.GL11C.glTexParameteri(3553, 33082, 0);
@@ -111,6 +117,6 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
     }
 
     public static int glGenTextures() {
-        return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() ? legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureUtil.glGenTextures() : 0;
+        return legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureUtil.glGenTextures(); // a pending handle off the render thread
     }
 }

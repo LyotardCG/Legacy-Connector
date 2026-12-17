@@ -30,28 +30,57 @@ public class LegacyWorldGenFeature extends Feature<NoneFeatureConfiguration> {
         super(codec);
     }
 
+    /** Set while a legacy generator's populate decorates a chunk (ModernTerrain1710): the legacy world generators stay out. */
+    private static final ThreadLocal<Boolean> GENERATORS_OFF = new ThreadLocal<>();
+
+    /**
+     * Runs a decoration without the legacy world generators (this feature, the per-generator features and their deep passes). 1.7.10's
+     * {@code IChunkProvider.populate} placed the dimension's own features only; the generators ran from {@code GameRegistry.generateWorld},
+     * which a mod regenerating a chunk calls separately.
+     */
+    public static void withoutLegacyGenerators(Runnable decoration) {
+        Boolean previous = GENERATORS_OFF.get();
+        GENERATORS_OFF.set(Boolean.TRUE);
+        try {
+            decoration.run();
+        } finally {
+            if (previous == null) GENERATORS_OFF.remove();
+        }
+    }
+
+    /** Whether the legacy world generators are left out of the decoration running on this thread. */
+    public static boolean legacyGeneratorsOff() {
+        return GENERATORS_OFF.get() != null;
+    }
+
     public static void addDecorator(Decorator decorator) {
         DECORATORS.add(decorator);
     }
 
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-        if (DECORATORS.isEmpty()) return false;
-        WorldGenLevel level = ctx.level();
-        int chunkX = ctx.origin().getX() >> 4;
-        int chunkZ = ctx.origin().getZ() >> 4;
-        for (Decorator d : DECORATORS) {
-            try {
-                d.decorate(level, chunkX, chunkZ, level.getSeed());
-            } catch (RuntimeException | LinkageError e) {
-                int n = FAILURES.incrementAndGet();
-                if (n <= 3) {
-                    LoggerFactory.getLogger("LegacyConnector/WorldGen").error("Legacy world generator failed in chunk {},{}", chunkX, chunkZ, e);
-                } else if (n % 200 == 0) {
-                    LoggerFactory.getLogger("LegacyConnector/WorldGen").error("Legacy world generators failed {} times so far (last: {})", n, e.toString());
+        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
+        try {
+            org.kylepitcock.legacyconnector.core.SafeLog.repair(); // a thread whose log4j state broke (see SafeLog)
+            if (DECORATORS.isEmpty() || legacyGeneratorsOff()) return false;
+            WorldGenLevel level = ctx.level();
+            int chunkX = ctx.origin().getX() >> 4;
+            int chunkZ = ctx.origin().getZ() >> 4;
+            for (Decorator d : DECORATORS) {
+                try {
+                    d.decorate(level, chunkX, chunkZ, level.getSeed());
+                } catch (RuntimeException | LinkageError e) {
+                    int n = FAILURES.incrementAndGet();
+                    if (n <= 3) {
+                        org.kylepitcock.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy world generator failed in chunk {},{}", chunkX, chunkZ, e);
+                    } else if (n % 200 == 0) {
+                        org.kylepitcock.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy world generators failed {} times so far (last: {})", n, e.toString());
+                    }
                 }
             }
+            return true;
+        } finally {
+            org.kylepitcock.legacyconnector.core.ServerWork.exit();
         }
-        return true;
     }
 }

@@ -34,7 +34,8 @@ public class ItemBow extends legacyconnector.v1_7_10.net.minecraft.item.Item {
 
     @Override
     public void registerIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
-        super.registerIcons(register);
+        // 1.7.10's ItemBow: the resting icon is "<name>_standby" ("bow_standby"), never "<name>"; a mod bow ships only the _standby and _pulling_N files
+        this.itemIcon = register.registerIcon(getIconString() + "_standby");
         iconArray = new legacyconnector.v1_7_10.net.minecraft.util.IIcon[bowPullIconNameArray.length];
         for (int i = 0; i < iconArray.length; ++i) iconArray[i] = register.registerIcon(getIconString() + "_" + bowPullIconNameArray[i]);
     }

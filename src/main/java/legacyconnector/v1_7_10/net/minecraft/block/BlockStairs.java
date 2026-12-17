@@ -12,8 +12,30 @@ public class BlockStairs extends Block {
 
     public BlockStairs(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
-        this.field_150149_b = null;
-        this.field_150151_M = 0;
+        // 1.7.10 built each vanilla stair from its full block; mods read the pair back (stairs of a block, a stair's material)
+        String[] model = mcc$vanillaModel(info.legacyName());
+        this.field_150149_b = model == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla(model[0], Block.class);
+        this.field_150151_M = model == null ? 0 : Integer.parseInt(model[1]);
+    }
+
+    /** The full block and metadata 1.7.10 built a vanilla stair from ({@code {name, meta}}), or null for a name that is no vanilla stair. */
+    public static String[] mcc$vanillaModel(String legacyName) {
+        String name = legacyName.substring(legacyName.indexOf(':') + 1);
+        return switch (name) {
+            case "oak_stairs" -> new String[] {"planks", "0"};
+            case "spruce_stairs" -> new String[] {"planks", "1"};
+            case "birch_stairs" -> new String[] {"planks", "2"};
+            case "jungle_stairs" -> new String[] {"planks", "3"};
+            case "acacia_stairs" -> new String[] {"planks", "4"};
+            case "dark_oak_stairs" -> new String[] {"planks", "5"};
+            case "stone_stairs" -> new String[] {"cobblestone", "0"};
+            case "brick_stairs" -> new String[] {"brick_block", "0"};
+            case "stone_brick_stairs" -> new String[] {"stonebrick", "0"};
+            case "nether_brick_stairs" -> new String[] {"nether_brick", "0"};
+            case "sandstone_stairs" -> new String[] {"sandstone", "0"};
+            case "quartz_stairs" -> new String[] {"quartz_block", "0"};
+            default -> null;
+        };
     }
 
     protected BlockStairs(Block model, int modelMeta) {
@@ -32,7 +54,118 @@ public class BlockStairs extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        return field_150149_b == null ? super.getIcon(side, meta) : field_150149_b.getIcon(side, field_150151_M);
+        return field_150149_b == null || mcc$vanilla != null ? super.getIcon(side, meta) : field_150149_b.getIcon(side, field_150151_M);
+    }
+
+    // 1.7.10 stairs hand these to their model block (a mod's stairs of an ore, a soul sand or a machine block behave as it does). A vanilla
+    // stair's model is a plain vanilla block and the stair itself acts natively, so its delegations only matter for resistance.
+
+    /** The model block of a mod's stairs; null for vanilla stairs and stairs without a model. */
+    private Block mcc$modModel() {
+        return mcc$vanilla == null ? field_150149_b : null;
+    }
+
+    @Override
+    public float getExplosionResistance(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
+        return field_150149_b != null ? field_150149_b.getExplosionResistance(entity) : super.getExplosionResistance(entity);
+    }
+
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$modModel() != null) mcc$modModel().randomDisplayTick(world, x, y, z, random);
+    }
+
+    @Override
+    public void onBlockClicked(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
+        if (mcc$modModel() != null) mcc$modModel().onBlockClicked(world, x, y, z, player);
+    }
+
+    @Override
+    public void onBlockDestroyedByPlayer(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int meta) {
+        if (mcc$modModel() != null) mcc$modModel().onBlockDestroyedByPlayer(world, x, y, z, meta);
+    }
+
+    @Override
+    public int getMixedBrightnessForBlock(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        return mcc$modModel() != null ? mcc$modModel().getMixedBrightnessForBlock(world, x, y, z) : super.getMixedBrightnessForBlock(world, x, y, z);
+    }
+
+    @Override
+    public int getRenderBlockPass() {
+        return mcc$modModel() != null ? mcc$modModel().getRenderBlockPass() : super.getRenderBlockPass();
+    }
+
+    @Override
+    public int tickRate(legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        return mcc$modModel() != null ? mcc$modModel().tickRate(world) : super.tickRate(world);
+    }
+
+    @Override
+    public void velocityToAddToEntity(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, legacyconnector.v1_7_10.net.minecraft.util.Vec3 velocity) {
+        if (mcc$modModel() != null) mcc$modModel().velocityToAddToEntity(world, x, y, z, entity, velocity);
+    }
+
+    @Override
+    public boolean isCollidable() {
+        return mcc$modModel() != null ? mcc$modModel().isCollidable() : super.isCollidable();
+    }
+
+    @Override
+    public boolean canCollideCheck(int meta, boolean includeLiquid) {
+        return mcc$modModel() != null ? mcc$modModel().canCollideCheck(meta, includeLiquid) : super.canCollideCheck(meta, includeLiquid);
+    }
+
+    @Override
+    public boolean canPlaceBlockAt(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
+        return mcc$modModel() != null ? mcc$modModel().canPlaceBlockAt(world, x, y, z) : super.canPlaceBlockAt(world, x, y, z);
+    }
+
+    @Override
+    public void onBlockAdded(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
+        if (mcc$modModel() == null) {
+            super.onBlockAdded(world, x, y, z);
+            return;
+        }
+        onNeighborBlockChange(world, x, y, z, legacyconnector.v1_7_10.net.minecraft.init.Blocks.air);
+        mcc$modModel().onBlockAdded(world, x, y, z);
+    }
+
+    @Override
+    public void breakBlock(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, Block block, int meta) {
+        if (mcc$modModel() != null) mcc$modModel().breakBlock(world, x, y, z, block, meta);
+        else super.breakBlock(world, x, y, z, block, meta);
+    }
+
+    @Override
+    public void onEntityWalking(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
+        if (mcc$modModel() != null) mcc$modModel().onEntityWalking(world, x, y, z, entity);
+    }
+
+    @Override
+    public void updateTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$modModel() != null) mcc$modModel().updateTick(world, x, y, z, random);
+        else super.updateTick(world, x, y, z, random);
+    }
+
+    @Override
+    public boolean onBlockActivated(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, int side, float hitX, float hitY, float hitZ) {
+        // 1.7.10 passes side 0 and no hit position
+        if (mcc$modModel() != null) return mcc$modModel().onBlockActivated(world, x, y, z, player, 0, 0.0F, 0.0F, 0.0F);
+        return super.onBlockActivated(world, x, y, z, player, side, hitX, hitY, hitZ);
+    }
+
+    @Override
+    public void onBlockDestroyedByExplosion(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            legacyconnector.v1_7_10.net.minecraft.world.Explosion explosion) {
+        if (mcc$modModel() != null) mcc$modModel().onBlockDestroyedByExplosion(world, x, y, z, explosion);
+        else super.onBlockDestroyedByExplosion(world, x, y, z, explosion);
+    }
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.block.material.MapColor getMapColor(int meta) {
+        return mcc$modModel() != null ? mcc$modModel().getMapColor(field_150151_M) : super.getMapColor(meta);
     }
 
     // 1.7.10 stairs hand these to their model block (a mod's stairs of an ore, a soul sand or a machine block behave as it does). A vanilla

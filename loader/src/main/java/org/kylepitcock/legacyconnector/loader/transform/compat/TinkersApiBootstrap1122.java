@@ -5,6 +5,9 @@ import org.objectweb.asm.tree.*;
 
 /** The legacy API's root class is also its mod's bootstrap. Addons read its logger, random and pulse manager. */
 public final class TinkersApiBootstrap1122 {
+    /** Runtime class that keeps the {@code registerOredictMeltingCasting} calls for the native export. */
+    static final String RECORDER = "org/kylepitcock/legacyconnector/compat/tinkers/OredictCasting1122";
+
     private TinkersApiBootstrap1122() {}
 
     public static void isolate(String nativeId, ClassNode node) {
@@ -24,6 +27,23 @@ public final class TinkersApiBootstrap1122 {
                     method.instructions.remove(pulse);
                     method.instructions.set(call, new InsnNode(Opcodes.ICONST_1));
                 }
+            }
+            return;
+        }
+        if (node.name.equals("slimeknights/tconstruct/smeltery/TinkerSmeltery")) {
+            // The smeltery module never runs next to the native mod, so its cast item stacks (castIngot, castNugget, ...) stay null. Addons'
+            // MaterialIntegration.integrate calls this method for every ore dictionary fluid and RecipeMatch.ofNBT(null) threw in init (TAIGA, #496).
+            // The call is recorded instead: the native export writes melting and casting of the ore dictionary shapes for the fluid.
+            for (MethodNode method : node.methods) {
+                if (!method.name.equals("registerOredictMeltingCasting") || !method.desc.equals("(Lnet/minecraftforge/fluids/Fluid;Ljava/lang/String;)V")) continue;
+                method.instructions.clear();
+                method.tryCatchBlocks.clear();
+                if (method.localVariables != null) method.localVariables.clear();
+                method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+                method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RECORDER, "record", "(Ljava/lang/Object;Ljava/lang/String;)V", false));
+                method.instructions.add(new InsnNode(Opcodes.RETURN));
+                method.maxStack = Math.max(method.maxStack, 2);
             }
             return;
         }

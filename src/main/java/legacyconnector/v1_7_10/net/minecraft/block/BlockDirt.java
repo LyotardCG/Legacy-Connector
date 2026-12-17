@@ -19,7 +19,7 @@ public class BlockDirt extends Block {
 
     @Override
     public int damageDropped(int meta) {
-        return meta == 1 ? 0 : meta;
+        return 0; // 1.7.10: coarse dirt and podzol drop plain dirt
     }
 
     @Override

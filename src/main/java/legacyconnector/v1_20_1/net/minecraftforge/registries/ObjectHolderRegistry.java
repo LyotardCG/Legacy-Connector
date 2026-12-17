@@ -24,9 +24,14 @@ public final class ObjectHolderRegistry {
 
     /** Runs every handler once for all names. A handler that throws is logged and skipped. */
     public static void applyObjectHolders() {
+        applyObjectHolders(name -> true);
+    }
+
+    /** Forge 1.18.2's form: the handlers for the registries {@code filter} accepts (the layer runs them for all names, so every handler is given it). */
+    public static void applyObjectHolders(Predicate<ResourceLocation> filter) {
         for (Consumer<Predicate<ResourceLocation>> h : HANDLERS) {
             try {
-                h.accept(name -> true);
+                h.accept(filter);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("An object holder handler failed", e);
             }

@@ -11,6 +11,9 @@ import legacyconnector.v1_12_2.net.minecraft.launchwrapper.LaunchClassLoader;
  * "reparseable" (searched for mods as well) and none is ignored.
  */
 public class CoreModManager {
+    /** Mods run their production (obfuscated-environment) code paths here, as in a normal 1.12 game. */
+    private static boolean deobfuscatedEnvironment = false;
+
     private CoreModManager() {
     }
 

@@ -52,6 +52,21 @@ public final class LegacyModLocks {
         }
     }
 
+    /**
+     * {@link #generation(ReentrantLock, Runnable)} for chunk {@code cx, cz} of {@code level}: workers waiting for the lock take their turn
+     * nearest a player first ({@link org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns}), so an arriving player's chunks are
+     * decorated before the rest of the view distance.
+     */
+    public static void generation(ReentrantLock lock, net.minecraft.server.level.ServerLevel level, int cx, int cz, Runnable body) {
+        if (lock == null) {
+            generation(lock, body);
+            return;
+        }
+        try (var turn = org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.turn(lock, level, cx, cz)) {
+            generation(lock, body);
+        }
+    }
+
     /** Runs a mod's world generator (on a generation worker) under its lock, unless the server thread keeps it. */
     public static void generation(ReentrantLock lock, Runnable body) {
         boolean locked = false;

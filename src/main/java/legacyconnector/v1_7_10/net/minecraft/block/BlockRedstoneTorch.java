@@ -36,7 +36,8 @@ public class BlockRedstoneTorch extends BlockTorch {
 
     public BlockRedstoneTorch(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
-        this.field_150113_a = info.legacyName().equals("redstone_torch");
+        // vanilla names are namespaced ("minecraft:redstone_torch"): comparing the bare name made the lit torch the unlit one (no power)
+        this.field_150113_a = info.legacyName().equals("minecraft:redstone_torch") || info.legacyName().equals("redstone_torch");
     }
 
     protected BlockRedstoneTorch(boolean lit) {

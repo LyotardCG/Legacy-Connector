@@ -120,6 +120,12 @@ Stage A removes 5,512 methods and 295 classes against 2,024 and 140 at stage B. 
 | World | Height limits and section layout (1.18); world generation rebuilt (biomes through `BiomeLoadingEvent`, features and surface builders registered in code, no multi-noise) | Reuse again: biome additions become biome modifiers, code-registered features become placed features through the same generator the 1.12.2 layer uses; surface builders have no counterpart and are dropped with a report line; height handled as for 1.12.2 chunks |
 | Java | Mods were built for Java 8 | Already handled for the older versions |
 
+**Status (2026-12-14).** Stage A is built as two stages: **A1** (1.16.5 to 1.17.1; Forge 36 to 37: names, block entity place and tickers, harvest tools
+to tags, renderer construction and registration, capabilities with storage, extension points, the fixed-function `RenderSystem` calls on the model-view
+stack) and **A2** (1.17.1 to 1.18.2, built separately; tags and tick lists so far). `ForwardStage.chainFrom("1.16.5")` is A1, A2, B, C, D.
+Link numbers and limits: [Legacy-1.16.5](Legacy-1.16.5.md). The GL state emulation of the shim versions was not reused: the fixed-function calls are
+mapped onto 1.21.1's `RenderSystem` (shader colour, model-view stack, shaders by vertex format) instead.
+
 Stage A depends on two pieces that only exist for the shim versions today (GL emulation, legacy world-generation bridges), so it is the
 first place where the two families meet. That is the main design risk and the reason it comes last.
 

@@ -110,7 +110,9 @@ public final class ItemStack {
         // A stack of size 0 is the empty modern stack, which has no damage: mods that name their subtypes build "new ItemStack(block, 0, meta)" keys
         // for LanguageRegistry.addName (Xycraft), and every subtype got the damage 0 name.
         if (count <= 0 && meta > 0) mcc$emptiedMeta = meta;
-        if (meta >= 0 && mcc$stack.is(net.minecraft.world.item.Items.POTION)) {
+        // the wildcard (OreDictionary.WILDCARD_VALUE) is no brewing value: it stays the wildcard (Thaumcraft's aspect lookup of
+        // new ItemStack(potion, 1, 32767) read back another value and recursed until the stack overflowed)
+        if (meta >= 0 && meta != Short.MAX_VALUE && mcc$stack.is(net.minecraft.world.item.Items.POTION)) {
             // a 1.7.10 potion is a damage value (the brewing bits): the modern potion with those effects
             var potion = org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710.stackOf(meta);
             if (!potion.isEmpty()) {
@@ -402,9 +404,16 @@ public final class ItemStack {
             mcc$tagSource = null;
             return null;
         }
-        if (mcc$tagView == null || !data.equals(mcc$tagSource)) {
-            NBTTagCompound view = new NBTTagCompound(data.copy());
-            view.mcc$setChangeListener(() -> mcc$writeTag(view));
+        if (mcc$tagView == null || mcc$tagSource != data || !java.util.Objects.equals(mcc$tagExtra, extra)) {
+            CompoundTag copy = data == null ? new CompoundTag() : data.copyTag();
+            if (extra != null) {
+                var carried = org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.encode(extra);
+                if (carried != null) copy.put(org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.KEY, carried);
+                else if (data == null) return null;
+            }
+            NBTTagCompound view = new NBTTagCompound(copy);
+            CustomData[] base = {data};
+            view.mcc$setChangeListener(() -> mcc$writeTag(view, base));
             mcc$tagView = view;
             mcc$tagSource = data.copy();
         }
@@ -425,17 +434,36 @@ public final class ItemStack {
             mcc$looseTag = tag;
             return;
         }
-        tag.mcc$setChangeListener(() -> mcc$writeTag(tag));
+        // a tag assigned whole replaces the stack's data (base null); its later edits merge like a view's
+        CustomData[] base = {null};
+        tag.mcc$setChangeListener(() -> mcc$writeTag(tag, base));
         mcc$tagView = tag;
-        mcc$writeTag(tag);
+        mcc$writeTag(tag, base);
     }
 
-    private void mcc$writeTag(NBTTagCompound tag) {
-        CompoundTag raw = tag.mcc$modern().copy();
-        Integer meta = org.kylepitcock.legacyconnector.core.data.CompatComponents.get(mcc$stack);
-        mcc$tagSource = raw.copy();
-        if (meta != null) raw.putInt(META_KEY, meta);
-        mcc$stack.setTag(raw);
+    /**
+     * Writes a legacy tag back into the stack's custom data. {@code base} is the custom data the tag last matched: when the stack's data
+     * changed since (the same stack written through another legacy stack object, or by modern code), only the keys this tag changed are
+     * written onto the current data, and the tag is brought up to date, so a tag a mod held on to does not undo the others' changes (an
+     * item's random modifiers rolled once and marked done were lost to such a write and rolled again).
+     */
+    private void mcc$writeTag(NBTTagCompound tag, CustomData[] base) {
+        CompoundTag raw = tag.mcc$modern();
+        String key = org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.KEY;
+        boolean carried = raw.contains(key);
+        if (carried) {
+            // the components the legacy tag carried go back where they came from (see ComponentCarrier); the rest is the custom data
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.apply(mcc$stack, raw.get(key));
+            raw = raw.copy();
+            raw.remove(key);
+        }
+        CustomData current = mcc$stack.get(DataComponents.CUSTOM_DATA);
+        if (base[0] != null && current != base[0]) raw = mcc$merge(tag, base[0].copyTag(), raw, current, key);
+        if (carried && raw.isEmpty()) mcc$stack.remove(DataComponents.CUSTOM_DATA);
+        else mcc$stack.set(DataComponents.CUSTOM_DATA, CustomData.of(raw));
+        base[0] = mcc$stack.get(DataComponents.CUSTOM_DATA);
+        mcc$tagSource = mcc$stack.get(DataComponents.CUSTOM_DATA);
+        mcc$tagExtra = org.kylepitcock.legacyconnector.v1_7_10.bridge.ComponentCarrier.extra(mcc$stack);
         if (tag.hasKey("CustomPotionEffects", 9)) org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710.syncCustomEffects(this);
         if (tag.hasKey("ench", 9)) ItemBridge.syncEnchantments(this, false);
         if (tag.hasKey("StoredEnchantments", 9)) ItemBridge.syncEnchantments(this, true);
@@ -461,7 +489,11 @@ public final class ItemStack {
     public NBTTagList getEnchantmentTagList() {
         NBTTagCompound tag = getTagCompound();
         if (tag != null && tag.hasKey("ench", 9)) return tag.getTagList("ench", 10);
-        return ItemBridge.legacyEnchantments(mcc$stack);
+        NBTTagList modern = ItemBridge.legacyEnchantments(mcc$stack);
+        if (modern != null) return modern;
+        // 1.7.10 answered stackTagCompound.getTagList("ench", 10): an empty list for any stack with a tag, null only without one
+        // (mods check hasTagCompound() and then loop over the list)
+        return tag == null ? null : tag.getTagList("ench", 10);
     }
 
     /** Legacy {@code ench} tag entry; custom enchantments have no modern equivalent, so the tag is the source of truth. */

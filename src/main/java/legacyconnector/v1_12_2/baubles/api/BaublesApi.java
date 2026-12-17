@@ -9,7 +9,7 @@ import org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122;
 
 /** Baubles 1.12's API: a player's Baubles slots are a view over their Curios slots (the bridge is active only with Curios). */
 public class BaublesApi {
-    /** Without Curios the bridge class cannot link: no Baubles slots (callers get null, as with a Baubles-less player). */
+    /** Without Curios the bridge class cannot link: no Baubles slots (an empty Baubles inventory). */
     private static boolean curios() {
         return net.minecraftforge.fml.ModList.get().isLoaded("curios");
     }
@@ -19,9 +19,12 @@ public class BaublesApi {
         return curios() ? CuriosBaubles1122.handler(player) : legacyconnector.v1_12_2.baubles.api.cap.EmptyBaublesHandler.INSTANCE;
     }
 
+    /** Never null for a player, as in Baubles (mods read its size unchecked): without Curios an inventory with no slots. */
     @Deprecated
     public static IInventory getBaubles(EntityPlayer player) {
-        return player == null || !curios() ? null : CuriosBaubles1122.inventory(player);
+        if (player == null) return null;
+        return curios() ? CuriosBaubles1122.inventory(player)
+                : new legacyconnector.v1_12_2.baubles.api.inv.BaublesInventoryWrapper(legacyconnector.v1_12_2.baubles.api.cap.EmptyBaublesHandler.INSTANCE, player);
     }
 
     /** The first Baubles slot holding the item, or -1. */

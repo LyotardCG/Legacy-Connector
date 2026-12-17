@@ -109,10 +109,22 @@ public final class VanillaVillageBuildings {
 
     /** Builds the part of the building inside {@code clip}. */
     public static void place(String kind, boolean desert, int facing, StructureBoundingBox plot, World world, Random rand, StructureBoundingBox clip) {
+        if (!(world.mcc$level() instanceof ServerLevelAccessor level)) return;
+        int ground;
+        try {
+            ground = groundLevel(level, plot);
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Villages").warn("No ground for vanilla village building {}: {}", kind, e.toString());
+            return;
+        }
+        place(kind, desert, facing, plot, world, rand, clip, ground);
+    }
+
+    /** As {@link #place(String, boolean, int, StructureBoundingBox, World, Random, StructureBoundingBox)}, on a known height (the air above the ground). */
+    public static void place(String kind, boolean desert, int facing, StructureBoundingBox plot, World world, Random rand, StructureBoundingBox clip, int ground) {
         Building b = building(kind, desert);
         if (b == null || !(world.mcc$level() instanceof ServerLevelAccessor level)) return;
         try {
-            int ground = groundLevel(level, plot);
             Rotation r = rotation(b, facing);
             BoundingBox clipBox = new BoundingBox(clip.minX, clip.minY, clip.minZ, clip.maxX, clip.maxY, clip.maxZ);
             StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(r).setBoundingBox(clipBox)
@@ -127,15 +139,39 @@ public final class VanillaVillageBuildings {
         }
     }
 
+    /**
+     * The ground height (the air above it) of a plot in a world whose terrain a legacy chunk provider makes: that generator answers the modern height
+     * question with a constant, so the height is read from the columns it predicts. Elsewhere the height of {@link #groundLevel}.
+     */
+    public static int surface(World world, StructureBoundingBox plot) {
+        if (!(world.mcc$level() instanceof ServerLevelAccessor level)) return 64;
+        ServerLevel server = level instanceof WorldGenRegion region ? region.getLevel() : level.getLevel();
+        var source = server.getChunkSource();
+        if (!(source.getGenerator() instanceof org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator generator)) return groundLevel(level, plot);
+        int total = 0, n = 0;
+        for (int[] p : points(plot)) {
+            var column = generator.getBaseColumn(p[0], p[1], server, source.randomState());
+            int y = server.getMaxBuildHeight() - 1;
+            while (y > server.getMinBuildHeight() && column.getBlock(y).isAir()) y--;
+            if (y <= server.getMinBuildHeight()) continue; // void here, or the provider could not say
+            total += y + 1;
+            n++;
+        }
+        return n == 0 ? 64 : total / n;
+    }
+
+    private static int[][] points(StructureBoundingBox plot) {
+        return new int[][] {{plot.minX, plot.minZ}, {plot.maxX, plot.minZ}, {plot.minX, plot.maxZ}, {plot.maxX, plot.maxZ},
+                {(plot.minX + plot.maxX) / 2, (plot.minZ + plot.maxZ) / 2}};
+    }
+
     /** The terrain height the world generator gives the plot (from the noise, so every chunk the plot crosses agrees). */
     private static int groundLevel(ServerLevelAccessor level, StructureBoundingBox plot) {
         ServerLevel server = level instanceof WorldGenRegion region ? region.getLevel() : level.getLevel();
         var source = server.getChunkSource();
         var generator = source.getGenerator();
         int total = 0, n = 0;
-        int[][] points = {{plot.minX, plot.minZ}, {plot.maxX, plot.minZ}, {plot.minX, plot.maxZ}, {plot.maxX, plot.maxZ},
-                {(plot.minX + plot.maxX) / 2, (plot.minZ + plot.maxZ) / 2}};
-        for (int[] p : points) {
+        for (int[] p : points(plot)) {
             total += generator.getBaseHeight(p[0], p[1], Heightmap.Types.WORLD_SURFACE_WG, server, source.randomState());
             n++;
         }

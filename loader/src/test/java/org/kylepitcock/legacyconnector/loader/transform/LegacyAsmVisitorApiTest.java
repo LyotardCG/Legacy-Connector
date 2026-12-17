@@ -45,4 +45,29 @@ class LegacyAsmVisitorApiTest implements Opcodes {
         assertDoesNotThrow(() -> new ClassReader(record).accept(instantiate(upgraded), 0));
         assertDoesNotThrow(() -> new ClassReader(module).accept(instantiate(upgraded), 0));
     }
+
+    /** {@code new ClassVisitor(ASM5, cv) { ... }}: the anonymous class takes the level as a constructor argument (CallProxy and others). */
+    private static byte[] anonymousVisitor() {
+        ClassWriter w = new ClassWriter(0);
+        w.visit(V1_8, 0, "fixture/OldVisitor", null, "org/objectweb/asm/ClassVisitor", null);
+        MethodVisitor m = w.visitMethod(ACC_PUBLIC, "<init>", "(ILorg/objectweb/asm/ClassVisitor;)V", null, null);
+        m.visitCode(); m.visitVarInsn(ALOAD, 0); m.visitVarInsn(ILOAD, 1); m.visitVarInsn(ALOAD, 2);
+        m.visitMethodInsn(INVOKESPECIAL, "org/objectweb/asm/ClassVisitor", "<init>", "(ILorg/objectweb/asm/ClassVisitor;)V", false);
+        m.visitInsn(RETURN); m.visitMaxs(3, 3); m.visitEnd(); w.visitEnd();
+        return w.toByteArray();
+    }
+
+    @Test void raisesTheLevelAnAnonymousVisitorIsGiven() throws Exception {
+        byte[] record = new ClassReader(Example.class.getName()).b;
+        byte[] upgraded = LegacyAsmVisitorApi.upgrade(anonymousVisitor());
+        assertSame(upgraded, LegacyAsmVisitorApi.upgrade(upgraded));
+        class FixtureLoader extends ClassLoader {
+            FixtureLoader() { super(LegacyAsmVisitorApiTest.class.getClassLoader()); }
+            Class<?> define(byte[] b) { return defineClass("fixture.OldVisitor", b, 0, b.length); }
+        }
+        var ctor = new FixtureLoader().define(upgraded).getDeclaredConstructor(int.class, ClassVisitor.class);
+        ctor.setAccessible(true);
+        ClassVisitor visitor = (ClassVisitor) ctor.newInstance(ASM5, new ClassWriter(0));
+        assertDoesNotThrow(() -> new ClassReader(record).accept(visitor, 0));
+    }
 }

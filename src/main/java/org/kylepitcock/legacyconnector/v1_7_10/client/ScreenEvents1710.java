@@ -39,11 +39,17 @@ public final class ScreenEvents1710 {
             // a game screen is seen through its stand-in, as for InitGuiEvent (ModernViews1710), so a mod drawing on every screen (cursor effects) still does
             GuiScreen legacy = hosted(e.getScreen());
             if (legacy == null) legacy = ModernViews1710.of(e.getScreen());
+            // a stand-in laid out apart from the modern screen (the inventory while potion effects show): handlers draw in the legacy frame
+            int dx = legacy instanceof ModernViews1710.View v ? v.mcc$offsetX() : 0;
+            var pose = e.getGuiGraphics().pose();
+            pose.pushPose();
+            pose.translate(dx, 0, 0);
             RenderContext.beginGui(e.getGuiGraphics());
             try {
-                MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.DrawScreenEvent.Post(legacy, e.getMouseX(), e.getMouseY(), e.getPartialTick()));
+                MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.DrawScreenEvent.Post(legacy, e.getMouseX() - dx, e.getMouseY(), e.getPartialTick()));
             } finally {
                 RenderContext.end();
+                pose.popPose();
             }
         });
     }

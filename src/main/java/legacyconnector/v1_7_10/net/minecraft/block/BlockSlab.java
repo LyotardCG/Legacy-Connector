@@ -11,6 +11,12 @@ public class BlockSlab extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     public BlockSlab(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
+        this.isFullBlock = mcc$vanillaDouble(info.legacyName());
+    }
+
+    /** Whether a vanilla slab name is one of 1.7.10's double slabs (the full block two slabs make). */
+    public static boolean mcc$vanillaDouble(String legacyName) {
+        return legacyName.substring(legacyName.indexOf(':') + 1).startsWith("double_");
     }
 
     protected BlockSlab(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {

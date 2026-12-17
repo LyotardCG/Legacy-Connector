@@ -21,6 +21,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122;
+import org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemCapabilities1122;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +31,7 @@ import top.theillusivec4.curios.api.type.capability.ICurioItem;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 
 /**
- * Baubles 1.12 -> Curios bridge. Items implementing 1.12's {@link IBauble} become curios for the slots of their bauble type, players
+ * Baubles 1.12 -> Curios bridge. Items implementing 1.12's {@link IBauble} (or attaching it as {@code CAPABILITY_ITEM_BAUBLE}) become curios for the slots of their bauble type, players
  * get Baubles' seven slots (necklace, two rings, belt, head, body, charm) as Curios slots, and {@code BaublesApi.getBaublesHandler}
  * is a view over those slots in Baubles' order. Callers check {@code ModList.isLoaded("curios")} first: this class links against
  * the Curios API.
@@ -53,13 +54,28 @@ public final class CuriosBaubles1122 {
         return out;
     }
 
-    /** After legacy postInit: every IBauble item (all subtypes) becomes a curio. */
+    /**
+     * The bauble behaviour of a stack: the item itself when it implements {@link IBauble}, else the {@code CAPABILITY_ITEM_BAUBLE} its
+     * {@code initCapabilities} provider attaches (Baubles 1.12's other way to declare one, used by mods that soft-depend on Baubles).
+     */
+    static IBauble baubleOf(Item item, ItemStack stack) {
+        if (item instanceof IBauble b) return b;
+        if (!ItemCapabilities1122.declaresCapabilities(item.getClass())) return null;
+        try {
+            var cap = legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.CAPABILITY_ITEM_BAUBLE;
+            return cap == null ? null : stack.getCapability(cap, null);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** After legacy postInit: every bauble item (all subtypes, by interface or capability) becomes a curio. */
     public static void registerItems() {
         int n = 0;
         for (Item legacy : ItemBridge1122.modItems()) {
-            if (!(legacy instanceof IBauble bauble)) continue;
-            for (net.minecraft.world.item.Item modern : ItemBridge1122.variants(legacy).values()) {
-                CuriosApi.registerCurio(modern, new BaubleCurio(bauble));
+            for (var e : ItemBridge1122.variants(legacy).entrySet()) {
+                if (baubleOf(legacy, new ItemStack(legacy, 1, e.getKey())) == null) continue;
+                CuriosApi.registerCurio(e.getValue(), new BaubleCurio(legacy));
                 n++;
             }
         }
@@ -70,11 +86,13 @@ public final class CuriosBaubles1122 {
     public static void data(Map<String, Supplier<byte[]>> out) {
         Map<String, Set<String>> tags = new LinkedHashMap<>();
         for (Item legacy : ItemBridge1122.modItems()) {
-            if (!(legacy instanceof IBauble bauble)) continue;
             for (var e : ItemBridge1122.variants(legacy).entrySet()) {
                 BaubleType type;
                 try {
-                    type = bauble.getBaubleType(new ItemStack(legacy, 1, e.getKey()));
+                    ItemStack stack = new ItemStack(legacy, 1, e.getKey());
+                    IBauble bauble = baubleOf(legacy, stack);
+                    if (bauble == null) continue;
+                    type = bauble.getBaubleType(stack);
                 } catch (RuntimeException | LinkageError ex) {
                     continue;
                 }
@@ -122,37 +140,52 @@ public final class CuriosBaubles1122 {
         return EntityBridge1122.wrap(entity) instanceof EntityLivingBase l ? l : null;
     }
 
-    private record BaubleCurio(IBauble bauble) implements ICurioItem {
+    /** A curio whose behaviour is looked up on each stack (capability baubles live on the stack, not the item). */
+    private record BaubleCurio(Item item) implements ICurioItem {
+        private IBauble bauble(ItemStack legacyStack) {
+            return baubleOf(item, legacyStack);
+        }
+
         @Override
         public void curioTick(SlotContext ctx, net.minecraft.world.item.ItemStack stack) {
             EntityLivingBase e = legacy(ctx.entity());
-            if (e != null) bauble.onWornTick(Stacks1122.fromModern(stack), e);
+            ItemStack s = Stacks1122.fromModern(stack);
+            IBauble b = bauble(s);
+            if (e != null && b != null) b.onWornTick(s, e);
         }
 
         @Override
         public void onEquip(SlotContext ctx, net.minecraft.world.item.ItemStack prev, net.minecraft.world.item.ItemStack stack) {
             EntityLivingBase e = legacy(ctx.entity());
-            if (e != null) bauble.onEquipped(Stacks1122.fromModern(stack), e);
+            ItemStack s = Stacks1122.fromModern(stack);
+            IBauble b = bauble(s);
+            if (e != null && b != null) b.onEquipped(s, e);
         }
 
         @Override
         public void onUnequip(SlotContext ctx, net.minecraft.world.item.ItemStack next, net.minecraft.world.item.ItemStack stack) {
             EntityLivingBase e = legacy(ctx.entity());
-            if (e != null) bauble.onUnequipped(Stacks1122.fromModern(stack), e);
+            ItemStack s = Stacks1122.fromModern(stack);
+            IBauble b = bauble(s);
+            if (e != null && b != null) b.onUnequipped(s, e);
         }
 
         @Override
         public boolean canEquip(SlotContext ctx, net.minecraft.world.item.ItemStack stack) {
             ItemStack legacyStack = Stacks1122.fromModern(stack);
-            BaubleType type = bauble.getBaubleType(legacyStack);
+            IBauble b = bauble(legacyStack);
+            if (b == null) return false;
+            BaubleType type = b.getBaubleType(legacyStack);
             EntityLivingBase e = legacy(ctx.entity());
-            return slotsOf(type).contains(ctx.identifier()) && (e == null || bauble.canEquip(legacyStack, e));
+            return slotsOf(type).contains(ctx.identifier()) && (e == null || b.canEquip(legacyStack, e));
         }
 
         @Override
         public boolean canUnequip(SlotContext ctx, net.minecraft.world.item.ItemStack stack) {
             EntityLivingBase e = legacy(ctx.entity());
-            return e == null || bauble.canUnequip(Stacks1122.fromModern(stack), e);
+            ItemStack s = Stacks1122.fromModern(stack);
+            IBauble b = bauble(s);
+            return e == null || b == null || b.canUnequip(s, e);
         }
     }
 
@@ -216,7 +249,8 @@ public final class CuriosBaubles1122 {
 
         @Override
         public boolean isItemValidForSlot(int slot, ItemStack stack, EntityLivingBase entity) {
-            if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof IBauble bauble)) return false;
+            IBauble bauble = stack == null || stack.isEmpty() ? null : baubleOf(stack.getItem(), stack);
+            if (bauble == null) return false;
             BaubleType type = bauble.getBaubleType(stack);
             return type != null && type.hasSlot(slot) && (entity == null || bauble.canEquip(stack, entity));
         }

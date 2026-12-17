@@ -36,16 +36,38 @@ public class PacketDistributor<T> {
     });
 
     private final BiConsumer<T, CustomPacketPayload> sender;
+    /** Forge's public constructor: a mod's own distributor (Botania's ForgeXplatImpl builds one); null for the built-in ones. */
+    private final java.util.function.BiFunction<PacketDistributor<T>, Supplier<T>, Consumer<net.minecraft.network.protocol.Packet<?>>> packetSender;
+    private final NetworkDirection customDirection;
 
     private PacketDistributor(BiConsumer<T, CustomPacketPayload> sender) {
         this.sender = sender;
+        this.packetSender = null;
+        this.customDirection = null;
+    }
+
+    public PacketDistributor(java.util.function.BiFunction<PacketDistributor<T>, Supplier<T>, Consumer<net.minecraft.network.protocol.Packet<?>>> packetSender, NetworkDirection direction) {
+        this.sender = null;
+        this.packetSender = packetSender;
+        this.customDirection = direction;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private PacketTarget customTarget(Supplier<T> input) {
+        Consumer<net.minecraft.network.protocol.Packet<?>> raw = packetSender.apply(this, input);
+        boolean toServer = customDirection == NetworkDirection.PLAY_TO_SERVER;
+        return new PacketTarget(payload -> raw.accept(toServer
+                ? new net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket(payload)
+                : new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(payload)), raw, this);
     }
 
     public PacketTarget with(Supplier<T> input) {
+        if (packetSender != null) return customTarget(input);
         return new PacketTarget(payload -> sender.accept(input.get(), payload), packet -> sendRaw(input.get(), packet), this);
     }
 
     public PacketTarget noArg() {
+        if (packetSender != null) return customTarget(() -> null);
         return new PacketTarget(payload -> sender.accept(null, payload), packet -> sendRaw(null, packet), this);
     }
 
@@ -79,6 +101,7 @@ public class PacketDistributor<T> {
 
     /** Which way messages of this distributor travel. */
     public NetworkDirection direction() {
+        if (customDirection != null) return customDirection;
         return this == SERVER ? NetworkDirection.PLAY_TO_SERVER : NetworkDirection.PLAY_TO_CLIENT;
     }
 

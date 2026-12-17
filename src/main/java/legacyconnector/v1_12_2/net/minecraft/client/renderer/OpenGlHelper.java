@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.kylepitcock.legacyconnector.compat.jdk.GlCompat;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
@@ -10,11 +10,12 @@ import java.nio.IntBuffer;
  * names 1.12.2 gave the framebuffer and buffer-object functions. The context is always modern GL, so every path is the core one.
  */
 public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper {
-    public static boolean nvidia, ati, arbMultitexture = false, arbTextureEnvCombine = false, arbShaders = false, arbVbo = false,
+    public static boolean nvidia, ati, arbMultitexture = false, arbTextureEnvCombine = false, arbShaders = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled(), arbVbo = false,
             extBlendFuncSeparate = false, vboSupportedAti = false;
-    public static boolean openGL14 = true, vboSupported = true, shadersAvailable = false;
-    /** Legacy 1.12 shaders are not supported by the core-profile bridge, as reported by ContextCapabilities. */
-    public static boolean shadersSupported = false;
+    public static boolean openGL14 = true, vboSupported = true, shadersAvailable = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled(),
+            openGL21 = shadersAvailable;
+    /** Legacy shaders run when {@code render.legacyShaders} is on (as reported by ContextCapabilities). */
+    public static boolean shadersSupported = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled();
     public static int GL_FRAMEBUFFER = 36160, GL_RENDERBUFFER = 36161, GL_COLOR_ATTACHMENT0 = 36064, GL_DEPTH_ATTACHMENT = 36096,
             GL_FRAMEBUFFER_COMPLETE = 36053, GL_FB_INCOMPLETE_ATTACHMENT = 36054, GL_FB_INCOMPLETE_MISS_ATTACH = 36055,
             GL_FB_INCOMPLETE_DRAW_BUFFER = 36059, GL_FB_INCOMPLETE_READ_BUFFER = 36060;
@@ -55,59 +56,59 @@ public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.r
         net.minecraft.Util.getPlatform().openFile(file);
     }
 
-    // ------------------------------------------------------------------ uniforms (real programs only; see glGetUniformLocation)
+    // ------------------------------------------------------------------ uniforms (virtual locations, see GlCompat / LegacyPrograms)
 
     public static void glUniform1i(int location, int v0) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1i(location, v0);
+        GlCompat.glUniform1i(location, v0);
     }
 
     public static void glUniform1(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1iv(location, values);
+        GlCompat.glUniform1vi(location, values);
     }
 
     public static void glUniform1(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1fv(location, values);
+        GlCompat.glUniform1vf(location, values);
     }
 
     public static void glUniform2(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform2iv(location, values);
+        GlCompat.glUniform2vi(location, values);
     }
 
     public static void glUniform2(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform2fv(location, values);
+        GlCompat.glUniform2vf(location, values);
     }
 
     public static void glUniform3(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform3iv(location, values);
+        GlCompat.glUniform3vi(location, values);
     }
 
     public static void glUniform3(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform3fv(location, values);
+        GlCompat.glUniform3vf(location, values);
     }
 
     public static void glUniform4(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform4iv(location, values);
+        GlCompat.glUniform4vi(location, values);
     }
 
     public static void glUniform4(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform4fv(location, values);
+        GlCompat.glUniform4vf(location, values);
     }
 
     public static void glUniformMatrix2(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix2fv(location, transpose, values);
+        GlCompat.glUniformMatrix2(location, transpose, values);
     }
 
     public static void glUniformMatrix3(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix3fv(location, transpose, values);
+        GlCompat.glUniformMatrix3(location, transpose, values);
     }
 
     public static void glUniformMatrix4(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix4fv(location, transpose, values);
+        GlCompat.glUniformMatrix4(location, transpose, values);
     }
 
+    /** Attribute locations of a legacy program: the translated shaders read fixed attributes, so a mod's own attribute has none (-1). */
     public static int glGetAttribLocation(int program, CharSequence name) {
-        if (!RenderSystem.isOnRenderThread() || !org.lwjgl.opengl.GL20.glIsProgram(program)) return -1;
-        return org.lwjgl.opengl.GL20.glGetAttribLocation(program, name);
+        return GlCompat.glGetAttribLocation(program, name);
     }
 
     // ------------------------------------------------------------------ buffer objects (the emulated ones of the GL15 shim)
@@ -131,6 +132,7 @@ public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.r
     // ------------------------------------------------------------------ framebuffer objects (1.12.2 names of the 1.7.10 helpers)
 
     public static void glBindFramebuffer(int target, int framebuffer) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBindFramebuffer", target, framebuffer);
         func_153171_g(target, framebuffer);
     }
 

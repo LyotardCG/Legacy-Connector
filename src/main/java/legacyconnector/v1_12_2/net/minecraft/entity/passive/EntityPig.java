@@ -16,6 +16,10 @@ import net.minecraft.sounds.SoundEvents;
 
 /** 1.12.2 pig: saddles and riding (a view reads the modern pig). */
 public class EntityPig extends EntityAnimal {
+    /** What tempts a pig (a mod adds its own crops, reading it by reflection). Like EntityChicken's, not consulted by the 1.21 tempt goal. */
+    public static final java.util.Set<legacyconnector.v1_12_2.net.minecraft.item.Item> TEMPTATION_ITEMS = new java.util.HashSet<>(java.util.Arrays.asList(
+            legacyconnector.v1_12_2.net.minecraft.init.Items.CARROT, legacyconnector.v1_12_2.net.minecraft.init.Items.POTATO, legacyconnector.v1_12_2.net.minecraft.init.Items.BEETROOT));
+
     public EntityPig(World world) {
         super(world);
         setSize(0.9F, 0.9F);

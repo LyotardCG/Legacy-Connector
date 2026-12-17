@@ -27,7 +27,7 @@ class EngineModsTest {
     void tableIsWellFormed() {
         var table = LibraryBridges.engineMods();
         assertTrue(table.size() > 60);
-        Set<String> known = Set.of("b1.7.3", "1.2.5", "1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.20.1");
+        Set<String> known = Set.of("b1.7.3", "1.2.5", "1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.18.2", "1.19.2", "1.20.1");
         for (var e : table.values()) {
             assertFalse(e.versions().isEmpty(), e.id());
             assertTrue(known.containsAll(e.versions()), e.id() + " " + e.versions());

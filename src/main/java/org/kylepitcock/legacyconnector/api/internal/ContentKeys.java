@@ -34,6 +34,7 @@ public final class ContentKeys {
                 return Optional.of(new LegacyItemKey(version, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), legacy.getDamage(), item));
             }
             case V1_12_2:
+            case V1_11_2:
             default: {
                 var legacy = Convert.standIn1122(stack);
                 if (legacy.isEmpty()) return Optional.empty();

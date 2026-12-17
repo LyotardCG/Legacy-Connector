@@ -16,6 +16,31 @@ import net.minecraftforge.fml.ModList;
 public class ASMDataTable {
     private static ASMDataTable instance;
     private final Map<String, Set<ASMData>> byAnnotation = new HashMap<>();
+    /**
+     * The annotations by the mod file they were found in, built on the first {@link #getAnnotationsFor} after a change. Mods' annotation
+     * handlers (config injection, network wrappers, event subscribers) ask it once per mod; each ask walked every annotation of the pack
+     * comparing files (on Windows a case-insensitive string compare): half of all 1.12.2 mod loading time in a 200-mod pack.
+     */
+    private Map<File, com.google.common.collect.SetMultimap<String, ASMData>> byFile;
+
+    private synchronized void mcc$add(String annotation, ASMData data) {
+        byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
+        byFile = null;
+    }
+
+    private synchronized Map<File, com.google.common.collect.SetMultimap<String, ASMData>> byFile() {
+        if (byFile == null) {
+            Map<File, com.google.common.collect.SetMultimap<String, ASMData>> index = new HashMap<>();
+            for (var e : byAnnotation.entrySet()) {
+                for (ASMData d : e.getValue()) {
+                    File file = d.getCandidate() == null ? null : d.getCandidate().getModContainer();
+                    if (file != null) index.computeIfAbsent(file, k -> com.google.common.collect.LinkedHashMultimap.create()).put(e.getKey(), d);
+                }
+            }
+            byFile = index;
+        }
+        return byFile;
+    }
     private final Map<String, Set<ModCandidate>> byPackage = new HashMap<>();
 
     public static synchronized ASMDataTable mcc$get() {
@@ -57,7 +82,7 @@ public class ASMDataTable {
                 // the same class can be in two scan results (a translated jar and its split companion): one entry per class and member
                 if (!seen.add(annotation + "|" + className + "|" + a.memberName())) continue;
                 ASMData data = new ASMData(candidate, annotation, className, a.memberName(), convert(a.annotationData()));
-                byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
+                mcc$add(annotation, data);
             }
         }
         scanLibraryJars(seen);
@@ -113,7 +138,7 @@ public class ASMDataTable {
                         for (var set : scratch.byAnnotation.values()) {
                             for (ASMData d : set) {
                                 if (!seen.add(d.getAnnotationName() + "|" + d.getClassName() + "|" + d.getObjectName())) continue;
-                                byAnnotation.computeIfAbsent(d.getAnnotationName(), k -> new LinkedHashSet<>()).add(d);
+                                mcc$add(d.getAnnotationName(), d);
                             }
                         }
                     } catch (java.io.IOException | RuntimeException e) {
@@ -170,11 +195,12 @@ public class ASMDataTable {
         if (source == null) return out;
         // the candidates are the translated jars (cache), the container's source is the jar the user installed
         File translated = container instanceof org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 c ? c.record().sourceFile().toFile() : null;
-        for (var e : byAnnotation.entrySet()) {
-            for (ASMData d : e.getValue()) {
-                File file = d.getCandidate() == null ? null : d.getCandidate().getModContainer();
-                if (file != null && (source.equals(file) || file.equals(translated))) out.put(e.getKey(), d);
-            }
+        var index = byFile();
+        var own = index.get(source);
+        if (own != null) out.putAll(own);
+        if (translated != null && !translated.equals(source)) {
+            var fromTranslated = index.get(translated);
+            if (fromTranslated != null) out.putAll(fromTranslated);
         }
         return out;
     }
@@ -212,7 +238,7 @@ public class ASMDataTable {
     }
 
     public void addASMData(ModCandidate candidate, String annotation, String className, String objectName, Map<String, Object> info) {
-        byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(new ASMData(candidate, annotation, className, objectName, info));
+        mcc$add(annotation, new ASMData(candidate, annotation, className, objectName, info));
     }
 
     public static final class ASMData implements Cloneable {

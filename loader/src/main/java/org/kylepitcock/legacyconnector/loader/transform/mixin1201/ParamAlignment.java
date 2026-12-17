@@ -7,7 +7,7 @@ import org.objectweb.asm.Type;
 
 /**
  * Proves that a method of 1.21.1 is an older one with parameters added: the old parameter types must reappear, in order, among the new ones, in exactly one
- * way, and the return type must be unchanged. Where the alignment is ambiguous (two equal types) nothing is claimed.
+ * way (or, with equal types, as a prefix: the new parameters are appended), and the return type must be unchanged. Where the alignment is ambiguous (two equal types) nothing is claimed.
  *
  * <p>Portions adapted from Retromod (https://github.com/Bownlux/Retromod), MIT License, Copyright (c) 2026 Bownlux
  * ({@code AutomaticMixinTranslator.inferCompleteInsertions / uniqueAlignments / insertionsFromAlignment}).
@@ -46,7 +46,9 @@ public final class ParamAlignment {
         }
         List<int[]> found = new ArrayList<>(2);
         collect(oldArgs, newArgs, 0, 0, new int[oldArgs.size()], found);
-        if (found.size() != 1) return null;
+        // equal types make several alignments possible (a float added behind a float): Minecraft appends parameters, so when the old list is a prefix of the new
+        // one the appended reading is taken (the search finds it first); anything else stays ambiguous
+        if (found.isEmpty() || found.size() != 1 && !isPrefixAlignment(found.get(0))) return null;
         int[] pos = found.get(0);
         List<Insert> out = new ArrayList<>();
         int oldIndex = 0;
@@ -55,6 +57,11 @@ public final class ParamAlignment {
             else out.add(new Insert(oldIndex, newArgs.get(i).getDescriptor()));
         }
         return out;
+    }
+
+    private static boolean isPrefixAlignment(int[] pos) {
+        for (int i = 0; i < pos.length; i++) if (pos[i] != i) return false;
+        return true;
     }
 
     /** Finds at most two alignments; two are enough to prove ambiguity. */

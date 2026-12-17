@@ -59,6 +59,8 @@ public class ContainerFurnace extends Container {
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer playerIn, int index) {
+        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.FURNACE_SHIFT_CLICK; // coremod hook site (no-op unless listed)
+        if (site.listed() && site.active() && site.replace(null, this, playerIn, index) instanceof ItemStack answer) return answer;
         ItemStack itemstack = ItemStack.EMPTY;
         Slot slot = inventorySlots.get(index);
         if (slot != null && slot.getHasStack()) {

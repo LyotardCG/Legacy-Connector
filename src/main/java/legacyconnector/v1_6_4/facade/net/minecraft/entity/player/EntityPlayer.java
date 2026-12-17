@@ -15,4 +15,13 @@ public final class EntityPlayer {
             int id, legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
         self.openGui(mod, id, world, x, y, z);
     }
+
+    /** 1.4.7 {@code playerCloakUrl}: the player's own cape URL, the same value as {@code cloakUrl} (see the Entity facade). */
+    public static String mcc$get$playerCloakUrl(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer self) {
+        return legacyconnector.v1_6_4.facade.net.minecraft.entity.Entity.mcc$get$cloakUrl(self);
+    }
+
+    public static void mcc$set$playerCloakUrl(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer self, String url) {
+        legacyconnector.v1_6_4.facade.net.minecraft.entity.Entity.mcc$set$cloakUrl(self, url);
+    }
 }

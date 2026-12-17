@@ -169,6 +169,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     private boolean mcc$local_glowing;
     @Deprecated
     public float distanceWalkedOnStepModified;
+    /** 1.12's walked distance of the next step sound (private there; sound mods read and set it through accessor mixins). */
+    public int nextStepDistance = 1;
     @Deprecated
     public boolean inWater;
     private boolean mcc$local_inWater;
@@ -572,10 +574,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         return m != null ? m.getBbWidth() : e.mcc$local_width;
     }
 
-    /** Writes resize the host (a mod setting {@code width} directly, as some 1.12 code did instead of setSize). */
+    /** Writes resize the host (or a modern entity through NeoForge's EntityEvent.Size). */
     public static void mcc$set$width(Entity e, float v) {
         e.mcc$local_width = v;
-        if (e.mcc$host() != null) e.mcc$host().mcc$setSize(v, mcc$get$height(e));
+        var host = e.mcc$host();
+        if (host != null) host.mcc$setSize(v, mcc$get$height(e));
+        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setWidth(e.mcc$entity, v);
     }
 
     public static float mcc$get$height(Entity e) {
@@ -585,7 +589,34 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static void mcc$set$height(Entity e, float v) {
         e.mcc$local_height = v;
-        if (e.mcc$host() != null) e.mcc$host().mcc$setSize(mcc$get$width(e), v);
+        var host = e.mcc$host();
+        if (host != null) host.mcc$setSize(mcc$get$width(e), v);
+        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setHeight(e.mcc$entity, v);
+    }
+
+    /** The chunk the entity stands in, from its position (1.12 updated these fields as the entity moved; mods read them, Erebus' spawner). */
+    public static int mcc$get$chunkCoordX(Entity e) {
+        return net.minecraft.util.Mth.floor(mcc$get$posX(e)) >> 4;
+    }
+
+    public static void mcc$set$chunkCoordX(Entity e, int v) {
+        e.mcc$local_chunkCoordX = v;
+    }
+
+    public static int mcc$get$chunkCoordY(Entity e) {
+        return net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.floor(mcc$get$posY(e)) >> 4, 0, 15);
+    }
+
+    public static void mcc$set$chunkCoordY(Entity e, int v) {
+        e.mcc$local_chunkCoordY = v;
+    }
+
+    public static int mcc$get$chunkCoordZ(Entity e) {
+        return net.minecraft.util.Mth.floor(mcc$get$posZ(e)) >> 4;
+    }
+
+    public static void mcc$set$chunkCoordZ(Entity e, int v) {
+        e.mcc$local_chunkCoordZ = v;
     }
 
     /** The chunk the entity stands in, from its position (1.12 updated these fields as the entity moved; mods read them, Erebus' spawner). */
@@ -855,7 +886,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static boolean mcc$get$inWater(Entity e) {
         var m = e.mcc$entity;
-        return m != null ? m.isInWater() : e.mcc$local_inWater;
+        // a mod's own water fluid counts, as 1.12 went by the material (see FluidBridge1122.inWater)
+        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(m) : e.mcc$local_inWater;
     }
 
     public static void mcc$set$inWater(Entity e, boolean v) {
@@ -1044,6 +1076,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_WRITE, this, tag);
         if (mcc$entity != null) {
             var stack = mcc$nbtStack();
             var context = new EntityNbtContext(this, null, tag.mcc$modern());
@@ -1082,6 +1116,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                 mcc$popNbtContext(stack);
             }
         }
+        // coremod hook site (no-op unless listed): after the position was set
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_READ, this, tag);
         if (!mcc$hosted()) {
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
@@ -1263,7 +1299,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     @Override
     public boolean hasCapability(Capability<?> capability, EnumFacing facing) {
-        if (capability == null || mcc$caps == null) return false;
+        // a null capability (an inject field nobody registered a capability for) is asked like any other, as in Forge: providers compare it with ==
+        if (mcc$caps == null) return false;
         for (ICapabilityProvider p : mcc$caps.values()) {
             if (p.hasCapability(capability, facing)) return true;
         }
@@ -1272,7 +1309,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     @Override
     public <T> T getCapability(Capability<T> capability, EnumFacing facing) {
-        if (capability == null || mcc$caps == null) return null;
+        if (mcc$caps == null) return null;
         for (ICapabilityProvider p : mcc$caps.values()) {
             T t = p.getCapability(capability, facing);
             if (t != null) return t;
@@ -1314,6 +1351,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     // ------------------------------------------------------------------ ticking (hosts hand these back to vanilla)
 
     public void onUpdate() {
+        // a coremod's swapped player class runs this override from the modern tick (PlayerSwapRuntime): its super call is the modern tick itself
+        if (mcc$entity != null && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TICK)) {
+            mcc$entity.tick();
+            firstUpdate = false;
+            return;
+        }
         var host = mcc$host();
         if (host != null) host.mcc$superTick();
         else if (!mcc$entity()) onEntityUpdate();
@@ -1379,6 +1422,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     // ------------------------------------------------------------------ position, size and movement
+
+    /**
+     * A modern caller (another mod's shield or wall, through the projectile host's {@code onHit}) reports that this projectile hit something:
+     * its own impact code runs ({@code onImpact} of throwables and fireballs, an arrow's hit). False: this entity has no impact code.
+     */
+    public boolean mcc$impact(legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult hit) {
+        return false;
+    }
 
     public void setPosition(double x, double y, double z) {
         var m = mcc$entity;
@@ -1454,10 +1505,13 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public void setSize(float width, float height) {
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entitySize(this, width, height);
         mcc$local_width = width;
         mcc$local_height = height;
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
+        else if (mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setSize(mcc$entity, width, height);
     }
 
     public AxisAlignedBB getEntityBoundingBox() {
@@ -1525,7 +1579,16 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void move(MoverType type, double x, double y, double z) {
         var m = mcc$entity;
         if (m != null) {
-            m.move(type == null ? net.minecraft.world.entity.MoverType.SELF : type.mcc$modern(), new net.minecraft.world.phys.Vec3(x, y, z));
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE)) {
+                m.move(type == null ? net.minecraft.world.entity.MoverType.SELF : type.mcc$modern(), new net.minecraft.world.phys.Vec3(x, y, z));
+            }
+            // 1.21's move drops a move of length² <= 1e-7 (about 3e-4 blocks); 1.12 had no such cutoff. Move helpers that ease into their
+            // target (speed in proportion to the distance left) never arrive without the last tiny steps and hover forever: apply them
+            double lengthSqr = x * x + y * y + z * z;
+            if (lengthSqr > 0.0 && lengthSqr <= 1.0E-7 && !m.noPhysics
+                    && m.level().noCollision(m, m.getBoundingBox().move(x, y, z))) {
+                m.setPos(m.getX() + x, m.getY() + y, m.getZ() + z);
+            }
         } else {
             setPosition(mcc$local_posX + x, mcc$local_posY + y, mcc$local_posZ + z);
         }
@@ -1538,7 +1601,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public float getEyeHeight() {
         var m = mcc$entity;
-        return m != null ? m.getEyeHeight() : mcc$local_height * 0.85F;
+        if (m == null) return mcc$local_height * 0.85F;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+            return m.getEyeHeight();
+        }
     }
 
     public double getYOffset() {
@@ -1567,7 +1633,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public Vec3d getLook(float partialTicks) {
         var m = mcc$entity;
-        if (m != null) return Vec3d.mcc$of(m.getViewVector(partialTicks));
+        if (m != null) {
+            var aimed = org.kylepitcock.legacyconnector.core.ClickAim.look(m);
+            return Vec3d.mcc$of(aimed != null ? aimed : m.getViewVector(partialTicks));
+        }
         return getVectorForRotation(mcc$local_rotationPitch, mcc$local_rotationYaw);
     }
 
@@ -1612,7 +1681,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public double getDistanceSq(double x, double y, double z) {
         var m = mcc$entity;
         // through the modern entity, which Sable hooks for blocks on its ships (see the 1.7.10 Entity)
-        if (m != null) return m.distanceToSqr(x, y - (mcc$y() - m.getY()), z);
+        if (m != null) {
+            var p = org.kylepitcock.legacyconnector.core.WorldPositions.project(m.level(), x, y - (mcc$y() - m.getY()), z);
+            return m.distanceToSqr(p.x, p.y, p.z);
+        }
         double dx = mcc$x() - x, dy = mcc$y() - y, dz = mcc$z() - z;
         return dx * dx + dy * dy + dz * dz;
     }
@@ -1622,6 +1694,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public double getDistanceSqToCenter(BlockPos pos) {
+        var m = mcc$entity;
+        if (m != null && org.kylepitcock.legacyconnector.core.WorldPositions.active()) return getDistanceSq(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
         return pos.distanceSqToCenter(mcc$x(), mcc$y(), mcc$z());
     }
 
@@ -1692,7 +1766,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var modern = source.mcc$modern(m.level());
         var host = mcc$host();
         if (host != null) return host.mcc$superHurt(modern, amount);
-        return m.hurt(modern, amount);
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.HURT)) {
+            return m.hurt(modern, amount);
+        }
     }
 
     public boolean isEntityInvulnerable(legacyconnector.v1_12_2.net.minecraft.util.DamageSource source) {
@@ -1769,7 +1845,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public boolean isSneaking() {
-        return mcc$entity != null && mcc$entity.isShiftKeyDown();
+        if (mcc$entity == null) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
+            return mcc$entity.isShiftKeyDown();
+        }
     }
 
     public void setSneaking(boolean value) {
@@ -1900,7 +1979,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     /** Pushes the entity along flowing water and returns whether it is in water (it stops burning; its fall resets). */
     public boolean handleWaterMovement() {
         if (mcc$entity == null) return false;
-        if (!mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D)) return false;
+        // 1.12 went by the water material: a mod's own water fluid counts (its pushing is the fluid type's, done by the game)
+        if (!mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D)
+                && !org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(mcc$entity)) return false;
         mcc$entity.resetFallDistance();
         mcc$entity.clearFire();
         return true;
@@ -1908,7 +1989,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isInsideOfMaterial(legacyconnector.v1_12_2.net.minecraft.block.material.Material material) {
         if (mcc$entity == null || material == null) return false;
-        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.eyeInWater(mcc$entity);
         if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LAVA) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
         return false;
     }
@@ -1922,7 +2003,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
             return mcc$sampleOpaque(mcc$get$noClip(this), mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this),
                     mcc$get$width(this), getEyeHeight(), pos -> world.getBlockState(pos).causesSuffocation());
         }
-        return mcc$entity != null && mcc$entity.isInWall();
+        if (mcc$entity == null) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.IN_WALL)) {
+            return mcc$entity.isInWall();
+        }
     }
 
     /** 1.12's eye-level corner samples, supplied with the caller's world-specific block lookup. */
@@ -1943,7 +2027,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public boolean isNonBoss() {
-        return mcc$entity == null || mcc$entity.canChangeDimensions();
+        // a boss is what modern mods tag as one (c:bosses: the wither, the dragon, mods' bosses). canUsePortal answered false for every dead
+        // entity, so drop handlers asking during death (boss-only drops) saw every mob as a boss
+        return mcc$entity == null || !mcc$entity.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES);
     }
 
     public boolean doesEntityNotTriggerPressurePlate() {
@@ -2056,6 +2142,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void setPortal(BlockPos pos) {
         if (pos == null) return;
+        // a class swap's override reached the game's portal call: replay it with the arguments of the dispatch
+        var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
+        if (pending != null && pending[2] instanceof net.minecraft.world.level.block.Portal portal && pending[3] instanceof net.minecraft.core.BlockPos mp) {
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
+                mcc$entity.setAsInsidePortal(portal, mp);
+            }
+            return;
+        }
         lastPortalVec = new Vec3d(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
         teleportDirection = getHorizontalFacing();
     }
@@ -2083,11 +2177,41 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** Moves to another dimension (the same position in the target level), returning the entity there. */
     public Entity changeDimension(int dimension) {
-        return EntityBridge1122.changeDimension(this, dimension);
+        // Forge 1.12 fired EntityTravelToDimensionEvent from here (and from portals), never from command or transferPlayerToDimension travel
+        var outer = org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.get();
+        org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(Boolean.TRUE);
+        try {
+            return EntityBridge1122.changeDimension(this, dimension);
+        } finally {
+            org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(outer);
+        }
     }
 
+    /** Stuck in a block: speeds up towards the nearest side with room (1.12.2's rules); false when nothing collides. */
     public boolean pushOutOfBlocks(double x, double y, double z) {
-        return false;
+        var m = mcc$entity;
+        if (m == null || m.level().noCollision(m, m.getBoundingBox().deflate(1.0E-7D))) return false;
+        var level = m.level();
+        var pos = net.minecraft.core.BlockPos.containing(x, y, z);
+        double fx = x - pos.getX(), fy = y - pos.getY(), fz = z - pos.getZ();
+        var best = net.minecraft.core.Direction.UP;
+        double nearest = Double.MAX_VALUE;
+        for (var side : new net.minecraft.core.Direction[] {net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST,
+                net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.UP}) {
+            double along = side.getAxis().choose(fx, fy, fz);
+            double distance = side.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? 1.0D - along : along;
+            var next = pos.relative(side);
+            if (distance < nearest && !level.getBlockState(next).isCollisionShapeFullBlock(level, next)) {
+                nearest = distance;
+                best = side;
+            }
+        }
+        double speed = (rand.nextFloat() * 0.2F + 0.1F) * best.getAxisDirection().getStep();
+        var v = m.getDeltaMovement();
+        m.setDeltaMovement(best.getAxis() == net.minecraft.core.Direction.Axis.X ? speed : v.x * 0.75D,
+                best.getAxis() == net.minecraft.core.Direction.Axis.Y ? speed : v.y * 0.75D,
+                best.getAxis() == net.minecraft.core.Direction.Axis.Z ? speed : v.z * 0.75D);
+        return true;
     }
 
     // ------------------------------------------------------------------ names and teams
@@ -2210,11 +2334,17 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean startRiding(Entity vehicle, boolean force) {
         var m = mcc$entity;
-        return m != null && vehicle != null && vehicle.mcc$entity != null && m.startRiding(vehicle.mcc$entity, force);
+        if (m == null || vehicle == null || vehicle.mcc$entity == null) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOUNT)) {
+            return m.startRiding(vehicle.mcc$entity, force);
+        }
     }
 
     public void dismountRidingEntity() {
-        if (mcc$entity != null) mcc$entity.stopRiding();
+        if (mcc$entity == null) return;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.DISMOUNT)) {
+            mcc$entity.stopRiding();
+        }
     }
 
     public void removePassengers() {
@@ -2245,7 +2375,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void updateRidden() {
         var host = mcc$host();
         if (host != null) host.mcc$superRideTick();
-        else if (mcc$entity != null) mcc$entity.rideTick();
+        else if (mcc$entity != null) {
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.RIDE)) {
+                mcc$entity.rideTick();
+            }
+        }
     }
 
     public void applyOrientationToEntity(Entity passenger) {

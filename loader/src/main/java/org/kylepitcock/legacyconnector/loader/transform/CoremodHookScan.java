@@ -41,6 +41,15 @@ public final class CoremodHookScan {
 
     /** Every change the transformers make to the classes of {@code vanillaJar}. */
     public static List<Change> changes(LegacyCoreModTransformers transformers, Path vanillaJar, String mc) throws IOException {
+        return changes(transformers, vanillaJar, mc, ForgeBinPatches.NONE);
+    }
+
+    /**
+     * Every change the transformers make to the classes of {@code vanillaJar} as {@code forge} patched them: legacy coremods were written
+     * against Forge's Minecraft (its added methods and calls), and a patch that misses its target makes some coremods drop every other
+     * patch of that class.
+     */
+    public static List<Change> changes(LegacyCoreModTransformers transformers, Path vanillaJar, String mc, ForgeBinPatches forge) throws IOException {
         NotchNames notch = NotchNames.get(mc);
         Map<String, byte[]> vanilla = new TreeMap<>();
         Map<String, String[]> supers = new HashMap<>();
@@ -52,16 +61,23 @@ public final class CoremodHookScan {
                 String name = e.getName().substring(0, e.getName().length() - 6);
                 if (name.contains("/") && !name.startsWith("net/minecraft/")) continue;
                 try (InputStream in = zip.getInputStream(e)) {
-                    byte[] bytes = in.readAllBytes();
-                    vanilla.put(name, bytes);
-                    ClassReader r = new ClassReader(bytes);
-                    String[] ifaces = r.getInterfaces();
-                    String[] sup = new String[ifaces.length + 1];
-                    sup[0] = r.getSuperName();
-                    System.arraycopy(ifaces, 0, sup, 1, ifaces.length);
-                    supers.put(name, sup);
+                    vanilla.put(name, forge.apply(name, in.readAllBytes()));
                 }
             }
+        }
+        // classes Forge adds to Minecraft's own packages
+        for (String added : forge.addedClasses()) {
+            if (added.contains("/") && !added.startsWith("net/minecraft/") || vanilla.containsKey(added)) continue;
+            byte[] bytes = forge.apply(added, new byte[0]);
+            if (bytes.length > 0) vanilla.put(added, bytes);
+        }
+        for (var v : vanilla.entrySet()) {
+            ClassReader r = new ClassReader(v.getValue());
+            String[] ifaces = r.getInterfaces();
+            String[] sup = new String[ifaces.length + 1];
+            sup[0] = r.getSuperName();
+            System.arraycopy(ifaces, 0, sup, 1, ifaces.length);
+            supers.put(v.getKey(), sup);
         }
         Remapper srg = new Remapper() {
             @Override
@@ -127,21 +143,36 @@ public final class CoremodHookScan {
      * the mods load as before, without their hooks in Minecraft's classes.
      */
     public static void write(LegacyCoreModTransformers transformers, Path vanillaJar, Path file, String mc) {
+        write(transformers, vanillaJar, ForgeBinPatches.NONE, file, mc);
+    }
+
+    public static void write(LegacyCoreModTransformers transformers, Path vanillaJar, ForgeBinPatches forge, Path file, String mc) {
         try {
             long start = System.nanoTime();
-            List<Change> changes = changes(transformers, vanillaJar, mc);
+            List<Change> changes = changes(transformers, vanillaJar, mc, forge);
             List<CoremodHookDiscovery.Hook> hooks = hooks(changes);
             CoremodAdditionMixins.record(mc, changes);
+            CoremodClassSwaps.write(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-swaps-")), mc);
             writeStructure(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-structure-")), mc);
             if (hooks.isEmpty()) {
                 Files.deleteIfExists(file);
                 return;
             }
+            // a hook whose result the transformer stores into a field it added to the class: the sixth column names that field's state key (CoremodFields)
+            java.util.Set<String> addedFields;
+            try {
+                addedFields = CoremodAddedFields.keys(changes);
+            } catch (RuntimeException e) {
+                addedFields = java.util.Set.of();
+            }
             StringBuilder text = new StringBuilder();
             for (CoremodHookDiscovery.Hook h : hooks) {
                 // pre-1.7 lists name 1.7.10's classes: the run time's places (CoremodSites) are keyed by those (PreSeventeenKeys)
                 text.append(PreSeventeenKeys.toSeventeen(mc, h.site())).append('\t').append(h.owner()).append('\t').append(h.name()).append('\t')
-                        .append(PreSeventeenKeys.toSeventeen(mc, h.desc())).append('\t').append(h.combineOp()).append('\n');
+                        .append(PreSeventeenKeys.toSeventeen(mc, h.desc())).append('\t').append(h.combineOp());
+                String store = h.store();
+                if (!store.isEmpty() && addedFields.contains(store)) text.append('\t').append(store);
+                text.append('\n');
             }
             Files.createDirectories(file.getParent());
             Files.writeString(file, text, StandardCharsets.UTF_8);
@@ -167,8 +198,20 @@ public final class CoremodHookScan {
             Files.deleteIfExists(file);
             return;
         }
+        // an added instance field the transformer initialises in a constructor it patched: its initialiser is a sixth column (the run time's CoremodFields reads it)
+        Map<String, String> inits;
+        try {
+            inits = CoremodAddedFields.initializers(changes);
+        } catch (RuntimeException e) {
+            inits = Map.of();
+        }
         StringBuilder text = new StringBuilder();
-        for (CoremodHookDiscovery.Addition a : out.values()) text.append(a).append('\n');
+        for (CoremodHookDiscovery.Addition a : out.values()) {
+            text.append(a);
+            String init = a.kind().equals("field") ? inits.get(a.className() + "." + a.name() + ":" + a.desc()) : null;
+            if (init != null && !init.isEmpty()) text.append('\t').append(init);
+            text.append('\n');
+        }
         Files.createDirectories(file.getParent());
         Files.writeString(file, text, StandardCharsets.UTF_8);
         LOG.info("Legacy Connector: legacy coremods added {} interface(s), field(s) and method(s) to {} of Minecraft {}'s classes (listed in {}; interfaces of mod jars and their accessors are applied as mixins)",

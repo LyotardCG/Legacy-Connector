@@ -99,3 +99,18 @@ What was missing (and is added):
 4. **Tropicraft 1.4.7 `RenderPlayerTransformer`** (2 classes) and **Starminer 1.6.4 `SMTransformer`**: the transformers name OBFUSCATED vanilla classes (`uk`, `c`) while the loader serves deobfuscated names only; fix: serve those names through `NotchNames` as bare classes.
 5. 1.5.2: no failures.
 
+## Round 3 (2026-12-10): added instance fields reachable from everywhere
+
+Added instance fields were reachable only through the generated accessors (`CoremodState`); a mod's direct `getfield`/`putfield` went to the linker's
+missing-member storage and reflection found nothing (the 1.12.2 `ReflectionHelper` even returned its dummy field). Now: `loader/.../transform/CoremodAddedFields`
+finds each transformer's added instance fields and their constructor initialiser (`new X()` or a constant: the round-2 "constant store" gap) from the scan's
+before/after classes and rewrites every GETFIELD/PUTFIELD of them in the mod set (also through a jar subclass of the game class) into calls to the runtime
+`v1_7_10/bridge/CoremodFields` (same stack shape; fields the shim already has, real or `mcc$get$`, are left alone). `CoremodAdditionMixins` accessors use the
+same store. Reflection: `ReflectionCompat.getDeclaredField/getField` fall back to `CoremodFields.reflect`, a stand-in `Field` (`CoremodFields$Slot`) whose
+`get`/`set`/typed setters are routed to the store; the 1.12.2 `ReflectionHelper` does the same. Lists: `coremod-structure-<mc>.txt` gained an initialiser
+column, the hook list a store column (the added field a hook's result is written to). Limits: the stand-in reports the Slot member's name and declaring
+class; MethodHandles made from it do not reach the store; `Field.getByte/getShort/getChar` are not redirected for legacy code. Test:
+`loader/src/test/.../CoremodAddedFieldsTest`.
+
+Status 2026-12-12 (coremod gaps worker): 2. LP/Thermal Dynamics: an exit request of a transformer while Minecraft is scanned is now a recorded failure of that transformer (`LegacyCoreModTransformers.scanFailures()`, one warning), the game is not asked to exit (the shim's `exitJava` throws, `JdkCompat.exitRequested`). 3. INpureCore: fixed earlier (`FMLRelaunchLog` has the instance logger field, commit dadcaca17). 4. Obfuscated vanilla names (notch tables of 1.6.4, 1.5.2, 1.4.7) are served by the coremod class loader as bare classes (`notchStub`); not run against the Tropicraft 1.4.7 / Starminer 1.6.4 jars (not in the local libraries). 1. CodeChickenCore/NEI without a CodeChickenLib jar: **not done**: the transformers need the real `codechicken.lib.asm` code (`ObfMapping`, `ASMBlock`, `InsnComparator`, `ModularASMTransformer`: a few thousand lines of LGPL code); with the CCL jar in the pack (NEI always needs it) the jar is on the coremod class path and the transformers run. A clean-room reimplementation is the only way and was judged out of proportion.
+

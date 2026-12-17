@@ -68,9 +68,15 @@ public class DataSerializers {
                 return id == 0 ? Optional.absent() : Optional.of(Block.getStateById(id));
             }, v -> v);
     public static final DataSerializer<Boolean> BOOLEAN = of((b, v) -> b.writeBoolean(v), PacketBuffer::readBoolean, v -> v);
-    /** Armor stand rotations (a synthesized type here): written as three floats by the value's own fields when present. */
-    public static final DataSerializer<Object> ROTATIONS = of((b, v) -> {
-    }, b -> null, v -> v);
+    /**
+     * Three floats, as 1.12 wrote them. It used to write nothing and read null: a value synced this way never reached the client (Portal Gun
+     * sends its projectiles' velocity as Rotations, so on the client they hung where they were fired).
+     */
+    public static final DataSerializer<legacyconnector.v1_12_2.net.minecraft.util.math.Rotations> ROTATIONS = of((b, v) -> {
+        b.writeFloat(v == null ? 0F : v.getX());
+        b.writeFloat(v == null ? 0F : v.getY());
+        b.writeFloat(v == null ? 0F : v.getZ());
+    }, b -> new legacyconnector.v1_12_2.net.minecraft.util.math.Rotations(b.readFloat(), b.readFloat(), b.readFloat()), v -> v);
     public static final DataSerializer<BlockPos> BLOCK_POS = of(PacketBuffer::writeBlockPos, PacketBuffer::readBlockPos, v -> v);
     public static final DataSerializer<Optional<BlockPos>> OPTIONAL_BLOCK_POS = of((b, v) -> {
         b.writeBoolean(v.isPresent());

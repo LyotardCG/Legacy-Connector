@@ -1,0 +1,61 @@
+# Classes of Thaumcraft 6 (6.1.BETA26) that 1.12.2 add-ons link against and Thaumaturge has no equivalent for.
+# Legacy Connector takes them from the user's own Thaumcraft 6 jar in mods/1.12.2/api/ (translated at launch, never loaded as a mod)
+# and adds them to this provider when the game starts (loader LegacyApiDonors). This jar holds none of them.
+# One pattern per line: * stays inside one folder, ** spans folders.
+# A private build takes the public API from the user's own translated BETA26 jar.
+# The mod entry point, mixins, assets, game implementation and registrations stay out.
+thaumcraft/api/**/*.class
+thaumcraft/common/world/aura/AuraChunk.class
+# Addons extend these classes and call the original multi-block and hit-testing algorithms.
+thaumcraft/codechicken/lib/**/*.class
+thaumcraft/common/lib/crafting/DustTriggerMultiblock*.class
+thaumcraft/common/entities/construct/EntityArcaneBore*.class
+thaumcraft/common/entities/construct/EntityOwnedConstruct*.class
+thaumcraft/common/entities/monster/EntityPech*.class
+thaumcraft/common/entities/monster/EntityEldritchGuardian*.class
+thaumcraft/common/entities/monster/tainted/EntityTaintCrawler*.class
+thaumcraft/common/lib/network/FakeNetHandlerPlayServer*.class
+thaumcraft/common/entities/ai/pech/*.class
+thaumcraft/common/entities/monster/boss/EntityEldritchWarden*.class
+thaumcraft/common/entities/monster/boss/EntityThaumcraftBoss*.class
+thaumcraft/common/entities/monster/tainted/EntityTaintacle*.class
+# Thaumcraft Fix's entity hooks and golem renderer reference these exact TC6 runtime types.
+thaumcraft/common/entities/monster/boss/EntityEldritchGolem.class
+thaumcraft/common/entities/monster/EntitySpellBat.class
+thaumcraft/common/golems/client/PartModelClaws.class
+thaumcraft/common/items/ItemTCBase.class
+# Thaumcraft Fix's remaining exact legacy targets and runtime hook signatures.
+thaumcraft/common/entities/monster/EntityEldritchCrab.class
+thaumcraft/common/entities/monster/EntityFireBat.class
+thaumcraft/common/entities/monster/EntityWisp.class
+thaumcraft/common/items/casters/ItemFocus.class
+thaumcraft/common/lib/crafting/ContainerFake.class
+thaumcraft/common/world/aura/AuraHandler.class
+thaumcraft/common/world/aura/AuraThread.class
+thaumcraft/common/world/aura/AuraWorld.class
+# Thaumic Augmentation subclasses and directly instantiates these TC6 mobs. Package only their
+# original class implementations; ConfigEntities is intentionally omitted so no old entity IDs
+# or duplicate registrations are installed beside Thaumaturge.
+thaumcraft/common/entities/monster/EntityInhabitedZombie.class
+thaumcraft/common/entities/monster/boss/EntityTaintacleGiant.class
+thaumcraft/common/entities/monster/tainted/EntityTaintSeed.class
+thaumcraft/common/entities/monster/tainted/EntityTaintSeedPrime.class
+# Thaumcraft Fix's client tick subscription reflects this exact TC6 event helper.
+thaumcraft/client/lib/events/RenderEventHandler.class
+# RenderEventHandler eagerly constructs these exact TC6 client handlers. Their static setup only
+# creates client helper state/resource locations; retain the original implementations and their
+# nested helper rather than leaving the subscribed client tick path half-linkable.
+thaumcraft/client/lib/events/HudHandler*.class
+thaumcraft/client/lib/events/WandRenderingHandler*.class
+thaumcraft/client/lib/events/ShaderHandler*.class
+# Thaumic Augmentation and Thaumcraft Fix reference these exact runtime classes from their
+# registration/model/event paths. None declares a mod entrypoint or performs registry setup.
+thaumcraft/client/lib/obj/AdvancedModelLoader.class
+thaumcraft/common/lib/network/fx/PacketFXFocusPartImpact*.class
+thaumcraft/common/golems/client/PartModelBreakers.class
+thaumcraft/common/blocks/BlockTC.class
+thaumcraft/common/items/IThaumcraftItems.class
+thaumcraft/common/blocks/basic/BlockBannerTCItem*.class
+thaumcraft/common/blocks/basic/BlockPillar*.class
+thaumcraft/common/golems/GolemProperties*.class
+assets/thaumcraft/lang/LICENSE

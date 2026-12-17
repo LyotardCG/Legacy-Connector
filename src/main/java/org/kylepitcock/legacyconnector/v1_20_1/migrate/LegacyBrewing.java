@@ -60,8 +60,11 @@ public final class LegacyBrewing {
     private static final List<Mix<Item>> ADDED_CONTAINER_MIXES = new CopyOnWriteArrayList<>();
     private static final List<Ingredient> ADDED_CONTAINERS = new CopyOnWriteArrayList<>();
     private static final List<IBrewingRecipe> ADDED_RECIPES = new CopyOnWriteArrayList<>();
-    /** {@code addMix(from, ingredient, to)} calls: replayed as the builder's own {@code addMix}. */
+    /** {@code addMix(from, ingredient, to)} calls (the ingredient an Item or an Ingredient): replayed as the builder's own {@code addMix}. */
     private static final List<Object[]> SIMPLE_MIXES = new CopyOnWriteArrayList<>();
+    /** {@code addContainer(item)} and {@code addContainerRecipe(from, ingredient, to)} calls: replayed as the builder's own methods. */
+    private static final List<Item> SIMPLE_CONTAINERS = new CopyOnWriteArrayList<>();
+    private static final List<Object[]> SIMPLE_CONTAINER_MIXES = new CopyOnWriteArrayList<>();
     private static boolean hooked;
 
     private static synchronized void hook() {
@@ -73,7 +76,25 @@ public final class LegacyBrewing {
     /** Puts everything the mods added into the builder of one brewing registry build. */
     private static void replay(RegisterBrewingRecipesEvent event) {
         PotionBrewing.Builder builder = event.getBuilder();
-        for (Object[] m : SIMPLE_MIXES) builder.addMix(BuiltInRegistries.POTION.wrapAsHolder((Potion) m[0]), (Item) m[1], BuiltInRegistries.POTION.wrapAsHolder((Potion) m[2]));
+        for (Item container : SIMPLE_CONTAINERS) {
+            try {
+                builder.addContainer(container);
+            } catch (RuntimeException ignored) {
+                // not a potion item: 1.20.1 refused it as well
+            }
+        }
+        for (Object[] m : SIMPLE_CONTAINER_MIXES) {
+            for (Item ingredient : itemsOf(m[1])) {
+                try {
+                    builder.addContainerRecipe((Item) m[0], ingredient, (Item) m[2]);
+                } catch (RuntimeException ignored) {
+                    // not potion items: 1.20.1 refused them as well
+                }
+            }
+        }
+        for (Object[] m : SIMPLE_MIXES) {
+            for (Item ingredient : itemsOf(m[1])) builder.addMix(BuiltInRegistries.POTION.wrapAsHolder((Potion) m[0]), ingredient, BuiltInRegistries.POTION.wrapAsHolder((Potion) m[2]));
+        }
         for (Ingredient container : ADDED_CONTAINERS) {
             for (ItemStack s : container.getItems()) {
                 try {
@@ -284,10 +305,50 @@ public final class LegacyBrewing {
 
     // ---- writes -----------------------------------------------------------------------------------------------------------------------------
 
+    /**
+     * {@code new PotionBrewing()}: 1.20.1's brewing class had a public no-argument constructor that mods used only to reach its static methods through an
+     * accessor interface ({@code ((Accessor) new PotionBrewing()).callAddMix(...)}). 1.21.1 builds it from a builder; the empty instance stands in.
+     */
+    public static PotionBrewing newBrewing() {
+        return PotionBrewing.EMPTY;
+    }
+
     /** {@code PotionBrewing.addMix(from, ingredient, to)}. */
     public static void addPotionMix(Potion from, Item ingredient, Potion to) {
         SIMPLE_MIXES.add(new Object[] {from, ingredient, to});
         hook();
+    }
+
+    /** A potion mix whose ingredient is an {@link Ingredient}: one mix per item it matches, read when the brewing registry is built (tags are bound then). */
+    public static void addPotionMix(Potion from, Ingredient ingredient, Potion to) {
+        SIMPLE_MIXES.add(new Object[] {from, ingredient, to});
+        hook();
+    }
+
+    /** {@code PotionBrewing.addContainer(container)}: an item potions are brewed in (a potion item). */
+    public static void addContainer(Item container) {
+        SIMPLE_CONTAINERS.add(container);
+        hook();
+    }
+
+    /** {@code PotionBrewing.addContainerRecipe(from, ingredient, to)}: a mix from one potion container to another (potion to splash potion). */
+    public static void addContainerMix(Item from, Item ingredient, Item to) {
+        SIMPLE_CONTAINER_MIXES.add(new Object[] {from, ingredient, to});
+        hook();
+    }
+
+    /** A container mix whose ingredient is an {@link Ingredient}: one mix per item it matches. */
+    public static void addContainerMix(Item from, Ingredient ingredient, Item to) {
+        SIMPLE_CONTAINER_MIXES.add(new Object[] {from, ingredient, to});
+        hook();
+    }
+
+    /** The items of a stored mix ingredient: the item itself, or every item an {@link Ingredient} matches. */
+    private static List<Item> itemsOf(Object ingredient) {
+        if (ingredient instanceof Item item) return List.of(item);
+        List<Item> items = new ArrayList<>();
+        if (ingredient instanceof Ingredient i) for (ItemStack s : i.getItems()) if (!s.isEmpty() && !items.contains(s.getItem())) items.add(s.getItem());
+        return items;
     }
 
     /** {@code BrewingRecipeRegistry.addRecipe(recipe)}: a recipe implementing the NeoForge interface (the 1.20.1 one has the same three methods). */
@@ -347,5 +408,45 @@ public final class LegacyBrewing {
                 }
             }
         }
+    }
+
+    // Forge 1.20.1's BrewingRecipeRegistry was static; NeoForge 1.21.1 keeps one per PotionBrewing (the level's), with these methods as instance methods of
+    // the same name and descriptor: a static call of them failed (IncompatibleClassChangeError: "Expected static method"), once per item asked about.
+
+    /** {@code BrewingRecipeRegistry.isValidIngredient(stack)}: the stack is an ingredient of some brewing recipe, vanilla mixes included. */
+    public static boolean isValidIngredient(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        PotionBrewing b = current();
+        if (b != null) return b.isIngredient(stack);
+        for (IBrewingRecipe r : recipes()) if (r.isIngredient(stack)) return true;
+        return false;
+    }
+
+    /** {@code BrewingRecipeRegistry.isValidInput(stack)}: the stack can go into a bottle slot. */
+    public static boolean isValidInput(ItemStack stack) {
+        PotionBrewing b = current();
+        if (b != null) return b.isInput(stack);
+        for (IBrewingRecipe r : recipes()) if (r.isInput(stack)) return true;
+        return false;
+    }
+
+    /** {@code BrewingRecipeRegistry.getOutput(input, ingredient)}: the first recipe's output, else the vanilla mix; empty when nothing brews. */
+    public static ItemStack getOutput(ItemStack input, ItemStack ingredient) {
+        if (input.isEmpty() || ingredient.isEmpty()) return ItemStack.EMPTY;
+        for (IBrewingRecipe r : recipes()) {
+            ItemStack out = r.getOutput(input, ingredient);
+            if (!out.isEmpty()) return out;
+        }
+        PotionBrewing b = current();
+        if (b != null && b.hasMix(input, ingredient)) {
+            ItemStack out = b.mix(ingredient, input.copy());
+            if (!out.isEmpty()) return out;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** {@code BrewingRecipeRegistry.hasOutput(input, ingredient)}. */
+    public static boolean hasOutput(ItemStack input, ItemStack ingredient) {
+        return !getOutput(input, ingredient).isEmpty();
     }
 }

@@ -152,6 +152,25 @@ public class PlayerList {
         return m == null ? new UserListIPBans((java.io.File) null) : new UserListIPBans(m.getIpBans());
     }
 
+    /** Phantom: the player limit, read from the server's list. */
+    @Deprecated protected int maxPlayers;
+    /** Phantom: the view distance in chunks. */
+    @Deprecated private int viewDistance;
+    /** Phantom: the whitelist. */
+    @Deprecated private UserListWhitelist whiteListedPlayers;
+
+    public static int mcc$get$maxPlayers(PlayerList list) {
+        return list.getMaxPlayers();
+    }
+
+    public static int mcc$get$viewDistance(PlayerList list) {
+        return list.getViewDistance();
+    }
+
+    public static UserListWhitelist mcc$get$whiteListedPlayers(PlayerList list) {
+        return list.getWhitelistedPlayers();
+    }
+
     public UserListWhitelist getWhitelistedPlayers() {
         var m = modern();
         return m == null ? new UserListWhitelist((java.io.File) null) : new UserListWhitelist(m.getWhiteList());

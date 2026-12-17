@@ -12,7 +12,7 @@
 
 **Run unmodified legacy Forge mods on NeoForge 1.21.1.**
 
-Legacy Connector loads mods built for **Minecraft 1.7.10, 1.12.2, 1.6.4, 1.5.2, 1.4.7, Forge 1.20.1 and Beta 1.7.3** (1.2.5 in alpha) next to modern NeoForge 1.21.1 mods. Each legacy jar is translated when the game loads and runs as a normal NeoForge mod. It's the same idea as Sinytra Connector, but for old Forge mods instead of Fabric. Your original jars are never modified.
+Legacy Connector loads mods built for **Minecraft 1.7.10, 1.12.2, 1.6.4, 1.5.2, 1.4.7, Forge 1.20.1 and Beta 1.7.3** (1.2.5 and 1.7.2 in alpha) next to modern NeoForge 1.21.1 mods. Each legacy jar is translated when the game loads and runs as a normal NeoForge mod. It's the same idea as Sinytra Connector, but for old Forge mods instead of Fabric. Your original jars are never modified.
 
 It's **built for mods that only exist on these old versions** and never got a 1.21.1 port. Maturity differs per version (table below), so back up your worlds before you try a new mod set.
 
@@ -25,7 +25,7 @@ It's **built for mods that only exist on these old versions** and never got a 1.
 - **Old mods, unmodified.** For each version, Legacy Connector provides that old game's API itself: the engine, block and item ids, world generation, packets, and the rendering of old blocks and items. So even mods that use the game's internals run: Thaumcraft, Witchery, BuildCraft, Thermal Expansion, RedPower and more.
 - **Plays well with modern mods.** Legacy content joins the game the way a modern mod's does: biomes, placed features, loot tables, village pools, data packs. It works with your other mods, and data packs can tweak it.
 - **Containers are capabilities.** Legacy machines and items are NeoForge item, fluid and energy capabilities: RF and Forge Energy, IC2 EU and BuildCraft MJ. Hoppers, Create and modern cables work with them.
-- **Outdated libraries are bridged** to their modern equivalents instead of being loaded: Baubles to Curios, Waila to Jade, NEI to JEI, Patchouli to Patchouli, CoFH RF to NeoForge energy, and in 1.12.2 MixinBooter, CraftTweaker, Thaumcraft 6, Better Questing and Avaritiaddons to their native successors.
+- **Outdated libraries are bridged** to their modern equivalents instead of being loaded: Baubles to Curios, Waila and The One Probe to Jade, NEI to JEI, Patchouli to Patchouli, CoFH RF to NeoForge energy, Forestry 4 to Forestry Community Edition, and in 1.12.2 MixinBooter, CraftTweaker, Thaumcraft 6, Better Questing and Avaritiaddons to their native successors.
 - **Coremods.** Coremods that patch other mods run as they did. Coremods that patch Minecraft's own classes are replayed at the matching places of the modern game; this is experimental.
 - **Servers too.** Legacy mods run on a dedicated server. Client-only mods are skipped there.
 - **Fast after the first launch.** Translations are cached, and `logs/legacyconnector-report.txt` lists what was detected for each jar.
@@ -41,10 +41,15 @@ It's **built for mods that only exist on these old versions** and never got a 1.
 | **1.4.7** | `mods/1.4.7/` | 🧪 Alpha | RedPower 2, BuildCraft, ComputerCraft, Applied Energistics |
 | **Forge 1.20.1** | `mods/1.20.1/` | 🧪 Alpha (remapped in place) | CoFH Core, Thermal Foundation, Terramity, Palladium, Another Furniture |
 | **Beta 1.7.3** | `mods/b1.7.3/` (jars or zips) | 🧪 Alpha (contributor-maintained) | ModLoader and Forge 1.0 era mods |
+| 1.7.2 | `mods/1.7.2/` | 🧪 Alpha | Forge 1.7.2 mods, run on the 1.7.10 layer as they are |
 | 1.2.5 | `mods/1.2.5/` | 🧪 Alpha | Small ModLoader / early Forge mods |
-| 1.19.2, 1.18.2, 1.16.5 | | Planned | Stages on top of the 1.20.1 support |
+| 1.19.2 | `mods/1.19.2/` | 🧪 Alpha (started) | Forge 1.19.2 mods, renamed to 1.20.1 and run on the 1.20.1 support; early, link-checked only |
+| 1.18.2 | `mods/1.18.2/` | 🧪 Alpha (started) | Forge 1.18.2 mods, renamed to 1.19.2 and 1.20.1 and run on the 1.20.1 support; early: an ATM 7 server gets through mod loading but does not start yet, structures not yet |
+| 1.16.5 | `mods/1.16.5/` | 🧪 Alpha (started) | Forge 1.16.5 mods, translated stage by stage up to 1.20.1 and run on the 1.20.1 support; early: a server with an ATM 6 set starts and generates the world; not played in a client yet |
 
-Not planned: 1.8 to 1.11.2, and the Alpha/early-Beta jar-mod era. Details per version are under "What to expect per version" below.
+Planned in this order, one at a time (maintainer, 2026-12-13): 1.11.2 (started, alpha), then 1.10.2, 1.9.4 and 1.8.9. Not planned: the Alpha/early-Beta jar-mod era. Details per version are under "What to expect per version" below.
+
+**Forge 1.20.1 mods that cannot load.** A 1.20.1 mod that throws while it loads is left out and named in `logs/legacyconnector-report.txt`, and the game starts without it; it is skipped on the next launch. This includes a mod whose constructor fails or whose main class needs a class that is missing; a mod whose event-subscriber classes cannot be loaded still stops that launch. When a 1.20.1 library has a NeoForge 1.21.1 build (GeckoLib, Curios, Architectury, Pehkui and others), install that build: the report says for each dependency whether it is bridged, translated or missing. This is new and has had little testing in game.
 
 ## Download
 
@@ -61,7 +66,7 @@ Not planned: 1.8 to 1.11.2, and the Alpha/early-Beta jar-mod era. Details per ve
 3. If a mod needs a library (CodeChickenLib, CoFH Core, etc.), add that library's jar for the same old version too.
 4. Each version has its own folder inside `mods`:
 
-   `mods/1.7.10/`, `mods/1.12.2/`, `mods/1.6.4/`, `mods/1.5.2/`, `mods/1.4.7/`, `mods/1.20.1/`, `mods/b1.7.3/`, `mods/1.2.5/`
+   `mods/1.7.10/`, `mods/1.12.2/`, `mods/1.6.4/`, `mods/1.5.2/`, `mods/1.4.7/`, `mods/1.20.1/`, `mods/b1.7.3/`, `mods/1.2.5/`, `mods/1.7.2/`
 
    Legacy jars you drop into `mods` itself are moved there for you on launch (`legacy.autoSortMods=false` turns that off).
 5. **Start the game.** The first launch translates each legacy jar, with a progress bar on the loading screen. The result is cached, so later launches are fast.
@@ -106,10 +111,6 @@ All taken in a real game client on NeoForge 1.21.1, with unmodified legacy mods 
 **Fisk's Superheroes: Doctor Octopus with his tentacles deployed and the suit's abilities**
 
 ![Fisk's Superheroes Doctor Octopus](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/fisk-doc-ock.png)
-
-**OreSpawn's The King, with a modern boss bar**
-
-![OreSpawn's The King](https://raw.githubusercontent.com/KyleBeep/Legacy-Connector/master/docs/images/orespawn-king-bossbar.png)
 
 **A vanilla village in All the Mods 10 with Witchery's town walls, keep, and watchtowers, and Thaumcraft's wizard tower, built by their legacy village code**
 
@@ -170,15 +171,20 @@ Per version, some items differ; the notes in brackets say where.
 | If a legacy mod needs... | Install this modern mod | What you get |
 | --- | --- | --- |
 | Baubles | **Curios** | Bauble items go in Curios slots |
-| NotEnoughItems or JEI (1.12.2) | **JEI** | The old mods' recipe pages show up in JEI |
+| NotEnoughItems or JEI (1.12.2) | **JEI** or **EMI** | The old mods' recipe pages show up in JEI. With EMI and no JEI, NotEnoughItems recipe pages show up in EMI |
 | Waila | **Jade** | Old mods' tooltips show in Jade |
 | Patchouli (1.12.2) | **Patchouli** | Old mods' guide books open in Patchouli |
+| Forestry add-ons (1.7.10) | **Forestry Community Edition** | Gendustry, Magic Bees and other add-ons: their bees, mutations, machine recipes and backpacks become Forestry content |
+| RPLE colored lights (1.7.10) | **Colorful Lighting** | RPLE itself is not loaded. The light colors from your `config/rple` files, your RPLE jar and the mods that register colors become Colorful Lighting's colors |
+| Fluidlogged API (1.12.2) | nothing, built in | Old blocks that hold water use the game's own waterlogging |
+| Farmer's Delight Legacy add-ons (1.12.2) | **Farmer's Delight** | Old add-ons' cooking pot and cutting board recipes, heat sources and knives go into the modern mod. They need the Farmer's Delight Legacy jar as an API library, as for Tinkers' below |
+| Twilight Forest add-ons (1.12.2) | **Twilight Forest** | Old add-ons use the modern mod. They need the Twilight Forest 1.12.2 jar as an API library, as for Tinkers' below |
 | CoFH RF / Redstone Flux | nothing, built in | Old machines and modern cables connect (1 RF = 1 FE) |
 | MixinBooter (1.12.2) | nothing, built in | Mods that need it just work |
 | CraftTweaker add-ons (1.12.2) | **CraftTweaker** | Old add-ons' commands and recipe changes work with it |
 | MineTweaker 3 add-ons (1.7.10) | **CraftTweaker** | Same, for 1.7.10 add-ons. Your own old `.zs` scripts are not run: write them for CraftTweaker |
 | Thaumcraft 6 add-ons (1.12.2) | **Thaumaturge** | Old Thaumcraft 6 add-ons use Thaumaturge's aspects and recipes |
-| Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors: [examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api) |
+| Thaumcraft 4 add-ons (1.7.10) | **Thaumaturge** | Optional extra mod for pack authors, built with your own Thaumcraft 4 jar as API: add-on recipes, item aspects, essentia tiles and wand vis go to Thaumaturge, and add-ons that call Thaumcraft 4's own `ConfigItems` classes load (server-tested with Automagy, Thaumic Exploration, Thaumic Tinkerer, Thaumic Horizons, Thaumic Energistics, Forbidden Magic; not tried in a client; infusion enchantments are not bridged) ([examples/thaumaturge-tc4-api](examples/thaumaturge-tc4-api)) |
 | Tinkers' Construct add-ons (1.12.2) | **Modern Foundry** or **Neo Tinkers'** | Install either one. Old add-ons that use Tinkers' API (fluids, materials, tool rendering) work with it. They need the original 1.12.2 Tinkers jar: put it in `mods/1.12.2/api/`, or just leave it in `mods` and Legacy Connector moves it there for you ([how](docs/wiki/Bridges.md#original-1122-apis-alongside-a-native-replacement)) |
 | Tinkers' Construct add-ons (1.7.10) | **Modern Foundry** or **Neo Tinkers'** | Install either one. The old Tinkers' Construct then does not run (its jar is still needed for add-ons). The tool materials, melting, casting and alloys that add-ons add go into the modern mod. Add-ons that need the old mod's own items or blocks will not work |
 | Avaritiaddons (1.12.2) | **Re:Avaritia** | Old extreme crafting recipes map to the modern mod |
@@ -211,11 +217,14 @@ Settings are in `config/legacyconnector.properties`. The file is created with co
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `mods.skip` | empty | Legacy mod ids to leave out entirely |
-| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `betterquesting`, `betterquesting1122`, `hqm`, `gtnhmixins`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`) instead of its modern replacement |
-| `versions.minecraft125`, `experimental.forge1201` | `true` | Turn 1.2.5 or Forge 1.20.1 support off |
+| `bridges.<name>.enabled` | `true` | `false` loads the legacy library (`baubles`, `waila`, `theoneprobe1122`, `nei`, `cofhEnergy`, `patchouli`, `mixinbooter`, `crafttweaker1122`, `avaritia1122`, `betterquesting`, `betterquesting1122`, `hqm`, `gtnhmixins`, `minetweaker1710`, `thaumcraft1710`, `tconstruct1710`, `tconstruct1122`, `forestry`) instead of its modern replacement |
+| `versions.minecraft125`, `versions.minecraft172`, `versions.minecraft1112`, `versions.minecraft1182`, `versions.minecraft1192`, `versions.minecraft1165`, `experimental.forge1201` | `true` | Turn 1.2.5, 1.7.2, 1.11.2, 1.18.2, 1.19.2, 1.16.5 or Forge 1.20.1 support off |
 | `deepLayer.enabled` | `true` | Spreads legacy ores down to the modern world bottom, with the same amount per chunk as the original mod |
 | `legacyBiomeFrequency` | `1.0` | How much overworld land legacy biomes take (`0` = none in new chunks) |
+| `worldgen.modernDimensionTerrain` | `false` | `eligible`: 1.7.10 mod dimensions built on the standard height noise get modern terrain, blended smoothly across biome borders; `true`: every mod dimension (map-driven ones lose their shape); `false`: none |
+| `dimensions.names`, `biomes.names`, `blocks.names` | `default` | Readable names for numbered legacy content: dimensions such as `lotr:middle_earth`, biomes, unreadable block/item ids (`modid:legacy:name` entries); old ids keep working; every start writes the resolved table to `config/legacyconnector/names.txt` |
 | `villages.legacyBuildings` | `true` | Legacy village buildings join the vanilla village pools |
+| `oreDictionary.sameThings` | `false` | `true`: a legacy mod's plant, sapling, leaves, log, planks, food or seed shares a tag with another mod's item of the same kind and name, and legacy recipes take any of them ([details](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Recipes.md#the-same-thing-from-different-mods)) |
 | `modernizeTextures` | `true` | Swaps old vanilla art inside legacy textures for the modern vanilla textures |
 
 Every key (textures, ore backgrounds, world height, coremods, energy rates, performance switches, ...) is on the [Configuration page](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Configuration.md).
@@ -267,20 +276,31 @@ IDs tab-complete.
 
 ## Writing addons
 
-Other NeoForge mods can add modern support to legacy mods (every supported version) through a small public API (version 0.3): lifecycle events, access to legacy classes,
-modern/legacy stack and tile conversion, and NeoForge capabilities for legacy tile entities. Guide, support matrix and example addon (modern aspects for Thaumcraft 4):
+Other NeoForge mods can build on the legacy mods (every supported version) through a small public API that ships inside the jar (version 0.4): load phase events,
+access to legacy classes by their original names, conversion of items, blocks, fluids and tile entities between legacy and modern, NeoForge capabilities for legacy
+tile entities and items, a read-only view of the legacy ore dictionary and tool materials, inter-mod messages to legacy mods (0.4), and (new in 0.5, not in a release yet) changes to the recipes translated from legacy mods and blocks that legacy code reads as other blocks.
+Guide, support matrix and example addon (modern aspects for Thaumcraft 4):
 [Addon API](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Addon-API.md).
+[Legacy Connector Extras](https://github.com/KyleBeep/Legacy-Connector-Extras) is an optional addon built on it.
 
 ## Roadmap
 
-✅ 1.7.10 → ✅ **1.12.2** (beta) → **1.6.4** (beta) → **1.5.2** (alpha) → **1.4.7** (alpha) → **1.20.1** (alpha) → **1.2.5** (alpha, pulled forward 2026-11-16) → **1.19.2** → **1.18.2** → **1.16.5**
+✅ 1.7.10 → ✅ **1.12.2** (beta) → **1.6.4** (beta) → **1.5.2** (alpha) → **1.4.7** (alpha) → **1.20.1** (alpha) → **1.2.5** (alpha, pulled forward 2026-11-16) → **1.19.2** → **1.18.2** → **1.16.5** (started)
 
-Beta 1.7.3 (alpha) was added on a contributor's request, outside this order. 1.19.2, 1.18.2 and 1.16.5 are planned as a chain of stages on top of the 1.20.1 pipeline ([plan](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Legacy-1.16-1.19-Plan.md), [roadmap](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Version-Roadmap.md)). 1.8 to 1.11.2 are not planned.
+Beta 1.7.3 (alpha) was added on a contributor's request, outside this order. 1.19.2, 1.18.2 and 1.16.5 are planned as a chain of stages on top of the 1.20.1 pipeline ([plan](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Legacy-1.16-1.19-Plan.md), [roadmap](https://github.com/KyleBeep/Legacy-Connector/blob/master/docs/wiki/Version-Roadmap.md)). 1.11.2 (started, alpha), 1.10.2, 1.9.4 and 1.8.9 follow in that order, as layers over the 1.12.2 shim.
+
+## AI disclosure
+
+I build most of this project with Claude Code: I decide what gets worked
+on, and it writes most of the code, tests and documentation. Many replies in the issue tracker are written by it too; those end with
+"(Written by Claude Code)". Fixes are often made from the code and your logs instead of by playing, so each reply says what was actually
+tested and what was not. Contributions from other people are listed under Credits.
 
 ## Credits
 
 - Beta 1.7.3 support: contributed and maintained by Zekken01.
 - Palladium and its addon packs on Forge 1.20.1: contributed by kentvillamor08.
+- The Forestry, colored light, EMI and Fluidlogged bridges, many coremod hooks and the legacy rendering work: contributed by maxgamer134.
 - Thanks to everyone who tests mods and reports what works on the [compatibility site](https://kylebeep.github.io/Legacy-Connector/) and in the issues.
 
 ## Star history

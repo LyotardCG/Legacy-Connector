@@ -14,6 +14,7 @@ class AdvancementConverter1122Test {
     private static final AdvancementConverter1122.Resolver R = new AdvancementConverter1122.Resolver() {
         public List<String> items(String id, Integer data) {
             if (id.equals("mod:missing")) return List.of();
+            if (id.equals("mod:shard")) return data == null ? List.of("mod:shard_3") : List.of(); // subtypes start at 3
             String base = id.toLowerCase();
             if (data != null) return List.of(data == 0 ? base : base + "_" + data);
             return base.equals("mod:gem") ? List.of("mod:gem", "mod:gem_1", "mod:gem_2") : List.of(base);
@@ -116,8 +117,52 @@ class AdvancementConverter1122Test {
         assertEquals("mod:beast", check.getAsJsonObject("predicate").get("type").getAsString());
         assertEquals("minecraft:impossible", criterion(r, "g").get("trigger").getAsString());
         var dmg = criterion(r, "h").getAsJsonObject("conditions").getAsJsonObject("damage");
-        assertEquals(3, dmg.getAsJsonObject("dealt").get("min").getAsInt());
+        assertEquals(3, dmg.getAsJsonObject("dealt_damage").get("min").getAsInt());
         assertEquals("mod:beast", dmg.getAsJsonObject("source_entity").get("type").getAsString());
+    }
+
+    @Test
+    void killWithOneWeaponNeedsThatWeapon() {
+        // a dropped killing_blow or held-item NBT let a kill with any weapon earn the advancement
+        var r = convert("""
+                {"criteria":{"w":{"trigger":"minecraft:player_killed_entity","conditions":{"killing_blow":{"is_projectile":false,
+                   "source_entity":{"nbt":"{SelectedItem:{id:\\"mod:gem\\",Damage:2}}"}}}},
+                 "o":{"trigger":"minecraft:player_killed_entity","conditions":{"killing_blow":{"source_entity":{"nbt":"{Health:5f}"}}}},
+                 "q":{"trigger":"minecraft:player_killed_entity","conditions":{"killing_blow":{"is_ranged":true}}},
+                 "a":{"trigger":"minecraft:player_hurt_entity","conditions":{"damage":{"type":{"direct_entity":{"type":"mod:arrow",
+                   "nbt":"{arrowType:\\"fire\\"}"}}}}}}}""");
+        var blow = criterion(r, "w").getAsJsonObject("conditions").getAsJsonObject("killing_blow");
+        var tag = blow.getAsJsonArray("tags").get(0).getAsJsonObject();
+        assertEquals("minecraft:is_projectile", tag.get("id").getAsString());
+        assertFalse(tag.get("expected").getAsBoolean());
+        var mainhand = blow.getAsJsonObject("source_entity").getAsJsonObject("equipment").getAsJsonObject("mainhand");
+        assertEquals("mod:gem_2", mainhand.getAsJsonArray("items").get(0).getAsString());
+        // NBT and flags with no modern counterpart: the criterion can not be met (never met by everything)
+        assertEquals("minecraft:impossible", criterion(r, "o").get("trigger").getAsString());
+        assertEquals("minecraft:impossible", criterion(r, "q").get("trigger").getAsString());
+        // a mod entity's own keys are in its modern data: kept as the modern nbt predicate
+        var arrow = criterion(r, "a").getAsJsonObject("conditions").getAsJsonObject("damage").getAsJsonObject("type").getAsJsonObject("direct_entity");
+        assertEquals("{arrowType:\"fire\"}", arrow.get("nbt").getAsString());
+    }
+
+    @Test
+    void placementAndBlockTriggersKeepEveryField() {
+        // an unread field was met by every placement / block / sleep
+        var r = convert("""
+                {"criteria":{"p":{"trigger":"minecraft:placed_block","conditions":{"block":"mod:vine","item":{"item":"mod:gem","data":1}}},
+                 "s":{"trigger":"minecraft:placed_block","conditions":{"block":"mod:vine","state":{"age":"3"}}},
+                 "v":{"trigger":"minecraft:enter_block","conditions":{"block":"minecraft:water","state":{"level":"0"}}},
+                 "b":{"trigger":"minecraft:slept_in_bed","conditions":{"location":{"biome":"mod:dark"}}},
+                 "e":{"trigger":"minecraft:used_ender_eye","conditions":{"distance":{"min":10}}}}}""");
+        var location = criterion(r, "p").getAsJsonObject("conditions").getAsJsonArray("location");
+        assertEquals(2, location.size());
+        var tool = location.get(1).getAsJsonObject();
+        assertEquals("minecraft:match_tool", tool.get("condition").getAsString());
+        assertEquals("mod:gem_1", tool.getAsJsonObject("predicate").getAsJsonArray("items").get(0).getAsString());
+        assertEquals("minecraft:impossible", criterion(r, "s").get("trigger").getAsString());
+        assertEquals("0", criterion(r, "v").getAsJsonObject("conditions").getAsJsonObject("state").get("level").getAsString());
+        assertEquals("minecraft:slept_in_bed", criterion(r, "b").get("trigger").getAsString());
+        assertEquals(10, criterion(r, "e").getAsJsonObject("conditions").getAsJsonObject("distance").get("min").getAsInt());
     }
 
     @Test
@@ -166,5 +211,21 @@ class AdvancementConverter1122Test {
         assertEquals("mod:cast_spell", m.getAsJsonObject("conditions").get("trigger").getAsString());
         assertEquals("fire", m.getAsJsonObject("conditions").getAsJsonObject("conditions").get("spell").getAsString());
         assertEquals(0, criterion(r, "n").getAsJsonObject("conditions").getAsJsonObject("conditions").size());
+    }
+
+    @Test
+    void anIconWithoutSubtypeZeroShowsItsFirstSubtype() {
+        var r = convert("{\"display\":{\"icon\":{\"item\":\"mod:shard\"},\"title\":\"t\",\"description\":\"d\"},\"criteria\":{}}");
+        assertEquals("mod:shard_3", r.json.getAsJsonObject("display").getAsJsonObject("icon").get("id").getAsString());
+    }
+
+    @Test
+    void vanillaBackgroundsUseTheModernTextureNames() {
+        var r = convert("{\"display\":{\"icon\":{\"item\":\"mod:gem\"},\"title\":\"t\",\"description\":\"d\","
+                + "\"background\":\"minecraft:textures/blocks/planks_oak.png\"},\"criteria\":{}}");
+        assertEquals("minecraft:textures/block/oak_planks.png", r.json.getAsJsonObject("display").get("background").getAsString());
+        var own = convert("{\"display\":{\"icon\":{\"item\":\"mod:gem\"},\"title\":\"t\",\"description\":\"d\","
+                + "\"background\":\"mod:textures/blocks/cheese.png\"},\"criteria\":{}}");
+        assertEquals("mod:textures/blocks/cheese.png", own.json.getAsJsonObject("display").get("background").getAsString());
     }
 }

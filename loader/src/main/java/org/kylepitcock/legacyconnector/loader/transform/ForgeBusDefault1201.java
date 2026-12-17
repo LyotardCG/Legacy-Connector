@@ -46,7 +46,7 @@ final class ForgeBusDefault1201 {
         return false;
     }
 
-    private static boolean modBusEvent(String type, Mc1201Hierarchy hierarchy, ShimIndex shim) {
+    static boolean modBusEvent(String type, Mc1201Hierarchy hierarchy, ShimIndex shim) {
         for (int depth = 0; type != null && depth < 24; depth++) {
             ClassInfo info = shim.get(type);
             if (info == null) return hierarchy.isSubclassOf(type, MOD_BUS_EVENT);

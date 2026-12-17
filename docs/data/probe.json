@@ -58412,6 +58412,52 @@
    }
   },
   {
+   "mc": "1.20.1",
+   "date": "2026-12-08",
+   "version": "",
+   "counts": {
+    "links": 0,
+    "soft": 0,
+    "stubs": 0,
+    "gap_shim": 1,
+    "gap_mod": 0,
+    "gap_lib": 0,
+    "gap_version": 0,
+    "obsolete": 0,
+    "native": 1,
+    "engine": 0
+   },
+   "env": {
+    "layer": "",
+    "jars": 2,
+    "minecraft": "1.21.1",
+    "neoforge": "21.1.258",
+    "shim": "b75cb134445d"
+   },
+   "mods": [
+    [
+     "mutil",
+     "6.3.0",
+     "native",
+     "native 1.21.1 version: https://modrinth.com/mod/mutil"
+    ],
+    [
+     "tetra",
+     "6.17.0",
+     "gap_shim",
+     "com.mojang.serialization.Codec.unit"
+    ]
+   ],
+   "vs": {
+    "date": "2026-11-08",
+    "version": "",
+    "regressed": [],
+    "fixed": [],
+    "regressedCount": 0,
+    "fixedCount": 0
+   }
+  },
+  {
    "mc": "1.4.7",
    "date": "2026-11-07",
    "version": "",

@@ -167,3 +167,7 @@ net/minecraftforge/common/loot/CanToolPerformAction	net/neoforged/neoforge/commo
 # Native event API changes: phase-based Forge tick events and GUI overlay wrappers.
 net/minecraftforge/client/event/RenderGuiOverlayEvent	net/neoforged/neoforge/client/event/RenderGuiLayerEvent
 net/minecraftforge/client/gui/overlay/VanillaGuiOverlay	net/neoforged/neoforge/client/gui/VanillaGuiLayers
+net/minecraftforge/event/entity/living/MobSpawnEvent$AllowDespawn	net/neoforged/neoforge/event/entity/living/MobDespawnEvent
+# ModLauncher 10's naming service (modlauncher 11 has neither class): the layer's stand-in, so code that names a domain still links
+cpw/mods/modlauncher/api/INameMappingService	legacyconnector/v1_20_1/cpw/mods/modlauncher/api/INameMappingService
+cpw/mods/modlauncher/api/INameMappingService$Domain	legacyconnector/v1_20_1/cpw/mods/modlauncher/api/INameMappingService$Domain

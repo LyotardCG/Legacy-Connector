@@ -2,6 +2,16 @@
 
 Generated 2026-11-23 by `tools/dev/agent-tasks/make_stub_ranking.py` from the offline probe of 642 jar(s) (519 links, 69 missing-dependency, 33 unresolved, 21 obsolete); 970 distinct synthesized members. Regenerate after implementing; implemented members drop out. Format: `n  member  # jars`.
 
+
+Triage 2026-12-12 (offline, against the current shim index; the ranking itself was not regenerated, that needs the probe jar sets):
+implemented with behaviour: `com.mojang.realmsclient.gui.ChatFormatting` (all constants, `toString()` is the section-sign code,
+`stripFormatting`, `getByChar`; was a synthesized enum whose `toString()` was the constant name), NEI `ShapelessRecipeHandler.stackorder` (NEI's
+table, also used by the shim's own shapeless layout), `IRecipeHandler.getOverlayIdentifier()` (default null), `NEIClientUtils.shiftKey/controlKey/altKey`.
+Left: FML loader/launchwrapper internals (`LoadController`, `ModDiscoverer`, `ClassPatchManager`, ... from engine mods that are skipped anyway),
+`IRecipe.input`/`expand` (not members of vanilla `IRecipe`: the mods' own recipe classes seen through the interface), client renderer internals
+(`RenderGlobal.*`: in use by another session, `EntityRenderer.activateNextShader`, `WorldRenderer.getGLCallListForPass`, `GuiIngame.renderGameOverlay`)
+that need a client to judge; the NEI window internals of later NEI forks (no JEI equivalent, see `dependency-api-census.md`).
+
 ## server-side API (top 150 of 244)
 
 ```

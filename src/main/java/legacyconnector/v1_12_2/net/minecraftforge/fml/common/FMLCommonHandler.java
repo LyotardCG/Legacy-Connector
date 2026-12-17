@@ -43,6 +43,8 @@ public class FMLCommonHandler {
         if (name.equals("Server thread") || name.startsWith("Netty Server IO") || name.startsWith("Netty Epoll Server IO")) return Side.SERVER;
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server != null && server.isSameThread()) return Side.SERVER;
+        // world generation on a generation worker is the server's work (1.7.10/1.12.2 generated on the server thread)
+        if (org.kylepitcock.legacyconnector.core.ServerWork.active()) return Side.SERVER;
         return getSide();
     }
 

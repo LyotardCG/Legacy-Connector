@@ -40,7 +40,7 @@ public abstract class InventoryEffectRenderer extends GuiContainer {
         var gui = RenderContext.gui();
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (gui == null || mc.player == null) return;
-        int x = guiLeft - 124;
+        int x = guiLeft - (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET, 124) : 124); // coremod hook site (no-op unless listed)
         if (x < 0) return;
         var effects = mc.player.getActiveEffects().stream().filter(net.minecraft.world.effect.MobEffectInstance::isVisible).sorted().toList();
         if (effects.isEmpty()) return;

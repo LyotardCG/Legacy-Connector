@@ -35,7 +35,7 @@ public class BlockQuartz extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_150192_M == null) return super.getIcon(side, meta);
+        if (field_150192_M == null || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (meta == 2 || meta == 3 || meta == 4) {
             boolean endFace = meta == 2 && (side == 1 || side == 0) || meta == 3 && (side == 5 || side == 4) || meta == 4 && (side == 2 || side == 3);
             return endFace ? field_150194_O : field_150192_M[meta];

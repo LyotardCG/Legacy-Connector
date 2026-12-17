@@ -4,7 +4,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
-/** Forge 1.20.1's looting level event (looting is an enchantment effect in 1.21.1); a stand-in that is not fired. */
+/** Forge 1.20.1's looting event, posted from NeoForge's contextual entity-loot enchantment event for LOOTING only. */
 public class LootingLevelEvent extends LivingEvent {
     private final DamageSource damageSource;
     private int lootingLevel;

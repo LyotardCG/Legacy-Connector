@@ -112,6 +112,8 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
             var s = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemBySlot(mcc$slot(slot)));
             if (!s.isEmpty()) out.add(s);
         }
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantedEquipment(this, entity, out);
         return out;
     }
 
@@ -139,6 +141,9 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
     }
 
     public String getTranslatedName(int level) {
+        // coremod hook site (no-op unless listed)
+        String hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentName(this, level);
+        if (hooked != null) return hooked;
         String s = legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(getName());
         if (isCurse()) s = legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting.RED + s;
         return level == 1 && getMaxLevel() == 1 ? s

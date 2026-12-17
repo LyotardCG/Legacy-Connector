@@ -81,6 +81,23 @@ class LegacyDependenciesTest {
     }
 
     @Test
+    void comparesOnlyACopyOfTheSameLegacyVersion() {
+        // a 1.12.2 add-on whose endercore a native mod provides is not checked against the 1.7.10 copy of endercore
+        LegacyJar addon = jar("enderio", "Ender IO", "5.3.72", "required-after:endercore@[1.12.2-0.5.78,)");
+        addon.version = LegacyVersion.V1_12_2;
+        LegacyJar old = jar("endercore", "EnderCore", "1.7.10-0.2.0.40_beta", "");
+        old.version = LegacyVersion.V1_7_10;
+        Set<String> present = LegacyDependencies.presentIds(List.of(addon, old), List.of(), Set.of("endercore"), List.of());
+        assertTrue(LegacyDependencies.check(List.of(addon, old), present, List.of(), true).isEmpty());
+        // the same version still warns
+        LegacyJar older = jar("endercore", "EnderCore", "1.12.2-0.5.70", "");
+        older.version = LegacyVersion.V1_12_2;
+        var problems = LegacyDependencies.check(List.of(addon, older), LegacyDependencies.presentIds(List.of(addon, older), List.of(), Set.of(), List.of()), List.of(), true);
+        assertEquals(1, problems.size());
+        assertFalse(problems.get(0).fatal());
+    }
+
+    @Test
     void bridgedObsoleteAndSideDependenciesAreHandled() {
         LegacyJar m = jar("m", "M", "1", "required-after:Baubles;required-after:fastcraft;required-client:clientlib;required-after:*");
         // Baubles not bridged (no Curios): missing, and the message names the modern mod
@@ -102,5 +119,42 @@ class LegacyDependenciesTest {
         assertEquals("Thermal Expansion (1.12.2) requires codechickenlib [3.2.3,), which is not installed. Put its jar for Minecraft 1.12.2 into mods/1.12.2/. Thermal Expansion may fail to load or miss features without it.", plain);
         String bridged = java.text.MessageFormat.format(LegacyDependencies.issueKey(problems.get(1)), LegacyDependencies.issueArgs(problems.get(1), "1.12.2"));
         assertEquals("Thermal Expansion (1.12.2) requires Baubles (provided on 1.21.1 by curios): install curios. Thermal Expansion may fail to load or miss features without it.", bridged);
+    }
+
+    @Test
+    void commaSeparatedInstructionsAreSeparateEntries() {
+        LegacyModDecl m = new LegacyModDecl();
+        m.dependencies = "required-after:wizardry, after:alchemy, after:potions;required-after:forge@[14.23,)";
+        List<LegacyModDecl.Dependency> deps = m.parsedDependencies();
+        assertEquals(List.of("wizardry", "alchemy", "potions", "forge"), deps.stream().map(LegacyModDecl.Dependency::legacyId).toList());
+        assertTrue(deps.get(0).required());
+        assertFalse(deps.get(1).required());
+        assertEquals("[14.23,)", deps.get(3).versionRange());
+    }
+
+    @Test
+    void buildsStandardForgeMissingDependencyErrorIssue() {
+        LegacyJar te = jar("thermalexpansion", "Thermal Expansion", "5.5.7.1", "required-after:codechickenlib@[3.2.3,);required-after:Baubles");
+        te.version = LegacyVersion.V1_12_2;
+        var problems = LegacyDependencies.check(List.of(te), LegacyDependencies.presentIds(List.of(te), List.of(), Set.of(), List.of()), List.of(), true);
+        assertEquals(2, problems.size());
+
+        var issue = LegacyDependencies.missingDependencyIssue(problems.get(0), te);
+        assertEquals(net.neoforged.fml.ModLoadingIssue.Severity.WARNING, issue.severity());
+        assertEquals("fml.modloadingissue.missingdependency", issue.translationKey());
+        assertEquals("codechickenlib", issue.translationArgs().get(0));
+        assertEquals("Thermal Expansion", issue.translationArgs().get(1));
+        assertEquals("[3.2.3,)", issue.translationArgs().get(2).toString());
+        assertEquals("null", issue.translationArgs().get(3).toString());
+        assertEquals(java.util.Optional.of("Put its jar for Minecraft 1.12.2 into mods/1.12.2/"), issue.translationArgs().get(4));
+        assertEquals(te.path, issue.affectedPath());
+
+        var bridgedIssue = LegacyDependencies.missingDependencyIssue(problems.get(1), te);
+        assertEquals(net.neoforged.fml.ModLoadingIssue.Severity.WARNING, bridgedIssue.severity());
+        assertEquals("Baubles", bridgedIssue.translationArgs().get(0));
+        assertEquals(java.util.Optional.of("Provided on 1.21.1 by curios (install curios)"), bridgedIssue.translationArgs().get(4));
+
+        // Malformed legacy ranges fall back to unbounded instead of throwing
+        assertEquals("null", LegacyDependencies.missingDependencyIssue("dep", "Mod", "${version}", "", null).translationArgs().get(3).toString());
     }
 }

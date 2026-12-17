@@ -22,6 +22,13 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /** The capabilities the item attached to this stack ({@code Item.initCapabilities}), made on first use. */
     private legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider mcc$capabilities;
     private boolean mcc$capabilitiesMade;
+    /** Phantom: the item's registry delegate (1.12 kept it on the stack). */
+    @Deprecated private legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<Item> delegate;
+
+    public static legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<Item> mcc$get$delegate(ItemStack stack) {
+        Item item = stack.getItem();
+        return item == null ? null : item.delegate;
+    }
     /** Forge's decimal format for attribute tooltips. */
     public static final java.text.DecimalFormat DECIMALFORMAT = new java.text.DecimalFormat("#.##");
 
@@ -108,9 +115,78 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
-        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
+        if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) {
+            if (mcc$storedPending) {
+                var pending = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
+                String key = org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.keyFor(b);
+                if (!pending.contains(key, 9)) pending.put(key, new net.minecraft.nbt.ListTag());
+                mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.anyToModern(pending, b);
+                mcc$seenStored = b.get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.typeFor(b));
+            }
+            return;
+        }
+        var before = mcc$seenTag;
+        var current = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (current != mcc$seenData) {
+            // the stack's data changed since this view read it (modern code, another view): only the keys the legacy code changed go over
+            // it, as the 1.7.10 view does; writing the whole stale tag put old values back (rerolled affixes, lost charges)
+            net.minecraft.nbt.CompoundTag merged = current == null ? new net.minecraft.nbt.CompoundTag() : current.copyTag();
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            if (before != null) keys.addAll(before.getAllKeys());
+            if (now != null) keys.addAll(now.getAllKeys());
+            for (String k : keys) {
+                net.minecraft.nbt.Tag mine = now == null ? null : now.get(k);
+                if (java.util.Objects.equals(before == null ? null : before.get(k), mine)) continue;
+                if (mine == null) merged.remove(k);
+                else merged.put(k, mine.copy());
+            }
+            now = merged.isEmpty() ? null : merged;
+            // in place: legacy code keeps the tag object it got from getTagCompound and goes on editing it
+            if (stackTagCompound == null) {
+                if (now != null) stackTagCompound = new NBTTagCompound(now.copy());
+            } else {
+                net.minecraft.nbt.CompoundTag back = stackTagCompound.mcc$modern();
+                for (String k : new java.util.ArrayList<>(back.getAllKeys())) if (!merged.contains(k)) back.remove(k);
+                for (String k : merged.getAllKeys()) if (!java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
+            }
+        }
         mcc$seenTag = now == null ? null : now.copy();
-        b.setTag(now == null ? null : now.copy());
+        if (stackTagCompound == null || stackTagCompound.isEmpty()) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        else b.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(stackTagCompound.mcc$modern()));
+        // the display tag's name and lore are the modern components too (removed again when legacy code removed them)
+        if (now != null) {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.displayToModern(now, b);
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.bookToModern(now, b); // writable books; written books go through WrittenBooks1122
+        }
+        if (b.is(net.minecraft.world.item.Items.WRITTEN_BOOK) && now != null
+                && (before == null || !java.util.Objects.equals(before.get("title"), now.get("title"))
+                || !java.util.Objects.equals(before.get("author"), now.get("author"))
+                || !java.util.Objects.equals(before.get("pages"), now.get("pages"))
+                || !java.util.Objects.equals(before.get("generation"), now.get("generation"))
+                || !java.util.Objects.equals(before.get("resolved"), now.get("resolved"))))
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.toModern(now, b);
+        if (b.is(net.minecraft.world.item.Items.WRITTEN_BOOK)
+                && org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.hasLegacyBook(before)
+                && org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.missingRequiredField(now))
+            b.remove(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        if (before != null && before.contains("display", 10)) {
+            var was = before.getCompound("display");
+            var is = now != null && now.contains("display", 10) ? now.getCompound("display") : new net.minecraft.nbt.CompoundTag();
+            if (was.contains("Name", 8) && !is.contains("Name", 8)) b.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+            if (was.contains("Lore", 9) && !is.contains("Lore", 9)) b.remove(net.minecraft.core.component.DataComponents.LORE);
+        }
+        String enchKey = org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.keyFor(b);
+        if (!java.util.Objects.equals(before == null ? null : before.get(enchKey), now == null ? null : now.get(enchKey))) {
+            if (now == null || !now.contains(enchKey, 9)) {
+                now = now == null ? new net.minecraft.nbt.CompoundTag() : now.copy();
+                now.put(enchKey, new net.minecraft.nbt.ListTag());
+            }
+            mcc$storedPending = !org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.anyToModern(now, b);
+        }
+        mcc$seenStored = b.get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StoredEnchantments1122.typeFor(b));
+        if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.WrittenBooks1122.sameFields(before, now))
+            mcc$seenBook = b.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        mcc$seenData = b.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
     }
 
     private void mcc$writeCount() {
@@ -188,6 +264,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         mcc$changed();
         var b = mcc$backing;
         if (b != null && b.isDamageableItem()) b.setDamageValue(Math.max(0, damage));
+        else if (b != null && !b.isEmpty() && item != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
     }
 
     public int getMaxStackSize() {
@@ -432,7 +509,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             net.minecraft.world.entity.EquipmentSlot slot = l.getMainHandItem() == b ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
                     : l.getOffhandItem() == b ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : null;
             if (slot != null) {
-                b.hurtAndBreak(mcc$cappedDamage(amount), l, mcc$e -> mcc$e.broadcastBreakEvent(slot));
+                b.hurtAndBreak(mcc$cappedDamage(amount), l, slot);
                 return;
             }
         }

@@ -565,4 +565,9 @@ public class Property {
     public java.util.regex.Pattern getValidationPattern() {
         return mcc$validation;
     }
+
+    /** Forge: a single value that was read or not, with its language key. */
+    public Property(String name, String value, Type type, boolean read, String langKey) {
+        this(name, value, type, read, new String[0], langKey);
+    }
 }

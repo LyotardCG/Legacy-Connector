@@ -22,9 +22,9 @@ public final class GameHookNetworkB173 {
     public static synchronized void install(){
         if(installed)return;installed=true;ServerGameHooksB173.install();ServerGameHooksB173.installFrameSink(GameHookNetworkB173::frame);
         LegacyNetwork.registerReceiver(FAMILY,GameHookNetworkB173::receive);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event)->{if(event.getEntity() instanceof ServerPlayer player){OFFERED.remove(player.getUUID());ACCEPTED.remove(player.getUUID());ServerGameHooksB173.removeContext(player);}});
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event)->{if(event.getEntity() instanceof ServerPlayer player){OFFERED.remove(player.getUUID());ACCEPTED.remove(player.getUUID());ServerGameHooksB173.removeContext(player);}});
     }
-    private static void receive(LegacyPayload payload,net.neoforged.neoforge.network.handling.IPayloadContext context){
+    private static void receive(LegacyPayload payload,net.minecraftforge.network.handling.IPayloadContext context){
         boolean inbound=context.flow()==net.minecraft.network.protocol.PacketFlow.CLIENTBOUND;int limit=inbound?MAX_FRAME:MAX_CONTEXT;
         if(payload.data().length>limit)return;var tag=decode(payload.data(),limit);if(tag==null)return;
         context.enqueueWork(()->{
@@ -43,11 +43,11 @@ public final class GameHookNetworkB173 {
         });
     }
     private static void frame(ServerPlayer player,CompoundTag frame){var session=ACCEPTED.get(player.getUUID());if(session==null)return;var tag=frame.copy();tag.putInt("session",session);send(player,FRAME,tag,MAX_FRAME);}
-    private static void send(ServerPlayer player,int kind,CompoundTag tag,int limit){var packet=packet(kind,tag,limit);if(packet!=null)net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,packet);}
+    private static void send(ServerPlayer player,int kind,CompoundTag tag,int limit){var packet=packet(kind,tag,limit);if(packet!=null)net.minecraftforge.network.PacketDistributor.sendToPlayer(player,packet);}
     public static void sendContext(int kind,int session,ServerGameHooksB173.Context context){
-        var tag=writeContext(context);tag.putInt("session",session);var packet=packet(kind,tag,MAX_CONTEXT);if(packet!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(packet);
+        var tag=writeContext(context);tag.putInt("session",session);var packet=packet(kind,tag,MAX_CONTEXT);if(packet!=null)net.minecraftforge.network.PacketDistributor.sendToServer(packet);
     }
-    public static void stop(int session){var tag=new CompoundTag();tag.putInt("session",session);var packet=packet(STOP,tag,MAX_CONTEXT);if(packet!=null)net.neoforged.neoforge.network.PacketDistributor.sendToServer(packet);}
+    public static void stop(int session){var tag=new CompoundTag();tag.putInt("session",session);var packet=packet(STOP,tag,MAX_CONTEXT);if(packet!=null)net.minecraftforge.network.PacketDistributor.sendToServer(packet);}
     static CompoundTag writeContext(ServerGameHooksB173.Context value){
         var tag=new CompoundTag();tag.putInt("width",value.width());tag.putInt("height",value.height());tag.putInt("guiWidth",value.guiWidth());tag.putInt("guiHeight",value.guiHeight());tag.putInt("scale",value.scale());
         tag.putBoolean("hideHud",value.hideHud());tag.putBoolean("thirdPerson",value.thirdPerson());tag.putBoolean("screen",value.screen());tag.putBoolean("paused",value.paused());tag.putBoolean("focused",value.focused());tag.putIntArray("metrics",value.metrics());return tag;

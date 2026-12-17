@@ -72,3 +72,28 @@ dimension's Level). Block, height, biome, chunk and light access keeps going thr
 
 Known remaining potential reports (not seen in these suites, not changed): 1.7.10 `World` methods that still call `mcc$fullLevel()` (entity lookups in
 `getEntitiesWithinAABB` and friends at lines for players/entity counts, light and tracker helpers, `getWorldInfo` paths): they will be reported (and classified) when a generator reaches them.
+
+## Triage 2026-12-12 (offline reading, no game run)
+
+Second defect class found next to block access: the live level's **random** and **entity storage** used from a generation thread. A level's
+`random` is a `LegacyRandomSource` that throws "Accessing LegacyRandomSource from multiple threads" when two threads draw at once, and the entity
+lookup is the server thread's (iterating it elsewhere races adds/removes). Fixed:
+
+| Site | Fix |
+|---|---|
+| 1.12.2 `Block.spawnAsEntity` (offsets from `level.random`; also the modern 5-argument `ItemEntity` constructor, which draws from `level.random`) | offsets from the legacy world's `rand` (as 1.12), entity through `core/worldgen/GenerationSafe.itemEntity` (thread-local random) |
+| 1.7.10 `EntityItem` construction (`new ItemEntity(fullLevel, ...)`) | `GenerationSafe.itemEntity(mcc$levelObject(), ...)` |
+| 1.12.2 `InventoryHelper.spawnItemStack` | `GenerationSafe.itemEntity` |
+| 1.12.2 `MobSpawnerBaseLogic.setEntityId` (spawner in a structure placed during generation: `level.getRandom()`) | the level's random only on the server thread (`mcc$spawnerLevel()`), else a fresh one |
+| 1.7.10 `EntityMob.isValidLightLevel` (light and random of the live level, also while chunk-generation spawning set `mcc$worldOverride`) | reads the override region and the mob's own random, as the 1.12.2 shim does |
+| 1.7.10 `EntitySlime.getCanSpawnHere` (live level while `mcc$worldOverride` is set) | the generic rules answer during generation, as 1.12.2 |
+| 1.7.10 `World.loadedEntityList`, `countEntities(EnumCreatureType, boolean)`; 1.12.2 `loadedEntityList`, `loadedTileEntityList` (chunk map), `countEntities(EnumCreatureType, boolean)` | empty / 0 off the server thread (1.7.10 iterated the live entity storage from a region view) |
+| 1.12.2 `World.mcc$generatorBiome` per-thread cell cache | holds its level weakly (pooled generation threads kept a stopped server's level) |
+
+The "uncertain" rows above, re-read: `World.mcc$generatorBiome` (1.12.2) is safe (a `ServerLevel` is answered from the generator's biome source;
+`hasChunk` is only asked of client levels). `MobSpawnerBaseLogic` is safe after the random fix (`load` already gets no level off the server
+thread). `ForgeHooks.onCropsGrow*`, `ForgeEventFactory.*`, 1.7.10 `BlockPortal.tryToCreatePortal`, `ItemDye.applyBonemeal`: left as uncertain,
+player/tick driven; the guard names them if a generator reaches them. What a game run should confirm: a C2ME pregeneration with a legacy
+structure mod that places spawners or breaks blocks shows no "LegacyRandomSource from multiple threads" crash and no `REAL LEVEL GUARD` line
+for `EntityItem`.
+

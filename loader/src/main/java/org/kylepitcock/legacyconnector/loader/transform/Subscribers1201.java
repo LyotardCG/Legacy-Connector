@@ -18,7 +18,8 @@ import org.objectweb.asm.tree.MethodNode;
  * {@code @Mod.EventBusSubscriber} classes whose hierarchy has <b>instance</b> {@code @SubscribeEvent} methods. Forge registered such a class for its static
  * methods only and ignored the instance ones (the object is registered by hand where the mod wants them: Citadel's {@code ServerProxy}); NeoForge's automatic
  * subscriber throws for the whole class. The annotation is removed and the constructors of the mod's {@code @Mod} class register the static methods
- * ({@code ForgeApi1201.subscribeStatics}), on the bus and for the sides the annotation named.
+ * ({@code ForgeApi1201.subscribeStatics}), on the bus and for the sides the annotation named, at the end of the constructor: Forge subscribed these
+ * classes after it had built the mod object, so their static initializers may read what the constructor set (UtilitiX's {@code getInstance()}).
  */
 final class Subscribers1201 {
     private static final String SUBSCRIBER = "Lnet/neoforged/fml/common/EventBusSubscriber;";
@@ -55,6 +56,15 @@ final class Subscribers1201 {
         }
         return java.util.Collections.unmodifiableSet(out);
     }
+
+    /**
+     * The layer's own abstract facade events (Forge 1.20.1 events NeoForge has no counterpart of, kept as abstract classes with their concrete subclasses).
+     * NeoForge refuses a listener on them the same way; {@code Mc1201TablesAuditTest} keeps this list equal to the abstract facade event classes.
+     */
+    static final java.util.Set<String> LAYER_ABSTRACT_EVENTS = java.util.Set.of(
+            "legacyconnector/v1_20_1/net/minecraftforge/client/event/RenderGuiOverlayEvent",
+            "legacyconnector/v1_20_1/net/minecraftforge/event/TickEvent");
+
     /** NeoForge also refuses a class whose superclass or interface has any handler ({@code ClientProxy extends CommonProxy}; Forge registered the inherited static ones). */
     private static boolean inheritsSubscriber(ClassNode node, Map<String, ClassNode> byName) {
         List<String> parents = new ArrayList<>();
@@ -75,7 +85,8 @@ final class Subscribers1201 {
                 if (find(m.visibleAnnotations, SUBSCRIBE) == null) continue;
                 if ((m.access & Opcodes.ACC_STATIC) == 0) return true;
                 Type[] args = Type.getArgumentTypes(m.desc);
-                if (args.length == 1 && args[0].getSort() == Type.OBJECT && ABSTRACT_EVENTS.contains(args[0].getInternalName())) return true;
+                if (args.length == 1 && args[0].getSort() == Type.OBJECT
+                        && (ABSTRACT_EVENTS.contains(args[0].getInternalName()) || LAYER_ABSTRACT_EVENTS.contains(args[0].getInternalName()))) return true;
             }
         }
         return false;
@@ -131,15 +142,19 @@ final class Subscribers1201 {
                 }
             }
             if (superCall == null) continue; // delegates to another constructor of the class
-            InsnList add = new InsnList();
-            for (Spec s : specs) {
-                add.add(new LdcInsnNode(Type.getObjectType(main.name)));
-                add.add(new LdcInsnNode(s.bus()));
-                add.add(new LdcInsnNode(s.dists()));
-                add.add(new LdcInsnNode(s.className()));
-                add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "subscribeStatics", "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", false));
+            List<AbstractInsnNode> returns = new ArrayList<>();
+            for (AbstractInsnNode in : m.instructions) if (in.getOpcode() == Opcodes.RETURN) returns.add(in);
+            for (AbstractInsnNode ret : returns) {
+                InsnList add = new InsnList();
+                for (Spec s : specs) {
+                    add.add(new LdcInsnNode(Type.getObjectType(main.name)));
+                    add.add(new LdcInsnNode(s.bus()));
+                    add.add(new LdcInsnNode(s.dists()));
+                    add.add(new LdcInsnNode(s.className()));
+                    add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "subscribeStatics", "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", false));
+                }
+                m.instructions.insertBefore(ret, add);
             }
-            m.instructions.insert(superCall, add);
             m.maxStack = Math.max(m.maxStack, 4);
         }
         return specs.size();

@@ -29,14 +29,20 @@ public class LegacyBiomeFeature extends Feature<NoneFeatureConfiguration> {
 
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-        boolean any = false;
-        for (Hook h : HOOKS) {
-            try {
-                any |= h.decorate(ctx);
-            } catch (RuntimeException | LinkageError e) {
-                LoggerFactory.getLogger("LegacyConnector/WorldGen").error("Legacy biome decoration failed at {}", ctx.origin(), e);
+        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
+        try {
+            org.kylepitcock.legacyconnector.core.SafeLog.repair(); // a thread whose log4j state broke (see SafeLog)
+            boolean any = false;
+            for (Hook h : HOOKS) {
+                try {
+                    any |= h.decorate(ctx);
+                } catch (RuntimeException | LinkageError e) {
+                    org.kylepitcock.legacyconnector.core.SafeLog.error(LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Legacy biome decoration failed at {}", ctx.origin(), e);
+                }
             }
+            return any;
+        } finally {
+            org.kylepitcock.legacyconnector.core.ServerWork.exit();
         }
-        return any;
     }
 }

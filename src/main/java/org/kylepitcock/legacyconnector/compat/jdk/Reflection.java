@@ -24,4 +24,25 @@ public final class Reflection {
     public static int getClassAccessFlags(Class<?> c) {
         return c.getModifiers();
     }
+
+    /**
+     * Java 8 let code hide fields and methods from reflection through these. Mods used them to keep a field away from other mods; the
+     * modern JDK keeps its own filter internal, so the request is accepted and ignored (the members stay visible).
+     */
+    public static void registerFieldsToFilter(Class<?> containingClass, String... fieldNames) {
+    }
+
+    public static void registerMethodsToFilter(Class<?> containingClass, String... methodNames) {
+    }
+
+    public static boolean isCallerSensitive(java.lang.reflect.Method m) {
+        return false;
+    }
+
+    public static void ensureMemberAccess(Class<?> currentClass, Class<?> memberClass, Object target, int modifiers) {
+    }
+
+    public static boolean verifyMemberAccess(Class<?> currentClass, Class<?> memberClass, Object target, int modifiers) {
+        return true;
+    }
 }

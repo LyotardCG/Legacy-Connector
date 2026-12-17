@@ -70,4 +70,35 @@ public class NEIServerUtils {
         else if (in instanceof Object[] arr) for (Object o : arr) add(o, out);
         else if (in instanceof Collection<?> c) for (Object o : c) add(o, out);
     }
+
+    public static boolean isRaining(legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        return world.isRaining();
+    }
+
+    public static void toggleRaining(legacyconnector.v1_7_10.net.minecraft.world.World world, boolean raining) {
+        world.getWorldInfo().setRaining(raining);
+    }
+
+    public static void setTime(long time, legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        world.setWorldTime(time);
+    }
+
+    /** NEI moves the clock out of the times its admin disabled; with none disabled (the default) it does nothing, and the server settings are NEI's own class. */
+    public static void advanceDisabledTimes(legacyconnector.v1_7_10.net.minecraft.world.World world) {}
+
+    /** NEI's uncompressed-or-gzip NBT file read: an absent file is an empty tag. */
+    public static legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound readNBT(java.io.File file) throws java.io.IOException {
+        if (!file.exists()) return new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            return legacyconnector.v1_7_10.net.minecraft.nbt.CompressedStreamTools.readCompressed(in);
+        }
+    }
+
+    public static void writeNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag, java.io.File file) throws java.io.IOException {
+        java.io.File tmp = new java.io.File(file.getPath() + ".tmp");
+        try (java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+            legacyconnector.v1_7_10.net.minecraft.nbt.CompressedStreamTools.writeCompressed(tag, out);
+        }
+        java.nio.file.Files.move(tmp.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
 }

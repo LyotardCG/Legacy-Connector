@@ -67,7 +67,12 @@ public class ShapelessOreRecipe implements IRecipe {
                 boolean match = false;
                 if (next instanceof ItemStack want) match = OreDictionary.itemMatches(want, slot, false);
                 else if (next instanceof java.util.List<?> options) {
-                    for (Object o : options) match |= o instanceof ItemStack item && OreDictionary.itemMatches(item, slot, false);
+                    for (Object o : options) {
+                        if (o instanceof ItemStack item && OreDictionary.itemMatches(item, slot, false)) {
+                            match = true;
+                            break;
+                        }
+                    }
                 }
                 if (match) {
                     inRecipe = true;

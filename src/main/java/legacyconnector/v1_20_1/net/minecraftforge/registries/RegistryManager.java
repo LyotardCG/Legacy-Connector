@@ -21,7 +21,7 @@ public final class RegistryManager {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public <V> ForgeRegistry<V> getRegistry(ResourceLocation key) {
         var reg = net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(key);
-        return reg == null ? null : new ForgeRegistryWrapper((net.minecraft.core.Registry) reg);
+        return reg == null ? null : ForgeRegistryWrapper.of((net.minecraft.core.Registry) reg);
     }
 
     public <V> ForgeRegistry<V> getRegistry(ResourceKey<? extends net.minecraft.core.Registry<V>> key) {

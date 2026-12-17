@@ -62,11 +62,11 @@ public final class ReachB173 {
     public static float query(ItemStack stack,boolean block){Float requested=REGISTRY.query(stack,block);return requested==null?(block?4:3):requested;}
     public static synchronized void install(){
         if(installed)return;installed=true;
-        var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
-        bus.addListener((net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
-        bus.addListener((net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent event)->{if(event.getEntity() instanceof ServerPlayer player&&event.getSlot()==net.minecraft.world.entity.EquipmentSlot.MAINHAND)update(player);});
-        bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
-        bus.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
+        var bus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        bus.addListener((net.minecraftforge.event.tick.PlayerTickEvent.Pre event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
+        bus.addListener((net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent event)->{if(event.getEntity() instanceof ServerPlayer player&&event.getSlot()==net.minecraft.world.entity.EquipmentSlot.MAINHAND)update(player);});
+        bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
+        bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event)->{if(event.getEntity() instanceof ServerPlayer player)update(player);});
     }
     public static void update(ServerPlayer player){
         if(REGISTRY.handlers.isEmpty())return;

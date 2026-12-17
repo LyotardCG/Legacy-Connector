@@ -6,6 +6,11 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The lily pad item: placed on the still water the player looks at, not against a block face. */
 public class ItemLilyPad extends ItemColored {
+    /** The vanilla lily pad's item, as 1.7.10 classed it. */
+    public ItemLilyPad(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+        super(info, block, null);
+    }
+
     public ItemLilyPad(Block block) {
         super(block, false);
     }
@@ -28,6 +33,7 @@ public class ItemLilyPad extends ItemColored {
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {
+        if (mcc$vanilla != null) return super.getColorFromItemStack(stack, pass);
         return legacyconnector.v1_7_10.net.minecraft.init.Blocks.waterlily.getRenderColor(stack.getItemDamage());
     }
 }

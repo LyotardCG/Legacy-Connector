@@ -17,6 +17,7 @@ public class WorldVertexBufferUploader {
     private final LegacyVertices vertices = new LegacyVertices();
 
     public void draw(BufferBuilder buffer) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
         if (buffer.getVertexCount() > 0) {
             try {
                 LegacyVertices.Snapshot draw = decode(vertices, buffer);

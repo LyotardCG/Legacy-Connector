@@ -1,0 +1,8 @@
+# Tinkers' Construct client retest
+
+- `ticfix2` reached resource reload on NeoForge 21.1.267. `ModifierIconManager` failed on the removed `ResourceLocation.decompose(String, char)`. The retry was followed by eight duplicate common-setup registrations.
+- `ticfix3` restored the legacy splitter and atlas codec `value` wrapper. The full pack reached the main menu. Opening Create New World then failed when Create Propulsion queried `ModifierSalvage` through the modern `Recipe.getResultItem` signature. Mantle provided only the legacy default method.
+- `ticfix4` bridges legacy recipe defaults on their declaring interfaces. The full pack created a world and logged in, then disconnected while encoding `update_recipes`: TiC's `BlockTagIngredient` called the missing `Ingredient.markValid()`.
+- `ticfix5` restored cache invalidation and `markValid()`. Full-pack entry, the black world-list background, saving and exiting, TiC model baking warnings, and the separate Create menu issue still need client verification.
+- `ticfix7` reached a playable world after restoring the six-slot equipment enumeration. `ticfix8` added advancement listener bridges for the guidebook. The tester confirmed that the guidebook opens on `ticfix9`; remaining guidebook issues are deferred.
+- `ticfix9` restores the item-level base durability lookup to avoid recursive calls into stack-level damage hooks while rendering recipes. The affected EMI recipe page still needs a client retest; duplicate recipe IDs in the EMI report are not the cause of this stack overflow.

@@ -17,6 +17,7 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
+import java.util.List;
 
 /** Regression tests for Palladium's KubeJS 6 plugin/script integration migration to KubeJS 7. */
 class PalladiumKubeJS1201Test implements Opcodes {
@@ -284,6 +285,20 @@ class PalladiumKubeJS1201Test implements Opcodes {
                 "SERVER", "Ldev/latvian/mods/kubejs/script/ScriptType;"));
     }
 
+
+    @Test
+    void kubeJs6ItselfAndOtherModsAreLeftAlone() {
+        for (String name : new String[] {"dev/latvian/mods/kubejs/level/LevelEventJS", "com/example/addon/SomeEventJS"}) {
+            ClassNode node = new ClassNode();
+            node.version = V21;
+            node.access = ACC_PUBLIC;
+            node.name = name;
+            node.superName = "dev/latvian/mods/kubejs/event/EventJS";
+            assertEquals(0, PalladiumKubeJS1201.apply(node), name);
+            assertEquals("dev/latvian/mods/kubejs/event/EventJS", node.superName, name);
+            assertEquals(List.of(), node.interfaces, name);
+        }
+    }
 
     @Test
     void kubeJs6EntityEventWrapperBecomesKubeJs7EntityEventInterface() {

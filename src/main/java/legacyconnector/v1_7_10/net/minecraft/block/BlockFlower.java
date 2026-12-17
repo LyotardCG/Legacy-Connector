@@ -47,9 +47,14 @@ public class BlockFlower extends BlockBush {
         // 1.4.7 BlockFlower drew its constructor's tile (a mod's cattail is not a dandelion)
         IIcon sheet = mcc$sheetTile(0);
         if (sheet != null) return sheet;
-        if (field_149861_N == null || field_149861_N.length == 0) return super.getIcon(side, meta);
+        if (field_149861_N == null || field_149861_N.length == 0 || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (meta < 0 || meta >= field_149861_N.length) meta = 0;
         return field_149861_N[meta];
+    }
+
+    @Override
+    public void mcc$fillMissingVanillaIcons() {
+        field_149861_N = mcc$fillIcons(field_149861_N, field_149860_M[field_149862_O == 1 ? 1 : 0]);
     }
 
     @Override

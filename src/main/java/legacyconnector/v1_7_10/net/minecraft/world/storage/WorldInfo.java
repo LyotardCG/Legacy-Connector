@@ -74,7 +74,14 @@ public class WorldInfo {
 
     public long getSeed() {
         if (saved() != null) return saved().getLong("RandomSeed");
-        return world == null ? 0L : world.getSeed();
+        Level level = level();
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            return serverLevel.getSeed();
+        }
+        if (level != null && level.getServer() != null) {
+            return level.getServer().getWorldData().worldGenOptions().seed();
+        }
+        return 0L;
     }
 
     public WorldType getTerrainType() {
@@ -143,9 +150,9 @@ public class WorldInfo {
     }
 
     /**
-     * Weather is shared by all dimensions and lives in the overworld's level data; each setter changes only its own field, as in 1.7.10.
-     * The write goes through the level's OWN data: the overworld's is that shared data, a secondary dimension's is a derived view whose
-     * setters do nothing, exactly as 1.7.10's DerivedWorldInfo ignored them. Writing the overworld's data from every dimension let a mod
+     * Each setter changes only its own field, as in 1.7.10, and the write goes through the level's OWN data: the overworld's for the
+     * overworld, a legacy mod dimension's weather of its own (core/DimensionWeather) for that dimension, and for other secondary
+     * dimensions a derived view whose setters do nothing, as 1.7.10's DerivedWorldInfo ignored them. Writing the overworld's data from every dimension let a mod
      * dimension's own weather cycle (its provider's updateWeather, called every tick) start the overworld's rain every minute or so, even
      * with doWeatherCycle off and right after /weather clear.
      */
@@ -179,12 +186,12 @@ public class WorldInfo {
 
     public int getRainTime() {
         Level level = level();
-        return level instanceof net.minecraft.server.level.ServerLevel l ? l.getServer().getWorldData().overworldData().getRainTime() : 0;
+        return level instanceof net.minecraft.server.level.ServerLevel l && l.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData own ? own.getRainTime() : 0;
     }
 
     public int getThunderTime() {
         Level level = level();
-        return level instanceof net.minecraft.server.level.ServerLevel l ? l.getServer().getWorldData().overworldData().getThunderTime() : 0;
+        return level instanceof net.minecraft.server.level.ServerLevel l && l.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData own ? own.getThunderTime() : 0;
     }
 
     public void setWorldTime(long time) {

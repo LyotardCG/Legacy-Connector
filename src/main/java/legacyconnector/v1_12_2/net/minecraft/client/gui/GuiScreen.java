@@ -230,7 +230,17 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void drawWorldBackground(int tint) {
         var gui = RenderContext.gui();
         if (gui == null) return;
-        if (net.minecraft.client.Minecraft.getInstance().level != null) gui.fillGradient(0, 0, width, height, -1072689136, -804253680);
+        if (net.minecraft.client.Minecraft.getInstance().level != null) {
+            int top = -1072689136, bottom = -804253680;
+            var colorSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.SCREEN_BACKGROUND; // coremod hook site (no-op unless listed)
+            if (colorSite.listed() && colorSite.active()) {
+                Object[] a = colorSite.answer(false);
+                if (a != null && a[0] instanceof Integer c) top = c;
+                Object[] b = colorSite.answer(true);
+                if (b != null && b[0] instanceof Integer c) bottom = c;
+            }
+            gui.fillGradient(0, 0, width, height, top, bottom);
+        }
         else drawBackground(tint);
     }
 

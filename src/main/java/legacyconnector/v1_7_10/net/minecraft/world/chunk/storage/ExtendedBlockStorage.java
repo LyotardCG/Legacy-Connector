@@ -44,6 +44,31 @@ public class ExtendedBlockStorage {
         }
     }
 
+    /**
+     * {@code sections[index]} of mod code (loader {@code SectionArrayRewriter}): inside the array as the array; outside (a height below 0 or above
+     * 255 of a modern world) the chunk's section at that height, or null (no section) where the world has none or the array is no chunk's.
+     */
+    public static ExtendedBlockStorage mcc$sectionAt(ExtendedBlockStorage[] sections, int index) {
+        if (index >= 0 && index < sections.length) return sections[index];
+        Chunk owner = mcc$owner(sections);
+        if (owner == null) return null; // not a chunk's array: no section there (as ChunkSections.section)
+        return owner.mcc$sectionOutside(index);
+    }
+
+    /** {@code sections[index] = section} of mod code: outside the array a chunk's section needs no storing (it is a view already); dropped. */
+    public static void mcc$storeSectionAt(ExtendedBlockStorage[] sections, int index, ExtendedBlockStorage section) {
+        if (index >= 0 && index < sections.length) {
+            sections[index] = section;
+            return;
+        }
+        if (mcc$owner(sections) == null) sections[index] = section;
+    }
+
+    private static Chunk mcc$owner(ExtendedBlockStorage[] sections) {
+        for (ExtendedBlockStorage s : sections) if (s != null && s.chunk != null) return s.chunk;
+        return null;
+    }
+
     public ExtendedBlockStorage(Chunk chunk, int yBase) {
         this.chunk = chunk;
         this.yBase = yBase;
@@ -66,7 +91,8 @@ public class ExtendedBlockStorage {
             ownBlocks[(y & 15) << 8 | (z & 15) << 4 | (x & 15)] = block;
             ownDirty = true;
         } else if (chunk != null) {
-            chunk.func_150807_a(x, yBase + y, z, block, 0);
+            // 1.7.10 wrote the block array only and kept the metadata
+            chunk.mcc$rawStorageWrite(x, yBase + y, z, block, -1);
         }
     }
 
@@ -80,7 +106,7 @@ public class ExtendedBlockStorage {
             ownMeta[(y & 15) << 8 | (z & 15) << 4 | (x & 15)] = (byte) meta;
             ownDirty = true;
         } else if (chunk != null) {
-            chunk.setBlockMetadata(x, yBase + y, z, meta);
+            chunk.mcc$rawStorageWrite(x, yBase + y, z, null, meta);
         }
     }
 

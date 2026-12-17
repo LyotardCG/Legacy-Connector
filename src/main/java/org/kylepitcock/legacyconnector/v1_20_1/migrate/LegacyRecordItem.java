@@ -21,8 +21,27 @@ public class LegacyRecordItem extends Item {
         this.lengthInTicks = lengthInTicks;
     }
 
-    public LegacyRecordItem(int analogOutput, SoundEvent sound, Item.Properties properties, int lengthInTicks) {
-        this(analogOutput, () -> sound, properties, lengthInTicks);
+    /** The vanilla 1.20.1 constructor: its length is in seconds (the 13 disc passes 178), Forge's {@code Supplier} one takes ticks. */
+    public LegacyRecordItem(int analogOutput, SoundEvent sound, Item.Properties properties, int lengthInSeconds) {
+        this(analogOutput, () -> sound, properties, ticks(lengthInSeconds));
+    }
+
+    /** Length given to a record of Forge 1.18.2, whose constructors took none (the game read it from nothing: a disc played until its sound ended). */
+    public static final int LENGTH_1182_TICKS = 180 * 20;
+
+    /** Forge 1.18.2's {@code RecordItem(int, SoundEvent, Properties)}: no length, the usual disc length stands in. */
+    public LegacyRecordItem(int analogOutput, SoundEvent sound, Item.Properties properties) {
+        this(analogOutput, () -> sound, properties, LENGTH_1182_TICKS);
+    }
+
+    /** Forge 1.18.2's {@code RecordItem(int, Supplier<SoundEvent>, Properties)}. */
+    public LegacyRecordItem(int analogOutput, Supplier<SoundEvent> sound, Item.Properties properties) {
+        this(analogOutput, sound, properties, LENGTH_1182_TICKS);
+    }
+
+    /** Seconds of a record to ticks (a library constructor that passed the vanilla length in seconds: {@code lib-calls.tsv}). */
+    public static int ticks(int lengthInSeconds) {
+        return lengthInSeconds * 20;
     }
 
     public int getAnalogOutput() {
@@ -41,6 +60,25 @@ public class LegacyRecordItem extends Item {
     public net.minecraft.network.chat.MutableComponent getDisplayName() {
         return net.minecraft.network.chat.Component.translatable(getDescriptionId() + ".desc");
     }
+
+    /**
+     * 1.20.1's private {@code RecordItem.BY_NAME} (sound to disc), which mods read by reflection to pick a disc (Sophisticated Backpacks puts a random
+     * one in a mob's backpack): a live view of the registered legacy discs. 1.21.1's own discs are plain items with a jukebox component and are not in it.
+     */
+    @SuppressWarnings("unused")
+    private static final java.util.Map<SoundEvent, LegacyRecordItem> BY_NAME = new java.util.AbstractMap<>() {
+        @Override
+        public java.util.Set<java.util.Map.Entry<SoundEvent, LegacyRecordItem>> entrySet() {
+            java.util.Map<SoundEvent, LegacyRecordItem> discs = new java.util.LinkedHashMap<>();
+            for (Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                if (item instanceof LegacyRecordItem disc) {
+                    SoundEvent sound = disc.getSound();
+                    if (sound != null) discs.putIfAbsent(sound, disc);
+                }
+            }
+            return java.util.Collections.unmodifiableMap(discs).entrySet();
+        }
+    };
 
     public static LegacyRecordItem getBySound(SoundEvent sound) {
         for (Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {

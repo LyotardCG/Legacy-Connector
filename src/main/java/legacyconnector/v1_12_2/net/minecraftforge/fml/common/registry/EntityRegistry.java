@@ -112,6 +112,69 @@ public class EntityRegistry {
 
     private static final EntityRegistry INSTANCE = new EntityRegistry();
 
+    /** Phantom: registrations by entity class (Forge's table, read by reflection). */
+    @Deprecated private com.google.common.collect.BiMap<Class<? extends Entity>, EntityRegistration> entityClassRegistrations;
+    /** Phantom: registrations by mod. */
+    @Deprecated private com.google.common.collect.ListMultimap<legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer, EntityRegistration> entityRegistrations;
+    /** Phantom: registry entries by entity class. */
+    @Deprecated private java.util.Map<Class<? extends Entity>, EntityEntry> entityClassEntries;
+
+    private static void mcc$removeEntry(Class<?> cls) {
+        for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) {
+            if (e.getEntityClass() == cls && e.getRegistryName() != null) {
+                if (ForgeRegistries.ENTITIES instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<EntityEntry> m) m.remove(e.getRegistryName());
+                return;
+            }
+        }
+    }
+
+    // Live views over the entity registry: a put registers the entry, a remove takes the entity's entry out of the registry
+    public static com.google.common.collect.BiMap<Class<? extends Entity>, EntityRegistration> mcc$get$entityClassRegistrations(EntityRegistry r) {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> {
+            com.google.common.collect.BiMap<Class<? extends Entity>, EntityRegistration> out = com.google.common.collect.HashBiMap.create();
+            for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) if (e.getEntityClass() != null && !out.containsKey(e.getEntityClass())) out.put(e.getEntityClass(), new EntityRegistration(e));
+            return out;
+        }, (cls, reg) -> { if (reg != null && !ForgeRegistries.ENTITIES.containsValue(reg.entry)) ForgeRegistries.ENTITIES.register(reg.entry); },
+                EntityRegistry::mcc$removeEntry);
+    }
+
+    public static com.google.common.collect.ListMultimap<legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer, EntityRegistration> mcc$get$entityRegistrations(EntityRegistry r) {
+        return new com.google.common.collect.ForwardingListMultimap<>() {
+            @Override
+            protected com.google.common.collect.ListMultimap<legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer, EntityRegistration> delegate() {
+                com.google.common.collect.ListMultimap<legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer, EntityRegistration> out = com.google.common.collect.ArrayListMultimap.create();
+                for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) {
+                    EntityRegistration reg = new EntityRegistration(e);
+                    if (reg.getContainer() != null) out.put(reg.getContainer(), reg);
+                }
+                return out;
+            }
+
+            @Override
+            public boolean put(legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer mod, EntityRegistration reg) {
+                if (reg == null || ForgeRegistries.ENTITIES.containsValue(reg.entry)) return false;
+                ForgeRegistries.ENTITIES.register(reg.entry);
+                return true;
+            }
+
+            @Override
+            public boolean remove(Object mod, Object reg) {
+                if (!(reg instanceof EntityRegistration er)) return false;
+                mcc$removeEntry(er.getEntityClass());
+                return true;
+            }
+        };
+    }
+
+    public static java.util.Map<Class<? extends Entity>, EntityEntry> mcc$get$entityClassEntries(EntityRegistry r) {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.map(() -> {
+            java.util.Map<Class<? extends Entity>, EntityEntry> out = new java.util.HashMap<>();
+            for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) if (e.getEntityClass() != null) out.putIfAbsent(e.getEntityClass(), e);
+            return out;
+        }, (cls, entry) -> { if (entry != null && !ForgeRegistries.ENTITIES.containsValue(entry)) ForgeRegistries.ENTITIES.register(entry); },
+                EntityRegistry::mcc$removeEntry);
+    }
+
     public static EntityRegistry instance() {
         return INSTANCE;
     }
@@ -138,7 +201,7 @@ public class EntityRegistry {
     }
 
     public static class EntityRegistration {
-        private final EntityEntry entry;
+        final EntityEntry entry;
 
         EntityRegistration(EntityEntry entry) {
             this.entry = entry;

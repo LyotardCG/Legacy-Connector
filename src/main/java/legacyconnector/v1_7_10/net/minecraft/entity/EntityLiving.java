@@ -67,6 +67,11 @@ public abstract class EntityLiving extends EntityLivingBase {
         super(modern);
         this.tasks = new EntityAITasks();
         this.targetTasks = new EntityAITasks();
+        // tasks mods add to a modern mob (vanilla's, or another mod's) run as its goals
+        if (modern instanceof org.kylepitcock.legacyconnector.mixin.MobGoalsAccess goals) {
+            this.tasks.mcc$host(goals.legacyconnector$goals(), false);
+            this.targetTasks.mcc$host(goals.legacyconnector$targets(), true);
+        }
     }
 
     private Mob mcc$mob() {
@@ -160,10 +165,57 @@ public abstract class EntityLiving extends EntityLivingBase {
     @Override
     protected void dropFewItems(boolean recentlyHit, int looting) {
         Item item = getDropItem();
-        if (item == null) return;
+        if (item == null) {
+            mcc$vanillaParentLoot(recentlyHit);
+            return;
+        }
         int n = getRNG().nextInt(3);
         if (looting > 0) n += getRNG().nextInt(looting + 1);
         for (int i = 0; i < n; i++) dropItem(item, 1);
+    }
+
+    /** Loot tables of the 1.7.10 vanilla mob classes, by the shim class's simple name. */
+    private static final java.util.Map<String, String> MCC_VANILLA_LOOT = java.util.Map.ofEntries(
+            java.util.Map.entry("EntityZombie", "zombie"), java.util.Map.entry("EntityPigZombie", "zombified_piglin"),
+            java.util.Map.entry("EntityGiantZombie", "giant"), java.util.Map.entry("EntitySkeleton", "skeleton"),
+            java.util.Map.entry("EntitySpider", "spider"), java.util.Map.entry("EntityCaveSpider", "cave_spider"),
+            java.util.Map.entry("EntityCreeper", "creeper"), java.util.Map.entry("EntityEnderman", "enderman"),
+            java.util.Map.entry("EntityBlaze", "blaze"), java.util.Map.entry("EntityGhast", "ghast"), java.util.Map.entry("EntitySlime", "slime"),
+            java.util.Map.entry("EntityMagmaCube", "magma_cube"), java.util.Map.entry("EntityWitch", "witch"),
+            java.util.Map.entry("EntitySilverfish", "silverfish"), java.util.Map.entry("EntitySnowman", "snow_golem"),
+            java.util.Map.entry("EntityIronGolem", "iron_golem"), java.util.Map.entry("EntityCow", "cow"),
+            java.util.Map.entry("EntityMooshroom", "mooshroom"), java.util.Map.entry("EntityPig", "pig"), java.util.Map.entry("EntitySheep", "sheep"),
+            java.util.Map.entry("EntityChicken", "chicken"), java.util.Map.entry("EntitySquid", "squid"), java.util.Map.entry("EntityHorse", "horse"),
+            java.util.Map.entry("EntityOcelot", "ocelot"), java.util.Map.entry("EntityBat", "bat"), java.util.Map.entry("EntityVillager", "villager"));
+
+    /**
+     * A mod's mob that extends a vanilla mob and keeps its drops (no getDropItem or dropFewItems of its own): 1.7.10 dropped what the
+     * vanilla mob dropped (a mod's zombie its rotten flesh, a mod's cow leather and beef); the shim's vanilla classes have no drop code, so
+     * the vanilla mob's modern loot table is rolled for the hosted entity (its rare drops included).
+     */
+    private void mcc$vanillaParentLoot(boolean recentlyHit) {
+        if (!mcc$hosted() || !(mcc$entity instanceof net.minecraft.world.entity.LivingEntity host)
+                || !(host.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        String table = null;
+        for (Class<?> c = getClass(); c != null && table == null; c = c.getSuperclass()) {
+            if (c.getName().startsWith("legacyconnector.v1_7_10.net.minecraft.entity.")) table = MCC_VANILLA_LOOT.get(c.getSimpleName());
+        }
+        if (table == null) return;
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("entities/" + table));
+        var loot = level.getServer().reloadableRegistries().getLootTable(key);
+        var source = host.getLastDamageSource() != null ? host.getLastDamageSource() : host.damageSources().generic();
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, host)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, host.position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, source)
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ATTACKING_ENTITY, source.getEntity())
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity());
+        if (recentlyHit && source.getEntity() instanceof net.minecraft.world.entity.player.Player player) {
+            params = params.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
+        }
+        loot.getRandomItems(params.create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY), host.getLootTableSeed(),
+                host::spawnAtLocation);
     }
 
     public void setMoveForward(float forward) {

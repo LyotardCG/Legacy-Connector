@@ -43,8 +43,22 @@ public final class VanillaJar {
         return SHA1S.containsKey(mc);
     }
 
+    /**
+     * The jar of Minecraft {@code mc} where a launcher or an earlier run left it, without downloading and without a log line; null when
+     * there is none. The early loading window takes the old Mojang logo from it.
+     */
+    public static Path findLocal(Path gameDir, String mc) {
+        Properties config = new Properties();
+        config.setProperty("coremods.downloadVanilla", "false");
+        return find(gameDir, config, mc, true);
+    }
+
     /** The jar of Minecraft {@code mc}, or null (after one log line saying how to provide it). */
     public static Path find(Path gameDir, Properties config, String mc) {
+        return find(gameDir, config, mc, false);
+    }
+
+    private static Path find(Path gameDir, Properties config, String mc, boolean quiet) {
         final String SHA1 = SHA1S.get(mc);
         if (SHA1 == null) return null;
         final String URL = "https://piston-data.mojang.com/v1/objects/" + SHA1 + "/client.jar";
@@ -107,6 +121,7 @@ public final class VanillaJar {
                 Thread.currentThread().interrupt();
             }
         }
+        if (quiet) return null;
         LOG.info("Legacy Connector: legacy coremods that patch Minecraft's own classes are present, but the original Minecraft {} client jar was not found, so "
                 + "their hooks in Minecraft's code are not replayed. Install {} once in your launcher or copy its jar to {} (the download from Mojang is switched off or did not succeed: coremods.downloadVanilla).", mc, mc, own);
         return null;

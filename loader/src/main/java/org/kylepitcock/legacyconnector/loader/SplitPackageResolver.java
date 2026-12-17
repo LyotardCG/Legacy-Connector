@@ -60,7 +60,55 @@ final class SplitPackageResolver {
     /** Packages of every named module in the layers above this one (boot layer, the game's library layers): a legacy jar's copy would be a second exporter. */
     private static volatile Set<String> hostPackages;
 
-    private static Set<String> hostPackages() {
+    /**
+     * Packages of the libraries native mods bundle as nested jars (NeoForge jar-in-jar: C2ME carries MixinSquared): FML loads each as a
+     * module of the GAME layer, so a legacy jar shading the same library (FermiumBooter's MixinSquared) is a second exporter and the game
+     * does not start ("Modules MixinSquared.beta._1 and fermiumbooter... export package com.bawnorton.mixinsquared.tools"). The legacy
+     * copy is stripped, as for the game's own modules; the native one serves both.
+     */
+    private static volatile Set<String> nativeLibraryPackages = Set.of();
+
+    /** Reads the nested library jars of the native mod archives ({@code META-INF/jarjar/}, {@code META-INF/jars/}) for {@link #nativeLibraryPackages}. */
+    static void nativeLibraries(List<Path> nativeModArchives) {
+        Set<String> out = new HashSet<>();
+        for (Path archive : nativeModArchives) {
+            try (ZipFile zip = new ZipFile(archive.toFile())) {
+                Enumeration<? extends ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry e = entries.nextElement();
+                    String n = e.getName();
+                    if (!n.endsWith(".jar") || !(n.startsWith("META-INF/jarjar/") || n.startsWith("META-INF/jars/"))) continue;
+                    try (var in = new java.util.zip.ZipInputStream(zip.getInputStream(e))) {
+                        nestedPackages(in, out, 0);
+                    }
+                }
+            } catch (IOException | RuntimeException e) {
+                // an unreadable archive bundles nothing we can see
+            }
+        }
+        nativeLibraryPackages = Set.copyOf(out);
+    }
+
+    /** The class packages of a nested jar and of the jars nested in it in turn (a NeoForge wrapper jar holds the library jar itself). */
+    private static void nestedPackages(java.util.zip.ZipInputStream in, Set<String> out, int depth) throws IOException {
+        for (ZipEntry c; (c = in.getNextEntry()) != null; ) {
+            String cn = c.getName();
+            if (cn.endsWith(".jar") && depth < 4) {
+                // the inner stream must not close the outer one
+                nestedPackages(new java.util.zip.ZipInputStream(new java.io.FilterInputStream(in) {
+                    @Override
+                    public void close() {}
+                }), out, depth + 1);
+                continue;
+            }
+            if (!cn.endsWith(".class") || cn.startsWith("META-INF/")) continue;
+            int slash = cn.lastIndexOf('/');
+            if (slash > 0) out.add(cn.substring(0, slash));
+        }
+    }
+
+    /** The packages the game's own layers and libraries already provide (slash form). */
+    static Set<String> hostPackages() {
         Set<String> r = hostPackages;
         if (r != null) return r;
         Set<String> out = new HashSet<>();
@@ -81,12 +129,48 @@ final class SplitPackageResolver {
         } catch (RuntimeException e) {
             // best effort: the static list still applies
         }
+        out.addAll(legacyClassPathPackages());
         return hostPackages = out;
+    }
+
+    /**
+     * Packages of the game's libraries that FML puts into the GAME layer itself (not a layer above this one): the jars of
+     * {@code legacyClassPath} / {@code legacyClassPath.file} (Minecraft's libraries such as JNA and OSHI, in dev and in a production
+     * launch). Solaris bundles {@code com.sun.jna}: its copy beside the game's JNA module fails module resolution ("Modules solaris and
+     * com.sun.jna export package com.sun.jna.ptr").
+     */
+    private static Set<String> legacyClassPathPackages() {
+        Set<String> out = new HashSet<>();
+        List<String> entries = new ArrayList<>();
+        try {
+            String inline = System.getProperty("legacyClassPath");
+            if (inline != null) for (String s : inline.split(java.io.File.pathSeparator)) if (!s.isBlank()) entries.add(s.trim());
+            String file = System.getProperty("legacyClassPath.file");
+            if (file != null && Files.isRegularFile(Path.of(file))) {
+                for (String s : Files.readAllLines(Path.of(file))) if (!s.isBlank()) entries.add(s.trim());
+            }
+        } catch (IOException | RuntimeException e) {
+            return out;
+        }
+        for (String e : entries) {
+            if (!e.endsWith(".jar")) continue;
+            Path p = Path.of(e);
+            if (!Files.isRegularFile(p)) continue;
+            String name = p.getFileName().toString();
+            // the game and its loader: their packages are never bundled by a legacy mod, and reading them costs the most
+            if (name.startsWith("neoforge-") || name.startsWith("minecraft-") || name.startsWith("client-") || name.startsWith("server-")) continue;
+            try {
+                out.addAll(classPackages(p));
+            } catch (IOException | RuntimeException ignored) {
+                // an unreadable library cannot be a second exporter either
+            }
+        }
+        return out;
     }
 
     /** Visible for tests: the decision for a package given the host's packages. */
     static boolean droppedWith(String pkg, Set<String> host) {
-        if (host.contains(pkg) || HOST_PREFIXES.matcher(pkg).matches()) return true;
+        if (host.contains(pkg) || HOST_PREFIXES.matcher(pkg).matches() || nativeLibraryPackages.contains(pkg)) return true;
         return DROP.contains(pkg) || JDK_XML.matcher(pkg).matches() || pkg.equals("org/w3c/dom") || pkg.startsWith("org/w3c/dom/")
                 || pkg.equals("org/xml/sax") || pkg.startsWith("org/xml/sax/");
     }
@@ -198,7 +282,7 @@ final class SplitPackageResolver {
 
         // Content-address everything so repeated launches reuse the same files.
         MessageDigest digest = sha256();
-        digest.update("services-v1".getBytes()); // stripped jars drop service providers that moved (format change)
+        digest.update("services-v1,resources-v1,richest-v1".getBytes()); // format changes: stripped jars drop service providers that moved; the shared jar holds its packages' data files; the richest copy wins
         for (Path jar : jars) {
             digest.update(jar.getFileName().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (contentHashed.contains(jar)) updateDigest(digest, jar);
@@ -248,7 +332,9 @@ final class SplitPackageResolver {
                             ZipEntry e = en.nextElement();
                             String n = e.getName();
                             int slash = n.lastIndexOf('/');
-                            if (!n.endsWith(".class") || slash < 0 || !sharedMine.contains(n.substring(0, slash)) || dropped(n.substring(0, slash))) continue;
+                            // data files of a moved package go with its classes, which read them through their own class loader (Kotlin's
+                            // .kotlin_builtins: without them kotlin-reflect fails with "Built-in class kotlin.Any is not found"); the jar keeps its copy
+                            if (e.isDirectory() || n.startsWith("META-INF/") || slash < 0 || !sharedMine.contains(n.substring(0, slash)) || dropped(n.substring(0, slash))) continue;
                             try (InputStream in = zip.getInputStream(e)) {
                                 mineClasses.put(n, in.readAllBytes());
                             }
@@ -268,13 +354,23 @@ final class SplitPackageResolver {
 
         if (needShared) {
             Map<String, byte[]> sharedClasses = new TreeMap<>();
+            // the copy of a shaded library with the most declared members: two mods shading two versions of one library (MysteriumLib in Ars
+            // Magica 2 and in Enchantment ID Extender), the older copy lacked a field the newer mod reads (NoSuchFieldError in postInit)
+            Map<String, Map<Path, Integer>> richness = new HashMap<>();
+            for (var c : collected.entrySet()) {
+                for (var e : c.getValue().entrySet()) {
+                    String n = e.getKey();
+                    if (!n.endsWith(".class")) continue;
+                    richness.computeIfAbsent(n.substring(0, n.lastIndexOf('/')), k -> new HashMap<>()).merge(c.getKey(), members(e.getValue()), Integer::sum);
+                }
+            }
             for (Path jar : jars) {
                 Map<String, byte[]> classes = collected.get(jar);
                 if (classes == null) continue;
                 Set<String> mine = strippedPackages(jar, packageSizes, shared, keptBy);
                 mine.removeAll(keptBy.keySet());
                 Map<String, Boolean> best = new HashMap<>();
-                for (String pkg : mine) best.put(pkg, bestCopy(pkg, owners.get(pkg), packageSizes).equals(jar));
+                for (String pkg : mine) best.put(pkg, richestCopy(pkg, owners.get(pkg), packageSizes, richness.get(pkg)).equals(jar));
                 for (var e : classes.entrySet()) {
                     String n = e.getKey();
                     if (best.get(n.substring(0, n.lastIndexOf('/')))) sharedClasses.put(n, e.getValue());
@@ -357,6 +453,45 @@ final class SplitPackageResolver {
             }
         }
         return owner;
+    }
+
+    /** The copy whose classes of the package declare the most fields and methods; {@link #bestCopy} among equals. */
+    private static Path richestCopy(String pkg, List<Path> candidates, Map<Path, Map<String, Integer>> packageSizes, Map<Path, Integer> richness) {
+        Path fallback = bestCopy(pkg, candidates, packageSizes);
+        if (richness == null) return fallback;
+        int most = richness.getOrDefault(fallback, 0);
+        Path best = fallback;
+        for (Path jar : candidates) {
+            int r = richness.getOrDefault(jar, 0);
+            if (r > most) {
+                most = r;
+                best = jar;
+            }
+        }
+        return best;
+    }
+
+    /** Declared fields plus methods of a class file (0 when it cannot be read). */
+    private static int members(byte[] bytes) {
+        try {
+            int[] n = {0};
+            new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
+                    n[0]++;
+                    return null;
+                }
+
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    n[0]++;
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            return n[0];
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     /**

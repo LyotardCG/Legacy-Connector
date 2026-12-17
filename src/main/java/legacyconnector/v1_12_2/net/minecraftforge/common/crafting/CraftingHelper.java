@@ -125,6 +125,15 @@ public class CraftingHelper {
     /** A recipe from its JSON (shaped and shapeless, plain and ore dictionary); other recipe types need their mod's own factory. */
     public static legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe getRecipe(com.google.gson.JsonObject json, JsonContext context) {
         String type = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "type");
+        var builtin = builtinRecipe(type, json, context);
+        if (builtin != null) return builtin;
+        if (customFactory(context, type, "recipes") instanceof IRecipeFactory f) return f.parse(context, json);
+        IRecipeFactory registered = recipes.get(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(type.indexOf(':') < 0 ? context.getModId() + ":" + type : type));
+        return registered == null ? null : registered.parse(context, json);
+    }
+
+    /** A recipe of the types Forge itself reads, or null for another type. */
+    private static legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe builtinRecipe(String type, com.google.gson.JsonObject json, JsonContext context) {
         String group = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "group", "");
         legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation groupId = group.isEmpty() ? null : new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(group);
         if (type.endsWith("crafting_shaped") || type.equals("forge:ore_shaped")) {
@@ -154,7 +163,7 @@ public class CraftingHelper {
             ItemStack result = getItemStack(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getJsonObject(json, "result"), context);
             return new legacyconnector.v1_12_2.net.minecraftforge.oredict.ShapelessOreRecipe(groupId, ings, result);
         }
-        return customFactory(context, type, "recipes") instanceof IRecipeFactory f ? f.parse(context, json) : null;
+        return null;
     }
 
     /** The factory a mod's assets/&lt;mod&gt;/recipes/_factories.json names for a recipe or ingredient type. */
@@ -239,6 +248,22 @@ public class CraftingHelper {
     private static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, IConditionFactory> conditions = new java.util.concurrent.ConcurrentHashMap<>();
     private static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, IIngredientFactory> ingredients = new java.util.concurrent.ConcurrentHashMap<>();
     private static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, IRecipeFactory> recipes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static {
+        // Forge's own factories: a mod's factory takes the vanilla one from this map and wraps its recipe (as a ShapedRecipes)
+        recipes.put(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "crafting_shaped"), (context, json) -> {
+            var r = (legacyconnector.v1_12_2.net.minecraftforge.oredict.ShapedOreRecipe) builtinRecipe("minecraft:crafting_shaped", json, context);
+            var pattern = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getJsonArray(json, "pattern");
+            return new legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "group", ""),
+                    pattern.size() == 0 ? 0 : pattern.get(0).getAsString().length(), pattern.size(), r.getIngredients(), r.getRecipeOutput());
+        });
+        recipes.put(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "crafting_shapeless"), (context, json) -> {
+            var r = builtinRecipe("minecraft:crafting_shapeless", json, context);
+            return new legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "group", ""), r.getRecipeOutput(), r.getIngredients());
+        });
+        recipes.put(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("forge", "ore_shaped"), (context, json) -> builtinRecipe("forge:ore_shaped", json, context));
+        recipes.put(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("forge", "ore_shapeless"), (context, json) -> builtinRecipe("forge:ore_shapeless", json, context));
+    }
 
     public static void register(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation key, IConditionFactory factory) {
         if (key != null && factory != null) conditions.put(key, factory);

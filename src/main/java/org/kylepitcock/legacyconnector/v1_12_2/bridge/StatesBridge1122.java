@@ -25,6 +25,7 @@ public final class StatesBridge1122 {
 
     /** The legacy block of a modern block (a legacy mod block or a vanilla one), or null. */
     public static Block legacyBlock(BlockState state) {
+        state = org.kylepitcock.legacyconnector.api.internal.BlockReadAs.as1122(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         if (state.getBlock() instanceof Legacy1122Block b) return b.legacy();
         IBlockState legacy = vanillaToLegacy(state);
         if (legacy != null) return legacy.getBlock();
@@ -35,6 +36,7 @@ public final class StatesBridge1122 {
     }
 
     public static IBlockState toLegacy(BlockState state) {
+        state = org.kylepitcock.legacyconnector.api.internal.BlockReadAs.as1122(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         if (state.getBlock() instanceof Legacy1122Block b) {
             try {
                 return b.legacy().getStateFromMeta(state.getValue(Legacy1122Block.META));
@@ -51,7 +53,12 @@ public final class StatesBridge1122 {
             return legacyconnector.v1_12_2.net.minecraft.init.Blocks.WATER.getDefaultState();
         }
         // a block 1.12.2 never had (a barrel, a modern mod's machine): its own stand-in, so legacy code does not see air where it stands
-        if (vanilla == null && !state.isAir()) vanilla = Vanilla1122.standInBlock(state.getBlock());
+        if (vanilla == null && !state.isAir()) {
+            vanilla = Vanilla1122.standInBlock(state.getBlock());
+            // a 1.7.10 mod's block: its metadata is the stand-in's
+            int meta = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignMeta("1.12.2", state);
+            if (meta > 0) return vanilla.getStateFromMeta(meta);
+        }
         return vanilla == null ? null : vanilla.getDefaultState();
     }
 
@@ -76,7 +83,7 @@ public final class StatesBridge1122 {
                 Block block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
                 // only a block of its own class has the properties of the metadata (a plain wrapper keeps the old answer)
                 if (block != null && (!block.getBlockState().getProperties().isEmpty() || block.mcc$modern == state.getBlock())) {
-                    out = block.getStateFromMeta(key & 15);
+                    out = block.getStateFromMeta(savedMeta(name, key, state));
                 }
             }
         } catch (RuntimeException | LinkageError e) {
@@ -84,6 +91,23 @@ public final class StatesBridge1122 {
         }
         TO_LEGACY.put(state, out == null ? NONE : out);
         return out;
+    }
+
+    /**
+     * The metadata of a flattened key that 1.12.2 itself wrote. The flattening upgrades metadata a block never wrote too (a torch's 0, a ladder's
+     * 0 and 1) and gives it the state of a real one, and the reverse table keeps the lowest key: an east wall torch read back as torch
+     * metadata 0 (1.12 reads that as a standing torch), a north ladder as ladder 0, so every turned or placed state of those came back wrong.
+     * A key 1.12 never saved gives way to the one of the same block that flattens to the same state and that 1.12 saved.
+     */
+    private static int savedMeta(String name, int key, BlockState state) {
+        int meta = key & 15;
+        var row = VanillaTable1122.block(name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name);
+        if (row == null || row.canonical(meta) == meta) return meta;
+        int id = key >> 4;
+        for (int m = 0; m < 16; m++) {
+            if (row.canonical(m) == m && VanillaFlattening.state(id, m) == state) return m;
+        }
+        return meta;
     }
 
     /**
@@ -135,7 +159,7 @@ public final class StatesBridge1122 {
             } catch (RuntimeException | LinkageError e) {
                 meta = 0;
             }
-            return SubtypeBlocks1122.canonical(b.defaultBlockState().setValue(Legacy1122Block.META, meta));
+            return SubtypeBlocks1122.canonical(b.stateForMeta(meta));
         }
         if (legacy.mcc$modern instanceof net.minecraft.world.level.block.Block vanilla) {
             if (state.getPropertyKeys().isEmpty()) return vanilla.defaultBlockState();
@@ -148,6 +172,9 @@ public final class StatesBridge1122 {
                 if (id >= 0) {
                     BlockState flat = VanillaFlattening.state(id, legacy.getMetaFromState(state) & 15);
                     if (flat != null && !flat.isAir()) out = flat;
+                } else {
+                    BlockState foreign = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignState("1.12.2", vanilla, legacy.getMetaFromState(state) & 15);
+                    if (foreign != null && !foreign.isAir()) out = foreign;
                 }
             } catch (RuntimeException | LinkageError e) {
                 // the block's default state

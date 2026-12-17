@@ -59,4 +59,29 @@ public class ItemHoe extends Item {
         }
         return multimap;
     }
+
+    // A hoe mined nothing faster in this version; on 1.21.1 it is the tool of leaves, hay, moss, sculk and the like (mineable/hoe), at its material's
+    // speed and wearing as it breaks them. A mod's own answer (an overridden method) stays.
+
+    private boolean mcc$mines(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return toolMaterial != null && ItemTool.mcc$effective("hoe", state);
+    }
+
+    @Override
+    public float getDestroySpeed(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return mcc$mines(state) ? toolMaterial.getEfficiency() : super.getDestroySpeed(stack, state);
+    }
+
+    @Override
+    public boolean canHarvestBlock(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, ItemStack stack) {
+        return mcc$mines(state) ? toolMaterial.getHarvestLevel() >= ItemTool.mcc$requiredLevel(state) : super.canHarvestBlock(state, stack);
+    }
+
+    @Override
+    public boolean onBlockDestroyed(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.world.World worldIn, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entityLiving) {
+        if (!mcc$mines(state) || state.getBlockHardness(worldIn, pos) == 0.0F) return super.onBlockDestroyed(stack, worldIn, state, pos, entityLiving);
+        if (!worldIn.isRemote) stack.damageItem(1, entityLiving);
+        return true;
+    }
 }

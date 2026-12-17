@@ -1,18 +1,30 @@
 # Thaumcraft 6 addon API for Thaumaturge
 
-This optional NeoForge mod exposes the TC6 6.1.BETA26 public classes to translated Forge 1.12.2 addons. It privately packages those classes from the user's own Legacy Connector translation of TC6. Thaumaturge 1.1 supplies the modern gameplay implementation. Keep the original Thaumcraft game jar in a separate reference instance.
+This optional NeoForge mod lets Forge 1.12.2 add-ons written for Thaumcraft 6 (6.1.BETA26) run on Thaumaturge 1.1. It is MIT licensed like Legacy Connector and holds only its own code: the provider (`Tc6Provider`), which answers the Thaumcraft 6 API through Thaumaturge, and a few replacements under Thaumcraft 6 names (`BiomeHandler`, `SoundsTC`, `ThaumcraftCraftingManager`, `CasterManager` and two packets).
 
-Build with Java 21 from the repository root.
+The Thaumcraft 6 classes add-ons still link against (the public API, and implementation classes such as `DustTriggerMultiblock` or mobs add-ons subclass) are not in this jar. It lists them in `META-INF/legacyconnector/legacy-classes.txt`, and Legacy Connector takes them from your own Thaumcraft 6 jar when the game starts (`LegacyApiDonors`, wiki Bridges). The replaced game entrypoint, mixins, registrations and packet channel stay out.
+
+## Install
+
+1. Put this jar, Thaumaturge and Legacy Connector in `mods/`.
+2. Put your own Thaumcraft 6 jar (6.1.BETA26) in `mods/1.12.2/api/`. It is read for the listed classes and never loaded as a mod.
+3. Put the Thaumcraft 6 add-ons in `mods/1.12.2/`.
+
+A Thaumcraft 6 jar anywhere else in `mods` means the pack runs the real Thaumcraft 6: this provider then stays out and the add-ons run on it.
+
+## Build
+
+With Java 21, from the repository root. The jars below are only compiled against, never packaged.
 
 ```sh
 ./gradlew -p examples/thaumaturge-tc6-api build \
-  -PtranslatedTc6=/path/to/reference/.legacyconnector/cache/Thaumcraft-converted.jar \
-  -PlegacyRuntime=/path/to/native/.legacyconnector/cache/legacyconnector-runtime.jar \
-  -PthaumaturgeJar=/path/to/native/mods/thaumaturge.jar
+  -PtranslatedTc6=/path/to/.legacyconnector/cache/Thaumcraft-converted.jar \
+  -PlegacyRuntime=/path/to/.legacyconnector/cache/legacyconnector-runtime.jar \
+  -PthaumaturgeJar=/path/to/mods/thaumaturge.jar
 ```
 
-Place the locally produced jar in the test profile’s top-level mods folder together with Thaumaturge and Legacy Connector. Use the converted unsplit TC6 cache jar as the donor. Rebuild when its translation changes.
+The tests check that the jar holds no Thaumcraft 6 class and that every type the add-ons need is its own or listed and present in the translated Thaumcraft 6 jar.
 
-The provider queries Thaumaturge’s item aspect index, aura, warp, research and seal-item APIs. The older mutable aspect lists and named aspect singletons retain their original binary contracts. The biome helper reads Thaumaturge’s biome aura data map and preserves the legacy addon’s blacklist flags. Persisting those flags across modern world generation, registering native seal behavior and executing old golem tasks still need implementation. Native Thaumaturge includes cursor-based inventory scanning with its thaumometer.
+## Limits
 
-A private build contains the upstream API and only the selected original helper classes that add-on bytecode still directly references when Thaumaturge has no equivalent, such as TC6's `DustTriggerMultiblock`. The replaced Thaumcraft game entrypoint and mixins stay out. No generated jar or upstream class belongs in this repository.
+The provider queries Thaumaturge's item aspect index, aura, warp, research and seal-item APIs. The older mutable aspect lists and named aspect singletons retain their original binary contracts. The biome helper reads Thaumaturge's biome aura data map and preserves the legacy add-on's blacklist flags. Persisting those flags across modern world generation, registering native seal behavior and executing old golem tasks still need implementation. Native Thaumaturge includes cursor-based inventory scanning with its thaumometer.

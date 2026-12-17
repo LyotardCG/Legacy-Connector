@@ -41,7 +41,7 @@ import javax.imageio.ImageIO;
  */
 public final class TextureModernizer {
     /** Bumped when the matching changes: cached classifications of older versions are recomputed. */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     /** Share of a texture's pixels that must be the old base (as {@code OreBackgrounds.MIN_BACKGROUND_SHARE}). */
     private static final double MIN_BASE_SHARE = 0.3D;
     /** Distinct colours the matched base pixels must have: a white or flat texture is not old snow or quartz. */
@@ -136,6 +136,15 @@ public final class TextureModernizer {
 
     /** What the texture at {@code path} is, or null when it is the mod's own art. */
     public Hit classify(String path, byte[] png) {
+        return classify(path, png, true);
+    }
+
+    /**
+     * As {@link #classify(String, byte[])}; {@code skipOres} leaves textures named like ores to {@code OreBackgrounds}, which rewrites
+     * them (1.7.10 family) with configurable host rocks. 1.12.2 ore textures have no such pass: they are matched like any other texture,
+     * so an ore on old sand or netherrack (animated oil sand clathrates, say) loses that background too.
+     */
+    public Hit classify(String path, byte[] png, boolean skipOres) {
         if (!worthDecoding(png)) return null;
         BufferedImage image;
         try {
@@ -159,25 +168,31 @@ public final class TextureModernizer {
             lw /= 2;
             lh /= 2;
         }
-        if (w != h || w % 16 != 0 || w > 64) return null;
-        // ores belong to OreBackgrounds (configurable host rocks, deepslate variants)
+        // a square texture, or an animation: a vertical strip of square frames
+        if (w % 16 != 0 || w > 64 || h < w || h % w != 0 || h / w > 128) return null;
+        int frames = h / w;
+        int frameSize = w * w;
+        // ores belong to OreBackgrounds (configurable host rocks, deepslate variants) where that pass runs
         String stem = path.substring(path.lastIndexOf('/') + 1, path.length() - 4);
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.OreBackgrounds.isOreName(stem)) return null;
-        int[] fp = fingerprints(px, w);
+        if (skipOres && org.kylepitcock.legacyconnector.v1_7_10.client.OreBackgrounds.isOreName(stem)) return null;
+        int[][] fp = new int[frames][];
+        for (int f = 0; f < frames; f++) fp[f] = fingerprints(java.util.Arrays.copyOfRange(px, f * frameSize, (f + 1) * frameSize), w);
         int needed = (int) Math.ceil(MIN_BASE_SHARE * px.length);
         int best = -1;
         Base bestBase = null;
         for (Base b : bases) {
             int raw = 0;
-            for (int i = 0; i < fp.length; i++) if (fp[i] == (b.fingerprints()[baseIndex(i, w)] & 0xFF)) raw++;
+            for (int[] frame : fp) for (int i = 0; i < frame.length; i++) if (frame[i] == (b.fingerprints()[baseIndex(i, w)] & 0xFF)) raw++;
             if (raw < needed || raw <= best) continue;
-            boolean[] mask = baseMask(fp, w, b);
             int n = 0;
             Set<Integer> colours = new HashSet<>();
-            for (int i = 0; i < mask.length; i++) {
-                if (mask[i]) {
-                    n++;
-                    if (colours.size() < MIN_BASE_COLOURS) colours.add(px[i]);
+            for (int f = 0; f < frames; f++) {
+                boolean[] mask = baseMask(fp[f], w, b);
+                for (int i = 0; i < mask.length; i++) {
+                    if (mask[i]) {
+                        n++;
+                        if (colours.size() < MIN_BASE_COLOURS) colours.add(px[f * frameSize + i]);
+                    }
                 }
             }
             if (n > best && n >= needed && colours.size() >= MIN_BASE_COLOURS) {
@@ -208,13 +223,16 @@ public final class TextureModernizer {
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px[y * w + x] = mpx[(y * mh / h) * mw + x * mw / w];
         } else {
             Base base = basesByName.get(hit.base());
-            if (base == null || w != h) return null;
+            if (base == null || h < w || h % w != 0) return null;
             px = argb(image);
-            boolean[] mask = baseMask(fingerprints(px, w), w, base);
-            for (int i = 0; i < px.length; i++) {
-                if (!mask[i]) continue;
-                int x = i % w, y = i / w;
-                px[i] = mpx[(y * mh / h) * mw + x * mw / w];
+            int frameSize = w * w;
+            for (int f = 0; f < h / w; f++) {
+                boolean[] mask = baseMask(fingerprints(java.util.Arrays.copyOfRange(px, f * frameSize, (f + 1) * frameSize), w), w, base);
+                for (int i = 0; i < mask.length; i++) {
+                    if (!mask[i]) continue;
+                    int x = i % w, y = i / w;
+                    px[f * frameSize + i] = mpx[(y * mh / w) * mw + x * mw / w];
+                }
             }
         }
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -263,7 +281,7 @@ public final class TextureModernizer {
     private boolean worthDecoding(byte[] png) {
         if (png.length < 24 || png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R') return true; // not a plain PNG: let ImageIO decide
         long w = readInt(png, 16) & 0xFFFFFFFFL, h = readInt(png, 20) & 0xFFFFFFFFL;
-        if (w == h && w % 16 == 0 && w <= 64 && !bases.isEmpty()) return true;
+        if (w % 16 == 0 && w <= 64 && h >= w && h % w == 0 && h / w <= 128 && !bases.isEmpty()) return true;
         if (exactSizes.contains(w << 32 | h)) return true;
         // upscaled copies: only of icons (a 512x512 model texture is not a 2x GUI sheet often enough to decode them all)
         for (int k = 0; k < 3 && w <= 128 && h <= 128; k++) {
@@ -358,24 +376,72 @@ public final class TextureModernizer {
 
     /** Whether a jar entry is a texture this applies to: a mod's own (not vanilla overrides), not animated. */
     static boolean candidate(String entry, Set<String> names) {
-        return entry.startsWith("assets/") && entry.endsWith(".png") && entry.contains("/textures/") && !entry.startsWith("assets/minecraft/")
-                && !names.contains(entry + ".mcmeta");
+        // animated textures (a .mcmeta next to them) are candidates too: their frames are matched one by one (ModernizedTextures copies the .mcmeta)
+        return entry.startsWith("assets/") && entry.endsWith(".png") && entry.contains("/textures/") && !entry.startsWith("assets/minecraft/");
     }
 
     /** Classifies every texture of a jar (or mod directory listing). */
     public List<Hit> scan(ZipFile zip) throws IOException {
+        return scan(zip, true);
+    }
+
+    /**
+     * The pool texture work runs in: all cores but one. A parallel stream started on a ForkJoin worker runs in that worker's pool, and
+     * the scan is started from Minecraft's resource reload pool, which the rest of the reload keeps busy: there the decoding ran on
+     * about one thread (ATM9: 26 s of one reload worker).
+     */
+    private static volatile java.util.concurrent.ForkJoinPool pool;
+
+    public static java.util.concurrent.ForkJoinPool pool() {
+        java.util.concurrent.ForkJoinPool p = pool;
+        if (p != null) return p;
+        synchronized (TextureModernizer.class) {
+            if (pool == null) {
+                int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+                pool = new java.util.concurrent.ForkJoinPool(threads, fj -> {
+                    var t = java.util.concurrent.ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(fj);
+                    t.setName("legacyconnector-textures-" + t.getPoolIndex());
+                    t.setDaemon(true);
+                    return t;
+                }, null, false);
+            }
+            return pool;
+        }
+    }
+
+    /** Runs {@code work} in {@link #pool()} (its parallel streams with it) and waits for it. */
+    public static <T> T inPool(java.util.concurrent.Callable<T> work) {
+        try {
+            return pool().submit(work).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error r) throw r;
+            throw new IllegalStateException(e.getCause());
+        }
+    }
+
+    /** As {@link #scan(ZipFile)}; {@code skipOres}: see {@link #classify(String, byte[], boolean)}. */
+    public List<Hit> scan(ZipFile zip, boolean skipOres) throws IOException {
         Set<String> names = new HashSet<>();
         for (Enumeration<? extends ZipEntry> e = zip.entries(); e.hasMoreElements(); ) names.add(e.nextElement().getName());
         List<String> textures = new ArrayList<>();
         for (String name : new java.util.TreeSet<>(names)) if (candidate(name, names)) textures.add(name);
         // decoding is the cost (a big jar has thousands of textures); ZipFile reads concurrently
+        if (java.util.concurrent.ForkJoinTask.getPool() != pool()) return inPool(() -> scanTextures(zip, textures, skipOres));
+        return scanTextures(zip, textures, skipOres);
+    }
+
+    private List<Hit> scanTextures(ZipFile zip, List<String> textures, boolean skipOres) {
         return textures.parallelStream().map(name -> {
             ZipEntry entry = zip.getEntry(name);
             if (entry == null || entry.getSize() > 4_000_000) return null;
             try {
                 if (!worthDecoding(header(zip, entry))) return null;
                 try (InputStream in = zip.getInputStream(entry)) {
-                    return classify(name, in.readAllBytes());
+                    return classify(name, in.readAllBytes(), skipOres);
                 }
             } catch (IOException | RuntimeException e) {
                 return null;

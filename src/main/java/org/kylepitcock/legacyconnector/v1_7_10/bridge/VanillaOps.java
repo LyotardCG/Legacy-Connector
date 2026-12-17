@@ -51,11 +51,17 @@ public final class VanillaOps {
         return name == null ? null : Icons.BLOCKS.registerIcon("minecraft:" + name);
     }
 
-    private static final java.util.Map<String, java.util.Optional<java.lang.reflect.Field>> FIELDS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Per class, its fields by name (no key string is built per read: furnace and chest views read several fields per lookup). */
+    private static final ClassValue<java.util.Map<String, java.util.Optional<java.lang.reflect.Field>>> FIELDS = new ClassValue<>() {
+        @Override
+        protected java.util.Map<String, java.util.Optional<java.lang.reflect.Field>> computeValue(Class<?> type) {
+            return new java.util.concurrent.ConcurrentHashMap<>();
+        }
+    };
 
     /** A private field of a modern class by its (Mojang) name, made accessible; null when it is missing. */
     public static java.lang.reflect.Field field(Class<?> owner, String name) {
-        return FIELDS.computeIfAbsent(owner.getName() + "." + name, k -> {
+        return FIELDS.get(owner).computeIfAbsent(name, k -> {
             try {
                 var f = owner.getDeclaredField(name);
                 f.setAccessible(true);

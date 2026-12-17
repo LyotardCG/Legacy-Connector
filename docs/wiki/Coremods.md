@@ -24,7 +24,8 @@ replays what the patch did instead. State: experimental; it is keyed by Minecraf
    replace. A helper of the mod's own at the site (`(ZZ)Z`, `(FF)F`...) combines the hook's answer with the vanilla value.
    - 1.7.10 places: `CoremodSites` (with `CoremodHooks` for the DragonAPI crafting and smelting hooks, which live under `compat/`); `CoremodSitesWorld`, `CoremodSitesMobs` (mob attributes and spawn setup, villager and item sounds, legacy path requests, pane connections), `CoremodSitesClient` (sounds, music, chat, options, slot drawing of hosted legacy GUIs) and `CoremodSitesGen` (the shim's biome layers and generators, sky and precipitation checks, grass spread). Over the local 1.7.10 sets every hook is now replayed, native, or documented with its reason (`tools/dev/agent-tasks/coremod-sites-1710.md`, round 8: 154 of 245 hook methods replayed, 7 places documented; round 8 added `CoremodSitesServer`, `CoremodSitesClientGui`, `CoremodSitesRender` and `CoremodSitesBlockRender`). A key for one occurrence of a repeated place is written `=key@n`; a bare `key@n` never matches.
    - 1.12.2 places: `CoremodSites1122` and `CoremodSitesMore1122` (declared with 1.12.2 types on the same lists and binding); 1.12.2 places that 1.21
-     handles itself (performance replacements, fixes of 1.12.2 bugs) are in `CoremodNative1122`, the 1.12.2 half of the `NATIVE` map. Client places for Galacticraft's fog colour (`ViewportEvent.ComputeFogColor`, `ClientEvents1122`), sky colour (`ClientLevel.getSkyColor`), lightmap sun brightness (`LightTexture` redirect of `getSkyDarken`) and third-person distance (`Camera.getMaxZoom` argument); gated only, not seen in a client.
+     handles itself (performance replacements, fixes of 1.12.2 bugs) are in `CoremodNative1122`, the 1.12.2 half of the `NATIVE` map.
+     Client places for Galacticraft's fog colour (`ViewportEvent.ComputeFogColor`, `ClientEvents1122`), sky colour (`ClientLevel.getSkyColor`), lightmap sun brightness (`LightTexture` redirect of `getSkyDarken`) and third-person distance (`Camera.getMaxZoom` argument); gated only, not seen in a client.
    - 1.6.4, 1.5.2, 1.4.7: the lists are rewritten to 1.7.10 names by `PreSeventeenKeys` (flat `net.minecraft.src` names and the forward class renames;
      methods MCP renumbered for 1.7, most of `Block` and `Item`, are joined to their 1.7.10 SRG id by class, MCP name and descriptor in
      `PreSeventeenMethods`) and replayed by the `CoremodSites` places: OpenBlocks' in-bed check, Xcraft's harvest bracket
@@ -175,6 +176,8 @@ copied. Plugins are constructed at the first mod construct, before any vanilla `
 
 ## Limits
 
-Forge's binary patches are not applied before the transformers run, so a transformer that looks for a Forge-added instruction finds nothing. Whole-class
+Forge's binary patches are applied before the transformers run only when the Forge universal jar was found (see step 1); without it a transformer
+that looks for a Forge-added instruction finds nothing, and the keys are those of the vanilla classes. A place lists the keys of both: Forge adds
+locals and turns some tests around, so the same edit has another key on Forge's class (`after:astore 8` becomes `after:astore 9`). Whole-class
 replacements are not handled. A cached list is only as good as the jar it was recorded from: after changing the vanilla jar or the transformer, delete
 `.legacyconnector/cache`.

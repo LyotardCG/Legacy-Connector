@@ -24,6 +24,27 @@ class DegradedTest {
     }
 
     @Test
+    void totalsSumOverOwnersAndApplyTheKeyFilter() {
+        for (int i = 0; i < 3; i++) Degraded.note(Category.GEN_WRITE, "modA", "stone dropped: outside the region", "x");
+        Degraded.note(Category.GEN_WRITE, "modB", "stone applied", "x");
+        Degraded.note(Category.GEN_WRITE, "modB", "ore dropped: outside the region", "x");
+        assertArrayEquals(new long[] {3, 5}, Degraded.totals(Category.GEN_WRITE, null));
+        assertArrayEquals(new long[] {2, 4}, Degraded.totals(Category.GEN_WRITE, k -> k.contains(" dropped: ")));
+        assertArrayEquals(new long[] {0, 0}, Degraded.totals(Category.SHADER, null));
+    }
+
+    @Test
+    void ledgerSummaryLineHasEveryHeadingAndTheProbeCount() {
+        Degraded.note(Category.SWALLOWED, "m", "k", "x");
+        Degraded.note(Category.SWALLOWED, "m", "k", "x");
+        Degraded.note(Category.GEN_ENTITY, "m", "zombie: entity spawn refused during generation", "x");
+        String line = LedgerSummary.line(4);
+        assertTrue(line.startsWith("LEDGER SUMMARY: swallowed=1/2 stub_hit=0/0"), line);
+        assertTrue(line.contains(" gen_entity_rejected=1/1 "), line);
+        assertTrue(line.endsWith("shader=0/0; self-test probes 4"), line);
+    }
+
+    @Test
     void countsEveryOccurrenceButKeepsOneEntryPerKey() {
         for (int i = 0; i < 5; i++) Degraded.note(Category.GL_EMULATION, "modA", "glGetInteger(0x1234)", "read the real context");
         Degraded.note(Category.GL_EMULATION, "modA", "glGetFloat(0x1)", "read the real context");

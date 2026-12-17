@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tiny hand-written samples of the Forge 1.20.1 formats (shaped like real corpus files), converted to what NeoForge 1.21.1 reads. */
@@ -25,6 +26,42 @@ class DataConverter1201Test {
 
     private static void same(String expected, JsonElement actual) {
         assertEquals(JsonParser.parseString(expected), actual);
+    }
+
+    /** Occultism: data/minecraft/loot_tables/empty.json. 1.20.1 kept the built-in empty table over it; 1.21.1 would register the id twice. */
+    @Test
+    void aPacksOwnMinecraftEmptyLootTableIsDropped() {
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        byte[] json = "{\"type\":\"minecraft:empty\",\"pools\":[]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(DataConverter1201.convert("data/minecraft/loot_tables/empty.json", json, stats).isEmpty());
+        assertEquals(1, stats.total());
+        assertEquals(1, DataConverter1201.convert("data/m/loot_tables/empty.json", json, new DataConverter1201.Stats()).size(), "a mod's own empty table stays");
+    }
+
+    @Test
+    void advancementCriteriaModifiersNameTheReplaceFlag() {
+        JsonElement out = one("data/m/modifiers/advancements/husbandry/breed.json", """
+                {"modifiers":[{"type":"criteria","config":{"criteria":{"m:bred":{"trigger":"m:bred"}},
+                 "indexed_requirements":[{"index":0,"replace":false,"requirements":["m:bred"]}]}},
+                 {"type":"criteria","config":{"criteria":{"m:x":{"trigger":"m:x"}},"requirements":[["m:x"]],"should_replace_requirements":true}},
+                 {"type":"parent","config":"minecraft:story/root"}],
+                 "priority":"normal","selector":"minecraft:husbandry/breed_an_animal"}
+                """, "data/m/modifiers/advancements/husbandry/breed.json");
+        var mods = out.getAsJsonObject().getAsJsonArray("modifiers");
+        assertEquals(false, mods.get(0).getAsJsonObject().getAsJsonObject("config").get("should_replace_requirements").getAsBoolean());
+        assertEquals(true, mods.get(1).getAsJsonObject().getAsJsonObject("config").get("should_replace_requirements").getAsBoolean());
+        assertEquals("minecraft:story/root", mods.get(2).getAsJsonObject().get("config").getAsString());
+        assertEquals(1, mods.get(0).getAsJsonObject().getAsJsonObject("config").getAsJsonArray("indexed_requirements").size());
+    }
+
+    @Test
+    void recipesNestedInAModRecipeAreConverted() {
+        JsonElement out = one("data/m/recipes/n.json", """
+                {"type":"m:gog_alternation","base":{"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:stick"}],"result":{"item":"m:a"}},
+                 "gog":{"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:stick"}],"result":{"count":2,"item":"m:b"}}}
+                """, "data/m/recipe/n.json");
+        assertEquals("m:a", out.getAsJsonObject().getAsJsonObject("base").getAsJsonObject("result").get("id").getAsString());
+        assertEquals("m:b", out.getAsJsonObject().getAsJsonObject("gog").getAsJsonObject("result").get("id").getAsString());
     }
 
     @Test
@@ -106,6 +143,33 @@ class DataConverter1201Test {
 
     @Test
     void patchouliGuideKeepsItsBookIdAndExistingConditions() {
+        var before = DataConverter1201.nativeBuild;
+        DataConverter1201.nativeBuild = "patchouli"::equals;
+        try {
+            patchouliGuideAsComponent();
+        } finally {
+            DataConverter1201.nativeBuild = before;
+        }
+    }
+
+    @Test
+    void patchouliGuideStaysCustomDataWhenTheLegacyBuildIsHosted() {
+        var before = DataConverter1201.nativeBuild;
+        DataConverter1201.nativeBuild = id -> false;
+        try {
+            same("""
+                    {"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:book"}],
+                     "result":{"id":"patchouli:guide_book","components":{"minecraft:custom_data":"{\\"patchouli:book\\":\\"m:guide\\"}"}},
+                     "neoforge:conditions":[{"type":"neoforge:mod_loaded","modid":"patchouli"}]}""",
+                    one("data/m/recipes/guide.json", """
+                            {"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:book"}],
+                             "result":{"item":"patchouli:guide_book","nbt":{"patchouli:book":"m:guide"}}}""", "data/m/recipe/guide.json"));
+        } finally {
+            DataConverter1201.nativeBuild = before;
+        }
+    }
+
+    private static void patchouliGuideAsComponent() {
         same("""
                 {"type":"minecraft:crafting_shapeless","ingredients":[{"item":"minecraft:book"}],
                  "result":{"id":"patchouli:guide_book","components":{"patchouli:book":"m:guide"}},
@@ -128,6 +192,19 @@ class DataConverter1201Test {
                         {"icon":"minecraft:potion{\\\"Potion\\\":\\\"m:drink\\\"}",
                          "pages":[{"type":"patchouli:spotlight","item":"minecraft:splash_potion{Potion:'m:drink'}",
                                    "text":"Example: minecraft:potion{Potion:'m:drink'}"}]}""", path));
+    }
+
+    @Test
+    void patchouliPotionStackListsConvertEachStack() {
+        String path = "assets/m/patchouli_books/guide/en_us/entries/potions.json";
+        same("""
+                {"pages":[{"type":"patchouli:spotlight",
+                           "item":"minecraft:potion[minecraft:potion_contents={potion:\\"m:a\\"}],minecraft:apple,minecraft:potion[minecraft:potion_contents={potion:\\"m:b\\"}]",
+                           "text":"Brew it, minecraft:potion{Potion:'m:a'}"}]}""",
+                one(path, """
+                        {"pages":[{"type":"patchouli:spotlight",
+                                   "item":"minecraft:potion{Potion:\\"m:a\\"},minecraft:apple,minecraft:potion{Potion:\\"m:b\\"}",
+                                   "text":"Brew it, minecraft:potion{Potion:'m:a'}"}]}""", path));
     }
 
     @Test
@@ -188,6 +265,20 @@ class DataConverter1201Test {
                 {"display":{"icon":{"id":"m:x","components":{"minecraft:custom_data":"{Foo:1}"}},"title":"t"},
                  "criteria":{"c":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"items":"#c:ingots/iron"},{"items":["m:x"],"predicates":{"minecraft:custom_data":"{A:1}"}}]}}},
                  "neoforge:conditions":[{"type":"neoforge:mod_loaded","modid":"x"}]}""", r);
+    }
+
+    @Test
+    void advancementLocationBiomePredicateIsPluralizedFor1211() {
+        String source = """
+                {"criteria":{"a":{"trigger":"minecraft:location","conditions":{"player":[{"condition":"minecraft:entity_properties",
+                  "entity":"this","predicate":{"location":{"biome":"prehistoricfauna:chinle_flats"}}}]}}},
+                 "requirements":[["a"]]}
+                """;
+        JsonElement converted = one("data/prehistoricfauna/advancements/x.json", source, "data/prehistoricfauna/advancement/x.json");
+        JsonObject location = converted.getAsJsonObject().getAsJsonObject("criteria").getAsJsonObject("a").getAsJsonObject("conditions")
+                .getAsJsonArray("player").get(0).getAsJsonObject().getAsJsonObject("predicate").getAsJsonObject("location");
+        assertEquals("prehistoricfauna:chinle_flats", location.get("biomes").getAsString());
+        assertTrue(!location.has("biome"), converted.toString());
     }
 
     @Test
@@ -273,6 +364,24 @@ class DataConverter1201Test {
     }
 
     @Test
+    void setContentsWithoutATypeGetsTheContainerComponent() {
+        String s = one("data/m/loot_tables/blocks/b.json", "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"m:b\","
+                + "\"functions\":[{\"function\":\"minecraft:set_contents\",\"entries\":[{\"type\":\"minecraft:dynamic\",\"name\":\"minecraft:contents\"}]}]}]}]}",
+                "data/m/loot_table/blocks/b.json").toString();
+        assertTrue(s.contains("\"component\":\"minecraft:container\""), s);
+    }
+
+    @Test
+    void oldDimensionTypeGetsHeightAndATagInfiniburn() {
+        JsonObject o = one("data/m/dimension_type/d.json", "{\"logical_height\":128,\"infiniburn\":\"minecraft:infiniburn_overworld\"}", "data/m/dimension_type/d.json")
+                .getAsJsonObject();
+        assertEquals(0, o.get("min_y").getAsInt());
+        assertEquals(256, o.get("height").getAsInt());
+        assertEquals(128, o.get("logical_height").getAsInt());
+        assertEquals("#minecraft:infiniburn_overworld", o.get("infiniburn").getAsString());
+    }
+
+    @Test
     void lenientJsonIsAccepted() {
         JsonElement r = one("data/m/recipes/l.json", "{\"type\":\"minecraft:smelting\", // comment\n \"ingredient\":{\"item\":\"a:b\"},\"result\":\"c:d\"}", "data/m/recipe/l.json");
         assertEquals("c:d", r.getAsJsonObject().getAsJsonObject("result").get("id").getAsString());
@@ -323,6 +432,26 @@ class DataConverter1201Test {
         same("""
                 {"attribute":"minecraft:generic.step_height","other":{"attribute":"minecraft:generic.gravity"},
                  "swim":{"attribute":"neoforge:swim_speed"},"legacy":"minecraft:short_grass"}
+                """, r);
+    }
+
+    @Test
+    void forge1192ReachAttributeIdsAreMigrated() {
+        JsonElement r = one("data/m/affixes/lengthy.json", """
+                {"type":"m:attribute","attribute":"forge:reach_distance","other":{"attribute":"forge:attack_range"}}
+                """, "data/m/affixes/lengthy.json");
+        same("""
+                {"type":"m:attribute","attribute":"minecraft:player.block_interaction_range","other":{"attribute":"minecraft:player.entity_interaction_range"}}
+                """, r);
+    }
+
+    @Test
+    void forgeAttributeIdsAsMapKeysAreMigrated() {
+        JsonElement r = one("data/m/m/spell_properties/a.json", """
+                {"attributes":{"forge:reach_distance":[{"amount":5.0,"operation":"addition"}],"m:own":[]}}
+                """, "data/m/m/spell_properties/a.json");
+        same("""
+                {"attributes":{"minecraft:player.block_interaction_range":[{"amount":5.0,"operation":"addition"}],"m:own":[]}}
                 """, r);
     }
 
@@ -463,6 +592,54 @@ class DataConverter1201Test {
                 {"type":"create:mechanical_crafting","pattern":["A","B"],"key":{"A":{"item":"minecraft:stick"},"B":{"item":"m:x"}},"result":{"item":"m:match","count":4}}""", "data/m/recipe/mc.json").getAsJsonObject();
         assertTrue(o.get("accept_mirrored").getAsBoolean());
         same("{\"id\":\"m:match\",\"count\":4}", o.get("result"));
+    }
+
+    // ---- the original of a reshaped recipe of a mod's type, for a hosted legacy serializer (DataConverter1201.ORIGINAL_KEY) ------------
+
+    @Test
+    void reshapedModRecipeKeepsItsOriginalForAHostedSerializer() {
+        JsonObject o = one("data/m/recipes/cut.json", """
+                {"type":"create:cutting","conditions":[{"type":"forge:mod_loaded","modid":"m"}],"ingredients":[{"tag":"forge:ingots/iron"}],
+                 "processingTime":50,"results":[{"item":"m:out"}]}""", "data/m/recipe/cut.json").getAsJsonObject();
+        same("{\"id\":\"m:out\"}", o.getAsJsonArray("results").get(0));
+        JsonObject original = o.getAsJsonObject(DataConverter1201.ORIGINAL_KEY);
+        // the hosted mod's own shape, with the same value mappings (tags) and without the conditions the recipe itself carries
+        same("""
+                {"type":"create:cutting","ingredients":[{"tag":"c:ingots/iron"}],"processingTime":50,"results":[{"item":"m:out"}]}""", original);
+        assertTrue(o.has("neoforge:conditions"));
+    }
+
+    @Test
+    void sequencedAssemblyAndModShapedWrapperKeepTheirOriginal() {
+        JsonObject seq = one("data/m/recipes/seq.json", """
+                {"type":"create:sequenced_assembly","ingredient":{"item":"m:a"},"transitionalItem":{"item":"m:t"},"loops":1,
+                 "results":[{"item":"m:b"}],"sequence":[{"type":"create:pressing","ingredients":[{"item":"m:t"}],"results":[{"item":"m:t"}]}]}""",
+                "data/m/recipe/seq.json").getAsJsonObject();
+        assertTrue(seq.has("transitional_item"));
+        same("{\"item\":\"m:t\"}", seq.getAsJsonObject(DataConverter1201.ORIGINAL_KEY).get("transitionalItem"));
+        JsonObject shaped = one("data/m/recipes/s.json", """
+                {"type":"m:special_shaped","pattern":["A"],"key":{"A":{"item":"m:a"}},"result":{"item":"m:b","count":2}}""", "data/m/recipe/s.json").getAsJsonObject();
+        same("{\"id\":\"m:b\",\"count\":2}", shaped.get("result"));
+        same("{\"item\":\"m:b\",\"count\":2}", shaped.getAsJsonObject(DataConverter1201.ORIGINAL_KEY).get("result"));
+    }
+
+    @Test
+    void modSingleItemRecipeGetsTheStonecuttingResult() {
+        JsonObject o = one("data/m/recipes/w.json", """
+                {"type":"m:woodcutting","ingredient":{"tag":"minecraft:oak_logs"},"result":"minecraft:oak_stairs","count":2}""", "data/m/recipe/w.json").getAsJsonObject();
+        same("{\"id\":\"minecraft:oak_stairs\",\"count\":2}", o.get("result"));
+        assertFalse(o.has("count"));
+        same("\"minecraft:oak_stairs\"", o.getAsJsonObject(DataConverter1201.ORIGINAL_KEY).get("result"));
+    }
+
+    @Test
+    void vanillaAndUnchangedModRecipesKeepNoOriginal() {
+        JsonObject vanilla = one("data/m/recipes/v.json", """
+                {"type":"minecraft:crafting_shaped","pattern":["A"],"key":{"A":{"item":"m:a"}},"result":{"item":"m:b"}}""", "data/m/recipe/v.json").getAsJsonObject();
+        assertFalse(vanilla.has(DataConverter1201.ORIGINAL_KEY));
+        JsonObject own = one("data/m/recipes/o.json", """
+                {"type":"m:own","input":"m:a","output":"m:b","time":20}""", "data/m/recipe/o.json").getAsJsonObject();
+        assertFalse(own.has(DataConverter1201.ORIGINAL_KEY));
     }
 
     // ---- structured item NBT to data components (ItemComponents1201), entity targets, convention tags --------------------------------
@@ -789,5 +966,44 @@ class DataConverter1201Test {
         same("{\"replace\":false,\"values\":[{\"id\":\"m:door\",\"required\":false},{\"id\":\"#m:more\",\"required\":false}]}", out);
         // a mod's own tag keeps plain entries
         same("{\"replace\":false,\"values\":[\"m:door\"]}", one("data/m/tags/blocks/mine.json", "{\"replace\":false,\"values\":[\"m:door\"]}", "data/m/tags/block/mine.json"));
+    }
+    /**
+     * A c: tag that included the Forge tag of the same name, next to that Forge tag: after the rename both are c:claws, merged, and the entry naming the tag
+     * itself goes (1.21.1's tag sorter recurses without end on it). The other entries stay.
+     */
+    @Test
+    void tagThatNamesItselfAfterTheRenameLosesThatEntry() {
+        Map<String, byte[]> in = new LinkedHashMap<>();
+        in.put("data/c/tags/items/claws.json", "{\"replace\":false,\"values\":[\"#forge:claws\",{\"id\":\"#c:claws\",\"required\":false},\"m:claw\"]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/forge/tags/items/claws.json", "{\"values\":[\"m:big_claw\"]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/m/tags/worldgen/biome/hot.json", "{\"values\":[\"#m:hot\",\"minecraft:desert\"]}".getBytes(StandardCharsets.UTF_8));
+
+        Map<String, byte[]> out = DataConverter1201.convertAll(in, new DataConverter1201.Stats());
+
+        JsonArray claws = JsonParser.parseString(new String(out.get("data/c/tags/item/claws.json"), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("values");
+        String text = claws.toString();
+        assertTrue(!text.contains("#c:claws") && !text.contains("#forge:claws"), text);
+        assertTrue(text.contains("m:claw") && text.contains("m:big_claw"), text);
+        String hot = new String(out.get("data/m/tags/worldgen/biome/hot.json"), StandardCharsets.UTF_8);
+        assertTrue(!hot.contains("#m:hot") && hot.contains("minecraft:desert"), hot);
+    }
+
+    @Test
+    void aPackInsideTheJarLosesTheColourNames1201Ignored() {
+        String mcmeta = "{\"pack\":{\"pack_format\":15,\"description\":[{\"text\":\"Tweaks\",\"color\":\"grey\"},"
+                + "{\"text\":\" ok\",\"color\":\"gold\",\"extra\":[{\"text\":\"!\",\"color\":\"#12AB34\"}]}]}}";
+        java.util.Map<String, byte[]> in = new java.util.LinkedHashMap<>();
+        in.put("resourcepacks/tweaks/pack.mcmeta", mcmeta.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.util.Map<String, byte[]> out = DataConverter1201.convertAll(in, new DataConverter1201.Stats());
+        com.google.gson.JsonObject pack = com.google.gson.JsonParser.parseString(new String(out.get("resourcepacks/tweaks/pack.mcmeta"),
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("pack");
+        com.google.gson.JsonArray description = pack.getAsJsonArray("description");
+        org.junit.jupiter.api.Assertions.assertFalse(description.get(0).getAsJsonObject().has("color"), "an unknown colour name goes");
+        org.junit.jupiter.api.Assertions.assertEquals("gold", description.get(1).getAsJsonObject().get("color").getAsString());
+        org.junit.jupiter.api.Assertions.assertEquals("#12AB34",
+                description.get(1).getAsJsonObject().getAsJsonArray("extra").get(0).getAsJsonObject().get("color").getAsString());
+
+        byte[] clean = "{\"pack\":{\"pack_format\":15,\"description\":\"plain\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        org.junit.jupiter.api.Assertions.assertSame(clean, DataConverter1201.packDescription(clean), "an unchanged pack keeps its bytes");
     }
 }

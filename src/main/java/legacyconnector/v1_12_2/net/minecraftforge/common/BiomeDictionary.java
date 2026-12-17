@@ -11,6 +11,31 @@ import legacyconnector.v1_12_2.net.minecraft.world.biome.Biome;
 /** Biome tags: which types a biome has. */
 public class BiomeDictionary {
     private static final Map<Biome, Set<Type>> TYPES = new LinkedHashMap<>();
+    /**
+     * Forge's own index (registry name -> {@link BiomeInfo}), which mods reach by reflection to remove types: each entry's {@code types} is the
+     * live type set of {@link #TYPES}.
+     */
+    private static final Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, BiomeInfo> biomeInfoMap = new HashMap<>();
+
+    /** Forge's per-biome record. */
+    private static class BiomeInfo {
+        private final Set<Type> types;
+        private final Set<Type> typesUn;
+
+        BiomeInfo(Set<Type> types) {
+            this.types = types;
+            this.typesUn = Collections.unmodifiableSet(types);
+        }
+    }
+
+    private static Set<Type> typesOf(Biome biome) {
+        return TYPES.computeIfAbsent(biome, k -> {
+            Set<Type> set = new LinkedHashSet<>();
+            var rn = k.getRegistryName();
+            if (rn != null) biomeInfoMap.put(rn, new BiomeInfo(set));
+            return set;
+        });
+    }
 
     /** A biome type (HOT, FOREST, ...); mods can create their own. */
     public static final class Type {
@@ -80,7 +105,7 @@ public class BiomeDictionary {
         var rn = biome.getRegistryName();
         if (rn != null && "minecraft".equals(rn.getNamespace())) ensureTypes(biome);
         else SETTLED.add(biome); // typed by its mod: no guess on top
-        TYPES.computeIfAbsent(biome, k -> new LinkedHashSet<>()).addAll(java.util.Arrays.asList(types));
+        typesOf(biome).addAll(java.util.Arrays.asList(types));
     }
 
     public static synchronized Set<Type> getTypes(Biome biome) {
@@ -113,6 +138,12 @@ public class BiomeDictionary {
         return false;
     }
 
+    /** Forge 1.12.2: whether the biome has any type at all. */
+    public static synchronized boolean hasAnyType(Biome biome) {
+        ensureTypes(biome);
+        return !TYPES.getOrDefault(biome, Collections.emptySet()).isEmpty();
+    }
+
     public static synchronized boolean hasType(Biome biome) {
         ensureTypes(biome);
         return TYPES.containsKey(biome);
@@ -133,7 +164,7 @@ public class BiomeDictionary {
         try {
             var name = biome.getRegistryName();
             Type[] vanilla = name != null && "minecraft".equals(name.getNamespace()) ? VANILLA.get(name.getPath()) : null;
-            if (vanilla != null) TYPES.computeIfAbsent(biome, k -> new LinkedHashSet<>()).addAll(java.util.Arrays.asList(vanilla));
+            if (vanilla != null) typesOf(biome).addAll(java.util.Arrays.asList(vanilla));
             else if (!TYPES.containsKey(biome) && name != null && !"minecraft".equals(name.getNamespace())) {
                 try {
                     makeBestGuess(biome);

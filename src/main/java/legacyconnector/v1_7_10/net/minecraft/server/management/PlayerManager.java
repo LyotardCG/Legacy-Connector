@@ -32,7 +32,7 @@ public class PlayerManager {
 
     /** The watchers of a chunk; null when nobody has it loaded and {@code create} is false. */
     public PlayerInstance getOrCreateChunkWatcher(int chunkX, int chunkZ, boolean create) {
-        if (!create && level.getChunkSource().chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(chunkX, chunkZ)) == null) return null;
+        if (!create && org.kylepitcock.legacyconnector.core.ReadyChunks.holder(level, chunkX, chunkZ) == null) return null;
         return new PlayerInstance(chunkX, chunkZ);
     }
 
@@ -56,7 +56,11 @@ public class PlayerManager {
     public void addPlayer(EntityPlayerMP player) {
     }
 
+    /** Set when {@code updatePlayerPertinentChunks} ran (the modern game moves the player's chunk view; coremod hooks decide whether it does). */
+    public static final ThreadLocal<Boolean> MCC_UPDATED = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     public void updatePlayerPertinentChunks(EntityPlayerMP player) {
+        MCC_UPDATED.set(Boolean.TRUE);
     }
 
     public void filterChunkLoadQueue(EntityPlayerMP player) {
@@ -92,7 +96,7 @@ public class PlayerManager {
         }
 
         private ChunkHolder mcc$holder() {
-            return level.getChunkSource().chunkMap.getVisibleChunkIfPresent(ChunkPos.asLong(chunkX, chunkZ));
+            return org.kylepitcock.legacyconnector.core.ReadyChunks.holder(level, chunkX, chunkZ);
         }
 
         public void sendToAllPlayersWatchingChunk(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {

@@ -76,6 +76,12 @@ public final class Mixin1201Survey {
                 List<ClassNode> nodes = new ArrayList<>();
                 Mc1201Hierarchy h = new Mc1201Hierarchy();
                 try (ZipFile z = new ZipFile(jar.toFile())) {
+                    // a Fabric/Quilt-only jar (Yarn or intermediary names) is not a Forge mod: the layer never translates it, its mixins are no gap
+                    if (z.getEntry("META-INF/mods.toml") == null && z.getEntry("META-INF/neoforge.mods.toml") == null
+                            && (z.getEntry("fabric.mod.json") != null || z.getEntry("quilt.mod.json") != null)) {
+                        out.append(jar.getFileName()).append(": skipped (Fabric/Quilt jar)\n");
+                        continue;
+                    }
                     for (var en = z.entries(); en.hasMoreElements(); ) {
                         ZipEntry e = en.nextElement();
                         if (e.isDirectory()) continue;
@@ -110,7 +116,8 @@ public final class Mixin1201Survey {
             for (String n : c.notes) out.append("    ").append(n).append('\n');
             // machine-readable lines for tools/dev/mixin_census_1201.py
             for (String d : c.droppedTargets) out.append("@DROP\t").append(jar.getFileName()).append('\t').append(d).append('\n');
-            for (String d : st.dropped) out.append("@CLASS\t").append(jar.getFileName()).append('\t').append(d).append('\n');
+            // a Forge class as target is mapped to its NeoForge/facade home by the real transformer (not provable here): listed apart, not a gap
+            for (String d : st.dropped) out.append(d.contains("(target net/minecraftforge/") ? "@FORGE\t" : "@CLASS\t").append(jar.getFileName()).append('\t').append(d).append('\n');
             total.mixinClasses += st.mixinClasses;
             total.droppedClasses.addAll(st.droppedClasses);
             total.repair.exact += c.exact;

@@ -11,7 +11,7 @@ public final class BusCompat {
     private BusCompat() {}
 
     public static Supplier<IEventBus> bus(EventBusSubscriber.Bus bus) {
-        if (bus == EventBusSubscriber.Bus.MOD) return () -> ModLoadingContext.get().getActiveContainer().getEventBus();
+        if (bus == EventBusSubscriber.Bus.MOD) return () -> legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.neoforged.fml.ModLoadingContext.get()).getEventBus();
         return () -> NeoForge.EVENT_BUS;
     }
 }

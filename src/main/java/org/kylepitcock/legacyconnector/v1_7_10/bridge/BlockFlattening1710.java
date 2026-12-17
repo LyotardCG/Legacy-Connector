@@ -113,26 +113,34 @@ public final class BlockFlattening1710 {
             }
             owner[m] = dropped > 0 && itemsByMeta.containsKey(dropped) ? dropped : 0;
         }
-        ResourceLocation baseId = BuiltInRegistries.BLOCK.getKey(base);
+        ResourceLocation baseId = BuiltInRegistries.BLOCK.getKey(base.block());
         LegacyBlockAdapter[] byMeta = new LegacyBlockAdapter[16];
         List<LegacyBlockAdapter> members = new ArrayList<>();
         for (var e : itemsByMeta.entrySet()) {
             int key = e.getKey();
             int[] metas = java.util.stream.IntStream.range(1, 16).filter(m -> owner[m] == key).toArray();
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(baseId.getNamespace(), baseId.getPath() + "_" + key);
+            // the subtype's own name (core/NameMappings), <base>_<key> only without one; a renamed one keeps <derived base>_<key> as an alias
+            // the same id as the subtype's item (asked first, memoised by NameMappings); a block without one is named the same way
+            ResourceLocation id = org.kylepitcock.legacyconnector.core.NameMappings.subtype(
+                    org.kylepitcock.legacyconnector.core.NameMappings.Kind.BLOCK_ITEM, baseId, key, null,
+                    () -> BlockBridge.subtypeOwnName(item, key),
+                    () -> BlockBridge.subtypeKey(item, key), BlockBridge::idTaken);
+            ResourceLocation derivedBase = org.kylepitcock.legacyconnector.core.NameMappings.derived(
+                    org.kylepitcock.legacyconnector.core.NameMappings.Kind.BLOCK_ITEM, baseId);
             if (BuiltInRegistries.BLOCK.containsKey(id)) {
                 LOG.debug("{} is taken: subtype {} of {} stays in the base block", id, key, baseId);
                 continue;
             }
             LegacyBlockAdapter member = base.createMember(metas, key);
             LegacyRegistrar.register(BuiltInRegistries.BLOCK, id, (net.minecraft.world.level.block.Block) member);
+            BlockBridge.aliasRenamed(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(derivedBase.getNamespace(), derivedBase.getPath() + "_" + key), id);
             for (int m : metas) byMeta[m] = member;
             members.add(member);
             // the item of this metadata: the subtype whose damage is the metadata, else the first that places it
             List<Integer> subtypes = e.getValue();
             int named = subtypes.contains(key) ? key : subtypes.get(0);
             member.setMemberDescription(description(ib, named));
-            net.minecraft.world.item.Item.BY_BLOCK.put(member, item.mcc$variants.get(named));
+            net.minecraft.world.item.Item.BY_BLOCK.put(member.block(), item.mcc$variants.get(named));
             if (enabled) {
                 for (int d : subtypes) ((LegacyBlockItemAdapter) item.mcc$variants.get(d)).setFlattenedBlock(member);
             }
@@ -142,14 +150,14 @@ public final class BlockFlattening1710 {
         if (enabled && !members.isEmpty()) {
             for (var e : new TreeMap<>(item.mcc$variants).entrySet()) {
                 if (e.getValue() instanceof LegacyBlockItemAdapter && placedMeta(ib, e.getKey()) == 0) {
-                    net.minecraft.world.item.Item.BY_BLOCK.put(base, e.getValue());
+                    net.minecraft.world.item.Item.BY_BLOCK.put(base.block(), e.getValue());
                     break;
                 }
             }
         }
         base.linkMembers(members, enabled ? byMeta : null);
         List<LegacyBlockAdapter> made = new ArrayList<>(members);
-        if (base.deepVariant() != null) made.addAll(flattenDeep(base.deepVariant(), members));
+        if (base.deepVariant() != null) made.addAll(flattenDeep(base.deepVariant(), members, ib));
         return made;
     }
 
@@ -157,8 +165,8 @@ public final class BlockFlattening1710 {
      * The deepslate twin's subtype blocks, one per subtype block of the ore ({@code mod:name_deepslate_N}): a block tag names whole
      * blocks, so deepslate tin and deepslate copper can only be told apart when they are two.
      */
-    private static List<LegacyBlockAdapter> flattenDeep(LegacyBlockAdapter deep, List<LegacyBlockAdapter> like) {
-        ResourceLocation deepId = BuiltInRegistries.BLOCK.getKey(deep);
+    private static List<LegacyBlockAdapter> flattenDeep(LegacyBlockAdapter deep, List<LegacyBlockAdapter> like, ItemBlock ib) {
+        ResourceLocation deepId = BuiltInRegistries.BLOCK.getKey(deep.block());
         LegacyBlockAdapter[] byMeta = new LegacyBlockAdapter[16];
         List<LegacyBlockAdapter> members = new ArrayList<>();
         for (LegacyBlockAdapter other : like) {

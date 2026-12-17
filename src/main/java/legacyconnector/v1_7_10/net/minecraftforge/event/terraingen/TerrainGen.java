@@ -11,8 +11,20 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 
 /** Forge's world generation gates: each posts its event and allows the pass unless a listener denies it. */
 public abstract class TerrainGen {
+    /**
+     * Forge's biome layer hook: posts {@link WorldTypeEvent.InitBiomeGens} on the terrain bus and returns the layers a handler put in
+     * {@code newBiomeGens}. Mod dimensions that build a vanilla {@code WorldChunkManager} with their own world type get their biomes this
+     * way (CandyCraft's handler swaps in its candy layers for its world type; without the event its dimension had overworld biomes).
+     * A handler that leaves no usable pair (null, too short, a null layer) keeps the original layers.
+     */
     public static GenLayer[] getModdedBiomeGenerators(WorldType worldType, long seed, GenLayer[] original) {
-        return original;
+        if (original == null) return null;
+        WorldTypeEvent.InitBiomeGens event = new WorldTypeEvent.InitBiomeGens(worldType, seed, original);
+        MinecraftForge.TERRAIN_GEN_BUS.post(event);
+        GenLayer[] out = event.newBiomeGens;
+        if (out == null || out.length < original.length) return original;
+        for (GenLayer layer : out) if (layer == null) return original;
+        return out;
     }
 
     /** The noise generators a chunk provider uses: the originals unless a handler of {@link InitNoiseGensEvent} substitutes some. */

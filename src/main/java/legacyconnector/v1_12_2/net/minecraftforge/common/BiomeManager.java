@@ -164,7 +164,8 @@ public class BiomeManager {
 
     /** A list that remembers whether mods changed it. */
     private static class TrackedList<E> extends ArrayList<E> {
-        private boolean modded;
+        /** Forge's name: mods read and set it by reflection. */
+        private boolean isModded;
         final List<E> vanilla = new ArrayList<>();
 
         TrackedList(Collection<? extends E> c) {
@@ -178,24 +179,24 @@ public class BiomeManager {
 
         @Override
         public boolean add(E e) {
-            modded = true;
+            isModded = true;
             return super.add(e);
         }
 
         @Override
         public boolean remove(Object o) {
-            modded = true;
+            isModded = true;
             return super.remove(o);
         }
 
         @Override
         public E remove(int index) {
-            modded = true;
+            isModded = true;
             return super.remove(index);
         }
 
         boolean isModded() {
-            return modded;
+            return isModded;
         }
     }
 }

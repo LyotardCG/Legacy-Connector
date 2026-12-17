@@ -25,14 +25,15 @@ public class PlayerControllerMP {
         return net.minecraft.client.Minecraft.getInstance().player;
     }
 
+    /** A spectator counts as creative for legacy code (1.7.10 had no spectator mode; see PlayerCapabilities.isCreativeMode). */
     public boolean isInCreativeMode() {
         var m = mode();
-        return m != null && m.hasInfiniteItems();
+        return m != null && (m.hasInfiniteItems() || m.getPlayerMode() == net.minecraft.world.level.GameType.SPECTATOR);
     }
 
     public boolean isNotCreative() {
         var m = mode();
-        return m != null && !m.hasInfiniteItems();
+        return m != null && !isInCreativeMode();
     }
 
     public boolean shouldDrawHUD() {

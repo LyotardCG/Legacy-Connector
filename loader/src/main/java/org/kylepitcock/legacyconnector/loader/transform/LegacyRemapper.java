@@ -53,6 +53,11 @@ public final class LegacyRemapper extends Remapper {
             // log4j's string helpers moved to the API jar (JourneyMap's version check)
             Map.entry("org/apache/logging/log4j/core/helpers/Strings", "org/apache/logging/log4j/util/Strings"),
             Map.entry("org/apache/logging/log4j/core/util/Strings", "org/apache/logging/log4j/util/Strings"),
+            // Netty 4.1.9 (1.12.2) shaded JCTools' linked MPSC queues; Netty 4.1.97+ dropped both (ModularMachinery's task queues)
+            Map.entry("io/netty/util/internal/shaded/org/jctools/queues/MpscLinkedQueue", "org/kylepitcock/legacyconnector/compat/jdk/MpscLinkedQueue"),
+            Map.entry("io/netty/util/internal/shaded/org/jctools/queues/atomic/MpscLinkedAtomicQueue", "org/kylepitcock/legacyconnector/compat/jdk/MpscLinkedQueue"),
+            // LaunchWrapper-era Mixin's tweaker: plugins look it up to see whether Mixin is installed (it is, as NeoForge's own)
+            Map.entry("org/spongepowered/asm/launch/MixinTweaker", "org/kylepitcock/legacyconnector/mixinplugin/MixinTweaker"),
             // commons-codec's Charsets constants are the JDK's StandardCharsets (same field names); not on every runtime.
             Map.entry("org/apache/commons/codec/Charsets", "java/nio/charset/StandardCharsets"));
 
@@ -285,6 +290,13 @@ public final class LegacyRemapper extends Remapper {
     /** Packages that jars of several legacy versions define (see {@link CrossVersionPackages}). */
     private CrossVersionPackages crossVersion = CrossVersionPackages.NONE;
 
+    private CrossFillTable crossFills = CrossFillTable.NONE;
+
+    /** Classes of a mod's newer API filled for this version's add-ons when the pack runs the mod's older version. */
+    void crossFills(CrossFillTable fills) {
+        this.crossFills = fills;
+    }
+
     public void crossVersion(CrossVersionPackages crossVersion) {
         this.crossVersion = crossVersion;
     }
@@ -352,7 +364,7 @@ public final class LegacyRemapper extends Remapper {
         if (declared.isEmpty()) return;
         for (var m : original.methods) {
             if (m.instructions == null) continue;
-            for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (var insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(original.name) && call.name.startsWith("func_")) {
                     String readable = mcp.method(call.name);
                     // a forward version renames some SRG names itself (1.6.4 func_110174_bM -> getMaximumHomeDistance): the final name counts
@@ -376,7 +388,7 @@ public final class LegacyRemapper extends Remapper {
         for (var m : original.methods) declaredRaw.add(m.name + m.desc);
         for (var m : original.methods) {
             if (m.instructions == null) continue;
-            for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (var insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call) || !call.owner.equals(original.name)
                         || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL || call.name.startsWith("<")
                         || declaredRaw.contains(call.name + call.desc)) continue;
@@ -426,8 +438,19 @@ public final class LegacyRemapper extends Remapper {
         return (version == LegacyVersion.V1_5_2 || version == LegacyVersion.V1_4_7) && internalName != null && "net/minecraft/entity/EntityLiving".equals(ForwardRenames.flat(version, legacyClass(internalName)));
     }
 
+    /** Class renames of a source version that is hosted as another one (1.11.2 on 1.12.2: {@code VertexBuffer} is {@code BufferBuilder}); applied to names the jar does not own. */
+    private Map<String, String> sourceRenames = Map.of();
+
+    public void sourceRenames(Map<String, String> renames) {
+        this.sourceRenames = renames;
+    }
+
     @Override
     public String map(String internalName) {
+        if (!sourceRenames.isEmpty() && !localClasses.contains(internalName)) {
+            String renamed = sourceRenames.get(internalName);
+            if (renamed != null) internalName = renamed;
+        }
         if (internalName.endsWith(LIVING_KEEP)) return version.linkPrefix() + "net/minecraft/entity/EntityLiving";
         String o = overrides.get(internalName);
         if (o != null) return o;
@@ -460,6 +483,8 @@ public final class LegacyRemapper extends Remapper {
             String sideBySide = org.kylepitcock.legacyconnector.loader.SideBySide.current().mapClass(version, internalName);
             if (sideBySide != null) return sideBySide;
         }
+        String filled = localClasses.contains(internalName) ? null : crossFills.classFor(internalName);
+        if (filled != null) return filled;
         String moved = crossVersion.map(version, internalName);
         if (moved != null) return moved;
         // String literals keep keyword segments: "class.insecta" (Forestry) is an id, not a package.

@@ -5,7 +5,7 @@ import org.lwjgl.glfw.GLFW;
 /** LWJGL 2 keyboard codes (DirectInput scancodes) <-> GLFW key codes. */
 public final class KeyCodes {
     private static final int[] TO_GLFW = new int[256];
-    private static final java.util.Map<Integer, Integer> FROM_GLFW = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Integer> FROM_GLFW = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static void map(int lwjgl2, int glfw) {
         TO_GLFW[lwjgl2] = glfw;
@@ -77,15 +77,50 @@ public final class KeyCodes {
         map(211, GLFW.GLFW_KEY_DELETE);
         map(219, GLFW.GLFW_KEY_LEFT_SUPER);
         map(220, GLFW.GLFW_KEY_RIGHT_SUPER);
+        // LWJGL 2's codes for the keys past the core block (Keyboard.KEY_F13..., DirectInput scancodes)
+        for (int i = 0; i < 6; i++) map(100 + i, GLFW.GLFW_KEY_F13 + i);
+        map(113, GLFW.GLFW_KEY_F19);
+        map(141, GLFW.GLFW_KEY_KP_EQUAL);
+        map(183, GLFW.GLFW_KEY_PRINT_SCREEN);
+        map(197, GLFW.GLFW_KEY_PAUSE);
+        map(221, GLFW.GLFW_KEY_MENU);
+        map(86, GLFW.GLFW_KEY_WORLD_1);
+        // keys LWJGL 2 never had (F20-F25, the second international key): free codes of the same table, so each stays its own key
+        for (int i = 0; i < 6; i++) map(114 + i, GLFW.GLFW_KEY_F20 + i);
+        map(240, GLFW.GLFW_KEY_WORLD_2);
+    }
+
+    /** First code handed out to a key neither table names; LWJGL 2 used none of 241-255. */
+    private static int nextFree = 241;
+
+    /**
+     * A legacy code for a GLFW key the table does not name: a free code of its own, the same for the whole session, so a mod's binding on
+     * it is a distinct key (rather than 0, which every unbound binding has).
+     */
+    private static synchronized int allocate(int glfw) {
+        Integer known = FROM_GLFW.get(glfw);
+        if (known != null) return known;
+        while (nextFree < TO_GLFW.length && TO_GLFW[nextFree] != 0) nextFree++;
+        if (nextFree >= TO_GLFW.length) return 0;
+        map(nextFree, glfw);
+        return nextFree++;
     }
 
     private KeyCodes() {}
 
     public static int toGlfw(int lwjgl2) {
-        return lwjgl2 > 0 && lwjgl2 < TO_GLFW.length ? TO_GLFW[lwjgl2] : GLFW.GLFW_KEY_UNKNOWN;
+        int glfw = lwjgl2 > 0 && lwjgl2 < TO_GLFW.length ? TO_GLFW[lwjgl2] : GLFW.GLFW_KEY_UNKNOWN;
+        return keyboard(glfw) ? glfw : GLFW.GLFW_KEY_UNKNOWN;
+    }
+
+    /** A GLFW keyboard key (space and up); a mouse button value (0-7) of a mouse-bound mapping is none, and asking GLFW for it is an error. */
+    private static boolean keyboard(int glfw) {
+        return glfw >= GLFW.GLFW_KEY_SPACE && glfw <= GLFW.GLFW_KEY_LAST;
     }
 
     public static int fromGlfw(int glfw) {
-        return FROM_GLFW.getOrDefault(glfw, 0);
+        if (!keyboard(glfw)) return 0;
+        Integer known = FROM_GLFW.get(glfw);
+        return known != null ? known : allocate(glfw);
     }
 }

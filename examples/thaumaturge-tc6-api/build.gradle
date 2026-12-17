@@ -18,6 +18,7 @@ dependencies {
     compileOnly files(donor, localJar('legacyRuntime'), localJar('thaumaturgeJar'))
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(Test).configureEach {
@@ -25,67 +26,8 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.named('jar') {
-    inputs.file(project.buildFile)
-    // A private build takes the public API from the user's own translated BETA26 jar.
-    // The mod entry point, mixins, assets, game implementation and registrations stay out.
-    from(zipTree(donor)) {
-        include 'thaumcraft/api/**/*.class'
-        include 'thaumcraft/common/world/aura/AuraChunk.class'
-        // Addons extend these classes and call the original multi-block and hit-testing algorithms.
-        include 'thaumcraft/codechicken/lib/**/*.class'
-        include 'thaumcraft/common/lib/crafting/DustTriggerMultiblock*.class'
-        include 'thaumcraft/common/entities/construct/EntityArcaneBore*.class'
-        include 'thaumcraft/common/entities/construct/EntityOwnedConstruct*.class'
-        include 'thaumcraft/common/entities/monster/EntityPech*.class'
-        include 'thaumcraft/common/entities/monster/EntityEldritchGuardian*.class'
-        include 'thaumcraft/common/entities/monster/tainted/EntityTaintCrawler*.class'
-        include 'thaumcraft/common/lib/network/FakeNetHandlerPlayServer*.class'
-        include 'thaumcraft/common/entities/ai/pech/*.class'
-        include 'thaumcraft/common/entities/monster/boss/EntityEldritchWarden*.class'
-        include 'thaumcraft/common/entities/monster/boss/EntityThaumcraftBoss*.class'
-        include 'thaumcraft/common/entities/monster/tainted/EntityTaintacle*.class'
-        // Thaumcraft Fix's entity hooks and golem renderer reference these exact TC6 runtime types.
-        include 'thaumcraft/common/entities/monster/boss/EntityEldritchGolem.class'
-        include 'thaumcraft/common/entities/monster/EntitySpellBat.class'
-        include 'thaumcraft/common/golems/client/PartModelClaws.class'
-        include 'thaumcraft/common/items/ItemTCBase.class'
-        // Thaumcraft Fix's remaining exact legacy targets and runtime hook signatures.
-        include 'thaumcraft/common/entities/monster/EntityEldritchCrab.class'
-        include 'thaumcraft/common/entities/monster/EntityFireBat.class'
-        include 'thaumcraft/common/entities/monster/EntityWisp.class'
-        include 'thaumcraft/common/items/casters/ItemFocus.class'
-        include 'thaumcraft/common/lib/crafting/ContainerFake.class'
-        include 'thaumcraft/common/world/aura/AuraHandler.class'
-        include 'thaumcraft/common/world/aura/AuraThread.class'
-        include 'thaumcraft/common/world/aura/AuraWorld.class'
-        // Thaumic Augmentation subclasses and directly instantiates these TC6 mobs. Package only their
-        // original class implementations; ConfigEntities is intentionally omitted so no old entity IDs
-        // or duplicate registrations are installed beside Thaumaturge.
-        include 'thaumcraft/common/entities/monster/EntityEldritchCrab.class'
-        include 'thaumcraft/common/entities/monster/EntityInhabitedZombie.class'
-        include 'thaumcraft/common/entities/monster/boss/EntityTaintacleGiant.class'
-        include 'thaumcraft/common/entities/monster/tainted/EntityTaintSeed.class'
-        include 'thaumcraft/common/entities/monster/tainted/EntityTaintSeedPrime.class'
-        // Thaumcraft Fix's client tick subscription reflects this exact TC6 event helper.
-        include 'thaumcraft/client/lib/events/RenderEventHandler.class'
-        // RenderEventHandler eagerly constructs these exact TC6 client handlers. Their static setup only
-        // creates client helper state/resource locations; retain the original implementations and their
-        // nested helper rather than leaving the subscribed client tick path half-linkable.
-        include 'thaumcraft/client/lib/events/HudHandler*.class'
-        include 'thaumcraft/client/lib/events/WandRenderingHandler*.class'
-        include 'thaumcraft/client/lib/events/ShaderHandler*.class'
-        // Thaumic Augmentation and Thaumcraft Fix reference these exact runtime classes from their
-        // registration/model/event paths. None declares a mod entrypoint or performs registry setup.
-        include 'thaumcraft/client/lib/obj/AdvancedModelLoader.class'
-        include 'thaumcraft/common/lib/network/fx/PacketFXFocusPartImpact*.class'
-        include 'thaumcraft/common/golems/client/PartModelBreakers.class'
-        include 'thaumcraft/common/blocks/BlockTC.class'
-        include 'thaumcraft/common/items/IThaumcraftItems.class'
-        include 'thaumcraft/common/blocks/basic/BlockBannerTCItem*.class'
-        include 'thaumcraft/common/blocks/basic/BlockPillar*.class'
-        include 'thaumcraft/common/golems/GolemProperties*.class'
-        include 'assets/thaumcraft/lang/LICENSE'
-    }
+    // Holds only this project's code. The Thaumcraft 6 classes add-ons need (listed in
+    // META-INF/legacyconnector/legacy-classes.txt) come from the user's own Thaumcraft 6 jar at launch (Legacy Connector, LegacyApiDonors).
 }
 
 tasks.named('test') {

@@ -65,6 +65,8 @@ public final class BugReport {
             files.add(logs.resolve("debug.log"));
             files.add(logs.resolve("legacyconnector-report.txt"));
             files.add(logs.resolve("legacyconnector-degraded.txt"));
+            files.add(logs.resolve("legacyconnector-audit.json")); // the translation-time audit of every jar (docs/wiki/Diagnostics.md)
+            addProbeFiles(logs, files);
             Path crash = newestCrashReport(game.resolve("crash-reports"), ManagementFactory.getRuntimeMXBean().getStartTime());
             if (crash != null) files.add(crash);
             String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
@@ -79,6 +81,22 @@ public final class BugReport {
         } catch (IOException | RuntimeException ex) {
             src.sendFailure(Component.translatable("legacyconnector.report.failed", String.valueOf(ex)));
             return 0;
+        }
+    }
+
+    /** The newest few {@code legacyconnector-probe-<n>.txt} (and probe screenshots) of the logs folder. */
+    static void addProbeFiles(Path logs, List<Path> files) {
+        if (!Files.isDirectory(logs)) return;
+        try (Stream<Path> s = Files.list(logs)) {
+            s.filter(p -> p.getFileName().toString().startsWith("legacyconnector-probe-") && p.getFileName().toString().endsWith(".txt")).sorted((a, b) -> {
+                try {
+                    return Files.getLastModifiedTime(b).compareTo(Files.getLastModifiedTime(a));
+                } catch (IOException e) {
+                    return 0;
+                }
+            }).limit(8).forEach(files::add);
+        } catch (IOException e) {
+            // no probe files then
         }
     }
 
@@ -149,7 +167,8 @@ public final class BugReport {
         for (LegacyMod m : legacy) {
             b.append(m.name()).append(" | ").append(m.legacyId()).append(" | ").append(m.version()).append(" | ")
                     .append(m.minecraftVersion() == null ? "?" : m.minecraftVersion().id()).append(" | ")
-                    .append(m.failed() ? "FAILED " + m.failureMessage().orElse("") : "ok").append(nl);
+                    .append(!m.failed() ? "ok" : (m.failedPhase().map(ph -> ph.equals("init") || ph.equals("imc") || ph.equals("postInit") || ph.equals("loadComplete")).orElse(false)
+                            ? "PARTLY LOADED (stopped in " + m.failedPhase().get() + ") " : "FAILED ") + m.failureMessage().orElse("")).append(nl);
         }
         List<String> modern = new ArrayList<>();
         for (var mod : ModList.get().getMods()) {

@@ -162,8 +162,10 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     }
                     LegacyJar nested = LegacyJarInspector.inspect(nestedPath);
                     if (nested == null || nested.version != LegacyVersion.V1_20_1) continue;
+                    // a copy the translator hosts side by side next to its native build loads under its own id (NestedCopies1201)
+                    boolean ownCopy = org.kylepitcock.legacyconnector.loader.transform.NestedCopies1201.decide(parent.existing(), Files.readAllBytes(nestedPath)) != null;
                     for (LegacyModDecl mod : nested.mods) {
-                        String id = mod.fmlId();
+                        String id = ownCopy ? SideBySide.newIdFor(mod.modernId(), LegacyVersion.V1_20_1) : mod.fmlId();
                         if (id != null && !id.isBlank()) ids.add(id);
                     }
                 } finally {
@@ -174,6 +176,31 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             LOG.debug("Legacy Connector: could not inspect nested Forge 1.20.1 mod IDs in {}", parent.fileName(), e);
         }
         return ids;
+    }
+
+    /** More mod archives than one mod's distribution bundle carries (the mod, its core, a library or two). */
+    private static final int MAX_BUNDLE_ARCHIVES = 4;
+
+    /**
+     * The number of mod archives inside {@code archive} when it is a collection of mods (no classes of its own and more than {@link #MAX_BUNDLE_ARCHIVES}
+     * inner {@code .jar}/{@code .zip}, a modpack zipped into mods/), otherwise 0.
+     */
+    static int modpackArchiveSize(Path archive) {
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            int inner = 0;
+            var entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry e = entries.nextElement();
+                String n = e.getName();
+                if (e.isDirectory() || n.startsWith("__MACOSX/") || n.startsWith("META-INF/")) continue;
+                String lower = n.toLowerCase();
+                if (lower.endsWith(".class")) return 0;
+                if (lower.endsWith(".jar") || lower.endsWith(".zip")) inner++;
+            }
+            return inner > MAX_BUNDLE_ARCHIVES ? inner : 0;
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
     }
 
     /**
@@ -240,6 +267,51 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             LOG.debug("Legacy Connector: could not look for a packaged mod in {}", archive, e);
         }
         return null;
+    }
+
+    /**
+     * A jar of the Forge era that is, or nests under {@code META-INF/jarjar/}, an FML language provider ({@code FMLModType: LANGPROVIDER}: Forge's Kotlin for
+     * Forge 4.x, Scala providers). NeoForge 1.21.1's FML has no such type and stops the launch on it. A jar with {@code neoforge.mods.toml} is not taken.
+     */
+    static boolean forgeLanguageProvider(Path archive) {
+        try (ZipFile zip = new ZipFile(archive.toFile())) {
+            if (zip.getEntry("META-INF/neoforge.mods.toml") != null) return false;
+            for (var en = zip.entries(); en.hasMoreElements(); ) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                if (n.equals("META-INF/MANIFEST.MF")) {
+                    try (InputStream in = zip.getInputStream(e)) {
+                        if (langProviderManifest(in.readAllBytes())) return true;
+                    }
+                } else if (n.startsWith("META-INF/jarjar/") && n.endsWith(".jar")) {
+                    try (InputStream in = zip.getInputStream(e)) {
+                        if (nestedLanguageProvider(in.readAllBytes(), 1)) return true;
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean nestedLanguageProvider(byte[] data, int depth) {
+        if (depth > 3) return false;
+        try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(data))) {
+            for (ZipEntry e = zin.getNextEntry(); e != null; e = zin.getNextEntry()) {
+                String n = e.getName();
+                if (n.equals("META-INF/MANIFEST.MF") && langProviderManifest(zin.readAllBytes())) return true;
+                if (n.startsWith("META-INF/jarjar/") && n.endsWith(".jar") && nestedLanguageProvider(zin.readAllBytes(), depth + 1)) return true;
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean langProviderManifest(byte[] manifest) throws IOException {
+        String type = new java.util.jar.Manifest(new java.io.ByteArrayInputStream(manifest)).getMainAttributes().getValue("FMLModType");
+        return type != null && type.strip().equalsIgnoreCase("LANGPROVIDER");
     }
 
     private static boolean nativeModArchive(Path archive) {
@@ -365,7 +437,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         Path gameDir = FMLPaths.GAMEDIR.get();
         org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.configure(gameDir);
         Path modsDir = FMLPaths.MODSDIR.get();
-        QUARANTINED = Quarantine.enabled(modsDir) ? Quarantine.read(gameDir) : Map.of();
+        QUARANTINED = Quarantine.enabled(modsDir) ? Quarantine.read(gameDir, loaderBuildId()) : Map.of();
         Path cacheDir = gameDir.resolve(".legacyconnector").resolve("cache");
         Path coremodEvidence = gameDir.resolve(".legacyconnector").resolve("coremod-transform-evidence.tsv");
         Path coremodRequests = gameDir.resolve(".legacyconnector").resolve("coremod-mixin-requests.tsv");
@@ -382,6 +454,14 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
 
             LOG.info("Legacy Connector {} (loader) starting", Provenance.translatorVersion());
             Mc125Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc1112Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc172Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc1192Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc1182Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc1171Jars.configure(LibraryBridges.readConfig(modsDir));
+            Mc1165Jars.configure(LibraryBridges.readConfig(modsDir));
+            // addons' class patches (loader API LegacyClassPatcher): read before any jar is translated, part of each patched jar's cache key
+            org.kylepitcock.legacyconnector.loader.transform.AddonClassPatchers.init(modsDir, LibraryBridges.readConfig(modsDir));
             if (Mc125Jars.enabled()) {
                 if (org.kylepitcock.legacyconnector.loader.transform.Notch125To147.available()) {
                     LOG.info("Legacy Connector: Minecraft 1.2.5 support is on (alpha; {}=false turns it off): 1.2.5 mods are hosted through the 1.4.7 chain, some load and then do little", Mc125Jars.CONFIG_KEY);
@@ -390,6 +470,9 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 }
             }
             ShimIndex index = loadShimIndex(runtimeJar);
+            org.kylepitcock.legacyconnector.loader.audit.LivenessSource liveness = org.kylepitcock.legacyconnector.loader.audit.LivenessSource.load(
+                    runtimeJar, LoaderFlags.SHIM_INDEX.get());
+            AUDIT_SIDECARS.clear();
             LOG.info("Legacy Connector: shim index has {} legacy API classes", index.size());
 
             unreadableNotes.clear();
@@ -402,7 +485,9 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             // launcher services (a shaded Mixin, as many 1.12.2 mods have) must go: NeoForge's early scan of mods/ itself
             // loads such jars as launcher services before anything can translate them, and the game stops.
             // mods/b1.7.3/: Beta 1.7.3 ModLoader/Forge mods (BetaJars)
-            for (Path dir : List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2"), modsDir.resolve("1.20.1"), modsDir.resolve(BetaJars.FOLDER), modsDir.resolve(Mc125Jars.FOLDER))) {
+            List<Path> modDirs = List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2"), modsDir.resolve(Mc1112Jars.FOLDER), modsDir.resolve(Mc1165Jars.FOLDER), modsDir.resolve(Mc1171Jars.FOLDER), modsDir.resolve(Mc1182Jars.FOLDER), modsDir.resolve(Mc1192Jars.FOLDER), modsDir.resolve("1.20.1"), modsDir.resolve(BetaJars.FOLDER), modsDir.resolve(Mc125Jars.FOLDER));
+            prefetchInspections(modDirs, context);
+            for (Path dir : modDirs) {
                 if (!Files.isDirectory(dir)) continue;
                 try (Stream<Path> files = Files.list(dir)) {
                     for (Path p0 : files.filter(f -> isModArchive(f))
@@ -411,6 +496,16 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                         if (context.isLocated(p) || !seenNames.add(p.getFileName().toString().toLowerCase())) continue;
                         try {
                             Path nestedRoot = gameDir.resolve(".legacyconnector").resolve("nested");
+                            int packed = modpackArchiveSize(p);
+                            if (packed > 0) {
+                                // FML never looked inside a zip for more mods: a whole pack zipped into mods/ (often next to the same
+                                // jars unpacked) was ignored, so it is not exploded into a second copy of every mod here either
+                                context.addLocated(p);
+                                LOG.warn("Legacy Connector: {} is an archive of {} mod files, not a mod; it is not loaded (unpack the mods you want into mods/)",
+                                        p.getFileName(), packed);
+                                notSupportedNotes.add(p.getFileName() + ": an archive of " + packed + " mod files (a modpack zip?), not a mod; not loaded. Unpack the mods you want into mods/.");
+                                continue;
+                            }
                             List<Path> bundled = bundledMods(p, nestedRoot);
                             if (!bundled.isEmpty()) {
                                 // a distribution archive that only wraps mod archives: each inner mod is its own legacy jar, the outer file is named as its source
@@ -433,11 +528,27 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                                     unwrappedDir = unwrapped[1];
                                 }
                             }
-                            LegacyJar jar = LegacyJarInspector.inspect(packaged != null ? packaged : p);
+                            if (packaged == null && forgeLanguageProvider(p)) {
+                                // NeoForge 1.21.1's FML has no LANGPROVIDER type: located by NeoForge, such a jar (or one nested in it) stops the whole launch.
+                                // Claimed, not moved: FML already holds the file open at this point, so a move fails on Windows.
+                                context.addLocated(p);
+                                LOG.warn("Legacy Connector: {} is a Forge language provider (FMLModType LANGPROVIDER), which NeoForge 1.21.1 cannot load; it is not loaded."
+                                        + " Mods that need it use its NeoForge 1.21.1 build when that is installed.", p.getFileName());
+                                notSupportedNotes.add(p.getFileName() + ": Forge language provider (FMLModType LANGPROVIDER); NeoForge 1.21.1 cannot load it, so it is not loaded."
+                                        + " Install its NeoForge 1.21.1 build for the mods that need it");
+                                continue;
+                            }
+                            LegacyJar jar = inspectPrefetched(packaged != null ? packaged : p);
                             if (jar != null && !Mc125Jars.enabled() && jar.sourceVersion != LegacyVersion.V1_2_5 && dir.getFileName().toString().equals(Mc125Jars.FOLDER)) {
                                 // mods/1.2.5 holds 1.2.5 jars only: with the experiment off they are reported, never half-loaded
                                 context.addLocated(p);
                                 notSupportedNotes.add(Mc125Jars.reportLine(p.getFileName().toString(), "in mods/" + Mc125Jars.FOLDER));
+                                continue;
+                            }
+                            if (jar != null && jar.sourceVersion == LegacyVersion.V1_7_2 && !Mc172Jars.enabled()) {
+                                // Minecraft 1.7.2 support switched off: reported, not loaded
+                                context.addLocated(p);
+                                notSupportedNotes.add(Mc172Jars.reportLine(p.getFileName().toString(), jar.versionEvidence));
                                 continue;
                             }
                             String apiDist = jar == null ? Mc125Jars.takeApiDistribution(packaged != null ? packaged : p) : null;
@@ -454,6 +565,24 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                                 context.addLocated(p);
                                 LOG.warn("Legacy Connector: {} is a Minecraft 1.2.5 mod ({}); not loaded{}", p.getFileName(), unsupported, Mc125Jars.enabled() || unsupported.contains("no 1.2.5 name table") ? "" : " (" + Mc125Jars.HOW_TO_ENABLE + ")");
                                 notSupportedNotes.add(Mc125Jars.reportLine(p.getFileName().toString(), unsupported));
+                                continue;
+                            }
+                            if (jar == null && packaged == null && MixinOnlyJars.isMixinOnly(p)) {
+                                // a legacy mod's mixin-config jar (Solaris's solaris-mixins.jar): no classes, so no version of its own; its
+                                // configs go to the jar holding the mixins (MixinOnlyJars.adopt). Claimed so NeoForge's scan of mods/ does not
+                                // warn that it is "not a valid mod file".
+                                context.addLocated(p);
+                                LOG.info("Legacy Connector: {} only declares mixin configs; they are applied with the legacy jar that holds the mixin classes", p.getFileName());
+                                continue;
+                            }
+                            String tweak = jar == null && packaged == null ? MixinOnlyJars.tweakerOnly(p) : null;
+                            if (tweak != null) {
+                                // a LaunchWrapper tweaker with no Forge mod in it (a 1.x engine patch such as an FPS tweak): there is no
+                                // LaunchWrapper to run it on 1.21.1. Claimed so NeoForge's scan of mods/ does not call it "not a valid mod file".
+                                context.addLocated(p);
+                                LibraryBridges.EngineMod engine = LibraryBridges.engineModNamed(tweak);
+                                LOG.info("Legacy Connector: {} is a LaunchWrapper tweaker ({}), not a Forge mod; not loaded{}", p.getFileName(), tweak,
+                                        engine != null ? ": " + engine.reason() + (engine.replacement() == null || engine.replacement().isBlank() ? "" : " (use " + engine.replacement() + ")") : "");
                                 continue;
                             }
                             if (jar == null && packaged == null && nativeModArchive(p)) nativeModArchives.add(p);
@@ -503,7 +632,17 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     }
                 }
             }
+            // a native mod that backs a legacy mod's API with another mod stays out when the pack holds the real legacy mod
+            LegacyApiProviders.standDown(legacy, nativeModArchives, context::addLocated);
+            // a provider that takes classes from the user's own copy of the legacy mod (mods/<version>/api/): merged below, once translated
+            List<LegacyApiDonors.Donor> donors = LegacyApiDonors.find(modsDir, nativeModArchives);
+            for (LegacyApiDonors.Donor d : donors) {
+                if (d.source() != null) continue;
+                LOG.warn("Legacy Connector: {}", d.missing());
+                pipeline.addIssue(LoadingIssue.warning("{0}", d.missing()));
+            }
             SplitPackageResolver.PackageConflicts moduleConflicts = new SplitPackageResolver.PackageConflicts(List.of(), Set.of());
+            SplitPackageResolver.nativeLibraries(nativeModArchives);
             if (runtimeJar != null && !nativeModArchives.isEmpty()) {
                 try {
                     moduleConflicts = SplitPackageResolver.findConflicts(runtimeJar, nativeModArchives);
@@ -529,13 +668,16 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 }
                 return;
             }
-            List<SideBySide.Unit> crossVersionUnits = dropDuplicateMods(legacy, SideBySide.enabled(LibraryBridges.readConfig(modsDir)));
-
+            // active() first (it records the native mods), then the relocation before duplicates are resolved: a 1.12.2 Tinkers beside
+            // Tinkers 1.7.10 is an API library, not a second copy loaded side by side
             List<LibraryBridges.Bridge> bridges = LibraryBridges.active(modsDir);
             org.kylepitcock.legacyconnector.loader.compat.TinkersApiRelocation1122.apply(modsDir, legacy, LibraryBridges.seenModernIds());
+            // a 1.12.2 mod a native mod of the same id replaces: its jar is that mod's API library for the 1.12.2 add-ons
+            NativeSuccessorApis1122.apply(modsDir, legacy, LibraryBridges.seenModernIds(), bridges);
+            List<SideBySide.Unit> crossVersionUnits = dropDuplicateMods(legacy, SideBySide.enabled(LibraryBridges.readConfig(modsDir)));
             boolean tinkersReplaced = org.kylepitcock.legacyconnector.loader.compat.TinkersReplaced1710.apply(legacy, LibraryBridges.seenModernIds());
             List<SideBySide.Unit> apiUnits = SideBySide.enabled(LibraryBridges.readConfig(modsDir))
-                    ? LegacyApiLibraries1122.discover(modsDir, gameDir.resolve(".legacyconnector/api"), LibraryBridges.seenModernIds(), legacy)
+                    ? LegacyApiLibraries1122.discover(modsDir, gameDir.resolve(".legacyconnector/api"), LibraryBridges.seenModernIds(), legacy, LegacyApiDonors.sources(donors))
                     : List.of();
             crossVersionUnits = new ArrayList<>(crossVersionUnits);
             crossVersionUnits.addAll(apiUnits);
@@ -544,7 +686,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             Map<LegacyJar, String> sideBySideNotes = Map.of();
             {
                 SideBySidePlanner.Result sbs = SideBySidePlanner.plan(legacy, forge1201Enabled(modsDir) ? LibraryBridges.installedModernIds() : Set.of(),
-                        LibraryBridges.readConfig(modsDir), crossVersionUnits);
+                        LibraryBridges.readConfig(modsDir), crossVersionUnits, j -> LibraryBridges.bridgedBy(j, bridges) != null);
                 SideBySide.setCurrent(sbs.plan());
                 sideBySideNotes = sbs.notes();
                 for (String line : sbs.notes().values()) LOG.info("Legacy Connector:{}", line.stripTrailing());
@@ -555,21 +697,56 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 org.kylepitcock.legacyconnector.loader.transform.Mc1201Tables.setFallbackRoots(roots);
                 if (!roots.isEmpty()) LOG.info("Legacy Connector: 1.20.1 library jar(s) loaded as the fallback, callers link their own API: {}", roots);
             }
-            if (forge1201Enabled(modsDir)) for (String missing : NativeLibraries1201.missing(legacy, LibraryBridges.installedModernIds())) LOG.warn("Legacy Connector: {}", missing);
+            Map<LegacyJar, String> dependencyNotes = Map.of();
+            if (forge1201Enabled(modsDir)) {
+                for (String missing : NativeLibraries1201.missing(legacy, LibraryBridges.installedModernIds())) LOG.warn("Legacy Connector: {}", missing);
+                dependencyNotes = NativeLibraries1201.dependencyNotes(legacy, LibraryBridges.installedModernIds());
+            }
             // Scala, trove, ... are handed to FML only when a legacy mod uses them and nothing else in the pack provides them.
             Set<Path> libraryKeep = new HashSet<>();
             LIBRARY_SKIPS.clear();
             BundledLibraries.Result libraries = BundledLibraries.provide(pipeline, cacheDir,
                     legacy.stream().filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList(),
-                    List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")), LOADER_DIGEST, libraryKeep);
+                    List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2"), modsDir.resolve(Mc1112Jars.FOLDER)), LOADER_DIGEST, libraryKeep);
             LIBRARY_SKIPS.putAll(libraries.unsupported());
+            if (forge1201Enabled(modsDir)) {
+                Map<LegacyJar, NativeLibraries1201.RefusedDep> refusedDeps = NativeLibraries1201.dependentsOfRefusedDetails(legacy, LibraryBridges.installedModernIds());
+                for (Map.Entry<LegacyJar, NativeLibraries1201.RefusedDep> e : refusedDeps.entrySet()) {
+                    LIBRARY_SKIPS.put(e.getKey(), e.getValue().reason());
+                    LOG.error("Legacy Connector: {} {}", e.getKey().fileName(), e.getValue().reason());
+                    pipeline.addIssue(LegacyDependencies.missingDependencyIssue(
+                            e.getValue().depId(), e.getValue().ownerName(), "", e.getValue().installHint(), e.getKey().path));
+                }
+                Map<LegacyJar, Forge1201Holdbacks.Missing> missingLangs = Forge1201Holdbacks.missingLanguageDetails(legacy, nativeJars(modsDir));
+                for (Map.Entry<LegacyJar, Forge1201Holdbacks.Missing> e : missingLangs.entrySet()) {
+                    LIBRARY_SKIPS.put(e.getKey(), e.getValue().reason());
+                    LOG.error("Legacy Connector: {} {}", e.getKey().fileName(), e.getValue().reason());
+                    pipeline.addIssue(LegacyDependencies.missingDependencyIssue(
+                            e.getValue().depId(), e.getValue().ownerName(), e.getValue().versionRange(), e.getValue().installHint(), e.getKey().path));
+                }
+                Set<String> nativePresent = new HashSet<>(LibraryBridges.installedModernIds());
+                for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) nativePresent.add(b.legacyModId().toLowerCase(java.util.Locale.ROOT));
+                Path nestedScan = gameDir.resolve(".legacyconnector").resolve("nested-mod-scan");
+                Map<LegacyJar, Forge1201Holdbacks.Missing> unmet = Forge1201Holdbacks.unmetRequiredDetails(legacy,
+                        j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null,
+                        nativePresent, j -> nestedForge1201ModIds(j, nestedScan), "CLIENT".equals(side()));
+                for (Map.Entry<LegacyJar, Forge1201Holdbacks.Missing> e : unmet.entrySet()) {
+                    Forge1201Holdbacks.Missing m = e.getValue();
+                    LIBRARY_SKIPS.put(e.getKey(), m.reason());
+                    LOG.error("Legacy Connector: {} {}", e.getKey().fileName(), m.reason());
+                    if (!m.transitive()) {
+                        pipeline.addIssue(LegacyDependencies.missingDependencyIssue(
+                                m.depId(), m.ownerName(), m.versionRange(), m.installHint(), e.getKey().path));
+                    }
+                }
+            }
             // b1.7.3 mods released as a client and a server build: the build for this side loads
             LIBRARY_SKIPS.putAll(BetaJars.selectBuilds(legacy, side()));
             // Minecraft 1.2.5 mods (opt-in) come the same way
             LIBRARY_SKIPS.putAll(Mc125Builds.select(legacy, side()));
             org.kylepitcock.legacyconnector.loader.transform.Notch125To147.registerSet(legacy.stream().filter(j -> !LIBRARY_SKIPS.containsKey(j)).toList());
             libraryNotes = libraries.notes();
-            liteNotes = liteLoaderNotes(List.of(modsDir, modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
+            liteNotes = liteLoaderNotes(List.of(modsDir, modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
             LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
             // a mod that is never loaded (an engine mod, one the pack switched off) is not there: integrations would call its missing classes
             // (Slab Machines extended FastWorkbench's container). Dependencies on it still count as satisfied (obsoleteIds).
@@ -577,8 +754,21 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             // (Roots and Mystical World call Just Enough Resources' API when it is loaded).
             List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
                     .map(m -> m.legacyId).toList());
-            for (SideBySide.Unit u : apiUnits) present.add(u.modId());
-            if (tinkersReplaced) present.add("TConstruct");
+            // the runtime's copy names each jar's version family ("1.12.2:twilightforest"): a mod of another family counts as loaded for a family
+            // only when its API links there (cross-version fit). Untagged entries (bridged libraries, declared APIs) count for every family.
+            List<String> presentTagged = new ArrayList<>();
+            for (LegacyJar j : legacy) {
+                if (LibraryBridges.obsoleteReason(j) != null || clientOnlyHere(j)) continue;
+                for (var m : j.mods) presentTagged.add(j.version == null ? m.legacyId : j.version.family().id() + ":" + m.legacyId);
+            }
+            for (SideBySide.Unit u : apiUnits) {
+                present.add(u.modId());
+                presentTagged.add(LegacyVersion.V1_12_2.id() + ":" + u.modId());
+            }
+            if (tinkersReplaced) {
+                present.add("TConstruct");
+                presentTagged.add("TConstruct");
+            }
             for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) present.add(b.legacyModId());
             // APIs a jar declares (@API in a package-info) were mods to FML: @Optional and dependencies name them
             // (Forestry's BuildCraft pipe code is @Optional.Method(modid = "BuildCraftAPI|transport")).
@@ -589,11 +779,13 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 apiPackages.add(api[3]);
             }
             present.addAll(apis.keySet());
+            for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) presentTagged.add(b.legacyModId());
+            presentTagged.addAll(apis.keySet());
             LoaderFlags.LEGACY_APIS.set(apis.entrySet().stream().map(e -> e.getKey() + "@" + e.getValue())
                     .collect(java.util.stream.Collectors.joining(",")));
             LoaderFlags.LEGACY_API_PACKAGES.set(String.join(",", apiPackages));
             // Coremods decide what to strip while the jars are translated, before any mod is registered with the game.
-            LoaderFlags.PRESENT_LEGACY_MODS.set(String.join(",", present));
+            LoaderFlags.PRESENT_LEGACY_MODS.set(String.join(",", presentTagged));
             // A render library that keeps its state in statics (CodeChickenLib's CCRenderState, also repackaged inside other mods): block, tile entity and item
             // renderers built on it must not run at once, which they do when chunks mesh on worker threads while the render thread draws items.
             if (LoaderFlags.RENDER_LOCK.get() == null) {
@@ -626,17 +818,17 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     for (String id : nestedForge1201ModIds(j, gameDir.resolve(".legacyconnector").resolve("nested-mod-scan"))) have.add(id.toLowerCase(java.util.Locale.ROOT));
                 }
                 StringBuilder lines = new StringBuilder();
-                for (LegacyDependencies.Problem p : LegacyDependencies.check(checked, have, bridges, "CLIENT".equals(side()))) {
+                List<LegacyDependencies.Problem> problems = new ArrayList<>(LegacyDependencies.check(checked, have, bridges, "CLIENT".equals(side())));
+                List<Path> allJars = new ArrayList<>(legacy.stream().map(LegacyJar::existing).toList());
+                allJars.addAll(nativeJars(modsDir));
+                problems.addAll(MissingLegacyApi.check(checked, LegacyDependencies.presentIds(legacy, bridges, Set.of(), apis.keySet()), LibraryBridges.seenModernIds(), allJars,
+                        c -> index.contains("legacyconnector/v1_12_2/" + c) || index.contains("legacyconnector/v1_7_10/" + c), donors));
+                for (LegacyDependencies.Problem p : problems) {
                     LegacyJar owner = checked.stream().filter(j -> j.mods.contains(p.mod())).findFirst().orElse(null);
                     if (p.fatal()) {
-                        boolean client = "CLIENT".equals(side());
-                        LOG.warn("Legacy Connector: {} (the mod is still loaded)", p.message());
-                        // A warning, not an error: FML shows its loading-warnings screen with a Proceed button; the mod is still loaded (it may work without the dependency).
-                        // A dedicated server has no screen: the log line and the report section are what it gets.
-                        if (client && owner != null) {
-                            pipeline.addIssue(LoadingIssue.warning(LegacyDependencies.issueKey(p),
-                                    LegacyDependencies.issueArgs(p, owner.version.id())).withAffectedPath(owner.path));
-                        }
+                        LOG.error("Legacy Connector: {}", p.message());
+                        // Standard NeoForge missing-dependency error screen (fml.modloadingissue.missingdependency), matching native mods.
+                        pipeline.addIssue(LegacyDependencies.missingDependencyIssue(p, owner));
                         MISSING_DEPENDENCIES.computeIfAbsent(owner, k -> new ArrayList<>()).add(p.message());
                         lines.append(p.mod().legacyId).append("\t").append(p.message()).append("\n");
                     } else {
@@ -652,27 +844,35 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             // Legacy coremods' class transformers, loaded on the first cache miss (only then is anything translated).
             List<LegacyJar> loading = legacy.stream()
                     .filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null).toList();
+            transformer.accessTransformers(org.kylepitcock.legacyconnector.loader.transform.LegacyAccessTransformers.of(loading));
             // The runtime wires the Forge 1.20.1 facades (events, capabilities, networking) for translated
             // mods and translated Forge 1.20.1 mods nested in their Jar-in-Jar archives.
             Set<String> forge1201Mods = new java.util.LinkedHashSet<>();
             Set<String> nestedForge1201Mods = new java.util.LinkedHashSet<>();
+            List<String> forge1201Sources = new ArrayList<>(); // id=version of the jars of an older version on the 1.20.1 pipeline
             Path nestedModScanDir = gameDir.resolve(".legacyconnector").resolve("nested-mod-scan");
             for (LegacyJar jar : loading) {
                 if (jar.version != LegacyVersion.V1_20_1) continue;
                 for (LegacyModDecl mod : jar.mods) {
                     String id = mod.fmlId();
-                    if (id != null && !id.isBlank()) forge1201Mods.add(id);
+                    if (id != null && !id.isBlank()) {
+                        forge1201Mods.add(id);
+                        if (jar.sourceVersion != null && jar.sourceVersion != LegacyVersion.V1_20_1) forge1201Sources.add(id + "=" + jar.sourceVersion.id());
+                    }
                 }
                 Set<String> nestedIds = nestedForge1201ModIds(jar, nestedModScanDir);
                 nestedForge1201Mods.addAll(nestedIds);
             }
             forge1201Mods.addAll(nestedForge1201Mods);
             LoaderFlags.FORGE1201_MODS.set(String.join(",", forge1201Mods));
-            Quarantine.writeLoaded(gameDir, loading);
+            LoaderFlags.FORGE1201_SOURCES.set(String.join(",", forge1201Sources));
+            Quarantine.writeLoaded(gameDir, loading, loaderBuildId());
             for (LegacyJar jar : legacy) {
-                Quarantine.Entry q = Quarantine.matching(QUARANTINED, jar);
+                Quarantine.Entry q = Quarantine.matching(QUARANTINED, jar, currentSide);
                 if (q == null) continue;
-                String text = "{0} was left out because it failed to load on the previous launch (" + q.reason() + "). Delete .legacyconnector/quarantine.tsv to try it again.";
+                String text = q.reason().startsWith(Quarantine.CLIENT_ONLY)
+                        ? "{0} was left out: it is a client-only mod (" + q.reason().substring(Quarantine.CLIENT_ONLY.length()) + ")."
+                        : "{0} was left out because " + Quarantine.leftOutText(q) + ".";
                 LOG.warn("Legacy Connector: {}", text.replace("{0}", jar.fileName()));
                 if ("CLIENT".equals(side())) pipeline.addIssue(LoadingIssue.warning(text, jar.fileName()));
             }
@@ -689,9 +889,21 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             Map<Path, Path> proofOwners = new LinkedHashMap<>();
             Set<Path> rebuiltCoremodTargets = new HashSet<>();
             Set<String> otherModTargets = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            // the loaded transformer sets, readable without the lock: a class already run (the hierarchy scan read it) is answered from there
+            var coremodsReady = new java.util.concurrent.ConcurrentHashMap<LegacyVersion, org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers>();
             transformer.patcher((jar, name, bytes) -> {
                 if (!org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.supports(jar.version)) return bytes;
                 LegacyVersion api = org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.apiFor(jar.version);
+                var ready = coremodsReady.get(api);
+                if (ready != null) {
+                    byte[] known = ready.remembered(name, bytes);
+                    if (known != null) {
+                        if (known != bytes && (jar.coreModClass == null || jar.coreModClass.isBlank()) && otherModTargets.add(jar.fileName())) {
+                            LOG.info("Legacy Connector: a legacy coremod of this mod set changes classes of {} (first: {}); its added members are part of the translated jar", jar.fileName(), name.replace('/', '.'));
+                        }
+                        return known;
+                    }
+                }
                 // Legacy coremod transformers keep their own state and were written for one thread: one class at a time.
                 synchronized (coremods) {
                     var transformers = coremods.get(api);
@@ -706,6 +918,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                                     null, false, className -> true, null, libraryKeep);
                         }
                         coremods.put(api, transformers);
+                        coremodsReady.put(api, transformers);
                         // Coremods' hooks in Minecraft's own classes: listed once per translation for the run time (CoremodSites)
                         if (!transformers.isEmpty()) {
                             Set<String> versions = new java.util.TreeSet<>();
@@ -717,7 +930,8 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                                 Path list = coremodHooks.get(mc);
                                 if (list == null) continue;
                                 Path vanilla = org.kylepitcock.legacyconnector.loader.transform.VanillaJar.find(gameDir, LibraryBridges.readConfig(modsDir), mc);
-                                if (vanilla != null) org.kylepitcock.legacyconnector.loader.transform.CoremodHookScan.write(transformers, vanilla, list, mc);
+                                if (vanilla != null) org.kylepitcock.legacyconnector.loader.transform.CoremodHookScan.write(transformers, vanilla,
+                                        org.kylepitcock.legacyconnector.loader.transform.ForgeJar.patches(gameDir, LibraryBridges.readConfig(modsDir), mc), list, mc);
                             }
                         }
                     }
@@ -730,24 +944,29 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     return patched;
                 }
             });
-            LegacyModDecl.setFmlIds(fmlIdRenames(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2"))));
+            LegacyModDecl.setFmlIds(fmlIdRenames(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2"))));
             if (!LegacyModDecl.fmlIds().isEmpty()) LOG.info("Legacy Connector: mod ids a modern mod also uses; the legacy mods load as {}", LegacyModDecl.fmlIds());
             org.kylepitcock.legacyconnector.loader.meta.ModMetadataGenerator.setLoadedMods(legacy.stream()
                     .filter(j -> skipReason(j) == null && LibraryBridges.replacing(j, bridges) == null && LibraryBridges.obsoleteReason(j) == null)
                     .flatMap(j -> j.mods.stream()).map(LegacyModDecl::fmlId).toList());
             Map<LegacyJar, String> outcomes = new LinkedHashMap<>();
+            // the translation-time audits run beside the translations (a big pack's audits took seconds of this thread, one jar after the
+            // other); their text joins each jar's outcome once every jar is translated, in the same place of the report as before
+            Map<LegacyJar, java.util.concurrent.CompletableFuture<org.kylepitcock.legacyconnector.loader.audit.AuditSidecar.Loaded>> audits =
+                    new LinkedHashMap<>();
             List<Path> translated = new ArrayList<>();
             java.util.Set<Path> ownerKeeping = new java.util.HashSet<>(); // 1.4.7 jars: Forestry (and Binnie's mods) look their own jar up by file
             Set<Path> keep = new HashSet<>(libraryKeep);
             if (runtimeJar != null) keep.add(runtimeJar);
             keep.addAll(coremodHooks.values());
             for (Path list : coremodHooks.values()) keep.add(list.resolveSibling(list.getFileName().toString().replace("coremod-hooks-", "coremod-structure-")));
+            for (Path list : coremodHooks.values()) keep.add(list.resolveSibling(list.getFileName().toString().replace("coremod-hooks-", "coremod-swaps-")));
             for (LegacyVersion api : List.of(LegacyVersion.V1_7_10, LegacyVersion.V1_6_4, LegacyVersion.V1_12_2)) {
                 keep.add(cacheDir.resolve(org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.apiJarName(api)));
             }
             // Mods link against each other (RotaryCraft extends DragonAPI classes), so a jar's translation depends on
             // every legacy jar of its version: that set is part of the cache key, and peers are scanned on a miss.
-            var crossVersion = crossVersionPackages(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
+            var crossVersion = crossVersionPackages(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
             if (!crossVersion.modernClashes().isEmpty()) {
                 Set<String> pkgs = crossVersion.modernClashes();
                 LOG.info("Legacy Connector: {} packages that legacy jars share with modern mods are relocated in the legacy jars: {}",
@@ -763,22 +982,122 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             }
             Map<LegacyVersion, Set<String>> bundledElsewhere = classesOfOtherVersions(legacy);
             transformer.bundledByOtherVersions(bundledElsewhere);
-            var modernLibs = modernRequiredLibraries(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
+            // which other-version mods each version's mods can work with (their API links), and which family alone holds each class: calls into
+            // another version's classes are linked through the cross-version bridge (CrossVersionCalls)
+            boolean bridgeVersions = !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get());
+            var fit = bridgeVersions
+                    ? org.kylepitcock.legacyconnector.loader.transform.CrossVersionFit.compute(
+                            legacy.stream().filter(j -> j.version != null && skipReason(j) == null).toList(), cacheDir, () -> runtimeResource(runtimeJar, CROSS_FILLS))
+                    : org.kylepitcock.legacyconnector.loader.transform.CrossVersionFit.Result.NONE;
+            LoaderFlags.CROSS_VERSION_MODS.set(String.join(",", fit.fit()));
+            if (!fit.fit().isEmpty()) LOG.info("Legacy Connector: mods of other legacy versions that count as loaded (their API links): {}", fit.fit());
+            for (String note : fit.notes()) LOG.info("Legacy Connector: {}", note);
+            transformer.crossVersionFit(fit);
+            // native 1.21.1 mods calling a library hosted here as a 1.12.2 or 1.7.10 jar: their classes that name its classes are rewritten when they
+            // load (NativeCrossCallsCoreMod), the game objects converted at each call as between legacy versions
+            // shortcut: Forge 1.20.1 has no Java coremod service to run NativeCrossCallsCoreMod, so the rewrite is off; port it as an ITransformationService if needed
+            if (false && !"false".equalsIgnoreCase(LoaderFlags.NATIVE_CROSS_CALLS.get())) {
+                try {
+                    org.kylepitcock.legacyconnector.loader.transform.NativeCrossCalls.prepare(
+                            loading.stream().filter(j -> j.version != null && j.version.family() != LegacyVersion.V1_20_1).toList(),
+                            nativeJars(modsDir), index, transformer.foreignDescriptors(), cacheDir);
+                    LoaderFlags.NATIVE_CALLED.set(String.join(",", org.kylepitcock.legacyconnector.loader.transform.NativeCrossCalls.calledMods()));
+                } catch (RuntimeException e) {
+                    LOG.warn("Legacy Connector: could not look for native mods calling hosted legacy classes: {}", e.toString());
+                }
+            }
+            var modernLibs = modernRequiredLibraries(loading, legacy, List.of(modsDir, modsDir.resolve("1.4.7"), modsDir.resolve("1.5.2"), modsDir.resolve("1.6.4"), modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
             transformer.modernLibraries(modernLibs);
-            Map<LegacyVersion, byte[]> modSet = modSetDigests(legacy, bridges, crossVersion, bundledElsewhere, modernLibs);
+            MixinOnlyJars.adopt(legacy, List.of(modsDir, modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
+            Map<LegacyVersion, byte[]> fullSet = modSetDigests(legacy, bridges, crossVersion, bundledElsewhere, modernLibs, fit.fingerprint());
+            // 1.20.1 translations are keyed on the jar and the launch-wide inputs only; what each asked about the other jars is in its dependency file
+            // (TranslationDeps), so a changed mod set re-translates the jars whose answers changed, not all of them
+            Map<LegacyVersion, byte[]> modSet = new EnumMap<>(fullSet);
+            boolean recordDeps = !"false".equalsIgnoreCase(LoaderFlags.TRANSLATION_DEPS.get()) && fullSet.containsKey(LegacyVersion.V1_20_1)
+                    && crossVersion.relocated(LegacyVersion.V1_20_1).isEmpty() && crossVersion.modernClashes().isEmpty();
+            if (recordDeps) modSet.put(LegacyVersion.V1_20_1, baseDigest1201(legacy, bridges, crossVersion, bundledElsewhere, fit.fingerprint()));
+            final PeerAnswers peerAnswers = new PeerAnswers(transformer, legacy, bridges, LegacyVersion.V1_20_1);
+            final RuntimeProviderIndex runtimeProviders = new RuntimeProviderIndex(transformer, legacy, bridges, cacheDir.resolve("runtime-providers"));
+            org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.setIndex(runtimeProviders::kept);
+            final org.kylepitcock.legacyconnector.loader.transform.TranslationDeps.Answers depAnswers = (kind, q) -> switch (kind) {
+                case "peer" -> peerAnswers.answer(q);
+                case "native-info", "native-presence", "native-libpkg" -> org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.answer(kind, q);
+                case "loaded-mod" -> String.valueOf(org.kylepitcock.legacyconnector.loader.meta.ModMetadataGenerator.loadedAnswer(q));
+                case "native-assets" -> LibraryBridges.nativeAssetsAnswer(q);
+                case "runtime-provider" -> org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.answer(q);
+                default -> null;
+            };
+            final boolean depsOn = recordDeps;
+            Set<Path> depsLogged = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.function.BiPredicate<LegacyJar, Path> cachedOk = (jar0, out0) -> {
+                if (!Files.exists(out0) || !Files.exists(out0.resolveSibling(out0.getFileName() + ".synth.txt"))) return false;
+                if (!depsOn || jar0.version != LegacyVersion.V1_20_1) return true;
+                String changed = org.kylepitcock.legacyconnector.loader.transform.TranslationDeps.mismatch(depsFile(out0), depAnswers, fullSet.get(jar0.version));
+                if (changed != null && depsLogged.add(out0)) LOG.info("Legacy Connector: {} is translated again: what it used of the mod set changed ({})", jar0.fileName(), changed);
+                return changed == null;
+            };
+            Map<LegacyJar, org.kylepitcock.legacyconnector.loader.transform.TranslationDeps> depsOf = new java.util.concurrent.ConcurrentHashMap<>();
+            java.util.function.Function<LegacyJar, org.kylepitcock.legacyconnector.loader.transform.TranslationDeps> depsFor = j -> !depsOn || j.version != LegacyVersion.V1_20_1 ? null
+                    : depsOf.computeIfAbsent(j, k -> new org.kylepitcock.legacyconnector.loader.transform.TranslationDeps(depAnswers));
             Map<LegacyVersion, Map<String, ClassInfo>> peers = new EnumMap<>(LegacyVersion.class);
             Map<LegacyVersion, SynthDemand> demand = new EnumMap<>(LegacyVersion.class);
+            // Donors of versions other than 1.12.2 are translated first: the add-ons of the provider are translated against the donated API
+            // classes (a reference to a class that exists nowhere is stubbed to throw NoClassDefFoundError), and they load as a game library
+            Set<LegacyApiDonors.Donor> earlyDonors = new HashSet<>();
+            Map<String, Path> donatedLibs = new HashMap<>();
+            for (LegacyApiDonors.Donor d : donors) {
+                LegacyJar src = d.source();
+                if (src == null || src.version == LegacyVersion.V1_12_2) continue;
+                try {
+                    Path out = cacheDir.resolve("donor-" + cacheName(src, modSet.getOrDefault(src.version, new byte[0])));
+                    Path demandFile = out.resolveSibling(out.getFileName() + ".synth.txt");
+                    if (!Files.exists(out) || !Files.exists(demandFile)) {
+                        Map<String, ClassInfo> srcPeers = peers.computeIfAbsent(src.version, v -> scanPeers(transformer, legacy, v, bridges));
+                        long start = System.nanoTime();
+                        LegacyJarTransformer.Result result = transformer.transform(src, out, srcPeers);
+                        result.demand.write(demandFile);
+                        LOG.info("Legacy Connector: translated {} for {} ({} classes) in {} ms", src.fileName(), d.provider().getFileName(), result.classes,
+                                (System.nanoTime() - start) / 1_000_000);
+                    }
+                    demand.computeIfAbsent(src.version, v -> new SynthDemand()).merge(SynthDemand.read(demandFile));
+                    keep.add(out);
+                    keep.add(demandFile);
+                    Path lib = LegacyApiDonors.library(d, out, cacheDir);
+                    keep.add(lib);
+                    pipeline.addPath(lib);
+                    Path merged = LegacyApiDonors.merge(d, out, cacheDir);
+                    keep.add(merged);
+                    donatedLibs.put(d.legacyId().toLowerCase(java.util.Locale.ROOT), merged);
+                    earlyDonors.add(d);
+                } catch (IOException | RuntimeException e) {
+                    String text = "{0} could not take its classes from your copy of the legacy mod: " + e;
+                    LOG.error("Legacy Connector: {}", text.replace("{0}", d.provider().getFileName().toString()), e);
+                    pipeline.addIssue(LoadingIssue.warning(text, d.provider().getFileName().toString()));
+                }
+            }
+            if (!donatedLibs.isEmpty()) {
+                for (var e : donatedLibs.entrySet()) modernLibs = modernLibs.withJar(e.getKey(), e.getValue());
+                transformer.modernLibraries(modernLibs);
+                modSet = modSetDigests(legacy, bridges, crossVersion, bundledElsewhere, modernLibs, fit.fingerprint());
+            }
             List<RiskyMods.Entry> risky = new ArrayList<>();
             int uncached = 0;
             Map<LegacyJar, Path> proofScratch = new java.util.IdentityHashMap<>();
             Path proofTarget = captureThaumcraftFix
                     ? org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.targetPath(loading) : null;
+            // The proof of an earlier launch of this exact mod set (same loader build, same jars: same translation) is published again instead of
+            // translating the target and running every coremod plugin anew; the run time still checks its owner and target hashes and fails closed.
+            Path proofStore = coremodEvidence.resolveSibling("coremod-proof");
+            String proofDigest = captureThaumcraftFix && modSet.get(LegacyVersion.V1_12_2) != null
+                    ? java.util.HexFormat.of().formatHex(modSet.get(LegacyVersion.V1_12_2)) : null;
+            Path reusedProofOwner = proofDigest == null ? null : reusableProof(proofStore, proofDigest, coremodEvidence, coremodRequests);
+            if (reusedProofOwner != null) proofTarget = null;
             // Optional shared translation cache (-Dlegacyconnector.sharedCache / LEGACYCONNECTOR_SHARED_CACHE): a local miss is filled from it before counting.
             SharedCache shared = SharedCache.configured();
             for (LegacyJar jar : legacy) {
                 if (skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
                 Path cached = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
-                if (shared != null && (!Files.exists(cached) || !Files.exists(cached.resolveSibling(cached.getFileName() + ".synth.txt")))) {
+                if (shared != null && !cachedOk.test(jar, cached)) {
                     String key = sharedKey(jar, modSet.get(jar.version));
                     if (shared.fetch(key, sharedParts(cached))) LOG.info("Legacy Connector: {} taken from the shared cache ({})", jar.fileName(), key.substring(key.length() - 12));
                 }
@@ -794,19 +1113,29 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     }
                 }
                 Path selected = proofScratch.getOrDefault(jar, cached);
-                if (!Files.exists(selected) || !Files.exists(selected.resolveSibling(selected.getFileName() + ".synth.txt"))) uncached++;
+                if (!cachedOk.test(jar, selected)) uncached++;
             }
+            translatedThisLaunch = uncached > 0;
             TranslationProgress progress = new TranslationProgress(uncached);
             // The jars that are not cached are independent of each other once all classes have been scanned: translate them in parallel.
             TranslationPool pool = new TranslationPool(transformer, TranslationPool.defaultThreads(uncached));
             if (uncached > 1) {
                 progress.step("reading all legacy jars");
-                for (LegacyJar jar : legacy) {
+                // largest first: the longest translations start at once instead of after the small ones, so the last one no longer runs alone
+                List<LegacyJar> bySize = new ArrayList<>(legacy);
+                bySize.sort(java.util.Comparator.comparingLong((LegacyJar j) -> {
+                    try {
+                        return Files.size(j.path);
+                    } catch (IOException | RuntimeException e) {
+                        return 0L;
+                    }
+                }).reversed());
+                for (LegacyJar jar : bySize) {
                     if (skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
                     Path out = proofScratch.getOrDefault(jar, cacheDir.resolve(cacheName(jar, modSet.get(jar.version))));
-                    if (Files.exists(out) && Files.exists(out.resolveSibling(out.getFileName() + ".synth.txt"))) continue;
+                    if (cachedOk.test(jar, out)) continue;
                     Map<String, ClassInfo> jarPeers = peers.computeIfAbsent(jar.version, v -> scanPeers(transformer, legacy, v, bridges));
-                    pool.submit(jar, out, jarPeers);
+                    pool.submit(jar, out, jarPeers, depsFor.apply(jar));
                 }
             }
             for (LegacyJar jar : legacy) {
@@ -830,14 +1159,17 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     Path linkReport = out.resolveSibling(out.getFileName() + ".links.txt");
                     Path demandFile = out.resolveSibling(out.getFileName() + ".synth.txt");
                     Path riskFile = out.resolveSibling(out.getFileName() + ".risk.txt");
-                    if (!Files.exists(out) || !Files.exists(demandFile)) {
+                    if (!cachedOk.test(jar, out)) {
                         translating = true;
                         if (!peers.containsKey(jar.version)) progress.step("reading all legacy jars");
                         Map<String, ClassInfo> jarPeers = peers.computeIfAbsent(jar.version, v -> scanPeers(transformer, legacy, v, bridges));
                         progress.starting(jar.fileName());
                         long start = System.nanoTime();
-                        LegacyJarTransformer.Result result = pool.take(jar, out, jarPeers);
+                        var deps = depsFor.apply(jar);
+                        LegacyJarTransformer.Result result = pool.take(jar, out, jarPeers, deps);
                         result.demand.write(demandFile);
+                        if (deps != null) deps.write(depsFile(out), fullSet.get(jar.version));
+                        else Files.deleteIfExists(depsFile(out));
                         rebuiltCoremodTargets.add(jar.path);
                         LOG.info("Legacy Connector: translated {} ({} classes, {} JDK fixes, {} virtual fields, {} synthesized API classes) in {} ms",
                                 jar.fileName(), result.classes, result.compatRedirects, result.virtualFieldRedirects,
@@ -857,31 +1189,51 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                             LOG.warn("Legacy Connector: {} has {} reference(s) that cannot be linked; see logs/legacyconnector-report.txt",
                                     jar.fileName(), result.links.errorCount());
                         }
+                        if (!result.links.otherVersionClasses.isEmpty()) {
+                            LOG.warn("Legacy Connector: {} ({}) uses {} that only jars of another legacy version hold: its {} dependency is not installed, and "
+                                    + "the other version's copy has a different API (calls into it fail). Install that dependency for {} too; see "
+                                    + "logs/legacyconnector-report.txt", jar.fileName(), jar.version.id(), result.links.otherVersionPackages(), jar.version.id(),
+                                    jar.version.id());
+                        }
                     }
                     demand.computeIfAbsent(jar.version, v -> new SynthDemand()).merge(SynthDemand.read(demandFile));
                     if (shared != null && !proofScratch.containsKey(jar) && Files.exists(out) && Files.exists(demandFile)) {
                         String key = sharedKey(jar, modSet.get(jar.version));
-                        if (shared.publish(key, sharedParts(out))) LOG.info("Legacy Connector: {} published to the shared cache ({})", jar.fileName(), key.substring(key.length() - 12));
+                        String name = jar.fileName(), shortKey = key.substring(key.length() - 12);
+                        shared.publishLater(key, sharedParts(out), () -> LOG.info("Legacy Connector: {} published to the shared cache ({})", name, shortKey));
                     }
                     keep.add(out);
                     keep.add(linkReport);
                     keep.add(demandFile);
                     keep.add(riskFile);
+                    keep.add(depsFile(out));
+                    // the translation-time audit (docs/wiki/Diagnostics.md): bytecode of this jar against the shim's liveness index; cached beside the translation
+                    if (!"false".equalsIgnoreCase(LoaderFlags.AUDIT.get())) {
+                        Path auditFile = out.resolveSibling(out.getFileName() + ".audit.json");
+                        keep.add(auditFile);
+                        Path auditOf = out;
+                        LegacyJar auditJar = jar;
+                        audits.put(jar, java.util.concurrent.CompletableFuture.supplyAsync(
+                                () -> org.kylepitcock.legacyconnector.loader.audit.AuditSidecar.ensure(auditOf, auditFile, auditJar, index, liveness), AUDIT_POOL));
+                    }
                     RiskyMods.Summary risk = RiskyMods.read(riskFile);
                     if (risk != null) risky.add(RiskyMods.entry(jar, risk));
                     if (risk != null) {
                         for (String lib : risk.libs()) {
                             String id = lib.substring(0, lib.indexOf(':'));
-                            String message = (jar.mods.isEmpty() ? jar.fileName() : jar.mods.get(0).name != null && !jar.mods.get(0).name.isBlank() ? jar.mods.get(0).name : jar.mods.get(0).legacyId)
+                            String ownerName = jar.mods.isEmpty() ? jar.fileName() : jar.mods.get(0).name != null && !jar.mods.get(0).name.isBlank() ? jar.mods.get(0).name : jar.mods.get(0).legacyId;
+                            String hint = "Install the legacy " + id + " jar for Minecraft " + jar.version.id() + " in mods/" + jar.version.id() + "/";
+                            String message = ownerName
                                     + " requires " + id + " (required dependency): only a modern mod with that id is installed and it lacks " + lib.substring(lib.indexOf(':') + 1)
                                     + " class(es) of the legacy API this mod was built for; install the legacy " + id + " jar for Minecraft " + jar.version.id() + " in mods/" + jar.version.id() + "/";
-                            LOG.warn("Legacy Connector: {}", message);
+                            LOG.error("Legacy Connector: {}", message);
+                            pipeline.addIssue(LegacyDependencies.missingDependencyIssue(id, ownerName, "", hint, jar.path));
                             MISSING_DEPENDENCIES.computeIfAbsent(jar, k -> new ArrayList<>()).add(message);
                             String lines = LoaderFlags.MISSING_DEPENDENCIES.get("");
                             LoaderFlags.MISSING_DEPENDENCIES.set(lines + (jar.mods.isEmpty() ? "" : jar.mods.get(0).legacyId) + "\t" + message + "\n");
                         }
                     }
-                    outcomes.put(jar, sideBySideNotes.getOrDefault(jar, "") + (Files.exists(linkReport) ? Files.readString(linkReport) : "  (cached, no link report)\n"));
+                    outcomes.put(jar, sideBySideNotes.getOrDefault(jar, "") + dependencyNotes.getOrDefault(jar, "") + (Files.exists(linkReport) ? Files.readString(linkReport) : "  (cached, no link report)\n"));
                     translated.add(out);
                     if (captureThaumcraftFix) proofOwners.put(jar.path, out);
                     if (jar.version != null && jar.version.flatNames()) ownerKeeping.add(out);
@@ -904,7 +1256,61 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             }
             progress.close();
             pool.close();
-            if (shared != null) LOG.info("Legacy Connector: {}", shared.summary());
+            for (var e : audits.entrySet()) {
+                var audit = e.getValue().join();
+                if (audit == null) continue;
+                outcomes.computeIfPresent(e.getKey(), (jar, text) -> text + audit.text());
+                AUDIT_SIDECARS.put(e.getKey(), audit.whole());
+            }
+            for (var e : coremods.entrySet()) {
+                String timing = e.getValue().timingSummary(5);
+                if (!timing.isEmpty()) LOG.info("Legacy Connector: legacy coremod transformers ({} API) this launch: {}", e.getKey().id(), timing);
+                e.getValue().releaseResults();
+            }
+            // every jar is translated: the coremod changes (a before and an after tree of each class a coremod touched, about 15k
+            // ClassNodes and 230 MB in a 35-mod pack) are not read again and must not stay for the game's life
+            org.kylepitcock.legacyconnector.loader.transform.CoremodAdditionMixins.clear();
+            if (shared != null) {
+                LOG.info("Legacy Connector: {}", shared.summary());
+                shared.pruneLater();
+            }
+
+            // providers that take classes from the user's copy of a legacy mod: the copy is translated (never loaded as a mod) and the listed
+            // classes go into a copy of the provider jar, which loads in its place
+            for (LegacyApiDonors.Donor d : donors) {
+                LegacyJar src = d.source();
+                if (src == null || earlyDonors.contains(d)) continue;
+                try {
+                    Path out = cacheDir.resolve("donor-" + cacheName(src, modSet.getOrDefault(src.version, new byte[0])));
+                    Path demandFile = out.resolveSibling(out.getFileName() + ".synth.txt");
+                    if (!Files.exists(out) || !Files.exists(demandFile)) {
+                        Map<String, ClassInfo> srcPeers = peers.computeIfAbsent(src.version, v -> scanPeers(transformer, legacy, v, bridges));
+                        long start = System.nanoTime();
+                        LegacyJarTransformer.Result result = transformer.transform(src, out, srcPeers);
+                        result.demand.write(demandFile);
+                        LOG.info("Legacy Connector: translated {} for {} ({} classes) in {} ms", src.fileName(), d.provider().getFileName(), result.classes,
+                                (System.nanoTime() - start) / 1_000_000);
+                    }
+                    demand.computeIfAbsent(src.version, v -> new SynthDemand()).merge(SynthDemand.read(demandFile));
+                    keep.add(out);
+                    keep.add(demandFile);
+                    if (src.version == LegacyVersion.V1_12_2) {
+                        Path merged = LegacyApiDonors.merge(d, out, cacheDir);
+                        keep.add(merged);
+                        context.addLocated(d.provider());
+                        pipeline.addPath(merged);
+                    } else {
+                        // other versions: a game library beside the unchanged provider (the add-ons read libraries, not a native mod's module)
+                        Path lib = LegacyApiDonors.library(d, out, cacheDir);
+                        keep.add(lib);
+                        pipeline.addPath(lib);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    String text = "{0} could not take its classes from " + src.fileName() + " (" + e + "); it loads without them";
+                    LOG.error("Legacy Connector: {}", text.replace("{0}", d.provider().getFileName().toString()), e);
+                    pipeline.addIssue(LoadingIssue.warning(text, d.provider().getFileName().toString()));
+                }
+            }
 
             // One generated jar per legacy version with every API class/member the shim lacks, for all mods at once
             // (mods pass these types to each other, so there must be exactly one copy of each).
@@ -913,6 +1319,11 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 Path synthJar = buildSynthJar(cacheDir, e.getKey(), index, e.getValue());
                 keep.add(synthJar);
                 pipeline.addPath(synthJar);
+            }
+            // embedded stand-in mods (a modern mod id provided on top of a hosted legacy mod), unless the real mod is installed
+            for (Path standIn : StandIns.select(cacheDir, legacy, nativeModArchives)) {
+                keep.add(standIn);
+                pipeline.addPath(standIn);
             }
 
             SplitPackageResolver.Outcome split;
@@ -941,7 +1352,12 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     split = SplitPackageResolver.resolve(splitInputs, cacheDir, ownerKeeping, Set.copyOf(proofScratch.values()));
                 }
             }
-            if (captureThaumcraftFix) {
+            if (captureThaumcraftFix && reusedProofOwner != null && coremods.get(LegacyVersion.V1_12_2) == null) {
+                org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(reusedProofOwner);
+                LoaderFlags.COREMOD_TRANSFORM_EVIDENCE.set(coremodEvidence.toAbsolutePath().normalize().toString());
+                LoaderFlags.COREMOD_MIXIN_REQUESTS.set(coremodRequests.toAbsolutePath().normalize().toString());
+                LOG.info("Legacy Connector: reusing the coremod proof of the last launch of this mod set");
+            } else if (captureThaumcraftFix) {
                 try {
                     var staged = coremods.get(LegacyVersion.V1_12_2);
                     if (staged != null) {
@@ -954,6 +1370,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                             org.kylepitcock.legacyconnector.loader.transform.compat.ThaumcraftFixCoreEvidence.bindNotification(finalOwners.get(requestOwners.get(0)));
                             LoaderFlags.COREMOD_TRANSFORM_EVIDENCE.set(coremodEvidence.toAbsolutePath().normalize().toString());
                             LoaderFlags.COREMOD_MIXIN_REQUESTS.set(coremodRequests.toAbsolutePath().normalize().toString());
+                            if (proofDigest != null) storeProof(proofStore, proofDigest, coremodEvidence, coremodRequests, finalOwners.get(requestOwners.get(0)));
                         }
                     }
                 } catch (IOException | RuntimeException e) {
@@ -962,6 +1379,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             }
             if (!splitSubmitted) submitSplitPackages(split, List.of(), context, pipeline, keep);
             writeReport(gameDir, outcomes, split);
+            saveRuntimeReads(cacheDir, legacy, modSet, keep);
             warnRiskyMods(pipeline, gameDir, modsDir, risky);
             pruneCache(cacheDir, keep);
         } catch (IOException e) {
@@ -1040,6 +1458,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             if ("false".equalsIgnoreCase(LibraryBridges.readConfig(modsDir).getProperty("perf.releaseLoaderData", "true").trim())) return;
             org.kylepitcock.legacyconnector.loader.synth.SynthCaches.release();
             org.kylepitcock.legacyconnector.loader.mapping.McpMappings.releaseCaches();
+            org.kylepitcock.legacyconnector.loader.mapping.PreSeventeenMethods.releaseCaches();
             org.kylepitcock.legacyconnector.loader.transform.Hierarchy.releaseCaches();
             HASHED.clear();
         } catch (RuntimeException | LinkageError e) {
@@ -1047,36 +1466,45 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         }
     }
 
-    private static Map<String, ClassInfo> scanPeers(LegacyJarTransformer transformer, List<LegacyJar> legacy, LegacyVersion version, List<LibraryBridges.Bridge> bridges) {
+    static Map<String, ClassInfo> scanPeers(LegacyJarTransformer transformer, List<LegacyJar> legacy, LegacyVersion version, List<LibraryBridges.Bridge> bridges) {
         org.kylepitcock.legacyconnector.loader.transform.PeerClasses out = new org.kylepitcock.legacyconnector.loader.transform.PeerClasses();
         // Scan member signatures using original names of all available providers; otherwise a
         // peer's return type can be remapped to an optional shim even though the real API is present.
-        Set<String> owned = new HashSet<>();
-        if (version == LegacyVersion.V1_12_2) for (LegacyJar jar : legacy) {
+        // every version (it was 1.12.2 only): a 1.7.10 ProjectRed Base scanned without the real CodeChickenLib's class names had its
+        // MCDataOutput return types mapped to the shim copy, and the jars calling it were linked against that descriptor (NoSuchMethodError)
+        // Replaced or skipped libraries never provide peer classes at runtime, for any version.
+        List<LegacyJar> providers = new ArrayList<>();
+        for (LegacyJar jar : legacy) {
             if (jar.version != version || skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null
                     || LibraryBridges.obsoleteReason(jar) != null) continue;
+            providers.add(jar);
+        }
+        TranslationPool.heartbeat();
+        // the jars are read in parallel (each scan reads its own jar); the results are added in the jars' order, as one after the other did
+        Set<String> owned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        providers.parallelStream().forEach(jar -> {
             try {
-                TranslationPool.heartbeat();
                 owned.addAll(transformer.originalClassNames(jar));
             } catch (IOException | RuntimeException e) {
                 LOG.debug("Legacy Connector: could not read peer class names in {}", jar.fileName(), e);
             }
-        }
-        for (LegacyJar jar : legacy) {
-            if (jar.version != version || skipReason(jar) != null) continue;
-            // Replaced or skipped libraries never provide peer classes at runtime, for any version.
-            if (LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
-            TranslationPool.heartbeat();
+        });
+        TranslationPool.heartbeat();
+        Set<String> ownedView = java.util.Collections.unmodifiableSet(owned);
+        List<List<ClassInfo>> scanned = providers.parallelStream().map(jar -> {
             try {
-                out.add(transformer.scan(jar, owned));
+                return transformer.scan(jar, ownedView);
             } catch (IOException | RuntimeException e) {
                 LOG.debug("Legacy Connector: could not scan {}", jar.fileName(), e);
+                return null;
             }
+        }).toList();
+        TranslationPool.heartbeat();
+        for (List<ClassInfo> s : scanned) {
+            if (s != null) out.add(s);
         }
         return out.classes();
     }
-
-    private static final java.util.regex.Pattern TOML_MOD_ID = java.util.regex.Pattern.compile("(?m)^\\s*modId\\s*=\\s*\"([^\"]+)\"");
 
     /**
      * Legacy modern ids that a modern jar of the pack declares or names as a dependency, mapped to the FML id the legacy
@@ -1113,8 +1541,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                         if (e == null) continue;
                         String toml = new String(zip.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8);
                         Set<String> ids = new HashSet<>();
-                        var m = TOML_MOD_ID.matcher(toml);
-                        while (m.find()) ids.add(m.group(1));
+                        ids.addAll(ModsToml.allModIds(toml));
                         if (ids.contains(org.kylepitcock.legacyconnector.loader.meta.ModMetadataGenerator.RUNTIME_MOD_ID)) continue;
                         mentioned.addAll(ids);
                     } catch (IOException | RuntimeException e) {
@@ -1167,8 +1594,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                         if (e == null) continue;
                         String toml = new String(zip.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8);
                         Set<String> ids = new HashSet<>();
-                        var m = TOML_MOD_ID.matcher(toml);
-                        while (m.find()) if (required.contains(m.group(1).toLowerCase(java.util.Locale.ROOT))) ids.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+                        for (String id : ModsToml.allModIds(toml)) if (required.contains(id.toLowerCase(java.util.Locale.ROOT))) ids.add(id.toLowerCase(java.util.Locale.ROOT));
                         if (ids.isEmpty()) continue;
                         Set<String> packages = new HashSet<>();
                         var en = zip.entries();
@@ -1250,9 +1676,17 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         return out;
     }
 
+    private static List<Path> nativeJars(Path modsDir) {
+        try (java.util.stream.Stream<Path> files = Files.list(modsDir)) {
+            return files.filter(f -> f.toString().endsWith(".jar")).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
     private static Map<LegacyVersion, byte[]> modSetDigests(List<LegacyJar> legacy, List<LibraryBridges.Bridge> bridges,
             org.kylepitcock.legacyconnector.loader.transform.CrossVersionPackages crossVersion, Map<LegacyVersion, Set<String>> bundledElsewhere,
-            org.kylepitcock.legacyconnector.loader.transform.ModernLibraries modernLibs) throws IOException {
+            org.kylepitcock.legacyconnector.loader.transform.ModernLibraries modernLibs, String crossFit) throws IOException {
         Map<LegacyVersion, MessageDigest> digests = new EnumMap<>(LegacyVersion.class);
         // jars that are not in the digest store are hashed side by side (a first launch or a changed pack); the loop below reads the results
         legacy.parallelStream().forEach(j -> {
@@ -1283,6 +1717,9 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         });
         // the classes of the other versions' jars decide which optional references are stubbed as absent
         digests.forEach((v, md) -> md.update(Integer.toString(bundledElsewhere.getOrDefault(v, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8)));
+        // calls into other versions' classes are rewritten only while the cross-version bridge is on
+        byte[] bridge = ("|crossVersion=" + !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get()) + "|" + crossFit).getBytes(StandardCharsets.UTF_8);
+        digests.forEach((v, md) -> md.update(bridge));
         Map<LegacyVersion, byte[]> out = new EnumMap<>(LegacyVersion.class);
         digests.forEach((v, md) -> out.put(v, md.digest()));
         saveDigestStore();
@@ -1367,16 +1804,26 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         return md.digest();
     }
 
+    private static Path synthJarPath(Path cacheDir, LegacyVersion version, byte[] demandBytes) {
+        MessageDigest md = SplitPackageResolver.sha256();
+        md.update(demandBytes);
+        md.update(LOADER_DIGEST);
+        if (runtimeDigest != null) md.update(runtimeDigest);
+        if (indexDigest != null) md.update(indexDigest);
+        return cacheDir.resolve("legacyconnector-synth-" + version.id() + "-" + HexFormat.of().formatHex(md.digest()).substring(0, 16) + ".jar");
+    }
+
+    /** The synthesized API jars of this launch and their inputs (version, demand), so a changed runtime key can carry them over. */
+    private static final Map<Path, Object[]> SYNTH_DEMAND = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static Path buildSynthJar(Path cacheDir, LegacyVersion version, ShimIndex index, SynthDemand demand) throws IOException {
         Path tmpDemand = Files.createTempFile(cacheDir, "demand", ".txt");
         try {
             demand.write(tmpDemand);
             MessageDigest md = SplitPackageResolver.sha256();
-            md.update(Files.readAllBytes(tmpDemand));
-            md.update(LOADER_DIGEST);
-            if (runtimeDigest != null) md.update(runtimeDigest);
-            if (indexDigest != null) md.update(indexDigest);
-            Path target = cacheDir.resolve("legacyconnector-synth-" + version.id() + "-" + HexFormat.of().formatHex(md.digest()).substring(0, 16) + ".jar");
+            byte[] demandBytes = Files.readAllBytes(tmpDemand);
+            Path target = synthJarPath(cacheDir, version, demandBytes);
+            SYNTH_DEMAND.put(target, new Object[] {version, demandBytes});
             if (Files.exists(target)) return target;
             long start = System.nanoTime();
             Map<String, byte[]> classes = new SynthJarBuilder(version, index, LegacyModLocator.class.getClassLoader(), demand).build();
@@ -1411,7 +1858,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
     static void pruneCache(Path cacheDir, Set<Path> keep) {
         try (Stream<Path> files = Files.list(cacheDir)) {
             for (Path p : files.toList()) {
-                if (keep.contains(p) || !Files.isRegularFile(p)) continue;
+                if (keep.contains(p) || !Files.isRegularFile(p) || p.getFileName().toString().equals(RUNTIME_READS)) continue;
                 try {
                     Files.delete(p);
                 } catch (IOException e) {
@@ -1521,7 +1968,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
     private static volatile String currentSide = "CLIENT";
 
     /** The version folders under mods/ that Legacy Connector scans (a legacy jar belongs in the one named after its Minecraft version). */
-    private static final java.util.Set<String> VERSION_FOLDERS = java.util.Set.of("1.2.5", "1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.20.1", "b1.7.3");
+    private static final java.util.Set<String> VERSION_FOLDERS = java.util.Set.of("1.2.5", "1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.11.2", "1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1", "b1.7.3");
 
     /** {@code legacy.autoSortMods} (default true): legacy jars found directly in mods/ are moved into mods/<minecraft version>/ on launch. */
     private static boolean autoSortMods(Path modsDir) {
@@ -1567,6 +2014,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
      */
     private static List<SideBySide.Unit> dropDuplicateMods(List<LegacyJar> legacy, boolean sideBySide) {
         DUPLICATE_SKIPS.clear();
+        dropIdenticalJars(legacy);
         List<SideBySide.Unit> units = new ArrayList<>();
         Map<String, List<LegacyJar>> byId = new java.util.LinkedHashMap<>();
         for (LegacyJar j : legacy) for (LegacyModDecl m : j.mods) byId.computeIfAbsent(m.modernId(), k -> new ArrayList<>()).add(j);
@@ -1580,7 +2028,23 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             }
             for (LegacyJar j : jars) {
                 LegacyJar best = bestPerVersion.get(j.version);
-                if (j == best || DUPLICATE_SKIPS.containsKey(j)) continue;
+                if (j == best || DUPLICATE_SKIPS.containsKey(j) || DUPLICATE_SKIPS.containsKey(best)) continue;
+                // A jar that also holds a mod no other file has must not be dropped for its copy of this one: that mod would never load.
+                // When the winner holds nothing the loser lacks, the loser (a superset) is kept instead.
+                if (!onlyIn(j, byId).isEmpty()) {
+                    if (onlyIn(best, byId).isEmpty() && modIds(j).containsAll(modIds(best))) {
+                        bestPerVersion.put(j.version, j);
+                        DUPLICATE_SKIPS.put(best, "another file holds the same mod (" + e.getKey() + ") together with mods this one lacks: " + j.fileName());
+                        LOG.warn("Legacy Connector: {} and {} are two copies of the mod '{}'; {} also holds {}, so only it is loaded (remove the other from mods/).",
+                                best.fileName(), j.fileName(), e.getKey(), j.fileName(), onlyIn(j, byId));
+                    } else {
+                        LOG.error("Legacy Connector: {} and {} both hold the mod '{}', and each also holds mods the other lacks ({} / {}); FML refuses one mod id in "
+                                + "two files, so {} is not loaded and with it {} (remove the duplicate mod from one of the files).", j.fileName(), best.fileName(),
+                                e.getKey(), onlyIn(j, byId), onlyIn(best, byId), j.fileName(), onlyIn(j, byId));
+                        DUPLICATE_SKIPS.put(j, "another file holds the same mod (" + e.getKey() + "): " + best.fileName());
+                    }
+                    continue;
+                }
                 DUPLICATE_SKIPS.put(j, "another file holds the same mod (" + e.getKey() + ") in a newer version: " + best.fileName());
                 LOG.warn("Legacy Connector: {} and {} are two copies of the mod '{}'; only {} is loaded (remove the other from mods/).",
                         j.fileName(), best.fileName(), e.getKey(), best.fileName());
@@ -1600,6 +2064,60 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             }
         }
         return units;
+    }
+
+    private static Set<String> modIds(LegacyJar jar) {
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        for (LegacyModDecl m : jar.mods) ids.add(m.modernId());
+        return ids;
+    }
+
+    /** The mod ids of the jar that no other (not skipped) file holds. */
+    private static Set<String> onlyIn(LegacyJar jar, Map<String, List<LegacyJar>> byId) {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        for (String id : modIds(jar)) {
+            boolean elsewhere = false;
+            for (LegacyJar other : byId.getOrDefault(id, List.of())) {
+                if (other != jar && !DUPLICATE_SKIPS.containsKey(other)) elsewhere = true;
+            }
+            if (!elsewhere) out.add(id);
+        }
+        return out;
+    }
+
+    /**
+     * Files without a mod (coremod-only jars and libraries) are not told apart by a mod id: a second byte-identical copy (a pack that keeps
+     * every jar twice under two names) ran its coremod plugin and transformers twice. Identical copies are left out but one.
+     */
+    private static void dropIdenticalJars(List<LegacyJar> legacy) {
+        Map<String, LegacyJar> byContent = new java.util.HashMap<>();
+        Map<Long, List<LegacyJar>> bySize = new java.util.HashMap<>();
+        for (LegacyJar j : legacy) {
+            if (j.hasMods() || DUPLICATE_SKIPS.containsKey(j)) continue;
+            try {
+                bySize.computeIfAbsent(Files.size(j.existing()), k -> new ArrayList<>()).add(j);
+            } catch (IOException | RuntimeException ignored) {
+                // unreadable: left alone
+            }
+        }
+        for (List<LegacyJar> same : bySize.values()) {
+            if (same.size() < 2) continue;
+            for (LegacyJar j : same) {
+                String key;
+                try (var in = Files.newInputStream(j.existing())) {
+                    var digest = java.security.MessageDigest.getInstance("SHA-256");
+                    byte[] buf = new byte[1 << 16];
+                    for (int n; (n = in.read(buf)) > 0; ) digest.update(buf, 0, n);
+                    key = j.version + ":" + java.util.HexFormat.of().formatHex(digest.digest());
+                } catch (IOException | java.security.NoSuchAlgorithmException | RuntimeException ex) {
+                    continue;
+                }
+                LegacyJar kept = byContent.putIfAbsent(key, j);
+                if (kept == null) continue;
+                DUPLICATE_SKIPS.put(j, "an identical copy of " + kept.fileName());
+                LOG.warn("Legacy Connector: {} is an identical copy of {}; only {} is loaded (remove the other from mods/).", j.fileName(), kept.fileName(), kept.fileName());
+            }
+        }
     }
 
     private static int compareDeclared(LegacyJar a, String idA, LegacyJar b, String idB) {
@@ -1634,10 +2152,14 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
 
     private static String skipReason(LegacyJar jar) {
         if (jar.otherVersionReason != null) return jar.otherVersionReason;
-        Quarantine.Entry quarantined = Quarantine.matching(QUARANTINED, jar);
-        if (quarantined != null) return "disabled because it failed to load on the previous launch (" + quarantined.reason() + "); delete .legacyconnector/quarantine.tsv to try it again";
+        Quarantine.Entry quarantined = Quarantine.matching(QUARANTINED, jar, currentSide);
+        if (quarantined != null && quarantined.reason().startsWith(Quarantine.CLIENT_ONLY))
+            return "client-only mod (" + quarantined.reason().substring(Quarantine.CLIENT_ONLY.length()) + "); not loaded on a dedicated server";
+        if (quarantined != null) return "disabled because " + Quarantine.leftOutText(quarantined);
         String lib = LIBRARY_SKIPS.get(jar);
         if (lib != null) return lib;
+        String noFallback = NativeLibraries1201.refusedFallback(jar, LibraryBridges.installedModernIds());
+        if (noFallback != null) return noFallback;
         String dup = DUPLICATE_SKIPS.get(jar);
         if (dup != null) return dup;
         // A client-only mod (@Mod class under @SideOnly(CLIENT), or clientSideOnly = true) has nothing to do on a dedicated server: FML dropped it there.
@@ -1657,6 +2179,38 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
      * Content hash of the jar + the loader's own content hash + runtime and shim index digests + the other legacy jars of its version: any
      * change re-translates. No hand-kept version number takes part (one existed until 0.5.2 and only duplicated {@link #LOADER_DIGEST}).
      */
+    /** Keeps this launch's coremod proof for later launches of the same mod set (the published files are removed at every launch start). */
+    private static void storeProof(Path store, String digest, Path evidence, Path requests, Path owner) {
+        try {
+            Files.createDirectories(store);
+            Files.copy(evidence, store.resolve("evidence.tsv"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(requests, store.resolve("requests.tsv"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(store.resolve("key.txt"), digest + "\n" + owner.toAbsolutePath().normalize() + "\n");
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Could not keep the coremod proof for later launches", e);
+        }
+    }
+
+    /**
+     * The stored coremod proof, when it was written for this mod set and all its files are there: published again (copied to the evidence and
+     * request files) and its request owner returned; else null.
+     */
+    private static Path reusableProof(Path store, String digest, Path evidence, Path requests) {
+        try {
+            Path key = store.resolve("key.txt"), storedEvidence = store.resolve("evidence.tsv"), storedRequests = store.resolve("requests.tsv");
+            if (!Files.isRegularFile(key) || !Files.isRegularFile(storedEvidence) || !Files.isRegularFile(storedRequests)) return null;
+            List<String> lines = Files.readAllLines(key);
+            if (lines.size() < 2 || !lines.get(0).equals(digest)) return null;
+            Path owner = Path.of(lines.get(1));
+            if (!Files.isRegularFile(owner)) return null;
+            Files.copy(storedEvidence, evidence, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(storedRequests, requests, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return owner;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
     private static String cacheName(LegacyJar jar, byte[] modSet) throws IOException {
         return baseName(jar) + "-" + HexFormat.of().formatHex(cacheDigest(jar, modSet)).substring(0, 16) + ".jar";
     }
@@ -1677,12 +2231,19 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         md.update(fileDigest(jar.existing()));
         if ("false".equals(LoaderFlags.FORGE1201_SOFTLINK.get())) md.update("nosoftlink".getBytes(StandardCharsets.UTF_8));
         md.update(LOADER_DIGEST);
-        // Any change to the embedded runtime (shim code, bridges) re-translates: no cache can outlive the build that wrote it.
-        if (runtimeDigest != null) md.update(runtimeDigest);
+        // The runtime as translation sees it: the class files legacy coremods read (runtimeDigest); its shim surface is indexDigest.
+        // Versions without legacy coremods (1.20.1) read no runtime class file while translating (RuntimeReads come only from coremods), so the
+        // runtime part would only make their keys depend on the runtime build (or, without a reads record, on every file of it)
+        if (runtimeDigest != null && org.kylepitcock.legacyconnector.loader.transform.LegacyCoreModTransformers.supports(jar.version)) md.update(runtimeDigest);
         if (indexDigest != null) md.update(indexDigest);
         if (modSet != null) md.update(modSet);
         translationSwitches(md, jar);
+        if (org.kylepitcock.legacyconnector.loader.transform.AddonClassPatchers.any() && jar.version != null) org.kylepitcock.legacyconnector.loader.transform.AddonClassPatchers.updateDigest(md, jar.existing(), (jar.sourceVersion != null ? jar.sourceVersion : jar.version).id());
         org.kylepitcock.legacyconnector.loader.transform.compat.MixinAdmissionPolicy.updateDigest(md, jar);
+        for (var e : jar.adoptedResources.entrySet()) {
+            md.update(("|adopted=" + e.getKey()).getBytes(StandardCharsets.UTF_8));
+            md.update(e.getValue());
+        }
         return md.digest();
     }
 
@@ -1711,13 +2272,178 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
         parts.put("synth", out.resolveSibling(out.getFileName() + ".synth.txt"));
         parts.put("links", out.resolveSibling(out.getFileName() + ".links.txt"));
         parts.put("risk", out.resolveSibling(out.getFileName() + ".risk.txt"));
+        parts.put("deps", depsFile(out));
         return parts;
     }
 
+    /** What the translation in {@code out} asked about the mod set ({@link org.kylepitcock.legacyconnector.loader.transform.TranslationDeps}). */
+    static Path depsFile(Path out) {
+        return out.resolveSibling(out.getFileName() + ".deps.txt");
+    }
+
+    /**
+     * The launch-wide part of a 1.20.1 translation's key (the per-jar part is its dependency file): everything {@link #modSetDigests} hashes
+     * except the bytes of every jar and the native jar list. Jars that change other jars' classes as they are read (coremods, access
+     * transformers) still count with their bytes.
+     */
+    private static byte[] baseDigest1201(List<LegacyJar> legacy, List<LibraryBridges.Bridge> bridges,
+            org.kylepitcock.legacyconnector.loader.transform.CrossVersionPackages crossVersion, Map<LegacyVersion, Set<String>> bundledElsewhere,
+            String crossFit) throws IOException {
+        MessageDigest md = SplitPackageResolver.sha256();
+        md.update("deps1|".getBytes(StandardCharsets.UTF_8));
+        md.update(bridges.toString().getBytes(StandardCharsets.UTF_8));
+        md.update(side().getBytes(StandardCharsets.UTF_8));
+        for (LegacyJar jar : legacy) {
+            boolean changesOthers = jar.coreModClass != null && !jar.coreModClass.isBlank() || jar.accessTransformer != null && !jar.accessTransformer.isBlank();
+            if (!changesOthers) continue;
+            md.update(fileDigest(jar.existing()));
+            md.update(jar.droppedClasses.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        md.update((crossVersion.fingerprint() + "|fmlIds=" + new java.util.TreeMap<>(LegacyModDecl.fmlIds()) + "|" + SideBySide.current().fingerprint()
+                + "|fallbackLibs=" + org.kylepitcock.legacyconnector.loader.transform.Mc1201Tables.fallbackRootsKey()).getBytes(StandardCharsets.UTF_8));
+        md.update(Integer.toString(bundledElsewhere.getOrDefault(LegacyVersion.V1_20_1, Set.of()).hashCode()).getBytes(StandardCharsets.UTF_8));
+        md.update(("|crossVersion=" + !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get()) + "|" + crossFit).getBytes(StandardCharsets.UTF_8));
+        // which part of the key moved, when translations are not reused between launches
+        LOG.info("Legacy Connector: 1.20.1 translation key parts: crossVersion {} fmlIds {} sideBySide {} fallbackLibs {} bundledElsewhere {} crossFit {} loader {} runtime {} index {}",
+                shortHash(crossVersion.fingerprint()), shortHash(String.valueOf(new java.util.TreeMap<>(LegacyModDecl.fmlIds()))), shortHash(SideBySide.current().fingerprint()),
+                shortHash(org.kylepitcock.legacyconnector.loader.transform.Mc1201Tables.fallbackRootsKey()),
+                shortHash(String.valueOf(bundledElsewhere.getOrDefault(LegacyVersion.V1_20_1, Set.of()).hashCode())), shortHash(crossFit),
+                LOADER_DIGEST == null ? "-" : hex(LOADER_DIGEST).substring(0, 8), runtimeDigest == null ? "-" : hex(runtimeDigest).substring(0, 8),
+                indexDigest == null ? "-" : hex(indexDigest).substring(0, 8));
+        return md.digest();
+    }
+
+    private static String shortHash(String s) {
+        return hex(SplitPackageResolver.sha256().digest(String.valueOf(s).getBytes(StandardCharsets.UTF_8))).substring(0, 8);
+    }
+
+    /**
+     * The {@code peer} answers of 1.20.1 dependency files: for a class name, the stamps (file digest and dropped classes) of the jars of the set
+     * whose classes carry that name in the peer map, read from the jars' file lists (no class is parsed), built once per launch.
+     */
+    private static final class PeerAnswers {
+        private final LegacyJarTransformer transformer;
+        private final List<LegacyJar> legacy;
+        private final List<LibraryBridges.Bridge> bridges;
+        private final LegacyVersion version;
+        private volatile Map<String, String> index;
+
+        PeerAnswers(LegacyJarTransformer transformer, List<LegacyJar> legacy, List<LibraryBridges.Bridge> bridges, LegacyVersion version) {
+            this.transformer = transformer;
+            this.legacy = legacy;
+            this.bridges = bridges;
+            this.version = version;
+        }
+
+        String answer(String name) {
+            String a = index().get(name);
+            return a == null ? "-" : a;
+        }
+
+        private Map<String, String> index() {
+            Map<String, String> i = index;
+            if (i != null) return i;
+            synchronized (this) {
+                if (index != null) return index;
+                Map<String, java.util.TreeSet<String>> by = new HashMap<>();
+                // the jars scanPeers reads, in the same way
+                for (LegacyJar jar : legacy) {
+                    if (jar.version != version || skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
+                    try {
+                        String stamp = hex(fileDigest(jar.existing())).substring(0, 16) + (jar.droppedClasses.isEmpty() ? "" : "/" + Integer.toHexString(jar.droppedClasses.toString().hashCode()));
+                        for (String n : transformer.peerNames1201(jar)) by.computeIfAbsent(n, k -> new java.util.TreeSet<>()).add(stamp);
+                    } catch (IOException | RuntimeException e) {
+                        // an unreadable jar answers nothing: a translation that used it is not reused
+                        by.computeIfAbsent("(unreadable " + jar.fileName() + ")", k -> new java.util.TreeSet<>()).add("?");
+                    }
+                }
+                Map<String, String> out = new HashMap<>();
+                by.forEach((k, v) -> out.put(k, String.join(",", v)));
+                return index = out;
+            }
+        }
+    }
+
+    /**
+     * The data generation classes that run-time code of the 1.20.1 mod set builds, with their supertypes ({@code RuntimeProviders1201}), from every
+     * legacy 1.20.1 jar's facts. A jar's facts are read from its code once and kept under {@code cache/runtime-providers/}, keyed by the jar's digest and
+     * the loader build; built on the first question of a launch.
+     */
+    private static final class RuntimeProviderIndex {
+        private final LegacyJarTransformer transformer;
+        private final List<LegacyJar> legacy;
+        private final List<LibraryBridges.Bridge> bridges;
+        private final Path dir;
+        private volatile org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.Index kept;
+
+        RuntimeProviderIndex(LegacyJarTransformer transformer, List<LegacyJar> legacy, List<LibraryBridges.Bridge> bridges, Path dir) {
+            this.transformer = transformer;
+            this.legacy = legacy;
+            this.bridges = bridges;
+            this.dir = dir;
+        }
+
+        org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.Index kept() {
+            var k = kept;
+            if (k != null) return k;
+            synchronized (this) {
+                if (kept != null) return kept;
+                String build = Integer.toHexString(loaderBuildId().hashCode());
+                List<List<String>> all = new ArrayList<>();
+                Set<Path> used = new HashSet<>();
+                for (LegacyJar jar : legacy) {
+                    if (jar.version != LegacyVersion.V1_20_1 || skipReason(jar) != null || LibraryBridges.replacing(jar, bridges) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
+                    try {
+                        Path f = dir.resolve(hex(fileDigest(jar.existing())).substring(0, 24) + "-" + build + ".txt");
+                        used.add(f);
+                        List<String> facts;
+                        if (Files.isRegularFile(f)) {
+                            facts = Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
+                        } else {
+                            TranslationPool.heartbeat();
+                            facts = transformer.runtimeProviderFacts1201(jar);
+                            Files.createDirectories(dir);
+                            Path tmp = Files.createTempFile(dir, "facts", ".tmp");
+                            Files.write(tmp, facts, java.nio.charset.StandardCharsets.UTF_8);
+                            Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                        }
+                        all.add(facts);
+                    } catch (IOException | RuntimeException e) {
+                        LOG.debug("Legacy Connector: could not read the run-time data generation facts of {}", jar.fileName(), e);
+                    }
+                }
+                try (Stream<Path> files = Files.isDirectory(dir) ? Files.list(dir) : Stream.empty()) {
+                    for (Path p : files.toList()) if (!used.contains(p)) Files.deleteIfExists(p);
+                } catch (IOException e) {
+                    LOG.debug("Legacy Connector: could not prune {}", dir, e);
+                }
+                Set<String> out = org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.closure(all);
+                if (!out.isEmpty()) LOG.info("Legacy Connector: {} data generation class(es) are built at run time (with their super classes) and keep their code", out.size());
+                return kept = new org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.Index(out,
+                        org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.candidates(all));
+            }
+        }
+    }
+
     private static byte[] indexDigest;
+    /** The cached audit of each translated jar (see {@code AuditSidecar}); {@link #writeReport} puts them into {@code logs/legacyconnector-audit.json}. */
+    private static final Map<LegacyJar, com.google.gson.JsonObject> AUDIT_SIDECARS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The translation-time audits (each reads one translated jar; at most half the cores, beside the translation pool). */
+    private static final java.util.concurrent.ExecutorService AUDIT_POOL = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2), r -> {
+                Thread t = new Thread(r, "legacyconnector-audit");
+                t.setDaemon(true);
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            });
     private static byte[] runtimeDigest;
     /** Digest of the loader's own jar: any change to the translator re-translates, without manual version bumps. */
     private static final byte[] LOADER_DIGEST = loaderDigest();
+
+    /** The loader build id (the translation cache key's loader part), or empty when the build carries none. */
+    static String loaderBuildId() {
+        return new String(LOADER_DIGEST, java.nio.charset.StandardCharsets.UTF_8).trim();
+    }
 
     private static byte[] loaderDigest() {
         try (InputStream in = LegacyModLocator.class.getClassLoader().getResourceAsStream("legacyconnector/loader-build-id.txt")) {
@@ -1731,12 +2457,272 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
 
     private static Path extractRuntime(Path cacheDir) throws IOException {
         EmbeddedJar runtime = EmbeddedJar.find(EMBEDDED_RUNTIME);
-        if (runtime == null) return null; // development: the runtime mod is on the classpath already
-        runtimeDigest = runtime.sha256();
-        String hash = HexFormat.of().formatHex(runtimeDigest).substring(0, 16);
+        if (runtime == null) {
+            // development: the runtime mod is on the classpath already, loaded from its build folders; the key holds what translation
+            // reads of it (RuntimeReads), not every file, so a rebuilt runtime keeps the translations it does not affect
+            runtimeDigest = devRuntimeReadsDigest(cacheDir);
+            return null;
+        }
+        byte[] whole = runtime.sha256();
+        String hash = HexFormat.of().formatHex(whole).substring(0, 16);
         Path target = cacheDir.resolve("legacyconnector-runtime-" + hash + ".jar");
         if (!Files.exists(target)) runtime.extract(target);
+        // like a development run: the key holds what translation reads of the runtime (RuntimeReads), not the whole jar, so a new
+        // build whose shim index and coremod-visible classes are unchanged keeps every translation (each build used to re-translate all)
+        embeddedRuntime = true;
+        embeddedRuntimeJar = target;
+        embeddedRuntimeWhole = whole;
+        runtimeDigest = embeddedRuntimeReadsDigest(cacheDir, target, whole);
         return target;
+    }
+
+    /** Whether the runtime is the jar embedded in the loader (a game launch), not development build folders. */
+    private static volatile boolean embeddedRuntime;
+    private static volatile Path embeddedRuntimeJar;
+    private static volatile byte[] embeddedRuntimeWhole;
+
+    /**
+     * Cache key for the embedded runtime: as {@link #devRuntimeReadsDigest}, the content (or absence) of the entries earlier translations read
+     * ({@code RuntimeReads}), here from the runtime jar; the shim index is keyed on its own. Without a record yet, the whole jar ({@code whole}).
+     */
+    static byte[] embeddedRuntimeReadsDigest(Path cacheDir, Path runtimeJar, byte[] whole) {
+        Path list = cacheDir.resolve(RUNTIME_READS);
+        if (!Files.isRegularFile(list)) return whole;
+        long started = System.nanoTime();
+        MessageDigest md = SplitPackageResolver.sha256();
+        md.update("runtime-reads".getBytes(StandardCharsets.UTF_8));
+        int n = 0;
+        try (ZipFile zip = new ZipFile(runtimeJar.toFile())) {
+            for (String line : Files.readAllLines(list, StandardCharsets.UTF_8).stream().filter(l -> !l.isBlank()).sorted().toList()) {
+                boolean probe = line.startsWith("?");
+                var e = zip.getEntry(probe ? line.substring(1) : line);
+                md.update(line.getBytes(StandardCharsets.UTF_8));
+                if (e == null || e.isDirectory()) md.update((byte) 0);
+                else if (probe) md.update((byte) 1);
+                else try (InputStream in = zip.getInputStream(e)) { md.update(in.readAllBytes()); }
+                n++;
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Legacy Connector: cannot read {}; the whole runtime counts", list, e);
+            return whole;
+        }
+        LOG.info("Legacy Connector: runtime keyed on the {} class files legacy coremods read ({} ms)", n, (System.nanoTime() - started) / 1_000_000);
+        return md.digest();
+    }
+
+    /** The runtime entries earlier translations read ({@code RuntimeReads}), one per line, kept in the cache folder. */
+    private static final String RUNTIME_READS = "runtime-reads.txt";
+
+    /**
+     * Development cache key for the runtime: the shim index is keyed on its own, and translation reads nothing else of the runtime but
+     * the class files legacy coremods load from it ({@code RuntimeReads}). Their content (or absence) is hashed, as recorded by earlier
+     * launches. Without a runtime classes folder for coremods, or without a record yet, every runtime file counts, as before.
+     */
+    static byte[] devRuntimeReadsDigest(Path cacheDir) {
+        String root = LoaderFlags.RUNTIME_CLASSES.get();
+        Path list = cacheDir.resolve(RUNTIME_READS);
+        if (root == null || !Files.isRegularFile(list)) return devRuntimeDigest();
+        long started = System.nanoTime();
+        MessageDigest md = SplitPackageResolver.sha256();
+        md.update("runtime-reads".getBytes(StandardCharsets.UTF_8));
+        Path dir = Path.of(root);
+        int n = 0;
+        try {
+            for (String line : Files.readAllLines(list, StandardCharsets.UTF_8).stream().filter(l -> !l.isBlank()).sorted().toList()) {
+                boolean probe = line.startsWith("?");
+                Path f = dir.resolve(probe ? line.substring(1) : line);
+                md.update(line.getBytes(StandardCharsets.UTF_8));
+                if (!Files.isRegularFile(f)) md.update((byte) 0);
+                else if (probe) md.update((byte) 1);
+                else md.update(Files.readAllBytes(f));
+                n++;
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Legacy Connector: cannot read {}; every runtime file counts", list, e);
+            return devRuntimeDigest();
+        }
+        LOG.info("Legacy Connector: development runtime keyed on the {} class files legacy coremods read ({} ms)", n, (System.nanoTime() - started) / 1_000_000);
+        return md.digest();
+    }
+
+    /** Whether a jar was translated in this launch: only then are the runtime reads of this mod set known (cache hits read nothing). */
+    private static volatile boolean translatedThisLaunch;
+
+    /**
+     * Adds this launch's {@code RuntimeReads} to the record (a union: entries of other mod sets stay). A changed record changes the runtime
+     * part of every cache key (the first record of a cache replaces the whole-runtime key), so the translations of this launch, made with
+     * this very runtime, are carried over to their keys under the new record: without that, the next launch re-translated every jar.
+     */
+    private static void saveRuntimeReads(Path cacheDir, List<LegacyJar> legacy, Map<LegacyVersion, byte[]> modSet, Set<Path> keep) {
+        if (writeRuntimeReads(cacheDir)) carryOverToNewRuntimeKey(cacheDir, legacy, modSet, keep);
+    }
+
+    private static void carryOverToNewRuntimeKey(Path cacheDir, List<LegacyJar> legacy, Map<LegacyVersion, byte[]> modSet, Set<Path> keep) {
+        byte[] old = runtimeDigest;
+        byte[] next = embeddedRuntime ? embeddedRuntimeReadsDigest(cacheDir, embeddedRuntimeJar, embeddedRuntimeWhole) : devRuntimeReadsDigest(cacheDir);
+        if (next == null || java.util.Arrays.equals(old, next)) return;
+        Map<Path, Path> moves = new java.util.LinkedHashMap<>();
+        try {
+            for (LegacyJar jar : legacy) {
+                try {
+                    runtimeDigest = old;
+                    Path from = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
+                    if (!Files.isRegularFile(from) || !Files.isRegularFile(from.resolveSibling(from.getFileName() + ".synth.txt"))) continue;
+                    runtimeDigest = next;
+                    Path to = cacheDir.resolve(cacheName(jar, modSet.get(jar.version)));
+                    Map<String, Path> a = sharedParts(from), b = sharedParts(to);
+                    for (String part : a.keySet()) if (Files.isRegularFile(a.get(part))) moves.put(a.get(part), b.get(part));
+                } catch (IOException | RuntimeException e) {
+                    LOG.debug("Legacy Connector: cannot carry {} over to the new runtime key", jar.fileName(), e);
+                }
+            }
+            for (var e : SYNTH_DEMAND.entrySet()) {
+                if (!Files.isRegularFile(e.getKey())) continue;
+                runtimeDigest = next;
+                moves.put(e.getKey(), synthJarPath(cacheDir, (LegacyVersion) e.getValue()[0], (byte[]) e.getValue()[1]));
+            }
+        } finally {
+            runtimeDigest = old; // the rest of this launch keeps the files it already uses
+        }
+        int carried = 0;
+        for (var m : moves.entrySet()) {
+            Path from = m.getKey(), to = m.getValue();
+            if (from.equals(to)) continue;
+            try {
+                if (!Files.exists(to)) {
+                    // a hard link: the translation is in use by this launch (Windows refuses to move an open jar) and costs no space twice
+                    try {
+                        Files.createLink(to, from);
+                    } catch (IOException | UnsupportedOperationException e) {
+                        Files.copy(from, to);
+                    }
+                }
+                keep.add(to);
+                carried++;
+            } catch (IOException e) {
+                LOG.debug("Legacy Connector: cannot carry {} over to {}", from, to, e);
+            }
+        }
+        LOG.info("Legacy Connector: the record of runtime class files changed; {} cached file(s) carried over to the new key", carried);
+    }
+
+    /** Writes the union of the record and this launch's reads; true when the record changed (or was created). */
+    private static boolean writeRuntimeReads(Path cacheDir) {
+        if ((LoaderFlags.RUNTIME_CLASSES.get() == null && !embeddedRuntime) || !translatedThisLaunch) return false;
+        var reads = org.kylepitcock.legacyconnector.loader.transform.RuntimeReads.entries();
+        Path list = cacheDir.resolve(RUNTIME_READS);
+        try {
+            java.util.TreeSet<String> all = new java.util.TreeSet<>(reads);
+            boolean existed = Files.isRegularFile(list);
+            if (existed) for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) if (!line.isBlank()) all.add(line);
+            if (existed && all.size() == Files.readAllLines(list, StandardCharsets.UTF_8).stream().filter(l -> !l.isBlank()).count()) return false;
+            Files.write(list, all, StandardCharsets.UTF_8);
+            return true;
+        } catch (IOException e) {
+            LOG.debug("Legacy Connector: cannot write {}", list, e);
+            return false;
+        }
+    }
+
+    /**
+     * In a development run the runtime comes from folders ({@code fml.modFolders=legacyconnector%%<dir>;...}), not from an embedded jar:
+     * the content of those folders stands in for the jar's digest, so a rebuilt runtime re-translates without clearing the cache by hand.
+     * Null when there are no such folders (the key then holds only the loader build and the shim index, as before).
+     */
+    static byte[] devRuntimeDigest() {
+        String folders = System.getProperty("fml.modFolders");
+        if (folders == null || folders.isBlank()) return null;
+        MessageDigest md = SplitPackageResolver.sha256();
+        boolean any = false;
+        long started = System.nanoTime();
+        for (String entry : folders.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+            int sep = entry.indexOf("%%");
+            if (sep < 0 || !entry.substring(0, sep).equals("legacyconnector")) continue;
+            Path dir = Path.of(entry.substring(sep + 2));
+            if (!Files.isDirectory(dir)) continue;
+            try (var files = Files.walk(dir)) {
+                for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile).sorted()::iterator) {
+                    md.update(dir.relativize(f).toString().replace('\\', '/').getBytes(StandardCharsets.UTF_8));
+                    md.update(Files.readAllBytes(f));
+                }
+                any = true;
+            } catch (IOException | RuntimeException e) {
+                LOG.debug("Legacy Connector: cannot hash runtime folder {}", dir, e);
+            }
+        }
+        if (!any) return null;
+        LOG.info("Legacy Connector: development runtime hashed for the translation cache in {} ms", (System.nanoTime() - started) / 1_000_000);
+        return md.digest();
+    }
+
+    /** Inspections of the mod archives started in parallel by {@link #prefetchInspections}; each is taken once. */
+    private static final java.util.concurrent.ConcurrentHashMap<Path, java.util.concurrent.Future<LegacyJar>> PREFETCHED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Starts {@link LegacyJarInspector#inspect} of every mod archive on all cores. Reading the archives one at a time (class headers,
+     * annotations, a pack of a few hundred jars) kept the launcher busy for seconds before anything else could happen; the loop over
+     * the folders still decides everything in its own order and only takes the finished result.
+     */
+    private static void prefetchInspections(List<Path> dirs, Discovery context) {
+        PREFETCHED.clear();
+        List<Path> archives = new ArrayList<>();
+        for (Path dir : dirs) {
+            if (!Files.isDirectory(dir)) continue;
+            try (Stream<Path> files = Files.list(dir)) {
+                files.filter(f -> isModArchive(f) && !context.isLocated(f)).forEach(archives::add);
+            } catch (IOException | RuntimeException e) {
+                // listed again by the loop, which reports it
+            }
+        }
+        if (archives.size() < 4) return;
+        int threads = Math.max(1, Math.min(archives.size(), Runtime.getRuntime().availableProcessors() - 1));
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads, r -> {
+            Thread t = new Thread(r, "Legacy Connector jar inspection");
+            t.setDaemon(true);
+            return t;
+        });
+        for (Path archive : archives) PREFETCHED.put(archive, pool.submit(() -> LegacyJarInspector.inspect(archive)));
+        pool.shutdown();
+    }
+
+    /** The prefetched inspection of an archive, or a fresh one (another path, or the prefetch failed: the error is the plain call's). */
+    private static LegacyJar inspectPrefetched(Path path) throws IOException {
+        java.util.concurrent.Future<LegacyJar> pending = PREFETCHED.remove(path);
+        if (pending != null) {
+            try {
+                return pending.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (java.util.concurrent.ExecutionException e) {
+                // inspected again below, so the error surfaces exactly as before
+            }
+        }
+        return LegacyJarInspector.inspect(path);
+    }
+
+    private static final String CROSS_FILLS = org.kylepitcock.legacyconnector.loader.transform.CrossFillTable.RESOURCE;
+
+    /** A resource of the runtime: from its jar, or in a development run from the {@code fml.modFolders} folders or the class path. Null when absent. */
+    private static InputStream runtimeResource(Path runtimeJar, String name) {
+        try {
+            if (runtimeJar != null) {
+                try (ZipFile zip = new ZipFile(runtimeJar.toFile())) {
+                    ZipEntry e = zip.getEntry(name);
+                    if (e != null) try (InputStream in = zip.getInputStream(e)) {
+                        return new java.io.ByteArrayInputStream(in.readAllBytes());
+                    }
+                }
+            }
+            for (String entry : System.getProperty("fml.modFolders", "").split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+                int sep = entry.indexOf("%%");
+                if (sep < 0) continue;
+                Path file = Path.of(entry.substring(sep + 2)).resolve(name);
+                if (Files.isRegularFile(file)) return Files.newInputStream(file);
+            }
+        } catch (IOException e) {
+            LOG.warn("Legacy Connector: cannot read {} of the runtime", name, e);
+        }
+        return LegacyModLocator.class.getClassLoader().getResourceAsStream(name);
     }
 
     private static ShimIndex loadShimIndex(Path runtimeJar) throws IOException {
@@ -1790,7 +2776,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     if (jar.mixinConfigs != null) {
                         w.write("  " + LegacyModReportNotes.mixinStatus(jar.version, jar.mixinConfigs) + "\n");
                     }
-                    if (jar.accessTransformer != null) w.write("  NOTE: legacy access transformer " + jar.accessTransformer + " ignored (shim members are public).\n");
+                    if (jar.accessTransformer != null) w.write("  NOTE: legacy access transformer " + jar.accessTransformer + " applied to the other mods' classes it names (shim members are public).\n");
                     for (String n : jar.notes) w.write("  note: " + n + "\n");
                     String outcome = e.getValue();
                     w.write(outcome.startsWith("  ") ? outcome : "  " + outcome + "\n");
@@ -1826,10 +2812,46 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     for (String p : split.sharedPackages()) w.write("  " + p.replace('/', '.') + "\n");
                 }
             }
+            writeAuditJson(report.resolveSibling("legacyconnector-audit.json"));
             LOG.info("Legacy Connector: wrote compatibility report to {}", report);
         } catch (IOException e) {
             LOG.warn("Legacy Connector: could not write report", e);
         }
+    }
+
+    /** The full machine-readable audit of every translated jar, for the bug report bundle and tools/compat/audit_report.py. */
+    private static void writeAuditJson(Path file) {
+        try {
+            if (AUDIT_SIDECARS.isEmpty()) {
+                Files.deleteIfExists(file);
+                return;
+            }
+            com.google.gson.JsonArray all = new com.google.gson.JsonArray();
+            AUDIT_SIDECARS.entrySet().stream().sorted(java.util.Map.Entry.comparingByKey(java.util.Comparator.comparing(LegacyJar::fileName)))
+                    .forEach(e -> {
+                        com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                        o.addProperty("jar", e.getKey().fileName());
+                        o.addProperty("mc", e.getKey().version.id());
+                        o.add("mods", modsJson(e.getKey()));
+                        o.add("audit", e.getValue().getAsJsonObject("audit"));
+                        all.add(o);
+                    });
+            Files.writeString(file, new com.google.gson.Gson().toJson(all), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("Legacy Connector: could not write the audit file", e);
+        }
+    }
+
+    private static com.google.gson.JsonArray modsJson(LegacyJar jar) {
+        com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+        for (LegacyModDecl m : jar.mods) {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+            o.addProperty("id", m.legacyId);
+            o.addProperty("name", m.name);
+            o.addProperty("version", m.version);
+            a.add(o);
+        }
+        return a;
     }
 
     @Override

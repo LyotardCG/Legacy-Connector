@@ -81,7 +81,7 @@ public class BlockCrops extends BlockBush implements IGrowable {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (icons == null && mcc$vanilla != null) return mcc$vanillaBlockIcon(side, meta);
+        if (mcc$vanilla != null) return mcc$vanillaBlockIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (meta < 0 || meta > 7) meta = 7;
         // 1.4.7 BlockCrops: the constructor's tile plus the growth stage
         IIcon sheet = mcc$sheetTile(meta);

@@ -16,6 +16,14 @@ public final class GuavaCompat {
     }
 
     /** Guava 15-17 hashString(CharSequence) hashed the chars as UTF-16LE: that is hashUnencodedChars today. */
+    /** Guava 21's {@code ValueGraph.edgeValue}: the edge's value, or an IllegalArgumentException when there is no such edge. */
+    public static Object edgeValue(com.google.common.graph.ValueGraph<?, ?> graph, Object nodeU, Object nodeV) {
+        @SuppressWarnings("unchecked")
+        Object value = ((com.google.common.graph.ValueGraph<Object, Object>) graph).edgeValueOrDefault(nodeU, nodeV, null);
+        if (value == null) throw new IllegalArgumentException("Edge connecting " + nodeU + " to " + nodeV + " is not present in this graph.");
+        return value;
+    }
+
     public static HashCode hashString(HashFunction function, CharSequence input) {
         return function.hashUnencodedChars(input);
     }

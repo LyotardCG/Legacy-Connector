@@ -125,6 +125,23 @@ public class GuiNewChat extends Gui {
         return net.minecraft.client.gui.components.ChatComponent.class;
     }
 
+    /** Phantom: the received messages, newest first, unwrapped (a snapshot of the modern chat's messages). */
+    @Deprecated
+    public java.util.List<ChatLine> chatLines;
+
+    public static java.util.List<ChatLine> mcc$get$chatLines(GuiNewChat chat) {
+        java.util.List<ChatLine> out = new java.util.ArrayList<>();
+        Object messages = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "allMessages");
+        if (messages instanceof java.util.List<?> list) {
+            for (Object o : list) {
+                if (o instanceof net.minecraft.client.GuiMessage message) {
+                    out.add(new ChatLine(message.addedTime(), org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(message.content()), 0));
+                }
+            }
+        }
+        return out;
+    }
+
     public static java.util.List<ChatLine> mcc$get$drawnChatLines(GuiNewChat chat) {
         java.util.List<ChatLine> out = new java.util.ArrayList<>();
         Object lines = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "trimmedMessages");

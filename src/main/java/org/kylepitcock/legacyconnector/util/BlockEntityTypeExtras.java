@@ -1,0 +1,8 @@
+package org.kylepitcock.legacyconnector.util;
+
+import net.minecraft.world.level.block.Block;
+
+/** Implemented on {@code BlockEntityType} by a mixin: lets the layer add a block the type accepts. */
+public interface BlockEntityTypeExtras {
+    void legacyconnector$addValidBlock(Block block);
+}

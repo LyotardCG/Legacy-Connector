@@ -25,7 +25,8 @@ import org.objectweb.asm.tree.MethodNode;
  * transformer sorted after the deobfuscation saw it) and the difference is printed per method in SRG names: instructions added and removed, with the
  * instruction before them, and members and interfaces added.
  *
- * <pre>CoremodHookProbe &lt;client-1.7.10.jar&gt; &lt;mcp-1.7.10-srg.zip&gt; &lt;work dir&gt; &lt;mod.jar&gt;...</pre>
+ * <pre>CoremodHookProbe &lt;client-1.7.10.jar&gt; &lt;forge universal jar, or -&gt; &lt;work dir&gt; &lt;mod.jar&gt;...</pre>
+ * With a Forge universal jar the classes are shown as Forge patched them (as at run time, {@code ForgeJar}).
  */
 public final class CoremodHookProbe {
     /** -Dlegacyconnector.probe.sites=true: only the hook sites, one line each. */
@@ -35,10 +36,12 @@ public final class CoremodHookProbe {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 4) {
-            System.err.println("usage: CoremodHookProbe <client.jar> <unused> <work dir> <mod.jar>... (the Minecraft version is the first jar's)");
+            System.err.println("usage: CoremodHookProbe <client.jar> <forge-universal.jar|-> <work dir> <mod.jar>... (the Minecraft version is the first jar's)");
             System.exit(2);
         }
-        Path client = Path.of(args[0]); // args[1] (joined.srg) is no longer read: the names come from legacy/1.7.10/notch.txt, as at run time
+        Path client = Path.of(args[0]);
+        // args[1]: the Forge universal jar whose patches the classes get (names come from legacy/<version>/notch.txt, as at run time)
+        Path forgeJar = args[1].endsWith(".jar") && Files.isRegularFile(Path.of(args[1])) ? Path.of(args[1]) : null;
         Path work = Path.of(args[2]);
         Files.createDirectories(work);
         List<LegacyJar> jars = new ArrayList<>();
@@ -53,7 +56,9 @@ public final class CoremodHookProbe {
             return;
         }
         Map<String, List<String>> report = new LinkedHashMap<>();
-        List<CoremodHookScan.Change> changes = CoremodHookScan.changes(transformers, client, jars.get(0).version.id());
+        var forge = org.kylepitcock.legacyconnector.loader.transform.ForgeBinPatches.read(forgeJar, forgeJar == null ? null : work.resolve("forge-binpatches.jar"));
+        System.out.println(forgeJar == null ? "classes as in the vanilla jar" : "classes as Forge patched them: " + (forge.isEmpty() ? "NO PATCHES READ" : "ok"));
+        List<CoremodHookScan.Change> changes = CoremodHookScan.changes(transformers, client, jars.get(0).version.id(), forge);
         for (CoremodHookScan.Change c : changes) {
             describe(report, c.transformer(), c.className(), c.obfuscated() ? "obfuscated names" : "SRG names", c.before(), c.after());
         }
@@ -62,6 +67,7 @@ public final class CoremodHookProbe {
             e.getValue().forEach(System.out::println);
         }
         System.out.println(changes.size() + " transformed class version(s)");
+        for (var swap : org.kylepitcock.legacyconnector.loader.transform.CoremodClassSwaps.swaps(changes)) System.out.println("class swap: " + swap.toString().replace('\t', ' '));
         // The classes of the mod jars themselves (a coremod that extends another mod's class): applied at translation, listed here.
         Map<String, List<String>> modReport = new LinkedHashMap<>();
         for (CoremodHookScan.Change c : CoremodModTargets.scan(transformers, jars)) {

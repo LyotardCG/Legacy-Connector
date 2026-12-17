@@ -45,6 +45,11 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     /** One plugin instance exists per config (legacyconnector.mixins.json and legacyconnector.compat.mixins.json share this class). */
     private String mixinPackage = "";
 
+    /** A mixin of a translated mod (config in a legacy jar) on a class of a translated jar that declares no mod (a library): allowed. */
+    static boolean libraryMixinAllowed(boolean mixinJarLegacy, boolean targetJarLegacy, boolean targetJarDeclaresMods) {
+        return mixinJarLegacy && targetJarLegacy && !targetJarDeclaresMods;
+    }
+
     @Override
     public void onLoad(String mixinPackage) {
         this.mixinPackage = mixinPackage;
@@ -59,7 +64,32 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         install();
+        String simple = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
+        for (String[] r : UNLESS_DECLARED) {
+            if (r[0].equals(simple) && targetDeclares(targetClassName, r[1], r[2])) {
+                System.err.println("[LegacyConnector] mixin " + simple + " not applied: " + targetClassName + " declares " + r[1] + r[2] + " itself (the older API it restores is installed)");
+                return false;
+            }
+        }
         return true;
+    }
+
+    /**
+     * {mixin simple name, method name, descriptor prefix}: a mixin restoring an old method on a newer build of an API applies only when the target lacks
+     * it. When the pack ships the older build itself (translated), the class declares the method, and an added overload would shadow it and fail.
+     */
+    static final String[][] UNLESS_DECLARED = {
+        {"KubeJSItemBuilderLegacyGlowMixin", "glow", "(Z)"},
+    };
+
+    static boolean targetDeclares(String className, String method, String descPrefix) {
+        try {
+            org.objectweb.asm.tree.ClassNode node = org.spongepowered.asm.service.MixinService.getService().getBytecodeProvider().getClassNode(className.replace('.', '/'));
+            for (org.objectweb.asm.tree.MethodNode m : node.methods) if (m.name.equals(method) && m.desc.startsWith(descPrefix)) return true;
+            return false;
+        } catch (Throwable t) {
+            return false; // unreadable: keep the mixin's own behaviour
+        }
     }
 
     @Override
@@ -89,10 +119,12 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
 
     /** {mixin class (relative to the mixin package), target class}. */
     static final String[][] GUARDED = {
-        {"ConfigValueUnloadedMixin", "net.neoforged.neoforge.common.ModConfigSpec$ConfigValue"},
-        {"CreativeTabDuplicateMixin", "net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent"},
-        {"ItemSupportsEnchantmentHookMixin", "net.neoforged.neoforge.common.extensions.IItemExtension"},
-        {"BlockExplosionResistanceHook1122Mixin", "net.neoforged.neoforge.common.extensions.IBlockExtension"},
+        {"ConfigValueUnloadedMixin", "net.minecraftforge.common.ModConfigSpec$ConfigValue"},
+        {"CreativeTabDuplicateMixin", "net.minecraftforge.event.BuildCreativeModeTabContentsEvent"},
+        {"ItemSupportsEnchantmentHookMixin", "net.minecraftforge.common.extensions.IItemExtension"},
+        {"BlockExplosionResistanceHook1122Mixin", "net.minecraftforge.common.extensions.IBlockExtension"},
+        {"ClientExtensionsDuplicateMixin", "net.minecraftforge.client.extensions.common.ClientExtensionsManager"},
+        {"AddReloadListenerEventGuardMixin", "net.minecraftforge.event.AddReloadListenerEvent"},
     };
 
     static boolean isLoaded(String className) {
@@ -204,6 +236,42 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
         return cl == null ? LegacyMixinPlugin.class.getClassLoader() : cl;
     }
 
+    /**
+     * The dropped entries of a {@code mixin-dropped.txt}: every line after the summary line, except the neutralised members (they still answer) and
+     * the closing note about absent classes.
+     */
+    /** Dropped mixin injections found while the mixin transformer ran (owner, MIXIN_DROPPED text); recorded by {@link #recordDroppedInjections()}. */
+    private static final java.util.Queue<String[]> PENDING_DROPS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /**
+     * Records the queued dropped injections in the degraded-behaviour summary and the problems report. Called outside any class transform (the runtime
+     * mod's constructor, and again later for anything a later scan found).
+     */
+    public static void recordDroppedInjections() {
+        for (String[] drop; (drop = PENDING_DROPS.poll()) != null; ) {
+            String owner = drop[0];
+            String text = drop[1];
+            int nl = text.indexOf((char) 10);
+            org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.MIXIN, owner,
+                    "mixin injections dropped at translation", nl < 0 ? text : text.substring(0, nl));
+            // every dropped injection, injection point and mixin class is also a loss of that mod in the problems report (one place for all drops)
+            for (String entry : droppedEntries(text))
+                org.kylepitcock.legacyconnector.core.problems.LegacyProblems.record(org.kylepitcock.legacyconnector.core.problems.LegacyProblems.Kind.MIXIN_DROPPED,
+                        owner, entry, "dropped at translation");
+        }
+    }
+
+    static java.util.List<String> droppedEntries(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String[] lines = text.split("\\R");
+        for (int i = 1; i < lines.length; i++) {
+            String l = lines[i].trim();
+            if (l.isEmpty() || l.startsWith("neutralised ") || l.matches("\\d+ member\\(s\\)/class\\(es\\) mention .*")) continue;
+            out.add(l);
+        }
+        return out;
+    }
+
     private static final class Extension implements IExtension {
         private final ConcurrentHashMap<String, Boolean> legacyRoots = new ConcurrentHashMap<>();
         private final ConcurrentHashMap<String, List<String>> pendingChecks = new ConcurrentHashMap<>();
@@ -219,6 +287,8 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
 
         @Override
         public void preApply(ITargetClassContext context) {
+            // the first mixin application: Mixin is in its DEFAULT phase, classes loaded from now on get their mixins
+            org.kylepitcock.legacyconnector.core.perf.ClassPreloader.start(LegacyMixinPlugin.class);
             try {
                 String name = context.getClassNode().name;
                 boolean legacy = isLegacy(name);
@@ -248,7 +318,7 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     if (config.startsWith(LEGACY_PREFIX) && name.startsWith("legacyconnector/v")) return false;
                     if (config.startsWith(LEGACY_PREFIX)) return !legacy;
                     if (legacy && !config.startsWith("legacyconnector") && !sameJar(name, config)) {
-                        if (declaredDependency(name, config)) {
+                        if (declaredDependency(name, config) || legacyModOnLegacyLibrary(name, config)) {
                             dependencyMixinsAllowed[0]++;
                             return false;
                         }
@@ -295,6 +365,24 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
             }
         }
 
+        /**
+         * A translated mod's mixin on a class of a translated LIBRARY jar (a jar-in-jar library that declares no mod, as Registrate): Forge 1.20.1 applied it,
+         * and the mod cannot declare a library as a dependency (GTCEu's accessor of {@code RegistrateDataProvider.TYPES}). A native mod's mixin stays off.
+         */
+        private boolean legacyModOnLegacyLibrary(String internalName, String config) {
+            try {
+                ClassLoader cl = contextClassLoader();
+                URL classUrl = cl.getResource(internalName + ".class");
+                URL configUrl = cl.getResource(config);
+                if (classUrl == null || configUrl == null) return false;
+                String targetRoot = root(classUrl.toString(), internalName + ".class");
+                String mixinRoot = root(configUrl.toString(), config);
+                return LegacyMixinPlugin.libraryMixinAllowed(legacyRoots.containsKey(mixinRoot), legacyRoots.containsKey(targetRoot), modIdsByRoot.containsKey(targetRoot));
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
         private boolean sameJar(String internalName, String config) {
             try {
                 ClassLoader cl = contextClassLoader();
@@ -327,10 +415,9 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
                     if (!value.endsWith(MIXIN_DROPPED)) continue;
                     Set<String> ids = modIdsByRoot.get(root(value, MIXIN_DROPPED));
                     String owner = ids == null || ids.isEmpty() ? value : new java.util.TreeSet<>(ids).first();
-                    String text = read(url);
-                    int nl = text.indexOf((char) 10);
-                    org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.MIXIN, owner,
-                            "mixin injections dropped at translation", nl < 0 ? text : text.substring(0, nl));
+                    // queued, not recorded: this runs inside a mixin transform, and loading the report classes here re-enters the transformer
+                    // (ReEntrantTransformerError, which failed the whole scan and with it the isolation guard on every later target)
+                    PENDING_DROPS.add(new String[] {owner, read(url)});
                 }
             } catch (IOException | RuntimeException | LinkageError ignored) {
                 // diagnostics only
@@ -390,6 +477,42 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
             } catch (Throwable t) {
                 // the self check must never disturb class loading
             }
+            recomputeLegacyFrames(context);
+        }
+
+        /**
+         * A shim class that a legacy mod's mixin changed gets its stack map frames computed again. A 1.12 mixin injects into the shim's code,
+         * which is not the code the mixin was written against, and the frames the application left can disagree with the instructions
+         * (a RETURN injection in World.getCollisionBoxes left a frame with the return value on the stack where the stack is empty: VerifyError).
+         * The frames are computed from the instructions; when that fails the class is left as it was.
+         */
+        private void recomputeLegacyFrames(ITargetClassContext context) {
+            try {
+                org.objectweb.asm.tree.ClassNode node = context.getClassNode();
+                if (node == null || !node.name.startsWith("legacyconnector/") || mixinsField == null) return;
+                boolean legacyMixin = false;
+                for (Object m : (Collection<?>) mixinsField.get(context)) {
+                    if (isLegacy(((IMixinInfo) m).getClassName().replace('.', '/'))) {
+                        legacyMixin = true;
+                        break;
+                    }
+                }
+                if (!legacyMixin) return;
+                org.objectweb.asm.ClassWriter writer = new ResourceFramesWriter(contextClassLoader());
+                node.accept(writer);
+                org.objectweb.asm.tree.ClassNode fresh = new org.objectweb.asm.tree.ClassNode();
+                new org.objectweb.asm.ClassReader(writer.toByteArray()).accept(fresh, org.objectweb.asm.ClassReader.EXPAND_FRAMES);
+                java.util.Map<String, org.objectweb.asm.tree.MethodNode> byKey = new java.util.HashMap<>();
+                for (var m : fresh.methods) byKey.put(m.name + m.desc, m);
+                for (int i = 0; i < node.methods.size(); i++) {
+                    var old = node.methods.get(i);
+                    var recomputed = byKey.get(old.name + old.desc);
+                    if (recomputed != null) node.methods.set(i, recomputed);
+                }
+            } catch (Throwable t) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin").debug("Frames of {} kept as the mixins left them: {}",
+                        context.getClassNode() == null ? "?" : context.getClassNode().name, t.toString());
+            }
         }
 
         @Override
@@ -400,6 +523,55 @@ public final class LegacyMixinPlugin implements IMixinConfigPlugin {
             } catch (Throwable t) {
                 // the self check must never disturb class loading
             }
+        }
+    }
+
+    /**
+     * Computes frames while classes are being transformed: the hierarchy is read from class files as resources (never by loading a class,
+     * which could load the class being transformed); a type it cannot read merges to Object.
+     */
+    static final class ResourceFramesWriter extends org.objectweb.asm.ClassWriter {
+        private final ClassLoader loader;
+        private final java.util.Map<String, String[]> cache = new java.util.HashMap<>();
+
+        ResourceFramesWriter(ClassLoader loader) {
+            super(org.objectweb.asm.ClassWriter.COMPUTE_FRAMES | org.objectweb.asm.ClassWriter.COMPUTE_MAXS);
+            this.loader = loader;
+        }
+
+        /** {superName, "i" when an interface}, or null when the class file cannot be read. */
+        private String[] info(String type) {
+            return cache.computeIfAbsent(type, t -> {
+                try (java.io.InputStream in = t.startsWith("java/") || t.startsWith("javax/") || t.startsWith("jdk/")
+                        ? ClassLoader.getSystemResourceAsStream(t + ".class") : loader.getResourceAsStream(t + ".class")) {
+                    if (in == null) return null;
+                    org.objectweb.asm.ClassReader r = new org.objectweb.asm.ClassReader(in);
+                    return new String[] {r.getSuperName(), (r.getAccess() & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0 ? "i" : ""};
+                } catch (java.io.IOException | RuntimeException e) {
+                    return null;
+                }
+            });
+        }
+
+        private java.util.List<String> chain(String type) {
+            java.util.List<String> out = new ArrayList<>();
+            for (String t = type; t != null && out.size() < 64; ) {
+                out.add(t);
+                String[] i = info(t);
+                if (i == null) break;
+                t = i[0];
+            }
+            return out;
+        }
+
+        @Override
+        protected String getCommonSuperClass(String a, String b) {
+            if (a.equals(b)) return a;
+            String[] ia = info(a), ib = info(b);
+            if (ia == null || ib == null || "i".equals(ia[1]) || "i".equals(ib[1])) return "java/lang/Object";
+            java.util.List<String> ca = chain(a);
+            for (String t : chain(b)) if (ca.contains(t)) return t;
+            return "java/lang/Object";
         }
     }
 }

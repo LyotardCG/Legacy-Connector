@@ -278,6 +278,16 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
         super.rideTick();
     }
 
+    /**
+     * Client: the server's velocity packet. 1.12 delivered it through setVelocity, which projectiles that move themselves override (they keep
+     * the packet's velocity next to the interpolated position).
+     */
+    @Override
+    public void lerpMotion(double x, double y, double z) {
+        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "setVelocity", double.class, double.class, double.class)) legacy.setVelocity(x, y, z);
+        else super.lerpMotion(x, y, z);
+    }
+
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
@@ -374,14 +384,14 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     // ------------------------------------------------------------------ 1.12.2 methods the game asked the entity (HostForwards1122)
 
     @Override
-    public void onAddedToWorld() {
-        super.onAddedToWorld();
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
         HostForwards1122.added(legacy);
     }
 
     @Override
-    public void onRemovedFromWorld() {
-        super.onRemovedFromWorld();
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
         HostForwards1122.removed(legacy);
     }
 
@@ -416,5 +426,49 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     @Override
     public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
         return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
+    }
+
+    // ------------------------------------------------------------------ Entity hooks the modern movement code reaches
+
+    /** 1.12 {@code canTriggerWalking}: false means no step sounds, trampling or step events. */
+    @Override
+    protected net.minecraft.world.entity.Entity.MovementEmission getMovementEmission() {
+        if (legacy != null && HookState1122.customWalking(legacy) && !legacy.mcc$canTriggerWalking()) return net.minecraft.world.entity.Entity.MovementEmission.NONE;
+        return super.getMovementEmission();
+    }
+
+    /** 1.12 {@code updateFallState}, called by move() with the block landed on. */
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        if (legacy == null || hooks.inFallState || !HookState1122.customFallState(legacy)) super.checkFallDamage(y, onGround, state, pos);
+        else hooks.fallState(legacy, y, onGround, state, pos);
+    }
+
+    /** 1.12 {@code playStepSound(pos, block)}. */
+    @Override
+    protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (legacy != null && HookState1122.customStepSound(legacy)) {
+            legacy.mcc$playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos),
+                    org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(state));
+        } else {
+            super.playStepSound(pos, state);
+        }
+    }
+
+    /** 1.12 / Forge {@code getPickedResult}: the stack the middle click gives. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        if (legacy != null && HookState1122.customPick(legacy)) {
+            var stack = legacy.getPickedResult(null);
+            return stack == null || stack.isEmpty() ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        }
+        return super.getPickResult();
+    }
+
+    /** 1.12 {@code onKillCommand} (the /kill command). */
+    @Override
+    public void kill() {
+        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "onKillCommand")) legacy.onKillCommand();
+        else super.kill();
     }
 }

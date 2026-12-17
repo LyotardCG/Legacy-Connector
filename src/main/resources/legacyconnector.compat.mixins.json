@@ -14,6 +14,7 @@
     "ZenNativePackageTraversalMixin",
     "ZenNativeWrapperCasterMixin",
     "ThermalDuctSubtypeMixin",
+    "DragonApiBiomeIdMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
@@ -29,7 +30,9 @@
     "RocketnauticsStarPlasmaMixin",
     "AurorasIrisStateMixin",
     "KubeJSKeybindLegacyMappingMixin",
-    "PalladiumCoreRendererRegistryProbeMixin"
+    "PalladiumCoreRendererRegistryProbeMixin",
+    "SodiumMeshingHeldFluidMixin",
+    "SodiumSliceHeldFluidMixin"
   ],
   "injectors": {
     "defaultRequire": 0

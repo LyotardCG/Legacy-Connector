@@ -27,7 +27,7 @@ public final class DropsMetaParameter {
         for (MethodNode m : node.methods) {
             if (!m.name.equals("getDrops") || !m.desc.equals(desc) || (m.access & Opcodes.ACC_STATIC) != 0 || m.instructions == null) continue;
             if (writes(m, 1) || writes(m, 2) || writes(m, 3) || writes(m, 4) || writes(m, 5)) continue;
-            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (!isLoad(insn, Opcodes.ALOAD, 1)) continue;
                 AbstractInsnNode x = next(insn), y = next(x), z = next(y), call = next(z);
                 if (!isLoad(x, Opcodes.ILOAD, 2) || !isLoad(y, Opcodes.ILOAD, 3) || !isLoad(z, Opcodes.ILOAD, 4)) continue;
@@ -58,7 +58,7 @@ public final class DropsMetaParameter {
     }
 
     private static boolean writes(MethodNode m, int slot) {
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn instanceof VarInsnNode v && v.var == slot && v.getOpcode() >= Opcodes.ISTORE && v.getOpcode() <= Opcodes.ASTORE) return true;
             if (insn instanceof IincInsnNode i && i.var == slot) return true;
         }

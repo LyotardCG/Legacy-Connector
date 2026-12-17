@@ -10,7 +10,7 @@ public class LegacyKnockbackEnchantment extends LegacyEnchantment {
 
     @Override
     public int getMinCost(int level) {
-        return 5 + 25 * (level - 1);
+        return 5 + 20 * (level - 1);
     }
 
     @Override

@@ -20,8 +20,17 @@ public class BlockPistonStructureHelper {
     private final EnumFacing moveDirection;
     private final List<BlockPos> toMove = new ArrayList<>();
     private final List<BlockPos> toDestroy = new ArrayList<>();
+    /** The game's planner this one is a view of (a piston of the game offered to coremod hooks), or null. */
+    private final net.minecraft.world.level.block.piston.PistonStructureResolver mcc$resolver;
 
     public BlockPistonStructureHelper(World worldIn, BlockPos posIn, EnumFacing pistonFacing, boolean extending) {
+        this(worldIn, posIn, pistonFacing, extending, null);
+    }
+
+    /** A view of the game's planner of a piston: it plans the move and lists the blocks (coremod hooks are given it, and may wrap it in their own). */
+    public BlockPistonStructureHelper(World worldIn, BlockPos posIn, EnumFacing pistonFacing, boolean extending,
+            net.minecraft.world.level.block.piston.PistonStructureResolver resolver) {
+        this.mcc$resolver = resolver;
         this.world = worldIn;
         this.pistonPos = posIn;
         if (extending) {
@@ -34,6 +43,11 @@ public class BlockPistonStructureHelper {
     }
 
     public boolean canMove() {
+        if (mcc$resolver != null) {
+            boolean ok = mcc$resolver.resolve();
+            mcc$sync();
+            return ok;
+        }
         toMove.clear();
         toDestroy.clear();
         IBlockState state = world.getBlockState(blockToMove);
@@ -123,10 +137,20 @@ public class BlockPistonStructureHelper {
     }
 
     public List<BlockPos> getBlocksToMove() {
+        if (mcc$resolver != null) mcc$sync();
         return toMove;
     }
 
     public List<BlockPos> getBlocksToDestroy() {
+        if (mcc$resolver != null) mcc$sync();
         return toDestroy;
+    }
+
+    /** A view's lists: the game planner's last plan. */
+    private void mcc$sync() {
+        toMove.clear();
+        toDestroy.clear();
+        for (var p : mcc$resolver.getToPush()) toMove.add(BlockPos.mcc$of(p));
+        for (var p : mcc$resolver.getToDestroy()) toDestroy.add(BlockPos.mcc$of(p));
     }
 }

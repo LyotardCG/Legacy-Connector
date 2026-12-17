@@ -215,6 +215,39 @@ public final class OrphanVariants1122 {
         }
     }
 
+    /**
+     * A blockstate variant retextured by the mod ({@code getModel(mod:file#variant).retexture({...}).bake(...)}), as Forge's variant loader baked it:
+     * the variant's model with the variant's textures, then the mod's, and the variant's rotation. Electroblob's Wizardry bakes each book of its
+     * bookshelves so from {@code bookshelf_parts/booksN#facing=...} with a texture per book. Null when the file, the variant or its model does not
+     * exist.
+     */
+    public static IBakedModel bakeRetextured(ModelResourceLocation location, Map<String, String> textures, boolean uvlock,
+            java.util.function.Function<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite> getter) {
+        try {
+            String ns = location.getNamespace();
+            JsonObject variant = LegacyVariants1122.resolve(read("assets/" + ns + "/blockstates/" + location.getPath() + ".json"), location.getVariant());
+            if (variant == null) return null;
+            String model = string(variant, "model");
+            if (model == null) return null;
+            ResourceLocation parent = parentOf(ns, model);
+            if (parent == null) return null;
+            Map<String, String> merged = new java.util.LinkedHashMap<>();
+            if (variant.has("textures") && variant.get("textures").isJsonObject()) {
+                for (var t : variant.getAsJsonObject("textures").entrySet()) {
+                    if (t.getValue().isJsonPrimitive()) merged.put(t.getKey(), modernTexture(ns, t.getValue().getAsString()));
+                }
+            }
+            if (textures != null) textures.forEach((k, v) -> merged.put(k, v == null || v.isEmpty() ? v : modernTexture(ns, v)));
+            int x = variant.has("x") && variant.get("x").isJsonPrimitive() ? variant.get("x").getAsInt() : 0;
+            int y = variant.has("y") && variant.get("y").isJsonPrimitive() ? variant.get("y").getAsInt() : 0;
+            boolean lock = uvlock || variant.has("uvlock") && variant.get("uvlock").isJsonPrimitive() && variant.get("uvlock").getAsBoolean();
+            return JsonBake1122.bake(parent, merged, x, y, lock, getter != null ? getter : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter());
+        } catch (RuntimeException e) {
+            RenderErrors1122.report("baking the retextured blockstate variant " + location, e);
+            return null;
+        }
+    }
+
     /** The modern model location of a legacy variant's model name, or null for the ones code draws. */
     private static ResourceLocation parentOf(String ns, String model) {
         if (model.equals("builtin/generated") || model.equals("minecraft:builtin/generated") || model.equals("item/generated")) return ResourceLocation.withDefaultNamespace("item/generated");
@@ -245,7 +278,7 @@ public final class OrphanVariants1122 {
     }
 
     private static JsonObject read(String path) {
-        try (var in = Thread.currentThread().getContextClassLoader().getResourceAsStream(path)) {
+        try (var in = org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.open(path, Thread.currentThread().getContextClassLoader())) {
             if (in == null) return null;
             JsonElement root = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8));
             return root.isJsonObject() ? root.getAsJsonObject() : null;

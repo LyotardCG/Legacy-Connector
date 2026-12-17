@@ -24,8 +24,17 @@ public enum LegacyVersion {
      * translated to 1.4.7 and run on the same shim and bridges, so objects and numeric ids behave as for {@link #V1_4_7}; only the version
      * the mod was written for differs. Declared last so the ordinals of the other constants stay.
      */
-    V1_2_5("1.2.5");
-
+    V1_2_5("1.2.5"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.7.2 mods (Forge 10.12.x), on by default ({@code versions.minecraft172=false} turns it off). They run on the 1.7.10 shim as they are (SRG names,
+     * {@code cpw.mods.fml}), so objects behave exactly as for {@link #V1_7_10}; only the version the mod was written for differs. Declared last so the ordinals of the other constants stay.
+     */
+    V1_7_2("1.7.2"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.11.2 mods (alpha). They are translated like 1.12.2 mods and run on the 1.12.2 shim and bridges, so objects behave
+     * as for {@link #V1_12_2}; only the version the mod was written for differs. Declared after 1.7.2 so the ordinals of the other constants stay.
+     */
+    V1_11_2("1.11.2");
     private final String id;
 
     LegacyVersion(String id) {
@@ -48,7 +57,8 @@ public enum LegacyVersion {
      * version is its own family. Added in API 0.2.
      */
     public LegacyVersion family() {
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 ? V1_7_10 : this;
+        if (this == V1_11_2) return V1_12_2;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_7_2 ? V1_7_10 : this;
     }
 
     /** True for 1.2.5, 1.4.7, 1.5.2 and 1.6.4: blocks and items have numeric ids (a separate id space per version). Added in API 0.2. */

@@ -56,6 +56,7 @@ public class EntityDataManager {
             else if (name.endsWith(".net.minecraft.entity.EntityAgeable")) n += 1;
             else if (name.endsWith(".net.minecraft.entity.passive.EntityTameable")) n += 2;
             else if (name.endsWith(".net.minecraft.entity.player.EntityPlayer")) n += 6;
+            else if (name.endsWith(".net.minecraft.entity.item.EntityItem")) n += 1;
         }
         return n;
     }

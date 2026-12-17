@@ -6,7 +6,16 @@ public final class MCPVersion {
     }
 
     public static String getMCVersion() {
-        return net.minecraft.SharedConstants.getCurrentVersion().getName();
+        try {
+            return net.minecraft.SharedConstants.getCurrentVersion().getName();
+        } catch (IllegalStateException notYet) {
+            // asked during early loading (a mixin plugin or a static initializer run by the mixin audit), before Minecraft detected its version
+            try {
+                return net.neoforged.fml.loading.FMLLoader.versionInfo().mcVersion();
+            } catch (Throwable t) {
+                return "1.21.1";
+            }
+        }
     }
 
     public static String getMCPVersion() {

@@ -13,7 +13,6 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -43,6 +42,11 @@ public class LegacyEndChunkGenerator extends NoiseBasedChunkGenerator {
     public LegacyEndChunkGenerator(BiomeSource biomeSource, Holder<NoiseGeneratorSettings> settings) {
         super(biomeSource, settings);
         this.legacy = new LegacyChunkGenerator(1, biomeSource);
+    }
+
+    /** Whether {@link #getBaseHeight} is the noise terrain's own height at this column (not the legacy main island's stand-in). */
+    public static boolean exactBaseHeight(int x, int z) {
+        return !central(x >> 4, z >> 4);
     }
 
     private static boolean central(int chunkX, int chunkZ) {
@@ -92,7 +96,8 @@ public class LegacyEndChunkGenerator extends NoiseBasedChunkGenerator {
 
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
-        return central(x >> 4, z >> 4) ? new NoiseColumn(level.getMinBuildHeight(), new BlockState[0]) : super.getBaseColumn(x, z, level, random);
+        // the main island is the legacy provider's terrain: predicted as LegacyChunkGenerator does for far reads of populators
+        return central(x >> 4, z >> 4) ? legacy.getBaseColumn(x, z, level, random) : super.getBaseColumn(x, z, level, random);
     }
 
     @Override

@@ -16,7 +16,6 @@ public class BlockGravel extends BlockFalling {
 
     @Override
     public Item getItemDropped(int meta, Random random, int fortune) {
-        if (mcc$vanilla != null) return super.getItemDropped(meta, random, fortune);
         if (fortune > 3) fortune = 3;
         return random.nextInt(10 - fortune * 3) == 0 ? Items.flint : Item.getItemFromBlock(this);
     }

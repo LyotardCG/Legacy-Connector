@@ -87,10 +87,13 @@ public class FoodStats {
     }
 
     public void addStats(int foodLevelIn, float foodSaturationModifier) {
+        // coremod hook site (no-op unless listed): FoodData.eat is the place (FoodDataGame1122Mixin, CoremodSitesGame1122.FOOD_ADDITION)
         modern.eat(foodLevelIn, foodSaturationModifier);
     }
 
     public void addStats(legacyconnector.v1_12_2.net.minecraft.item.ItemFood foodItem, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+        // coremod hook site (no-op unless listed)
+        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodListed() && org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodStatsAdded(this, foodItem, stack)) return;
         addStats(foodItem.getHealAmount(stack), foodItem.getSaturationModifier(stack));
     }
 

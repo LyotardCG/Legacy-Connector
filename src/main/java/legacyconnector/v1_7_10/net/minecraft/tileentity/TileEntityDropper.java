@@ -9,4 +9,9 @@ public class TileEntityDropper extends TileEntityDispenser {
     public TileEntityDropper(net.minecraft.world.level.block.entity.DispenserBlockEntity dropper) {
         super(dropper);
     }
+
+    @Override
+    public String getInventoryName() {
+        return hasCustomInventoryName() ? super.getInventoryName() : "container.dropper";
+    }
 }

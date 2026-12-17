@@ -31,10 +31,13 @@ public final class VanillaRecipes1710 {
 
     private VanillaRecipes1710() {}
 
-    /** The vanilla recipes as legacy recipe objects (empty until a server's recipe manager holds them). */
+    /**
+     * The game's crafting recipes as legacy recipe objects (empty until a server's recipe manager holds them): vanilla's and those of modern
+     * mods and data packs, so a legacy mod deriving values from the list (EMC, aspects, element values, recipe pages) covers their items too.
+     */
     public static List<IRecipe> views() {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return List.of();
+        if (server == null) return fromPack();
         var manager = server.getRecipeManager();
         Object key = manager;
         if (cachedFor == key) return cached;
@@ -42,8 +45,10 @@ public final class VanillaRecipes1710 {
             if (cachedFor == key) return cached;
             List<IRecipe> out = new ArrayList<>();
             int failed = 0;
-            for (CraftingRecipe holder : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
-                if (!"minecraft".equals(holder.getId().getNamespace())) continue;
+            for (RecipeHolder<CraftingRecipe> holder : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
+                // every crafting recipe the game has (vanilla, modern mods, data packs, mods of other legacy versions), except the ones legacy
+                // mods registered here: those are in the list already, as the mods' own objects
+                if (RecipeBridge.isBridged(holder.id()) || holder.value().getClass().getName().startsWith("org.kylepitcock.legacyconnector.")) continue;
                 try {
                     IRecipe view = view(holder, server.registryAccess());
                     if (view != null) out.add(view);
@@ -53,7 +58,7 @@ public final class VanillaRecipes1710 {
             }
             cached = List.copyOf(out);
             cachedFor = key;
-            LOG.info("Offering {} vanilla crafting recipes to legacy mods through CraftingManager.getRecipeList() ({} not convertible)", out.size(), failed);
+            LOG.info("Offering {} vanilla and modern crafting recipes to legacy mods through CraftingManager.getRecipeList() ({} not convertible)", out.size(), failed);
             return cached;
         }
     }
@@ -67,46 +72,98 @@ public final class VanillaRecipes1710 {
             int w = shaped.getWidth();
             int h = shaped.getHeight();
             Object[] cells = new Object[w * h];
-            boolean simple = true;
-            for (int i = 0; i < cells.length; i++) {
-                cells[i] = cell(shaped.getIngredients().get(i));
-                if (cells[i] instanceof List) simple = false;
-            }
-            if (simple) {
-                ItemStack[] items = new ItemStack[cells.length];
-                for (int i = 0; i < items.length; i++) items[i] = (ItemStack) cells[i];
-                return new ShapedRecipes(w, h, items, output);
-            }
-            List<Object> args = new ArrayList<>();
-            for (int y = 0; y < h; y++) {
-                StringBuilder row = new StringBuilder();
-                for (int x = 0; x < w; x++) row.append(cells[y * w + x] == null ? ' ' : (char) ('a' + y * w + x));
-                args.add(row.toString());
-            }
-            for (int i = 0; i < cells.length; i++) {
-                if (cells[i] == null) continue;
-                args.add((char) ('a' + i));
-                args.add(cells[i]);
-            }
-            return new ShapedOreRecipe(output, args.toArray());
+            for (int i = 0; i < cells.length; i++) cells[i] = cell(shaped.getIngredients().get(i));
+            return shaped(w, h, cells, output);
         }
         if (recipe instanceof ShapelessRecipe shapeless) {
             List<Object> cells = new ArrayList<>();
-            boolean simple = true;
             for (Ingredient ing : shapeless.getIngredients()) {
                 Object cell = cell(ing);
-                if (cell == null) continue;
-                if (cell instanceof List) simple = false;
-                cells.add(cell);
+                if (cell != null) cells.add(cell);
             }
-            if (simple) {
-                List<ItemStack> items = new ArrayList<>();
-                for (Object c : cells) items.add((ItemStack) c);
-                return new ShapelessRecipes(output, items);
-            }
-            return new ShapelessOreRecipe(output, cells.toArray());
+            return shapeless(cells, output);
         }
         return null;
+    }
+
+    private static IRecipe shaped(int w, int h, Object[] cells, ItemStack output) {
+        boolean simple = true;
+        for (Object c : cells) if (c instanceof List) simple = false;
+        if (simple) {
+            ItemStack[] items = new ItemStack[cells.length];
+            for (int i = 0; i < items.length; i++) items[i] = (ItemStack) cells[i];
+            return new ShapedRecipes(w, h, items, output);
+        }
+        List<Object> args = new ArrayList<>();
+        for (int y = 0; y < h; y++) {
+            StringBuilder row = new StringBuilder();
+            for (int x = 0; x < w; x++) row.append(cells[y * w + x] == null ? ' ' : (char) ('a' + y * w + x));
+            args.add(row.toString());
+        }
+        for (int i = 0; i < cells.length; i++) {
+            if (cells[i] == null) continue;
+            args.add((char) ('a' + i));
+            args.add(cells[i]);
+        }
+        return new ShapedOreRecipe(output, args.toArray());
+    }
+
+    private static IRecipe shapeless(List<Object> cells, ItemStack output) {
+        boolean simple = true;
+        for (Object c : cells) if (c instanceof List) simple = false;
+        if (simple) {
+            List<ItemStack> items = new ArrayList<>();
+            for (Object c : cells) items.add((ItemStack) c);
+            return new ShapelessRecipes(output, items);
+        }
+        return new ShapelessOreRecipe(output, cells.toArray());
+    }
+
+    private static volatile List<IRecipe> fromPack;
+
+    /**
+     * The vanilla pack's recipes while no server runs (mods load, a menu screen): 1.7.10's list held them from the start, and a mod derives
+     * from them in its load phases (Thermal Expansion's sawmill and its log to planks recipes). Once a server runs, its recipe manager answers.
+     */
+    private static List<IRecipe> fromPack() {
+        List<IRecipe> local = fromPack;
+        if (local != null) return local;
+        synchronized (VanillaRecipes1710.class) {
+            if (fromPack != null) return fromPack;
+            List<IRecipe> out = new ArrayList<>();
+            int failed = 0;
+            for (var recipe : org.kylepitcock.legacyconnector.core.ModernCrafting.recipes()) {
+                try {
+                    ItemStack output = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(recipe.result(), recipe.count()));
+                    if (output == null) continue;
+                    List<Object> cells = new ArrayList<>();
+                    for (List<net.minecraft.world.item.Item> options : recipe.cells()) cells.add(cell(options));
+                    IRecipe view;
+                    if (recipe.shaped()) {
+                        view = shaped(recipe.width(), recipe.height(), cells.toArray(), output);
+                    } else {
+                        cells.removeIf(java.util.Objects::isNull);
+                        view = shapeless(cells, output);
+                    }
+                    if (view != null) out.add(view);
+                } catch (RuntimeException | LinkageError e) {
+                    failed++;
+                }
+            }
+            fromPack = List.copyOf(out);
+            LOG.info("Offering {} vanilla crafting recipes read from the game's data pack to legacy mods while no world is loaded ({} not convertible)", out.size(), failed);
+            return fromPack;
+        }
+    }
+
+    private static Object cell(List<net.minecraft.world.item.Item> options) {
+        List<ItemStack> stacks = new ArrayList<>();
+        for (net.minecraft.world.item.Item item : options) {
+            ItemStack one = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(item));
+            if (one != null) stacks.add(one);
+        }
+        if (stacks.isEmpty()) return null;
+        return stacks.size() == 1 ? stacks.get(0) : stacks;
     }
 
     /** An ingredient as Forge's recipes held it: one stack, or the list of stacks it accepts; null for an empty cell. */

@@ -36,12 +36,18 @@ public class Gui {
 
     public static void drawRect(int left, int top, int right, int bottom, int color) {
         var gui = RenderContext.gui();
-        if (gui != null) gui.fill(left, top, right, bottom, color);
+        // over what was drawn before when the legacy code runs without depth testing (a tooltip box lies over the item icons)
+        if (gui != null) RenderContext.mcc$fill(gui, left, top, right, bottom, color);
     }
 
     protected void drawGradientRect(int left, int top, int right, int bottom, int startColor, int endColor) {
         var gui = RenderContext.gui();
-        if (gui != null) gui.fillGradient(left, top, right, bottom, startColor, endColor);
+        if (gui == null) return;
+        // 1.12 drew the gradient at zLevel: tooltips raise it to 300 (and drop the depth test) to lie over the item icons and their counts,
+        // which the modern screen draws at z 100 to 200; at z 0 the icons, the stack counts and tab titles covered the tooltip
+        int z = Math.max(0, (int) zLevel);
+        var type = RenderContext.mcc$guiDepthOff() ? net.minecraft.client.renderer.RenderType.guiOverlay() : net.minecraft.client.renderer.RenderType.gui();
+        gui.fillGradient(type, left, top, right, bottom, startColor, endColor, z);
     }
 
     public void drawCenteredString(FontRenderer font, String text, int x, int y, int color) {

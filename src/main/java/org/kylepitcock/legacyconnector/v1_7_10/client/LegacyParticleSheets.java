@@ -20,6 +20,8 @@ public final class LegacyParticleSheets {
     public static final ResourceLocation PARTICLES = ResourceLocation.withDefaultNamespace("textures/particle/particles.png");
     public static final ResourceLocation EXPLOSION = ResourceLocation.withDefaultNamespace("textures/entity/explosion.png");
     public static final ResourceLocation FOOTPRINT = ResourceLocation.withDefaultNamespace("textures/particle/footprint.png");
+    /** 1.9 to 1.12 sweep attack sheet (128x32: 4 x 2 frames of 32x16), which 1.13 replaced by textures/particle/sweep_0..7. */
+    public static final ResourceLocation SWEEP = ResourceLocation.withDefaultNamespace("textures/entity/sweep.png");
     private static final Map<String, Boolean> DONE = new HashMap<>();
 
     private LegacyParticleSheets() {}
@@ -34,6 +36,10 @@ public final class LegacyParticleSheets {
             case "textures/entity/explosion.png" -> {
                 ensure(path, LegacyParticleSheets::explosion, EXPLOSION);
                 return EXPLOSION;
+            }
+            case "textures/entity/sweep.png" -> {
+                ensure(path, LegacyParticleSheets::sweep, SWEEP);
+                return SWEEP;
             }
             case "textures/particle/footprint.png" -> {
                 ensure(path, LegacyParticleSheets::footprint, FOOTPRINT);
@@ -92,6 +98,26 @@ public final class LegacyParticleSheets {
         if (probe != null) probe.close();
         NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, cell * 4, cell * 4, true);
         for (int i = 0; i < 16; i++) copy(sheet, read("textures/particle/explosion_" + i + ".png"), cell, i % 4, i / 4);
+        return sheet;
+    }
+
+    /** Frame k is the middle half (rows 8..23 of 32) of sprite sweep_k, at column k % 4, row k / 4 of 32x16 cells. */
+    private static NativeImage sweep() {
+        NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 128, 32, true);
+        for (int k = 0; k < 8; k++) {
+            NativeImage sprite = read("textures/particle/sweep_" + k + ".png");
+            if (sprite == null) continue;
+            try {
+                int w = sprite.getWidth(), h = Math.min(sprite.getHeight(), sprite.getWidth());
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 32; x++) {
+                        sheet.setPixelRGBA((k % 4) * 32 + x, (k / 4) * 16 + y, sprite.getPixelRGBA(x * w / 32, (8 + y) * h / 32));
+                    }
+                }
+            } finally {
+                sprite.close();
+            }
+        }
         return sheet;
     }
 

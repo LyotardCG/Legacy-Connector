@@ -16,15 +16,16 @@ import org.slf4j.LoggerFactory;
 public final class LegacyIcons {
     public static final ResourceLocation LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/icons.png");
     private static boolean done;
+    /** Sprites found by the build under way. */
+    private static int found;
 
     private LegacyIcons() {}
 
     /** Registers the sheet the first time anything binds it (render thread). */
     public static void ensure() {
-        if (done || !RenderSystem.isOnRenderThread()) return;
-        done = true;
-        // the host still ships the sheet (Minecraft before 1.20.2): composing it would replace the real one with an empty one
-        if (net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(LOCATION).isPresent()) return;
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (done) return;
+        found = 0;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
             // crosshair, health containers and hearts (normal, blinking, poisoned, withered), hardcore row
@@ -64,7 +65,20 @@ public final class LegacyIcons {
             put(sheet, "experience_bar_progress", 0, 69);
             put(sheet, "jump_bar_background", 0, 84);
             put(sheet, "jump_bar_progress", 0, 89);
+            // attack indicator row of 1.9+ (1.12): hotbar variant 18x18, crosshair bar 16x4 and the full-charge sword 16x16
+            put(sheet, "hotbar_attack_indicator_background", 0, 94);
+            put(sheet, "hotbar_attack_indicator_progress", 18, 94);
+            put(sheet, "crosshair_attack_indicator_background", 36, 94);
+            put(sheet, "crosshair_attack_indicator_progress", 52, 94);
+            put(sheet, "crosshair_attack_indicator_full", 68, 94);
+            // Bound before the game's resources had loaded (a mod binding it while it starts), no sprite is found: an empty sheet kept for
+            // good drew Tinkers' Construct's hearts invisible. Nothing is registered then, and the next bind tries again.
+            if (found < 8) {
+                sheet.close();
+                return;
+            }
             Minecraft.getInstance().getTextureManager().register(LOCATION, new DynamicTexture(sheet));
+            done = true;
         } catch (RuntimeException e) {
             LoggerFactory.getLogger("LegacyConnector/Hud").warn("Could not compose the legacy icons sheet: {}", e.toString());
         }
@@ -76,6 +90,7 @@ public final class LegacyIcons {
         if (resource.isEmpty()) return;
         try (InputStream in = resource.get().open(); NativeImage sprite = NativeImage.read(in)) {
             sprite.copyRect(sheet, 0, 0, x, y, Math.min(sprite.getWidth(), 256 - x), Math.min(sprite.getHeight(), 256 - y), false, false);
+            found++;
         } catch (java.io.IOException | RuntimeException e) {
             // a sprite this version of the game does not have leaves its place empty
         }

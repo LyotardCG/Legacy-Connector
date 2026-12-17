@@ -67,10 +67,6 @@ public class ItemPredicate {
             if (factory != null) return factory.apply(json);
             throw new JsonSyntaxException("There is no ItemPredicate of type " + rl);
         }
-        for (String key : json.keySet()) {
-            if (!java.util.Set.of("item", "items", "data", "count", "durability", "enchantments", "potion", "nbt").contains(key))
-                throw new JsonSyntaxException("Unsupported item predicate field " + key);
-        }
         if (json.has("item") && json.has("items")) throw new JsonSyntaxException("Item predicate cannot specify both item and items");
         MinMaxBounds count = MinMaxBounds.deserialize(json.get("count"));
         MinMaxBounds durability = MinMaxBounds.deserialize(json.get("durability"));

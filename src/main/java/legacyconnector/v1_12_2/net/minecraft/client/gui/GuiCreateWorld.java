@@ -56,6 +56,16 @@ public class GuiCreateWorld extends GuiScreen {
         return parentScreen;
     }
 
+    /** 1.12's toggle between the main and the "more world options" page: shows the buttons of the page in view (mods call it by reflection). */
+    private void updateDisplayState() {
+        boolean more = inMoreWorldOptionsDisplay;
+        if (btnGameMode != null) btnGameMode.visible = !more;
+        for (GuiButton b : new GuiButton[] {btnMapFeatures, btnBonusItems, btnMapType, btnAllowCommands}) if (b != null) b.visible = more;
+        if (btnCustomizeType != null) btnCustomizeType.visible = more;
+        if (worldNameField != null) worldNameField.setVisible(!more);
+        if (worldSeedField != null) worldSeedField.setVisible(more);
+    }
+
     @Override
     public boolean doesGuiPauseGame() {
         return false;

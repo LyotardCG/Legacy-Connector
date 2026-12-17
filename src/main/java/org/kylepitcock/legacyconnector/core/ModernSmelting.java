@@ -53,18 +53,7 @@ public final class ModernSmelting {
                     // an unreadable recipe is left out
                 }
             });
-            Map<ResourceLocation, JsonObject> tags = new HashMap<>();
-            pack.listResources(PackType.SERVER_DATA, "minecraft", "tags/items", (id, supplier) -> {
-                try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
-                    JsonElement json = JsonParser.parseReader(in);
-                    if (json.isJsonObject()) {
-                        String path = id.getPath(); // tags/items/<name>.json (1.20.1 folder)
-                        tags.put(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path.substring("tags/items/".length(), path.length() - ".json".length())), json.getAsJsonObject());
-                    }
-                } catch (IOException | RuntimeException e) {
-                    // an unreadable tag is left out
-                }
-            });
+            Map<ResourceLocation, JsonObject> tags = tagFiles(pack);
             Set<Item> seen = new LinkedHashSet<>();
             for (JsonObject recipe : recipes) {
                 JsonElement result = recipe.get("result");
@@ -102,7 +91,24 @@ public final class ModernSmelting {
         return List.copyOf(out);
     }
 
-    private static void expand(ResourceLocation tag, Map<ResourceLocation, JsonObject> tags, List<Item> into, Set<ResourceLocation> visiting) {
+    /** The item tag files of a pack, by tag id. */
+    static Map<ResourceLocation, JsonObject> tagFiles(net.minecraft.server.packs.PackResources pack) {
+        Map<ResourceLocation, JsonObject> tags = new HashMap<>();
+        pack.listResources(PackType.SERVER_DATA, "minecraft", "tags/item", (id, supplier) -> {
+            try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
+                JsonElement json = JsonParser.parseReader(in);
+                if (json.isJsonObject()) {
+                    String path = id.getPath(); // tags/item/<name>.json
+                    tags.put(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path.substring("tags/item/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                }
+            } catch (IOException | RuntimeException e) {
+                // an unreadable tag is left out
+            }
+        });
+        return tags;
+    }
+
+    static void expand(ResourceLocation tag, Map<ResourceLocation, JsonObject> tags, List<Item> into, Set<ResourceLocation> visiting) {
         JsonObject json = tags.get(tag);
         if (json == null || !visiting.add(tag) || !json.has("values") || !json.get("values").isJsonArray()) return;
         for (JsonElement v : json.getAsJsonArray("values")) {
@@ -118,7 +124,7 @@ public final class ModernSmelting {
         }
     }
 
-    private static Item item(String id) {
+    static Item item(String id) {
         if (id == null) return null;
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) return null;
@@ -126,7 +132,7 @@ public final class ModernSmelting {
         return item == Items.AIR ? null : item;
     }
 
-    private static String string(JsonObject o, String key) {
+    static String string(JsonObject o, String key) {
         JsonElement e = o.get(key);
         return e != null && e.isJsonPrimitive() ? e.getAsString() : null;
     }

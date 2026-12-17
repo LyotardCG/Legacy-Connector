@@ -1,0 +1,195 @@
+# Forge class renames and moves of this stage (old Forge name TAB newer Forge name TAB provenance), applied to a jar's Forge classes before the
+# 1.20.1 Forge-to-NeoForge renames; composed over the stage chain (a name an earlier stage produces is renamed again by a later one). gen = emitted
+# by tools/dev/forge_class_moves.py (replaced on every run), hand = curated (wins over gen for the same old name). An identity row cancels a
+# generated one.
+# Hand rows: classes Forge 41 renamed (1.19), checked against the Forge 40.2.10 and 43.3.13 class lists; their members keep their names but for
+# the rows of forge-members.tsv.
+net/minecraftforge/client/event/ColorHandlerEvent	net/minecraftforge/client/event/RegisterColorHandlersEvent	hand
+net/minecraftforge/client/event/ColorHandlerEvent$Block	net/minecraftforge/client/event/RegisterColorHandlersEvent$Block	hand
+net/minecraftforge/client/event/ColorHandlerEvent$Item	net/minecraftforge/client/event/RegisterColorHandlersEvent$Item	hand
+net/minecraftforge/client/event/ParticleFactoryRegisterEvent	net/minecraftforge/client/event/RegisterParticleProvidersEvent	hand
+net/minecraftforge/client/event/InputEvent$KeyInputEvent	net/minecraftforge/client/event/InputEvent$Key	hand
+net/minecraftforge/client/event/InputEvent$RawMouseEvent	net/minecraftforge/client/event/InputEvent$MouseButton$Pre	hand
+net/minecraftforge/client/event/InputEvent$MouseInputEvent	net/minecraftforge/client/event/InputEvent$MouseButton$Post	hand
+net/minecraftforge/client/event/InputEvent$MouseScrollEvent	net/minecraftforge/client/event/InputEvent$MouseScrollingEvent	hand
+net/minecraftforge/client/event/InputEvent$ClickInputEvent	net/minecraftforge/client/event/InputEvent$InteractionKeyMappingTriggered	hand
+net/minecraftforge/client/event/ScreenOpenEvent	net/minecraftforge/client/event/ScreenEvent$Opening	hand
+net/minecraftforge/client/event/ScreenEvent$InitScreenEvent	net/minecraftforge/client/event/ScreenEvent$Init	hand
+net/minecraftforge/client/event/ScreenEvent$InitScreenEvent$Pre	net/minecraftforge/client/event/ScreenEvent$Init$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$InitScreenEvent$Post	net/minecraftforge/client/event/ScreenEvent$Init$Post	hand
+net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent	net/minecraftforge/client/event/ScreenEvent$Render	hand
+net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent$Pre	net/minecraftforge/client/event/ScreenEvent$Render$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent$Post	net/minecraftforge/client/event/ScreenEvent$Render$Post	hand
+net/minecraftforge/client/event/ScreenEvent$BackgroundDrawnEvent	net/minecraftforge/client/event/ScreenEvent$BackgroundRendered	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyEvent	net/minecraftforge/client/event/ScreenEvent$KeyInput	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyPressedEvent	net/minecraftforge/client/event/ScreenEvent$KeyPressed	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyPressedEvent$Pre	net/minecraftforge/client/event/ScreenEvent$KeyPressed$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyPressedEvent$Post	net/minecraftforge/client/event/ScreenEvent$KeyPressed$Post	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyReleasedEvent	net/minecraftforge/client/event/ScreenEvent$KeyReleased	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyReleasedEvent$Pre	net/minecraftforge/client/event/ScreenEvent$KeyReleased$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardKeyReleasedEvent$Post	net/minecraftforge/client/event/ScreenEvent$KeyReleased$Post	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardCharTypedEvent	net/minecraftforge/client/event/ScreenEvent$CharacterTyped	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardCharTypedEvent$Pre	net/minecraftforge/client/event/ScreenEvent$CharacterTyped$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$KeyboardCharTypedEvent$Post	net/minecraftforge/client/event/ScreenEvent$CharacterTyped$Post	hand
+net/minecraftforge/client/event/ScreenEvent$MouseInputEvent	net/minecraftforge/client/event/ScreenEvent$MouseInput	hand
+net/minecraftforge/client/event/ScreenEvent$MouseClickedEvent	net/minecraftforge/client/event/ScreenEvent$MouseButtonPressed	hand
+net/minecraftforge/client/event/ScreenEvent$MouseClickedEvent$Pre	net/minecraftforge/client/event/ScreenEvent$MouseButtonPressed$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$MouseClickedEvent$Post	net/minecraftforge/client/event/ScreenEvent$MouseButtonPressed$Post	hand
+net/minecraftforge/client/event/ScreenEvent$MouseReleasedEvent	net/minecraftforge/client/event/ScreenEvent$MouseButtonReleased	hand
+net/minecraftforge/client/event/ScreenEvent$MouseReleasedEvent$Pre	net/minecraftforge/client/event/ScreenEvent$MouseButtonReleased$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$MouseReleasedEvent$Post	net/minecraftforge/client/event/ScreenEvent$MouseButtonReleased$Post	hand
+net/minecraftforge/client/event/ScreenEvent$MouseDragEvent	net/minecraftforge/client/event/ScreenEvent$MouseDragged	hand
+net/minecraftforge/client/event/ScreenEvent$MouseDragEvent$Pre	net/minecraftforge/client/event/ScreenEvent$MouseDragged$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$MouseDragEvent$Post	net/minecraftforge/client/event/ScreenEvent$MouseDragged$Post	hand
+net/minecraftforge/client/event/ScreenEvent$MouseScrollEvent	net/minecraftforge/client/event/ScreenEvent$MouseScrolled	hand
+net/minecraftforge/client/event/ScreenEvent$MouseScrollEvent$Pre	net/minecraftforge/client/event/ScreenEvent$MouseScrolled$Pre	hand
+net/minecraftforge/client/event/ScreenEvent$MouseScrollEvent$Post	net/minecraftforge/client/event/ScreenEvent$MouseScrolled$Post	hand
+net/minecraftforge/client/event/ContainerScreenEvent$DrawBackground	net/minecraftforge/client/event/ContainerScreenEvent$Render$Background	hand
+net/minecraftforge/client/event/ContainerScreenEvent$DrawForeground	net/minecraftforge/client/event/ContainerScreenEvent$Render$Foreground	hand
+net/minecraftforge/client/event/DrawSelectionEvent	net/minecraftforge/client/event/RenderHighlightEvent	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightBlock	net/minecraftforge/client/event/RenderHighlightEvent$Block	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightEntity	net/minecraftforge/client/event/RenderHighlightEvent$Entity	hand
+net/minecraftforge/client/event/EntityViewRenderEvent	net/minecraftforge/client/event/ViewportEvent	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$CameraSetup	net/minecraftforge/client/event/ViewportEvent$ComputeCameraAngles	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$FieldOfView	net/minecraftforge/client/event/ViewportEvent$ComputeFov	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$FogColors	net/minecraftforge/client/event/ViewportEvent$ComputeFogColor	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$RenderFogEvent	net/minecraftforge/client/event/ViewportEvent$RenderFog	hand
+net/minecraftforge/client/event/FOVModifierEvent	net/minecraftforge/client/event/ComputeFovModifierEvent	hand
+net/minecraftforge/client/event/RenderBlockOverlayEvent	net/minecraftforge/client/event/RenderBlockScreenEffectEvent	hand
+net/minecraftforge/client/event/RenderBlockOverlayEvent$OverlayType	net/minecraftforge/client/event/RenderBlockScreenEffectEvent$OverlayType	hand
+net/minecraftforge/client/event/RenderNameplateEvent	net/minecraftforge/client/event/RenderNameTagEvent	hand
+net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggedInEvent	net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggingIn	hand
+net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggedOutEvent	net/minecraftforge/client/event/ClientPlayerNetworkEvent$LoggingOut	hand
+net/minecraftforge/client/event/ClientPlayerNetworkEvent$RespawnEvent	net/minecraftforge/client/event/ClientPlayerNetworkEvent$Clone	hand
+net/minecraftforge/client/event/sound/SoundLoadEvent	net/minecraftforge/client/event/sound/SoundEngineLoadEvent	hand
+net/minecraftforge/client/event/ModelBakeEvent	net/minecraftforge/client/event/ModelEvent$BakingCompleted	hand
+net/minecraftforge/client/ConfigGuiHandler	net/minecraftforge/client/ConfigScreenHandler	hand
+net/minecraftforge/client/ConfigGuiHandler$ConfigGuiFactory	net/minecraftforge/client/ConfigScreenHandler$ConfigScreenFactory	hand
+net/minecraftforge/client/gui/GuiUtils	net/minecraftforge/client/gui/ScreenUtils	hand
+net/minecraftforge/client/settings/KeyBindingMap	net/minecraftforge/client/settings/KeyMappingLookup	hand
+net/minecraftforge/client/IItemRenderProperties	net/minecraftforge/client/extensions/common/IClientItemExtensions	hand
+net/minecraftforge/client/IBlockRenderProperties	net/minecraftforge/client/extensions/common/IClientBlockExtensions	hand
+net/minecraftforge/event/entity/living/LivingEvent$LivingUpdateEvent	net/minecraftforge/event/entity/living/LivingEvent$LivingTickEvent	hand
+net/minecraftforge/event/entity/living/PotionEvent	net/minecraftforge/event/entity/living/MobEffectEvent	hand
+net/minecraftforge/event/entity/living/PotionEvent$PotionAddedEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Added	hand
+net/minecraftforge/event/entity/living/PotionEvent$PotionApplicableEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Applicable	hand
+net/minecraftforge/event/entity/living/PotionEvent$PotionExpiryEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Expired	hand
+net/minecraftforge/event/entity/living/PotionEvent$PotionRemoveEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Remove	hand
+net/minecraftforge/event/world/BlockEvent$BlockToolInteractEvent	net/minecraftforge/event/level/BlockEvent$BlockToolModificationEvent	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings$Mapping	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182$Mapping	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings$Action	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182$Action	hand
+net/minecraftforge/event/RegistryEvent$IdMappingEvent	org/kylepitcock/legacyconnector/v1_18_2/migrate/IdMapping1182	hand
+net/minecraftforge/event/RegistryEvent$IdMappingEvent$ModRemapping	org/kylepitcock/legacyconnector/v1_18_2/migrate/IdMapping1182$ModRemapping	hand
+net/minecraftforge/common/world/ForgeWorldPreset	org/kylepitcock/legacyconnector/v1_18_2/world/ForgeWorldPreset1182	hand
+net/minecraftforge/common/crafting/NBTIngredient	net/minecraftforge/common/crafting/StrictNBTIngredient	hand
+net/minecraftforge/client/gui/ScrollPanel	net/minecraftforge/client/gui/widget/ScrollPanel	gen
+net/minecraftforge/client/model/ModelDataManager	net/minecraftforge/client/model/data/ModelDataManager	gen
+net/minecraftforge/client/model/data/IDynamicBakedModel	net/minecraftforge/client/model/IDynamicBakedModel	gen
+net/minecraftforge/common/model/TransformationHelper	net/minecraftforge/common/util/TransformationHelper	gen
+net/minecraftforge/common/model/TransformationHelper$Deserializer	net/minecraftforge/common/util/TransformationHelper$Deserializer	gen
+net/minecraftforge/common/util/WorldCapabilityData	net/minecraftforge/common/util/LevelCapabilityData	gen
+net/minecraftforge/event/TickEvent$WorldTickEvent	net/minecraftforge/event/TickEvent$LevelTickEvent	gen
+net/minecraftforge/event/entity/EntityJoinWorldEvent	net/minecraftforge/event/entity/EntityJoinLevelEvent	gen
+net/minecraftforge/event/entity/EntityLeaveWorldEvent	net/minecraftforge/event/entity/EntityLeaveLevelEvent	gen
+net/minecraftforge/event/world/BlockEvent	net/minecraftforge/event/level/BlockEvent	gen
+net/minecraftforge/event/world/BlockEvent$BlockToolModificationEvent	net/minecraftforge/event/level/BlockEvent$BlockToolModificationEvent	gen
+net/minecraftforge/event/world/BlockEvent$BreakEvent	net/minecraftforge/event/level/BlockEvent$BreakEvent	gen
+net/minecraftforge/event/world/BlockEvent$CreateFluidSourceEvent	net/minecraftforge/event/level/BlockEvent$CreateFluidSourceEvent	gen
+net/minecraftforge/event/world/BlockEvent$CropGrowEvent	net/minecraftforge/event/level/BlockEvent$CropGrowEvent	gen
+net/minecraftforge/event/world/BlockEvent$CropGrowEvent$Post	net/minecraftforge/event/level/BlockEvent$CropGrowEvent$Post	gen
+net/minecraftforge/event/world/BlockEvent$CropGrowEvent$Pre	net/minecraftforge/event/level/BlockEvent$CropGrowEvent$Pre	gen
+net/minecraftforge/event/world/BlockEvent$EntityMultiPlaceEvent	net/minecraftforge/event/level/BlockEvent$EntityMultiPlaceEvent	gen
+net/minecraftforge/event/world/BlockEvent$EntityPlaceEvent	net/minecraftforge/event/level/BlockEvent$EntityPlaceEvent	gen
+net/minecraftforge/event/world/BlockEvent$FarmlandTrampleEvent	net/minecraftforge/event/level/BlockEvent$FarmlandTrampleEvent	gen
+net/minecraftforge/event/world/BlockEvent$FluidPlaceBlockEvent	net/minecraftforge/event/level/BlockEvent$FluidPlaceBlockEvent	gen
+net/minecraftforge/event/world/BlockEvent$NeighborNotifyEvent	net/minecraftforge/event/level/BlockEvent$NeighborNotifyEvent	gen
+net/minecraftforge/event/world/BlockEvent$PortalSpawnEvent	net/minecraftforge/event/level/BlockEvent$PortalSpawnEvent	gen
+net/minecraftforge/event/world/ChunkDataEvent	net/minecraftforge/event/level/ChunkDataEvent	gen
+net/minecraftforge/event/world/ChunkDataEvent$Load	net/minecraftforge/event/level/ChunkDataEvent$Load	gen
+net/minecraftforge/event/world/ChunkDataEvent$Save	net/minecraftforge/event/level/ChunkDataEvent$Save	gen
+net/minecraftforge/event/world/ChunkEvent	net/minecraftforge/event/level/ChunkEvent	gen
+net/minecraftforge/event/world/ChunkEvent$Load	net/minecraftforge/event/level/ChunkEvent$Load	gen
+net/minecraftforge/event/world/ChunkEvent$Unload	net/minecraftforge/event/level/ChunkEvent$Unload	gen
+net/minecraftforge/event/world/ChunkWatchEvent	net/minecraftforge/event/level/ChunkWatchEvent	gen
+net/minecraftforge/event/world/ChunkWatchEvent$UnWatch	net/minecraftforge/event/level/ChunkWatchEvent$UnWatch	gen
+net/minecraftforge/event/world/ChunkWatchEvent$Watch	net/minecraftforge/event/level/ChunkWatchEvent$Watch	gen
+net/minecraftforge/event/world/ExplosionEvent	net/minecraftforge/event/level/ExplosionEvent	gen
+net/minecraftforge/event/world/ExplosionEvent$Detonate	net/minecraftforge/event/level/ExplosionEvent$Detonate	gen
+net/minecraftforge/event/world/ExplosionEvent$Start	net/minecraftforge/event/level/ExplosionEvent$Start	gen
+net/minecraftforge/event/world/NoteBlockEvent	net/minecraftforge/event/level/NoteBlockEvent	gen
+net/minecraftforge/event/world/NoteBlockEvent$Change	net/minecraftforge/event/level/NoteBlockEvent$Change	gen
+net/minecraftforge/event/world/NoteBlockEvent$Note	net/minecraftforge/event/level/NoteBlockEvent$Note	gen
+net/minecraftforge/event/world/NoteBlockEvent$Octave	net/minecraftforge/event/level/NoteBlockEvent$Octave	gen
+net/minecraftforge/event/world/NoteBlockEvent$Play	net/minecraftforge/event/level/NoteBlockEvent$Play	gen
+net/minecraftforge/event/world/PistonEvent	net/minecraftforge/event/level/PistonEvent	gen
+net/minecraftforge/event/world/PistonEvent$PistonMoveType	net/minecraftforge/event/level/PistonEvent$PistonMoveType	gen
+net/minecraftforge/event/world/PistonEvent$Post	net/minecraftforge/event/level/PistonEvent$Post	gen
+net/minecraftforge/event/world/PistonEvent$Pre	net/minecraftforge/event/level/PistonEvent$Pre	gen
+net/minecraftforge/event/world/SaplingGrowTreeEvent	net/minecraftforge/event/level/SaplingGrowTreeEvent	gen
+net/minecraftforge/event/world/SleepFinishedTimeEvent	net/minecraftforge/event/level/SleepFinishedTimeEvent	gen
+net/minecraftforge/event/world/WorldEvent	net/minecraftforge/event/level/LevelEvent	gen
+net/minecraftforge/event/world/WorldEvent$CreateSpawnPosition	net/minecraftforge/event/level/LevelEvent$CreateSpawnPosition	gen
+net/minecraftforge/event/world/WorldEvent$Load	net/minecraftforge/event/level/LevelEvent$Load	gen
+net/minecraftforge/event/world/WorldEvent$PotentialSpawns	net/minecraftforge/event/level/LevelEvent$PotentialSpawns	gen
+net/minecraftforge/event/world/WorldEvent$Save	net/minecraftforge/event/level/LevelEvent$Save	gen
+net/minecraftforge/event/world/WorldEvent$Unload	net/minecraftforge/event/level/LevelEvent$Unload	gen
+net/minecraftforge/forge/event/lifecycle/GatherDataEvent	net/minecraftforge/data/event/GatherDataEvent	gen
+net/minecraftforge/forge/event/lifecycle/GatherDataEvent$DataGeneratorConfig	net/minecraftforge/data/event/GatherDataEvent$DataGeneratorConfig	gen
+# Forge 41 removed the registry entry interface; its type argument erased to it in every descriptor: Object (RegistryNames1182 answers the calls)
+net/minecraftforge/registries/IForgeRegistryEntry	java/lang/Object	hand
+# Forge 40's Item, Block, ... extended ForgeRegistryEntry; a parameter typed with it takes them, so it is Object too (a mod's subclass extends Object;
+# names and delegates are rows on Object)
+net/minecraftforge/registries/ForgeRegistryEntry	java/lang/Object	hand
+# Forge 41 merged the model data types into one immutable ModelData (ModelData1182 keeps the old mutable setData)
+net/minecraftforge/client/model/data/IModelData	net/minecraftforge/client/model/data/ModelData	hand
+net/minecraftforge/client/model/data/ModelDataMap	net/minecraftforge/client/model/data/ModelData	hand
+net/minecraftforge/client/model/data/ModelDataMap$Builder	net/minecraftforge/client/model/data/ModelData$Builder	hand
+net/minecraftforge/client/model/data/EmptyModelData	net/minecraftforge/client/model/data/ModelData	hand
+# events Forge 41 removed: runtime events the layer posts in their place (v1_18_2/client/Client1182)
+net/minecraftforge/client/event/TextureStitchEvent$Pre	org/kylepitcock/legacyconnector/v1_18_2/client/TextureStitchPre1182	hand
+net/minecraftforge/client/event/ModelRegistryEvent	org/kylepitcock/legacyconnector/v1_18_2/client/ModelRegistry1182	hand
+net/minecraftforge/client/event/RenderLevelLastEvent	org/kylepitcock/legacyconnector/v1_18_2/client/RenderLevelLast1182	hand
+# Forge 40 fluid attributes (Forge 41 replaced them with FluidType): a layer class with Forge 40's members, answering a registered fluid type (Fluids1182)
+net/minecraftforge/fluids/FluidAttributes	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182	hand
+net/minecraftforge/fluids/FluidAttributes$Builder	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Builder	hand
+net/minecraftforge/fluids/FluidAttributes$Water	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Water	hand
+# Forge 40 biome hooks (Forge 41 replaced them with biome modifiers and tags): posted from a biome modifier of the layer, answered by biome tags
+net/minecraftforge/event/world/BiomeLoadingEvent	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeLoading1182	hand
+# Forge 1.16-1.18's biome generation builder extended the game's BiomeGenerationSettings.Builder (mods pass it as one); NeoForge's extends only the
+# plain builder: a layer Builder that adds to the modifier's builder
+net/minecraftforge/common/world/BiomeGenerationSettingsBuilder	org/kylepitcock/legacyconnector/v1_18_2/world/GenerationSettingsBuilder1182	hand
+net/minecraftforge/common/BiomeDictionary	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeDictionary1182	hand
+net/minecraftforge/common/BiomeDictionary$Type	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeDictionary1182$Type	hand
+# Forge 40 loot modifier serializers (JSON read/write; Forge 43 made them codecs): registered as the codec of a layer class
+net/minecraftforge/common/loot/GlobalLootModifierSerializer	org/kylepitcock/legacyconnector/v1_18_2/loot/GlobalLootModifierSerializer1182	hand
+# Forge 40 HUD overlays and overlay events (Forge 43 replaced them): layer classes drawn in slot layers next to NeoForge's vanilla GUI layers
+net/minecraftforge/client/gui/IIngameOverlay	org/kylepitcock/legacyconnector/v1_18_2/client/gui/IIngameOverlay1182	hand
+net/minecraftforge/client/gui/ForgeIngameGui	org/kylepitcock/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	hand
+net/minecraftforge/client/gui/OverlayRegistry	org/kylepitcock/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182	hand
+net/minecraftforge/client/gui/OverlayRegistry$OverlayEntry	org/kylepitcock/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182$OverlayEntry	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Pre	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Pre	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Post	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Post	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$PreLayer	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PreLayer	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$PostLayer	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PostLayer	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Text	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Text	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Chat	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Chat	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$BossInfo	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$BossInfo	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$ElementType	hand
+# Forge 40 registry delegates (entry.delegate): one delegate per entry
+net/minecraftforge/registries/IRegistryDelegate	org/kylepitcock/legacyconnector/v1_18_2/migrate/RegistryDelegate1182	hand
+# Forge 40 model loader API (Forge 41: IGeometryLoader / IUnbakedGeometry / IGeometryBakingContext, registered in ModelEvent.RegisterGeometryLoaders)
+net/minecraftforge/client/model/ModelLoaderRegistry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ModelLoaderRegistry1182	hand
+net/minecraftforge/client/model/IModelLoader	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelLoader1182	hand
+net/minecraftforge/client/model/IModelConfiguration	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelConfiguration1182	hand
+net/minecraftforge/client/model/geometry/IModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometry1182	hand
+net/minecraftforge/client/model/geometry/ISimpleModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ISimpleModelGeometry1182	hand
+net/minecraftforge/client/model/geometry/IModelGeometryPart	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometryPart1182	hand
+net/minecraftforge/client/model/ModelLoaderRegistry$ExpandedBlockModelDeserializer	net/minecraftforge/client/model/ExtendedBlockModelDeserializer	hand
+# Forge 41 renamed the path resource pack
+net/minecraftforge/resource/PathResourcePack	net/minecraftforge/resource/PathPackResources	hand
+# NeoForge dropped the structure spawn list event (structure modifiers): the layer posts its stand-in per 1.18.2 structure feature
+net/minecraftforge/event/world/StructureSpawnListGatherEvent	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureSpawnListGatherEvent1182	hand
+# Forge 1.18.2's effect icon renderer (Forge 1.19: IClientMobEffectExtensions): a stand-in so effect classes holding one load on both sides
+net/minecraftforge/client/EffectRenderer	org/kylepitcock/legacyconnector/v1_18_2/client/EffectRenderer1182	hand

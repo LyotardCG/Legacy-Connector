@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.loader.transform;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,10 +26,26 @@ final class McHostIndex1201 implements HostIndex {
     }
 
     @Override
+    public List<String> allSupers(String owner) {
+        List<String> out = new ArrayList<>();
+        ArrayDeque<String> todo = new ArrayDeque<>(h.supers(owner));
+        Set<String> seen = new HashSet<>();
+        while (!todo.isEmpty()) {
+            String c = todo.poll();
+            if (!seen.add(c)) continue;
+            out.add(c);
+            todo.addAll(h.supers(c));
+        }
+        return out;
+    }
+
+    @Override
     public Lookup methods(String owner, String name) {
         McMembers1201.Members own = McMembers1201.get(owner);
         if (own == null) return null;
         List<String> declared = named(own, name);
+        // methods the layer's own mixins put back (E rows of mixin-targets.tsv): they exist when mods' mixins apply
+        for (String d : org.kylepitcock.legacyconnector.loader.transform.mixin1201.TargetRemap.emulated(owner, name)) if (!declared.contains(d)) declared.add(d);
         List<String> chain = new ArrayList<>(declared);
         boolean[] complete = {true};
         Set<String> seen = new HashSet<>();
@@ -61,6 +78,8 @@ final class McHostIndex1201 implements HostIndex {
 
     @Override
     public Boolean isStatic(String owner, String name, String desc) {
+        Boolean emulated = org.kylepitcock.legacyconnector.loader.transform.mixin1201.TargetRemap.emulatedStatic(owner, name, desc);
+        if (emulated != null) return emulated;
         return McMembers1201.isStatic(owner, name + desc);
     }
 

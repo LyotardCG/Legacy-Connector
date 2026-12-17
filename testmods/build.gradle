@@ -23,6 +23,24 @@ dependencies {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven {
+        url = 'https://maven.minecraftforge.net'
+        metadataSources { mavenPom(); artifact() } // ancient Forge artifacts have no POM
+        content { includeModule 'net.minecraftforge', 'forge' }
+    }
+}
+
+// The reobfuscator (a loader tool) and Forge 1.7.10's userdev jar, declared here: resolving the loader project's own configurations from
+// this project's task fails on current Gradle ("resolution ... was attempted without an exclusive lock").
+configurations {
+    reobfTool { canBeConsumed = false; canBeResolved = true }
+    forgeUserdev1710 { canBeConsumed = false; canBeResolved = true; transitive = false }
+}
+
+dependencies {
+    reobfTool project(':loader')
+    forgeUserdev1710 "net.minecraftforge:forge:${forge_1_7_10}:userdev@jar"
 }
 
 tasks.named('compileLegacy1710Java') {
@@ -39,12 +57,12 @@ def devJar = tasks.register('legacy1710DevJar', Jar) {
 }
 
 tasks.register('legacy1710Jar', JavaExec) {
-    dependsOn devJar, ':loader:classes', ':legacyApiStubs1_7_10'
-    classpath = project(':loader').sourceSets.main.runtimeClasspath
+    dependsOn devJar, ':legacyApiStubs1_7_10'
+    classpath = configurations.reobfTool
     mainClass = 'org.kylepitcock.legacyconnector.loader.tools.Reobfuscator'
     def input = devJar.get().archiveFile
     def output = layout.buildDirectory.file('libs/LegacyTest-1.0-1.7.10.jar')
-    def forge = project(':loader').configurations.forge1710
+    def forge = configurations.forgeUserdev1710
     def api = rootProject.layout.buildDirectory.file('legacy-api/legacy-api-1_7_10.jar')
     inputs.file input
     inputs.files forge

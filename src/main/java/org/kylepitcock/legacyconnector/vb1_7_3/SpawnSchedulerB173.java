@@ -54,7 +54,7 @@ public final class SpawnSchedulerB173 {
         // The native custom-spawner lane already supplies its gamerule/tick gates and side flags.
         // Run first, preserving the ordering of the former invocation hook and every other spawner.
         bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,
-                (net.neoforged.neoforge.event.level.ModifyCustomSpawnersEvent event)->
+                (net.minecraftforge.event.level.ModifyCustomSpawnersEvent event)->
                         event.getCustomSpawners().add(0,(level,enemies,friendlies)->{
                             spawn(level,friendlies,enemies);
                             return 0;
@@ -114,7 +114,7 @@ public final class SpawnSchedulerB173 {
         var entries=new ArrayList<MobSpawnSettings.SpawnerData>();
         var positive=owned(cycle.catalog.groups.getOrDefault(group,List.of()),group,biome,true);
         for(var entry:biome.value().getMobSettings().getMobs(group.mcc$modern()).unwrap())if(positive.contains(entry.type))entries.add(entry);
-        return net.neoforged.neoforge.event.EventHooks.getPotentialSpawns(cycle.level,group.mcc$modern(),center,WeightedRandomList.create(entries));
+        return net.minecraftforge.event.EventHooks.getPotentialSpawns(cycle.level,group.mcc$modern(),center,WeightedRandomList.create(entries));
     }
 
     /** Only hosted legacy entities are scheduled here; vanilla API requests keep native lifecycle rules. */

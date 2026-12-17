@@ -1,0 +1,14 @@
+# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/mc-overrides.tsv:
+# overrides of methods that are final in 1.21.1 (Mc1201Migration.renameOverrides): owner TAB name TAB descriptor TAB new override point (- = disable the override)
+
+# stage 3 (client): AbstractWidget.render(PoseStack, ...) of 1.19.2 called renderButton; 1.21.1's render(GuiGraphics, ...) is final and calls renderWidget.
+# A widget's own render becomes its renderButton (bridged to renderWidget in mc-bridges.tsv); a widget declaring both keeps its renderButton body as
+# the drawing its render body calls (Mc1201Migration.migrateWidgetRenderPair).
+net/minecraft/client/gui/components/AbstractWidget	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	renderButton
+
+# stage 2 (entities): Entity.positionRider(Entity) is final since 1.20 and calls positionRider(Entity, MoveFunction); a 1.19.2 vehicle's own
+# positionRider(Entity) becomes positionRider$1192 (bridged from the two-argument method in mc-bridges.tsv, its super calls in mc-calls.tsv)
+net/minecraft/world/entity/Entity	positionRider	(Lnet/minecraft/world/entity/Entity;)V	positionRider$1192
+# PackResources.getName() is packId() since 1.19.3: a mod pack class's getName is its packId (else 1.21.1's default packId asks location(), whose
+# generated body asks packId(): a stack overflow on world load, Moonlight's dynamic packs). Calls of it on PackResources: mc-members.tsv.
+net/minecraft/server/packs/PackResources	getName	()Ljava/lang/String;	packId

@@ -21,8 +21,12 @@ public abstract class LootPoolProvenanceMixin {
             Optional<?> result = original.call(id, json, resources);
             LootPoolProvenance1122.checkHook(table, result);
             return result;
-        } finally {
-            LootPoolProvenance1122.exit();
-        }
+        } finally { LootPoolProvenance1122.exit(); }
+    }
+    @WrapOperation(method = "lambda$deserialize$3", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/event/EventHooks;loadLootTable(Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/level/storage/loot/LootTable;)Lnet/minecraft/world/level/storage/loot/LootTable;", remap = false), require = 0)
+    private LootTable legacyconnector$captureLootSource(HolderLookup.Provider provider, ResourceLocation id, LootTable table, Operation<LootTable> original) {
+        LootPoolProvenance1122.capture(table);
+        // after the handlers: a null entry one of them added would fail the validation of every table
+        return org.kylepitcock.legacyconnector.v1_20_1.migrate.LootNullEntries1201.dropNullEntries(id, original.call(provider, id, table));
     }
 }

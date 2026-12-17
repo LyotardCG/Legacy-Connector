@@ -28,6 +28,12 @@ public final class ToolTags1122 {
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         Map<String, Set<String>> tags = new LinkedHashMap<>();
         for (Block b : BlockBridge1122.modBlocks()) {
+            var modern = BlockBridge1122.modern(b);
+            if (modern == null) continue;
+            // mods' tracks are modern rails (Legacy1122RailBlock): in minecraft:rails, which minecarts, dispensers and other mods look for
+            if (modern instanceof net.minecraft.world.level.block.BaseRailBlock) {
+                tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(modern).toString());
+            }
             // a block split by the tags of its subtypes (SubtypeBlocks1122) has tool tags per block, from its own subtypes
             for (var part : SubtypeBlocks1122.parts(b)) {
                 try {
@@ -249,6 +255,13 @@ public final class ToolTags1122 {
             for (var modern : variants.values()) {
                 String id = BuiltInRegistries.ITEM.getKey(modern).toString();
                 for (String g : groups) tags.computeIfAbsent(g, k -> new LinkedHashSet<>()).add(id);
+            }
+        }
+        // the items of mods' tracks, as vanilla's rails are in the item tag minecraft:rails
+        for (net.minecraft.world.item.Item modern : BuiltInRegistries.ITEM) {
+            if (modern instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock
+                    && bi.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
+                tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.ITEM.getKey(modern).toString());
             }
         }
         for (var e : tags.entrySet()) {

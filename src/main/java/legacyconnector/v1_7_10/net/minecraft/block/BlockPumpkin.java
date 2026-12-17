@@ -37,7 +37,7 @@ public class BlockPumpkin extends BlockDirectional {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_149984_b == null && mcc$vanilla != null) return super.getIcon(side, meta);
+        if (mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (side == 1 || side == 0) return field_149984_b;
         boolean face = meta == 2 && side == 2 || meta == 3 && side == 5 || meta == 0 && side == 3 || meta == 1 && side == 4;
         return face ? field_149986_M : blockIcon;

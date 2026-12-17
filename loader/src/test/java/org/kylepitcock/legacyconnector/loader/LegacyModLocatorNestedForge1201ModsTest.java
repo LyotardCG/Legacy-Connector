@@ -21,7 +21,11 @@ class LegacyModLocatorNestedForge1201ModsTest {
     @Test
     void includesOnlyNestedForge1201ModIdsInFacadeEventRouting() throws Exception {
         byte[] palladiumCore = forgeModJar("palladiumcore", "[1.20.1,1.21)", false);
-        byte[] olderForge = forgeModJar("oldnestedmod", "[1.19,1.20)", false);
+        byte[] olderForge = forgeModJar("oldnestedmod", "[1.15.2,1.16)", false);
+        // 1.19.2, 1.18.2 and 1.16.5 jars run through the 1.20.1 chain (forward stages A1 to C) and get the same facades
+        byte[] forge1182 = forgeModJar("nested1182mod", "[1.18,1.19)", false);
+        byte[] forge1165 = forgeModJar("nested1165mod", "[1.16.5,1.17)", false);
+        byte[] forge1192 = forgeModJar("nested1192mod", "[1.19,1.20)", false);
         byte[] nativeNeoForge = forgeModJar("native_nested_mod", "[1.20.1,1.21)", true);
 
         Path parent = tempDir.resolve("palladium.jar");
@@ -34,11 +38,14 @@ class LegacyModLocatorNestedForge1201ModsTest {
                             .getBytes(StandardCharsets.UTF_8));
             put(jar, "META-INF/jarjar/palladiumcore.jar", palladiumCore);
             put(jar, "META-INF/jarjar/old-nested.jar", olderForge);
+            put(jar, "META-INF/jarjar/nested-1192.jar", forge1192);
+            put(jar, "META-INF/jarjar/nested-1182.jar", forge1182);
+            put(jar, "META-INF/jarjar/nested-1165.jar", forge1165);
             put(jar, "META-INF/jars/native-nested.jar", nativeNeoForge);
         }
 
         Path scanDir = tempDir.resolve("scan");
-        assertEquals(Set.of("palladiumcore"),
+        assertEquals(Set.of("palladiumcore", "nested1192mod", "nested1182mod", "nested1165mod"),
                 LegacyModLocator.nestedForge1201ModIds(new LegacyJar(parent), scanDir));
         try (var files = Files.list(scanDir)) {
             assertEquals(0, files.count(), "temporary nested jars must be removed after inspection");

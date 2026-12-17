@@ -28,6 +28,20 @@ public class WorldEvent extends Event {
         }
     }
 
+    /**
+     * A new world picks its spawn point (once, when the world is created). Cancel to keep the spawn point a handler set itself.
+     * Posted from NeoForge's {@code LevelEvent.CreateSpawnPosition}.
+     */
+    @legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Cancelable
+    public static class CreateSpawnPosition extends WorldEvent {
+        public final legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings;
+
+        public CreateSpawnPosition(World world, legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings) {
+            super(world);
+            this.settings = settings;
+        }
+    }
+
     /** The mobs that may spawn at a position: handlers add or remove {@code SpawnListEntry}s of {@link #list}, or cancel. */
     @legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Cancelable
     public static class PotentialSpawns extends WorldEvent {

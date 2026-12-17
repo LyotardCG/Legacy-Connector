@@ -20,7 +20,9 @@ public final class TierSortingRegistry {
     private static final List<Tier> SORTED = new ArrayList<>();
 
     static {
-        for (Tiers t : Tiers.values()) {
+        // Forge 1.20.1's order (gold right after wood); Tiers.values() is wood, stone, iron, diamond, gold, netherite, which made every index
+        // past wood one tier off (a gold-hammer requirement read as tier 4)
+        for (Tiers t : new Tiers[] {Tiers.WOOD, Tiers.GOLD, Tiers.STONE, Tiers.IRON, Tiers.DIAMOND, Tiers.NETHERITE}) {
             ResourceLocation name = ResourceLocation.withDefaultNamespace(t.name().toLowerCase(java.util.Locale.ROOT));
             BY_NAME.put(name, t);
             NAMES.put(t, name);

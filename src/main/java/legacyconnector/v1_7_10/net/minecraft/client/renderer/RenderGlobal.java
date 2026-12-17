@@ -35,8 +35,40 @@ public class RenderGlobal {
     @Deprecated
     public legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc;
 
-    // shortcut: remembered only; this port's sortAndRender does not yet read it, port upstream's check if a mod renders a second world with its own RenderGlobal
+    /**
+     * 1.7.10 drew the chunk display lists of a render pass here; the modern level renderer draws the sections itself, so nothing is left to do (a
+     * coremod hook that stands in for this call runs at the modern pass, CoremodSitesRender.CHUNK_PASS, and then calls it).
+     */
+    public void renderAllRenderLists(int pass, double partialTicks) {
+    }
+
+    /** The world a mod bound to its own instance ({@code setWorldAndLoadRenderers}); null: the client's world. */
     private legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient mcc$boundWorld;
+
+    /**
+     * 1.7.10's chunk pass: sorts the visible chunks and draws their lists of {@code pass} (0: solid and cutout, 1: translucent). The game's
+     * own instance draws nothing (the modern renderer has drawn the frame). A mod's own instance bound to the client's world (a second view
+     * of the world: a portal, a mirror, a camera screen) draws those layers under the camera the mod loaded, from the viewer's position
+     * (see client/SecondWorldView).
+     */
+    /** 1.7.10 bound the renderer to a world and rebuilt its lists; the modern renderer's chunks follow the client level. */
+    public void setWorldAndLoadRenderers(legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient world) {
+        mcc$set$theWorld(this, world);
+    }
+
+    public int sortAndRender(legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase viewer, int pass, double partialTicks) {
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        if (viewer == null || mc == null || this == mc.renderGlobal) return 0;
+        var world = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$theWorld(mc);
+        if (world == null || mcc$boundWorld != null && mcc$boundWorld != world) return 0;
+        var camera = viewer.mcc$entity;
+        if (pass == 0) {
+            int n = org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.SOLID, camera, partialTicks);
+            n += org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.CUTOUT_MIPPED, camera, partialTicks);
+            return n + org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.CUTOUT, camera, partialTicks);
+        }
+        return pass == 1 ? org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.TRANSLUCENT, camera, partialTicks) : 0;
+    }
 
     public static legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient mcc$get$theWorld(RenderGlobal self) {
         return legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$theWorld(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
@@ -75,13 +107,36 @@ public class RenderGlobal {
             mc.execute(() -> mcc$dirty(x1, y1, z1, x2, y2, z2));
             return;
         }
-        var renderer = mc.levelRenderer;
-        if (renderer != null) renderer.setBlocksDirty(x1, y1, z1, x2, y2, z2);
+        mcc$setDirty(x1, y1, z1, x2, y2, z2);
     }
 
     public void markBlocksForUpdate(int x1, int y1, int z1, int x2, int y2, int z2) {
-        var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
-        if (renderer != null) renderer.setBlocksDirty(x1, y1, z1, x2, y2, z2);
+        mcc$setDirty(x1, y1, z1, x2, y2, z2);
+    }
+
+    /**
+     * Marks the range dirty, cut to the rendered area: 1.7.10 only had renderers inside the view distance, so a range wider than that
+     * (DragonAPI's rerenderAllChunksLazily marks 512 blocks around the player, about 65,000 sections, on every ChromatiCraft progression
+     * packet) touched only those. The modern view area wraps coordinates outside it onto the same sections, so the whole range froze the
+     * client for seconds while dirtying the same sections again and again; the cut range rebuilds exactly the sections that change.
+     */
+    private static void mcc$setDirty(int x1, int y1, int z1, int x2, int y2, int z2) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var renderer = mc.levelRenderer;
+        if (renderer == null) return;
+        var level = mc.level;
+        if (level != null) {
+            var cam = mc.gameRenderer.getMainCamera().getBlockPosition();
+            int reach = (mc.options.getEffectiveRenderDistance() + 1) * 16;
+            x1 = Math.max(x1, cam.getX() - reach);
+            x2 = Math.min(x2, cam.getX() + reach);
+            z1 = Math.max(z1, cam.getZ() - reach);
+            z2 = Math.min(z2, cam.getZ() + reach);
+            y1 = Math.max(y1, level.getMinBuildHeight());
+            y2 = Math.min(y2, level.getMaxBuildHeight() - 1);
+            if (x1 > x2 || y1 > y2 || z1 > z2) return;
+        }
+        renderer.setBlocksDirty(x1, y1, z1, x2, y2, z2);
     }
 
     /** Rebuilds every chunk's geometry (mods call it after changing how their blocks draw, e.g. a config toggle). */

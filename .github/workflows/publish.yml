@@ -11,6 +11,11 @@ on:
       tag:
         description: "Release tag to publish (e.g. v0.0.7)"
         required: true
+      only:
+        description: "Upload to one store only (to repeat a store that failed without duplicating the other)"
+        type: choice
+        options: [both, modrinth, curseforge]
+        default: both
 
 permissions:
   contents: read
@@ -21,16 +26,16 @@ jobs:
     if: ${{ github.event_name != 'release' || (!github.event.release.prerelease && github.event.release.tag_name != 'nightly') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || inputs.tag }}
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Work out version from tag
         id: ver
@@ -49,16 +54,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > changelog.md
+        # Modrinth rejects a version body over 65536 characters (0.5.7's commit list was 67587: the upload failed with
+        # "version_body failed validation: length"). Cut at a line end below 60000 and point to the full notes.
+        run: |
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > full.md
+          python3 - "$TAG" "${{ github.repository }}" <<'PY'
+          import sys
+          tag, repo = sys.argv[1], sys.argv[2]
+          text = open("full.md", encoding="utf-8").read()
+          limit = 60000
+          if len(text) > limit:
+              cut = text.rfind("\n", 0, limit)
+              text = text[:cut if cut > 0 else limit].rstrip() + (
+                  "\n\n*The list is cut here. Full release notes: https://github.com/%s/releases/tag/%s*\n" % (repo, tag))
+          open("changelog.md", "w", encoding="utf-8").write(text)
+          print("changelog: %d characters" % len(text))
+          PY
 
       - name: Publish to Modrinth and CurseForge
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           modrinth-id: CCxw8Nzy
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-token: ${{ inputs.only != 'curseforge' && secrets.MODRINTH_TOKEN || '' }}
 
           curseforge-id: 1763521
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          curseforge-token: ${{ inputs.only != 'modrinth' && secrets.CURSEFORGE_TOKEN || '' }}
 
           files: build/dist/legacyconnector-*.jar
           name: Legacy Connector ${{ steps.ver.outputs.version }}

@@ -10,9 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
-import net.neoforged.neoforge.common.world.chunk.TicketController;
-import net.neoforged.neoforge.common.world.chunk.TicketSet;
+import net.minecraftforge.common.world.chunk.RegisterTicketControllersEvent;
+import net.minecraftforge.common.world.chunk.TicketController;
+import net.minecraftforge.common.world.chunk.TicketSet;
 
 /**
  * Forge 1.20.1's {@code ForgeChunkManager} over NeoForge's {@link TicketController}: one controller per mod id (registered when
@@ -35,9 +35,9 @@ public final class ForgeChunkManager {
 
     /** The tickets of one mod in one level, as 1.20.1 showed them: per owner a pair of (non ticking, ticking) chunk position sets. */
     public static final class TicketHelper {
-        private final net.neoforged.neoforge.common.world.chunk.TicketHelper helper;
+        private final net.minecraftforge.common.world.chunk.TicketHelper helper;
 
-        TicketHelper(net.neoforged.neoforge.common.world.chunk.TicketHelper helper) {
+        TicketHelper(net.minecraftforge.common.world.chunk.TicketHelper helper) {
             this.helper = helper;
         }
 

@@ -61,6 +61,10 @@ class ChunkOreView1122Test {
                         written[0] = (net.minecraft.core.BlockPos) args[0];
                         return true;
                     }
+                    // a 1.21 overworld's height: reads below its bottom (-64) are the legacy under-world floor, not the level
+                    if (method.getName().equals("getMinBuildHeight")) return -64;
+                    if (method.getName().equals("getHeight")) return 384;
+                    if (method.getName().equals("getMaxBuildHeight")) return 320;
                     if (method.getReturnType() == boolean.class) return false;
                     if (method.getReturnType() == int.class) return 0;
                     return null;

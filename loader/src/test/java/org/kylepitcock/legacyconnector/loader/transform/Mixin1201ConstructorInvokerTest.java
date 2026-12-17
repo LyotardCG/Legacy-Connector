@@ -1,0 +1,75 @@
+package org.kylepitcock.legacyconnector.loader.transform;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
+
+/** An enum mixin's constructor {@code @Invoker}: dropped with the mixin when 1.21.1 reshaped the constructor, kept when it exists. */
+class Mixin1201ConstructorInvokerTest implements Opcodes {
+    private static final String ICON = "net/minecraft/client/GuiMessageTag$Icon";
+
+    private static ClassNode mixinWithCtorInvoker(String desc) {
+        ClassNode n = new ClassNode();
+        n.name = "mod/mixin/IconMixin";
+        n.superName = "java/lang/Object";
+        n.access = ACC_PUBLIC | ACC_ABSTRACT;
+        n.methods = new ArrayList<>();
+        MethodNode m = new MethodNode(ACC_STATIC, "create", desc, null, null);
+        AnnotationNode inv = new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        inv.values = new ArrayList<>(List.of("value", "<init>"));
+        m.visibleAnnotations = new ArrayList<>(List.of(inv));
+        n.methods.add(m);
+        return n;
+    }
+
+    @Test
+    void reshapedEnumConstructorIsReported() {
+        assertNotNull(McMembers1201.get(ICON), "the 1.21.1 member index must know the chat icon enum");
+        // 1.20.1: name, ordinal, texture u/v/width/height; 1.21.1 takes a sprite instead
+        ClassNode n = mixinWithCtorInvoker("(Ljava/lang/String;IIIII)L" + ICON + ";");
+        assertEquals("<init>(Ljava/lang/String;IIIII)V", Mixin1201.missingConstructorInvoker(n, List.of(ICON)));
+    }
+
+    @Test
+    void chatIconInvokerIsRedeclaredForTheSpriteConstructor() throws Exception {
+        String oldDesc = "(Ljava/lang/String;IIIII)L" + ICON + ";";
+        ClassNode n = mixinWithCtorInvoker(oldDesc);
+        // static { create("CHAT_X", 7, 0, 16, 9, 9); }
+        MethodNode clinit = new MethodNode(ACC_STATIC, "<clinit>", "()V", null, null);
+        clinit.visitLdcInsn("CHAT_X");
+        clinit.visitIntInsn(BIPUSH, 7);
+        clinit.visitInsn(ICONST_0);
+        clinit.visitIntInsn(BIPUSH, 16);
+        clinit.visitIntInsn(BIPUSH, 9);
+        clinit.visitIntInsn(BIPUSH, 9);
+        clinit.visitMethodInsn(INVOKESTATIC, n.name, "create", oldDesc, false);
+        clinit.visitInsn(POP);
+        clinit.visitInsn(RETURN);
+        clinit.maxStack = 6;
+        clinit.maxLocals = 0;
+        n.methods.add(clinit);
+        assertEquals(1, ChatIconEnumMixin1201.apply(n, List.of(ICON)));
+        String newDesc = "(Ljava/lang/String;ILnet/minecraft/resources/ResourceLocation;II)L" + ICON + ";";
+        assertEquals(newDesc, n.methods.get(0).desc);
+        assertNull(Mixin1201.missingConstructorInvoker(n, List.of(ICON)), "the re-declared invoker names a 1.21.1 constructor");
+        org.objectweb.asm.tree.MethodInsnNode call = null;
+        for (var in : clinit.instructions) if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi && mi.name.equals("create")) call = mi;
+        assertEquals(newDesc, call.desc);
+        new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(n.name, clinit);
+    }
+
+    @Test
+    void existingConstructorIsKept() {
+        String present = McMembers1201.get(ICON).methods().stream().filter(k -> k.startsWith("<init>(")).findFirst().orElseThrow();
+        String args = present.substring("<init>".length(), present.indexOf(')') + 1);
+        assertNull(Mixin1201.missingConstructorInvoker(mixinWithCtorInvoker(args + "L" + ICON + ";"), List.of(ICON)));
+    }
+}

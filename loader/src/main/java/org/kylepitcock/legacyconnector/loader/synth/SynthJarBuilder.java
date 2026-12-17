@@ -129,6 +129,7 @@ public final class SynthJarBuilder {
     private String superOf(String c) {
         if (isInterface(c)) return "java/lang/Object";
         ClassInfo info = hierarchy.find(c);
+        if ((info == null || info.superName == null || "java/lang/Object".equals(info.superName)) && demand.throwables.contains(c)) return "java/lang/Exception";
         return info == null || info.superName == null ? "java/lang/Object" : info.superName;
     }
 

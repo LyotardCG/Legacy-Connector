@@ -48,6 +48,7 @@ public final class VanillaEntities {
         put("passive.EntityOcelot", () -> EntityType.OCELOT);
         put("passive.EntityHorse", () -> EntityType.HORSE);
         put("passive.EntityVillager", () -> EntityType.VILLAGER);
+        put("projectile.EntityArrow", () -> EntityType.ARROW);
         put("projectile.EntitySnowball", () -> EntityType.SNOWBALL);
         put("projectile.EntityEgg", () -> EntityType.EGG);
         put("item.EntityEnderPearl", () -> EntityType.ENDER_PEARL);

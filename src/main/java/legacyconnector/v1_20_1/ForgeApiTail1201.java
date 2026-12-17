@@ -20,6 +20,23 @@ import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
  * {@code forward/1.20.1/forge-call-rewrites.tsv} with a {@code Tail.} prefix on the helper name; instance calls get the receiver first.
  */
 public final class ForgeApiTail1201 {
+
+    /**
+     * {@code EntityAttributeCreationEvent.put(type, attributes)}: a side-by-side library copy (next to its native build) puts the same entity types the native
+     * build already put (its entity types are the native ones), and NeoForge refuses a second entry ("Duplicate DefaultAttributes entry"). The copy's
+     * duplicate is ignored.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void attributeCreationPut(net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent event, net.minecraft.world.entity.EntityType type,
+            net.minecraft.world.entity.ai.attributes.AttributeSupplier attributes) {
+        // the active container is not set while the mod bus dispatches: the caller's relocated package (SideBySide) tells the copy
+        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+        try {
+            event.put(type, attributes);
+        } catch (IllegalStateException duplicate) {   // the copy loads after the native build: the native attributes are in, an entity only the copy has is not
+            if (!caller.getName().startsWith("legacyconnector_relocated.")) throw duplicate;
+        }
+    }
     private ForgeApiTail1201() {}
 
     // ---- living / player events
@@ -125,12 +142,47 @@ public final class ForgeApiTail1201 {
         e.setUseItem(toTri(r));
     }
 
-    /** Forge's base event carried the cancellation result; only the right-click events do now (for the others the result is the vanilla default). */
+    /**
+     * Forge's base event carried the cancellation result; only the right-click events do now. For the others (the empty clicks, the left click on a block)
+     * the result is kept beside the event, so a listener that sets it and a later one that reads it agree as in 1.20.1; nothing in 1.21.1 acts on it, as
+     * Forge's own hooks ignored it for those events.
+     */
     public static void interactSetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent e, net.minecraft.world.InteractionResult result) {
         if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock b) b.setCancellationResult(result);
         else if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem i) i.setCancellationResult(result);
         else if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract x) x.setCancellationResult(result);
+        else synchronized (CANCELLATION_RESULTS) {
+            CANCELLATION_RESULTS.put(e, result);
+        }
     }
+
+    /** 1.20.1 {@code PlayerInteractEvent.getCancellationResult()}: PASS until a listener set one, as Forge's field. */
+    public static net.minecraft.world.InteractionResult interactGetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent e) {
+        if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock b) return b.getCancellationResult();
+        if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem i) return i.getCancellationResult();
+        if (e instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract x) return x.getCancellationResult();
+        synchronized (CANCELLATION_RESULTS) {
+            return CANCELLATION_RESULTS.getOrDefault(e, net.minecraft.world.InteractionResult.PASS);
+        }
+    }
+
+    public static void interactSetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty e, net.minecraft.world.InteractionResult result) {
+        interactSetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e, result);
+    }
+
+    public static net.minecraft.world.InteractionResult interactGetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty e) {
+        return interactGetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e);
+    }
+
+    public static net.minecraft.world.InteractionResult interactGetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickEmpty e) {
+        return interactGetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e);
+    }
+
+    public static net.minecraft.world.InteractionResult interactGetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e) {
+        return interactGetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e);
+    }
+
+    private static final java.util.Map<net.neoforged.neoforge.event.entity.player.PlayerInteractEvent, net.minecraft.world.InteractionResult> CANCELLATION_RESULTS = new java.util.WeakHashMap<>();
 
     // ---- attributes
 
@@ -158,17 +210,99 @@ public final class ForgeApiTail1201 {
 
     public static void interactSetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock e,
             net.minecraft.world.InteractionResult result) {
+        interactSetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e, result);
     }
 
     public static void interactSetCancellationResult(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickEmpty e,
             net.minecraft.world.InteractionResult result) {
+        interactSetCancellationResult((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent) e, result);
     }
 
     // ---- fml event bus subscriber: Bus.bus() was a supplier of the bus
 
+    /**
+     * {@code ParallelDispatchEvent.enqueueWork} of a 1.20.1 mod. A side-by-side copy beside its native build registers none of its content (the native
+     * build owns those ids), so its deferred setup (screens, renderers, item properties for that content) meets unbound holders: such a task's failure is
+     * logged and skipped instead of failing the loading stage. A hosted mod's own deferred work that throws is contained like its handlers (the mod is
+     * quarantined, the start goes on); FML ran it after the handlers, outside the guard around them.
+     */
+    @SuppressWarnings("unchecked")
+    public static java.util.concurrent.CompletableFuture<Void> enqueueWork(Object receiver, Runnable work) {
+        // the rewrite key matches every enqueueWork(Runnable) of a NeoForge-side owner; only lifecycle events get the guard
+        if (!(receiver instanceof net.neoforged.fml.event.lifecycle.ParallelDispatchEvent event))
+            return (java.util.concurrent.CompletableFuture<Void>) otherEnqueueWork(receiver, Runnable.class, work);
+        String unit = ForgeApi1201.copyBesideNative(work.getClass());
+        String mod = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
+        return event.enqueueWork(() -> {
+            try {
+                work.run();
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (RuntimeException | Error e) {
+                if (unit != null && !(e instanceof Error && !(e instanceof LinkageError))) copyWorkSkipped(unit, e);
+                else if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
+            }
+        });
+    }
+
+    /** {@code enqueueWork} of any other receiver (packet contexts, the 1.20.1 {@code NetworkEvent.Context} facade): its own public method, unchanged. */
+    private static java.util.concurrent.CompletableFuture<?> otherEnqueueWork(Object receiver, Class<?> taskType, Object work) {
+        if (receiver instanceof legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent.Context context)
+            return taskType == Runnable.class ? context.enqueueWork((Runnable) work) : context.enqueueWork((java.util.function.Supplier<?>) work);
+        if (receiver instanceof net.neoforged.neoforge.network.handling.IPayloadContext context)
+            return taskType == Runnable.class ? context.enqueueWork((Runnable) work) : context.enqueueWork((java.util.function.Supplier<?>) work);
+        try {
+            java.lang.reflect.Method m = receiver.getClass().getMethod("enqueueWork", taskType);
+            return (java.util.concurrent.CompletableFuture<?>) m.invoke(receiver, work);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error r) throw r;
+            throw new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("enqueueWork on " + receiver.getClass().getName(), e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> java.util.concurrent.CompletableFuture<T> enqueueWork(Object receiver, java.util.function.Supplier<T> work) {
+        if (!(receiver instanceof net.neoforged.fml.event.lifecycle.ParallelDispatchEvent event))
+            return (java.util.concurrent.CompletableFuture<T>) otherEnqueueWork(receiver, java.util.function.Supplier.class, work);
+        String unit = ForgeApi1201.copyBesideNative(work.getClass());
+        String mod = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
+        return event.enqueueWork(() -> {
+            try {
+                return work.get();
+            } catch (VirtualMachineError fatal) {
+                throw fatal;
+            } catch (RuntimeException | Error e) {
+                if (unit != null && !(e instanceof Error && !(e instanceof LinkageError))) copyWorkSkipped(unit, e);
+                else if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
+                return null;
+            }
+        });
+    }
+
+    private static void copyWorkSkipped(String unit, Throwable e) {
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/SideBySide").warn(
+                "Deferred setup task of {} skipped: {} (the native build owns this content; the copy only serves 1.20.1 addons)", unit, e.toString());
+    }
+
+    /** {@code ModLoadingContext.getActiveContainer()}: a language provider that cleared the context while the mod runs answers with the calling mod. */
+    public static net.neoforged.fml.ModContainer activeContainer(net.neoforged.fml.ModLoadingContext context) {
+        return legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(context);
+    }
+
+    /**
+     * {@code ModLoadingContext.getActiveNamespace()} in mod code, with the same fallback. In a side-by-side copy it is the original mod id: the copy registers
+     * under that namespace and compares it with its MODID constant (Immersive Engineering's "Restricted fields may only be set by ...").
+     */
+    public static String activeNamespace(net.neoforged.fml.ModLoadingContext context) {
+        return ForgeApi1201.originalNamespace(legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeNamespace(context));
+    }
+
     public static java.util.function.Supplier<net.neoforged.bus.api.IEventBus> busBus(net.neoforged.fml.common.EventBusSubscriber.Bus bus) {
         if (bus == net.neoforged.fml.common.EventBusSubscriber.Bus.MOD) {
-            return () -> net.neoforged.fml.ModLoadingContext.get().getActiveContainer().getEventBus();
+            return () -> legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.neoforged.fml.ModLoadingContext.get()).getEventBus();
         }
         return () -> net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
     }
@@ -197,7 +331,54 @@ public final class ForgeApiTail1201 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static net.neoforged.neoforge.registries.DeferredHolder holderCreateWithNamespace(net.minecraft.resources.ResourceLocation name,
             net.minecraft.resources.ResourceKey registry, String modid) {
-        return net.neoforged.neoforge.registries.DeferredHolder.create(registry, name);
+        return net.neoforged.neoforge.registries.DeferredHolder.create(registrationKey(registry), name);
+    }
+
+    /**
+     * The registry a 1.20.1 registration under {@code key} goes to. Enchantments were a static registry in 1.20.1 ({@code Registries.ENCHANTMENT}, the same
+     * key as {@code ForgeRegistries.Keys.ENCHANTMENTS}); 1.21.1 made them data driven, and the mods' enchantment objects live in the layer's registry of
+     * legacy enchantments ({@code LegacyEnchantments}). A holder made under the vanilla key would look for a registry that is not there and throw on its
+     * first read ("Registry not present").
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.minecraft.resources.ResourceKey registrationKey(net.minecraft.resources.ResourceKey key) {
+        return net.minecraft.core.registries.Registries.ENCHANTMENT.equals(key) ? org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY : key;
+    }
+
+    /**
+     * {@code RegistryObject.create(name, registryName, modid)} (also {@code createOptional}): the registry given by its name. Forge's own registries
+     * ({@code forge:fluid_type}...) are NeoForge's ({@code neoforge:}) when one of that name exists.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.neoforged.neoforge.registries.DeferredHolder holderCreateWithRegistryName(net.minecraft.resources.ResourceLocation name,
+            net.minecraft.resources.ResourceLocation registryName, String modid) {
+        return net.neoforged.neoforge.registries.DeferredHolder.create((net.minecraft.resources.ResourceKey) net.minecraft.resources.ResourceKey.createRegistryKey(
+                hostRegistryName(registryName)), name);
+    }
+
+    static net.minecraft.resources.ResourceLocation hostRegistryName(net.minecraft.resources.ResourceLocation registryName) {
+        if (registryName.getNamespace().equals("forge")) {
+            net.minecraft.resources.ResourceLocation neo = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("neoforge", registryName.getPath());
+            if (neoForgeRegistryNames().contains(neo)) return neo;
+        }
+        return registryName;
+    }
+
+    private static volatile java.util.Set<net.minecraft.resources.ResourceLocation> neoForgeRegistryNames;
+
+    /** The names in {@code NeoForgeRegistries.Keys} (static: a holder is made while mods are constructed, before NeoForge adds its registries). */
+    private static java.util.Set<net.minecraft.resources.ResourceLocation> neoForgeRegistryNames() {
+        java.util.Set<net.minecraft.resources.ResourceLocation> names = neoForgeRegistryNames;
+        if (names != null) return names;
+        names = new java.util.HashSet<>();
+        for (java.lang.reflect.Field f : net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.class.getFields()) {
+            if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType() != net.minecraft.resources.ResourceKey.class) continue;
+            try {
+                names.add(((net.minecraft.resources.ResourceKey<?>) f.get(null)).location());
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        return neoForgeRegistryNames = java.util.Set.copyOf(names);
     }
 
     /** {@code NewRegistryEvent.create(builder, onCreate)}: the callback gets the registry as soon as it exists (registries are bound at once here). */
@@ -205,7 +386,8 @@ public final class ForgeApiTail1201 {
     public static java.util.function.Supplier newRegistryCreateCallback(net.neoforged.neoforge.registries.NewRegistryEvent event,
             legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryBuilder builder, java.util.function.Consumer onCreate) {
         java.util.function.Supplier supplier = ForgeApi1201.newRegistryCreate(event, builder);
-        if (onCreate != null) onCreate.accept(supplier.get());
+        Object made = supplier.get();   // null: a side-by-side copy's registry the native build has not made yet
+        if (onCreate != null && made != null) onCreate.accept(made);
         return supplier;
     }
 
@@ -357,6 +539,19 @@ public final class ForgeApiTail1201 {
         return file.versionString();
     }
 
+    /**
+     * Forge 1.20.1's {@code ModFileScanData.getTargets()}: the mods of the scanned file by id (Forge mapped each to its language loader). NeoForge has no
+     * such map; mods use it to ask whether a scan belongs to a mod ({@code getTargets().get(modId) != null}, Titanium's plugin and annotation lookup), so
+     * the file's own mods answer, each with its mod info as the non-null value.
+     */
+    public static java.util.Map<String, Object> scanDataTargets(net.neoforged.neoforgespi.language.ModFileScanData data) {
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (net.neoforged.neoforgespi.language.IModFileInfo file : data.getIModInfoData()) {
+            for (net.neoforged.neoforgespi.language.IModInfo mod : file.getMods()) out.putIfAbsent(mod.getModId(), mod);
+        }
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
     /** {@code ModList.get().getModFileById(id)}, with the same early fallback as {@link #modListIsLoaded}. */
     public static net.neoforged.neoforgespi.language.IModFileInfo modListFileById(net.neoforged.fml.ModList list, String modId) {
         if (list != null) return list.getModFileById(modId);
@@ -377,5 +572,119 @@ public final class ForgeApiTail1201 {
             }
         }
         return java.util.Optional.empty();
+    }
+
+    // ---- the mods folder
+
+    /**
+     * Forge 1.20.1 loaded every mod from {@code mods/}; Legacy Connector takes 1.20.1 jars from {@code mods/1.20.1/}. A mod that finds its own jar (or
+     * its add-ons' jars) by listing the mods folder ({@code new File("./mods").listFiles()}, {@code Files.list}) sees the jars of that subfolder too,
+     * after the folder's own entries, as it did on Forge. Any other folder lists as before.
+     */
+    public static java.io.File[] fileListFiles(java.io.File dir) {
+        return withLegacyJars(dir, dir.listFiles(), f -> true, modsDir());
+    }
+
+    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FileFilter filter) {
+        return withLegacyJars(dir, dir.listFiles(filter), f -> filter == null || filter.accept(f), modsDir());
+    }
+
+    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FilenameFilter filter) {
+        return withLegacyJars(dir, dir.listFiles(filter), f -> filter == null || filter.accept(f.getParentFile(), f.getName()), modsDir());
+    }
+
+    public static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir) throws java.io.IOException {
+        return filesList(dir, modsDir());
+    }
+
+    static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir, java.nio.file.Path mods) throws java.io.IOException {
+        java.util.stream.Stream<java.nio.file.Path> own = java.nio.file.Files.list(dir);
+        // a folder inside a jar (a mod listing its own bundled packs) is never the mods folder, and has no File to compare
+        if (mods == null || dir.getFileSystem() != java.nio.file.FileSystems.getDefault() || !sameDir(dir.toFile(), mods)) return own;
+        java.nio.file.Path legacy = mods.resolve(LEGACY_FOLDER);
+        if (!java.nio.file.Files.isDirectory(legacy)) return own;
+        // the subfolder's paths under the caller's own spelling of the mods folder (a relative "./mods" stays relative)
+        java.util.List<java.nio.file.Path> extra = new java.util.ArrayList<>();
+        try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(legacy)) {
+            s.filter(java.nio.file.Files::isRegularFile).forEach(f -> extra.add(dir.resolve(LEGACY_FOLDER).resolve(f.getFileName().toString())));
+        }
+        return java.util.stream.Stream.concat(own, extra.stream()).onClose(own::close);
+    }
+
+    static final String LEGACY_FOLDER = "1.20.1";
+
+    static java.io.File[] withLegacyJars(java.io.File dir, java.io.File[] listed, java.util.function.Predicate<java.io.File> accept, java.nio.file.Path mods) {
+        if (listed == null || mods == null || !sameDir(dir, mods)) return listed;
+        java.io.File[] legacy = new java.io.File(dir, LEGACY_FOLDER).listFiles(java.io.File::isFile);
+        if (legacy == null || legacy.length == 0) return listed;
+        java.util.List<java.io.File> all = new java.util.ArrayList<>(java.util.Arrays.asList(listed));
+        for (java.io.File f : legacy) if (accept.test(f)) all.add(f);
+        return all.toArray(new java.io.File[0]);
+    }
+
+    private static boolean sameDir(java.io.File dir, java.nio.file.Path mods) {
+        try {
+            return dir.toPath().toAbsolutePath().normalize().equals(mods);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static java.nio.file.Path modsDir() {
+        try {
+            return net.neoforged.fml.loading.FMLPaths.MODSDIR.get().toAbsolutePath().normalize();
+        } catch (RuntimeException | LinkageError e) {
+            return null;   // FML paths not set up (a test, a tool run outside the game): nothing to add
+        }
+    }
+
+    /**
+     * {@code DataPackRegistryEvent.NewRegistry.dataPackRegistry(key, codec, networkCodec)}: in 1.20.1 the network codec only ever read what the server wrote
+     * with it. On 1.21.1 a client that has the same data pack as the server (always so in singleplayer, and on a server with the same mods) reads the
+     * pack's own JSON files with it ("known packs"), and a codec made for the wire fails on them ("Failed to parse local data": a required field the files
+     * never have). Syncing with the full codec instead failed too when that codec refers to a registry the client does not have ("#minecraft:village" as a
+     * set of structures). The registry keeps the mod's network codec and is sent in full, as in 1.20.1 ({@code FullySyncedRegistries1201}).
+     */
+    /**
+     * Forge's {@code VanillaPacketSplitter.appendPackets(protocol, flow, packet, out)}: the packet, split into parts when it is over the vanilla limit. NeoForge
+     * 1.21.1 splits an oversized packet on the connection itself (GenericPacketSplitter), so the packet goes on whole and is split as it is sent.
+     */
+    public static void vanillaPacketSplitterAppend(net.minecraft.network.ConnectionProtocol protocol, net.minecraft.network.protocol.PacketFlow flow,
+            net.minecraft.network.protocol.Packet<?> packet, java.util.List<? super net.minecraft.network.protocol.Packet<?>> out) {
+        out.add(packet);
+    }
+
+    public static <T> void dataPackRegistryFullSync(net.neoforged.neoforge.registries.DataPackRegistryEvent.NewRegistry event,
+            net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<T>> key, com.mojang.serialization.Codec<T> codec,
+            com.mojang.serialization.Codec<T> networkCodec) {
+        if (networkCodec != null) org.kylepitcock.legacyconnector.v1_20_1.migrate.FullySyncedRegistries1201.add(key);
+        event.dataPackRegistry(key, codec, networkCodec);
+        DATA_PACK_REGISTRY_LOG.info("Data-pack registry {} added by a legacy 1.20.1 mod (codec {}, synced {})", key.location(),
+                codec == null ? "missing" : "set", networkCodec != null);
+    }
+
+    private static final org.slf4j.Logger DATA_PACK_REGISTRY_LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registries");
+
+    /**
+     * {@code ForgeHooks.loadLootTable(gson, name, data, custom)}: a loot table read from JSON a mod loads itself (loot injections, its own data folders), with
+     * its id set as Forge did. The mod's Gson is not used: the 1.21.1 table is read by its codec, over the running game's registries.
+     */
+    public static net.minecraft.world.level.storage.loot.LootTable loadLootTable(com.google.gson.Gson gson, net.minecraft.resources.ResourceLocation name,
+            com.google.gson.JsonElement data, boolean custom) {
+        net.minecraft.world.level.storage.loot.LootTable table = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyLootDeserializers.createLootTableSerializer()
+                .create().fromJson(data, net.minecraft.world.level.storage.loot.LootTable.class);
+        if (table != null && name != null && table.getLootTableId() == null) table.setLootTableId(name);
+        return table;
+    }
+    // ---- LivingBreatheEvent: Forge 1.20.1 had canRefillAir beside the refill amount; NeoForge refills by the amount whenever the entity can breathe
+
+    /** {@code setCanRefillAir(false)}: no refill this tick; {@code true}: Forge's default refill of 4 when nothing refills. */
+    public static void breatheSetCanRefillAir(net.neoforged.neoforge.event.entity.living.LivingBreatheEvent e, boolean canRefill) {
+        if (!canRefill) e.setRefillAirAmount(0);
+        else if (e.getRefillAirAmount() <= 0) e.setRefillAirAmount(4);
+    }
+
+    public static boolean breatheCanRefillAir(net.neoforged.neoforge.event.entity.living.LivingBreatheEvent e) {
+        return e.getRefillAirAmount() > 0;
     }
 }

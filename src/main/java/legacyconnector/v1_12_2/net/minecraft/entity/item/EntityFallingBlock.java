@@ -9,7 +9,8 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /**
  * 1.12.2 falling block. {@code new EntityFallingBlock(world, x, y, z, state)} is a modern falling block of that state (it falls, lands
- * and drops as the modern one); its fields (fall time, drop, hurting, tile entity data) read and write the modern entity.
+ * and drops as the modern one); its fields (fall time, drop, hurting, tile entity data) read and write the modern entity. A mod's
+ * subclass is hosted: it falls, lands, drops and hurts by 1.12.2's rules here.
  */
 public class EntityFallingBlock extends Entity {
     @Deprecated
@@ -192,6 +193,106 @@ public class EntityFallingBlock extends Entity {
 
     @Override
     protected void entityInit() {
+    }
+
+    @Override
+    public void onUpdate() {
+        if (!mcc$hosted() || mcc$falling() != null) {
+            super.onUpdate();
+            return;
+        }
+        World world = mcc$get$world(this);
+        boolean client = mcc$entity.level().isClientSide();
+        IBlockState tile = mcc$fallTile;
+        if (tile == null || tile.getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.AIR) {
+            // the client learns the block from the mod's own spawn data, if it sends it
+            if (!client) setDead();
+            return;
+        }
+        var block = tile.getBlock();
+        mcc$set$prevPosX(this, mcc$x());
+        mcc$set$prevPosY(this, mcc$y());
+        mcc$set$prevPosZ(this, mcc$z());
+        if (mcc$fallTime++ == 0) {
+            BlockPos start = new BlockPos(mcc$x(), mcc$y(), mcc$z());
+            if (world.getBlockState(start).getBlock() == block) {
+                world.setBlockToAir(start);
+            } else if (!client) {
+                setDead();
+                return;
+            }
+        }
+        if (!hasNoGravity()) mcc$set$motionY(this, mcc$get$motionY(this) - 0.03999999910593033D);
+        move(legacyconnector.v1_12_2.net.minecraft.entity.MoverType.SELF, mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this));
+        if (!client && !mcc$get$isDead(this)) {
+            BlockPos here = new BlockPos(mcc$x(), mcc$y(), mcc$z());
+            boolean drops = mcc$shouldDropItem && world.getGameRules().getBoolean("doEntityDrops");
+            if (!mcc$get$onGround(this)) {
+                var level = mcc$entity.level();
+                boolean outside = here.getY() < level.getMinBuildHeight() + 1 || here.getY() > level.getMaxBuildHeight();
+                if (mcc$fallTime > 100 && outside || mcc$fallTime > 600) {
+                    if (drops) mcc$dropBlock(tile);
+                    setDead();
+                }
+            } else {
+                IBlockState hit = world.getBlockState(here);
+                BlockPos under = new BlockPos(mcc$x(), mcc$y() - 0.009999999776482582D, mcc$z());
+                if (world.isAirBlock(under) && legacyconnector.v1_12_2.net.minecraft.block.BlockFalling.canFallThrough(world.getBlockState(under))) {
+                    mcc$set$onGround(this, false);
+                    return;
+                }
+                mcc$set$motionX(this, mcc$get$motionX(this) * 0.699999988079071D);
+                mcc$set$motionZ(this, mcc$get$motionZ(this) * 0.699999988079071D);
+                mcc$set$motionY(this, mcc$get$motionY(this) * -0.5D);
+                if (hit.getBlock() != legacyconnector.v1_12_2.net.minecraft.init.Blocks.PISTON_EXTENSION) {
+                    setDead();
+                    if (world.mayPlace(block, here, true, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP, null)
+                            && !legacyconnector.v1_12_2.net.minecraft.block.BlockFalling.canFallThrough(world.getBlockState(here.down()))
+                            && world.setBlockState(here, tile, 3)) {
+                        if (block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockFalling falling) falling.onEndFalling(world, here, tile, hit);
+                        mcc$landTile(world, here, tile);
+                    } else if (drops) {
+                        mcc$dropBlock(tile);
+                    }
+                }
+            }
+        }
+        mcc$set$motionX(this, mcc$get$motionX(this) * 0.9800000190734863D);
+        mcc$set$motionY(this, mcc$get$motionY(this) * 0.9800000190734863D);
+        mcc$set$motionZ(this, mcc$get$motionZ(this) * 0.9800000190734863D);
+    }
+
+    private void mcc$dropBlock(IBlockState tile) {
+        entityDropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(tile.getBlock(), 1, tile.getBlock().damageDropped(tile)), 0.0F);
+    }
+
+    /** The carried tile entity data goes into the landed block's tile entity. */
+    private void mcc$landTile(World world, BlockPos here, IBlockState tile) {
+        if (mcc$tileEntityData == null || !tile.getBlock().hasTileEntity(tile)) return;
+        var te = world.getTileEntity(here);
+        if (te == null) return;
+        NBTTagCompound tag = te.writeToNBT(new NBTTagCompound());
+        for (Object key : mcc$tileEntityData.getKeySet()) {
+            String k = (String) key;
+            if (!k.equals("x") && !k.equals("y") && !k.equals("z")) tag.setTag(k, mcc$tileEntityData.getTag(k).copy());
+        }
+        te.readFromNBT(tag);
+        te.markDirty();
+    }
+
+    @Override
+    public void fall(float distance, float damageMultiplier) {
+        if (!mcc$hosted() || mcc$falling() != null) {
+            super.fall(distance, damageMultiplier);
+            return;
+        }
+        if (!mcc$hurtEntities || mcc$fallTile == null) return;
+        int blocks = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.ceil(distance - 1.0F);
+        if (blocks <= 0) return;
+        var source = mcc$fallTile.getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.ANVIL
+                ? legacyconnector.v1_12_2.net.minecraft.util.DamageSource.ANVIL : legacyconnector.v1_12_2.net.minecraft.util.DamageSource.FALLING_BLOCK;
+        float damage = Math.min(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(blocks * mcc$fallHurtAmount), mcc$fallHurtMax);
+        for (Object o : mcc$get$world(this).getEntitiesWithinAABBExcludingEntity(this, getEntityBoundingBox())) ((Entity) o).attackEntityFrom(source, damage);
     }
 
     @Override

@@ -10,7 +10,7 @@ import java.util.Map;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.kylepitcock.legacyconnector.core.StaticFields;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -71,6 +71,15 @@ public final class ObjectHolders1201 {
             if (!seen.add(file)) continue;
             var scan = file.getScanResult();
             if (scan == null) continue;
+            // a class-level holder's value is the namespace of its fields' own holders that name no namespace (Forge 36; a class of mod
+            // thermal_expansion annotated @ObjectHolder("thermal") holds thermal:machine_furnace in a field marked @ObjectHolder("machine_furnace"))
+            Map<String, String> classNamespace = new java.util.HashMap<>();
+            for (var a : scan.getAnnotations()) {
+                if (!a.annotationType().getDescriptor().equals(DESC)) continue;
+                String className = a.clazz().getClassName();
+                String value = str(a.annotationData().get("value"));
+                if ((a.memberName().equals(className) || a.memberName().isEmpty()) && !value.isEmpty()) classNamespace.put(className, value);
+            }
             for (var a : scan.getAnnotations()) {
                 if (!a.annotationType().getDescriptor().equals(DESC)) continue;
                 String className = a.clazz().getClassName();
@@ -90,7 +99,7 @@ public final class ObjectHolders1201 {
                     } else {
                         Field f = owner.getDeclaredField(a.memberName());
                         if (!Modifier.isStatic(f.getModifiers())) continue;
-                        ResourceLocation key = ResourceLocation.tryParse(value.contains(":") ? value : id + ":" + value);
+                        ResourceLocation key = ResourceLocation.tryParse(value.contains(":") ? value : classNamespace.getOrDefault(className, id) + ":" + value);
                         if (key != null) out.add(new Holder(f, registry, key));
                     }
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -111,9 +120,18 @@ public final class ObjectHolders1201 {
     }
 
     private static boolean fill(Holder h) {
-        Registry<?> registry = registryOf(h);
-        if (registry == null || !registry.containsKey(h.key)) return false;
-        Object value = registry.get(h.key);
+        Object value;
+        if (enchantment(h)) {
+            // enchantments are data on 1.21.1 (no built-in registry): a 1.20.1 mod's comes from the layer's legacy registry, a vanilla one is the id
+            // stand-in the rest of the layer resolves against the running registries
+            value = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.REGISTRY.get(h.key);
+            if (value == null && "minecraft".equals(h.key.getNamespace())) value = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.ofId(h.key);
+            if (value == null) return false;
+        } else {
+            Registry<?> registry = registryOf(h);
+            if (registry == null || !registry.containsKey(h.key)) return false;
+            value = registry.get(h.key);
+        }
         if (value == null || !h.field.getType().isInstance(value)) return false;
         try {
             StaticFields.set(h.field, value);
@@ -125,16 +143,40 @@ public final class ObjectHolders1201 {
         }
     }
 
+    private static boolean enchantment(Holder h) {
+        if (!h.field.getType().isAssignableFrom(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class)) return false;
+        if (h.registry.isEmpty()) return h.field.getType() == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class;
+        ResourceLocation name = ResourceLocation.tryParse(h.registry);
+        return name != null && name.equals(net.minecraft.core.registries.Registries.ENCHANTMENT.location());
+    }
+
     private static Registry<?> registryOf(Holder h) {
         if (!h.registry.isEmpty()) {
             ResourceLocation name = ResourceLocation.tryParse(h.registry);
             return name == null ? null : BuiltInRegistries.REGISTRY.getOptional(name).orElse(null);
         }
-        Class<?> t = h.field.getType();
+        return registryForType(h.field.getType());
+    }
+
+    /**
+     * The registry a holder without a registry name fills from, by the field's type (Forge until 1.18.2 named none: the type picked the registry among
+     * all of Forge's, the worldgen types included); null for a type without a built-in registry in 1.21.1.
+     */
+    public static Registry<?> registryForType(Class<?> t) {
         for (Map.Entry<Class<?>, Registry<?>> e : byType().entrySet()) {
             if (e.getKey().isAssignableFrom(t)) return e.getValue();
         }
+        for (Map.Entry<Class<?>, Registry<?>> e : MOD_TYPES.entrySet()) {
+            if (e.getKey().isAssignableFrom(t)) return e.getValue();
+        }
         return null;
+    }
+
+    /** Mod registries by entry type ({@code RegistryBuilder.setType} of Forge 1.16-1.18), for holders that name no registry. */
+    private static final Map<Class<?>, Registry<?>> MOD_TYPES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void registryType(Class<?> type, Registry<?> registry) {
+        MOD_TYPES.put(type, registry);
     }
 
     private static Map<Class<?>, Registry<?>> byType;
@@ -157,6 +199,19 @@ public final class ObjectHolders1201 {
             m.put(net.minecraft.world.entity.npc.VillagerProfession.class, BuiltInRegistries.VILLAGER_PROFESSION);
             m.put(net.minecraft.world.entity.ai.village.poi.PoiType.class, BuiltInRegistries.POINT_OF_INTEREST_TYPE);
             m.put(net.minecraft.world.entity.ai.attributes.Attribute.class, BuiltInRegistries.ATTRIBUTE);
+            // the rest of Forge 40's registries that 1.21.1 still has built in (Cyclops' foliage placer holder: a null type fails its tree's encoding)
+            m.put(net.minecraft.stats.StatType.class, BuiltInRegistries.STAT_TYPE);
+            m.put(net.minecraft.world.entity.ai.memory.MemoryModuleType.class, BuiltInRegistries.MEMORY_MODULE_TYPE);
+            m.put(net.minecraft.world.entity.ai.sensing.SensorType.class, BuiltInRegistries.SENSOR_TYPE);
+            m.put(net.minecraft.world.entity.schedule.Schedule.class, BuiltInRegistries.SCHEDULE);
+            m.put(net.minecraft.world.entity.schedule.Activity.class, BuiltInRegistries.ACTIVITY);
+            m.put(net.minecraft.world.level.levelgen.carver.WorldCarver.class, BuiltInRegistries.CARVER);
+            m.put(net.minecraft.world.level.levelgen.feature.Feature.class, BuiltInRegistries.FEATURE);
+            m.put(net.minecraft.world.level.chunk.status.ChunkStatus.class, BuiltInRegistries.CHUNK_STATUS);
+            m.put(net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProviderType.class, BuiltInRegistries.BLOCKSTATE_PROVIDER_TYPE);
+            m.put(net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacerType.class, BuiltInRegistries.FOLIAGE_PLACER_TYPE);
+            m.put(net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType.class, BuiltInRegistries.TREE_DECORATOR_TYPE);
+            m.put(net.minecraft.world.level.levelgen.feature.trunkplacers.TrunkPlacerType.class, BuiltInRegistries.TRUNK_PLACER_TYPE);
             byType = m;
         }
         return byType;

@@ -173,12 +173,35 @@ public final class StacksB173 {
                     if (item != net.minecraft.world.item.Items.AIR) r.putIfAbsent(item, new int[] {block.id, 0});
                 }
             }
+            // the vanilla items mods' own plain items stand for (LaterVanillaB173) read back as those mod items; Beta had none of them
+            for (var e : LaterVanillaB173.ITEMS.all().entrySet()) r.putIfAbsent(e.getValue(), new int[] {e.getKey().id, 0});
             // Native flattened items can alias both an old block and its real item (wheat crop / wheat, sign / sign item).
             // Preserve the original item identity before considering block-item aliases.
             addVanillaReverse(r,256,Math.min(Item.ITEMS.length,2300));
             addVanillaReverse(r,1,Math.min(Item.ITEMS.length,256));
             return reverse = r;
         }
+    }
+
+    /** Drops the reverse map: a mod item now stands for a vanilla item (LaterVanillaB173). */
+    static void invalidateReverse() {
+        synchronized (StacksB173.class) {
+            reverse = null;
+        }
+    }
+
+    private static volatile java.util.Set<net.minecraft.world.item.Item> vanillaItems;
+
+    /** Whether Beta had this modern vanilla item (any b1.7.3 vanilla id and metadata that maps to it). */
+    static boolean hadVanilla(net.minecraft.world.item.Item modern) {
+        var v = vanillaItems;
+        if (v == null) {
+            java.util.Map<net.minecraft.world.item.Item, int[]> m = new java.util.HashMap<>();
+            addVanillaReverse(m, 1, Math.min(Item.ITEMS.length, 256));
+            addVanillaReverse(m, 256, Math.min(Item.ITEMS.length, 2300));
+            vanillaItems = v = java.util.Set.copyOf(m.keySet());
+        }
+        return v.contains(modern);
     }
 
     private static void addVanillaReverse(java.util.Map<net.minecraft.world.item.Item,int[]> r,int start,int end){
@@ -203,7 +226,11 @@ public final class StacksB173 {
         if (id < 0 || id >= Item.ITEMS.length) return null;
         if (NativeStackItemB173.is(id)) { var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(damage); return item == net.minecraft.world.item.Items.AIR ? null : item; }
         Item legacy = Item.ITEMS[id];
-        if (legacy != null && legacy.mcc$owner != null) return legacy.mcc$modern;
+        if (legacy != null && legacy.mcc$owner != null) {
+            // a mod's own plain item of later vanilla (its mutton) is the vanilla item (LaterVanillaB173)
+            var later = LaterVanillaB173.ITEMS.modern(legacy);
+            return later != null ? later : legacy.mcc$modern;
+        }
         if (id < Block.BLOCKS.length) {
             Block block = Block.BLOCKS[id];
             if (block != null && block.mcc$owner != null) return block.mcc$modern == null ? null : block.mcc$modern.asItem();

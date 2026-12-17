@@ -2,7 +2,7 @@ package org.kylepitcock.legacyconnector.vb1_7_3;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.minecraftforge.event.entity.EntityMountEvent;
 
 /**
  * Beta had no sneak-to-dismount: a player left a boat or a mod's mount by using it again, which the original code handles. A held sneak
@@ -13,7 +13,7 @@ public final class BetaRidingB173 {
     private BetaRidingB173() {}
 
     public static void init() {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BetaRidingB173::onMount);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(BetaRidingB173::onMount);
     }
 
     private static void onMount(EntityMountEvent event) {

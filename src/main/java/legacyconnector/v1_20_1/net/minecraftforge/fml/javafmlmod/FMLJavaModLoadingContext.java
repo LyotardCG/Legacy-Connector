@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.ModLoadingContext;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.ModLoadingContext;
 
 /**
  * Forge 1.20.1's way for a mod constructor to reach its mod event bus ({@code FMLJavaModLoadingContext.get().getModEventBus()}). NeoForge 1.21.1 injects the
@@ -22,7 +22,7 @@ import net.neoforged.fml.ModLoadingContext;
  *
  * <p>As in Forge it is a {@code ModLoadingContext}: mods pass it where one is expected (Evolved Mekanism's {@code registerConfigs}).
  */
-public class FMLJavaModLoadingContext extends ModLoadingContext {
+public class FMLJavaModLoadingContext extends FMLJavaModLoadingContextBase {
     private static final FMLJavaModLoadingContext INSTANCE = new FMLJavaModLoadingContext();
     /** Recording buses by owner (the module name of the caller, which is the mod id for translated mods); replayed and dropped once the containers exist. */
     private static final Map<String, Recorder> EARLY = new ConcurrentHashMap<>();
@@ -37,7 +37,7 @@ public class FMLJavaModLoadingContext extends ModLoadingContext {
     /** NeoForge keeps the container on the thread's context, not on this shared one. */
     @Override
     public ModContainer getActiveContainer() {
-        return ModLoadingContext.get().getActiveContainer();
+        return activeContainer(ModLoadingContext.get());   // Forge's answer outside loading too (NeoForge throws without a minecraft container)
     }
 
     private static final class Recorder {
@@ -67,25 +67,102 @@ public class FMLJavaModLoadingContext extends ModLoadingContext {
             });
         }
         flushEarly();
-        return ModLoadingContext.get().getActiveContainer().getEventBus();
+        IEventBus bus = activeContainer(ModLoadingContext.get()).getEventBus();
+        return bus != null ? bus : busOfCallingMod();
     }
 
-    public ModContainer getContainer() {
+    private static IEventBus busOfCallingMod() {
+        ModContainer c = callingModContainer();
+        return c == null ? null : c.getEventBus();
+    }
+
+    /**
+     * The container of the mod that is running when FML has no active one (NeoForge then answers with the {@code minecraft} container): a language provider
+     * that clears the context before it constructs the mod (Scalable Cats Force reads a Scala object's {@code MODULE$}, running its initializer, after
+     * clearing it; Forge's build kept it set). The outermost mod on the call stack is the one Forge would have answered: the mod being constructed, also
+     * when the call comes from a library it runs. Null when no mod is on the stack.
+     */
+    public static ModContainer callingModContainer() {
+        Map<String, ModContainer> byModule = containersByModule();
+        if (byModule == null) return null;
+        ModContainer[] outermost = new ModContainer[1];
+        StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).forEach(f -> {
+            String module = f.getDeclaringClass().getModule().getName();   // null for the unnamed module; the immutable map rejects a null key
+            ModContainer c = module == null ? null : byModule.get(module);
+            if (c != null) outermost[0] = c;
+        });
+        return outermost[0];
+    }
+
+    /** Mod containers by module name; built once the {@link ModList} holds its containers (they never change after that). */
+    private static volatile Map<String, ModContainer> containersByModule;
+
+    private static Map<String, ModContainer> containersByModule() {
+        Map<String, ModContainer> byModule = containersByModule;
+        if (byModule != null) return byModule;
+        ModList list = ModList.get();
+        if (list == null || list.getModContainerById("minecraft").isEmpty()) return null;   // the list exists before its containers are set
+        byModule = new java.util.HashMap<>();
+        String self = FMLJavaModLoadingContext.class.getModule().getName();   // the layer: its lifecycle code calls into mods, it is never the asker
+        for (var info : list.getMods()) {
+            if (info.getModId().equals("minecraft") || info.getModId().equals("neoforge")) continue;
+            String module = info.getOwningFile() == null ? null : info.getOwningFile().moduleName();
+            if (module == null || module.equals(self)) continue;
+            Map<String, ModContainer> target = byModule;
+            list.getModContainerById(info.getModId()).ifPresent(c -> { if (c.getEventBus() != null) target.putIfAbsent(module, c); });
+        }
+        containersByModule = byModule = Map.copyOf(byModule);
+        return byModule;
+    }
+
+    /** {@code ModLoadingContext.getActiveContainer()} of a 1.20.1 mod: the {@code minecraft} fallback is replaced by the calling mod when there is one. */
+    public static ModContainer activeContainer(ModLoadingContext context) {
+        ModContainer c;
+        try {
+            c = context.getActiveContainer();
+        } catch (RuntimeException e) {
+            // outside mod loading NeoForge falls back to the minecraft container and throws when there is none (a development run: "Where is
+            // minecraft???!"); a mod that builds its config from a late static initializer reached it
+            c = null;
+        }
+        if (c != null && !"minecraft".equals(c.getModId())) return c;
+        ModContainer calling = callingModContainer();
+        if (calling != null) return calling;
+        if (c != null) return c;
+        return net.minecraftforge.fml.ModList.get().getModContainerById("neoforge").orElseThrow();
+    }
+
+    /** {@code ModLoadingContext.getActiveNamespace()} of a 1.20.1 mod, with the same fallback. */
+    public static String activeNamespace(ModLoadingContext context) {
+        return activeContainer(context).getNamespace();
+    }
+
+    /** Forge 1.20.1's return type (NeoForge's {@code FMLModContainer}): every Java mod's container is one, translated mods included. */
+    @Override
+    public net.minecraftforge.fml.javafmlmod.FMLModContainer getContainer() {
         flushEarly();
-        return ModLoadingContext.get().getActiveContainer();
+        ModContainer c;
+        try {
+            c = ModLoadingContext.get().getActiveContainer();
+        } catch (RuntimeException e) {
+            return null; // outside mod loading with no minecraft container (a development run), as outside mod loading before
+        }
+        if (c == null) return null; // outside mod loading, as before
+        if (c instanceof net.minecraftforge.fml.javafmlmod.FMLModContainer f) return f;
+        throw new IllegalStateException("Legacy Connector: getContainer() called outside a Java mod's loading (active container: " + c + ")");
     }
 
     /** Forge 1.20.1 also registered configs and extension points through the loading context; NeoForge has them on the container. */
-    public void registerConfig(net.neoforged.fml.config.ModConfig.Type type, net.neoforged.fml.config.IConfigSpec spec) {
+    public void registerConfig(net.minecraftforge.fml.config.ModConfig.Type type, net.minecraftforge.fml.config.IConfigSpec spec) {
         getContainer().registerConfig(type, spec);
     }
 
-    public void registerConfig(net.neoforged.fml.config.ModConfig.Type type, net.neoforged.fml.config.IConfigSpec spec, String fileName) {
-        getContainer().registerConfig(type, spec, fileName);
+    public void registerConfig(net.minecraftforge.fml.config.ModConfig.Type type, net.minecraftforge.fml.config.IConfigSpec spec, String fileName) {
+        getContainer().registerConfig(type, spec, legacyconnector.v1_20_1.ForgeApi1201.isolatedConfigName(getContainer(), fileName));
     }
 
     @Override
-    public <T extends net.neoforged.fml.IExtensionPoint> void registerExtensionPoint(Class<T> extension, java.util.function.Supplier<T> factory) {
+    public <T extends net.minecraftforge.fml.IExtensionPoint> void registerExtensionPoint(Class<T> extension, java.util.function.Supplier<T> factory) {
         getContainer().registerExtensionPoint(extension, factory);
     }
 

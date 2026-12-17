@@ -15,7 +15,7 @@ public class LegacyArrowPiercingEnchantment extends LegacyEnchantment {
 
     @Override
     public int getMaxCost(int level) {
-        return getMinCost(level) + 50;
+        return 50;
     }
 
     @Override

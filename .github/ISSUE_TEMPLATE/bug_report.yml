@@ -12,6 +12,8 @@ body:
         - **`logs/legacyconnector-report.txt`** — the translation report.
         - the newest file in **`crash-reports/`** if the game crashed.
 
+        **If something looks or behaves wrong** (a block, item or mob that is invisible, black, has the wrong shape or does nothing): look at it, or hold it, and press **F7** (or run `/legacyconnector probe`) before you run the report command. That writes `logs/legacyconnector-probe-<n>.txt` (what the layer thinks the thing is: classes, mod, model, tile entity, entity AI, item data) and a screenshot in `screenshots/`; the bundle includes the probe text, attach the screenshot too.
+
         Do not paste the text of a log into the form; attach the file.
 
   - type: textarea

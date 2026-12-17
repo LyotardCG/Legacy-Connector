@@ -7,6 +7,9 @@ import org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations;
 
 /** Code-registered translations; served to the client through the generated resource pack. */
 public class LanguageRegistry {
+    /** What mods added, by language (FML's table; mods read and extend it by reflection). */
+    private final java.util.Map<String, java.util.Properties> modLanguageData = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static final LanguageRegistry INSTANCE = new LanguageRegistry();
 
     public static LanguageRegistry instance() {
@@ -32,6 +35,7 @@ public class LanguageRegistry {
 
     public void addStringLocalization(String key, String lang, String value) {
         GeneratedTranslations.put(lang, key, value);
+        if (key != null && lang != null && value != null) modLanguageData.computeIfAbsent(lang, k -> new java.util.Properties()).put(key, value);
     }
 
     /** Forge 1.4.7: a whole table of keys for the default language (en_US). */

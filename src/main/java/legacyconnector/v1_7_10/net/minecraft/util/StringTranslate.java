@@ -12,7 +12,9 @@ public class StringTranslate {
     // Declared order matters: 1.2.5-1.4.7 mods (RedPower's Config) take getDeclaredFields()[1] of the class as the translation
     // Properties: [0] instance, [1] translateTable, [2] languageList (the order of 1.4.7's StringTranslate).
     private static StringTranslate instance = new StringTranslate();
-    private final java.util.Properties translateTable = new LiveProperties(GeneratedTranslations.table("en_US"));
+    // typed Object: 1.7.10 mods pick "the one Map field" of the class (IC2's ReflectionUtil.getField(StringTranslate, Map) gives null for two);
+    // the value is still the Properties the older mods cast it to
+    private final Object translateTable = new LiveProperties(GeneratedTranslations.table("en_US"));
     private final Map<String, String> languageList = GeneratedTranslations.table("en_US");
     private static final Pattern numericVariablePattern = Pattern.compile("%(\\d+\\$)?[\\d\\.]*[df]");
     private long lastUpdateTimeInMilliseconds = System.currentTimeMillis();

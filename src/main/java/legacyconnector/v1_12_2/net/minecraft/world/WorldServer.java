@@ -192,6 +192,13 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
     public void flush() {
     }
 
+    /** Wakes every sleeping player (1.12 called it once the night was skipped; mods call it by reflection). */
+    protected void wakeAllPlayers() {
+        ServerLevel s = server();
+        if (s == null) return;
+        for (var p : s.players()) if (p.isSleeping()) p.stopSleepInBed(false, false);
+    }
+
     public boolean areAllPlayersAsleep() {
         ServerLevel s = server();
         if (s == null || s.players().isEmpty()) return false;

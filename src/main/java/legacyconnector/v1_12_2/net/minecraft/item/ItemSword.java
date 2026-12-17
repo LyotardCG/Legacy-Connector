@@ -54,10 +54,24 @@ public class ItemSword extends Item {
         return true;
     }
 
+    /** 1.12.2: a sword harvests cobwebs. */
+    @Override
+    public boolean canHarvestBlock(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return state != null && state.getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.WEB;
+    }
+
     @Override
     public float getDestroySpeed(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         if (state.getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.WEB) return 15.0F;
         var m = state.getMaterial();
         return m != legacyconnector.v1_12_2.net.minecraft.block.material.Material.PLANTS && m != legacyconnector.v1_12_2.net.minecraft.block.material.Material.VINE && m != legacyconnector.v1_12_2.net.minecraft.block.material.Material.CORAL && m != legacyconnector.v1_12_2.net.minecraft.block.material.Material.LEAVES && m != legacyconnector.v1_12_2.net.minecraft.block.material.Material.GOURD ? 1.0F : 1.5F;
+    }
+
+    /** Repaired in an anvil by the material's repair item (ore dictionary match), as in Forge. */
+    @Override
+    public boolean getIsRepairable(ItemStack toRepair, ItemStack repair) {
+        ItemStack mat = material.getRepairItemStack();
+        if (!mat.isEmpty() && legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.itemMatches(mat, repair, false)) return true;
+        return super.getIsRepairable(toRepair, repair);
     }
 }

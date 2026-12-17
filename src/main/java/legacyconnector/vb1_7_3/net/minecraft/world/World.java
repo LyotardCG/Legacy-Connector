@@ -209,9 +209,36 @@ public class World implements BlockView {
     private BlockState state(int x, int y, int z) {
         var access=mcc$access();
         if(access==null)return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        // below the world, as Beta had it: one bedrock layer, air under it; unbounded downward scans in a floorless world (void, sky,
+        // a moving contraption's sub-level) end there instead of freezing the game (same rule as the 1.7.10 and 1.12.2 worlds)
+        int min=access.getMinBuildHeight();
+        if(y<min)return y==min-1?net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
         var pending=org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.pending(this,pos(x,y,z));if(pending!=null)return pending;
         var terrain=missingTerrain(x,z);if(terrain!=null){var value=terrain.read(x,y,z);if(value==null)throw new SpawnRegionUnavailable();return value;}
-        requireRegionChunk(x>>4,z>>4);return access.getBlockState(pos(x,y,z));
+        requireRegionChunk(x>>4,z>>4);
+        if(mcc$unloaded(access,x,z))return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        return access.getBlockState(pos(x,y,z));
+    }
+
+    /**
+     * Reads of a live server level outside the loaded chunks answer as unloaded (air, no block entity), as the 1.7.10 and 1.12.2 worlds
+     * do: asking the level loads or generates the chunk and the server thread waits for it (a tick or spawn scan past the loaded chunks
+     * stood the server still for seconds). A teleporter placing a player ({@link #mcc$loadOnRead}) loads them, as Beta did, so its portal
+     * search finds the portal in a chunk nobody has visited.
+     */
+    private static boolean mcc$unloaded(net.minecraft.world.level.LevelAccessor access,int x,int z){
+        if(!(access instanceof net.minecraft.server.level.ServerLevel sl))return false;
+        if(sl.getChunkSource().getChunkNow(x>>4,z>>4)!=null)return false;
+        if(MCC_LOAD_ON_READ.get()==Boolean.TRUE&&sl.getServer().isSameThread())return false;
+        return true;
+    }
+
+    private static final ThreadLocal<Boolean> MCC_LOAD_ON_READ=new ThreadLocal<>();
+
+    /** Runs {@code action} with block reads loading the chunks they touch (a teleporter's portal search). */
+    public static void mcc$loadOnRead(Runnable action){
+        Boolean outer=MCC_LOAD_ON_READ.get();MCC_LOAD_ON_READ.set(Boolean.TRUE);
+        try{action.run();}finally{if(outer==null)MCC_LOAD_ON_READ.remove();else MCC_LOAD_ON_READ.set(outer);}
     }
 
     // -------------------------------------------------------------------------------------------------------- BlockView
@@ -257,6 +284,7 @@ public class World implements BlockView {
             catch(InterruptedException e){Thread.currentThread().interrupt();return null;}
             catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException e){return null;}
         }
+        if(mcc$unloaded(access,pos.getX(),pos.getZ()))return null;
         return access.getBlockEntity(pos);
     }
 

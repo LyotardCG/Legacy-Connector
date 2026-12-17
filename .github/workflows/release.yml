@@ -32,7 +32,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: master
           fetch-depth: 0
@@ -55,12 +55,12 @@ jobs:
           echo "last=$LAST" >> "$GITHUB_OUTPUT"
           echo "Releasing $VER (last release ${LAST:-none})"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Build
         run: |
@@ -75,9 +75,16 @@ jobs:
           INPUT_NOTES: ${{ inputs.notes }}
         run: |
           {
+            # the biggest changes first, in their own section (kept by hand in .github/release-highlights.md; lines starting with <!-- are comments)
+            if [ -f .github/release-highlights.md ] && grep -v '^<!--' .github/release-highlights.md | grep -q '[^[:space:]]'; then
+              echo "## Biggest changes"
+              echo
+              grep -v '^<!--' .github/release-highlights.md
+              echo
+            fi
             if [ -n "$INPUT_NOTES" ]; then printf '%s\n\n' "$INPUT_NOTES"; fi
             if [ -n "${{ steps.ver.outputs.last }}" ]; then
-              echo "## Changes since ${{ steps.ver.outputs.last }}"
+              echo "## All changes since ${{ steps.ver.outputs.last }}"
               echo
               git log --no-merges --pretty='- %s (%h)' "${{ steps.ver.outputs.last }}..HEAD" | head -n 400 | sed -E 's/(^|[^`A-Za-z0-9_])@([A-Za-z0-9_-]+)/\1`@\2`/g' 
             fi

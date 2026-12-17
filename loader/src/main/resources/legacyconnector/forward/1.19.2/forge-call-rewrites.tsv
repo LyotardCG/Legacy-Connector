@@ -1,0 +1,47 @@
+# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/forge-call-rewrites.tsv; helpers live in org/kylepitcock/legacyconnector/v1_19_2/migrate.
+# Columns as in the 1.20.1 file (its header, kept for reference):
+# Forge 1.20.1 methods NeoForge 1.21.1 lacks -> static helper in legacyconnector/v1_20_1/ForgeApi1201 (receiver first for instance calls)
+# key: owner.name+descriptor as it is after the class renames (facade classes are legacyconnector/v1_20_1/net/minecraftforge/...); value: helper name
+# registries
+
+# ====================================================================================================
+# stage 1: tables (registry statics, constructor-to-factory rows, level/world/block/commands/network/chat rows, class moves)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 2: stand-ins (creative tabs, Material, com.mojang.math, damage sources, entities, loot)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 3: client (GUI, rendering, client other)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 4: data and worldgen (smithing, recipes, worldgen rows, datagen stripping, atlas listing)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ==================================================================================================== end
+# a deferred register on a built-in worldgen registry (data since 1.19.3, no RegisterEvent): the entry goes into the stand-in registry (DataRegisters1192)
+net/neoforged/neoforge/registries/DeferredRegister.register(Ljava/lang/String;Ljava/util/function/Supplier;)Lnet/neoforged/neoforge/registries/DeferredHolder;	org/kylepitcock/legacyconnector/v1_19_2/migrate/DataRegisters1192.register
+# Forge 43 CraftingHelper.getIngredient(JsonElement) (1.19.3: an allowEmpty argument; the old one refused empty arrays)
+legacyconnector/v1_20_1/net/minecraftforge/common/crafting/CraftingHelper.getIngredient(Lcom/google/gson/JsonElement;)Lnet/minecraft/world/item/crafting/Ingredient;	org/kylepitcock/legacyconnector/v1_19_2/migrate/Recipes1192.getIngredient

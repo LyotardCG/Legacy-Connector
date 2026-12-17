@@ -58,6 +58,25 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(verify.compare(base, {"entities_alive": 92, "reached_selftest": 1})[0], "PASS")
         self.assertEqual(verify.compare(base, {"entities_alive": 85, "reached_selftest": 1})[0], "FAIL")
 
+    def test_entities_alive_one_entity_slack(self):
+        # a small suite: one entity killed by a neighbour's explosion is placement luck, two is a regression
+        base = {"entities_alive": 3, "reached_selftest": 1}
+        self.assertEqual(verify.compare(base, {"entities_alive": 2, "reached_selftest": 1})[0], "PASS")
+        self.assertEqual(verify.compare(base, {"entities_alive": 1, "reached_selftest": 1})[0], "FAIL")
+
+    def test_ledger_summary_parsed(self):
+        m = verify.parse_log("[x] LEDGER SUMMARY: swallowed=2/40 stub_hit=12/3381 miss_name=300/9000 gen_dropped=1/17 shader=0/0; self-test probes 3\n")
+        self.assertEqual((m["ledger_swallowed"], m["ledger_stub_hit"], m["ledger_miss_name"], m["ledger_gen_dropped"], m["selftest_probes"]), (2, 12, 300, 1, 3))
+
+    def test_ledger_keys_compared_with_slack(self):
+        base = {"ledger_swallowed": 2, "ledger_stub_hit": 100, "ledger_miss_name": 10, "reached_selftest": 1}
+        self.assertEqual(verify.compare(base, {"ledger_swallowed": 4, "ledger_stub_hit": 105, "ledger_miss_name": 500, "reached_selftest": 1})[0], "PASS")
+        st, regs = verify.compare(base, {"ledger_swallowed": 5, "ledger_stub_hit": 100, "reached_selftest": 1})
+        self.assertEqual(st, "FAIL")
+        self.assertIn("ledger_swallowed", regs[0])
+        # a run without the summary line (an older build) is not compared
+        self.assertEqual(verify.compare(base, {"reached_selftest": 1})[0], "PASS")
+
     def test_not_reached(self):
         self.assertEqual(verify.compare(self.BASE, {"reached_selftest": 0})[0], "FAIL")
         self.assertEqual(verify.compare(None, {"reached_selftest": 0})[0], "FAIL")

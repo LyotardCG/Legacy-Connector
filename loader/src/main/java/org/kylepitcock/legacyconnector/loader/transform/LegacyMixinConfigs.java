@@ -17,7 +17,8 @@ import org.objectweb.asm.tree.MethodInsnNode;
 
 /**
  * Mixin configs shipped by a 1.12.2 mod (MixinBooter / Mixin 0.7 style: {@code MixinConfigs} manifest attribute, early and late
- * mixin loaders; all of them leave the config json in the jar). They are registered with NeoForge through {@code [[mixins]]} in the
+ * mixin loaders; all of them leave the config json in the jar) or a 1.7.10 mod (UniMixins / GTNH Mixin, same manifest attribute: patch
+ * mods such as Solaris that rewrite other mods' methods). They are registered with NeoForge through {@code [[mixins]]} in the
  * generated {@code neoforge.mods.toml}, so Mixin applies them like any modern mod's.
  *
  * <p>Only mixins that target a class of a translated legacy jar survive: mixins aimed at vanilla Minecraft or Forge classes cannot
@@ -32,6 +33,11 @@ final class LegacyMixinConfigs {
 
     private LegacyMixinConfigs() {}
 
+    /** Versions whose jars' mixin configs are applied. */
+    static boolean handles(org.kylepitcock.legacyconnector.loader.LegacyVersion version) {
+        return version == org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_12_2 || version == org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_7_10;
+    }
+
     /**
      * Moves the mixin configs found in {@code other} to their rewritten form, returning the notes to report. The resource names of
      * the rewritten configs are added to {@code jar.mixinConfigResources}.
@@ -42,11 +48,26 @@ final class LegacyMixinConfigs {
 
     /** As {@link #apply(LegacyJar, Map, Map, Hierarchy)}; every mixin class that is not applied is added to {@code droppedOut} (dotted names), when given. */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut) {
+        return apply(jar, other, nodes, hierarchy, droppedOut, java.util.function.UnaryOperator.identity());
+    }
+
+    /**
+     * As above, with the translation's class renaming ({@code classMap}, internal names): the mixin classes moved with their package (default
+     * package, relocated roots, a package another version's jar or a native mod also defines), so the config's {@code package} and
+     * {@code plugin} must name the moved classes. Unmoved, the mixins were not found in the translated classes and all dropped, or Mixin
+     * loaded the same-named classes of the other copy.
+     */
+    static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
+            java.util.function.UnaryOperator<String> classMap) {
         List<String> notes = new ArrayList<>();
         List<String> candidates = new ArrayList<>();
+        // configs the manifest names are mixin configs wherever they lie (some keep theirs under assets/)
+        java.util.Set<String> declared = new java.util.HashSet<>();
+        if (jar.mixinConfigs != null) for (String c : jar.mixinConfigs.split(",")) if (!c.isBlank()) declared.add(c.trim());
         for (var e : other.entrySet()) {
             String name = e.getKey();
-            if (!name.endsWith(".json") || name.startsWith("assets/") || name.startsWith("data/") || name.startsWith("META-INF/")) continue;
+            if (!name.endsWith(".json")) continue;
+            if (!declared.contains(name) && (name.startsWith("assets/") || name.startsWith("data/") || name.startsWith("META-INF/"))) continue;
             if (e.getValue().length > 512 * 1024 || !contains(e.getValue(), "\"package\"")) continue;
             candidates.add(name);
         }
@@ -62,24 +83,47 @@ final class LegacyMixinConfigs {
                     continue;
                 }
                 String pkg = cfg.get("package").getAsString().replace('.', '/') + "/";
+                String movedPkg = movedPackage(cfg, pkg, classMap);
+                if (!movedPkg.equals(pkg)) {
+                    pkg = movedPkg;
+                    cfg.addProperty("package", pkg.substring(0, pkg.length() - 1).replace('/', '.'));
+                }
+                if (cfg.has("plugin") && cfg.get("plugin").isJsonPrimitive()) {
+                    String plugin = cfg.get("plugin").getAsString().replace('.', '/');
+                    String moved = classMap.apply(plugin);
+                    if (moved != null && !moved.equals(plugin)) cfg.addProperty("plugin", moved.replace('/', '.'));
+                }
+                // 1.7.10: only mixins on mod classes. The 1.7.10 engine classes are the layer's own translation of the API (their
+                // bodies are not the game's), and the engine patches of 1.7.10 mixin mods (spawning, respawn, chunk loading) are
+                // what 1.21 does natively.
+                boolean shimTargets = jar.version != org.kylepitcock.legacyconnector.loader.LegacyVersion.V1_7_10;
                 int total = 0, kept = 0;
                 List<String> dropped = new ArrayList<>();
                 // which mixin classes of the jar apply: a mixin whose superclass is a mixin that does not apply cannot apply either (Mixin
                 // fails the whole target class, and a failed super call is a fatal transformer error)
                 java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>();
+                if (cfg.has("plugin")) addPluginMixins(cfg, pkg, nodes);
+                else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes);
                 for (String section : new String[] {"mixins", "client", "server"}) {
                     if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;
                     for (JsonElement m : cfg.getAsJsonArray(section)) {
                         String cls = pkg + m.getAsString().replace('.', '/');
                         mixinClasses.add(cls);
                         ClassNode node = nodes.get(cls);
-                        if (node != null && !missingSpongeListenerType(node, hierarchy) && targetsLegacy(node, nodes, hierarchy)) ok.add(cls);
+                        if (node != null && !missingSpongeListenerType(node, hierarchy) && targetsLegacy(node, nodes, hierarchy, shimTargets)) ok.add(cls);
                     }
                 }
                 for (boolean changed = true; changed; ) {
                     changed = false;
                     for (var it = ok.iterator(); it.hasNext(); ) {
                         String cls = it.next();
+                        // a mixin that implements or calls a mixin of the config that does not apply (its accessor or invoker interface)
+                        // cannot apply either: loading that class is an illegal classload of an unlisted mixin, fatal to the target class
+                        if (usesDroppedMixin(nodes.get(cls), mixinClasses, ok)) {
+                            it.remove();
+                            changed = true;
+                            continue;
+                        }
                         for (String sup = nodes.get(cls).superName; sup != null && mixinClasses.contains(sup); sup = nodes.containsKey(sup) ? nodes.get(sup).superName : null) {
                             if (!ok.contains(sup)) {
                                 it.remove();
@@ -118,6 +162,8 @@ final class LegacyMixinConfigs {
                     if ("@env(INIT)".equalsIgnoreCase(phase) || "@env(PREINIT)".equalsIgnoreCase(phase)) cfg.remove("target");
                 }
                 cfg.remove("refmap");
+                // GTNH Mixin's "0.8.5-GTNH": the host's Mixin is newer than any legacy one
+                cfg.remove("minVersion");
                 if (!org.kylepitcock.legacyconnector.loader.transform.compat.ZenUtilsPlugin1122.admit(jar, name, cfg)) cfg.remove("plugin");
                 JsonObject injectors = cfg.has("injectors") && cfg.get("injectors").isJsonObject() ? cfg.getAsJsonObject("injectors") : new JsonObject();
                 injectors.addProperty("defaultRequire", 0);
@@ -133,6 +179,69 @@ final class LegacyMixinConfigs {
             }
         }
         return notes;
+    }
+
+    /**
+     * A config plugin's {@code getMixins()} adds mixins the json does not list (Solaris lists its single-mod mixins in an enum and
+     * returns those whose target mod's jar is in the mods folder). The plugin is not run here (it is legacy launcher code), so every
+     * {@code @Mixin} class of the config's package that no section lists joins "mixins"; the target check below keeps the ones whose
+     * target class is in the mod set, which is what such plugins decide.
+     */
+    /** The package the config's mixin classes are in after the translation: the renaming of its first listed mixin, minus the mixin's own name. */
+    private static String movedPackage(JsonObject cfg, String pkg, java.util.function.UnaryOperator<String> classMap) {
+        for (String section : new String[] {"mixins", "client", "server"}) {
+            if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;
+            for (JsonElement m : cfg.getAsJsonArray(section)) {
+                if (!m.isJsonPrimitive()) continue;
+                String rel = m.getAsString().replace('.', '/');
+                String moved = classMap.apply(pkg + rel);
+                if (moved != null && moved.endsWith("/" + rel) && !moved.equals(pkg + rel)) return moved.substring(0, moved.length() - rel.length());
+                return pkg;
+            }
+        }
+        return pkg;
+    }
+
+    private static boolean listsMixins(JsonObject cfg) {
+        for (String section : new String[] {"mixins", "client", "server"}) if (cfg.has(section) && cfg.get(section).isJsonArray()) return true;
+        return false;
+    }
+
+    /**
+     * A config with neither a mixin list nor a plugin gets its list from the mod's code at launch (GTNH's early and late mixin loaders build
+     * it from an enum of mixins, each with the mods it needs). That code is not run here, so only the package's pure accessor and invoker
+     * interfaces join "mixins": they add access and change no behaviour, so applying them needs none of the mod's choices, and mod code that
+     * casts a class to one (GTNHLib casts FML's {@code ModAnnotation.EnumHolder} to its accessor) fails without them. The target check below
+     * still decides whether each applies.
+     */
+    private static void addCodeListedAccessors(JsonObject cfg, String pkg, Map<String, ClassNode> nodes) {
+        List<String> added = new ArrayList<>();
+        for (ClassNode node : nodes.values()) {
+            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC) || !accessorOnly(node)) continue;
+            added.add(node.name.substring(pkg.length()).replace('/', '.'));
+        }
+        if (added.isEmpty()) return;
+        java.util.Collections.sort(added);
+        JsonArray mixins = new JsonArray();
+        for (String rel : added) mixins.add(rel);
+        cfg.add("mixins", mixins);
+    }
+
+    private static void addPluginMixins(JsonObject cfg, String pkg, Map<String, ClassNode> nodes) {
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        for (String section : new String[] {"mixins", "client", "server"}) {
+            if (cfg.has(section) && cfg.get(section).isJsonArray()) for (JsonElement m : cfg.getAsJsonArray(section)) listed.add(m.getAsString());
+        }
+        JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
+        List<String> added = new ArrayList<>();
+        for (ClassNode node : nodes.values()) {
+            if (!node.name.startsWith(pkg) || !hasAnnotation(node.invisibleAnnotations, MIXIN_DESC)) continue;
+            String rel = node.name.substring(pkg.length()).replace('/', '.');
+            if (!listed.contains(rel)) added.add(rel);
+        }
+        java.util.Collections.sort(added);
+        for (String rel : added) mixins.add(rel);
+        cfg.add("mixins", mixins);
     }
 
     /** A Sponge event listener merged into an otherwise usable target cannot be reflected when
@@ -186,6 +295,12 @@ final class LegacyMixinConfigs {
     static void redirectRegistration(ClassNode node) {
         for (var method : node.methods) {
             for (var insn : method.instructions) {
+                if (insn instanceof MethodInsnNode boot && boot.getOpcode() == Opcodes.INVOKESTATIC
+                        && boot.owner.equals("org/spongepowered/asm/launch/MixinBootstrap") && boot.name.equals("init") && boot.desc.equals("()V")) {
+                    // LaunchWrapper plugins started Mixin themselves; here it runs already, and a second init throws ("wrong classloader")
+                    boot.owner = "org/kylepitcock/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                    continue;
+                }
                 if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC
                         || !call.owner.equals("org/spongepowered/asm/mixin/Mixins")) continue;
                 String argument;
@@ -282,7 +397,23 @@ final class LegacyMixinConfigs {
         return false;
     }
 
-    private static boolean targetsLegacy(ClassNode mixin, Map<String, ClassNode> nodes, Hierarchy hierarchy) {
+    /** An interface mixin whose every instance method is an @Accessor or @Invoker: it adds access, never changes behaviour. */
+    static boolean accessorOnly(ClassNode mixin) {
+        if ((mixin.access & Opcodes.ACC_INTERFACE) == 0 || (mixin.fields != null && !mixin.fields.isEmpty())) return false;
+        boolean any = false;
+        for (var method : mixin.methods) {
+            if ((method.access & Opcodes.ACC_STATIC) != 0 || method.name.startsWith("<")) continue;
+            boolean gen = false;
+            for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (ACCESSOR_DESC.equals(a.desc) || INVOKER_DESC.equals(a.desc)) { gen = true; break; }
+            }
+            if (!gen) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static boolean targetsLegacy(ClassNode mixin, Map<String, ClassNode> nodes, Hierarchy hierarchy, boolean shimTargets) {
         List<AnnotationNode> annotations = mixin.invisibleAnnotations;
         if (annotations == null) return false;
         for (AnnotationNode a : annotations) {
@@ -297,7 +428,9 @@ final class LegacyMixinConfigs {
                     if (nodes.containsKey(target) || hierarchy.isLocal(target) || hierarchy.isPeer(target)) return true;
                     // a mixin on a vanilla class the shim has (EntityWolf: Wolf Armor and Storage makes it implement its IArmoredWolf):
                     // the shim class is what the mod sees at run time, so the mixin applies there when its @Shadow/@Accessor members exist
-                    if (hierarchy.isShim(target) && shadowsExist(mixin, target, hierarchy) && injectorsResolve(mixin, target, hierarchy)) return true;
+                    // 1.7.10 jars: only pure accessor/invoker interfaces (they change no body; GTNHLib casts FML's EnumHolder to one)
+                    if ((shimTargets || accessorOnly(mixin)) && hierarchy.isShim(target) && shadowsExist(mixin, target, hierarchy)
+                            && injectorsResolve(mixin, target, hierarchy)) return true;
                 }
             }
         }
@@ -483,11 +616,16 @@ final class LegacyMixinConfigs {
                 if (!hasMethod(target, m.name, hierarchy)) return false;
             } else if (hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), ACCESSOR_DESC) || hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), INVOKER_DESC)) {
                 String name = annotationValue(anns(m.visibleAnnotations, m.invisibleAnnotations));
+                boolean invoker = hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), INVOKER_DESC);
+                // an object-factory invoker (Mixin's "new"/"create" prefixes, or the value "<init>") calls a constructor of the target
+                if (invoker && ("<init>".equals(name) || name == null && factoryInvoker(m.name))) {
+                    if (!hasConstructor(target, Type.getArgumentTypes(m.desc), hierarchy)) return false;
+                    continue;
+                }
                 if (name == null) {
                     name = accessorName(m.name);
                     if (name == null) return false;
                 }
-                boolean invoker = hasAnnotation(anns(m.visibleAnnotations, m.invisibleAnnotations), INVOKER_DESC);
                 if (invoker ? !hasMethod(target, name, hierarchy) : !hasField(target, name, hierarchy)) return false;
             }
         }
@@ -579,6 +717,43 @@ final class LegacyMixinConfigs {
             c = info.superName;
         }
         return false;
+    }
+
+    private static boolean usesDroppedMixin(ClassNode node, java.util.Set<String> mixinClasses, java.util.Set<String> ok) {
+        if (node == null) return false;
+        for (String i : node.interfaces) if (mixinClasses.contains(i) && !ok.contains(i)) return true;
+        for (var m : node.methods) {
+            if (m.instructions == null) continue;
+            for (var insn : m.instructions) {
+                String owner = insn instanceof org.objectweb.asm.tree.MethodInsnNode mi ? mi.owner
+                        : insn instanceof org.objectweb.asm.tree.FieldInsnNode fi ? fi.owner
+                        : insn instanceof org.objectweb.asm.tree.TypeInsnNode ti ? ti.desc : null;
+                if (owner != null && !owner.equals(node.name) && mixinClasses.contains(owner) && !ok.contains(owner)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean factoryInvoker(String method) {
+        for (String prefix : new String[] {"new", "create"}) {
+            if (method.startsWith(prefix) && method.length() > prefix.length() && Character.isUpperCase(method.charAt(prefix.length()))) return true;
+        }
+        return false;
+    }
+
+    /** The target class declares a constructor with these parameters (a class whose members are not known is given the benefit of the doubt). */
+    private static boolean hasConstructor(String owner, Type[] args, Hierarchy hierarchy) {
+        var info = hierarchy.find(owner);
+        if (info == null) return false;
+        StringBuilder key = new StringBuilder("<init>(");
+        for (Type t : args) key.append(t.getDescriptor());
+        key.append(")V");
+        boolean anyConstructor = false;
+        for (String k : info.methods.keySet()) {
+            if (k.equals(key.toString())) return true;
+            if (k.startsWith("<init>(")) anyConstructor = true;
+        }
+        return !anyConstructor;
     }
 
     private static boolean hasMethod(String owner, String name, Hierarchy hierarchy) {

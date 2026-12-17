@@ -27,6 +27,7 @@ import org.kylepitcock.legacyconnector.loader.LegacyJarInspector;
 import org.kylepitcock.legacyconnector.loader.LegacyVersion;
 import org.kylepitcock.legacyconnector.loader.shim.ClassInfo;
 import org.kylepitcock.legacyconnector.loader.shim.ShimIndex;
+import org.kylepitcock.legacyconnector.loader.shim.ShimLiveness;
 import org.kylepitcock.legacyconnector.loader.synth.SynthDemand;
 import org.kylepitcock.legacyconnector.loader.synth.SynthJarBuilder;
 import org.kylepitcock.legacyconnector.loader.transform.LegacyJarTransformer;
@@ -105,6 +106,14 @@ public final class CheckJar {
         JsonArray records = new JsonArray();
         Path out = Files.createTempDirectory("legacyconnector-check");
         LegacyJarTransformer transformer = new LegacyJarTransformer(index, CheckJar.class.getClassLoader());
+        // the liveness index (what the layer does with the shim) sits next to the shim index; without it the translation audit is skipped
+        ShimLiveness liveness = ShimLiveness.empty();
+        Path livenessFile = Path.of(args[0]).resolveSibling("shim-liveness.txt");
+        if (Files.isRegularFile(livenessFile)) {
+            try (InputStream in = Files.newInputStream(livenessFile)) {
+                liveness = ShimLiveness.read(in);
+            }
+        }
         List<LegacyJar> jars = new ArrayList<>();
         // "@list.txt" names a file with one jar path per line (a few hundred jars overflow the Windows command line)
         List<String> jarArgs = new ArrayList<>();
@@ -199,7 +208,41 @@ public final class CheckJar {
                 System.out.println(owner.fileName() + ": " + p.message());
             }
         }
+        // -PapiLibraries=<mods folder>: its 1.12.2/api jars are API libraries of native mods, as in a pack that has those native mods
+        String apiLibraries = LoaderFlags.CHECK_API_LIBRARIES.get();
+        if (apiLibraries != null && !apiLibraries.isBlank() && !"unset".equals(apiLibraries)) {
+            Path modsDir = Path.of(apiLibraries);
+            java.util.Set<String> natives = new java.util.HashSet<>();
+            try (var files = Files.list(modsDir.resolve("1.12.2").resolve("api"))) {
+                for (Path p : files.filter(f -> f.toString().endsWith(".jar")).toList()) {
+                    LegacyJar api = LegacyJarInspector.inspect(p);
+                    if (api != null) api.mods.forEach(m -> natives.add(LibraryBridges.alias(m.modernId())));
+                }
+            }
+            var units = org.kylepitcock.legacyconnector.loader.LegacyApiLibraries1122.discover(modsDir, out.resolve("api"), natives, jars);
+            org.kylepitcock.legacyconnector.loader.SideBySide.setCurrent(org.kylepitcock.legacyconnector.loader.SideBySidePlanner.plan(
+                    jars, java.util.Set.of(), new java.util.Properties(), units).plan());
+            units.forEach(u -> System.out.println("API library " + u.modId() + ": " + u.roots()));
+        }
+        // a set of several legacy versions: each version's copy of a shared package and the calls between them, as in the game
+        if (jars.stream().map(j -> j.version.family()).distinct().count() > 1 && !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get())) {
+            var shared = new org.kylepitcock.legacyconnector.loader.transform.CrossVersionPackages();
+            for (LegacyJar jar : jars) {
+                try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.existing().toFile())) {
+                    zip.stream().map(java.util.zip.ZipEntry::getName).filter(e -> e.endsWith(".class") && !e.startsWith("META-INF/"))
+                            .forEach(e -> shared.add(jar.version, e.substring(0, e.length() - ".class".length())));
+                }
+            }
+            shared.done();
+            if (!shared.isEmpty()) transformer.crossVersion(shared);
+            var fit = org.kylepitcock.legacyconnector.loader.transform.CrossVersionFit.compute(jars, null,
+                    () -> CheckJar.class.getResourceAsStream("/" + org.kylepitcock.legacyconnector.loader.transform.CrossFillTable.RESOURCE));
+            transformer.crossVersionFit(fit);
+            System.out.println("cross-version: these count as loaded (family:mod): " + fit.fit());
+            fit.notes().forEach(x -> System.out.println("cross-version: " + x));
+        }
         transformer.presentMods(jars.stream().flatMap(j -> j.mods.stream()).map(m -> m.legacyId).toList());
+        transformer.accessTransformers(org.kylepitcock.legacyconnector.loader.transform.LegacyAccessTransformers.of(jars));
         // -Pcoremods=true: the set's coremod class transformers run over every class of every jar, as in the game (a coremod that adds a field or an interface to
         // another mod's class: the jar that uses the member links only with it)
         String coremodFlag = LoaderFlags.CHECK_COREMODS.get();
@@ -239,6 +282,22 @@ public final class CheckJar {
         }
         Map<LegacyVersion, Map<String, ClassInfo>> peers = new EnumMap<>(LegacyVersion.class);
         peerSets.forEach((v, set) -> peers.put(v, set.classes()));
+        // the mod set's data generation classes built at run time, as a launch computes them (RuntimeProviders1201)
+        List<List<String>> runtimeFacts = new ArrayList<>();
+        for (LegacyJar jar : jars) {
+            if (jar.version != LegacyVersion.V1_20_1 || LibraryBridges.obsoleteReason(jar) != null) continue;
+            try {
+                runtimeFacts.add(transformer.runtimeProviderFacts1201(jar));
+            } catch (IOException | RuntimeException e) {
+                System.out.println(jar.fileName() + ": run-time data generation facts unreadable: " + e);
+            }
+        }
+        if (!runtimeFacts.isEmpty()) {
+            var runtimeIndex = new org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.Index(
+                    org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.closure(runtimeFacts),
+                    org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.candidates(runtimeFacts));
+            org.kylepitcock.legacyconnector.loader.transform.RuntimeProviders1201.setIndex(() -> runtimeIndex);
+        }
         Map<LegacyVersion, SynthDemand> demand = new EnumMap<>(LegacyVersion.class);
         Map<Path, JsonObject> recordsByOutJar = new java.util.LinkedHashMap<>();
         List<Path> originals = new ArrayList<>();
@@ -274,6 +333,7 @@ public final class CheckJar {
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             verifyBytecode(index, jar, outJar, peers.get(jar.version), rec);
+            auditJar(index, liveness, jar, outJar, rec);
             originals.add(jar.existing());
             demand.computeIfAbsent(jar.version, v -> new SynthDemand()).merge(result.demand);
             System.out.println(jar.fileName() + " [" + jar.version.id() + ", " + jar.versionEvidence + "]: " + result.classes + " classes, "
@@ -517,6 +577,20 @@ public final class CheckJar {
             }
         } catch (Exception | LinkageError e) {
             System.out.println("  bytecode verification skipped: " + e);
+        }
+    }
+
+    private static final org.kylepitcock.legacyconnector.loader.audit.AuditAllowlist ALLOWLIST = org.kylepitcock.legacyconnector.loader.audit.AuditAllowlist.load();
+
+    /** The translation-time audit ({@link org.kylepitcock.legacyconnector.loader.audit.TranslationAudit}); on by default, {@code -Pauditoff} would skip it by an empty liveness index. */
+    private static void auditJar(ShimIndex index, ShimLiveness liveness, LegacyJar jar, Path outJar, JsonObject rec) {
+        if (liveness.isEmpty() || !Files.isRegularFile(outJar)) return;
+        try {
+            var audit = org.kylepitcock.legacyconnector.loader.audit.TranslationAudit.run(outJar, jar.version, index, liveness, ALLOWLIST);
+            rec.add("audit", audit.json());
+            System.out.print(audit.text(3, "  "));
+        } catch (Exception | LinkageError e) {
+            System.out.println("  translation audit skipped: " + e);
         }
     }
 

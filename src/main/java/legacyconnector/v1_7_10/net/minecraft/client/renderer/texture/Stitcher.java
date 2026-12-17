@@ -78,6 +78,7 @@ public class Stitcher {
             Holder holder = slot.getStitchHolder();
             TextureAtlasSprite sprite = holder.getAtlasSprite();
             sprite.initSprite(currentWidth, currentHeight, slot.getOriginX(), slot.getOriginY(), holder.isRotated());
+            sprite.mcc$ownAtlas = true;
             sprites.add(sprite);
         }
         return sprites;
@@ -89,7 +90,7 @@ public class Stitcher {
 
     private boolean allocateSlot(Holder holder) {
         TextureAtlasSprite sprite = holder.getAtlasSprite();
-        boolean nonSquare = sprite.getIconWidth() != sprite.getIconHeight();
+        boolean nonSquare = sprite.mcc$stitchWidth() != sprite.mcc$stitchHeight();
         for (Slot slot : stitchSlots) {
             if (slot.addSlot(holder)) return true;
             if (nonSquare) {
@@ -138,8 +139,9 @@ public class Stitcher {
 
         public Holder(TextureAtlasSprite theTextureIn, int mipmapLevelHolderIn) {
             sprite = theTextureIn;
-            width = theTextureIn.getIconWidth();
-            height = theTextureIn.getIconHeight();
+            // the loaded pixel size: a mod's own atlas sprite has no place in the modern atlas, whose icon size answers 16
+            width = theTextureIn.mcc$stitchWidth();
+            height = theTextureIn.mcc$stitchHeight();
             mipmapLevelHolder = mipmapLevelHolderIn;
             rotated = getMipmapDimension(height, mipmapLevelHolderIn) > getMipmapDimension(width, mipmapLevelHolderIn);
         }

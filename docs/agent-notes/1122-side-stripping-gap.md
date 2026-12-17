@@ -2,7 +2,10 @@
 name: 1122-side-stripping-gap
 description: 1.12.2 jars are not side-stripped at all (SideOnlyStripper only knows the 1.7.10 annotation); enabling it naively adds hundreds of link errors
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 687fea1a-f6a6-4718-8c9e-195f9710cf57
+  modified: 2026-11-03T21:55:19.795Z
 ---
 
 Found 2026-11-03 by the orphan-lambda task: `loader/.../transform/SideOnlyStripper` only recognises `cpw/mods/fml/relauncher/SideOnly` (1.7.10), while 1.12.2 mods use `net/minecraftforge/fml/relauncher/SideOnly`, so 1.12.2 jars keep all client-only members on a dedicated server and the new orphan-lambda removal never runs for them. Teaching the stripper the 1.12.2 annotation removed 6,084 members over 116 jars and raised unresolved links from 54 to 354 (kept code still references the removed client members), so it was reverted.

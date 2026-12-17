@@ -87,6 +87,17 @@ public class DecorateBiomeEvent extends Event {
             return type;
         }
 
+        /** How many times the decoration runs, as a listener set it (-1: the decorator's own count). */
+        private int modifiedAmount = -1;
+
+        public int getModifiedAmount() {
+            return modifiedAmount;
+        }
+
+        public void setModifiedAmount(int amount) {
+            this.modifiedAmount = amount;
+        }
+
         /** Where this decoration goes, or null when the decorator has not picked a position. */
         public BlockPos getPlacementPos() {
             return placementPos;

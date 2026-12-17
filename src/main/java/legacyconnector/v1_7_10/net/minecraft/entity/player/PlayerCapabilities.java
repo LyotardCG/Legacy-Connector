@@ -69,8 +69,12 @@ public class PlayerCapabilities {
         c.a().mayfly = v;
     }
 
+    /**
+     * 1.7.10 had no spectator mode, and mods exempt creative players from their hazards by this flag (cold, heat, thirst, a dimension's
+     * curse): a spectator, who cannot act on the world either, reads as creative, or got the effects creative players are spared.
+     */
     public static boolean mcc$get$isCreativeMode(PlayerCapabilities c) {
-        return c.a().instabuild;
+        return c.a().instabuild || c.mcc$spectator();
     }
 
     public static void mcc$set$isCreativeMode(PlayerCapabilities c, boolean v) {

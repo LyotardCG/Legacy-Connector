@@ -1,0 +1,3 @@
+# Classes that were classes in 1.18.2 (and 1.19.2) and are interfaces in 1.21.1; calls on them get invokeinterface (StageInterfaces, merged over
+# the stage chain). Names are the host's. CraftingContainer: 1.20 made it an interface (TransientCraftingContainer is the class; new is redirected).
+net/minecraft/world/inventory/CraftingContainer

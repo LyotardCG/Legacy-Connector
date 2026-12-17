@@ -21,8 +21,8 @@ public final class OreHost {
     /**
      * @param texts ore dictionary names and display name
      * @param tool the harvest tool the block declares for this subtype, or null
-     * @return null for a stone ore; else {@code netherrack}, {@code end_stone}, {@code gravel}, {@code sand}, or {@code ""} for
-     *     another soft ground
+     * @return null for a stone ore; else {@code netherrack}, {@code end_stone}, {@code obsidian}, {@code sandstone}, {@code dirt},
+     *     {@code gravel}, {@code sand}, or {@code ""} for another soft ground. Words such as dense, poor or sample say nothing about the ground
      */
     public static String of(Collection<String> texts, String tool) {
         StringBuilder words = new StringBuilder(" ");
@@ -33,7 +33,10 @@ public final class OreHost {
         }
         String s = words.toString();
         if (s.contains(" netherrack ") || s.contains(" nether ")) return "netherrack";
-        if (s.contains(" end stone ") || s.contains(" endstone ") || s.contains(" ore end ")) return "end_stone";
+        if (s.contains(" end stone ") || s.contains(" endstone ") || s.contains(" end ")) return "end_stone";
+        if (s.contains(" obsidian ")) return "obsidian";
+        if (s.contains(" sandstone ")) return "sandstone";
+        if (s.contains(" dirt ")) return "dirt";
         boolean shovel = "shovel".equals(tool);
         if (s.contains(" gravel ") || shovel && s.contains(" shale ")) return "gravel";
         // saltpeter (niter) is the mineral that forms in sand and desert ground, not in rock: a mod's saltpeter ore sits in sand

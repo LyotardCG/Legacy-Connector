@@ -17,6 +17,6 @@ public class BlockPackedIce extends Block {
 
     @Override
     public int quantityDropped(Random random) {
-        return mcc$vanilla != null ? super.quantityDropped(random) : 0;
+        return 0;
     }
 }

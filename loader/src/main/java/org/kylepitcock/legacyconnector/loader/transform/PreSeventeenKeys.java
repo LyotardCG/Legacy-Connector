@@ -4,14 +4,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.kylepitcock.legacyconnector.loader.LegacyVersion;
 import org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames;
+import org.kylepitcock.legacyconnector.loader.mapping.PreSeventeenMethods;
 
 /**
  * The hook lists of Minecraft 1.6.4, 1.5.2 and 1.4.7 are replayed by the same run time places as 1.7.10's ({@code CoremodSites}), which key a place by the
  * 1.7.10 name of the Minecraft method. The pre-1.7 layers run on the 1.7.10 shim, so their lists are written in 1.7.10's class names: every Minecraft class a
  * site key or a hook descriptor names goes through the version's forward renames ({@link ForwardRenames}: 1.4.7's flat {@code net/minecraft/src/<Name>}
- * to the packaged names, 1.5.2's and 1.6.4's class renames). Method names stay as the scan wrote them (SRG ids): those of methods that exist in both versions are
- * the same, which the first replayed hook confirms ({@code EntityPlayer.func_71065_l}, 1.6.4 and 1.7.10); a method that was renumbered is simply not found
- * by a place and shows up in the report as without a place.
+ * to the packaged names, 1.5.2's and 1.6.4's class renames). Method names are SRG ids: those of methods that exist in both versions are the same
+ * ({@code EntityPlayer.func_71065_l}, 1.6.4 and 1.7.10); a method MCP renumbered for 1.7 (most of {@code Block} and {@code Item}: {@code harvestBlock} is
+ * {@code func_71893_a} in 1.6.4 and {@code func_149636_a} in 1.7.10) is joined to its 1.7.10 id first ({@link PreSeventeenMethods}: class, MCP name and
+ * descriptor), so the 1.7.10 place of that method finds it. A method with no single 1.7.10 counterpart keeps its id and is reported as without a place.
  */
 public final class PreSeventeenKeys {
     private static final Pattern MINECRAFT_CLASS = Pattern.compile("net/minecraft/[A-Za-z0-9_/$]+");
@@ -28,6 +30,8 @@ public final class PreSeventeenKeys {
     public static String toSeventeen(String mc, String text) {
         LegacyVersion v = version(mc);
         if (v == null || v.forward() == null || text == null) return text;
+        // methods first: the join reads the version's own class names
+        text = PreSeventeenMethods.toSeventeen(v, text);
         Matcher m = MINECRAFT_CLASS.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement(ForwardRenames.map(v, m.group())));

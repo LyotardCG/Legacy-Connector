@@ -62,6 +62,27 @@ public final class ModernLibraries {
         return libs.isEmpty();
     }
 
+    /**
+     * This set with the library {@code id} (lower-case mod id) read from {@code jar} instead: the mod's own jar plus the classes a provider
+     * takes from the user's copy of the legacy mod ({@code LegacyApiDonors}). Added when the id is not among the libraries yet.
+     */
+    public ModernLibraries withJar(String id, Path jar) {
+        Set<String> packages = new java.util.HashSet<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            var en = zip.entries();
+            while (en.hasMoreElements()) {
+                String n = en.nextElement().getName();
+                if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.lastIndexOf('/') <= 0) continue;
+                packages.add(n.substring(0, n.lastIndexOf('/')));
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            return this;
+        }
+        Map<String, Lib> copy = new HashMap<>(libs);
+        copy.put(id, new Lib(id, jar, packages));
+        return new ModernLibraries(copy);
+    }
+
     /** The libraries among {@code ids} (lower-case mod ids), as a view of only those. */
     public ModernLibraries restrictedTo(Set<String> ids) {
         if (libs.isEmpty() || ids.isEmpty()) return NONE;
@@ -103,6 +124,22 @@ public final class ModernLibraries {
             }
         } catch (IOException | RuntimeException e) {
             return null;
+        }
+    }
+
+    /**
+     * Closes the library jars {@link #read} keeps open and forgets them (the next read reopens). Tests call it before their temporary
+     * folder is deleted: Windows cannot delete a jar that is still open.
+     */
+    public static void closeAll() {
+        for (var it = OPEN.values().iterator(); it.hasNext(); ) {
+            ZipFile zip = it.next();
+            it.remove();
+            try {
+                zip.close();
+            } catch (IOException ignored) {
+                // closing a read-only jar: nothing to recover
+            }
         }
     }
 

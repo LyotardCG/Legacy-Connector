@@ -287,10 +287,42 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory, le
             ItemStack.mcc$set$stackSize(stack, getInventoryStackLimit());
         }
         if (mcc$furnace != null) {
+            if (mcc$furnace.getLevel() == null) {
+                mcc$setDuringGeneration(slot, ItemStack.mcc$toModern(stack));
+                return;
+            }
             mcc$furnace.setItem(slot, ItemStack.mcc$toModern(stack));
             return;
         }
         furnaceItemStacks[slot] = stack;
+    }
+
+    /**
+     * A slot set while the chunk is still generating (structure loot callbacks fill furnaces then): the modern furnace has no level yet,
+     * and its setItem looks the smelting recipe up through the level (threw). The slot goes in through the saved data instead, with the
+     * cook time the server's recipes give, as setItem would have set it.
+     */
+    private void mcc$setDuringGeneration(int slot, net.minecraft.world.item.ItemStack stack) {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        var registries = server.registryAccess();
+        var tag = mcc$furnace.saveWithoutMetadata(registries);
+        var items = net.minecraft.core.NonNullList.withSize(mcc$furnace.getContainerSize(), net.minecraft.world.item.ItemStack.EMPTY);
+        net.minecraft.world.ContainerHelper.loadAllItems(tag, items, registries);
+        if (slot < 0 || slot >= items.size()) return;
+        items.set(slot, stack);
+        tag.remove("Items");
+        net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true, registries);
+        if (slot == 0) {
+            net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> type = mcc$furnace instanceof net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity ? net.minecraft.world.item.crafting.RecipeType.BLASTING
+                    : mcc$furnace instanceof net.minecraft.world.level.block.entity.SmokerBlockEntity ? net.minecraft.world.item.crafting.RecipeType.SMOKING
+                    : net.minecraft.world.item.crafting.RecipeType.SMELTING;
+            int time = server.getRecipeManager().getRecipeFor(type, new net.minecraft.world.item.crafting.SingleRecipeInput(stack), server.overworld())
+                    .map(r -> r.value().getCookingTime()).orElse(200);
+            tag.putShort("CookTimeTotal", (short) time);
+            tag.putShort("CookTime", (short) 0);
+        }
+        mcc$furnace.loadWithComponents(tag, registries);
     }
 
     @Override

@@ -70,4 +70,29 @@ class CacheNameTest {
         Files.write(j.path, "abcdef".getBytes(StandardCharsets.UTF_8)); // another size: the memoised digest is not used
         assertNotEquals(before, name(j, null));
     }
+
+    @Test
+    void rebuiltDevelopmentRuntimeChangesItsDigest() throws Exception {
+        Path classes = Files.createDirectories(dir.resolve("classes"));
+        Path other = Files.createDirectories(dir.resolve("other"));
+        Files.write(classes.resolve("A.class"), new byte[] {1, 2, 3});
+        Files.write(other.resolve("B.class"), new byte[] {9});
+        String old = System.getProperty("fml.modFolders");
+        try {
+            String sep = java.io.File.pathSeparator;
+            System.setProperty("fml.modFolders", "legacyconnector%%" + classes + sep + "othermod%%" + other);
+            byte[] first = LegacyModLocator.devRuntimeDigest();
+            assertTrue(first != null);
+            assertTrue(java.util.Arrays.equals(first, LegacyModLocator.devRuntimeDigest()), "same folders, same digest");
+            Files.write(other.resolve("B.class"), new byte[] {8});
+            assertTrue(java.util.Arrays.equals(first, LegacyModLocator.devRuntimeDigest()), "another mod's folder does not count");
+            Files.write(classes.resolve("A.class"), new byte[] {1, 2, 4});
+            assertTrue(!java.util.Arrays.equals(first, LegacyModLocator.devRuntimeDigest()), "a rebuilt runtime class changes the digest");
+            System.clearProperty("fml.modFolders");
+            assertEquals(null, LegacyModLocator.devRuntimeDigest());
+        } finally {
+            if (old == null) System.clearProperty("fml.modFolders");
+            else System.setProperty("fml.modFolders", old);
+        }
+    }
 }

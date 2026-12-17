@@ -57,6 +57,12 @@ final class ItemCallbacks1122 {
     final boolean startBreak;
     final boolean breakReset;
     final boolean continueUsing;
+    final boolean burn;
+    final boolean repair;
+    final boolean leftClick;
+    final boolean dropped;
+    final boolean enchantTable;
+    final boolean bookEnchant;
     private int failures;
 
     ItemCallbacks1122(Item legacy) {
@@ -97,6 +103,101 @@ final class ItemCallbacks1122 {
         startBreak = o("onBlockStartBreak", S, B, P);
         breakReset = o("shouldCauseBlockBreakReset", S, S);
         continueUsing = o("canContinueUsing", S, S);
+        burn = o("getItemBurnTime", S);
+        repair = o("getIsRepairable", S, S);
+        leftClick = o("onLeftClickEntity", S, P, legacyconnector.v1_12_2.net.minecraft.entity.Entity.class);
+        dropped = o("onDroppedByPlayer", S, P);
+        enchantTable = o("canApplyAtEnchantingTable", S, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.class);
+        bookEnchant = o("isBookEnchantable", S, S);
+    }
+
+    /** Forge's Item.getItemBurnTime: the item's own furnace burn time, -1 for the usual rules (fuel data maps, fuel handlers). */
+    int burnTime(net.minecraft.world.item.ItemStack stack) {
+        try {
+            return legacy.getItemBurnTime(Stacks1122.fromModern(stack));
+        } catch (RuntimeException | LinkageError e) {
+            failure("getItemBurnTime", e);
+            return -1;
+        }
+    }
+
+    /** The anvil repairs the item with what its getIsRepairable accepts (its tool or armor material's repair item, a mod's own rule). */
+    /** Forge's Item.isBookEnchantable: the anvil asks the item whether the book may be applied. */
+    boolean bookEnchantable(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack book) {
+        try {
+            return legacy.isBookEnchantable(Stacks1122.fromModern(stack), Stacks1122.fromModern(book));
+        } catch (RuntimeException | LinkageError e) {
+            failure("isBookEnchantable", e);
+            return true;
+        }
+    }
+
+    boolean repairable(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack candidate) {
+        try {
+            return legacy.getIsRepairable(Stacks1122.fromModern(stack), Stacks1122.fromModern(candidate));
+        } catch (RuntimeException | LinkageError e) {
+            failure("getIsRepairable", e);
+            return false;
+        }
+    }
+
+    /** Forge's Item.onLeftClickEntity: true cancels the attack. */
+    boolean leftClickEntity(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity target) {
+        try {
+            var p = player(player);
+            var t = EntityBridge1122.wrap(target);
+            return p != null && t != null && legacy.onLeftClickEntity(Stacks1122.view(stack), p, t);
+        } catch (RuntimeException | LinkageError e) {
+            failure("onLeftClickEntity", e);
+            return false;
+        } finally {
+            Stacks1122.flushViews();
+        }
+    }
+
+    /** Forge's Item.onDroppedByPlayer: false keeps the item in the inventory (asked on the server, as in 1.12). */
+    boolean droppedByPlayer(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        if (player.level().isClientSide()) return true;
+        try {
+            var p = player(player);
+            return p == null || legacy.onDroppedByPlayer(Stacks1122.view(stack), p);
+        } catch (RuntimeException | LinkageError e) {
+            failure("onDroppedByPlayer", e);
+            return true;
+        } finally {
+            Stacks1122.flushViews();
+        }
+    }
+
+    private static volatile java.util.Map<net.minecraft.resources.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> legacyEnchantments;
+
+    /** The 1.12 enchantment behind a modern one (vanilla ids, mods' ids as {@code Enchantments1122} registers them), or null. */
+    static legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment legacyEnchantment(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder) {
+        var key = holder.unwrapKey().orElse(null);
+        if (key == null) return null;
+        var map = legacyEnchantments;
+        if (map == null || !map.containsKey(key.location()) && map.size() < legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getKeys().size()) {
+            java.util.Map<net.minecraft.resources.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> built = new java.util.HashMap<>();
+            for (var name : legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getKeys()) {
+                var id = org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(name);
+                var e = legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getObject(name);
+                if (id != null && e != null) built.put(id, e);
+            }
+            legacyEnchantments = map = built;
+        }
+        return map.get(key.location());
+    }
+
+    /** Forge's Item.canApplyAtEnchantingTable for a modern enchantment; null when the enchantment has no 1.12 counterpart. */
+    Boolean enchantingTable(net.minecraft.world.item.ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        var legacyEnchantment = legacyEnchantment(enchantment);
+        if (legacyEnchantment == null) return null;
+        try {
+            return legacy.canApplyAtEnchantingTable(Stacks1122.fromModern(stack), legacyEnchantment);
+        } catch (RuntimeException | LinkageError e) {
+            failure("canApplyAtEnchantingTable", e);
+            return null;
+        }
     }
 
     private boolean o(String name, Class<?>... params) {
@@ -217,6 +318,7 @@ final class ItemCallbacks1122 {
         var heldBefore = context.getPlayer().getItemInHand(context.getHand());
         int countBefore = heldBefore.getCount();
         var snapshot = heldBefore.copy();
+        AutoCloseable aim = org.kylepitcock.legacyconnector.core.ClickAim.begin(context.getPlayer(), hit);
         try {
             return result(call.call(p, world(level), BlockPos.mcc$of(pos), hand(context.getHand()), EnumFacing.mcc$of(context.getClickedFace()),
                     (float) (hit.x - pos.getX()), (float) (hit.y - pos.getY()), (float) (hit.z - pos.getZ())), level);
@@ -224,6 +326,7 @@ final class ItemCallbacks1122 {
             failure(name, e);
             return InteractionResult.PASS;
         } finally {
+            org.kylepitcock.legacyconnector.core.ClickAim.end(aim);
             Stacks1122.flushViews();
             // the held stack the legacy code shrank or replaced goes back to its slot now: left until the end of the tick, it was applied to
             // whatever stack the slot held by then (two placements in one tick lost the second one's held item)

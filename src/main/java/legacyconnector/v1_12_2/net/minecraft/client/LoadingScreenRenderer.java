@@ -44,7 +44,8 @@ public class LoadingScreenRenderer {
     public void displayLoadingString(String message) {
         systemTime = 0L;
         this.message = message;
-        setLoadingProgress(-1);
+        // coremod hook site (no-op unless listed): the hook answers the progress in place of -1
+        setLoadingProgress(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS, -1) : -1);
         systemTime = 0L;
     }
 

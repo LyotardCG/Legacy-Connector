@@ -145,7 +145,7 @@ public class ResourcePackRepository {
 
         public void updateResourcePack() throws IOException {
             if (mcc$modern != null) {
-                reResourcePack = new LegacyResourcePacks.ModernPack(mcc$modern);
+                reResourcePack = LegacyResourcePacks.modernPack(mcc$modern);
             } else {
                 reResourcePack = resourcePackFile.isDirectory() ? new FolderResourcePack(resourcePackFile) : new FileResourcePack(resourcePackFile);
             }

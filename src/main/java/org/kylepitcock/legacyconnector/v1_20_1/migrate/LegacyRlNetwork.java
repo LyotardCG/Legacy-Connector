@@ -62,6 +62,70 @@ public final class LegacyRlNetwork {
         }
     }
 
+    /**
+     * {@code networking.base.CodecPacketHandler}: encodes and decodes through a {@code ByteCodec} of the bytecodecs library (nested in Resourceful Lib 3 as
+     * well, so the codec object works as it is). The layer is not compiled against that library: the constructor takes the codec as an {@code Object} (the
+     * loader re-describes the calls, {@code lib-calls.tsv}) and its two methods are found on the codec's {@code ByteCodec} interface.
+     */
+    public abstract static class LegacyRlCodecPacketHandler<T extends LegacyRlPacket<T>> implements LegacyRlPacketHandler<T> {
+        private static final String BYTE_CODEC = "com.teamresourceful.bytecodecs.base.ByteCodec";
+        protected final Object codec;
+        private final java.lang.reflect.Method encode;
+        private final java.lang.reflect.Method decode;
+
+        public LegacyRlCodecPacketHandler(Object codec) {
+            this.codec = codec;
+            Class<?> api = byteCodecInterface(codec.getClass());
+            if (api == null) throw new IllegalArgumentException(codec.getClass().getName() + " is not a " + BYTE_CODEC);
+            try {
+                this.encode = api.getMethod("encode", Object.class, io.netty.buffer.ByteBuf.class);
+                this.decode = api.getMethod("decode", io.netty.buffer.ByteBuf.class);
+            } catch (NoSuchMethodException e) {
+                throw new IllegalStateException(BYTE_CODEC + " has no encode/decode", e);
+            }
+        }
+
+        private static Class<?> byteCodecInterface(Class<?> c) {
+            for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+                for (Class<?> i : k.getInterfaces()) {
+                    if (i.getName().equals(BYTE_CODEC)) return i;
+                    Class<?> deeper = byteCodecInterface(i);
+                    if (deeper != null) return deeper;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public void encode(T message, FriendlyByteBuf buffer) {
+            try {
+                encode.invoke(codec, message, buffer);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw rethrow(e.getCause());
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public T decode(FriendlyByteBuf buffer) {
+            try {
+                return (T) decode.invoke(codec, buffer);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw rethrow(e.getCause());
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        private static RuntimeException rethrow(Throwable t) {
+            if (t instanceof RuntimeException r) return r;
+            if (t instanceof Error e) throw e;
+            return new IllegalStateException(t);
+        }
+    }
+
     /** {@code networking.base.NetworkDirection}. */
     public enum LegacyRlDirection {
         CLIENT_TO_SERVER,

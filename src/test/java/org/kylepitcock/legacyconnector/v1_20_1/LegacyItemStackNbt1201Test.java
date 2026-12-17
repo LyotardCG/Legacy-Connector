@@ -249,4 +249,149 @@ class LegacyItemStackNbt1201Test {
         assertNull(stack.get(DataComponents.CUSTOM_DATA));
         assertNull(LegacyItemStackNbt1201.getNbt(stack));
     }
+
+    @Test
+    void damageWrittenThroughTheTagDamagesTheItem() {
+        // 1.20.1 kept durability as the tag's Damage key; mods with their own durability wrote it there
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getOrCreateTag(sword).putInt("Damage", 7);
+
+        assertEquals(7, sword.getDamageValue());
+        assertEquals(7, ItemStackNbt.getOrCreateTag(sword).getInt("Damage"));
+        assertTrue(ItemStackNbt.getOrCreateTag(sword).contains("Damage", 99));
+        assertFalse(sword.get(DataComponents.CUSTOM_DATA).copyTag().contains("Damage"));
+    }
+
+    @Test
+    void numberKeysWrittenThroughTheTagReachTheirComponents() {
+        ItemStack stack = new ItemStack(Items.STONE);
+        CompoundTag tag = ItemStackNbt.getOrCreateTag(stack);
+        tag.putInt("CustomModelData", 3);
+        tag.putBoolean("Unbreakable", true);
+        tag.putInt("RepairCost", 5);
+        tag.putInt("kept", 1);
+
+        assertEquals(3, stack.get(DataComponents.CUSTOM_MODEL_DATA).value());
+        assertTrue(stack.has(DataComponents.UNBREAKABLE));
+        assertEquals(5, stack.get(DataComponents.REPAIR_COST));
+        assertEquals(1, stack.get(DataComponents.CUSTOM_DATA).copyTag().getInt("kept"));
+        assertEquals(java.util.Set.of("kept"), stack.get(DataComponents.CUSTOM_DATA).copyTag().getAllKeys());
+
+        tag.remove("Unbreakable");
+        assertFalse(stack.has(DataComponents.UNBREAKABLE));
+        assertEquals(3, tag.copy().getInt("CustomModelData"));
+    }
+
+    @Test
+    void damageOnAnItemWithoutDurabilityStaysCustomData() {
+        ItemStack stack = new ItemStack(Items.STONE);
+        ItemStackNbt.getOrCreateTag(stack).putInt("Damage", 4);
+
+        assertEquals(4, stack.get(DataComponents.CUSTOM_DATA).copyTag().getInt("Damage"));
+        assertEquals(4, ItemStackNbt.getOrCreateTag(stack).getInt("Damage"));
+    }
+
+    @Test
+    void aNumberKeyLeftInCustomDataMovesToItsComponent() {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        CompoundTag old = new CompoundTag();
+        old.putInt("Damage", 5);
+        old.putInt("other", 2);
+        sword.set(DataComponents.CUSTOM_DATA, CustomData.of(old));
+
+        assertEquals(5, ItemStackNbt.getOrCreateTag(sword).getInt("Damage"));
+        assertEquals(5, sword.getDamageValue());
+        assertEquals(java.util.Set.of("other"), sword.get(DataComponents.CUSTOM_DATA).copyTag().getAllKeys());
+    }
+
+    @Test
+    void getTagOfADamagedStackStaysLive() {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        sword.setDamageValue(3);
+        ItemStackNbt.getOrCreateTag(sword).putInt("a", 1);
+
+        CompoundTag tag = ItemStackNbt.getTag(sword);
+        assertEquals(3, tag.getInt("Damage"));
+        tag.putInt("b", 2);
+        tag.putInt("Damage", 9);
+
+        assertEquals(2, sword.get(DataComponents.CUSTOM_DATA).copyTag().getInt("b"));
+        assertEquals(9, sword.getDamageValue());
+    }
+
+    @Test
+    void getTagOfANamedStackWritesTheModsKeysThrough() {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getOrCreateTag(sword).putInt("level", 1);
+        sword.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Blade"));
+
+        CompoundTag tag = ItemStackNbt.getTag(sword);
+        assertTrue(tag.contains("display", net.minecraft.nbt.Tag.TAG_COMPOUND));
+        assertTrue(tag.getCompound("display").contains("Name"));
+        tag.putInt("level", tag.getInt("level") + 1);
+
+        assertEquals(2, sword.get(DataComponents.CUSTOM_DATA).copyTag().getInt("level"));
+        assertFalse(sword.get(DataComponents.CUSTOM_DATA).copyTag().contains("display"));
+        assertEquals("Blade", sword.getHoverName().getString());
+        assertTrue(tag.copy().contains("display"));
+        assertTrue(tag.toString().contains("display"));
+    }
+
+    @Test
+    void removingAShownKeyClearsItsComponent() {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getOrCreateTag(sword).putInt("level", 1);
+        sword.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Blade"));
+        sword.setDamageValue(4);
+
+        ItemStackNbt.getTag(sword).remove("display");
+
+        assertFalse(sword.has(DataComponents.CUSTOM_NAME));
+        assertEquals(4, sword.getDamageValue());
+        assertEquals(1, sword.get(DataComponents.CUSTOM_DATA).copyTag().getInt("level"));
+    }
+
+    /** 1.20.1 gave every damageable stack a tag ({Damage:0}): getTag is not null, and reading it leaves the stack as it was (it still stacks). */
+    @Test
+    void aFreshDamageableStackHasATagThatAReadDoesNotAdd() {
+        ItemStack flask = new ItemStack(Items.IRON_SWORD);
+        assertTrue(ItemStackNbt.hasTag(flask));
+        CompoundTag tag = ItemStackNbt.getTag(flask);
+        assertNotNull(tag);
+        assertEquals(0, tag.getInt("Damage"));
+        assertTrue(tag.contains("Damage"));
+        assertTrue(tag.getList("effects", 10).isEmpty());
+        assertNull(flask.get(DataComponents.CUSTOM_DATA));
+        assertTrue(ItemStack.isSameItemSameComponents(flask, new ItemStack(Items.IRON_SWORD)));
+    }
+
+    /** A write of the mod's own key through that tag lands in the stack, and later writes through the same tag too, as into the 1.20.1 tag. */
+    @Test
+    void aWriteThroughTheDamageableStacksTagSticks() {
+        ItemStack flask = new ItemStack(Items.IRON_SWORD);
+        CompoundTag tag = ItemStackNbt.getTag(flask);
+        tag.putString("owner", "a");
+        assertNotNull(flask.get(DataComponents.CUSTOM_DATA));
+        tag.putInt("uses", 3);
+        assertEquals("a", ItemStackNbt.getTag(flask).getString("owner"));
+        assertEquals(3, ItemStackNbt.getTag(flask).getInt("uses"));
+        tag.putInt("Damage", 5);
+        assertEquals(5, flask.getDamageValue());
+        assertFalse(flask.get(DataComponents.CUSTOM_DATA).copyTag().contains("Damage"));
+    }
+
+    /** A damage write alone goes to the component and adds no custom data. */
+    @Test
+    void aDamageWriteAddsNoCustomData() {
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getTag(sword).putInt("Damage", 2);
+        assertEquals(2, sword.getDamageValue());
+        assertNull(sword.get(DataComponents.CUSTOM_DATA));
+    }
+
+    @Test
+    void aStackThatIsNotDamageableStillHasNoTag() {
+        assertNull(ItemStackNbt.getTag(new ItemStack(Items.STONE)));
+        assertFalse(ItemStackNbt.hasTag(new ItemStack(Items.STONE)));
+    }
 }

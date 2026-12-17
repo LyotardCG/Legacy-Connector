@@ -48,10 +48,7 @@ public class WorldChunkManager {
      * TerrainCatcher swaps in its candy layers): without the event it got the overworld's biomes, their grass colours and terrain.
      */
     public GenLayer[] getModdedBiomeGenerators(WorldType worldType, long seed, GenLayer[] original) {
-        var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.WorldTypeEvent.InitBiomeGens(worldType, seed, original);
-        legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.TERRAIN_GEN_BUS.post(event);
-        GenLayer[] layers = event.newBiomeGens;
-        return layers == null || layers.length < 2 || layers[0] == null || layers[1] == null ? original : layers;
+        return legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.getModdedBiomeGenerators(worldType, seed, original);
     }
 
     public List<BiomeGenBase> getBiomesToSpawnIn() {

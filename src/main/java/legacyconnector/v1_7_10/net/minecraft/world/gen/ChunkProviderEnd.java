@@ -159,6 +159,8 @@ public class ChunkProviderEnd implements IChunkProvider {
                 float fx = x + i;
                 float fz = z + k;
                 float island = 100.0F - MathHelper.sqrt_float(fx * fx + fz * fz) * 8.0F;
+                // a coremod place: a hook reshapes the falloff before it is clamped (CoremodSitesGen.END_ISLAND_BIAS)
+                island = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.endIslandBias(endWorld, island, fx, fz, x, z);
                 if (island > 80.0F) island = 80.0F;
                 if (island < -100.0F) island = -100.0F;
                 if (d2 < 0.0D) d2 = 0.0D;

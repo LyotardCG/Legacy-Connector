@@ -39,7 +39,12 @@ public final class ConnectionCompat {
 
     /** {@code new ServerData(name, ip, isLan)}: the boolean became {@code ServerData.Type} (the 1.20.1 flag meant "LAN", not a realm). */
     public static ServerData newServerData(String name, String ip, boolean lan) {
-        return new ServerData(name, ip, lan ? ServerData.Type.LAN : ServerData.Type.OTHER);
+        return new ServerData(name, ip, serverType(lan));
+    }
+
+    /** {@code ServerData(name, ip, lan)}: 1.21.1 takes the kind of server instead of the LAN flag (also for subclasses' super constructor calls). */
+    public static ServerData.Type serverType(boolean lan) {
+        return lan ? ServerData.Type.LAN : ServerData.Type.OTHER;
     }
 
     /** {@code ConnectScreen.startConnecting(screen, mc, address, data, quickPlay)}: 1.21.1 also takes the transfer state (none for a normal connection). */

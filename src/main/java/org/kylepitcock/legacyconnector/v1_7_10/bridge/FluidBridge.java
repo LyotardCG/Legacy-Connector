@@ -538,7 +538,7 @@ public final class FluidBridge {
         try {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getModelManager() == null) return true;
-            var atlas = mc.getModelManager().getAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
             if (atlas == null) return true;
             return atlas.getSprite(sprite) != atlas.getSprite(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
         } catch (RuntimeException | LinkageError e) {

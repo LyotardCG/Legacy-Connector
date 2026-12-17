@@ -53,6 +53,20 @@ public final class ShimIndexGenerator {
             new ShimIndex(classes).write(w);
         }
         System.out.println("Indexed " + classes.size() + " shim classes -> " + output);
+        // what the layer does with the shim (liveness of methods and fields), for the translation-time audit; the whole runtime is read, not just the shim
+        List<byte[]> all = new ArrayList<>();
+        for (int i = 1; i < args.length; i++) {
+            Path root = Path.of(args[i]);
+            if (!Files.isDirectory(root)) continue;
+            try (Stream<Path> walk = Files.walk(root)) {
+                for (Path p : (Iterable<Path>) walk::iterator) if (p.toString().endsWith(".class")) all.add(Files.readAllBytes(p));
+            }
+        }
+        ShimLiveness live = ShimLivenessGenerator.analyze(all);
+        try (Writer w = Files.newBufferedWriter(output.resolveSibling("shim-liveness.txt"), StandardCharsets.UTF_8)) {
+            live.write(w);
+        }
+        System.out.println("Liveness: " + live.methodTier.size() + " methods reached, " + live.stubs.size() + " stubs, " + live.fieldWrite.size() + " fields written");
     }
 
     /**

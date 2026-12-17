@@ -166,7 +166,7 @@ public final class EntityEvents1122 {
             if (e.isCanceled() || IN_TARGET.get() || !wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent.class)) return;
             EntityLivingBase mob = living(e.getEntity());
             if (mob == null) return;
-            var target = living(e.getNewTarget());
+            var target = living(e.getNewAboutToBeSetTarget());
             IN_TARGET.set(Boolean.TRUE);
             var before = e.getEntity() instanceof net.minecraft.world.entity.Mob m ? m.getTarget() : null;
             net.minecraft.world.entity.LivingEntity after = before;
@@ -176,7 +176,7 @@ public final class EntityEvents1122 {
             } finally {
                 IN_TARGET.set(Boolean.FALSE);
             }
-            if (after != before) e.setNewTarget(after);
+            if (after != before) e.setNewAboutToBeSetTarget(after);
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingKnockBackEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingKnockBackEvent.class)) return;
@@ -253,14 +253,14 @@ public final class EntityEvents1122 {
                 e.setCanceled(true);
             }
         });
-        bus.addListener((net.minecraftforge.event.level.BlockEvent.CropGrowEvent.Pre e) -> {
+        bus.addListener((net.minecraftforge.event.level.block.CropGrowEvent.Pre e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.CropGrowEvent.Pre.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)) return;
             var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.CropGrowEvent.Pre(world(level), pos(e.getPos()), StatesBridge1122.toLegacy(e.getState()));
             post(legacy);
-            if (legacy.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
-            else if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+            if (legacy.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.event.level.block.CropGrowEvent.Pre.Result.DO_NOT_GROW);
+            else if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.event.level.block.CropGrowEvent.Pre.Result.GROW);
         });
-        bus.addListener((net.minecraftforge.event.level.BlockEvent.CropGrowEvent.Post e) -> {
+        bus.addListener((net.minecraftforge.event.level.block.CropGrowEvent.Post e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.CropGrowEvent.Post.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)) return;
             post(new legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.CropGrowEvent.Post(world(level), pos(e.getPos()),
                     StatesBridge1122.toLegacy(e.getOriginalState()), StatesBridge1122.toLegacy(e.getState())));
@@ -270,15 +270,15 @@ public final class EntityEvents1122 {
     // ------------------------------------------------------------------ players
 
     private static void registerPlayer(IEventBus bus) {
-        bus.addListener((net.minecraftforge.event.entity.player.EntityItemPickupEvent e) -> {
+        bus.addListener((net.minecraftforge.event.entity.player.ItemEntityPickupEvent.Pre e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent.class)) return;
             // an item entity that was merged away has an empty stack; 1.12 never reported those
-            if (e.getItem().getItem().isEmpty()) return;
-            EntityPlayer p = player(e.getEntity());
-            if (p == null || !(entity(e.getItem()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item)) return;
+            if (e.getItemEntity().getItem().isEmpty()) return;
+            EntityPlayer p = player(e.getPlayer());
+            if (p == null || !(entity(e.getItemEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item)) return;
             var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent(p, item);
-            if (post(legacy) || legacy.getResult() == Event.Result.DENY) e.setCanceled(true);
-            else if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+            if (post(legacy) || legacy.getResult() == Event.Result.DENY) e.setCanPickup(net.minecraftforge.common.util.TriState.FALSE);
+            else if (legacy.getResult() == Event.Result.ALLOW) e.setCanPickup(net.minecraftforge.common.util.TriState.TRUE);
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerXpEvent.PickupXp e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerPickupXpEvent.class)) return;

@@ -116,8 +116,9 @@ public class WorldProvider {
         return worldObj == null ? null : terrainType.getChunkGenerator(worldObj, field_82913_c);
     }
 
+    /** Sets the id as the dimension's mod sees it: a hidden id (two mods registered the same id, see DimensionIds) becomes the mod's own. */
     public void setDimension(int dim) {
-        this.dimensionId = dim;
+        this.dimensionId = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.legacyOf(dim);
     }
 
     public WorldProvider(ResourceKey<Level> key, boolean hasSkyLight, boolean ultraWarm) {
@@ -128,7 +129,13 @@ public class WorldProvider {
         generateLightBrightnessTable();
     }
 
+    /** The id mods see for a level (a dimension two mods share reports its own mod's id, see DimensionIds). */
     public static int dimensionId(ResourceKey<Level> key) {
+        return org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.legacyOf(mcc$internalId(key));
+    }
+
+    /** The layer's id of a level: a hidden id for the second mod of a shared id (DimensionIds), else what mods see. */
+    public static int mcc$internalId(ResourceKey<Level> key) {
         if (key == Level.OVERWORLD) return 0;
         if (key == Level.NETHER) return -1;
         if (key == Level.END) return 1;

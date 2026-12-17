@@ -72,8 +72,11 @@ class ItemCapabilities1122Test implements Opcodes {
         Class<?> type = loader.loadClass("fixture.Transformed");
         assertTrue(ItemCapabilities1122.declaresCapabilities(type));
     }
-    @Test void treatsInaccessibleClassesConservatively() throws Exception {
-        Loader loader = new Loader(); loader.definitions.put("fixture.Inaccessible", item("fixture.Inaccessible", BASE, false, false));
-        assertTrue(ItemCapabilities1122.declaresCapabilities(loader.loadClass("fixture.Inaccessible")));
+    @Test void readsClassesThatAreNotPublic() throws Exception {
+        Loader loader = new Loader();
+        loader.definitions.put("fixture.HiddenPlain", item("fixture.HiddenPlain", BASE, false, false));
+        loader.definitions.put("fixture.HiddenCapable", item("fixture.HiddenCapable", BASE, true, false));
+        assertFalse(ItemCapabilities1122.declaresCapabilities(loader.loadClass("fixture.HiddenPlain")));
+        assertTrue(ItemCapabilities1122.declaresCapabilities(loader.loadClass("fixture.HiddenCapable")));
     }
 }

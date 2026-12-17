@@ -61,8 +61,11 @@ public class RenderBlockFluid implements ISimpleBlockRenderingHandler {
         return FluidRegistry.renderIdFluid;
     }
 
+    /** A missing icon falls back to the block's top icon, then (as Forge's getIcon) to the missing texture: the fluid draws, never throws. */
     private static IIcon icon(IIcon icon, Block block) {
-        return icon != null ? icon : block.getIcon(1, 0);
+        if (icon != null) return icon;
+        IIcon top = block.getIcon(1, 0);
+        return top != null ? top : legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite.makeAtlasSprite("minecraft:missingno");
     }
 
     @Override

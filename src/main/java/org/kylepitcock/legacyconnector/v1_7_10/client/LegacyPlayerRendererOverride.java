@@ -75,6 +75,7 @@ public final class LegacyPlayerRendererOverride {
         pose.last().normal().identity();
         RenderContext.beginWorld(pose, buffers, light, OverlayTexture.NO_OVERLAY);
         RenderPlayer.mcc$additionsOnly = additions;
+        int previousPass = legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$swapRenderPass(0); // renderEntities' pass 0
         try {
             double y = at[1] + legacy.yOffset;
             renderer.doRender(legacy, at[0], y, at[2], Mth.lerp(partial, player.yRotO, player.getYRot()), partial);
@@ -90,6 +91,7 @@ public final class LegacyPlayerRendererOverride {
             if (failures++ < 2) LoggerFactory.getLogger("LegacyConnector/Render").warn("The player renderer {} a mod registered failed; the modern player is drawn instead", renderer.getClass().getName(), e);
             return false;
         } finally {
+            legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$set$renderPass(previousPass);
             RenderPlayer.mcc$additionsOnly = false;
             RenderContext.end();
             pose.popPose();

@@ -32,6 +32,8 @@ public final class NetCompat {
     private static final Map<String, Boolean> RESOLVED = new ConcurrentHashMap<>();
 
     public static URLConnection openConnection(URL url) throws IOException {
+        URLConnection successor = RetiredServices.open(url);
+        if (successor != null) return successor;
         resolve(url.getHost());
         URLConnection connection = url.openConnection();
         bound(connection);

@@ -20,16 +20,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** Loads classes from user-supplied 1.12.2 API jars without running the old mod alongside its native replacement. */
-final class LegacyApiLibraries1122 {
+public final class LegacyApiLibraries1122 {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
 
-    static List<SideBySide.Unit> discover(Path modsDir, Path workDir, Set<String> modern, List<LegacyJar> jars) throws IOException {
+    public static List<SideBySide.Unit> discover(Path modsDir, Path workDir, Set<String> modern, List<LegacyJar> jars) throws IOException {
+        return discover(modsDir, workDir, modern, jars, Set.of());
+    }
+
+    /** As above; the jars of {@code donorSources} only lend classes to a provider ({@link LegacyApiDonors}) and are left alone. */
+    public static List<SideBySide.Unit> discover(Path modsDir, Path workDir, Set<String> modern, List<LegacyJar> jars, Set<Path> donorSources) throws IOException {
         Path dir = modsDir.resolve("1.12.2/api");
         if (!Files.isDirectory(dir)) return List.of();
         Files.createDirectories(workDir);
         List<SideBySide.Unit> units = new ArrayList<>();
         try (var paths = Files.list(dir)) {
             for (Path path : paths.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().toList()) {
+                if (donorSources.contains(path.toAbsolutePath().normalize())) continue;
                 try {
                     add(path, workDir, modern, jars, units);
                 } catch (IOException | RuntimeException e) {
@@ -50,8 +56,12 @@ final class LegacyApiLibraries1122 {
         String nativeId = LibraryBridges.alias(id);
         boolean duplicate = units.stream().anyMatch(u -> u.modId().equals(id))
                 || jars.stream().anyMatch(j -> j.version == source.version && j.mods.stream().anyMatch(m -> m.modernId().equals(id)));
-        if (!modern.contains(nativeId) || duplicate) {
-            LOG.warn("Legacy Connector: skipping {} API: native {} present={}, legacy copy present={}", id, nativeId, modern.contains(nativeId), duplicate);
+        // the provider: a native mod of that id, or a legacy jar of another version that stands in for it (Tinkers' Construct 1.7.10 for
+        // the 1.12.2 add-ons' Tinkers API)
+        boolean provided = modern.contains(nativeId)
+                || jars.stream().anyMatch(j -> j.version != source.version && j.hasMods() && j.mods.stream().anyMatch(m -> m.modernId().equals(nativeId)));
+        if (!provided || duplicate) {
+            LOG.warn("Legacy Connector: skipping {} API: provider {} present={}, legacy copy present={}", id, nativeId, provided, duplicate);
             return;
         }
         Set<String> roots = new TreeSet<>();
@@ -75,18 +85,26 @@ final class LegacyApiLibraries1122 {
         Path tmp = Files.createTempFile(workDir, id + "-api-", ".tmp");
         try {
             try (ZipFile zip = new ZipFile(path.toFile()); ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(tmp))) {
+                Set<String> written = new java.util.HashSet<>();
                 for (var entry : zip.stream().filter(e -> e.getName().endsWith(".class")).toList()) {
-                    String name = entry.getName();
-                    if (roots.stream().noneMatch(root -> name.startsWith(root + "/"))) continue;
-                    ZipEntry target = new ZipEntry(name);
-                    target.setTime(0L);
-                    out.putNextEntry(target);
                     try (var in = zip.getInputStream(entry)) {
-                        out.write(removeEntrypoints(in.readAllBytes(), nativeId));
+                        copyClass(entry.getName(), in.readAllBytes(), roots, nativeId, written, out);
                     }
-                    out.closeEntry();
+                }
+                // FML 1.12's ContainedDeps: jars nested in the mod jar (EnderCore keeps its coremod and mixin plugin in a "-core" jar) are
+                // part of the library; the API package's classes there must come along or callers fail with NoClassDefFoundError.
+                for (String nested : containedDeps(zip)) {
+                    ZipEntry dep = zip.getEntry(nested);
+                    if (dep == null) dep = zip.getEntry("META-INF/libraries/" + nested);
+                    if (dep == null) continue;
+                    try (var in = new java.util.zip.ZipInputStream(zip.getInputStream(dep))) {
+                        for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+                            if (e.getName().endsWith(".class")) copyClass(e.getName(), in.readAllBytes(), roots, nativeId, written, out);
+                        }
+                    }
                 }
             }
+            extractTextures(path, workDir.resolve("assets"));
             if (!Files.exists(jarPath) || Files.mismatch(tmp, jarPath) != -1) {
                 Files.move(tmp, jarPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
@@ -99,6 +117,68 @@ final class LegacyApiLibraries1122 {
         jars.add(api);
         units.add(new SideBySide.Unit(source.version, id, id, roots, api.versionEvidence));
         LOG.info("Legacy Connector: isolated {} API packages {} for native {}", id, roots, nativeId);
+    }
+
+    private static void copyClass(String name, byte[] bytes, Set<String> roots, String nativeId, Set<String> written, ZipOutputStream out) throws IOException {
+        if (roots.stream().noneMatch(root -> name.startsWith(root + "/")) || !written.add(name)) return;
+        ZipEntry target = new ZipEntry(name);
+        target.setTime(0L);
+        out.putNextEntry(target);
+        out.write(removeEntrypoints(bytes, nativeId));
+        out.closeEntry();
+    }
+
+    /** The nested jar names of the manifest's {@code ContainedDeps} attribute (space separated), none when absent. */
+    private static List<String> containedDeps(ZipFile zip) throws IOException {
+        ZipEntry mf = zip.getEntry("META-INF/MANIFEST.MF");
+        if (mf == null) return List.of();
+        try (var in = zip.getInputStream(mf)) {
+            String deps = new java.util.jar.Manifest(in).getMainAttributes().getValue("ContainedDeps");
+            if (deps == null || deps.isBlank()) return List.of();
+            return List.of(deps.trim().split("\\s+"));
+        }
+    }
+
+    /**
+     * The API jar's textures ({@code assets/<ns>/textures/**}), extracted to {@code <work dir>/assets/<ns>/textures/**}: the library itself is classes only
+     * and no mod, so no resource pack covers it, but add-ons name its textures (TAIGA's molten fluids draw {@code tconstruct:blocks/fluids/molten_metal}).
+     * The runtime serves the folder as a pack (GameResourcesFolderPack, "API library textures"). Files already there with the same size are kept.
+     */
+    private static void extractTextures(Path source, Path assets) throws IOException {
+        int written = 0;
+        try (ZipFile zip = new ZipFile(source.toFile())) {
+            for (var entry : zip.stream().toList()) {
+                if (entry.isDirectory()) continue;
+                try (var in = zip.getInputStream(entry)) {
+                    written += extractTexture(entry.getName(), entry.getSize(), in, assets);
+                }
+            }
+            // textures of the ContainedDeps jars nested in the library, as its classes
+            for (String nested : containedDeps(zip)) {
+                ZipEntry dep = zip.getEntry(nested);
+                if (dep == null) dep = zip.getEntry("META-INF/libraries/" + nested);
+                if (dep == null) continue;
+                try (var in = new java.util.zip.ZipInputStream(zip.getInputStream(dep))) {
+                    for (ZipEntry e; (e = in.getNextEntry()) != null; ) if (!e.isDirectory()) written += extractTexture(e.getName(), -1, in, assets);
+                }
+            }
+        }
+        if (written > 0) LOG.info("Legacy Connector: extracted {} texture file(s) of API library {} for the add-ons that draw them", written, source.getFileName());
+    }
+
+    /** One entry: copied when it is {@code assets/<ns>/textures/**} and not already there with the same size; 1 when written. */
+    private static int extractTexture(String name, long size, java.io.InputStream in, Path assets) throws IOException {
+        if (!name.startsWith("assets/") || name.contains("..")) return 0;
+        String rel = name.substring("assets/".length());
+        int slash = rel.indexOf('/');
+        if (slash <= 0 || !rel.startsWith("textures/", slash + 1)) return 0;
+        Path target = assets.resolve(rel).normalize();
+        if (!target.startsWith(assets)) return 0;
+        byte[] bytes = in.readAllBytes();
+        if (Files.isRegularFile(target) && Files.size(target) == (size >= 0 ? size : bytes.length)) return 0;
+        Files.createDirectories(target.getParent());
+        Files.write(target, bytes);
+        return 1;
     }
 
     private static byte[] removeEntrypoints(byte[] bytes, String nativeId) {
@@ -115,6 +195,7 @@ final class LegacyApiLibraries1122 {
             }
         }, 0);
         org.kylepitcock.legacyconnector.loader.transform.compat.TinkersApiBootstrap1122.isolate(nativeId, node);
+        org.kylepitcock.legacyconnector.loader.transform.compat.TwilightForestApi1122.isolate(nativeId, node);
         node.accept(writer);
         return writer.toByteArray();
     }

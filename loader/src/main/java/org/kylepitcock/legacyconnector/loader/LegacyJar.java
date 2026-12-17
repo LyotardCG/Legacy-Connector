@@ -24,6 +24,8 @@ public final class LegacyJar {
      * {@link LegacyVersion#V1_2_5} and {@link #notchSide} the 1.2.5 obfuscation the jar uses ('c' client, 's' server). Null otherwise.
      */
     public LegacyVersion sourceVersion;
+    /** Declared minimum source release for versions sharing one shim generation (e.g. 1.18.0/1.18.1/1.18.2). */
+    public String sourceVersionDetail;
     public char notchSide = 'c';
     public final List<LegacyModDecl> mods = new ArrayList<>();
     /** Value of the FMLCorePlugin manifest attribute, if the jar ships a coremod. */
@@ -38,6 +40,8 @@ public final class LegacyJar {
     public String mixinConfigs;
     /** Resource names of the mixin configs of the translated jar that NeoForge should register ({@code [[mixins]]}); set by the transformer. */
     public final List<String> mixinConfigResources = new ArrayList<>();
+    /** Files another jar of the set gives this one (a mixin-only jar's configs, see {@code MixinOnlyJars}); read as if the jar held them. */
+    public final java.util.Map<String, byte[]> adoptedResources = new java.util.TreeMap<>();
     public String accessTransformer;
     public final List<String> notes = new ArrayList<>();
     /**
@@ -79,7 +83,7 @@ public final class LegacyJar {
         if (dir == null) return p;
         String name = p.getFileName().toString();
         List<Path> candidates = new ArrayList<>();
-        for (String v : new String[] {"1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.20.1", "1.16.5", "b1.7.3"}) candidates.add(dir.resolve(v).resolve(name));
+        for (String v : new String[] {"1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.11.2", "1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1", "b1.7.3"}) candidates.add(dir.resolve(v).resolve(name));
         if (dir.getParent() != null) candidates.add(dir.getParent().resolve(name));
         for (Path c : candidates) {
             if (Files.exists(c)) {

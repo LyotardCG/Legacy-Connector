@@ -30,6 +30,16 @@ public class BlockSoundGroup {
 
     /** The modern sound type this group sounds like. */
     public net.minecraft.world.level.block.SoundType mcc$modern() {
+        net.minecraft.world.level.block.SoundType base = mcc$named();
+        if (volume == base.getVolume() && pitch == base.getPitch()) return base;
+        // a mod's own volume or pitch is kept (volume 0 was silent to walk on)
+        return MCC_SCALED.computeIfAbsent(java.util.List.of(base, volume, pitch), k -> new net.minecraft.world.level.block.SoundType(volume, pitch,
+                base.getBreakSound(), base.getStepSound(), base.getPlaceSound(), base.getHitSound(), base.getFallSound()));
+    }
+
+    private static final java.util.Map<java.util.List<Object>, net.minecraft.world.level.block.SoundType> MCC_SCALED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private net.minecraft.world.level.block.SoundType mcc$named() {
         String s = getBreakSound();
         if (s.equals("random.glass")) return net.minecraft.world.level.block.SoundType.GLASS;
         return switch (soundName) {

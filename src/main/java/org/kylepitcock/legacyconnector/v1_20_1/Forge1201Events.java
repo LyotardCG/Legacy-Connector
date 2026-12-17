@@ -4,6 +4,7 @@ import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LivingAtta
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LivingDamageEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LivingEvent$LivingTickEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LivingHurtEvent;
+import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LootingLevelEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.ShieldBlockEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <ul>
  *   <li>{@code LivingAttackEvent} then {@code LivingHurtEvent} from {@code LivingIncomingDamageEvent} (NeoForge merged both into it);</li>
  *   <li>{@code LivingDamageEvent} (1.20.1: after armor) from {@code LivingDamageEvent.Pre};</li>
+ *   <li>{@code LivingSetAttackTargetEvent} (removed) from {@code LivingChangeTargetEvent};</li>
  *   <li>{@code LivingTickEvent} from {@code EntityTickEvent.Pre}; {@code ShieldBlockEvent} from {@code LivingShieldBlockEvent};</li>
  *   <li>{@code EntityItemPickupEvent} from {@code ItemEntityPickupEvent.Pre}; {@code PlayerSleepInBedEvent} from {@code CanPlayerSleepEvent};</li>
  *   <li>{@code EntityEvent.EyeHeight} from {@code EntityEvent.Size} (the eye height is part of the dimensions now);</li>
@@ -40,8 +42,11 @@ final class Forge1201Events {
     }
 
     static void init() {
+        // Legacy slot-only and stack-sensitive attribute overrides replace the prototype's modifiers before other event listeners run.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, org.kylepitcock.legacyconnector.v1_20_1.migrate.OverrideHooks1201::onItemAttributes);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onDamagePre);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onLooting);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onEntityTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onShieldBlock);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onItemPickup);
@@ -49,8 +54,47 @@ final class Forge1201Events {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onSleepingTime);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Forge1201Events::onEntitySize);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Events::onEffectParticles);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Forge1201Events::onChangeTarget);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Forge1201Events::onCropGrowPre);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Forge1201Events::onCreateFluidSource);
+        // burn times of 1.20.1 library items whose 1.21.1 class lost the field (handed over by the loader, lib-calls.tsv): the item's own value comes first
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyFuel1201::onBurnTime);
+        // @HasResult events whose NeoForge counterpart has its own result enum: the mods' Event.setResult is applied after their handlers
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck e) -> NativeResults1201.apply(e));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.MobSpawnEvent.SpawnPlacementCheck e) -> NativeResults1201.apply(e));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.MobDespawnEvent e) -> NativeResults1201.apply(e));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable e) -> NativeResults1201.apply(e));
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.player.PlayerSpawnPhantomsEvent e) -> NativeResults1201.apply(e));
+    }
+
+    private static final ThreadLocal<Boolean> IN_SET_TARGET = new ThreadLocal<>();
+
+    /**
+     * {@code LivingSetAttackTargetEvent} from {@code LivingChangeTargetEvent} (not when a mod cancelled the change). Forge posted it after the target was set,
+     * and handlers that refuse a target call {@code mob.setTarget(null)}: here the event comes before the field is written, so a target the handlers set
+     * becomes the one this change sets. Their own {@code setTarget} does not post the event again.
+     */
+    private static void onChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent e) {
+        if (e.isCanceled() || IN_SET_TARGET.get() != null) return;
+        LivingEntity entity = e.getEntity();
+        net.minecraft.world.entity.Mob mob = entity instanceof net.minecraft.world.entity.Mob m
+                && e.getTargetType() == net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET ? m : null;
+        LivingEntity before = mob == null ? null : mob.getTarget();
+        IN_SET_TARGET.set(Boolean.TRUE);
+        try {
+            NeoForge.EVENT_BUS.post(new legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent(entity,
+                    e.getNewAboutToBeSetTarget(), e.getTargetType()));
+        } finally {
+            IN_SET_TARGET.remove();
+        }
+        if (mob != null && mob.getTarget() != before) e.setNewAboutToBeSetTarget(mob.getTarget());
+    }
+
+    private static void onLooting(net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent e) {
+        if (!e.getEnchantment().is(net.minecraft.world.item.enchantment.Enchantments.LOOTING)) return;
+        LootingLevelEvent legacy = new LootingLevelEvent(e.getEntity(), e.getDamageSource(), e.getEnchantmentLevel());
+        NeoForge.EVENT_BUS.post(legacy);
+        e.setEnchantmentLevel(Math.max(0, legacy.getLootingLevel()));
     }
 
     private static void onIncomingDamage(LivingIncomingDamageEvent e) {

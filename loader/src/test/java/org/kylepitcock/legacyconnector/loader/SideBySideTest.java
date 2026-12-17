@@ -127,13 +127,19 @@ class SideBySideTest {
         return j;
     }
 
+    private static Properties includeCitadel() {
+        Properties p = new Properties();
+        p.setProperty("experimental.sideBySideLibraries.include", "citadel");
+        return p;
+    }
+
     @Test
     void plannerIsolatesALibraryThatClashesWithANativeJar(@TempDir Path dir) throws IOException {
-        // "citadel" is a table library marked sideBySide; a library of the table without the marker is bridged and left to the native build
+        // "citadel" is forced side by side with the include switch (no table library carries the sideBySide marker now); a library of the table without the marker is bridged and left to the native build
         LegacyJar citadel = legacy(jar(dir, "citadel.jar", "com/github/alexthe666/citadel/Citadel.class", "com/github/alexthe666/citadel/server/A.class"), LegacyVersion.V1_20_1, "citadel");
         LegacyJar curios = legacy(jar(dir, "curios.jar", "top/theillusivec4/curios/Curios.class"), LegacyVersion.V1_20_1, "curios");
         LegacyJar other = legacy(jar(dir, "free.jar", "org/free/Free.class"), LegacyVersion.V1_20_1, "freemod");
-        SideBySidePlanner.Result r = SideBySidePlanner.plan(List.of(citadel, curios, other), Set.of("citadel", "curios"), new Properties(), List.of());
+        SideBySidePlanner.Result r = SideBySidePlanner.plan(List.of(citadel, curios, other), Set.of("citadel", "curios"), includeCitadel(), List.of());
         assertNotNull(r.plan().unit(LegacyVersion.V1_20_1, "citadel"));
         assertEquals("citadel_l1201", citadel.mods.get(0).fmlId());
         assertNull(r.plan().unit(LegacyVersion.V1_20_1, "curios"), "bridged library: the native build serves it");
@@ -143,6 +149,55 @@ class SideBySideTest {
         assertEquals(null, NativeLibraries1201.replacing(citadel, Set.of("citadel")));
         assertNotNull(NativeLibraries1201.replacing(curios, Set.of("curios")));
         NativeLibraries1201.setIsolated(Set.of());
+    }
+
+    @Test
+    void aJarALibraryBridgeReplacesIsNeverPlannedSideBySide(@TempDir Path dir) throws IOException {
+        // the locator leaves a bridged jar out (its API calls go to the native build); a unit would rename its dependents' requirements to an id nothing provides
+        LegacyJar citadel = legacy(jar(dir, "citadel.jar", "com/github/alexthe666/citadel/Citadel.class"), LegacyVersion.V1_20_1, "citadel");
+        SideBySidePlanner.Result r = SideBySidePlanner.plan(List.of(citadel), Set.of("citadel"), includeCitadel(), List.of(), j -> j == citadel);
+        assertNull(r.plan().unit(LegacyVersion.V1_20_1, "citadel"));
+        assertEquals("citadel", citadel.mods.get(0).fmlId());
+        NativeLibraries1201.setIsolated(Set.of());
+    }
+
+    @Test
+    void onlyLibrariesRunNextToTheirNativeBuild(@TempDir Path dir) throws IOException {
+        // not a library of the table, native build installed: left out for the native build, with or without content of its own
+        LegacyJar content = legacy(jar(dir, "magic.jar", "org/magic/Magic.class", "data/magic/recipes/tome.json", "assets/magic/lang/en_us.json"), LegacyVersion.V1_20_1, "magicmod");
+        LegacyJar code = legacy(jar(dir, "util.jar", "org/util/Util.class", "assets/utilmod/lang/en_us.json"), LegacyVersion.V1_20_1, "utilmod");
+        LegacyJar lone = legacy(jar(dir, "lone.jar", "org/lone/Lone.class"), LegacyVersion.V1_20_1, "lonemod");
+        SideBySidePlanner.Result r = SideBySidePlanner.plan(List.of(content, code, lone), Set.of("magicmod", "utilmod"), new Properties(), List.of());
+        assertNull(r.plan().unit(LegacyVersion.V1_20_1, "magicmod"), "a mod is never a unit");
+        assertNull(r.plan().unit(LegacyVersion.V1_20_1, "utilmod"), "a code-only mod that is not a library is not a unit either");
+        assertNotNull(NativeLibraries1201.replacing(content, Set.of("magicmod")), "the native build serves it");
+        assertNotNull(NativeLibraries1201.replacing(code, Set.of("utilmod")));
+        assertTrue(r.notes().get(content).contains("left out") && r.notes().get(content).contains("data/magic/recipes/tome.json"), r.notes().get(content));
+        assertTrue(r.notes().get(code).contains("not a library"), r.notes().get(code));
+        assertNull(NativeLibraries1201.replacing(lone, Set.of("magicmod", "utilmod")), "no native build: loaded as usual");
+        // the include switch keeps a jar as a unit
+        Properties include = new Properties();
+        include.setProperty("experimental.sideBySideLibraries.include", "utilmod");
+        r = SideBySidePlanner.plan(List.of(code), Set.of("utilmod"), include, List.of());
+        assertNotNull(r.plan().unit(LegacyVersion.V1_20_1, "utilmod"));
+        NativeLibraries1201.setIsolated(Set.of());
+        NativeLibraries1201.setReplacedByNative(Set.of());
+    }
+
+    @Test
+    void contentIsJudgedByRegistriesAndResources(@TempDir Path dir) throws IOException {
+        assertTrue(LibraryState1201.contentResource("data/x/recipes/a.json"));
+        assertTrue(LibraryState1201.contentResource("assets/x/textures/item/a.png"));
+        assertTrue(!LibraryState1201.contentResource("assets/x/lang/en_us.json"));
+        assertTrue(!LibraryState1201.contentResource("pack.png"));
+        Path reg = dir.resolve("reg.jar");
+        try (OutputStream o = Files.newOutputStream(reg); ZipOutputStream z = new ZipOutputStream(o)) {
+            z.putNextEntry(new ZipEntry("org/reg/Items.class"));
+            z.write("....net/minecraftforge/registries/DeferredRegister....".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            z.closeEntry();
+        }
+        assertTrue(LibraryState1201.content(reg).startsWith("registry: org/reg/Items"));
+        assertNull(LibraryState1201.content(jar(dir, "plain.jar", "org/plain/A.class")));
     }
 
     @Test

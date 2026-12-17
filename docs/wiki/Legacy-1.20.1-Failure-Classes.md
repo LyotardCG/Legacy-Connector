@@ -96,7 +96,7 @@ Effect on this probe (506 jars): today 242 loads (47.8%), 231 fails (45.6%). Pub
 10. `PathNavigationRegion level` and `NodeEvaluator` field access (Rats, Ice and Fire, Little Logistics, Alex's Mobs).
 11. Packet constructors (`ClientboundAddEntityPacket`, `ClientboundRespawnPacket`, `ClientboundCustomPayloadPacket`, `FriendlyByteBuf.writeRegistryIdUnsafe`): FluxNetworks, Tombstone, Minecolonies, Botania.
 12. Balm API facade for Crafting Tweaks and the two Blockheads mods (3 jars, sole blocker).
-13. Citadel: decide between a bridge and the side-by-side library for Ice and Fire / Alex's mods (4 jars; they also need item 5).
+13. Citadel (decided 2026-12-13: bridge to the native 2.7.1, side by side crashes player creation; missing members are rows in `lib-calls.tsv`): was: decide between a bridge and the side-by-side library for Ice and Fire / Alex's mods (4 jars; they also need item 5).
 14. Probe class path: add `java.xml` (`org/w3c/dom`) and the layer's own `org/kylepitcock/legacyconnector` classes to the resolution targets; removes false gaps in CyclopsCore, BlockUI, Mahou Tsukai.
 15. Farmer's Delight and Neapolitan package moves (Delightful, Nether's Delight, Twilight Delight): remap table in `forward/1.20.1`.
 

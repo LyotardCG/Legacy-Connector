@@ -10,8 +10,12 @@ import net.minecraft.world.level.Level;
 
 /**
  * 1.7.10 game rules: string-keyed values. Rules vanilla still has ({@code doDaylightCycle}, {@code keepInventory},
- * ...) read and write the level's real rules; rules mods create ({@code addGameRule}) live in a per-level table
- * (not saved with the world).
+ * ...) read and write the level's real rules; rules mods create ({@code addGameRule}) live in one table per server, shared by
+ * every dimension as 1.7.10's were (secondary dimensions read the overworld's rules), and not saved with the world.
+ * <p>
+ * The modern {@code /gamerule} only knows registered rules, so a player cannot reach a mod's own rule. A mod's rule named after a
+ * vanilla one ({@code <prefix>_doWeatherCycle}, {@code <prefix>doMobSpawning}: mods copied rules 1.7.10 lacked) therefore also answers
+ * false while that vanilla rule is off: {@code /gamerule doWeatherCycle false} stops a mod's own weather cycle too.
  */
 public class GameRules {
     private static final Map<String, Key<BooleanValue>> BOOLEANS = new ConcurrentHashMap<>();
@@ -32,8 +36,11 @@ public class GameRules {
         });
     }
 
+    /** Mods' own rules per server; one table for every dimension of it. */
+    private static final Map<Object, Map<String, String>> CUSTOM_BY_SERVER = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private final Level level;
-    private final Map<String, String> custom = new TreeMap<>();
+    private final Map<String, String> custom;
 
     public GameRules() {
         this(null);
@@ -41,6 +48,11 @@ public class GameRules {
 
     private GameRules(Level level) {
         this.level = level;
+        Object server = level == null ? null : level.getServer();
+        this.custom = server == null ? java.util.Collections.synchronizedMap(new TreeMap<>())
+                : CUSTOM_BY_SERVER.computeIfAbsent(server, s -> java.util.Collections.synchronizedMap(new TreeMap<>()));
+        // 1.7.10 coremods added their own rules at the end of the constructor
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.gameRulesCreated(this);
     }
 
     /** The rules of a level (one instance per level so mod-created rules persist across calls). */
@@ -87,7 +99,20 @@ public class GameRules {
     public boolean getGameRuleBooleanValue(String name) {
         Key<BooleanValue> b = BOOLEANS.get(name);
         if (level != null && b != null) return level.getGameRules().getBoolean(b);
-        return Boolean.parseBoolean(custom.get(name));
+        if (!Boolean.parseBoolean(custom.get(name))) return false;
+        Key<BooleanValue> vanilla = mcc$namesake(name);
+        return level == null || vanilla == null || level.getGameRules().getBoolean(vanilla);
+    }
+
+    /** The vanilla boolean rule a mod's rule is named after (its name ends with the vanilla name, case ignored), or null. */
+    private static Key<BooleanValue> mcc$namesake(String name) {
+        if (name == null) return null;
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        for (var e : BOOLEANS.entrySet()) {
+            String id = e.getKey().toLowerCase(java.util.Locale.ROOT);
+            if (lower.length() > id.length() && lower.endsWith(id)) return e.getValue();
+        }
+        return null;
     }
 
     /** Applies the rules saved as strings in a compound (a mod's own save of the rules, or an old level.dat's {@code GameRules}). */

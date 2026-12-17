@@ -14,7 +14,8 @@ import org.slf4j.LoggerFactory;
 /**
  * 1.12.2 Tinkers' Construct next to a modern one (Modern Foundry, or Neo Tinkers' which keeps the id {@code tconstruct}). The original mod is not run: its jar is taken out of the list of
  * mods to translate and moved into {@code mods/1.12.2/api/}, where it serves add-ons as an API-only library (see the wiki, "Original 1.12.2
- * APIs alongside a native replacement"). Labelled, isolated and easy to remove; keyed by mod id.
+ * APIs alongside a native replacement"). Next to Tinkers' Construct 1.7.10 both run side by side (the 1.12.2 copy keeps the id, the newer
+ * version wins). Labelled, isolated and easy to remove; keyed by mod id.
  */
 public final class TinkersApiRelocation1122 {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
@@ -31,7 +32,9 @@ public final class TinkersApiRelocation1122 {
         if (!foundry && !modernIds.contains(LEGACY_ID)) return;
         String name = foundry ? "Modern Foundry" : "Neo Tinkers'";
         Path apiDir = modsDir.resolve("1.12.2").resolve("api");
-        if (move(apiDir, legacy, LEGACY_ID, "Tinkers' Construct", name) && foundry) LibraryBridges.addDefaultAlias(LEGACY_ID, FOUNDRY_ID);
+        boolean moved = move(apiDir, legacy, LEGACY_ID, "Tinkers' Construct", name);
+        // also on later launches, when the jar already sits in the api folder: the add-ons' dependency and the API library need the alias
+        if (foundry && (moved || holds(apiDir, LEGACY_ID))) LibraryBridges.addDefaultAlias(LEGACY_ID, FOUNDRY_ID);
         // The old Tinkers API is built on the old Mantle's classes, which a modern Mantle (same mod id) no longer has
         if (modernIds.contains(MANTLE_ID)) {
             move(apiDir, legacy, MANTLE_ID, "Mantle", "a modern Mantle");

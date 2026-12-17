@@ -1,0 +1,39 @@
+# Super class of each top-level stand-in class of org/kylepitcock/legacyconnector/v1_17_1 that mc-classes.tsv or forge-classes.tsv renames a
+# 1.17.1 class to, as its source declares it (forward stage A2). Columns: stand-in, super class.
+org/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/TagContainer1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/SerializationTags1171	java/lang/Object
+# tick lists (Ticks1171)
+org/kylepitcock/legacyconnector/v1_17_1/migrate/TickList1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/Decoratable1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/ConfiguredDecorator1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/DecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/NoneDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/RangeDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/HeightmapConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/ChanceDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/FrequencyWithExtraChanceDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/CaveDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/FeaturesDecorators1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacer1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/SimpleBlockPlacer1171	org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacer1171
+org/kylepitcock/legacyconnector/v1_17_1/world/DoublePlantPlacer1171	org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacer1171
+org/kylepitcock/legacyconnector/v1_17_1/world/ColumnPlacer1171	org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacer1171
+org/kylepitcock/legacyconnector/v1_17_1/world/RandomPatchConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/AbstractFlowerFeature1171	net/minecraft/world/level/levelgen/feature/Feature
+org/kylepitcock/legacyconnector/v1_17_1/world/OrePredicates1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureFeature1171	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureFeature1182
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureStartFactory1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/ConfiguredStructureFeature1171	org/kylepitcock/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureStart1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/NoiseAffectingStructureStart1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureStart1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureFeatureConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureSettings1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/SetTag1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/DecorationContext1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/SimpleFeatureDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171
+org/kylepitcock/legacyconnector/v1_17_1/world/BaseHeightmapDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171
+org/kylepitcock/legacyconnector/v1_17_1/world/TopSolidHeightMapDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/BaseHeightmapDecorator1171
+org/kylepitcock/legacyconnector/v1_17_1/world/RegistryLookupCodec1171	com/mojang/serialization/MapCodec

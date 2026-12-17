@@ -47,6 +47,7 @@ public abstract class BlockFluidBase extends Block implements IFluidBlock {
         this.setTickRandomly(false);
         this.disableStats();
         this.fluidName = fluid.getName();
+        this.definedFluid = fluid;
         this.density = fluid.density;
         this.temperature = fluid.temperature;
         this.maxScaledLight = fluid.luminosity;

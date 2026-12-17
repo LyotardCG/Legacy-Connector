@@ -77,11 +77,11 @@ public final class RuntimeDimensions {
         if (providerClass == null) return null;
         try {
             ServerLevel level = create(server, id, key, providerClass);
-            LOG.info("Created the level of mod dimension {} ({}) while the server runs", id, providerClass.getName());
+            LOG.info("Created the level of mod dimension {} ({}) while the server runs", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(id), providerClass.getName());
             return level;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             FAILED.add(id);
-            LOG.error("Could not create the level of mod dimension {} ({})", id, providerClass.getName(), e);
+            LOG.error("Could not create the level of mod dimension {} ({})", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(id), providerClass.getName(), e);
             return null;
         }
     }
@@ -105,11 +105,44 @@ public final class RuntimeDimensions {
             biomeRegistry.getHolder(ResourceKey.create(Registries.BIOME, ResourceLocation.parse(biome))).ifPresent(biomes::add);
         }
         var generator = new LegacyChunkGenerator(id, new LegacyBiomeSource(id, HolderSet.direct(biomes)));
+        return addLevel(server, key, new LevelStem(type, generator));
+    }
+
+    /**
+     * A void level for the development self tests ({@code legacyconnector:<name>}): the overworld's dimension type (sky, height, mob
+     * rules), the void biome, no terrain, no features and no structures, so a chunk costs nothing to make. Mods' explosives and bosses
+     * read and clear blocks far around them; in the real world that forced full generation of every chunk they touched, one at a time
+     * on the server thread. Null if creating it fails.
+     */
+    public static ServerLevel createVoid(MinecraftServer server, String name) {
+        ResourceKey<net.minecraft.world.level.Level> key = ResourceKey.create(Registries.DIMENSION,
+                ResourceLocation.fromNamespaceAndPath("legacyconnector", name));
+        ServerLevel existing = server.getLevel(key);
+        if (existing != null) return existing;
+        try {
+            var registries = server.registryAccess();
+            Holder<DimensionType> type = registries.registryOrThrow(Registries.DIMENSION_TYPE)
+                    .getHolderOrThrow(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD);
+            Holder<Biome> biome = registries.registryOrThrow(Registries.BIOME).getHolderOrThrow(net.minecraft.world.level.biome.Biomes.THE_VOID);
+            // no layers, decoration off (no biome features, also none a biome modifier adds), an empty structure set list
+            var settings = new net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings(
+                    java.util.Optional.of(HolderSet.direct(List.<Holder<net.minecraft.world.level.levelgen.structure.StructureSet>>of())), biome, List.of());
+            ServerLevel level = addLevel(server, key, new LevelStem(type, new net.minecraft.world.level.levelgen.FlatLevelSource(settings)));
+            LOG.info("Created the void level {} for the self tests", key.location());
+            return level;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOG.error("Could not create the void level {} for the self tests", key.location(), e);
+            return null;
+        }
+    }
+
+    private static ServerLevel addLevel(MinecraftServer server, ResourceKey<net.minecraft.world.level.Level> key, LevelStem stem)
+            throws ReflectiveOperationException {
         WorldData worldData = server.getWorldData();
         ServerLevel overworld = server.overworld();
         ServerLevel level = new ServerLevel(server, (Executor) field(server, "executor"),
                 (LevelStorageSource.LevelStorageAccess) field(server, "storageSource"), new DerivedLevelData(worldData, worldData.overworldData()),
-                key, new LevelStem(type, generator), NO_PROGRESS, worldData.isDebugWorld(),
+                key, stem, NO_PROGRESS, worldData.isDebugWorld(),
                 BiomeManager.obfuscateSeed(worldData.worldGenOptions().seed()), List.of(), false, overworld.getRandomSequences());
         overworld.getWorldBorder().addListener(new BorderChangeListener.DelegateBorderChangeListener(level.getWorldBorder()));
         server.forgeGetWorldMap().put(key, level);

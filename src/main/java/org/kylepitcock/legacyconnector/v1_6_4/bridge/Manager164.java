@@ -23,6 +23,11 @@ public final class Manager164 implements INetworkManager {
         this.handler = handler;
     }
 
+    /** The 1.7.10 connection this manager wraps (null or the dummy for a connection-less handler). */
+    public NetworkManager mcc$connection() {
+        return connection;
+    }
+
     /** The manager of the connection {@code handler} belongs to. */
     public static Manager164 of(INetHandler handler) {
         NetworkManager connection = null;

@@ -28,6 +28,23 @@ public final class LegacyVillageAdditions implements LegacyVillageSource {
             return w == null ? null : new Weight(w.villagePieceWeight, w.villagePiecesLimit);
         }
 
+        /**
+         * With coremod hooks on the village's piece list ({@code CoremodSitesWorld.VILLAGE_PIECES}): the weight the hooked list gives this building for
+         * the village at that chunk, or null when the list leaves it out (DragonAPI's per-village chances). Without such hooks, {@link #weigh(Random)}.
+         */
+        @Override
+        public Weight weigh(Random rand, int chunkX, int chunkZ) {
+            var list = CoremodSitesWorld.VILLAGE_PIECES.listed() ? CoremodSitesWorld.villagePieces(rand, chunkX, chunkZ) : null;
+            if (list == null) return weigh(rand);
+            Class<?> c = handler.getComponentClass();
+            for (Object o : list) {
+                if (o instanceof legacyconnector.v1_7_10.net.minecraft.world.gen.structure.StructureVillagePieces.PieceWeight w && w.villagePieceClass == c) {
+                    return new Weight(w.villagePieceWeight, w.villagePiecesLimit);
+                }
+            }
+            return null;
+        }
+
         @Override
         public BoundingBox footprint(int mode) {
             return element.footprint(mode);

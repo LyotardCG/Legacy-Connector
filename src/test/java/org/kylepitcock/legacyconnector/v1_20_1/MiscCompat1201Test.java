@@ -31,4 +31,26 @@ class MiscCompat1201Test {
         assertEquals(8.0, box.maxY, 0.0);
         assertEquals(9.0, box.maxZ, 0.0);
     }
+
+    /**
+     * #531: a mod hooks ItemStack.getMaxDamage to its own getMaxDamage(ItemStack), which calls Item.getMaxDamage(), which the layer
+     * answered through a stack (getDefaultInstance().getMaxDamage()): endless recursion. The helper must read the item's component only
+     * (MC classes cannot be initialised in a unit test, so the class file is checked).
+     */
+    @Test
+    void maxDamageNeverGoesThroughAStack() throws Exception {
+        byte[] bytes;
+        try (var in = MiscCompat.class.getResourceAsStream("MiscCompat.class")) {
+            bytes = in.readAllBytes();
+        }
+        var node = new org.objectweb.asm.tree.ClassNode();
+        new org.objectweb.asm.ClassReader(bytes).accept(node, 0);
+        var m = node.methods.stream().filter(x -> x.name.equals("getMaxDamage")).findFirst().orElseThrow();
+        for (var insn : m.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call) {
+                org.junit.jupiter.api.Assertions.assertNotEquals("getDefaultInstance", call.name);
+                org.junit.jupiter.api.Assertions.assertNotEquals("net/minecraft/world/item/ItemStack", call.owner);
+            }
+        }
+    }
 }

@@ -64,7 +64,7 @@ public final class Ic2MinerDepth {
     }
 
     private static JumpInsnNode zeroTest(MethodNode m) {
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.GETFIELD || !((FieldInsnNode) insn).name.equals("targetY")) continue;
             AbstractInsnNode next = insn.getNext();
             return next.getOpcode() == Opcodes.IFGE || next.getOpcode() == Opcodes.IFLT ? (JumpInsnNode) next : null;

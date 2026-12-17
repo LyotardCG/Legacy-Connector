@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar;
 import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity;
-import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityBlock;
+import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityHost;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
 public final class TileEntityBridge1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/TileEntities");
     private static final Map<String, Class<? extends TileEntity>> BY_NAME = new HashMap<>();
-    private static final List<Legacy1122EntityBlock> BLOCKS = new ArrayList<>();
+    private static final List<Legacy1122EntityHost> BLOCKS = new ArrayList<>();
     private static BlockEntityType<Legacy1122BlockEntity> type;
 
     private TileEntityBridge1122() {}
@@ -45,7 +45,7 @@ public final class TileEntityBridge1122 {
         return c;
     }
 
-    public static synchronized void addBlock(Legacy1122EntityBlock block) {
+    public static synchronized void addBlock(Legacy1122EntityHost block) {
         BLOCKS.add(block);
     }
 

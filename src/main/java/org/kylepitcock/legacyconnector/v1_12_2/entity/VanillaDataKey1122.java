@@ -16,10 +16,13 @@ public final class VanillaDataKey1122<T> extends DataParameter<T> {
     private final Function<Entity, T> getter;
     private final BiConsumer<Entity, T> setter;
     private final T fallback;
+    /** The modern class that holds the value; a mod's subclass hosted by another entity keeps it as an ordinary synced entry. */
+    private final Class<?> modern;
 
-    private VanillaDataKey1122(int id, DataSerializer<T> serializer, Class<? extends Entity> owner, T fallback, Function<Entity, T> getter,
+    private VanillaDataKey1122(int id, DataSerializer<T> serializer, Class<? extends Entity> owner, Class<?> modern, T fallback, Function<Entity, T> getter,
             BiConsumer<Entity, T> setter) {
         super(id, serializer);
+        this.modern = modern;
         this.owner = owner;
         this.getter = getter;
         this.setter = setter;
@@ -29,12 +32,19 @@ public final class VanillaDataKey1122<T> extends DataParameter<T> {
     @SuppressWarnings("unchecked")
     public static <E extends Entity, T> DataParameter<T> of(int id, DataSerializer<T> serializer, Class<E> owner, T fallback, Function<E, T> getter,
             BiConsumer<E, T> setter) {
-        return new VanillaDataKey1122<>(id, serializer, owner, fallback, (Function<Entity, T>) getter, (BiConsumer<Entity, T>) setter);
+        return of(id, serializer, owner, net.minecraft.world.entity.Entity.class, fallback, getter, setter);
+    }
+
+    /** A key whose value lives in modern entities of {@code modern} only. */
+    @SuppressWarnings("unchecked")
+    public static <E extends Entity, T> DataParameter<T> of(int id, DataSerializer<T> serializer, Class<E> owner, Class<?> modern, T fallback,
+            Function<E, T> getter, BiConsumer<E, T> setter) {
+        return new VanillaDataKey1122<>(id, serializer, owner, modern, fallback, (Function<Entity, T>) getter, (BiConsumer<Entity, T>) setter);
     }
 
     /** Whether the entity's value comes from the modern state (an entity of the declaring class with a modern counterpart). */
     public boolean handles(Entity entity) {
-        return entity != null && entity.mcc$entity != null && owner.isInstance(entity);
+        return entity != null && modern.isInstance(entity.mcc$entity) && owner.isInstance(entity);
     }
 
     public T read(Entity entity) {

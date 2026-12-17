@@ -1,0 +1,49 @@
+package org.kylepitcock.legacyconnector.v1_18_2.migrate;
+
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.client.model.data.ModelProperty;
+
+/**
+ * Forge 1.18.2's model data ({@code IModelData}, {@code ModelDataMap}, {@code EmptyModelData}) on 1.21.1's {@code ModelData} (forward stage B maps
+ * the three classes onto it). The old map was mutable: {@code new ModelDataMap()} is a fresh {@code ModelData} whose map {@link #setData} writes
+ * into (its own map: the builder allocates one per instance). {@code EMPTY} stays empty, as {@code EmptyModelData.setData} did nothing.
+ */
+public final class ModelData1182 {
+    private ModelData1182() {}
+
+    /** {@code new ModelDataMap()}. */
+    public static ModelData newMap() {
+        return ModelData.builder().build();
+    }
+
+    /** {@code new ModelDataMap.Builder()}. */
+    public static ModelData.Builder newBuilder() {
+        return ModelData.builder();
+    }
+
+    /** {@code data.setData(property, value)}: answers the value (null for the empty data, which keeps nothing). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object setData(ModelData data, ModelProperty property, Object value) {
+        if (data == null || data == ModelData.EMPTY) return null;
+        ((java.util.Map) PROPERTIES.get(data)).put(property, value);
+        return value;
+    }
+
+    /** ModelData's private property map (a NeoForge class: the access transformer reaches only Minecraft's). */
+    private static final java.lang.invoke.VarHandle PROPERTIES;
+
+    static {
+        try {
+            PROPERTIES = java.lang.invoke.MethodHandles.privateLookupIn(ModelData.class, java.lang.invoke.MethodHandles.lookup())
+                    .findVarHandle(ModelData.class, "properties", java.util.Map.class);
+        } catch (ReflectiveOperationException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /** {@code builder.withProperty(property)}: the property with no value yet. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static ModelData.Builder withProperty(ModelData.Builder builder, ModelProperty property) {
+        return builder.with(property, null);
+    }
+}

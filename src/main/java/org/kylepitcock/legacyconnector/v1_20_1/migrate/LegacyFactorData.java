@@ -18,6 +18,17 @@ public class LegacyFactorData {
     public float factorPreviousFrame;
     public boolean hadEffectLastTick;
 
+    /** 1.20.1's {@code FactorData.CODEC} (same field names as the old effect NBT). */
+    public static final com.mojang.serialization.Codec<LegacyFactorData> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
+            net.minecraft.util.ExtraCodecs.NON_NEGATIVE_INT.fieldOf("padding_duration").forGetter(d -> d.paddingDuration),
+            com.mojang.serialization.Codec.FLOAT.fieldOf("factor_start").orElse(0.0F).forGetter(d -> d.factorStart),
+            com.mojang.serialization.Codec.FLOAT.fieldOf("factor_target").orElse(1.0F).forGetter(d -> d.factorTarget),
+            com.mojang.serialization.Codec.FLOAT.fieldOf("factor_current").orElse(0.0F).forGetter(d -> d.factorCurrent),
+            net.minecraft.util.ExtraCodecs.NON_NEGATIVE_INT.fieldOf("ticks_active").orElse(0).forGetter(d -> d.ticksActive),
+            com.mojang.serialization.Codec.FLOAT.fieldOf("factor_previous_frame").orElse(0.0F).forGetter(d -> d.factorPreviousFrame),
+            com.mojang.serialization.Codec.BOOL.fieldOf("had_effect_last_tick").orElse(false).forGetter(d -> d.hadEffectLastTick)
+    ).apply(i, LegacyFactorData::new));
+
     public LegacyFactorData(int paddingDuration, float factorStart, float factorTarget, float factorCurrent, int ticksActive, float factorPreviousFrame,
             boolean hadEffectLastTick) {
         this.paddingDuration = paddingDuration;

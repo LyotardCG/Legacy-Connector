@@ -118,7 +118,11 @@ public final class Fluids1122 {
         @Override
         public int getTintColor(FluidStack stack) {
             try {
-                return opaque(legacy.getColor(new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, Math.max(1, stack.getAmount()))));
+                // through the bridge so the stack's tag arrives (Thermal's potion fluid takes its colour from the potion in it)
+                var converted = org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.fromModern(stack);
+                var asked = converted != null && converted.getFluid() == legacy ? converted
+                        : new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, Math.max(1, stack.getAmount()));
+                return opaque(legacy.getColor(asked));
             } catch (RuntimeException | LinkageError e) {
                 return getTintColor();
             }

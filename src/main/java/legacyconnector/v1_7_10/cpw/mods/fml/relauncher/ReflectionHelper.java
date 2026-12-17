@@ -39,6 +39,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindFieldException(names, last);
     }
 
@@ -146,6 +147,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindMethodException(names, last);
     }
 
@@ -156,6 +158,7 @@ public class ReflectionHelper {
             } catch (Exception ignored) {
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", names));
         throw new RuntimeException("Unable to find any of " + String.join(",", names));
     }
 
@@ -175,9 +178,15 @@ public class ReflectionHelper {
         ReflectionCompat.set(f, instance, value);
     }
 
+    /**
+     * The shim's static accessor of a virtual field: {@code (owner)} / {@code (owner, value)}, or {@code ()} / {@code (value)} for a static field.
+     * Only the static one: widening adds an instance accessor of the same name, and calling that one as static failed on a null target (Gany's
+     * Surface's snow ticker reading {@code World.activeChunkSet}, a thousand failures per session until the handler was turned off).
+     */
     private static Method accessor(Field f, String prefix) {
+        int params = (java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? 0 : 1) + (prefix.equals("mcc$set$") ? 1 : 0);
         for (Method m : f.getDeclaringClass().getDeclaredMethods()) {
-            if (m.getName().equals(prefix + f.getName())) return m;
+            if (m.getName().equals(prefix + f.getName()) && java.lang.reflect.Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == params) return m;
         }
         return null;
     }

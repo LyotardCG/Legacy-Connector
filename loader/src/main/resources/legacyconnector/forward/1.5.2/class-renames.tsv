@@ -13,3 +13,4 @@ ModLoader	net/minecraft/src/ModLoader
 net/minecraft/world/gen/structure/StructurePieceBlockSelector	net/minecraft/world/gen/structure/StructureComponent$BlockSelector
 net/minecraft/world/storage/MapCoord	net/minecraft/world/storage/MapData$MapCoord
 net/minecraft/world/storage/MapInfo	net/minecraft/world/storage/MapData$MapInfo
+net/minecraft/entity/ai/EntityAIMoveTwardsRestriction	net/minecraft/entity/ai/EntityAIMoveTowardsRestriction

@@ -8,6 +8,13 @@ public class ItemColored extends ItemBlock {
     private final Block field_150944_b;
     private String[] field_150945_c;
 
+    /** The item of a vanilla tinted block (grass, tall grass, vines), as 1.7.10 classed it (icons and tint stay the modern item's). */
+    public ItemColored(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
+        super(info, block);
+        this.field_150944_b = block;
+        this.field_150945_c = names;
+    }
+
     public ItemColored(Block block, boolean hasSubtypes) {
         super(block);
         this.field_150944_b = block;
@@ -19,11 +26,13 @@ public class ItemColored extends ItemBlock {
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {
+        if (mcc$vanilla != null) return super.getColorFromItemStack(stack, pass);
         return field_150944_b.getRenderColor(stack.getItemDamage());
     }
 
     @Override
     public IIcon getIconFromDamage(int damage) {
+        if (mcc$vanilla != null) return super.getIconFromDamage(damage);
         return field_150944_b.getIcon(0, damage);
     }
 

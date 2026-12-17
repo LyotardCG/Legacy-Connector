@@ -36,4 +36,10 @@ public class BlockWeb extends Block {
             legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
         return null;
     }
+
+    /** 1.7.10: silk touch takes it whole (the default answers no for a block that is not a full rendered cube). */
+    @Override
+    public boolean canSilkHarvest() {
+        return true;
+    }
 }

@@ -98,7 +98,18 @@ public final class OreDictBridge {
         return BlockTagMirror.itemsOf(BlockTagMirror.woodBlocks());
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, ResourceLocation> TAG_FOR = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The tag of an ore name (a fixed answer: remembered, since recipes and lookups ask for the same names over and over). */
     public static ResourceLocation tagFor(String oreName) {
+        ResourceLocation known = TAG_FOR.get(oreName);
+        if (known != null) return known;
+        ResourceLocation tag = computeTagFor(oreName);
+        TAG_FOR.putIfAbsent(oreName, tag);
+        return tag;
+    }
+
+    private static ResourceLocation computeTagFor(String oreName) {
         String special = SPECIAL.get(oreName);
         if (special != null) return ResourceLocation.parse(special);
         for (var e : PREFIXES.entrySet()) {
@@ -120,8 +131,102 @@ public final class OreDictBridge {
         return sb.toString().replaceAll("[^a-z0-9_./-]", "_");
     }
 
+    private static volatile Map<String, String> tagNames = Map.of();
+    private static volatile int tagNamesFor = -1;
+
+    /**
+     * The display name of an item tag made from an ore dictionary name, by its translation key ({@code tag.item.c.dusts.magnesium},
+     * {@code tag.item.legacyconnector.oredict.trapdoor_wood}), or null. Recipe viewers (EMI) name a tag by that key and list every tag
+     * without one as a warning; the ore dictionary had names only, so the name is made from the ore name: the material first for a
+     * prefix name ({@code dustMagnesium}: "Magnesium Dust"), the words of the name otherwise ({@code trapdoorWood}: "Trapdoor Wood").
+     * Asked only on a language miss, so tags another mod or NeoForge names keep that name.
+     */
+    public static String tagTranslation(String key) {
+        if (key == null || !key.startsWith("tag.item.")) return null;
+        String[] names;
+        try {
+            names = OreDictionary.getOreNames();
+        } catch (RuntimeException e) {
+            return null;  // the dictionary is being written
+        }
+        if (names.length != tagNamesFor) {
+            Map<String, String> map = new java.util.HashMap<>();
+            for (String name : names) {
+                if (name == null || name.isEmpty()) continue;
+                ResourceLocation tag;
+                try {
+                    tag = tagFor(name);
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                map.putIfAbsent("tag.item." + tag.getNamespace() + "." + tag.getPath().replace('/', '.'), displayName(name));
+            }
+            tagNames = map;
+            tagNamesFor = names.length;
+        }
+        String named = tagNames.get(key);
+        return named != null ? named : derivedTagName(key.substring("tag.item.".length()));
+    }
+
+    /**
+     * A tag the generated data pack writes by the ore dictionary's conventions although no mod of this pack registered that ore
+     * name ({@code legacyconnector:oredict/dirt}, {@code c:glass_blocks/black}): named from the tag itself.
+     */
+    private static String derivedTagName(String id) {
+        int dot = id.indexOf('.');
+        if (dot <= 0) return null;
+        String ns = id.substring(0, dot), path = id.substring(dot + 1).replace('.', '/');
+        if (ns.equals("legacyconnector") && path.startsWith("oredict/") && path.length() > "oredict/".length()) {
+            return words(path.substring("oredict/".length()));
+        }
+        if (!ns.equals("c")) return null;
+        ResourceLocation tag = ResourceLocation.tryBuild(ns, path);
+        String ore = tag == null ? null : oreNameFor(tag);
+        return ore == null ? null : displayName(ore);
+    }
+
+    /** "Magnesium Dust" for {@code dustMagnesium}, "Trapdoor Wood" for {@code trapdoorWood}. */
+    static String displayName(String oreName) {
+        for (String p : PREFIXES.keySet()) {
+            if (oreName.length() > p.length() && oreName.startsWith(p) && Character.isUpperCase(oreName.charAt(p.length()))) {
+                return words(oreName.substring(p.length())) + " " + words(p);
+            }
+        }
+        return words(oreName);
+    }
+
+    private static String words(String camel) {
+        StringBuilder sb = new StringBuilder(camel.length() + 4);
+        for (int i = 0; i < camel.length(); i++) {
+            char c = camel.charAt(i);
+            if (c == '_' || c == '-') {
+                if (sb.length() > 0 && sb.charAt(sb.length() - 1) != ' ') sb.append(' ');
+                continue;
+            }
+            boolean start = sb.length() == 0 || sb.charAt(sb.length() - 1) == ' ';
+            if (!start && Character.isUpperCase(c) && !Character.isUpperCase(camel.charAt(i - 1))) {
+                sb.append(' ');
+                start = true;
+            }
+            sb.append(start ? Character.toUpperCase(c) : c);
+        }
+        return sb.toString().trim();
+    }
+
     /** Reverse of {@link #tagFor} for tags that follow a known convention. */
+    private static final java.util.concurrent.ConcurrentHashMap<ResourceLocation, String> ORE_NAME_FOR = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static String oreNameFor(ResourceLocation tag) {
+        String known = ORE_NAME_FOR.get(tag);
+        if (known == null) {
+            String name = computeOreNameFor(tag);
+            known = name == null ? "" : name;
+            ORE_NAME_FOR.putIfAbsent(tag, known);
+        }
+        return known.isEmpty() ? null : known;
+    }
+
+    private static String computeOreNameFor(ResourceLocation tag) {
         for (var e : SPECIAL.entrySet()) if (e.getValue().equals(tag.toString())) return e.getKey();
         String s = tag.toString();
         for (var e : PREFIXES.entrySet()) {
@@ -192,7 +297,7 @@ public final class OreDictBridge {
     }
 
     /** Whether a modern item stays out of the legacy ore names whatever it is tagged with (its mod keeps its materials to itself). */
-    static boolean isolated(Item item) {
+    public static boolean isolated(Item item) {
         return !ISOLATED.isEmpty() && ISOLATED.contains(BuiltInRegistries.ITEM.getKey(item).getNamespace());
     }
 
@@ -200,6 +305,31 @@ public final class OreDictBridge {
         List<ItemStack> list = OreDictionary.mcc$registrations().get(name);
         if (list != null) for (ItemStack s : list) if (OreDictionary.itemMatches(s, stack, false)) return true;
         return false;
+    }
+
+    private record ModernItems(int generation, List<ItemStack> items) {}
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, ModernItems> MODERN_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile int tagGeneration;
+
+    /** Tags were (re)bound: what {@link #modernItemsCached} remembered is out of date. */
+    public static void tagsChanged() {
+        tagGeneration++;
+        MODERN_ITEMS.clear();
+    }
+
+    /**
+     * {@link #modernItemsFor}, remembered per name until the tags are bound again (OreDictionary.getOres asks for every ore slot of every
+     * recipe a legacy machine or crafting grid checks). The list is shared and unmodifiable; getOres copies it into its result.
+     */
+    public static List<ItemStack> modernItemsCached(String oreName) {
+        if (oreName == null) return List.of();
+        int generation = tagGeneration;
+        ModernItems known = MODERN_ITEMS.get(oreName);
+        if (known != null && known.generation() == generation) return known.items();
+        List<ItemStack> items = List.copyOf(modernItemsFor(oreName));
+        if (generation == tagGeneration) MODERN_ITEMS.put(oreName, new ModernItems(generation, items));
+        return items;
     }
 
     /** Modern items carrying the tag for {@code oreName} (only once tags are bound, i.e. in a running world). */

@@ -22,4 +22,13 @@ public class LegacyDigDurabilityEnchantment extends LegacyEnchantment {
     public int getMaxLevel() {
         return 3;
     }
+
+    /**
+     * {@code DigDurabilityEnchantment.shouldIgnoreDurabilityDrop(stack, level, random)} of 1.20.1: armor keeps its durability 40% of the time, other
+     * items with chance {@code level / (level + 1)} (mods with their own durability use call it to honour unbreaking).
+     */
+    public static boolean shouldIgnoreDurabilityDrop(net.minecraft.world.item.ItemStack stack, int level, net.minecraft.util.RandomSource random) {
+        if (stack.getItem() instanceof net.minecraft.world.item.ArmorItem && random.nextFloat() < 0.6F) return false;
+        return random.nextInt(level + 1) > 0;
+    }
 }

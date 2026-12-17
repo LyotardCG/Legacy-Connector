@@ -6,3 +6,5 @@ metadata:
 ---
 
 The release process is in `CLAUDE.md` ("Releases"): nightly builds publish automatically on pushes to master; stable releases run from the Release workflow only when the maintainer asks or enough verified work has accumulated. Pre-1.0 routine releases bump the PATCH; MINOR is for milestones. `mod_version` in gradle.properties is bumped by hand after a release.
+
+Release notes (user, 2026-12-12): "put the biggest changes at the top in their own section". Implemented as `.github/release-highlights.md` on master, printed as "Biggest changes" above the commit list by nightly.yml and release.yml. **How to apply:** add a bullet there when something big lands; write hand-passed release notes in the same order; empty the list after a stable release.

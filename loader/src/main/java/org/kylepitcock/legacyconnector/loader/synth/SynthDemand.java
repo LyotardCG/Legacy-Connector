@@ -62,6 +62,8 @@ public final class SynthDemand {
     public final Set<String> classes = new TreeSet<>();
     /** Synthesized classes that must be interfaces (implemented, or called through invokeinterface). */
     public final Set<String> interfaces = new TreeSet<>();
+    /** Synthesized classes caught by an exception handler: with no known superclass they extend {@code java.lang.Exception}. */
+    public final Set<String> throwables = new TreeSet<>();
     /** Classes supplied by translated legacy jars under their synthesized name; their packages must not be split. */
     public final Set<String> providedClasses = new TreeSet<>();
     /** Owner (synthesized class, or hand-written shim class for helpers) -> members. */
@@ -92,6 +94,7 @@ public final class SynthDemand {
     public void merge(SynthDemand other) {
         classes.addAll(other.classes);
         interfaces.addAll(other.interfaces);
+        throwables.addAll(other.throwables);
         providedClasses.addAll(other.providedClasses);
         other.members.forEach((owner, set) -> members.computeIfAbsent(owner, k -> new TreeSet<>()).addAll(set));
     }
@@ -100,6 +103,7 @@ public final class SynthDemand {
         StringBuilder sb = new StringBuilder();
         for (String c : classes) sb.append("C ").append(c).append('\n');
         for (String c : interfaces) sb.append("I ").append(c).append('\n');
+        for (String c : throwables) sb.append("T ").append(c).append('\n');
         for (String c : providedClasses) sb.append("P ").append(c).append('\n');
         members.forEach((owner, set) -> {
             for (Member m : set) sb.append(m.kind.code).append(' ').append(owner).append(' ').append(m.name).append(' ').append(m.desc).append('\n');
@@ -115,6 +119,7 @@ public final class SynthDemand {
             switch (p[0]) {
                 case "C" -> d.classes.add(p[1]);
                 case "I" -> d.interfaces.add(p[1]);
+                case "T" -> d.throwables.add(p[1]);
                 case "P" -> d.providedClasses.add(p[1]);
                 default -> d.add(p[1], Kind.of(p[0]), p[2], p[3]);
             }

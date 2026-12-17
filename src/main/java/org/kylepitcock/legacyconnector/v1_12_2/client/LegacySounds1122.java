@@ -42,10 +42,15 @@ public final class LegacySounds1122 {
         if (sound instanceof ITickableSound tickable) {
             instance = new Tickable(tickable, id, source(sound), entry);
         } else {
-            boolean relative = sound.getAttenuationType() == ISound.AttenuationType.NONE;
+            // no attenuation is no fall-off; only a sound without a position plays at the listener (see LegacySoundPlacement)
+            boolean none = sound.getAttenuationType() == ISound.AttenuationType.NONE;
+            boolean relative = none && org.kylepitcock.legacyconnector.core.LegacySoundPlacement.atListener(sound.getXPosF(), sound.getYPosF(), sound.getZPosF());
+            // where the point shows in the world: a sound of a block on a ship plays at the ship (see WorldPositions)
+            var at = relative ? new net.minecraft.world.phys.Vec3(sound.getXPosF(), sound.getYPosF(), sound.getZPosF())
+                    : org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(sound.getXPosF(), sound.getYPosF(), sound.getZPosF());
             instance = new Simple(id, source(sound), sound.getVolume(), sound.getPitch(), sound.canRepeat(),
-                    sound.getRepeatDelay(), relative ? SoundInstance.Attenuation.NONE : SoundInstance.Attenuation.LINEAR,
-                    sound.getXPosF(), sound.getYPosF(), sound.getZPosF(), relative, entry);
+                    sound.getRepeatDelay(), none ? SoundInstance.Attenuation.NONE : SoundInstance.Attenuation.LINEAR,
+                    at.x, at.y, at.z, relative, entry);
         }
         synchronized (PLAYING) {
             PLAYING.put(sound, new java.lang.ref.WeakReference<>(instance));
@@ -179,15 +184,19 @@ public final class LegacySounds1122 {
             this.entry = entry;
             this.looping = legacy.canRepeat();
             this.delay = legacy.getRepeatDelay();
-            this.relative = legacy.getAttenuationType() == ISound.AttenuationType.NONE;
-            this.attenuation = relative ? Attenuation.NONE : Attenuation.LINEAR;
+            // no attenuation is no fall-off; only a sound without a position plays at the listener (see LegacySoundPlacement)
+            boolean none = legacy.getAttenuationType() == ISound.AttenuationType.NONE;
+            this.relative = none && org.kylepitcock.legacyconnector.core.LegacySoundPlacement.atListener(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
+            this.attenuation = none ? Attenuation.NONE : Attenuation.LINEAR;
             copy();
         }
 
         private void copy() {
-            this.x = legacy.getXPosF();
-            this.y = legacy.getYPosF();
-            this.z = legacy.getZPosF();
+            var at = relative ? new net.minecraft.world.phys.Vec3(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF())
+                    : org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
+            this.x = at.x;
+            this.y = at.y;
+            this.z = at.z;
             this.volume = legacy.getVolume();
             this.pitch = legacy.getPitch();
         }

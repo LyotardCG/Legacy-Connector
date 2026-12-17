@@ -8,6 +8,43 @@ import org.objectweb.asm.*;
 import org.objectweb.asm.tree.ClassNode;
 
 class AbsentAllocationFramesTest {
+    /** Java 5 class files have no stack-map frames: the stubbed call's dead tail ends at the next switch target, not at the method's end. */
+    @Test void framelessSwitchKeepsTheCasesAfterAStubbedCall() throws Exception {
+        ClassWriter original = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        original.visit(Opcodes.V1_5, Opcodes.ACC_PUBLIC, "example/Frameless", null, "java/lang/Object", null);
+        var m = original.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "run", "(I)I", null, null);
+        Label binder = new Label(), fallback = new Label(), other = new Label();
+        m.visitCode();
+        m.visitVarInsn(Opcodes.ILOAD, 0);
+        m.visitTableSwitchInsn(1, 2, other, binder, fallback);
+        m.visitLabel(binder);
+        m.visitMethodInsn(Opcodes.INVOKESTATIC, "missing/Binder", "get", "()I", false);
+        m.visitInsn(Opcodes.IRETURN);
+        m.visitLabel(fallback);
+        m.visitInsn(Opcodes.ICONST_2);
+        m.visitInsn(Opcodes.IRETURN);
+        m.visitLabel(other);
+        m.visitInsn(Opcodes.ICONST_0);
+        m.visitInsn(Opcodes.IRETURN);
+        m.visitMaxs(0, 0);
+        m.visitEnd();
+        original.visitEnd();
+        ClassNode node = new ClassNode();
+        new ClassReader(original.toByteArray()).accept(node, 0);
+        assertEquals(1, AbsentDependencyStubber.apply(node, new Hierarchy(ShimIndex.empty(), getClass().getClassLoader())));
+        var result = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(result);
+        byte[] bytes = result.toByteArray();
+        Class<?> cls = new ClassLoader() {
+            Class<?> load() { return defineClass("example.Frameless", bytes, 0, bytes.length); }
+        }.load();
+        var run = cls.getMethod("run", int.class);
+        assertEquals(2, run.invoke(null, 2));
+        assertEquals(0, run.invoke(null, 7));
+        var e = assertThrows(InvocationTargetException.class, () -> run.invoke(null, 1));
+        assertInstanceOf(NoClassDefFoundError.class, e.getCause());
+    }
+
     @Test void skippedOptionalConstructorStillVerifiesAcrossArgumentBranches() throws Exception {
         ClassWriter original = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
         original.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "example/OptionalPath", null, "java/lang/Object", null);

@@ -8,6 +8,58 @@ import org.joml.Matrix4f;
 public final class ClientCompat {
     private ClientCompat() {}
 
+    /** 1.20.1's renderer ignored the alpha of item tints; wrap only handlers registered by translated code. */
+    public static void registerItemColor(net.minecraft.client.color.item.ItemColors colors, net.minecraft.client.color.item.ItemColor handler,
+                                         net.minecraft.world.level.ItemLike... items) {
+        colors.register((stack, tint) -> handler.getColor(stack, tint) | 0xFF000000, items);
+    }
+
+    public static void registerItemColor(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event,
+                                         net.minecraft.client.color.item.ItemColor handler, net.minecraft.world.level.ItemLike... items) {
+        registerItemColor(event.getItemColors(), handler, items);
+    }
+
+    private static volatile java.lang.reflect.Field blockColorsField;
+    private static volatile java.lang.reflect.Field itemColorsField;
+
+    /**
+     * {@code BlockColors.blockColors} as Forge 1.20.1 had it: keyed by the block's delegate ({@code Holder.Reference<Block>}); 1.21.1 keys it by the block.
+     * A mod that reads it (through an accessor mixin) to wrap vanilla's grass colours looked up the delegate and got null, and its handler threw while
+     * chunks were meshed.
+     */
+    @SuppressWarnings("unchecked")
+    public static java.util.Map<Object, net.minecraft.client.color.block.BlockColor> blockColorsByHolder(net.minecraft.client.color.block.BlockColors colors) {
+        try {
+            java.lang.reflect.Field f = blockColorsField;
+            if (f == null) {
+                f = net.minecraft.client.color.block.BlockColors.class.getDeclaredField("blockColors");
+                f.setAccessible(true);
+                blockColorsField = f;
+            }
+            return new HolderKeyedMap<>((java.util.Map<net.minecraft.world.level.block.Block, net.minecraft.client.color.block.BlockColor>) f.get(colors),
+                    net.minecraft.world.level.block.Block::builtInRegistryHolder);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("BlockColors.blockColors", e);
+        }
+    }
+
+    /** {@code ItemColors.itemColors} as Forge 1.20.1 had it, keyed by the item's delegate (see {@link #blockColorsByHolder}). */
+    @SuppressWarnings("unchecked")
+    public static java.util.Map<Object, net.minecraft.client.color.item.ItemColor> itemColorsByHolder(net.minecraft.client.color.item.ItemColors colors) {
+        try {
+            java.lang.reflect.Field f = itemColorsField;
+            if (f == null) {
+                f = net.minecraft.client.color.item.ItemColors.class.getDeclaredField("itemColors");
+                f.setAccessible(true);
+                itemColorsField = f;
+            }
+            return new HolderKeyedMap<>((java.util.Map<net.minecraft.world.item.Item, net.minecraft.client.color.item.ItemColor>) f.get(colors),
+                    net.minecraft.world.item.Item::builtInRegistryHolder);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("ItemColors.itemColors", e);
+        }
+    }
+
     /** {@code Minecraft.getFrameTime()}: the partial tick of this frame. */
     public static float getFrameTime(Minecraft mc) {
         return mc.getTimer().getGameTimeDeltaPartialTick(false);
@@ -61,6 +113,16 @@ public final class ClientCompat {
 
     public static float getV(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, double v) {
         return sprite.getV((float) (v / 16.0));
+    }
+
+    /** {@code TextureAtlasSprite.getUOffset(float)}: the counterpart of {@link #getU}; 1.20.1 answered in sprite pixels (0..16), 1.21.1 in 0..1. */
+    public static float getUOffset(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, float u) {
+        return sprite.getUOffset(u) * 16.0f;
+    }
+
+    /** {@code TextureAtlasSprite.getVOffset(float)}: see {@link #getUOffset}. */
+    public static float getVOffset(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, float v) {
+        return sprite.getVOffset(v) * 16.0f;
     }
 
     /** {@code MultiBufferSource.immediate(BufferBuilder)}: the fixed builder is a byte buffer now (the old builder object only supplied memory). */
@@ -170,15 +232,47 @@ public final class ClientCompat {
 
     /** {@code Screen.renderBackground(GuiGraphics)}: 1.21.1's screens draw their background themselves before {@code render}. */
     public static void renderBackground(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
+        if (gated(screen.getClass())) {
+            // 1.20.1 drew the background right here: a mod that draws its panel after this call and then calls super.render (which only drew the widgets)
+            // would get 1.21.1's blur laid over its own panel if the background came at the start of Screen.render instead
+            Minecraft mc = Minecraft.getInstance();
+            DRAWING_NOW.set(Boolean.TRUE);
+            try {
+                screen.renderBackground(graphics, 0, 0, mc.getTimer().getGameTimeDeltaPartialTick(false));
+            } finally {
+                DRAWING_NOW.set(Boolean.FALSE);
+            }
+            return;
+        }
         BACKGROUND_REQUESTED.put(screen, Boolean.TRUE);
     }
+
+    private static final ThreadLocal<Boolean> DRAWING_NOW = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /** Whether a mod class between the screen and {@code Screen} carries the background gate (a direct Screen subclass, see {@code addScreenBackgroundGate}). */
+    private static boolean gated(Class<?> type) {
+        return GATED.computeIfAbsent(type, t -> {
+            for (Class<?> k = t; k != null && k != net.minecraft.client.gui.screens.Screen.class; k = k.getSuperclass()) {
+                if (k.getName().startsWith("net.minecraft.")) return false;
+                try {
+                    k.getDeclaredMethod("renderBackground", net.minecraft.client.gui.GuiGraphics.class, int.class, int.class, float.class);
+                    return true;
+                } catch (NoSuchMethodException e) {
+                    // keep walking up
+                }
+            }
+            return false;
+        });
+    }
+
+    private static final java.util.Map<Class<?>, Boolean> GATED = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final java.util.Map<net.minecraft.client.gui.screens.Screen, Boolean> BACKGROUND_REQUESTED =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /** Whether the screen asked for its background this frame (see {@code Mc1201Migration.addScreenBackgroundGate}); the request is used up. */
     public static boolean backgroundRequested(net.minecraft.client.gui.screens.Screen screen) {
-        return BACKGROUND_REQUESTED.remove(screen) != null;
+        return DRAWING_NOW.get() || BACKGROUND_REQUESTED.remove(screen) != null;
     }
 
     public static net.minecraft.resources.ResourceLocation skinTexture(net.minecraft.client.player.AbstractClientPlayer player) {
@@ -189,13 +283,41 @@ public final class ClientCompat {
         return net.minecraft.client.renderer.item.ItemProperties.getProperty(item.getDefaultInstance(), name);
     }
 
-    /** {@code HumanoidModel.ArmPose.create(name, twoHanded, transformer)}: the enum cannot be extended at run time, the closest pose stands in. */
+    /** {@code ArmPose.create(name, twoHanded, transformer)}: the declared arm pose with the mod's transformer (see {@link EnumBind}). */
     public static net.minecraft.client.model.HumanoidModel.ArmPose createArmPose(String name, boolean twoHanded, net.neoforged.neoforge.client.IArmPoseTransformer transformer) {
-        return twoHanded ? net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD : net.minecraft.client.model.HumanoidModel.ArmPose.ITEM;
+        net.minecraft.client.model.HumanoidModel.ArmPose declared = EnumBind.declared(net.minecraft.client.model.HumanoidModel.ArmPose.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "twoHanded", twoHanded);
+            EnumBind.set(declared, "forgeArmPose", transformer);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.client.model.HumanoidModel.ArmPose.class, name,
+                twoHanded ? net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD : net.minecraft.client.model.HumanoidModel.ArmPose.ITEM);
     }
 
     public static com.mojang.blaze3d.platform.Window guiEventWindow(net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) {
         return Minecraft.getInstance().getWindow();
+    }
+
+    /** {@code ParticleEngine.register(type, provider)}: left out for a side-by-side copy beside its native build ({@code ForgeApiTailClient1201.copyFactory}). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerParticle(net.minecraft.client.particle.ParticleEngine engine, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleProvider provider) {
+        if (!legacyconnector.v1_20_1.ForgeApiTailClient1201.copyFactory(provider, "particle provider")) engine.register(type, provider);
+    }
+
+    /** {@code ParticleEngine.register(type, sprite)}, as above. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerParticle(net.minecraft.client.particle.ParticleEngine engine, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleProvider.Sprite sprite) {
+        if (!legacyconnector.v1_20_1.ForgeApiTailClient1201.copyFactory(sprite, "particle provider")) engine.register(type, sprite);
+    }
+
+    /** {@code ParticleEngine.register(type, registration)}, as above. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerParticle(net.minecraft.client.particle.ParticleEngine engine, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleEngine.SpriteParticleRegistration registration) {
+        if (!legacyconnector.v1_20_1.ForgeApiTailClient1201.copyFactory(registration, "particle provider")) engine.register(type, registration);
     }
 
     private static java.lang.reflect.Method menuRegister;
@@ -203,6 +325,7 @@ public final class ClientCompat {
     /** {@code MenuScreens.register(type, constructor)}: private in 1.21.1 (NeoForge's {@code RegisterMenuScreensEvent} is the public way); called through reflection. */
     @SuppressWarnings("rawtypes")
     public static void registerMenuScreen(net.minecraft.world.inventory.MenuType type, net.minecraft.client.gui.screens.MenuScreens.ScreenConstructor constructor) {
+        if (legacyconnector.v1_20_1.ForgeApiTailClient1201.copyFactory(constructor, "menu screen")) return;   // the native build's screen stays
         try {
             if (menuRegister == null) {
                 menuRegister = net.minecraft.client.gui.screens.MenuScreens.class.getDeclaredMethod("register", net.minecraft.world.inventory.MenuType.class,
@@ -285,4 +408,24 @@ public final class ClientCompat {
     }
 
     public static void setListY1(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int y1) { list.setHeight(y1 - list.getY()); }
+
+    /** {@code SpriteSources.register(String, Codec)} accepted namespaced IDs in 1.20.1. */
+    public static <S extends net.minecraft.client.renderer.texture.atlas.SpriteSource>
+            net.minecraft.client.renderer.texture.atlas.SpriteSourceType registerSpriteSource(
+                    String id, com.mojang.serialization.Codec<S> codec) {
+        var location = net.minecraft.resources.ResourceLocation.parse(id);
+        // The old dispatch flattened MapCodec wrappers and stored other codecs under "value".
+        var mapCodec = codec instanceof com.mojang.serialization.MapCodec.MapCodecCodec<S> m
+                ? m.codec() : codec.fieldOf("value");
+        // The vanilla String overload forces the minecraft namespace. Use NeoForge's
+        // registration API on the shared map at the original call site, without reposting the event.
+        return new net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent(
+                net.neoforged.neoforge.client.ClientHooks.makeSpriteSourceTypesMap()).register(location, mapCodec);
+    }
+
+    /** WolfModel.createBodyLayer() of 1.20.1: 1.21.1 builds the wolf layer from createMeshDefinition(CubeDeformation.NONE), 64x32, as LayerDefinitions does. */
+    public static net.minecraft.client.model.geom.builders.LayerDefinition wolfBodyLayer() {
+        return net.minecraft.client.model.geom.builders.LayerDefinition.create(
+                net.minecraft.client.model.WolfModel.createMeshDefinition(net.minecraft.client.model.geom.builders.CubeDeformation.NONE), 64, 32);
+    }
 }

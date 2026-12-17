@@ -4,8 +4,8 @@ import legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen;
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.event.RegisterMenuScreensEvent;
 import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
 import org.kylepitcock.legacyconnector.vb1_7_3.MenusB173;
 
@@ -40,8 +40,8 @@ public final class ClientB173 implements MenusB173.Client {
         LoadingProgressB173.register();
         legacyconnector.vb1_7_3.net.minecraft.client.option.GameOptions.mcc$graphics(Minecraft::useFancyGraphics);
         OptionsViewClientB173.install();
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.MouseScrolled.Pre e) -> legacyconnector.vb1_7_3.org.lwjgl.input.Mouse.mcc$scrolled(e.getScrollDeltaY()));
-        modBus.addListener((net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent event) ->
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ScreenEvent.MouseScrolled.Pre e) -> legacyconnector.vb1_7_3.org.lwjgl.input.Mouse.mcc$scrolled(e.getScrollDeltaY()));
+        modBus.addListener((net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent event) ->
                 event.register(org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173.EFFECTS, new DimensionEffectsB173()));
         legacyconnector.vb1_7_3.org.lwjgl.input.Keyboard.mcc$keys(code->{
             if(code==0)return false;
@@ -60,22 +60,22 @@ public final class ClientB173 implements MenusB173.Client {
         ModTicksClientB173.install();
         PlayerInventoryClientB173.install();
         MobClientB173.register(modBus);
-        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+        modBus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(org.kylepitcock.legacyconnector.LegacyConnector.BETA_VANILLA_ARROW.get(), context ->
                         new net.minecraft.client.renderer.entity.ArrowRenderer<org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173VanillaArrow>(context) {
                             @Override public net.minecraft.resources.ResourceLocation getTextureLocation(org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173VanillaArrow arrow) {
                                 return org.kylepitcock.legacyconnector.vb1_7_3.ProjectileTexturesB173.FALLBACK;
                             }
                         }));
-        modBus.addListener((net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult e)->WorldTextureModelB173.wrap(e.getModels()));
-        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+        modBus.addListener((net.minecraftforge.client.event.ModelEvent.ModifyBakingResult e)->WorldTextureModelB173.wrap(e.getModels()));
+        modBus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(org.kylepitcock.legacyconnector.LegacyConnector.BETA_ARROW.get(), context ->
                         new net.minecraft.client.renderer.entity.ArrowRenderer<org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Arrow>(context) {
                             @Override public net.minecraft.resources.ResourceLocation getTextureLocation(org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Arrow arrow) {
                                 return arrow.texture();
                             }
                         }));
-        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+        modBus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(org.kylepitcock.legacyconnector.LegacyConnector.BETA_THROWN.get(),ThrownRendererB173::new));
         modBus.addListener((RegisterMenuScreensEvent e) -> {
             var type = org.kylepitcock.legacyconnector.LegacyConnector.LEGACY_MENU_B1_7_3.get();
@@ -84,13 +84,13 @@ public final class ClientB173 implements MenusB173.Client {
                     net.minecraft.core.registries.BuiltInRegistries.MENU.getKey(type));
         });
         // a mod that draws its own block as an item (RenderInvBlock) gets a custom item renderer for those items
-        modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) -> {
+        modBus.addListener((net.minecraftforge.client.extensions.common.RegisterClientExtensionsEvent e) -> {
             LegacyB173InventoryBlockRendererB173[] renderer = new LegacyB173InventoryBlockRendererB173[1];
             for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
                 if (item instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockItem bi
                         && bi.getBlock() instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block hosted
                         && org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.inventoryRenderer(hosted.legacy()) != null) {
-                    e.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+                    e.registerItem(new net.minecraftforge.client.extensions.common.IClientItemExtensions() {
                         @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
                             if (renderer[0] == null) renderer[0] = new LegacyB173InventoryBlockRendererB173();
                             return renderer[0];
@@ -100,7 +100,7 @@ public final class ClientB173 implements MenusB173.Client {
             }
         });
         // block items with subtypes pick their model per metadata (Minefactory's machines are one block item)
-        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {
             for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
                 if (item instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Item||item instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173ArmorItem) {
                     net.minecraft.client.renderer.item.ItemProperties.register(item, org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockItem.META,
@@ -150,7 +150,7 @@ public final class ClientB173 implements MenusB173.Client {
         return mc.player;
     }
     private static final class AdvancementAccess {
-        static final java.lang.reflect.Field PROGRESS=net.neoforged.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.client.multiplayer.ClientAdvancements.class,"progress");
+        static final java.lang.reflect.Field PROGRESS=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(net.minecraft.client.multiplayer.ClientAdvancements.class,"progress");
     }
     @Override public boolean hasAchievement(net.minecraft.resources.ResourceLocation id){
         var connection=Minecraft.getInstance().getConnection();if(connection==null)return false;

@@ -77,12 +77,46 @@ public class ChunkPrimer {
         return 0;
     }
 
+    /** A hash of the buffer's states (the same states in the same places: the same hash), for comparing two generations of a chunk. */
+    public int mcc$contentHash() {
+        int h = 1;
+        for (int i = 0; i < 65536; i++) h = 31 * h + System.identityHashCode(at(i));
+        return h;
+    }
+
     /** Whether anything was set at a position (generators leave most of the buffer untouched). */
     public boolean mcc$isSet(int x, int y, int z) {
         int i = getBlockIndex(x, y, z);
-        if (data[i] == 0 && mcc$states[i] == null) return false;
-        IBlockState state = at(i);
+        if (data[i] != 0 || mcc$states[i] != null) {
+            IBlockState state = at(i);
+            return state != null && state != air();
+        }
+        if (!rewired) return false;
+        // storage a mod rewired: 1.12 ID extenders' mixins (RoughlyEnoughIDs' int array) keep the states elsewhere and redirect the
+        // accessors, so the buffer here stays empty; asked through the accessor they redirect, such a chunk is not read as all air
+        IBlockState state = getBlockState(x, y, z);
         return state != null && state != air();
+    }
+
+    /**
+     * Whether a mod changed this class (a mixin added fields or interfaces): then its storage may not be {@link #data}. Checked once; an
+     * untouched primer keeps the fast path.
+     */
+    private static final boolean rewired = rewired();
+
+    private static boolean rewired() {
+        try {
+            if (ChunkPrimer.class.getInterfaces().length > 0) return true;
+            for (var f : ChunkPrimer.class.getDeclaredFields()) {
+                String n = f.getName();
+                if (!n.equals("data") && !n.startsWith("mcc$") && !n.equals("BY_ID") && !n.equals("WIDE") && !n.equals("AIR") && !n.equals("rewired")) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
     }
 
     private static IBlockState AIR;

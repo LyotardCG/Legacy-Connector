@@ -45,25 +45,53 @@ public final class MineTweakerHost1710 {
 
     // ---- actions ---------------------------------------------------------------------------------------------------
 
-    /** Adapts a MineTweaker 3 action to CraftTweaker's. */
-    record NativeAction(IUndoableAction original) implements com.blamejared.crafttweaker.api.action.base.IAction {
-        @Override public void apply() { original.apply(); }
-        @Override public String describe() { return original.describe(); }
-        @Override public String systemName() { return "LegacyConnector"; }
-        @Override public boolean validate(Logger logger) { return true; }
+    /**
+     * CraftTweaker's side, in its own class: this host is also used without CraftTweaker installed (the MineTweaker shim is linked
+     * whenever a 1.7.10 mod names it), and a class implementing CraftTweaker's {@code IAction} must then never be loaded.
+     */
+    static final class Native {
+        /** Adapts a MineTweaker 3 action to CraftTweaker's. */
+        record NativeAction(IUndoableAction original) implements com.blamejared.crafttweaker.api.action.base.IAction {
+            @Override public void apply() { original.apply(); }
+            @Override public String describe() { return original.describe(); }
+            @Override public String systemName() { return "LegacyConnector"; }
+            @Override public boolean validate(Logger logger) { return true; }
+        }
+
+        static void apply(IUndoableAction original) {
+            com.blamejared.crafttweaker.api.CraftTweakerAPI.apply(new NativeAction(original));
+        }
+    }
+
+    private static volatile Boolean nativePresent;
+
+    private static boolean nativePresent() {
+        Boolean present = nativePresent;
+        if (present == null) {
+            boolean p;
+            try {
+                p = org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("crafttweaker");
+            } catch (RuntimeException | LinkageError e) {
+                p = false;
+            }
+            nativePresent = present = p;
+        }
+        return present;
     }
 
     public static void apply(IUndoableAction original) {
         if (original == null) return;
-        try {
-            com.blamejared.crafttweaker.api.CraftTweakerAPI.apply(new NativeAction(original));
-            return;
-        } catch (UnsupportedOperationException error) {
-            // CraftTweaker refuses actions outside a script run; add-ons also applied them from Forge lifecycle callbacks
-            if (!"Unable to apply an action outside of a script run".equals(error.getMessage())) throw error;
-        } catch (LinkageError error) {
-            // CraftTweaker is absent or changed its API: still do what the add-on asked
-            LOG.warn("Native CraftTweaker is not usable ({}); applying the action directly", error.toString());
+        if (nativePresent()) {
+            try {
+                Native.apply(original);
+                return;
+            } catch (UnsupportedOperationException error) {
+                // CraftTweaker refuses actions outside a script run; add-ons also applied them from Forge lifecycle callbacks
+                if (!"Unable to apply an action outside of a script run".equals(error.getMessage())) throw error;
+            } catch (LinkageError error) {
+                // CraftTweaker changed its API: still do what the add-on asked
+                LOG.warn("Native CraftTweaker is not usable ({}); applying the action directly", error.toString());
+            }
         }
         applyDirect(original);
     }

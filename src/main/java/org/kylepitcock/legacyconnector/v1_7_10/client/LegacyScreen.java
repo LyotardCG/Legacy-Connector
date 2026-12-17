@@ -81,6 +81,7 @@ public class LegacyScreen extends Screen implements ScreenGuard.Host {
 
     @Override
     public boolean keyReleased(int key, int scanCode, int modifiers) {
+        keyPairing.flush(this::sendKey);
         int legacyKey = LegacyKeys.toLegacy(key);
         if (legacyKey != 0 && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyReleased(legacyKey));
         return true;
@@ -89,14 +90,21 @@ public class LegacyScreen extends Screen implements ScreenGuard.Host {
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         int legacyKey = LegacyKeys.toLegacy(key);
-        if (legacyKey != 0) legacy.mcc$keyTyped('\0', legacyKey);
+        if (legacyKey != 0 && !keyPairing.press(key, legacyKey, modifiers, this::sendKey)) legacy.mcc$keyTyped('\0', legacyKey);
         return true;
     }
 
     @Override
     public boolean charTyped(char c, int modifiers) {
-        legacy.mcc$keyTyped(c, 0);
+        keyPairing.character(c, this::sendKey);
         return true;
+    }
+
+    /** One legacy key event: the key and the character it typed together, as 1.7.10 delivered them. */
+    private final LegacyKeyPairing keyPairing = new LegacyKeyPairing();
+
+    private void sendKey(char c, int legacyKey) {
+        legacy.mcc$keyTyped(c, legacyKey);
     }
 
     @Override
@@ -106,6 +114,7 @@ public class LegacyScreen extends Screen implements ScreenGuard.Host {
 
     @Override
     public void tick() {
+        keyPairing.flush(this::sendKey);
         legacy.updateScreen();
     }
 

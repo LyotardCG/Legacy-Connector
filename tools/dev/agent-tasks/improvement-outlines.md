@@ -94,3 +94,12 @@ Read `BRIEF.md` and `issue-worker.md` first. Mark an outline `DONE <commit>` or 
 ### H1. NeoForge 1.21.4+ readiness inventory (M) DONE 34f1f5fc7
 - Why: the roadmap requires following newer hosts. Nobody knows how much of the runtime touches APIs that changed after 1.21.1.
 - Approach: list every Minecraft/NeoForge symbol the runtime (not the shims' legacy side) uses, diff against 1.21.4 mappings (renamed, removed, changed signature), group by subsystem, and estimate. Write `docs/wiki/Host-1.21.4-Estimate.md`. No code changes.
+
+## Triage 2026-12-12 (offline)
+- T1 TAKEN, T3/T4/T7/H1 DONE, C2 DONE (1.7.10): unchanged. T5: the reload audit stands; this triage added a thread-safety pass over static
+  state (see `static-state-reviewed.tsv`, rows dated 2026-12-12). The client reload run and the jmap check are still open (need a client).
+- T2, T6: need server runs (T2) or the maintainer's approval of the list (T6); not offline work.
+- C1 (armor arm sync): needs a client with the mod to judge. C3 (1.20.1 mixin member remaps): another worker's slice (1.20.1). C4/C5/C6 TAKEN.
+- C7 (chest pairing idiom): left. A loader redirect of the `getTileEntity` + `instanceof TileEntityChest` + `new InventoryLargeChest` idiom has to be
+  checked against each listed class first (the outline says so); not something to do blind.
+- P1, P2: need JFR recordings (P1 with a client and performance mods, P2 a pregeneration run); `perf-hotspots.md` lists what is still open.

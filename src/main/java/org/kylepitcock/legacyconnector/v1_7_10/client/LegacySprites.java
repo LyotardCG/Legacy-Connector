@@ -40,31 +40,72 @@ public final class LegacySprites {
             return Set.of();
         }
 
-        private final java.util.List<legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener> listeners =
+        /** The game's listeners (shared: {@code Minecraft.getResourceManager()} is the one manager mods register with). */
+        private static final java.util.List<legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener> LISTENERS =
                 new java.util.concurrent.CopyOnWriteArrayList<>();
+        /** Listeners whose registration call is still queued for the render thread. */
+        private static final Set<legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener> PENDING =
+                java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+        /** How many listeners were registered when the first atlas stitch ran (after preInit); -1 before it. */
+        private static volatile int beforeFirstStitch = -1;
 
         /** As 1.7.10: a listener is told right away, and again whenever the game reloads. */
         @Override
         public void registerReloadListener(legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener listener) {
-            listeners.add(listener);
+            LISTENERS.add(listener);
             notify(listener);
         }
 
         @Override
         public void reloadResources(List resourcePacks) {
-            for (var l : listeners) notify(l);
+            for (var l : LISTENERS) notify(l);
+        }
+
+        /** The first legacy atlas stitch runs now (Assets1710.firstStitch): listeners registered so far came in preInit. */
+        public static void mcc$firstStitch() {
+            if (beforeFirstStitch < 0) beforeFirstStitch = LISTENERS.size();
+        }
+
+        /**
+         * A 1.7.10 resource reload, which the generated pack's build stands for: the manager told its listeners in registration
+         * order, and the texture manager (registered by startGame right after preInit) restitched the atlases among them. So a
+         * listener registered in preInit ran before {@code TextureStitchEvent.Pre}, one registered later ran after it.
+         * {@code beforeStitch} picks the half. LOTR's item renderer manager builds new large-item renderers on every reload and
+         * registers their icons in its Pre handler: told after the stitch (its registration call queued for the render thread
+         * ran after both stitches here) every LOTR large weapon kept a null icon and was invisible in hand.
+         * Render thread only (listeners upload textures with raw GL); elsewhere the old behaviour stays.
+         */
+        public static void mcc$reload(boolean beforeStitch) {
+            if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+            ModResources manager = mcc$manager();
+            if (manager == null) return;
+            int split = beforeFirstStitch < 0 ? LISTENERS.size() : Math.min(beforeFirstStitch, LISTENERS.size());
+            var all = List.copyOf(LISTENERS);
+            for (int i = beforeStitch ? 0 : split, end = beforeStitch ? split : all.size(); i < end; i++) {
+                var listener = all.get(i);
+                PENDING.remove(listener); // this reload replaces its queued registration call
+                manager.notifyNow(listener);
+            }
+        }
+
+        private static ModResources mcc$manager() {
+            var rm = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+            return rm instanceof ModResources m ? m : null;
         }
 
         /**
          * 1.7.10 loaded mods on the GL thread, so listeners upload textures with raw GL calls (Decocraft); here mods
          * register them from NeoForge's loading threads, which have no GL context (a driver call aborts the JVM). Off
-         * the render thread the call is queued for it.
+         * the render thread the call is queued for it (and dropped if a reload told the listener first).
          */
         private void notify(legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener listener) {
             if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
                 notifyNow(listener);
             } else {
-                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> notifyNow(listener));
+                PENDING.add(listener);
+                com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
+                    if (PENDING.remove(listener)) notifyNow(listener);
+                });
             }
         }
 
@@ -390,5 +431,47 @@ public final class LegacySprites {
             }
         }
         if (built[1] > 0) LOG.info("Built {} of {} custom-loaded {} sprites", built[0], built[1], folder);
+        int clear = 0;
+        for (var entry : map.mcc$sprites().entrySet()) {
+            try {
+                if (clearIcon(entry.getKey(), entry.getValue(), folder, resources, out)) clear++;
+            } catch (IOException | RuntimeException | LinkageError e) {
+                // keeps the missing texture
+            }
+        }
+        if (clear > 0) LOG.info("{} {} icon(s) named as see-through have no texture file: drawn fully transparent", clear, folder);
+    }
+
+    /** The last part of an icon name that says the icon is meant to show nothing (an invisible block's or a machine's particle icon). */
+    private static final java.util.regex.Pattern CLEAR_NAME =
+            java.util.regex.Pattern.compile("(?i)(transparent|transparency|invisible|invis|blank|blankicon|blank_?icon|empty|clear|nothing|fakeair|air)");
+
+    private static volatile byte[] clearPng;
+
+    /**
+     * An icon whose name says it is see-through ("chromaticraft:transparent", Botania's "fakeair", "blankicon") but whose file the mod does not
+     * ship (ChromatiCraft keeps its transparent.png under icons/, its machines register "chromaticraft:transparent" for particles) gets a fully
+     * transparent picture instead of the missing-texture checkerboard: the name states what the mod meant to show.
+     */
+    private static boolean clearIcon(String name, TextureAtlasSprite sprite, String folder, ModResources resources, Map<String, Supplier<byte[]>> out)
+            throws IOException {
+        int colon = name.indexOf(':');
+        String domain = colon < 0 ? "minecraft" : name.substring(0, colon);
+        String path = colon < 0 ? name : name.substring(colon + 1);
+        String last = path.substring(path.lastIndexOf('/') + 1);
+        if (!CLEAR_NAME.matcher(last).matches()) return false;
+        if (sprite.hasCustomLoader(resources, new ResourceLocation(domain, path))) return false;
+        if (modTexture(domain, "textures/" + folder + "/" + path + ".png") != null) return false;
+        String id = sprite.mcc$modernName();
+        int idColon = id.indexOf(':');
+        if (idColon < 0) return false;
+        String file = "assets/" + id.substring(0, idColon) + "/textures/" + id.substring(idColon + 1) + ".png";
+        if (clearPng == null) {
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), "png", png);
+            clearPng = png.toByteArray();
+        }
+        byte[] bytes = clearPng;
+        return out.putIfAbsent(file, () -> bytes) == null;
     }
 }

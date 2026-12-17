@@ -4,18 +4,19 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * Forge 1.20.1's login handshake handler: mods register login-phase messages whose consumers run on it. NeoForge 1.21.1 has no login-phase custom
- * messages for these channels and {@code SimpleChannel.MessageBuilder.markAsLoginPacket} never sends them (see there), so no handler instance is ever
- * created; the class exists so that the consumers a mod builds with {@link #indexFirst} and {@link #biConsumerFor} link. The consumers they return do nothing
- * (APPROXIMATION: a mod whose login messages decide something, such as a version check, is not asked).
+ * Forge 1.20.1's login handshake handler: login-phase messages of a {@code SimpleChannel} are handed to consumers built with {@link #indexFirst} or
+ * {@link #biConsumerFor}, which receive the handler of the connection. The messages travel in NeoForge's configuration phase here
+ * ({@code SimpleChannel.registerLoginTasks}); the consumers get one shared handler (Forge's per-connection state, the pending reply indices, is not kept:
+ * every answer is accepted).
  */
 public class HandshakeHandler {
-    public static <MSG> BiConsumer<MSG, Supplier<NetworkEvent.Context>> biConsumerFor(HandshakeHandler$HandshakeConsumer<MSG> consumer) {
-        return (message, context) -> {
-        };
+    private static final HandshakeHandler SHARED = new HandshakeHandler();
+
+    public static <MSG extends java.util.function.IntSupplier> BiConsumer<MSG, Supplier<NetworkEvent.Context>> biConsumerFor(HandshakeHandler$HandshakeConsumer<MSG> consumer) {
+        return (message, context) -> consumer.accept(SHARED, message, context);
     }
 
-    public static <MSG> BiConsumer<MSG, Supplier<NetworkEvent.Context>> indexFirst(HandshakeHandler$HandshakeConsumer<MSG> next) {
+    public static <MSG extends java.util.function.IntSupplier> BiConsumer<MSG, Supplier<NetworkEvent.Context>> indexFirst(HandshakeHandler$HandshakeConsumer<MSG> next) {
         return biConsumerFor(next);
     }
 

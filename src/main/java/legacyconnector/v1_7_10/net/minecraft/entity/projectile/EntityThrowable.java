@@ -212,6 +212,12 @@ public abstract class EntityThrowable extends Entity implements IProjectile {
     protected abstract void onImpact(MovingObjectPosition hit);
 
     @Override
+    public boolean mcc$impact(MovingObjectPosition hit) {
+        onImpact(hit);
+        return true;
+    }
+
+    @Override
     public void writeEntityToNBT(NBTTagCompound tag) {
         tag.setShort("xTile", (short) xTile);
         tag.setShort("yTile", (short) yTile);

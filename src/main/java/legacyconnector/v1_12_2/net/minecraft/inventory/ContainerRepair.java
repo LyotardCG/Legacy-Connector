@@ -127,6 +127,7 @@ public class ContainerRepair extends Container {
         menu.getSlot(0).set(Stacks1122.toModern(first));
         menu.getSlot(1).set(Stacks1122.toModern(inputSlots.getStackInSlot(1)));
         if (repairedItemName != null) menu.setItemName(repairedItemName);
+        // coremod hook sites (no-op unless listed): the anvil's rules run in the game's createResult (AnvilMenuGame1122Mixin, CoremodSitesGame1122.ANVIL_*)
         menu.createResult();
         outputSlot.setInventorySlotContents(0, Stacks1122.fromModern(menu.getSlot(2).getItem()));
         maximumCost = menu.getCost();

@@ -54,6 +54,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
     }
 
     public void bindTexture(ResourceLocation resource) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", resource);
         if (resource == null) return; // legacy renderers with an unset texture keep the previous one
         if (org.kylepitcock.legacyconnector.core.pack.GeneratedPack.building()) return; // see RenderContext#bindTexture
         flush();
@@ -84,6 +85,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         }
         if (textureObj instanceof TextureMap) {
             ATLAS_ALIASES.add(textureLocation); // the block atlas is the modern one
+            mcc$loaded(textureLocation, textureObj);
             return true;
         }
         ATLAS_ALIASES.remove(textureLocation);
@@ -95,7 +97,26 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
             com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(this::flush);
             return true;
         }
-        return register(manager, textureLocation, textureObj);
+        boolean registered = register(manager, textureLocation, textureObj);
+        mcc$loaded(textureLocation, textureObj);
+        return registered;
+    }
+
+    /**
+     * Coremod hook site (no-op unless listed): the end of 1.12's loadTexture, once the texture is loaded (or failed to), with the texture bound as 1.12
+     * left it after uploading. A texture loaded off the render thread reaches here when it is registered ({@link #flush}).
+     */
+    private void mcc$loaded(ResourceLocation location, ITextureObject texture) {
+        if (!org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.listed() || !org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.active()) return;
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        if (!(texture instanceof TextureMap)) {
+            try {
+                legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.bindTexture(texture.getGlTextureId());
+            } catch (RuntimeException | LinkageError e) {
+                LOGGER.debug("Binding texture {} for its load hooks failed", location, e);
+            }
+        }
+        org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED, location);
     }
 
     private static net.minecraft.client.renderer.texture.TextureManager modernManager() {
@@ -135,6 +156,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
                 if (mapTextureObjects.get(e.getKey()) != e.getValue()) continue; // replaced or deleted meanwhile
             }
             register(manager, e.getKey(), e.getValue());
+            mcc$loaded(e.getKey(), e.getValue());
         }
     }
 
@@ -185,7 +207,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         try {
             var modern = mcc$modern(location);
             int id = net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(modern).getId();
-            org.lwjgl.opengl.GL11C.glBindTexture(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, id);
+            com.mojang.blaze3d.platform.GlStateManager._bindTexture(id); // through the state cache: a raw bind left the modern renderer skipping its own next bind
             int w = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_WIDTH);
             int h = org.lwjgl.opengl.GL11C.glGetTexLevelParameteri(org.lwjgl.opengl.GL11C.GL_TEXTURE_2D, 0, org.lwjgl.opengl.GL11C.GL_TEXTURE_HEIGHT);
             if (w <= 0 || h <= 0) return null;

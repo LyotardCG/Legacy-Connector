@@ -109,16 +109,20 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
     public TextureAtlasSprite registerSprite(ResourceLocation location) {
         if (location == null) throw new IllegalArgumentException("Location cannot be null!");
         String name = location.toString();
+        TextureAtlasSprite made = null;
+        TextureAtlasSprite sprite;
         synchronized (this) {
-            TextureAtlasSprite sprite = mapRegisteredSprites.get(name);
+            sprite = mapRegisteredSprites.get(name);
             if (sprite == null) {
                 sprite = mapUploadedSprites.get(name);
                 if (sprite == null) sprite = TextureAtlasSprite.makeAtlasSprite(location);
                 mapRegisteredSprites.put(name, sprite);
+                made = sprite; // newly registered: 1.12 made it here
             }
             Sprites1122.register(name);
-            return sprite;
         }
+        if (made != null && org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED, this, made); // coremod hook site (no-op unless listed)
+        return sprite;
     }
 
     @Override

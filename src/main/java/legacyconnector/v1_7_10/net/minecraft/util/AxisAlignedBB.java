@@ -19,6 +19,11 @@ public class AxisAlignedBB {
         this.maxZ = z2;
     }
 
+    /** Minecraft 1.7.2 only: the box pool (see {@link AABBPool}). */
+    public static AABBPool getAABBPool() {
+        return AABBPool.INSTANCE;
+    }
+
     public static AxisAlignedBB getBoundingBox(double x1, double y1, double z1, double x2, double y2, double z2) {
         return new AxisAlignedBB(x1, y1, z1, x2, y2, z2);
     }

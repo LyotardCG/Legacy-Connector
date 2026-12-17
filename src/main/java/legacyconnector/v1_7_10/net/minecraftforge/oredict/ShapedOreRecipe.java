@@ -89,6 +89,15 @@ public class ShapedOreRecipe implements IRecipe {
         return out;
     }
 
+    /** The grid width and height Forge kept in private fields (NEI read them by reflection to lay a shaped ore recipe out). */
+    public int mcc$width() {
+        return width;
+    }
+
+    public int mcc$height() {
+        return height;
+    }
+
     public static Object[] getInput(ShapedOreRecipe recipe) {
         return recipe.getInput();
     }
@@ -102,9 +111,10 @@ public class ShapedOreRecipe implements IRecipe {
         return output.copy();
     }
 
+    /** Forge's: the size of the grid the recipe spans (a 1x3 recipe is 3), which mods use to walk {@link #getInput()}. */
     @Override
     public int getRecipeSize() {
-        return 9;
+        return input.length;
     }
 
     @Override
@@ -118,17 +128,17 @@ public class ShapedOreRecipe implements IRecipe {
      */
     @Override
     public boolean matches(InventoryCrafting inv, World world) {
+        Object[] grid = getInput(); // once per match, not once per offset and mirror (each resolves every ore name)
         for (int x = 0; x <= 3 - width; x++) {
             for (int y = 0; y <= 3 - height; y++) {
-                if (checkMatch(inv, x, y, false)) return true;
-                if (mirrored && checkMatch(inv, x, y, true)) return true;
+                if (checkMatch(inv, grid, x, y, false)) return true;
+                if (mirrored && checkMatch(inv, grid, x, y, true)) return true;
             }
         }
         return false;
     }
 
-    private boolean checkMatch(InventoryCrafting inv, int startX, int startY, boolean mirror) {
-        Object[] grid = getInput();
+    private boolean checkMatch(InventoryCrafting inv, Object[] grid, int startX, int startY, boolean mirror) {
         for (int x = 0; x < 3; x++) {
             for (int y = 0; y < 3; y++) {
                 int subX = x - startX;
@@ -142,7 +152,12 @@ public class ShapedOreRecipe implements IRecipe {
                     if (!OreDictionary.itemMatches(want, slot, false)) return false;
                 } else if (target instanceof java.util.List<?> options) {
                     boolean matched = false;
-                    for (Object o : options) matched |= o instanceof ItemStack item && OreDictionary.itemMatches(item, slot, false);
+                    for (Object o : options) {
+                        if (o instanceof ItemStack item && OreDictionary.itemMatches(item, slot, false)) {
+                            matched = true;
+                            break;
+                        }
+                    }
                     if (!matched) return false;
                 } else if (target == null && slot != null) {
                     return false;

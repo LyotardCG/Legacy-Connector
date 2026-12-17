@@ -27,6 +27,8 @@ public class MerchantRecipeList extends ArrayList {
     }
 
     public MerchantRecipe canRecipeBeUsed(ItemStack buy, ItemStack secondBuy, int index) {
+        Object[] hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.tradeMatch(this, buy, secondBuy, index); // 1.7.10 coremods matched trades themselves
+        if (hooked != null) return hooked[0] instanceof MerchantRecipe r ? r : null;
         if (index > 0 && index < size()) {
             MerchantRecipe r = (MerchantRecipe) get(index);
             return matches(r, buy, secondBuy) ? r : null;

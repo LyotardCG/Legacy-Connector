@@ -2,7 +2,10 @@
 name: no-per-mod-code
 description: Prefer generic legacy-API fixes; mod-specific fixes allowed only when no umbrella fix works and the mod is popular
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 27040d94-a7c7-4d19-a6ec-47e5e775a06b
+  modified: 2026-10-16T17:11:08.429Z
 ---
 
 Default: make old mods work by implementing/synthesizing the legacy MC/Forge API in the shim, bridges, or loader synth (loader/.../synth).

@@ -10,11 +10,8 @@ import net.minecraft.advancements.critereon.ContextAwarePredicate;
 import net.minecraft.advancements.critereon.EntityPredicate;
 import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.advancements.critereon.LocationPredicate;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,9 +30,8 @@ public final class CritCompat {
     static DynamicOps<?> ops() {
         DynamicOps<?> ops = CURRENT.get();
         if (ops != null) return ops;
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        RegistryAccess access = server != null ? server.registryAccess() : null;
-        return access != null ? RegistryOps.create(JsonOps.INSTANCE, access) : JsonOps.INSTANCE;
+        // the running server's or client's registries, else the built-in ones (a mod reading trigger JSON while it loads)
+        return RegistryOps.create(JsonOps.INSTANCE, MigrateContext.registries());
     }
 
     public static <T> T decode(Codec<T> codec, JsonElement json) {
@@ -142,6 +138,12 @@ public final class CritCompat {
         return encode(EntityPredicate.CODEC, predicate);
     }
 
+    /** {@code DamageSourcePredicate.fromJson(JsonElement)} (1.20.1): a predicate that is codec-decoded in 1.21.1; absent or malformed JSON is the match-anything predicate. */
+    public static net.minecraft.advancements.critereon.DamageSourcePredicate damageSourceFromJson(JsonElement json) {
+        net.minecraft.advancements.critereon.DamageSourcePredicate p = decode(net.minecraft.advancements.critereon.DamageSourcePredicate.CODEC, json);
+        return p == null ? new net.minecraft.advancements.critereon.DamageSourcePredicate(java.util.List.of(), java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty()) : p;
+    }
+
     public static LocationPredicate locationFromJson(JsonElement json) {
         LocationPredicate p = decode(LocationPredicate.CODEC, json);
         return p == null ? anyLocation() : p;
@@ -188,7 +190,10 @@ public final class CritCompat {
                     Object instance = createFinal.invoke(trigger, json, new LegacyDeserializationContext(net.minecraft.resources.ResourceLocation.parse(name)));
                     return com.mojang.serialization.DataResult.success(com.mojang.datafixers.util.Pair.of(instance, ops.empty()));
                 } catch (ReflectiveOperationException | RuntimeException e) {
-                    return com.mojang.serialization.DataResult.error(() -> "Cannot read the conditions of trigger " + name + ": " + e);
+                    // the trigger's own exception, not the reflective wrapper around it
+                    Throwable cause = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
+                    return com.mojang.serialization.DataResult.error(() -> "Cannot read the conditions of trigger " + name + ": " + cause
+                            + (cause.getStackTrace().length > 0 ? " at " + cause.getStackTrace()[0] : ""));
                 } finally {
                     CURRENT.set(before);
                     if (before == null) CURRENT.remove();

@@ -133,7 +133,9 @@ public class MinecraftServer implements ICommandSender, Runnable {
     public String getFolderName() {
         if (mcc$server == null) return "world";
         var root = mcc$server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
-        return root.getFileName() == null ? "world" : root.getFileName().toString();
+        // the same String every call, as the original returned its field: mods compare it with == to notice a new world (Ars Magica 2 rescanned
+        // every entity class on each server tick while it never matched)
+        return root.getFileName() == null ? "world" : root.getFileName().toString().intern();
     }
 
     public boolean isServerInOnlineMode() {
@@ -170,8 +172,12 @@ public class MinecraftServer implements ICommandSender, Runnable {
         return mcc$server == null ? 16 : mcc$server.getSpawnProtectionRadius();
     }
 
-    /** One server tick: the host game runs its own loop, so a mod calling it changes nothing. */
+    /**
+     * One server tick: the host game runs its own loop, so a mod calling it changes nothing, except a coremod hook that stands in for the loop's
+     * tick call (coremod place {@code CoremodSitesServer.SERVER_TICK}): its call runs that tick.
+     */
     public void tick() {
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.runPendingTick();
     }
 
     /** The build height limit (the level's maximum build height). */
@@ -289,6 +295,18 @@ public class MinecraftServer implements ICommandSender, Runnable {
             if (times != null) out.put(legacyconnector.v1_7_10.net.minecraft.world.WorldProvider.dimensionId(level.dimension()), times);
         }
         return out;
+    }
+
+    /**
+     * Phantom: redirected to {@link #mcc$get$tickTimeArray}. 1.7.10's array of the last 100 tick lengths in nanoseconds (slot
+     * {@code tick % 100}); mods average it themselves and index all 100 slots, so a missing array threw on every tick.
+     */
+    @Deprecated
+    public long[] tickTimeArray;
+
+    public static long[] mcc$get$tickTimeArray(MinecraftServer s) {
+        long[] times = s.mcc$server == null ? null : s.mcc$server.getTickTimesNanos();
+        return times != null && times.length >= 100 ? times : new long[100];
     }
 
     public com.mojang.authlib.GameProfileRepository getGameProfileRepository() {

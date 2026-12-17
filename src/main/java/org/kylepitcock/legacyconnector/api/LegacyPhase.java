@@ -4,7 +4,7 @@ package org.kylepitcock.legacyconnector.api;
  * How far the legacy mods have come. The phases follow each other in this order, each reached once per game launch.
  *
  * <pre>
- * NOT_STARTED -> DISCOVERED -> REGISTERED -> LOAD_COMPLETE
+ * NOT_STARTED -> DISCOVERED -> INTER_MOD -> REGISTERED -> LOAD_COMPLETE
  * </pre>
  */
 public enum LegacyPhase {
@@ -15,6 +15,12 @@ public enum LegacyPhase {
      * looked up, but static initialisers of mod classes may not have run.
      */
     DISCOVERED,
+    /**
+     * Added in API 0.4. Every legacy mod ran preInit and init and their content is registered, but the inter-mod messages
+     * (FML's IMC step, before postInit) are not delivered yet: an addon can send messages to legacy mods now ({@link LegacyImc},
+     * {@link LegacyAddon#onLegacyInterMod}). Reached once, also when no legacy mod is loaded (then no message can be delivered).
+     */
+    INTER_MOD,
     /**
      * Every legacy mod ran preInit, init and postInit and the deferred registrations (block items, recipes) were flushed.
      * NeoForge registries are still open here (this runs inside the last {@code RegisterEvent}); legacy mods' own data (aspects, ore

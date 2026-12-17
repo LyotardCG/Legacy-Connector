@@ -10,8 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /**
  * A music disc. {@link #recordName} names its song: the sound {@code records.<name>} (or what {@link #getRecordResource} maps it
- * to). A mod's disc goes into the vanilla jukebox, which then plays its sound once (the modern jukebox only knows the songs of
- * its registry, so it cannot stop or loop a mod's song).
+ * to). A mod's disc goes into the vanilla jukebox, whose modern song registry entry supplies the sound and playback lifecycle.
  */
 public class ItemRecord extends Item {
     private static final Map<String, ItemRecord> records = new HashMap<>();
@@ -63,15 +62,16 @@ public class ItemRecord extends Item {
         return EnumRarity.rare;
     }
 
-    /** Puts a mod's disc into an empty vanilla jukebox and starts its song. */
+    /** Puts a mod's disc into an empty vanilla jukebox; the modern jukebox starts its registered song. */
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
         if (mcc$vanilla != null) return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
         if (world.getBlock(x, y, z) != legacyconnector.v1_7_10.net.minecraft.init.Blocks.jukebox || world.getBlockMetadata(x, y, z) != 0) return false;
         if (world.isRemote) return true;
         legacyconnector.v1_7_10.net.minecraft.block.BlockJukebox.mcc$insert(world, x, y, z, stack);
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.Records1710.playLoose(world.mcc$level(), new net.minecraft.core.BlockPos(x, y, z),
-                org.kylepitcock.legacyconnector.v1_7_10.bridge.SoundBridge.sound(getRecordResource("records." + recordName).toString()));
+        if (world.mcc$liveLevel() != null) {
+            world.playAuxSFX(1005, x, y, z, Item.getIdFromItem(this));
+        }
         stack.mcc$setCount(stack.mcc$count() - 1);
         return true;
     }

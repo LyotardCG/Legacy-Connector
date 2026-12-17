@@ -45,78 +45,99 @@ public class GlStateManager {
     }
 
     public static void pushAttrib() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.pushAttrib");
         GL11.glPushAttrib(8256);
     }
 
     public static void popAttrib() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.popAttrib");
         GL11.glPopAttrib();
     }
 
     public static void disableAlpha() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableAlpha");
         alphaState.alphaTest.setDisabled();
     }
 
     public static void enableAlpha() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableAlpha");
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.ALPHA_ON.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.glSwitch(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.ALPHA_ON); // coremod hook site (no-op unless listed)
         alphaState.alphaTest.setEnabled();
     }
 
     public static void alphaFunc(int func, float ref) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.alphaFunc", func, ref);
         alphaState.func = func;
         alphaState.ref = ref;
         GL11.glAlphaFunc(func, ref);
     }
 
     public static void enableLighting() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableLighting");
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LIGHTING_ON.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.glSwitch(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LIGHTING_ON); // coremod hook site (no-op unless listed)
         lightingState.setEnabled();
     }
 
     public static void disableLighting() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableLighting");
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LIGHTING_OFF.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.glSwitch(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LIGHTING_OFF); // coremod hook site (no-op unless listed)
         lightingState.setDisabled();
     }
 
     public static void enableLight(int light) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableLight", light);
         lightState[light & 7].setEnabled();
     }
 
     public static void disableLight(int light) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableLight", light);
         lightState[light & 7].setDisabled();
     }
 
     public static void enableColorMaterial() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableColorMaterial");
         colorMaterialState.colorMaterial.setEnabled();
     }
 
     public static void disableColorMaterial() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableColorMaterial");
         colorMaterialState.colorMaterial.setDisabled();
     }
 
     public static void colorMaterial(int face, int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.colorMaterial", face, mode);
         colorMaterialState.face = face;
         colorMaterialState.mode = mode;
         GL11.glColorMaterial(face, mode);
     }
 
     public static void glLight(int light, int pname, FloatBuffer params) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glLight", light, pname, params);
         GL11.glLight(light, pname, params);
     }
 
     public static void glLightModel(int pname, FloatBuffer params) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glLightModel", pname, params);
         GL11.glLightModel(pname, params);
     }
 
     public static void glNormal3f(float nx, float ny, float nz) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glNormal3f", nx, ny, nz);
         GL11.glNormal3f(nx, ny, nz);
     }
 
     public static void disableDepth() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableDepth");
         depthState.depthTest.setDisabled();
     }
 
     public static void enableDepth() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableDepth");
         depthState.depthTest.setEnabled();
     }
 
     public static void depthFunc(int depthFunc) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.depthFunc", depthFunc);
         depthState.depthFunc = depthFunc;
         // through the shared emulation: a screen's batched geometry carries the legacy depth function (RenderContext.stated), so
         // depth-buffer clipping (OpenComputers' manual draws a depth-only frame around its text) works as in 1.12.2
@@ -124,33 +145,40 @@ public class GlStateManager {
     }
 
     public static void depthMask(boolean flagIn) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.depthMask", flagIn);
         depthState.maskEnabled = flagIn;
         GL11.glDepthMask(flagIn);
     }
 
     public static void disableBlend() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableBlend");
         blendState.blend.setDisabled();
     }
 
     public static void enableBlend() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableBlend");
         blendState.blend.setEnabled();
     }
 
     public static void blendFunc(SourceFactor srcFactor, DestFactor dstFactor) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.blendFunc", srcFactor, dstFactor);
         blendFunc(srcFactor.factor, dstFactor.factor);
     }
 
     public static void blendFunc(int srcFactor, int dstFactor) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.blendFunc", srcFactor, dstFactor);
         blendState.srcFactor = srcFactor;
         blendState.dstFactor = dstFactor;
         GL11.glBlendFunc(srcFactor, dstFactor);
     }
 
     public static void tryBlendFuncSeparate(SourceFactor srcFactor, DestFactor dstFactor, SourceFactor srcFactorAlpha, DestFactor dstFactorAlpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.tryBlendFuncSeparate", srcFactor, dstFactor, srcFactorAlpha, dstFactorAlpha);
         tryBlendFuncSeparate(srcFactor.factor, dstFactor.factor, srcFactorAlpha.factor, dstFactorAlpha.factor);
     }
 
     public static void tryBlendFuncSeparate(int srcFactor, int dstFactor, int srcFactorAlpha, int dstFactorAlpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.tryBlendFuncSeparate", srcFactor, dstFactor, srcFactorAlpha, dstFactorAlpha);
         blendState.srcFactor = srcFactor;
         blendState.dstFactor = dstFactor;
         blendState.srcFactorAlpha = srcFactorAlpha;
@@ -160,6 +188,7 @@ public class GlStateManager {
     }
 
     public static void glBlendEquation(int blendEquation) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glBlendEquation", blendEquation);
         if (!RenderSystem.isOnRenderThread()) return;
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009); // GL_BLEND_EQUATION
         RenderSystem.blendEquation(blendEquation);
@@ -167,20 +196,25 @@ public class GlStateManager {
 
     /** Outline (glowing entity) pass colour: the modern outline pass colours entities itself. */
     public static void enableOutlineMode(int color) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableOutlineMode", color);
     }
 
     public static void disableOutlineMode() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableOutlineMode");
     }
 
     public static void enableFog() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableFog");
         fogState.fog.setEnabled();
     }
 
     public static void disableFog() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableFog");
         fogState.fog.setDisabled();
     }
 
     public static void setFog(FogMode fogMode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.setFog", fogMode);
         setFog(fogMode.capabilityId);
     }
 
@@ -190,95 +224,137 @@ public class GlStateManager {
     }
 
     public static void setFogDensity(float param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.setFogDensity", param);
         fogState.density = param;
         GL11.glFogf(GL11.GL_FOG_DENSITY, param);
     }
 
     public static void setFogStart(float param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.setFogStart", param);
         fogState.start = param;
         GL11.glFogf(GL11.GL_FOG_START, param);
     }
 
     public static void setFogEnd(float param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.setFogEnd", param);
         fogState.end = param;
         GL11.glFogf(GL11.GL_FOG_END, param);
     }
 
     public static void glFog(int pname, FloatBuffer param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glFog", pname, param);
         GL11.glFog(pname, param);
     }
 
     public static void glFogi(int pname, int param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glFogi", pname, param);
         GL11.glFogi(pname, param);
     }
 
     public static void enableCull() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableCull");
         cullState.cullFace.setEnabled();
     }
 
     public static void disableCull() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableCull");
         cullState.cullFace.setDisabled();
     }
 
     public static void cullFace(CullFace cullFace) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.cullFace", cullFace);
         cullFace(cullFace.mode);
     }
 
     /** Integer overload exposed to legacy callers through Forge access transformers. */
     public static void cullFace(int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.cullFace", mode);
         cullState.mode = mode;
         GL11.glCullFace(mode);
     }
 
     public static void glPolygonMode(int face, int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glPolygonMode", face, mode);
         GL11.glPolygonMode(face, mode);
     }
 
     public static void enablePolygonOffset() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enablePolygonOffset");
         polygonOffsetState.polygonOffsetFill.setEnabled();
     }
 
     public static void disablePolygonOffset() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disablePolygonOffset");
         polygonOffsetState.polygonOffsetFill.setDisabled();
     }
 
     public static void doPolygonOffset(float factor, float units) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.doPolygonOffset", factor, units);
         polygonOffsetState.factor = factor;
         polygonOffsetState.units = units;
         if (RenderSystem.isOnRenderThread()) RenderSystem.polygonOffset(factor, units);
     }
 
     public static void enableColorLogic() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableColorLogic");
         colorLogicState.colorLogicOp.setEnabled();
     }
 
     public static void disableColorLogic() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableColorLogic");
         colorLogicState.colorLogicOp.setDisabled();
     }
 
     public static void colorLogicOp(LogicOp logicOperation) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.colorLogicOp", logicOperation);
         colorLogicOp(logicOperation.opcode);
     }
 
     public static void colorLogicOp(int opcode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.colorLogicOp", opcode);
         colorLogicState.opcode = opcode;
         GL11.glLogicOp(opcode);
     }
 
-    /** Texture coordinate generation is fixed-function only (the End portal's old effect); the modern shaders ignore it. */
+    /**
+     * Texture coordinate generation (the End portal's effect, The Betweenlands' sky rifts: a sky drawn offscreen, sampled in screen space
+     * through eye-linear coordinates and the texture matrix) goes to the render context's texgen emulation, as the GL11 calls do: it was
+     * dropped here, so such a texture was drawn with the quad's own coordinates (a rift's overworld sky covered the whole sky).
+     */
     public static void enableTexGenCoord(TexGen texGen) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableTexGenCoord", texGen);
+        texGenCoord(texGen).textureGen.setEnabled();
     }
 
     public static void disableTexGenCoord(TexGen texGen) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableTexGenCoord", texGen);
+        texGenCoord(texGen).textureGen.setDisabled();
     }
 
     public static void texGen(TexGen texGen, int param) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.texGen", texGen, param);
+        TexGenCoord coord = texGenCoord(texGen);
+        if (coord.param == param) return;
+        coord.param = param;
+        GL11.glTexGeni(coord.coord, 9472, param); // GL_TEXTURE_GEN_MODE
     }
 
     public static void texGen(TexGen texGen, int pname, FloatBuffer params) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.texGen", texGen, pname, params);
+        GL11.glTexGen(texGenCoord(texGen).coord, pname, params);
+    }
+
+    private static TexGenCoord texGenCoord(TexGen texGen) {
+        return switch (texGen) {
+            case S -> texGenState.s;
+            case T -> texGenState.t;
+            case R -> texGenState.r;
+            case Q -> texGenState.q;
+        };
     }
 
     public static void setActiveTexture(int texture) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.setActiveTexture", texture);
         activeTextureUnit = Math.max(0, Math.min(7, texture - OpenGlHelper.defaultTexUnit));
         OpenGlHelper.setActiveTexture(texture);
     }
@@ -288,30 +364,37 @@ public class GlStateManager {
      * draw with lightmap off/on) must not turn the main texture off.
      */
     public static void enableTexture2D() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableTexture2D");
         textureState[activeTextureUnit].texture2DState.setEnabled();
     }
 
     public static void disableTexture2D() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableTexture2D");
         textureState[activeTextureUnit].texture2DState.setDisabled();
     }
 
     public static void glTexEnv(int target, int parameterName, FloatBuffer parameters) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexEnv", target, parameterName, parameters);
         GL11.glTexEnv(target, parameterName, parameters);
     }
 
     public static void glTexEnvi(int target, int parameterName, int parameter) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexEnvi", target, parameterName, parameter);
         GL11.glTexEnvi(target, parameterName, parameter);
     }
 
     public static void glTexEnvf(int target, int parameterName, float parameter) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexEnvf", target, parameterName, parameter);
         GL11.glTexEnvf(target, parameterName, parameter);
     }
 
     public static void glTexParameterf(int target, int parameterName, float parameter) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexParameterf", target, parameterName, parameter);
         GL11.glTexParameterf(target, parameterName, parameter);
     }
 
     public static void glTexParameteri(int target, int parameterName, int parameter) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexParameteri", target, parameterName, parameter);
         GL11.glTexParameteri(target, parameterName, parameter);
     }
 
@@ -324,23 +407,28 @@ public class GlStateManager {
     }
 
     public static void deleteTexture(int texture) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.deleteTexture", texture);
         GL11.glDeleteTextures(texture);
     }
 
     public static void bindTexture(int texture) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.bindTexture", texture);
         textureState[activeTextureUnit].textureName = texture;
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
     }
 
     public static void glTexImage2D(int target, int level, int internalFormat, int width, int height, int border, int format, int type, IntBuffer pixels) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexImage2D", target, level, internalFormat, width, height, border, format, type, pixels);
         GL11.glTexImage2D(target, level, internalFormat, width, height, border, format, type, pixels);
     }
 
     public static void glTexSubImage2D(int target, int level, int xOffset, int yOffset, int width, int height, int format, int type, IntBuffer pixels) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexSubImage2D", target, level, xOffset, yOffset, width, height, format, type, pixels);
         GL11.glTexSubImage2D(target, level, xOffset, yOffset, width, height, format, type, pixels);
     }
 
     public static void glCopyTexSubImage2D(int target, int level, int xOffset, int yOffset, int x, int y, int width, int height) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glCopyTexSubImage2D", target, level, xOffset, yOffset, x, y, width, height);
         GL11.glCopyTexSubImage2D(target, level, xOffset, yOffset, x, y, width, height);
     }
 
@@ -349,31 +437,38 @@ public class GlStateManager {
     }
 
     public static void enableNormalize() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableNormalize");
         normalizeState.setEnabled();
     }
 
     public static void disableNormalize() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableNormalize");
         normalizeState.setDisabled();
     }
 
     public static void shadeModel(int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.shadeModel", mode);
         activeShadeModel = mode;
         GL11.glShadeModel(mode);
     }
 
     public static void enableRescaleNormal() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableRescaleNormal");
         rescaleNormalState.setEnabled();
     }
 
     public static void disableRescaleNormal() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableRescaleNormal");
         rescaleNormalState.setDisabled();
     }
 
     public static void viewport(int x, int y, int width, int height) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.viewport", x, y, width, height);
         GL11.glViewport(x, y, width, height);
     }
 
     public static void colorMask(boolean red, boolean green, boolean blue, boolean alpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.colorMask", red, green, blue, alpha);
         colorMaskState.red = red;
         colorMaskState.green = green;
         colorMaskState.blue = blue;
@@ -382,11 +477,13 @@ public class GlStateManager {
     }
 
     public static void clearDepth(double depth) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.clearDepth", depth);
         clearState.depth = depth;
         GL11.glClearDepth(depth);
     }
 
     public static void clearColor(float red, float green, float blue, float alpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.clearColor", red, green, blue, alpha);
         clearState.color.red = red;
         clearState.color.green = green;
         clearState.color.blue = blue;
@@ -395,22 +492,27 @@ public class GlStateManager {
     }
 
     public static void clear(int mask) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.clear", mask);
         GL11.glClear(mask);
     }
 
     public static void matrixMode(int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.matrixMode", mode);
         GL11.glMatrixMode(mode);
     }
 
     public static void loadIdentity() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.loadIdentity");
         GL11.glLoadIdentity();
     }
 
     public static void pushMatrix() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.pushMatrix");
         GL11.glPushMatrix();
     }
 
     public static void popMatrix() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.popMatrix");
         GL11.glPopMatrix();
     }
 
@@ -419,34 +521,42 @@ public class GlStateManager {
     }
 
     public static void ortho(double left, double right, double bottom, double top, double zNear, double zFar) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.ortho", left, right, bottom, top, zNear, zFar);
         GL11.glOrtho(left, right, bottom, top, zNear, zFar);
     }
 
     public static void rotate(float angle, float x, float y, float z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.rotate", angle, x, y, z);
         GL11.glRotatef(angle, x, y, z);
     }
 
     public static void scale(float x, float y, float z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.scale", x, y, z);
         GL11.glScalef(x, y, z);
     }
 
     public static void scale(double x, double y, double z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.scale", x, y, z);
         GL11.glScaled(x, y, z);
     }
 
     public static void translate(float x, float y, float z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.translate", x, y, z);
         GL11.glTranslatef(x, y, z);
     }
 
     public static void translate(double x, double y, double z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.translate", x, y, z);
         GL11.glTranslated(x, y, z);
     }
 
     public static void multMatrix(FloatBuffer matrix) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.multMatrix", matrix);
         GL11.glMultMatrix(matrix);
     }
 
     public static void rotate(Quaternion quaternionIn) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.rotate", quaternionIn);
         multMatrix(quatToGlMatrix(BUF_FLOAT_16, quaternionIn));
     }
 
@@ -475,6 +585,8 @@ public class GlStateManager {
     }
 
     public static void color(float colorRed, float colorGreen, float colorBlue, float colorAlpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.color", colorRed, colorGreen, colorBlue, colorAlpha);
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.COLOR_ALPHA.listed()) colorAlpha = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.colorAlpha(colorAlpha); // coremod hook site (no-op unless listed)
         colorState.red = colorRed;
         colorState.green = colorGreen;
         colorState.blue = colorBlue;
@@ -483,6 +595,7 @@ public class GlStateManager {
     }
 
     public static void color(float colorRed, float colorGreen, float colorBlue) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.color", colorRed, colorGreen, colorBlue);
         color(colorRed, colorGreen, colorBlue, 1.0F);
     }
 
@@ -492,15 +605,18 @@ public class GlStateManager {
     }
 
     public static void glTexCoord2f(float sCoord, float tCoord) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexCoord2f", sCoord, tCoord);
         GL11.glTexCoord2f(sCoord, tCoord);
     }
 
     public static void glVertex3f(float x, float y, float z) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glVertex3f", x, y, z);
         GL11.glVertex3f(x, y, z);
     }
 
     /** Vanilla only invalidated its colour cache here; the GL colour stays what it was. */
     public static void resetColor() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.resetColor");
     }
 
     public static void glNormalPointer(int type, int stride, ByteBuffer buffer) {
@@ -540,10 +656,12 @@ public class GlStateManager {
     }
 
     public static void glBegin(int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glBegin", mode);
         GL11.glBegin(mode);
     }
 
     public static void glEnd() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glEnd");
         GL11.glEnd();
     }
 
@@ -553,22 +671,27 @@ public class GlStateManager {
 
     /** Through the modern state (a core profile rejects widths above 1 when set directly). */
     public static void glLineWidth(float width) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glLineWidth", width);
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
     }
 
     public static void callList(int list) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.callList", list);
         GL11.glCallList(list);
     }
 
     public static void glDeleteLists(int list, int range) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glDeleteLists", list, range);
         GL11.glDeleteLists(list, range);
     }
 
     public static void glNewList(int list, int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glNewList", list, mode);
         GL11.glNewList(list, mode);
     }
 
     public static void glEndList() {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glEndList");
         GL11.glEndList();
     }
 
@@ -601,10 +724,12 @@ public class GlStateManager {
     }
 
     public static void enableBlendProfile(Profile profile) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.enableBlendProfile", profile);
         profile.apply();
     }
 
     public static void disableBlendProfile(Profile profile) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GSM.disableBlendProfile", profile);
         profile.clean();
     }
 
@@ -748,8 +873,8 @@ public class GlStateManager {
 
         public TexGenCoord(int coordIn, int capabilityIn) {
             coord = coordIn;
-            // fixed-function only: tracked, never applied
-            textureGen = new BooleanState(capabilityIn, false);
+            // GL_TEXTURE_GEN_S..Q: applied through GL11, which hands them to the render context's texgen emulation
+            textureGen = new BooleanState(capabilityIn);
         }
     }
 

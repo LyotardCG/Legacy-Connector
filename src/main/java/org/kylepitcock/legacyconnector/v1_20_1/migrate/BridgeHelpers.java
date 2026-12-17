@@ -96,6 +96,11 @@ public final class BridgeHelpers {
 
     // ------------------------------------------------------------------ recipes
 
+    /** {@code GameEventListener.handleGameEvent}: 1.21.1 passes the event as a holder, 1.20.1 mods take the event itself. */
+    public static net.minecraft.world.level.gameevent.GameEvent gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> holder) {
+        return holder.value();
+    }
+
     /** The registry access argument of {@code assemble}/{@code getResultItem}: 1.21.1 passes a provider, the mod wants the {@code RegistryAccess}. */
     public static RegistryAccess registryAccess(HolderLookup.Provider provider) {
         MigrateContext.remember(provider);
@@ -114,6 +119,32 @@ public final class BridgeHelpers {
         if (container instanceof GridContainer g) return g.input;
         if (container instanceof CraftingContainer cc) return cc.asCraftInput();
         return new ContainerInput(container);
+    }
+
+    /**
+     * The input a recipe of this type takes in 1.21.1, from the container a 1.20.1 caller passed: vanilla's cooking and stonecutting recipes cast it to
+     * {@code SingleRecipeInput} (the container's first slot), smithing to {@code SmithingRecipeInput} (slots 0-2); other types get {@link #input(Container)}.
+     */
+    public static RecipeInput input(net.minecraft.world.item.crafting.RecipeType<?> type, Container container) {
+        if (container instanceof GridContainer || container instanceof CraftingContainer) return input(container);
+        if (type == net.minecraft.world.item.crafting.RecipeType.SMELTING || type == net.minecraft.world.item.crafting.RecipeType.BLASTING
+                || type == net.minecraft.world.item.crafting.RecipeType.SMOKING || type == net.minecraft.world.item.crafting.RecipeType.CAMPFIRE_COOKING
+                || type == net.minecraft.world.item.crafting.RecipeType.STONECUTTING) {
+            return new net.minecraft.world.item.crafting.SingleRecipeInput(container.getContainerSize() > 0 ? container.getItem(0) : ItemStack.EMPTY);
+        }
+        if (type == net.minecraft.world.item.crafting.RecipeType.SMITHING && container.getContainerSize() >= 3) {
+            return new net.minecraft.world.item.crafting.SmithingRecipeInput(container.getItem(0), container.getItem(1), container.getItem(2));
+        }
+        return input(container);
+    }
+
+    /** {@link #input(net.minecraft.world.item.crafting.RecipeType, Container)} for the input class this recipe's own 1.21.1 class takes. */
+    public static RecipeInput input(net.minecraft.world.item.crafting.Recipe<?> recipe, Container container) {
+        if (recipe instanceof net.minecraft.world.item.crafting.AbstractCookingRecipe || recipe instanceof net.minecraft.world.item.crafting.SingleItemRecipe) {
+            return input(net.minecraft.world.item.crafting.RecipeType.SMELTING, container);
+        }
+        if (recipe instanceof net.minecraft.world.item.crafting.SmithingRecipe) return input(net.minecraft.world.item.crafting.RecipeType.SMITHING, container);
+        return input(container);
     }
 
     /** Input view of a container that is not a crafting grid. */
@@ -184,6 +215,25 @@ public final class BridgeHelpers {
             return evaluator.getPathType(new net.minecraft.world.level.pathfinder.PathfindingContext(mob.level(), mob), x, y, z);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return net.minecraft.world.level.pathfinder.PathType.OPEN;
+        }
+    }
+
+    private static java.lang.reflect.Field evaluatorContext;
+
+    /**
+     * 1.20.1's inherited {@code NodeEvaluator.level} (the PathNavigationRegion the evaluator was prepared with); 1.21.1 keeps it in {@code currentContext.level()}
+     * (a PathNavigationRegion at runtime: PathNavigation hands its region to prepare). Reads before prepare give null as in 1.20.1.
+     */
+    public static net.minecraft.world.level.PathNavigationRegion evaluatorLevel(net.minecraft.world.level.pathfinder.NodeEvaluator evaluator) {
+        try {
+            if (evaluatorContext == null) {
+                evaluatorContext = net.minecraft.world.level.pathfinder.NodeEvaluator.class.getDeclaredField("currentContext");
+                evaluatorContext.setAccessible(true);
+            }
+            var ctx = (net.minecraft.world.level.pathfinder.PathfindingContext) evaluatorContext.get(evaluator);
+            return ctx != null && ctx.level() instanceof net.minecraft.world.level.PathNavigationRegion r ? r : null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
         }
     }
 }

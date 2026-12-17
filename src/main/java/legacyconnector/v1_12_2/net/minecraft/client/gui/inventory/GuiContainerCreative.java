@@ -21,6 +21,8 @@ public class GuiContainerCreative extends InventoryEffectRenderer {
     public static final ResourceLocation CREATIVE_INVENTORY_TABS = new ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
     public static InventoryBasic basicInventory = new InventoryBasic("tmp", true, 45);
     private static int selectedTabIndex = CreativeTabs.BUILDING_BLOCKS.getTabIndex();
+    /** Forge's creative tab page (the modern screen pages its tabs itself). */
+    private static int tabPage = 0;
     /** The creative search box (also accessed reflectively by 1.12 mods). */
     private legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField searchField;
     private float currentScroll;

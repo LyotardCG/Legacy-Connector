@@ -26,6 +26,7 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
     private final boolean customName;
     private final boolean customRarity;
     private final boolean customBookEnchant;
+    private final boolean customRecordUse;
 
     public LegacyItemAdapter(Item legacy, int meta, Properties properties) {
         super(properties);
@@ -35,13 +36,11 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
         this.customRarity = LegacyBlockAdapter.overrides(legacy, "getRarity", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
         this.customBookEnchant = LegacyBlockAdapter.overrides(legacy, "isBookEnchantable", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class,
                 legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier>
-            getDefaultAttributeModifiers(net.minecraft.world.entity.EquipmentSlot slot) {
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.defaultModifiers(legacy, slot);
+        this.customRecordUse = legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemRecord
+                && LegacyBlockAdapter.overrides(legacy, "onItemUse", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class,
+                        legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class,
+                        legacyconnector.v1_7_10.net.minecraft.world.World.class, int.class, int.class, int.class, int.class,
+                        float.class, float.class, float.class);
     }
 
     @Override
@@ -61,7 +60,14 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
 
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
-        return ItemCallbacks.useOn(legacy, context, true);
+        InteractionResult first = ItemCallbacks.useOn(legacy, context, true);
+        if (first != InteractionResult.PASS || !customRecordUse
+                || !context.getLevel().getBlockState(context.getClickedPos()).is(net.minecraft.world.level.block.Blocks.JUKEBOX)
+                || context.getLevel().getBlockState(context.getClickedPos()).getValue(net.minecraft.world.level.block.JukeboxBlock.HAS_RECORD)) {
+            return first;
+        }
+        // The modern jukebox consumes playable items before useOn; legacy record overrides must get the click first.
+        return ItemCallbacks.useOn(legacy, context, false);
     }
 
     @Override
@@ -178,14 +184,16 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
         return super.canPerformAction(stack, ability);
     }
 
-    private static String toolClassOf(net.minecraftforge.common.ToolAction a) {
-        if (a == net.minecraftforge.common.ToolActions.PICKAXE_DIG) return "pickaxe";
-        if (a == net.minecraftforge.common.ToolActions.AXE_DIG || a == net.minecraftforge.common.ToolActions.AXE_STRIP
-                || a == net.minecraftforge.common.ToolActions.AXE_SCRAPE || a == net.minecraftforge.common.ToolActions.AXE_WAX_OFF) return "axe";
-        if (a == net.minecraftforge.common.ToolActions.SHOVEL_DIG || a == net.minecraftforge.common.ToolActions.SHOVEL_FLATTEN) return "shovel";
-        if (a == net.minecraftforge.common.ToolActions.HOE_DIG || a == net.minecraftforge.common.ToolActions.HOE_TILL) return "hoe";
-        if (a == net.minecraftforge.common.ToolActions.SWORD_DIG) return "sword";
-        if (a == net.minecraftforge.common.ToolActions.SHEARS_DIG || a == net.minecraftforge.common.ToolActions.SHEARS_HARVEST) return "shears";
+    private static String toolClassOf(net.minecraftforge.common.ItemAbility a) {
+        if (a == net.minecraftforge.common.ItemAbilities.PICKAXE_DIG) return "pickaxe";
+        if (a == net.minecraftforge.common.ItemAbilities.AXE_DIG || a == net.minecraftforge.common.ItemAbilities.AXE_STRIP
+                || a == net.minecraftforge.common.ItemAbilities.AXE_SCRAPE || a == net.minecraftforge.common.ItemAbilities.AXE_WAX_OFF) return "axe";
+        if (a == net.minecraftforge.common.ItemAbilities.SHOVEL_DIG || a == net.minecraftforge.common.ItemAbilities.SHOVEL_FLATTEN) return "shovel";
+        if (a == net.minecraftforge.common.ItemAbilities.HOE_DIG || a == net.minecraftforge.common.ItemAbilities.HOE_TILL) return "hoe";
+        if (a == net.minecraftforge.common.ItemAbilities.SWORD_DIG) return "sword";
+        // 1.21's sweep attack: a legacy sword sweeps like a vanilla one (items.modernCombat)
+        if (a == net.minecraftforge.common.ItemAbilities.SWORD_SWEEP && org.kylepitcock.legacyconnector.core.LegacyConfig.modernWeaponCombat()) return "sword";
+        if (a == net.minecraftforge.common.ItemAbilities.SHEARS_DIG || a == net.minecraftforge.common.ItemAbilities.SHEARS_HARVEST) return "shears";
         return null;
     }
 
@@ -226,6 +234,37 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
     @Override
     public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
         return ItemCallbacks.entityItemUpdate(legacy, entity);
+    }
+
+    /** Forge: the item's own despawn age for its item entities (1.7.10 EntityItem took it in the constructor); the modern item entity asks this on every setItem. */
+    @Override
+    public int getEntityLifespan(ItemStack stack, net.minecraft.world.level.Level level) {
+        try {
+            return legacy.getEntityLifespan(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack),
+                    level == null ? null : legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level));
+        } catch (RuntimeException | LinkageError e) {
+            return super.getEntityLifespan(stack, level);
+        }
+    }
+
+    /** 1.7.10 coremods' answer to "does this enchantment fit the item" ({@code CoremodSitesWorld.ENCHANT_VALID}), else the game's. */
+    @Override
+    public boolean supportsEnchantment(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        Boolean hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.ENCHANT_VALID.listed()
+                ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.enchantValid(stack, enchantment) : null;
+        return hooked != null ? hooked : super.supportsEnchantment(stack, enchantment);
+    }
+
+    /** Forge's {@code Item.isBookEnchantable(stack, book)}: the anvil asks the item whether the book may be applied. */
+    @Override
+    public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
+        if (!customBookEnchant) return super.isBookEnchantable(stack, book);
+        try {
+            return legacy.isBookEnchantable(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack),
+                    legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(book));
+        } catch (RuntimeException | LinkageError e) {
+            return super.isBookEnchantable(stack, book);
+        }
     }
 
     @Override

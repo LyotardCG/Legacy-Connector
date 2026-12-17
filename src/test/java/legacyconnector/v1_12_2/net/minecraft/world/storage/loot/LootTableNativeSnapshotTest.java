@@ -57,6 +57,19 @@ class LootTableNativeSnapshotTest {
         assertTrue(exposedPools(view).isEmpty());
         assertFalse(new LootTable(new LootPool[0]).mcc$canRebuildFrom(view));
     }
+    @Test void unnamedPoolAppendedAfterANamedMainPoolGetsTheNextFreeName() throws Exception {
+        // NeoForge names a single-pool table's pool "main"; another mod then appends a pool without a name
+        var named = net.minecraft.world.level.storage.loot.LootPool.lootPool().name("main").setRolls(ConstantValue.exactly(1)).build();
+        var appended = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).build();
+        var nativeTable = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
+        nativeTable.addPool(named);
+        nativeTable.addPool(appended);
+        LootTable view = LootTable.mcc$view(nativeTable);
+        assertEquals(2, exposedPools(view).size());
+        assertEquals("main", view.getPool("main").getName());
+        assertEquals("pool1", exposedPools(view).get(1).getName());
+    }
+
     private static net.minecraft.world.level.storage.loot.LootTable twoUnnamedPools() {
         var table = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
         table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(Items.DIAMOND)).build());

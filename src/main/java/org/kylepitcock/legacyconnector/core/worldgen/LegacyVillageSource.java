@@ -27,6 +27,11 @@ public interface LegacyVillageSource {
         /** The handler's weight and limit for a village drawn with this random (1.x getVillagePieceWeight), or null to leave it out. */
         Weight weigh(Random rand);
 
+        /** {@link #weigh(Random)} for the village whose start is at this chunk (per-village building chances). */
+        default Weight weigh(Random rand, int chunkX, int chunkZ) {
+            return weigh(rand);
+        }
+
         /** The footprint relative to the plot corner in a mode (0 to 3, rotations of the building), or null when it builds nothing there. */
         BoundingBox footprint(int mode);
 

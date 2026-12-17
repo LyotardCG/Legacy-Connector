@@ -349,6 +349,17 @@ public final class LegacyStructureRegistry {
 
     private static final Map<String, AtomicInteger> FAILURES = new ConcurrentHashMap<>();
 
+    /**
+     * A failure of a legacy generator that the structure (not the chunk) absorbs: everything but the JVM's own fatal errors. An escaping
+     * Error (Mixin's IllegalClassLoadError for a mod's own accessor mixin that is not applied, an AssertionError) failed the chunk's
+     * structure-starts step, and a failed spawn chunk held server start forever.
+     */
+    public static Throwable contained(Throwable e) {
+        if (e instanceof VirtualMachineError fatal) throw fatal;
+        if (e instanceof ThreadDeath death) throw death;
+        return e;
+    }
+
     /** Logs a failure of a legacy structure generator, throttled per generator. */
     public static void failed(String key, String what, Throwable e) {
         int n = FAILURES.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();

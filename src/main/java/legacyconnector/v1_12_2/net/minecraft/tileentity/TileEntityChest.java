@@ -22,7 +22,8 @@ import legacyconnector.v1_12_2.net.minecraftforge.items.VanillaDoubleChestItemHa
  * {@link #chestContents} are the real slots and opening it counts on the modern chest.
  */
 public class TileEntityChest extends TileEntityLockableLoot implements ITickable {
-    private NonNullList<ItemStack> chestContents = NonNullList.withSize(27, ItemStack.EMPTY);
+    // coremod hook site (no-op unless listed): the size of a chest (1.12's constructors and getSizeInventory read the constant 27)
+    private NonNullList<ItemStack> chestContents = NonNullList.withSize(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_SIZE, 27), ItemStack.EMPTY);
     public boolean adjacentChestChecked;
     public TileEntityChest adjacentChestZNeg;
     public TileEntityChest adjacentChestXPos;
@@ -78,6 +79,7 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
 
     @Override
     public int getSizeInventory() {
+        // coremod hook site (no-op unless listed): the list's size is the hooks' chest size (see chestContents)
         return chestContents.size();
     }
 
@@ -110,7 +112,8 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
 
     @Override
     public int getInventoryStackLimit() {
-        return 64;
+        // coremod hook site (no-op unless listed)
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_STACK_LIMIT, 64);
     }
 
     @Override

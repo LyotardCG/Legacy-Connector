@@ -78,13 +78,16 @@ public final class BuildHeightRewriter {
                 rewritten += tileLocals(m, world, helperArg);
                 if (worldField == null) worldField = worldField(node, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
                 if (!worldField.isEmpty()) rewritten += doubleY(node, m, worldField, helperArg);
+                if (!worldField.isEmpty() && isSubclassOf(node.name, version.linkPrefix() + "net/minecraft/world/gen/feature/WorldGenerator", hierarchy, 0)) {
+                    rewritten += heightCaps(node.name, m, worldField, helperArg);
+                }
                 continue;
             }
             int worldSlot = slots[0], ySlot = slots[1];
             if (storesTo(m, worldSlot)) continue;
             int n = 0;
             InsnList insns = m.instructions;
-            for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
                 if (insn.getOpcode() != Opcodes.ILOAD || ((VarInsnNode) insn).var != ySlot) continue;
                 AbstractInsnNode next = insn.getNext();
                 if (next == null) break;
@@ -123,7 +126,7 @@ public final class BuildHeightRewriter {
         int paramSlots = Type.getArgumentsAndReturnSizes(m.desc) >> 2;
         java.util.Map<Integer, String> owners = new HashMap<>();
         java.util.Set<Integer> bad = new java.util.HashSet<>();
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.ISTORE) continue;
             int slot = ((VarInsnNode) insn).var;
             if (slot < paramSlots) { bad.add(slot); continue; }
@@ -149,7 +152,7 @@ public final class BuildHeightRewriter {
             else if (owner != null) owners.putIfAbsent(slot, owner);
         }
         int n = 0;
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.ILOAD) continue;
             int slot = ((VarInsnNode) insn).var;
             if (bad.contains(slot) || !owners.containsKey(slot)) continue;
@@ -173,6 +176,45 @@ public final class BuildHeightRewriter {
     }
 
     /** The descriptor of the class's only world field (declared in the class itself, not static), or "" when it has none or several. */
+    /**
+     * Tree generators cap their height at 1.7.10's top: {@code heightLimit = Math.min(heightLimit + basePos[1], 255) - basePos[1]} (vanilla's big oak and
+     * the generators copied from it, mods' massive trees), so a tree grown in a taller world stopped at y 254. In an instance
+     * method of a world generator holding one world field, {@code sipush 255|256} directly followed by {@code Math.min(II)I} becomes the world's
+     * {@code BuildHeight.lastY|top} (256 for generation views that keep 1.7.10's range). Only feature generators: there the constant is a height, not a
+     * colour channel.
+     */
+    private static int heightCaps(String owner, MethodNode m, String worldField, String helperArg) {
+        if ((m.access & Opcodes.ACC_STATIC) != 0) return 0;
+        String[] field = worldField.split(" ");
+        int n = 0;
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.SIPUSH) continue;
+            int k = ((IntInsnNode) insn).operand;
+            if (k != 255 && k != 256) continue;
+            AbstractInsnNode next = insn.getNext();
+            if (!(next instanceof MethodInsnNode mi) || mi.getOpcode() != Opcodes.INVOKESTATIC || !mi.owner.equals("java/lang/Math")
+                    || !mi.name.equals("min") || !mi.desc.equals("(II)I")) continue;
+            InsnList l = new InsnList();
+            l.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            l.add(new FieldInsnNode(Opcodes.GETFIELD, owner, field[0], field[1]));
+            l.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, k == 256 ? "top" : "lastY", helperArg, false));
+            AbstractInsnNode last = l.getLast();
+            m.instructions.insert(insn, l);
+            m.instructions.remove(insn);
+            insn = last;
+            n++;
+        }
+        if (n > 0) m.maxStack += 1;
+        return n;
+    }
+
+    private static boolean isSubclassOf(String name, String target, Hierarchy hierarchy, int depth) {
+        if (name == null || depth > 32 || name.startsWith("java/")) return false;
+        if (name.equals(target)) return true;
+        ClassInfo info = hierarchy.find(name);
+        return info != null && isSubclassOf(info.superName, target, hierarchy, depth + 1);
+    }
+
     private static String worldField(ClassNode node, java.util.function.Predicate<String> isWorld) {
         String found = "";
         for (var f : node.fields) {
@@ -196,7 +238,7 @@ public final class BuildHeightRewriter {
         int ySlot = 3; // this, x (2 slots), y
         String[] field = worldField.split(" ");
         int n = 0;
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != ySlot) continue;
             AbstractInsnNode zero = insn.getNext();
             if (zero == null || zero.getOpcode() != Opcodes.DCONST_0) continue;
@@ -217,7 +259,7 @@ public final class BuildHeightRewriter {
         }
         if (n > 0) m.maxStack += 2;
         // the same ray reads its blocks at (int) y, which truncates towards zero: below y=0 that is the block above
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != ySlot) continue;
             if (insn.getNext() != null && insn.getNext().getOpcode() == Opcodes.D2I) {
                 insn = floor(m, insn.getNext());
@@ -234,7 +276,7 @@ public final class BuildHeightRewriter {
      */
     private static int floorPosY(MethodNode m) {
         int n = 0;
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (!readsEntityY(insn)) continue;
             AbstractInsnNode next = insn.getNext();
             if (next != null && (next.getOpcode() == Opcodes.LDC || next.getOpcode() == Opcodes.DCONST_1) && next.getNext() != null
@@ -257,7 +299,7 @@ public final class BuildHeightRewriter {
         int n = 0;
         InsnList insns = m.instructions;
         String desc = "(L" + entityInternalName + ";D)D";
-        for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
             if (!readsEntityY(insn)) continue;
             if (!(insn.getPrevious() instanceof VarInsnNode prev) || prev.getOpcode() != Opcodes.ALOAD) continue;
             if (!(insn.getNext() instanceof LdcInsnNode ldc) || !(ldc.cst instanceof Double d)) continue;
@@ -327,7 +369,7 @@ public final class BuildHeightRewriter {
     private static int worldDoubleY(MethodNode m, int worldSlot, int doubleYSlot, String helperArg) {
         int n = 0;
         java.util.Set<Integer> yIntSlots = new java.util.HashSet<>();
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.DLOAD || ((VarInsnNode) insn).var != doubleYSlot) continue;
             AbstractInsnNode after = insn.getNext();
             if (after != null && (after.getOpcode() == Opcodes.LDC || after.getOpcode() == Opcodes.DCONST_1)
@@ -346,7 +388,7 @@ public final class BuildHeightRewriter {
         if (yIntSlots.isEmpty()) return n;
         int boundsRewritten = 0;
         InsnList insns = m.instructions;
-        for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = insns.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() != Opcodes.ILOAD || !yIntSlots.contains(((VarInsnNode) insn).var)) continue;
             AbstractInsnNode valueEnd = insn;
             AbstractInsnNode next = insn.getNext();
@@ -392,7 +434,7 @@ public final class BuildHeightRewriter {
     }
 
     private static boolean storesTo(MethodNode m, int slot) {
-        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+        for (AbstractInsnNode insn = m.instructions.get(0); insn != null; insn = insn.getNext()) {
             if (insn.getOpcode() == Opcodes.ASTORE && ((VarInsnNode) insn).var == slot) return true;
         }
         return false;

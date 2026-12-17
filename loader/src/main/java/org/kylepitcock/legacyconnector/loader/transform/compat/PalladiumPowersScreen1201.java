@@ -51,7 +51,7 @@ public final class PalladiumPowersScreen1201 implements Opcodes {
                     && (method.access & (ACC_ABSTRACT | ACC_STATIC)) == 0
                     && method.instructions != null
                     && method.instructions.size() == 1
-                    && method.instructions.getFirst().getOpcode() == RETURN) {
+                    && method.instructions.get(0).getOpcode() == RETURN) {
                 return 0; // Already adapted.
             }
             throw new IllegalStateException(

@@ -26,6 +26,27 @@ public class StructureOceanMonumentPieces {
         }
     }
 
+    /**
+     * The monument's core room, as a view of the modern room (its box and facing) for code that adds to it while it is built; the modern room builds
+     * itself.
+     */
+    public static class MonumentCoreRoom extends Piece {
+        public MonumentCoreRoom() {
+        }
+
+        public MonumentCoreRoom(net.minecraft.world.level.levelgen.structure.StructurePiece modern) {
+            super(1);
+            var b = modern.getBoundingBox();
+            this.boundingBox = new StructureBoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+            this.setCoordBaseMode(modern.getOrientation() == null ? null : EnumFacing.mcc$of(modern.getOrientation()));
+        }
+
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox structureBoundingBoxIn) {
+            return true;
+        }
+    }
+
     /** The whole monument: the modern monument building at (x, 39, z) facing the given way. */
     public static class MonumentBuilding extends Piece {
         private List<net.minecraft.world.level.levelgen.structure.StructurePiece> mcc$modern = new java.util.ArrayList<>();

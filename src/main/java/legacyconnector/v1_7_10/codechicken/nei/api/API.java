@@ -9,6 +9,9 @@ import org.kylepitcock.legacyconnector.compat.nei.NeiBridge;
 
 /** NEI's public registration API, recorded for the JEI bridge. GUI-overlay registrations are accepted and ignored. */
 public class API {
+    /** An entry of NEI's options screen (none here): accepted and kept nowhere. */
+    public static void addOption(legacyconnector.v1_7_10.codechicken.nei.config.Option option) {}
+
     public static void registerRecipeHandler(ICraftingHandler handler) {
         NeiBridge.registerCraftingHandler(handler);
     }

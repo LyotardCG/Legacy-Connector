@@ -93,6 +93,24 @@ public class ConfigTag extends ConfigTagParent {
         return this;
     }
 
+    /** CodeChickenLib's covariant form (CodeChickenCore's plugin chains {@code getTag(..).setComment(..).useBraces()}). */
+    @Override
+    public ConfigTag useBraces() {
+        super.useBraces();
+        return this;
+    }
+
+    @Override
+    public ConfigTag setNewLineMode(boolean mode) {
+        super.setNewLineMode(mode);
+        return this;
+    }
+
+    /** The tag's place among its siblings when written; tags are written in the order they were made. */
+    public ConfigTag setPosition(int position) {
+        return this;
+    }
+
     void writeTag(StringBuilder out, String indent) {
         if (comment != null) for (String line : comment.split("\n")) out.append(indent).append("# ").append(line).append('\n');
         out.append(indent).append(name);

@@ -2,7 +2,10 @@
 name: open-work-backlog
 description: "Everything still open after release 0.3.18 (2026-11-03): shim gap worklists, resource gaps, skipped/unverified items, process notes; read this first when picking work back up"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 687fea1a-f6a6-4718-8c9e-195f9710cf57
+  modified: 2026-11-03T22:25:48.465Z
 ---
 
 State: release 0.3.18 published 2026-11-03. The user's standing goal is to FINISH all shim gaps and stubs ([[shim-completeness-goal]]); roadmap order in [[project-roadmap]]. Work through the lists below, re-run the probe after each batch (the site's Automated tab and Missing resources tab then show the effect), keep fixes generic ([[no-per-mod-code]]).

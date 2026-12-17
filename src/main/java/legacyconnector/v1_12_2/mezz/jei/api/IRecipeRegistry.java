@@ -9,9 +9,17 @@ public interface IRecipeRegistry {
     void addRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe, String recipeCategoryUid);
     /** Hides a recipe of a category while the game runs. */
     void removeRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe, String recipeCategoryUid);
-    default void hideRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe, String recipeCategoryUid) {
-        removeRecipe(recipe, recipeCategoryUid);
-    }
+    void hideRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe, String recipeCategoryUid);
+    /** JEI 4.13: shows a hidden recipe again. */
+    void unhideRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe, String recipeCategoryUid);
+    /** JEI 4 (deprecated there): hides the recipe in every category that has it. */
+    void hideRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe);
+    void unhideRecipe(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipe);
+    /** Hides a whole category (stage and progression mods). */
+    void hideRecipeCategory(String recipeCategoryUid);
+    void unhideRecipeCategory(String recipeCategoryUid);
+    /** The wrappers of a category that take (INPUT) or make (OUTPUT) the focused ingredient. */
+    <T extends legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper, V> java.util.List<T> getRecipeWrappers(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<T> recipeCategory, legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<V> focus);
     /** JEI 4: the wrapper of a mod's recipe object, found through the handler it registered (null if none takes it). */
     legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper getRecipeWrapper(Object recipe, String recipeCategoryUid);
     /** JEI 3: a recipe object of a mod, found through its handler. */

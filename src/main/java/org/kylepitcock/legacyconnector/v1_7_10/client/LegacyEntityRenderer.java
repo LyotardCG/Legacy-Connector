@@ -93,16 +93,27 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
             double yFeet = Mth.lerp(partialTicks, entity.yOld, entity.getY()) - cam.y;
             double y = yFeet + yShift;
             double z = Mth.lerp(partialTicks, entity.zOld, entity.getZ()) - cam.z;
-            int overlay = entity instanceof LivingEntity l ? LivingEntityRenderer.getOverlayCoords(l, 0.0F) : OverlayTexture.NO_OVERLAY;
+            // 1.7.10 flashed red only in RendererLivingEntity (the model again where it had written depth); a living entity drawn by its
+            // own Render (ChromatiCraft's Ball Lightning, an additive glow sprite) never flashed: the overlay tinted its whole sprite red
+            int overlay = entity instanceof LivingEntity l && renderer instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity
+                    ? LivingEntityRenderer.getOverlayCoords(l, 0.0F) : OverlayTexture.NO_OVERLAY;
             RenderContext.beginWorld(pose, buffers, light, overlay);
             pose.pushPose();
+            // 1.7.10 drew entities inside RenderGlobal.renderEntities' pass 0: MinecraftForgeClient.getRenderPass() answered 0
+            int previousPass = legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$swapRenderPass(0);
             try {
                 // the pose is at the entity's feet (modern y), not at the legacy posY: undoing only the feet position lets the
                 // renderer's own translate(x, y, z) put the model at the legacy posY (feet + yShift). Undoing the shifted y too drew
                 // every entity with a posY shift (carts: mid-height, 0.65 for Traincraft's stock) yShift too low, wheels in the ground.
                 pose.translate(-x, -yFeet, -z);
                 long quadsBefore = RenderContext.quadCount();
-                renderer.doRender(legacy, x, y, z, Mth.lerp(partialTicks, entity.yRotO, entity.getYRot()), partialTicks);
+                float legacyYaw = Mth.lerp(partialTicks, entity.yRotO, entity.getYRot());
+                // a coremod hook may stand in for this call (RenderManager.renderEntityWithPosYaw's renderer call)
+                if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesRender.ENTITY_RENDER.listed()
+                        || !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesRender.legacyEntity(renderer, legacy, x, y, z, legacyYaw, partialTicks)) {
+                    renderer.doRender(legacy, x, y, z, legacyYaw, partialTicks);
+                }
+                if (org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass())) org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampled("entity", renderer.getClass(), RenderContext.quadCount() - quadsBefore, RenderContext.texture());
                 int logged = LOGGED.merge(renderer.getClass(), 1, Integer::sum);
                 if (logged <= MAX_DRAW_LOGS) {
                     LoggerFactory.getLogger("LegacyConnector/Render").info("Legacy renderer {} drew {} ({}) at {}, {}, {} relative to the camera: {} quads/lines emitted, texture {}",
@@ -119,6 +130,7 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
                             total > 1 ? ", later failures are not logged" : "", n >= MAX_FAILURES ? "; it keeps failing and is disabled" : "", total == 1 ? e : null);
                 }
             } finally {
+                legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$set$renderPass(previousPass);
                 pose.popPose();
                 RenderContext.end();
             }

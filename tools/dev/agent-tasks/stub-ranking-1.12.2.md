@@ -2,6 +2,16 @@
 
 Generated 2026-11-23 by `tools/dev/agent-tasks/make_stub_ranking.py` from the offline probe of 721 jar(s) (654 links, 29 missing-dependency, 26 unresolved, 12 obsolete); 791 distinct synthesized members. Regenerate after implementing; implemented members drop out. Format: `n  member  # jars`.
 
+
+Triage 2026-12-12 (offline, against the current shim index; not regenerated): implemented `baubles.common.Config.renderBaubles` (true, Baubles'
+default: synthesized it was false and add-ons skipped drawing their worn items), Waila `config.FormattingConfig` (the five format strings; null
+before, which add-ons pass to `String.format`), Waila `cbcore.LangUtil.translateG`. Probe artifacts, not shim gaps: `EntityTameable.NO_ANIMATION`
+and `getAnimation` (llibrary's `IAnimatedEntity` constant/method reached through the mod's own class: the JVM resolves superinterfaces before the
+superclass), `ICapabilityProvider.node/onConnect/...` (OpenComputers' `Environment` methods of a mod class), the `...Gas` members (an add-on's
+interface methods), SRP `IStringSerializable.ADA_BIG...` (the mod's enum). `Minecraft.getTutorial()` answers a blank synthesized client object (the
+tutorial does not exist on the host), adequate. Left: `RenderGlobal`/`RenderChunk`/`ForgeHooksClient` render hooks and `GuiContainer.updateDragSplitting`
+(client; needs a client to judge), JEI 4 internals (`IModRegistry.addGlobalGuiHandlers`, `IRecipeRegistry.getRecipeCategory`: the JEI 1.12.2 bridge's area).
+
 ## server-side API (top 200 of 200)
 
 ```

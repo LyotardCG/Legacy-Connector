@@ -195,7 +195,7 @@ public class ModelLoaderRegistry {
 
     /** The game's missing model, as a legacy baked model. */
     public static IBakedModel mcc$missingBaked() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacy(net.minecraft.client.Minecraft.getInstance().getModelManager().getMissingModel());
+        return legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager.mcc$instance().getMissingModel();
     }
 
     /** The x and y degrees of a model rotation (its constants are named X{x}_Y{y}). */
@@ -238,7 +238,8 @@ public class ModelLoaderRegistry {
          */
         @Override
         public IModel retexture(com.google.common.collect.ImmutableMap<String, String> newTextures) {
-            if (!json() || newTextures == null || newTextures.isEmpty()) return this;
+            // a blockstate variant takes textures too (Forge's variant loader retextured the variant's model)
+            if (location == null || newTextures == null || newTextures.isEmpty()) return this;
             java.util.Map<String, String> merged = new java.util.LinkedHashMap<>();
             if (textures != null) merged.putAll(textures);
             merged.putAll(newTextures);
@@ -382,6 +383,15 @@ public class ModelLoaderRegistry {
                 };
                 if (mc == null || mc.getModelManager() == null) return new LazyBaked(custom);
                 return custom.get();
+            }
+            if (location instanceof ModelResourceLocation mrl && textures != null) {
+                var getter = bakedTextureGetter;
+                java.util.function.Supplier<IBakedModel> retextured = () -> {
+                    IBakedModel own = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeRetextured(mrl, textures, uvlock, getter);
+                    return own != null ? own : bakeVariant(state, format, getter);
+                };
+                if (mc == null || mc.getModelManager() == null) return new LazyBaked(retextured);
+                return retextured.get();
             }
             if (mc == null || mc.getModelManager() == null) return new LazyBaked(() -> bakeVariant(state, format, bakedTextureGetter));
             // a texture getter of the mod's own (EnderIO's paint registry gives every texture of a wall model the paint block's sprite): the game's

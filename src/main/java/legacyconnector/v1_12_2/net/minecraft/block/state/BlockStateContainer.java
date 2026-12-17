@@ -24,13 +24,105 @@ public class BlockStateContainer {
         this.properties = ImmutableList.copyOf(sorted);
         List<StateImplementation> states = new ArrayList<>();
         combine(states, new LinkedHashMapHolder(), 0);
-        Map<Map<IProperty<?>, Comparable<?>>, StateImplementation> byValues = new java.util.LinkedHashMap<>();
-        for (StateImplementation s : states) byValues.put(s.getProperties(), s);
-        for (StateImplementation s : states) {
-            s.link(byValues);
-            s.buildPropertyValueTable(byValues);
+        StateSpace space = StateSpace.of(this.properties, states);
+        if (space != null) {
+            // states enumerate in mixed-radix order (combine): a neighbour is one index step, no map copy and hash per lookup
+            for (int i = 0; i < states.size(); i++) {
+                StateImplementation s = states.get(i);
+                s.mcc$space = space;
+                s.mcc$index = i;
+                s.propertyValueTable = space.table(i);
+            }
+        } else {
+            // a mod's createState returned states whose values do not follow the enumeration: look neighbours up by their values
+            Map<Map<IProperty<?>, Comparable<?>>, StateImplementation> byValues = new java.util.LinkedHashMap<>();
+            for (StateImplementation s : states) byValues.put(s.getProperties(), s);
+            for (StateImplementation s : states) {
+                s.link(byValues);
+                s.buildPropertyValueTable(byValues);
+            }
         }
         this.validStates = ImmutableList.copyOf(states);
+    }
+
+    /**
+     * The states of one container as a mixed-radix number: property {@code p} (in the container's sorted order) is a digit of radix
+     * {@code |allowed values of p|}, the first property the most significant, which is the order {@link #combine} creates them in. The
+     * state that differs from state {@code i} only in property {@code p} with value index {@code v} is {@code i + (v - digit) * stride}.
+     */
+    static final class StateSpace {
+        final Map<IProperty<?>, Integer> position = new HashMap<>();
+        final List<Map<Object, Integer>> valueIndex = new ArrayList<>();
+        final List<List<Comparable<?>>> allowed = new ArrayList<>();
+        final int[] stride;
+        final StateImplementation[] states;
+
+        private StateSpace(List<IProperty<?>> properties, List<StateImplementation> states) {
+            int n = properties.size();
+            stride = new int[n];
+            int step = 1;
+            for (int p = n - 1; p >= 0; p--) {
+                stride[p] = step;
+                step *= Math.max(1, properties.get(p).getAllowedValues().size());
+            }
+            for (int p = 0; p < n; p++) {
+                IProperty<?> property = properties.get(p);
+                position.put(property, p);
+                List<Comparable<?>> values = new ArrayList<>(property.getAllowedValues());
+                allowed.add(values);
+                Map<Object, Integer> index = new HashMap<>();
+                for (int v = 0; v < values.size(); v++) index.putIfAbsent(values.get(v), v);
+                valueIndex.add(index);
+            }
+            this.states = states.toArray(new StateImplementation[0]);
+        }
+
+        /** The space, or null when the states do not sit at their enumeration index (then the map lookup is used). */
+        static StateSpace of(List<IProperty<?>> properties, List<StateImplementation> states) {
+            StateSpace space = new StateSpace(properties, states);
+            int expected = 1;
+            for (var values : space.allowed) expected *= values.size();
+            if (states.size() != expected || space.position.size() != properties.size()) return null;
+            for (int i = 0; i < states.size(); i++) {
+                var values = states.get(i).getProperties();
+                if (values == null || values.size() != properties.size()) return null;
+                int at = 0;
+                for (int p = 0; p < properties.size(); p++) {
+                    Integer v = space.valueIndex.get(p).get(values.get(properties.get(p)));
+                    if (v == null) return null;
+                    at += v * space.stride[p];
+                }
+                if (at != i) return null;
+            }
+            return space;
+        }
+
+        int digit(int index, int p) {
+            return index / stride[p] % allowed.get(p).size();
+        }
+
+        /** The neighbour of state {@code index} with {@code property} set to {@code value}, or null when either is not of this space. */
+        StateImplementation with(int index, IProperty<?> property, Object value) {
+            Integer p = position.get(property);
+            if (p == null) return null;
+            Integer v = valueIndex.get(p).get(value);
+            if (v == null) return null;
+            return states[index + (v - digit(index, p)) * stride[p]];
+        }
+
+        /** Vanilla's property value table of state {@code index}: every other value of every property. */
+        com.google.common.collect.ImmutableTable<IProperty<?>, Comparable<?>, IBlockState> table(int index) {
+            var table = com.google.common.collect.ImmutableTable.<IProperty<?>, Comparable<?>, IBlockState>builder();
+            for (var entry : position.entrySet()) {
+                int p = entry.getValue();
+                int digit = digit(index, p);
+                List<Comparable<?>> values = allowed.get(p);
+                for (int v = 0; v < values.size(); v++) {
+                    if (v != digit) table.put(entry.getKey(), values.get(v), states[index + (v - digit) * stride[p]]);
+                }
+            }
+            return table.build();
+        }
     }
 
     private static final java.util.regex.Pattern NAME_PATTERN = java.util.regex.Pattern.compile("^[a-z0-9_]+$");
@@ -136,6 +228,9 @@ public class BlockStateContainer {
         private final Block block;
         private final ImmutableMap<IProperty<?>, Comparable<?>> values;
         private final Map<String, StateImplementation> neighbours = new HashMap<>();
+        /** The container's state space and this state's index in it (null: neighbours come from {@link #neighbours}). */
+        StateSpace mcc$space;
+        int mcc$index;
 
         protected StateImplementation(Block block, ImmutableMap<IProperty<?>, Comparable<?>> values) {
             this.block = block;
@@ -210,6 +305,9 @@ public class BlockStateContainer {
         @Override
         public <T extends Comparable<T>> T getValue(IProperty<T> property) {
             Comparable<?> v = values.get(property);
+            if (v == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
+                return (T) p.mcc$valueOf(getBlock().getMetaFromState(this));
+            }
             if (v == null) {
                 // a vanilla block carries no properties here: the first allowed value stands in (a state read must not fail loading)
                 var allowed = property == null ? null : property.getAllowedValues();
@@ -221,8 +319,16 @@ public class BlockStateContainer {
         @Override
         public <T extends Comparable<T>, V extends T> IBlockState withProperty(IProperty<T> property, V value) {
             Comparable<?> current = property == null ? null : values.get(property);
+            if (current == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
+                return getBlock().getStateFromMeta(p.mcc$metaOf(value));
+            }
             if (current == null) return this; // vanilla blocks carry no properties here: the state stays as it is
             if (current.equals(value)) return this;
+            StateSpace space = mcc$space;
+            if (space != null) {
+                StateImplementation step = space.with(mcc$index, property, value);
+                if (step != null) return step;
+            }
             StateImplementation next = neighbours.get(neighbourKey(property, value));
             if (next != null) return next;
             // a mod's own state container (subclassing this one with no properties, then building its states itself) fills only the
@@ -230,6 +336,10 @@ public class BlockStateContainer {
             var table = propertyValueTable;
             IBlockState fromTable = table == null ? null : table.get(property, value);
             return fromTable != null ? fromTable : this;
+        }
+
+        private boolean mcc$standIn() {
+            return getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock;
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
@@ -251,8 +361,19 @@ public class BlockStateContainer {
         }
 
         @Override
+        /**
+         * As 1.12's StateImplementation: the block's per-state answer ({@code Block.getMaterial(IBlockState)}, which mods override and which a
+         * vanilla block answers from 1.12.2's table). Reading the material field skipped both: every vanilla block without a shim class of
+         * its own was ROCK (fences, panes, wool), so a mod comparing materials (Immersive Engineering's fences joining wooden fences) failed.
+         */
         public Material getMaterial() {
-            Material m = block.getMaterialLegacy();
+            Material m;
+            try {
+                m = block.getMaterial(this);
+            } catch (RuntimeException | LinkageError e) {
+                m = null;
+            }
+            if (m == null) m = block.getMaterialLegacy();
             return m != null ? m : Material.ROCK;
         }
 

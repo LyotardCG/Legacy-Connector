@@ -34,7 +34,7 @@ public class BlockTNT extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_150116_a == null && mcc$vanilla != null) return super.getIcon(side, meta);
+        if (mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         return side == 0 ? field_150115_b : side == 1 ? field_150116_a : blockIcon;
     }
 

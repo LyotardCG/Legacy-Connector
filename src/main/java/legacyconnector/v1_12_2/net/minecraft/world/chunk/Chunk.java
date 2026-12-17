@@ -273,8 +273,25 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         if (access != null) access.removeBlockEntity(absolute(pos.getX(), pos.getY(), pos.getZ()));
     }
 
-    /** The legacy tile entities of the chunk by position (a snapshot). */
+    /** Phantom: the chunk's tile entities by position, read as {@link #getTileEntityMap()}. */
+    @Deprecated private Map<BlockPos, TileEntity> tileEntities;
+
+    public static Map<BlockPos, TileEntity> mcc$get$tileEntities(Chunk chunk) {
+        return chunk.getTileEntityMap();
+    }
+
+    /** The live map: reads the chunk each call; put adds or replaces the tile entity at the position, remove removes it (as 1.12's map did). */
+    private Map<BlockPos, TileEntity> mcc$liveTiles;
+
+    /** The chunk's tile entities by position: a live view (writes add and remove tile entities in the chunk). */
     public Map<BlockPos, TileEntity> getTileEntityMap() {
+        if (mcc$liveTiles == null) {
+            mcc$liveTiles = org.kylepitcock.legacyconnector.core.LiveMaps.map(this::mcc$tileSnapshot, this::addTileEntity, pos -> removeTileEntity(pos));
+        }
+        return mcc$liveTiles;
+    }
+
+    private Map<BlockPos, TileEntity> mcc$tileSnapshot() {
         Map<BlockPos, TileEntity> out = new java.util.LinkedHashMap<>();
         if (access == null) return out;
         for (var p : access.getBlockEntitiesPos()) {
@@ -427,8 +444,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
             return level.getChunkSource().getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false) == access;
         }
         // the server marks a chunk unloaded before its unload event and save: mods free what they keep per chunk then
-        // shortcut: LevelChunk.loaded is private on Forge 1.20.1, so a server chunk counts as loaded until its unload event; add an access transformer if a mod frees per-chunk data too late
-        return true;
+        return !(access instanceof net.minecraft.world.level.chunk.LevelChunk chunk) || chunk.loaded;
     }
 
     public void markLoaded(boolean value) {
@@ -510,6 +526,8 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         }
         var out = mcc$sections.clone();
         if (access != null) for (int i = 0; i < 16; i++) if (isEmptyBetween(i << 4, (i << 4) + 15)) out[i] = NULL_BLOCK_STORAGE;
+        // an index outside 0..15 (a block below y=0 of the modern world) is answered with a view of this chunk at that height
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.ChunkSections.remember(out, i -> new legacyconnector.v1_12_2.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4));
         return out;
     }
 

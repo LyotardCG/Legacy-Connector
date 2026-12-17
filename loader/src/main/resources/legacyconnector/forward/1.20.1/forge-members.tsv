@@ -67,3 +67,6 @@ net/minecraftforge/event/entity/living/LivingPackSizeEvent	setMaxPackSize	setSiz
 net/minecraftforge/event/entity/player/BonemealEvent	getEntity	getPlayer
 # --- gap round 12
 net/minecraftforge/common/loot/CanToolPerformAction	canToolPerformAction	canItemPerformAbility
+# FML VersionInfo is a record of NeoForge versions (gap1201_derive round, 3 jars call forgeVersion())
+net/minecraftforge/fml/loading/VersionInfo	forgeVersion	neoForgeVersion
+net/minecraftforge/fml/loading/VersionInfo	mcpVersion	neoFormVersion

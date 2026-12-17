@@ -1,0 +1,45 @@
+# Renamed methods and fields (owner TAB name TAB descriptor (fields: ':' + descriptor) TAB new name TAB provenance); gen rows are replaced on every run,
+# hand rows win.
+com/mojang/blaze3d/audio/Library	NUM_OPEN_DEVICE_RETRIES	:I	NO_DEVICE	gen
+com/mojang/blaze3d/audio/Library	device	:J	currentDevice	gen
+com/mojang/realmsclient/client/RealmsError	create	(Ljava/lang/String;)Lcom/mojang/realmsclient/client/RealmsError;	parse	gen
+net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	isHoveredOrFocused	gen
+net/minecraft/client/gui/screens/debug/GameModeSwitcherScreen$GameModeSlot	isHovered	()Z	isHoveredOrFocused	gen
+net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	create	(Lnet/minecraft/client/gui/screens/Screen;)Lnet/minecraft/client/gui/screens/worldselection/CreateWorldScreen;	createFresh	gen
+net/minecraft/client/multiplayer/ClientPacketListener	handleLightUpdatePacked	(Lnet/minecraft/network/protocol/game/ClientboundLightUpdatePacket;)V	handleLightUpdatePacket	gen
+net/minecraft/client/renderer/LevelRenderer	needsUpdate	:Z	needsFullRenderChunkUpdate	gen
+net/minecraft/client/renderer/LevelRenderer	renderChunks	:Lit/unimi/dsi/fastutil/objects/ObjectArrayList;	renderChunksInFrustum	gen
+net/minecraft/client/resources/ClientPackSource	MAX_WEB_FILESIZE	:I	MAX_PACK_SIZE_BYTES	gen
+net/minecraft/core/RegistryAccess	ownedRegistryOrThrow	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/WritableRegistry;	createRegistry	gen
+net/minecraft/core/Vec3i	closerThan	(Lnet/minecraft/core/Position;D)Z	closerToCenterThan	gen
+net/minecraft/data/models/BlockModelGenerators	createLightBlockItems	()V	createLightBlock	gen
+net/minecraft/data/worldgen/BiomeDefaultFeatures	addDefaultUndergroundVariety	(Lnet/minecraft/world/level/biome/BiomeGenerationSettings$Builder;Z)V	addDefaultOres	gen
+net/minecraft/data/worldgen/BiomeDefaultFeatures	caveWaterSpawns	(Lnet/minecraft/world/level/biome/MobSpawnSettings$Builder;)V	dripstoneCavesSpawns	gen
+net/minecraft/network/protocol/game/ClientGamePacketListener	handleLightUpdatePacked	(Lnet/minecraft/network/protocol/game/ClientboundLightUpdatePacket;)V	handleLightUpdatePacket	gen
+net/minecraft/network/protocol/game/ClientboundBlockBreakAckPacket	getState	()Lnet/minecraft/world/level/block/state/BlockState;	state	gen
+net/minecraft/network/protocol/game/ClientboundLoginPacket	getDimension	()Lnet/minecraft/resources/ResourceKey;	dimension	gen
+net/minecraft/network/protocol/game/ClientboundLoginPacket	getSeed	()J	seed	gen
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getChatVisibility	()Lnet/minecraft/world/entity/player/ChatVisiblity;	chatVisibility	gen
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getMainHand	()Lnet/minecraft/world/entity/HumanoidArm;	mainHand	gen
+net/minecraft/server/level/ChunkMap	noPlayersCloseForSpawning	(Lnet/minecraft/world/level/ChunkPos;)Z	anyPlayerCloseEnoughForSpawning	gen
+net/minecraft/tags/Tag$BuilderEntry	getEntry	()Lnet/minecraft/tags/Tag$Entry;	entry	gen
+net/minecraft/tags/Tag$BuilderEntry	getSource	()Ljava/lang/String;	source	gen
+net/minecraft/world/entity/ai/behavior/AnimalPanic	PANIC_DISTANCE_HORIZANTAL	:I	PANIC_DISTANCE_HORIZONTAL	gen
+net/minecraft/world/entity/ai/control/LookControl	isHasWanted	()Z	isLookingAtTarget	gen
+net/minecraft/world/entity/animal/Fox$FoxPanicGoal	canUse	()Z	shouldPanic	gen
+net/minecraft/world/entity/animal/Panda$PandaPanicGoal	canUse	()Z	shouldPanic	gen
+net/minecraft/world/entity/animal/PolarBear$PolarBearPanicGoal	canUse	()Z	shouldPanic	gen
+net/minecraft/world/entity/monster/Silverfish	checkSliverfishSpawnRules	(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/entity/MobSpawnType;Lnet/minecraft/core/BlockPos;Ljava/util/Random;)Z	checkSilverfishSpawnRules	gen
+net/minecraft/world/level/BlockEventData	getBlock	()Lnet/minecraft/world/level/block/Block;	block	gen
+net/minecraft/world/level/block/state/properties/Property$Value	getProperty	()Lnet/minecraft/world/level/block/state/properties/Property;	property	gen
+net/minecraft/world/level/chunk/ChunkAccess	getOrCreateSection	(I)Lnet/minecraft/world/level/chunk/LevelChunkSection;	getSection	gen
+net/minecraft/world/level/chunk/ChunkGenerator	strongholdSeed	:J	ringPlacementSeed	gen
+net/minecraft/world/level/entity/EntitySectionStorage	forEachAccessibleSection	(Lnet/minecraft/world/phys/AABB;Ljava/util/function/Consumer;)V	forEachAccessibleNonEmptySection	gen
+net/minecraft/world/level/entity/PersistentEntitySectionManager	isPositionTicking	(Lnet/minecraft/core/BlockPos;)Z	canPositionTick	gen
+net/minecraft/world/level/entity/PersistentEntitySectionManager	isPositionTicking	(Lnet/minecraft/world/level/ChunkPos;)Z	canPositionTick	gen
+net/minecraft/world/level/levelgen/feature/RuinedPortalFeature	MIN_Y	:I	MIN_Y_INDEX	gen
+net/minecraft/world/level/levelgen/feature/StructurePieceType	setPieceId	(Lnet/minecraft/world/level/levelgen/feature/StructurePieceType;Ljava/lang/String;)Lnet/minecraft/world/level/levelgen/feature/StructurePieceType;	setFullContextPieceId	gen
+net/minecraft/world/level/levelgen/structure/BoundingBox	inflate	(I)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;	inflatedBy	gen
+net/minecraft/world/level/storage/LevelSummary	requiresConversion	:Z	requiresManualConversion	gen
+# 1.18 BlockStateParser.getTag() answers a TagKey; the 1.16/1.17 one (a ResourceLocation) is the stand-in's getTagId (v1_19_2/migrate/BlockStateParser1192)
+net/minecraft/commands/arguments/blocks/BlockStateParser	getTag	()Lnet/minecraft/resources/ResourceLocation;	getTagId	hand

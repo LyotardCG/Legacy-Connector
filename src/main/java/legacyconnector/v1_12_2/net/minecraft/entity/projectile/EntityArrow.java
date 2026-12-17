@@ -217,6 +217,23 @@ public abstract class EntityArrow extends Entity implements IProjectile {
         if (!mcc$get$isDead(this) && !inGround) setPosition(nx, ny, nz);
     }
 
+    @Override
+    public boolean mcc$impact(RayTraceResult hit) {
+        if (inGround) return true;
+        if (hit.entityHit == null) {
+            // A block hit a modern caller reports (a shield's wall) may have no block in the world behind it: the arrow stops at the hit point
+            // instead of sticking in; the caller decides what follows (a shield sends it back out), a real block catches it on its next update.
+            setPosition(hit.hitVec.x, hit.hitVec.y, hit.hitVec.z);
+            mcc$set$motionX(this, 0.0D);
+            mcc$set$motionY(this, 0.0D);
+            mcc$set$motionZ(this, 0.0D);
+            ticksInAir = 0;
+            return true;
+        }
+        onHit(hit);
+        return true;
+    }
+
     /** What happens on a hit: an entity is hurt (knocked back, set on fire) and the arrow removed; a block makes it stick. */
     protected void onHit(RayTraceResult result) {
         if (mcc$entity == null || result == null) return;

@@ -49,4 +49,10 @@ public final class ApiCompatClient {
         var ext = net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions.of(block);
         return ext == net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions.DEFAULT ? null : ext;
     }
+
+    /** 1.20.1 {@code Minecraft.isConnectedToRealms()}: gone in 1.21.1, the connected server's {@code ServerData} knows whether it is a Realm. */
+    public static boolean isConnectedToRealms(net.minecraft.client.Minecraft mc) {
+        var server = mc.getCurrentServer();
+        return server != null && server.isRealm();
+    }
 }

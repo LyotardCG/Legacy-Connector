@@ -1,6 +1,6 @@
 # Estimate: legacy 1.16.5 Forge mods on NeoForge 1.21.1
 
-Research note, 2026-11-24. **Scoping only: no 1.16.5 support exists in the layer.** The plan ([1.16 to 1.19 plan](Legacy-1.16-1.19-Plan.md)) calls it stage A (1.16.5 to 1.18.2), "largest; three eras in one".
+Research note, 2026-11-24. **Status 2026-12-14: forward stage A1 (1.16.5 to 1.17.1) is started; what is built and the link numbers on ATM 6 are on [Legacy-1.16.5](Legacy-1.16.5.md).** The rest of this page is the scoping measurement of 2026-11-24. The plan ([1.16 to 1.19 plan](Legacy-1.16-1.19-Plan.md)) calls it stage A (1.16.5 to 1.18.2), "largest; three eras in one".
 This page measures it the way the [1.19.2](Legacy-1.19.2-Estimate.md) and [1.18.2](Legacy-1.18.2-Estimate.md) pages did: 442 real Forge 1.16.5 jars, brought to Mojang names of their own version,
 checked against Minecraft 1.21.1 + NeoForge, and every unresolved symbol walked along 1.16.5 to 1.18.2 to 1.19.2 to 1.20.1. Back to [Home](Home.md).
 Data: `tools/dev/agent-tasks/1.16.5-symbols.md` (top 300 symbols), `1.16.5-gap-jars.tsv` (per jar), `1.16.5-gap-summary.txt` (all counts).

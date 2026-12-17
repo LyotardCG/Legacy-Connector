@@ -233,11 +233,13 @@ public class StructureVillagePieces {
 
         /** The door of the village's style: acacia in savanna villages, spruce in taiga villages, oak elsewhere. */
         protected legacyconnector.v1_12_2.net.minecraft.block.BlockDoor biomeDoor() {
-            return switch (this.structureType) {
+            legacyconnector.v1_12_2.net.minecraft.block.BlockDoor door = switch (this.structureType) {
                 case 2 -> legacyconnector.v1_12_2.net.minecraft.init.Blocks.ACACIA_DOOR;
                 case 3 -> legacyconnector.v1_12_2.net.minecraft.init.Blocks.SPRUCE_DOOR;
                 default -> legacyconnector.v1_12_2.net.minecraft.init.Blocks.OAK_DOOR;
             };
+            // coremod hook site (no-op unless listed)
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.villageDoor(this.startPiece, door);
         }
 
         /** Whether the block at a piece position is air. */
@@ -425,6 +427,8 @@ public class StructureVillagePieces {
                 }
             }
             this.spawnVillagers(worldIn, sbb, 2, 1, 2, 1);
+            // coremod hook site (no-op unless listed): the church is built (both listed places are one hook; it decorates the built church, so it runs once here)
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.churchBuilt(worldIn, randomIn, sbb, this);
             return true;
         }
 

@@ -1,7 +1,7 @@
 package org.kylepitcock.legacyconnector.vb1_7_3;
 
 import legacyconnector.vb1_7_3.net.minecraft.src.BaseMod;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.kylepitcock.legacyconnector.core.LegacyModRecord;
 import org.kylepitcock.legacyconnector.core.LegacyPlatform;
 import org.kylepitcock.legacyconnector.core.synth.Synth;

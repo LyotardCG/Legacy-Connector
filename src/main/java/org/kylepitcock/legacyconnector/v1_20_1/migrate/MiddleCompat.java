@@ -52,12 +52,35 @@ public final class MiddleCompat {
 
     /** {@code new ItemStack(ItemLike, int, CompoundTag capabilities)}: the capability tag has no meaning any more. */
     public static ItemStack newStack(net.minecraft.world.level.ItemLike item, int count, CompoundTag capNbt) {
+        return newStack(item, count);
+    }
+
+    /**
+     * {@code new ItemStack(ItemLike)} and {@code (ItemLike, int)}: 1.20.1 took a null item (a registry field not filled yet, an optional compat item)
+     * and made an empty stack ({@code isEmpty()} was true for a null item); 1.21.1 throws. The empty stack keeps the mod going as it did.
+     */
+    public static ItemStack newStack(net.minecraft.world.level.ItemLike item) {
+        return newStack(item, 1);
+    }
+
+    public static ItemStack newStack(net.minecraft.world.level.ItemLike item, int count) {
+        if (item == null || item.asItem() == null) return ItemStack.EMPTY;
         return new ItemStack(item, count);
     }
 
     /** {@code ItemStack.getAllEnchantments()}. */
     public static java.util.Map<LegacyEnchantment, Integer> getAllEnchantments(ItemStack stack) {
-        return HolderCompat.getEnchantments(stack);
+        // the gameplay enchantments, as the 1.20.1 method asked the item's hook (a tool adding levels through it); the stored ones without registries
+        net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.item.enchantment.Enchantment> lookup;
+        try {
+            lookup = MigrateContext.provider().lookup(net.minecraft.core.registries.Registries.ENCHANTMENT).orElse(null);
+        } catch (RuntimeException noRegistries) {
+            lookup = null;
+        }
+        if (lookup == null) return HolderCompat.getEnchantments(stack);
+        java.util.Map<LegacyEnchantment, Integer> out = new java.util.LinkedHashMap<>();
+        for (var e : stack.getAllEnchantments(lookup).entrySet()) out.put(LegacyEnchantments.legacy(e.getKey()), e.getIntValue());
+        return out;
     }
 
     /** {@code ItemStack.onBlockStartBreak(BlockPos, Player)}: the hook is gone; the break goes on. */
@@ -143,11 +166,14 @@ public final class MiddleCompat {
         return canEquip(stack.getItem(), stack, slot, entity);
     }
 
-    /** {@code Item.getAttributeModifiers(EquipmentSlot, ItemStack)}: the modifiers of the stack's component for that slot. */
+    /** {@code Item.getAttributeModifiers(EquipmentSlot, ItemStack)}: dispatch the mod override without posting the stack's attribute event again. */
     public static Multimap<Attribute, AttributeModifier> getAttributeModifiers(Item item, EquipmentSlot slot, ItemStack stack) {
-        ImmutableMultimap.Builder<Attribute, AttributeModifier> out = ImmutableMultimap.builder();
-        stack.getAttributeModifiers().forEach(slot, (attribute, modifier) -> out.put(attribute.value(), modifier));
-        return out.build();
+        return item instanceof LegacyStackAttributeSource source ? source.getAttributeModifiers(slot, stack) : superAttributeModifiers(item, slot, stack);
+    }
+
+    /** Forge's default stack hook delegates to the slot-only hook; a super call must not enter the stack override or its event. */
+    public static Multimap<Attribute, AttributeModifier> superAttributeModifiers(Item item, EquipmentSlot slot, ItemStack stack) {
+        return item instanceof LegacyAttributeSource source ? source.getDefaultAttributeModifiers(slot) : EntityCompat.defaultAttributeModifiers(item, slot);
     }
 
     // ------------------------------------------------------------------ enchantment queries (registry lookups now)
@@ -271,7 +297,7 @@ public final class MiddleCompat {
 
     /** {@code LivingEntity.curePotionEffects(ItemStack)}: a curative item cures like milk. */
     public static boolean curePotionEffects(LivingEntity entity, ItemStack curativeItem) {
-        return entity.removeEffectsCuredBy(net.neoforged.neoforge.common.EffectCures.MILK);
+        return entity.removeEffectsCuredBy(net.minecraftforge.common.EffectCures.MILK);
     }
 
     /** {@code LivingEntity.removeEffectNoUpdate(MobEffect)}. */
@@ -381,6 +407,8 @@ public final class MiddleCompat {
 
     /** {@code AttributeModifier.getId()}: the UUID a 1.20.1 modifier was built from (a fresh stable one for modifiers made natively). */
     public static java.util.UUID modifierUuid(AttributeModifier modifier) {
+        if (modifier.id().equals(net.minecraft.world.item.Item.BASE_ATTACK_DAMAGE_ID)) return EntityCompat.baseAttackDamageUuid();
+        if (modifier.id().equals(net.minecraft.world.item.Item.BASE_ATTACK_SPEED_ID)) return EntityCompat.baseAttackSpeedUuid();
         String path = modifier.id().getPath();
         if (path.startsWith("modifier/")) {
             try {
@@ -540,8 +568,8 @@ public final class MiddleCompat {
     }
 
     /** The answer of a bridged {@code canSustainPlant} override: a yes or a no, never "ask the default". */
-    public static net.neoforged.neoforge.common.util.TriState triState(boolean value) {
-        return value ? net.neoforged.neoforge.common.util.TriState.TRUE : net.neoforged.neoforge.common.util.TriState.FALSE;
+    public static net.minecraftforge.common.util.TriState triState(boolean value) {
+        return value ? net.minecraftforge.common.util.TriState.TRUE : net.minecraftforge.common.util.TriState.FALSE;
     }
 
     /**
@@ -607,9 +635,9 @@ public final class MiddleCompat {
     public static boolean stateCanSustainPlant(BlockState soil, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction facing,
             legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable) {
         BlockState plant = plantableOf(plantable).getPlant(level, pos.relative(facing));
-        net.neoforged.neoforge.common.util.TriState answer = soil.canSustainPlant(level, pos, facing, plant);
-        if (answer == net.neoforged.neoforge.common.util.TriState.TRUE) return true;
-        if (answer == net.neoforged.neoforge.common.util.TriState.FALSE) return false;
+        net.minecraftforge.common.util.TriState answer = soil.canSustainPlant(level, pos, facing, plant);
+        if (answer == net.minecraftforge.common.util.TriState.TRUE) return true;
+        if (answer == net.minecraftforge.common.util.TriState.FALSE) return false;
         return defaultCanSustainPlant(soil, level, pos, facing, plantable);
     }
 
@@ -670,8 +698,7 @@ public final class MiddleCompat {
 
     /** {@code Ingredient.fromJson(JsonElement, boolean allowEmpty)}. */
     public static net.minecraft.world.item.crafting.Ingredient ingredientFromJson(com.google.gson.JsonElement json, boolean allowEmpty) {
-        var codec = allowEmpty ? net.minecraft.world.item.crafting.Ingredient.CODEC : net.minecraft.world.item.crafting.Ingredient.CODEC_NONEMPTY;
-        return codec.parse(com.mojang.serialization.JsonOps.INSTANCE, json).getOrThrow(com.google.gson.JsonParseException::new);
+        return MiscCompat.parseIngredient(json, allowEmpty ? net.minecraft.world.item.crafting.Ingredient.CODEC : net.minecraft.world.item.crafting.Ingredient.CODEC_NONEMPTY);
     }
 
     /** {@code Ingredient.isVanilla()}: no custom ingredient type behind it. */
@@ -679,14 +706,32 @@ public final class MiddleCompat {
         return ingredient.isSimple();
     }
 
-    /** {@code Ingredient.checkInvalidation()}: ingredients no longer cache a stack list that needs invalidating. */
+    private static final java.util.concurrent.atomic.AtomicInteger INGREDIENT_GENERATION = new java.util.concurrent.atomic.AtomicInteger();
+    private static final java.util.concurrent.ConcurrentMap<net.minecraft.world.item.crafting.Ingredient, Integer> VALID_INGREDIENTS =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** Forge's generation check also invalidates caches maintained by legacy subclasses. */
     public static boolean checkInvalidation(net.minecraft.world.item.crafting.Ingredient ingredient) {
-        return false;
+        if (VALID_INGREDIENTS.getOrDefault(ingredient, 0) == INGREDIENT_GENERATION.get()) return false;
+        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.AbstractIngredient legacy) {
+            legacy.mcc$invalidate();
+        } else {
+            invalidate(ingredient);
+        }
+        return true;
     }
 
-    public static void invalidate(net.minecraft.world.item.crafting.Ingredient ingredient) {}
+    public static void markValid(net.minecraft.world.item.crafting.Ingredient ingredient) {
+        VALID_INGREDIENTS.put(ingredient, INGREDIENT_GENERATION.get());
+    }
 
-    public static void invalidateAll() {}
+    public static void invalidate(net.minecraft.world.item.crafting.Ingredient ingredient) {
+        ingredient.itemStacks = null;
+    }
+
+    public static void invalidateAll() {
+        INGREDIENT_GENERATION.incrementAndGet();
+    }
 
     /** {@code Ingredient.merge(Collection)}: one ingredient accepting what any of them accepts. */
     public static net.minecraft.world.item.crafting.Ingredient merge(java.util.Collection<net.minecraft.world.item.crafting.Ingredient> ingredients) {
@@ -806,12 +851,49 @@ public final class MiddleCompat {
         return map.getValue(HolderCompat.holder(attribute));
     }
 
+    /** {@code AttributeMap.removeAttributeModifiers(map)}: 1.20.1 keyed the modifiers by attribute, 1.21.1 by attribute holder (the same erased signature). */
+    public static void mapRemoveModifiers(net.minecraft.world.entity.ai.attributes.AttributeMap map, com.google.common.collect.Multimap<?, ?> modifiers) {
+        map.removeAttributeModifiers(attributeHolderKeys(modifiers));
+    }
+
+    /** {@code AttributeMap.addTransientAttributeModifiers(map)}, keyed by attribute holders like {@link #mapRemoveModifiers}. */
+    public static void mapAddTransientModifiers(net.minecraft.world.entity.ai.attributes.AttributeMap map, com.google.common.collect.Multimap<?, ?> modifiers) {
+        map.addTransientAttributeModifiers(attributeHolderKeys(modifiers));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static com.google.common.collect.Multimap<net.minecraft.core.Holder<Attribute>, net.minecraft.world.entity.ai.attributes.AttributeModifier> attributeHolderKeys(
+            com.google.common.collect.Multimap<?, ?> modifiers) {
+        com.google.common.collect.Multimap<net.minecraft.core.Holder<Attribute>, net.minecraft.world.entity.ai.attributes.AttributeModifier> out =
+                com.google.common.collect.LinkedHashMultimap.create();
+        modifiers.forEach((key, value) -> {
+            net.minecraft.core.Holder<Attribute> holder = key instanceof Attribute a ? HolderCompat.holder(a) : (net.minecraft.core.Holder<Attribute>) key;
+            if (holder != null) out.put(holder, (net.minecraft.world.entity.ai.attributes.AttributeModifier) value);
+        });
+        return out;
+    }
+
     public static boolean supplierHasAttribute(net.minecraft.world.entity.ai.attributes.AttributeSupplier supplier, Attribute attribute) {
         return supplier.hasAttribute(HolderCompat.holder(attribute));
     }
 
     public static double supplierGetBaseValue(net.minecraft.world.entity.ai.attributes.AttributeSupplier supplier, Attribute attribute) {
         return supplier.getBaseValue(HolderCompat.holder(attribute));
+    }
+
+    /** {@code AttributeSupplier.getValue(Attribute)}: 1.21.1 takes the attribute's holder. */
+    public static double supplierGetValue(net.minecraft.world.entity.ai.attributes.AttributeSupplier supplier, Attribute attribute) {
+        return supplier.getValue(HolderCompat.holder(attribute));
+    }
+
+    /** {@code AttributeSupplier.getModifierValue(Attribute, UUID)}: the holder, and the modifier's id from its UUID. */
+    public static double supplierGetModifierValue(net.minecraft.world.entity.ai.attributes.AttributeSupplier supplier, Attribute attribute, java.util.UUID id) {
+        return supplier.getModifierValue(HolderCompat.holder(attribute), HolderCompat.modifierId(id));
+    }
+
+    /** {@code AttributeSupplier.hasModifier(Attribute, UUID)}. */
+    public static boolean supplierHasModifier(net.minecraft.world.entity.ai.attributes.AttributeSupplier supplier, Attribute attribute, java.util.UUID id) {
+        return supplier.hasModifier(HolderCompat.holder(attribute), HolderCompat.modifierId(id));
     }
 
     /** {@code AttributeInstance.removePermanentModifier(UUID)}. */

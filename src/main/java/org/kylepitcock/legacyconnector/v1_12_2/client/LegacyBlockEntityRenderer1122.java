@@ -73,7 +73,10 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
                     Tessellator.mcc$reset();
                     OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
                 }
+                boolean audit = org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass());
+                long quads0 = audit ? RenderContext.quadCount() : 0;
                 dispatcher.render(te, x, y, z, partialTick, -1, 1.0F);
+                if (audit) org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampled("tile entity", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
             }
         } finally {
             legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.setRenderPass(-1);

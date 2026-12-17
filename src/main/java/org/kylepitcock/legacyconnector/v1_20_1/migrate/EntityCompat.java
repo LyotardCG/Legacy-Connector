@@ -46,6 +46,11 @@ public final class EntityCompat {
 
     // ------------------------------------------------------------------ entities
 
+    /** {@code entity.maxUpStep} (field read): the step height, an attribute since 1.20.5. */
+    public static float maxUpStep(Entity entity) {
+        return entity.maxUpStep();
+    }
+
     /** {@code Entity.setMaxUpStep(float)}: the step height is an attribute of living entities now. */
     public static void setMaxUpStep(Entity entity, float height) {
         if (entity instanceof LivingEntity living) {
@@ -66,11 +71,32 @@ public final class EntityCompat {
 
     /** {@code Entity.getPassengersRidingOffset()}: where a rider sat (the passenger attachment point replaced it). */
     public static double passengersRidingOffset(Entity entity) {
+        return entity instanceof LegacyPassengerOffsetSource source ? source.getPassengersRidingOffset() : superPassengersRidingOffset(entity);
+    }
+
+    /** {@code super.getPassengersRidingOffset()} in a mod override: the 1.20.1 default (the override itself must not run again). */
+    public static double superPassengersRidingOffset(Entity entity) {
         return entity.getBbHeight() * 0.75D;
     }
 
+    /**
+     * 1.20.1 arrows carried their own knockback strength (Punch, or a mod's value); 1.21.1 takes it from the weapon's enchantments. A mod
+     * that sets it and reads it back in its own hit code ({@code getKnockback()}) keeps its value here, per arrow (identity keys: entity
+     * equality is by id, shared by the client and server twins).
+     */
+    private static final java.util.Map<AbstractArrow, Integer> ARROW_KNOCKBACK = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
     public static void arrowSetKnockback(AbstractArrow arrow, int knockback) {
-        // 1.21.1 arrows take their knockback from the weapon's enchantments
+        if (arrow == null) return;
+        if (knockback == 0) ARROW_KNOCKBACK.remove(arrow);
+        else ARROW_KNOCKBACK.put(arrow, knockback);
+    }
+
+    /** {@code AbstractArrow.getKnockback()}: what the mod set (0 when it never did). */
+    public static int arrowGetKnockback(AbstractArrow arrow) {
+        if (arrow == null) return 0;
+        Integer k = ARROW_KNOCKBACK.get(arrow);
+        return k == null ? 0 : k;
     }
 
     public static ItemStack noStack(EntityType<?> type) {
@@ -98,6 +124,12 @@ public final class EntityCompat {
     }
 
     public static ImmutableMap<net.minecraft.world.level.block.state.properties.Property<?>, Comparable<?>> stateValues(BlockState state) {
+        return ImmutableMap.copyOf(state.getValues());
+    }
+
+    /** {@code StateHolder.getValues()} (any state, fluid states too): an {@code ImmutableMap} in 1.20.1. */
+    public static ImmutableMap<net.minecraft.world.level.block.state.properties.Property<?>, Comparable<?>> holderValues(
+            net.minecraft.world.level.block.state.StateHolder<?, ?> state) {
         return ImmutableMap.copyOf(state.getValues());
     }
 
@@ -129,9 +161,18 @@ public final class EntityCompat {
     /** {@code Item.getDefaultAttributeModifiers(slot)}: the attribute modifiers the item carries in its components for that slot. */
     public static Multimap<Attribute, AttributeModifier> defaultAttributeModifiers(Item item, EquipmentSlot slot) {
         ImmutableMultimap.Builder<Attribute, AttributeModifier> out = ImmutableMultimap.builder();
-        for (var entry : item.components().getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
-                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY).modifiers()) {
+        var fromComponent = item.components().getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
+                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
+        for (var entry : fromComponent.modifiers()) {
             if (entry.slot().test(slot)) out.put(entry.attribute().value(), entry.modifier());
+        }
+        // An armor item keeps its defense in the item's own default modifiers (ArmorItem.defaultModifiers), not in the prototype components; a mod's
+        // super.getDefaultAttributeModifiers(slot) call must see them (Saint's Dragons reads the armor modifier's id from it).
+        var own = item.getDefaultAttributeModifiers();
+        if (own != fromComponent) {
+            for (var entry : own.modifiers()) {
+                if (entry.slot().test(slot)) out.put(entry.attribute().value(), entry.modifier());
+            }
         }
         return out.build();
     }
@@ -152,6 +193,27 @@ public final class EntityCompat {
     public static boolean attrEventAdd(ItemAttributeModifierEvent event, Attribute attribute, AttributeModifier modifier) {
         event.addModifier(HolderCompat.holder(attribute), modifier, net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND);
         return true;
+    }
+
+    /** {@code ItemAttributeModifierEvent.getModifiers()}: the modifiers that apply in the event's slot (the main hand, see {@link #attrEventSlot}), read-only as in 1.20.1. */
+    public static com.google.common.collect.Multimap<Attribute, AttributeModifier> attrEventModifiers(ItemAttributeModifierEvent event) {
+        com.google.common.collect.ImmutableMultimap.Builder<Attribute, AttributeModifier> out = com.google.common.collect.ImmutableMultimap.builder();
+        for (var entry : event.getModifiers()) {
+            if (entry.slot().test(attrEventSlot(event))) out.put(entry.attribute().value(), entry.modifier());
+        }
+        return out.build();
+    }
+
+    /** {@code ItemAttributeModifierEvent.removeModifier(Attribute, AttributeModifier)}: modifiers are keyed by their id now. */
+    public static boolean attrEventRemove(ItemAttributeModifierEvent event, Attribute attribute, AttributeModifier modifier) {
+        return modifier != null && event.removeModifier(HolderCompat.holder(attribute), modifier.id());
+    }
+
+    /** {@code ItemAttributeModifierEvent.removeAttribute(Attribute)}: answers the removed modifiers of the event's slot, as 1.20.1 did. */
+    public static java.util.Collection<AttributeModifier> attrEventRemoveAll(ItemAttributeModifierEvent event, Attribute attribute) {
+        java.util.Collection<AttributeModifier> removed = java.util.List.copyOf(attrEventModifiers(event).get(attribute));
+        event.removeAllModifiersFor(HolderCompat.holder(attribute));
+        return removed;
     }
 
     public static EquipmentSlot attrEventSlot(ItemAttributeModifierEvent event) {
@@ -194,7 +256,7 @@ public final class EntityCompat {
     }
 
     public static FlowingFluid fluidOf(Supplier<? extends FlowingFluid> fluid) {
-        return fluid.get();
+        return LiquidBlocks1201.fluidOf(fluid); // a fluid not registered yet (1.18.2: blocks first) is written in later
     }
 
     public static Fluid bucketFluid(Supplier<? extends Fluid> fluid) {
@@ -291,4 +353,65 @@ public final class EntityCompat {
             throw new UnsupportedOperationException(method.getName());
         });
     }
+
+    /**
+     * 1.20.1 {@code LivingEntity.getEquipmentSlotForItem(stack)}, a static method then (1.20.5 made it an instance method of the entity, which a static
+     * call failed to link to: IncompatibleClassChangeError). Forge 1.20.1's order: the stack's own slot, then the item's {@code Equipable} slot, else
+     * the main hand.
+     */
+    public static net.minecraft.world.entity.EquipmentSlot equipmentSlotForItem(net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.entity.EquipmentSlot slot = stack.getEquipmentSlot();
+        if (slot != null) return slot;
+        net.minecraft.world.item.Equipable equipable = net.minecraft.world.item.Equipable.get(stack);
+        return equipable != null ? equipable.getEquipmentSlot() : net.minecraft.world.entity.EquipmentSlot.MAINHAND;
+    }
+
+    /**
+     * 1.20.1 {@code BiomeSource.codec()} / {@code ChunkGenerator.codec()} answered a {@code Codec}; 1.20.5 made them {@code MapCodec}. A mod calling the old
+     * form (a mixin's {@code @Invoker}, which then stands in for it) gets the map codec as a codec. The methods are protected and overridden as protected,
+     * so they are reached by reflection (an access transformer would break the subclasses).
+     */
+    public static com.mojang.serialization.Codec<?> biomeSourceCodec(net.minecraft.world.level.biome.BiomeSource source) {
+        return codecOf(mapCodecOf(BIOME_SOURCE_CODEC, source));
+    }
+
+    public static com.mojang.serialization.Codec<?> chunkGeneratorCodec(net.minecraft.world.level.chunk.ChunkGenerator generator) {
+        return codecOf(mapCodecOf(CHUNK_GENERATOR_CODEC, generator));
+    }
+
+    /**
+     * One codec per map codec, remembered both ways: a mod looks the codec up in the registry that held codecs in 1.20.1 ({@code BIOME_SOURCE},
+     * {@code CHUNK_GENERATOR}; map codecs in 1.21.1) and gets the map codec's key (MappedRegistryCodecKeyMixin).
+     */
+    private static final java.util.Map<com.mojang.serialization.MapCodec<?>, com.mojang.serialization.Codec<?>> CODECS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<com.mojang.serialization.Codec<?>, com.mojang.serialization.MapCodec<?>> MAP_CODECS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static com.mojang.serialization.Codec<?> codecOf(com.mojang.serialization.MapCodec<?> mapCodec) {
+        return CODECS.computeIfAbsent(mapCodec, m -> {
+            com.mojang.serialization.Codec<?> codec = m.codec();
+            MAP_CODECS.put(codec, m);
+            return codec;
+        });
+    }
+
+    /** The map codec a codec of {@link #biomeSourceCodec} / {@link #chunkGeneratorCodec} stands for, or null. */
+    public static Object mapCodecFor(Object codec) {
+        return codec instanceof com.mojang.serialization.Codec<?> c ? MAP_CODECS.get(c) : null;
+    }
+
+    private static com.mojang.serialization.MapCodec<?> mapCodecOf(java.lang.reflect.Method codec, Object on) {
+        try {
+            return (com.mojang.serialization.MapCodec<?>) codec.invoke(on);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            throw new IllegalStateException(e.getCause());
+        }
+    }
+
+    private static final java.lang.reflect.Method BIOME_SOURCE_CODEC = net.neoforged.fml.util.ObfuscationReflectionHelper.findMethod(
+            net.minecraft.world.level.biome.BiomeSource.class, "codec");
+    private static final java.lang.reflect.Method CHUNK_GENERATOR_CODEC = net.neoforged.fml.util.ObfuscationReflectionHelper.findMethod(
+            net.minecraft.world.level.chunk.ChunkGenerator.class, "codec");
 }

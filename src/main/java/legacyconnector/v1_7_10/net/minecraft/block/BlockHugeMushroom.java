@@ -30,7 +30,7 @@ public class BlockHugeMushroom extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_149794_M == null) return super.getIcon(side, meta);
+        if (field_149794_M == null || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         IIcon skin = field_149794_M[field_149793_a];
         if (meta == 10 && side > 1) return field_149791_b;
         if (meta >= 1 && meta <= 9 && side == 1) return skin;
@@ -44,12 +44,11 @@ public class BlockHugeMushroom extends Block {
 
     @Override
     public int quantityDropped(Random random) {
-        return mcc$vanilla != null ? super.quantityDropped(random) : Math.max(0, random.nextInt(10) - 7);
+        return Math.max(0, random.nextInt(10) - 7);
     }
 
     @Override
     public Item getItemDropped(int meta, Random random, int fortune) {
-        if (mcc$vanilla != null) return super.getItemDropped(meta, random, fortune);
         return Item.getItemFromBlock(field_149793_a == 0 ? Blocks.brown_mushroom : Blocks.red_mushroom);
     }
 

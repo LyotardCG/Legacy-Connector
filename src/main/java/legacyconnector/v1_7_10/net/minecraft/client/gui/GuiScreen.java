@@ -81,8 +81,11 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
                     b = pre.button;
                     b.playPressSound(SoundHandler.INSTANCE);
                     actionPerformed(b);
-                    legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
-                            new legacyconnector.v1_7_10.net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(this, b, buttonList));
+                    // 1.7.10: Post only while this screen is still the current one (actionPerformed may have opened another)
+                    if (org.kylepitcock.legacyconnector.v1_7_10.client.ClientGui.currentLegacyScreen() == this) {
+                        legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                                new legacyconnector.v1_7_10.net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(this, b, buttonList));
+                    }
                 }
             }
         }
@@ -106,9 +109,12 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         this.fontRendererObj = mc.fontRenderer;
         this.width = width;
         this.height = height;
-        this.buttonList.clear();
+        // 1.7.10: the list is cleared after Pre, so buttons a Pre handler added are gone unless it cancelled (Post: ScreenEvents1710)
         if (!legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
-                new legacyconnector.v1_7_10.net.minecraftforge.client.event.GuiScreenEvent.InitGuiEvent.Pre(this, buttonList))) initGui();
+                new legacyconnector.v1_7_10.net.minecraftforge.client.event.GuiScreenEvent.InitGuiEvent.Pre(this, buttonList))) {
+            this.buttonList.clear();
+            initGui();
+        }
     }
 
     /** A stand-in of a game screen: sized and given the game, without running initGui. */

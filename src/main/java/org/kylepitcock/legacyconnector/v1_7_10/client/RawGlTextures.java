@@ -23,16 +23,35 @@ public final class RawGlTextures {
 
     /** The location drawing with the given GL texture (render thread). */
     public static ResourceLocation location(int glId) {
-        return BY_ID.computeIfAbsent(glId, id -> {
-            ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("legacyconnector", "gl/" + id);
-            Minecraft.getInstance().getTextureManager().register(rl, new Raw(id));
-            return rl;
-        });
+        ResourceLocation known = BY_ID.get(glId);
+        // GL reuses freed ids: the font sheet's id, freed by a resource reload, came back as DragonAPI's ChromatiCraft Lexicon
+        // background and the remembered location drew the font atlas over the book. A location counts only while its texture
+        // still has this id.
+        if (known != null && currentId(known) == glId) return known;
+        ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("legacyconnector", "gl/" + glId);
+        var textures = Minecraft.getInstance().getTextureManager();
+        if (!(textures.getTexture(rl, null) instanceof Raw)) textures.register(rl, new Raw(glId));
+        BY_ID.put(glId, rl);
+        return rl;
+    }
+
+    private static int currentId(ResourceLocation rl) {
+        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(rl, null);
+        if (texture == null) return -1;
+        if (texture instanceof Raw raw) return raw.rawId;
+        try {
+            return texture.getId();
+        } catch (RuntimeException e) {
+            return -1;
+        }
     }
 
     private static final class Raw extends AbstractTexture {
+        final int rawId;
+
         Raw(int glId) {
             this.id = glId;
+            this.rawId = glId;
         }
 
         @Override

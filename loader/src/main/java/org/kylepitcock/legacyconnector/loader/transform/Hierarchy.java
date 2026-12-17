@@ -61,6 +61,8 @@ public final class Hierarchy {
         // Bundled copies are removed because NeoForge provides them in another module layer.
         if (LegacyJarTransformer.isPlatformLibrary(name)) return false;
         for (String p : RUNTIME_LIBRARIES) if (name.startsWith(p)) return false;
+        // classes of addons that patch legacy classes (LegacyClassPatcher): the patched code calls them, and the addon is a loaded mod
+        if (AddonClassPatchers.providesClass(name)) return false;
         return find(name) == null;
     }
 
@@ -69,6 +71,11 @@ public final class Hierarchy {
     /** Classes jars of other legacy versions hold: not absent at run time (see {@link LegacyJarTransformer#bundledByOtherVersions}). */
     public void bundledElsewhere(java.util.Set<String> names) {
         this.bundledElsewhere = names;
+    }
+
+    /** True for a class only a jar of another legacy version holds (the jar being linked has no copy for its own version). */
+    public boolean inOtherVersion(String name) {
+        return bundledElsewhere.contains(name);
     }
 
     private ModernLibraries requiredLibs = ModernLibraries.NONE;

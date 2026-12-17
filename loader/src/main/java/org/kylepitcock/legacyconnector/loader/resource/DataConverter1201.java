@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -62,6 +63,8 @@ public final class DataConverter1201 {
     }
 
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    /** The path of {@code minecraft:empty} as a loot table file: 1.21.1 registers that table itself (BuiltInLootTables.EMPTY). */
+    static final String BUILTIN_EMPTY_LOOT_TABLE = "data/minecraft/loot_table/empty.json";
 
     /** Data folders that became singular in 1.21 (1.20.2 to 1.21 renamed them). */
     private static final Map<String, String> PLURAL_DIRS = Map.of(
@@ -81,6 +84,10 @@ public final class DataConverter1201 {
             Map.entry("forge:swim_speed", "neoforge:swim_speed"),
             Map.entry("forge:block_reach", "minecraft:player.block_interaction_range"),
             Map.entry("forge:entity_reach", "minecraft:player.entity_interaction_range"),
+            // Forge 1.19.2's names of the reach attributes (1.20 renamed them block_reach / entity_reach)
+            Map.entry("forge:reach_distance", "minecraft:player.block_interaction_range"),
+            Map.entry("forge:attack_range", "minecraft:player.entity_interaction_range"),
+            Map.entry("forge:nametag_distance", "neoforge:nametag_distance"),
             Map.entry("generic.movement_speed", "minecraft:generic.movement_speed"),
             // 1.16 renamed the camel case names (mods kept writing them: Forge 1.20.1 read them through the data fixer, 1.21.1 does not); 1.20.5 renamed the horse one
             Map.entry("generic.maxHealth", "minecraft:generic.max_health"), Map.entry("generic.followRange", "minecraft:generic.follow_range"),
@@ -103,6 +110,22 @@ public final class DataConverter1201 {
             "tools/fishing_rods", "tools/fishing_rod", "tools/tridents", "tools/spear", "tools/shears", "tools/shear");
     private static final Set<String> ITEM_PRED_HOLDERS = Set.of("item", "tool", "weapon", "mainhand", "offhand", "head", "chest", "legs", "feet", "held_item");
     private static final JsonPrimitive PATCHOULI_GUIDE = new JsonPrimitive("patchouli:guide_book");
+
+    /**
+     * Whether a mod is installed as its native 1.21.1 build (true) or not (then a legacy build of it, if any, is hosted by the layer). A data
+     * component of a mod's own (not {@code minecraft:}) exists only in its native build: legacy NBT is written as that component only when the
+     * native build is installed; for a hosted legacy build it stays the stack's custom data, which the legacy code reads as the stack's tag.
+     * The answer is recorded for the per-jar translation cache ({@code native-modid}, as the other native-build checks). Tests replace it.
+     */
+    static volatile java.util.function.Predicate<String> nativeBuild = DataConverter1201::nativeBuildInstalled;
+
+    private static boolean nativeBuildInstalled(String modId) {
+        boolean has = org.kylepitcock.legacyconnector.loader.LibraryBridges.installedModernIds().contains(modId);
+        if (org.kylepitcock.legacyconnector.loader.transform.TranslationDeps.active()) {
+            org.kylepitcock.legacyconnector.loader.transform.TranslationDeps.record("native-modid", modId, () -> String.valueOf(has));
+        }
+        return has;
+    }
     private static final Pattern POTION = Pattern.compile("Potion\\s*:\\s*[\"']([^\"']+)[\"']");
     private static final Pattern ENCHANT_ENTRY = Pattern.compile("\\{\\s*(?:id\\s*:\\s*[\"']([^\"']+)[\"']\\s*,\\s*lvl\\s*:\\s*(\\d+)\\s*[sS]?|lvl\\s*:\\s*(\\d+)\\s*[sS]?\\s*,\\s*id\\s*:\\s*[\"']([^\"']+)[\"'])\\s*\\}");
 
@@ -196,8 +219,11 @@ public final class DataConverter1201 {
         return path + suffix;
     }
 
-    /** {@code forge:ingots/iron} or {@code #forge:ingots/iron} to {@code c:...}; anything else unchanged. */
-    static String mapTag(String s) {
+    /**
+     * {@code forge:ingots/iron} or {@code #forge:ingots/iron} to {@code c:...}; anything else unchanged. Public: the runtime's {@code ConventionTags1201}
+     * maps the tag keys a legacy mod builds in code with the same table.
+     */
+    public static String mapTag(String s) {
         boolean hash = s.startsWith("#");
         String id = hash ? s.substring(1) : s;
         if (!id.startsWith("forge:")) return s;
@@ -243,6 +269,12 @@ public final class DataConverter1201 {
     /** Converts one resource entry. Apart from binary structure NBT, entries other than data/assets JSON keep their bytes and mapped path. */
     public static List<Out> convert(String path, byte[] data, Stats stats) {
         String np = mapPath(path);
+        // 1.20.1's loot data manager put the built-in empty table over a pack's minecraft:empty, so the file never counted; 1.21.1 registers both and
+        // fails the world load on the duplicate key (Occultism ships one). Dropped: the table stays the built-in empty one, as in 1.20.1
+        if (np.equals(BUILTIN_EMPTY_LOOT_TABLE)) {
+            stats.add("builtin_empty_loot_table");
+            return List.of();
+        }
         boolean dataJson = path.startsWith("data/") && path.endsWith(".json");
         boolean model = path.startsWith("assets/") && path.endsWith(".json") && path.contains("/models/");
         int namespaceEnd = path.startsWith("assets/") ? path.indexOf('/', "assets/".length()) : -1;
@@ -259,6 +291,20 @@ public final class DataConverter1201 {
                 shader = withFog;
             }
             return List.of(new Out(np, shader));
+        }
+        if (namespaceEnd > "assets/".length() && path.startsWith("/shaders/core/", namespaceEnd) && path.endsWith(".json")) {
+            List<Out> shader = LegacyShaderConverter.restoreRemovedVanillaPrograms(path.substring("assets/".length(), namespaceEnd), np, data);
+            if (shader != null) {
+                stats.add("shader_removed_vanilla_program");
+                return shader;
+            }
+        }
+        if (namespaceEnd > "assets/".length() && path.startsWith("/shaders/post/", namespaceEnd) && path.endsWith(".json")) {
+            List<Out> post = LegacyShaderConverter.restoreRemovedPostPrograms(path.substring("assets/".length(), namespaceEnd), np, data);
+            if (post != null) {
+                stats.add("shader_removed_post_program");
+                return post;
+            }
         }
         if (path.startsWith("assets/") && path.endsWith(".json") && path.contains("/animations/")) {
             byte[] fixed = GeckoAnimations1201.fix(data);
@@ -324,13 +370,27 @@ public final class DataConverter1201 {
                     c.hit("item_modifier_array");
                 }
                 itemModifier(root, c);
+                loot(root, c); // the remaining function renames (copy_nbt, looting_enchant, ...) are the loot table ones
             }
             if (np.contains("/palladium/powers/") && root.isJsonObject()) {
                 palladiumPower(root.getAsJsonObject(), c);
             }
+            if (np.contains("/modifiers/advancements/") && root.isJsonObject()) advancementModifierGroup(root.getAsJsonObject(), c);
             if (dir.equals("loot_table") || dir.equals("loot_modifiers") || dir.equals("predicate")) loot(root, c);
             if (dir.equals("dimension_type") && root.isJsonObject()) dimensionType(root.getAsJsonObject(), c);
+            if (dir.equals("damage_type") && root.isJsonObject()) damageType(root.getAsJsonObject(), c);
             if (np.contains("/worldgen/structure_set/") && root.isJsonObject()) structureSet(root.getAsJsonObject(), c);
+            if (np.contains("/worldgen/template_pool/") && root.isJsonObject()) templatePool(root.getAsJsonObject(), c);
+            if (tagShapedRegistryFile(np, root)) {
+                // a tag written into a data pack registry folder (no tag directory of that name in 1.20.1, so the layer's reader ignored it): 1.21.1 would try to decode it as the registry's element and fail the whole load
+                stats.add("registry_tag_shaped");
+                return List.of();
+            }
+            if (np.contains("/worldgen/noise_settings/") && root.isJsonObject() && NoiseSettings1165.isOld(root.getAsJsonObject())) {
+                // 1.16/1.17 noise configuration: no exact 1.21 form; a look-alike router, reported as an approximation
+                root = NoiseSettings1165.approximate(root.getAsJsonObject());
+                c.hit("noise_settings_approximated");
+            }
             if (np.contains("/worldgen/") || dir.equals("dimension_type")) worldgenShapes(root, c);
             if (np.contains("/lithostitched/worldgen_modifier/") && root.isJsonObject()) modLoadedPredicate(root.getAsJsonObject(), c);
             // a tag file with "replace": "false" (a string; 1.20.1 read it leniently) is a boolean in 1.21
@@ -348,6 +408,24 @@ public final class DataConverter1201 {
         }
         c.flush(stats);
         return outs;
+    }
+
+    /**
+     * A damage type whose "effects" / "scaling" / "death_message_type" is not one of the 1.21.1 enum names (a mod wrote "effects": "none"): 1.20.1
+     * read these optional fields leniently and fell back to the default, 1.21.1 rejects the whole damage type, and with it the registry load (no world opens).
+     */
+    static void damageType(JsonObject o, Ctx c) {
+        String[][] enums = {
+            {"effects", "hurt,thorns,drowning,burning,poking,freezing"},
+            {"scaling", "never,when_caused_by_living_non_player,always"},
+            {"death_message_type", "default,fall_variants,intentional_game_design"}};
+        for (String[] e : enums) {
+            if (!o.has(e[0])) continue;
+            JsonElement v = o.get(e[0]);
+            if (v.isJsonPrimitive() && v.getAsJsonPrimitive().isString() && java.util.Arrays.asList(e[1].split(",")).contains(v.getAsString())) continue;
+            o.remove(e[0]);
+            c.hit("damage_type_enum");
+        }
     }
 
     /**
@@ -385,6 +463,12 @@ public final class DataConverter1201 {
     /** Converts a whole set of entries (a jar's resources);{@code pack.mcmeta} is brought to the 1.21.1 formats, using what the set contains. */
     public static Map<String, byte[]> convertAll(Map<String, byte[]> entries, Stats stats) {
         entries = applyOverlays(entries, stats);
+        // Patchouli books in the pre-1.20 layout (contents in data/, extension books): Patchouli 1.20+ throws on them (PatchouliBooks1201)
+        entries = PatchouliBooks1201.apply(entries, stats);
+        // 1.16 noise settings with the biomes of the dimensions that use them (an approximation: NoiseSettings1165)
+        entries = NoiseSettings1165.applyAll(entries, stats);
+        // 1.16 configured features (decorated chains) as configured + placed features, biomes listing placed ones
+        entries = Worldgen1165.applyAll(entries, stats);
         boolean hasAssets = false;
         boolean hasData = false;
         for (String n : entries.keySet()) {
@@ -400,6 +484,12 @@ public final class DataConverter1201 {
                 out.put(name, converted);
                 continue;
             }
+            if (name.endsWith("/pack.mcmeta")) {   // a pack inside the jar (a built-in resource or data pack the mod adds through a pack finder)
+                byte[] converted = packDescription(e.getValue());
+                if (converted != e.getValue()) stats.add("pack_description");
+                out.put(name, converted);
+                continue;
+            }
             if (name.startsWith("data/") || name.startsWith("assets/")) {
                 List<Out> converted;
                 try {
@@ -410,6 +500,12 @@ public final class DataConverter1201 {
                     converted = List.of(new Out(mapPath(name), e.getValue()));
                 }
                 for (Out o : converted) {
+                    if (o.path().equals(BUILTIN_EMPTY_LOOT_TABLE)) {
+                        // 1.18.2-1.20.1 ignored a pack's minecraft:empty loot table ("Datapack tried to redefine ... ignoring"); 1.21.1 registers its own
+                        // after the pack's tables and throws on the duplicate key, which stops the server's data pack load
+                        stats.add("empty_loot_table_dropped");
+                        continue;
+                    }
                     byte[] previous = out.get(o.path());
                     out.put(o.path(), previous != null && o.path().contains("/tags/") ? mergeTags(previous, o.data()) : o.data());
                 }
@@ -417,8 +513,51 @@ public final class DataConverter1201 {
                 out.put(name, e.getValue());
             }
         }
+        dropSelfTagReferences(out, stats);
         emptyTagsForUnknownReferences(out, stats);
+        bannerPatternsOfMods(out, stats);
         return out;
+    }
+
+    /**
+     * Banner patterns were a static registry in 1.20.1 (a mod registered {@code new BannerPattern("hash")} in code) and are a data pack registry in 1.21.1, so a
+     * mod's patterns do not exist there and every tag naming them (Botania's {@code pattern_item/*}) fails to load. The patterns of a mod are the banner textures
+     * it ships ({@code assets/<ns>/textures/entity/banner/<name>.png}) and the entries of its {@code banner_pattern} tags: each one without a file of its own gets
+     * {@code data/<ns>/banner_pattern/<name>.json} (the texture under the same id, the translation key the 1.20.1 language files used).
+     */
+    private static void bannerPatternsOfMods(Map<String, byte[]> out, Stats stats) {
+        Set<String> wanted = new TreeSet<>();
+        for (var e : out.entrySet()) {
+            String n = e.getKey();
+            if (n.startsWith("assets/") && n.endsWith(".png")) {
+                String[] p = n.split("/", 3);
+                String tail = p.length == 3 ? p[2] : "";
+                if (p[1].equals("minecraft") || !tail.startsWith("textures/entity/banner/")) continue;
+                wanted.add(p[1] + ":" + tail.substring("textures/entity/banner/".length(), tail.length() - 4));
+            } else if (n.startsWith("data/") && n.endsWith(".json") && n.contains("/tags/banner_pattern/")) {
+                try {
+                    JsonElement values = JsonParser.parseString(new String(e.getValue(), StandardCharsets.UTF_8)).getAsJsonObject().get("values");
+                    if (values == null || !values.isJsonArray()) continue;
+                    for (JsonElement v : values.getAsJsonArray()) {
+                        String id = v.isJsonPrimitive() ? v.getAsString() : v.isJsonObject() && v.getAsJsonObject().has("id") ? v.getAsJsonObject().get("id").getAsString() : null;
+                        if (id != null && !id.startsWith("#") && id.contains(":") && !id.startsWith("minecraft:")) wanted.add(id);
+                    }
+                } catch (RuntimeException ex) {
+                    // a tag file the game will reject by itself
+                }
+            }
+        }
+        for (String id : wanted) {
+            int colon = id.indexOf(':');
+            String ns = id.substring(0, colon), path = id.substring(colon + 1);
+            String file = "data/" + ns + "/banner_pattern/" + path + ".json";
+            if (out.containsKey(file)) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("asset_id", id);
+            o.addProperty("translation_key", "block.minecraft.banner." + ns + "." + path.replace('/', '.'));
+            out.put(file, bytes(o));
+            stats.add("banner_patterns");
+        }
     }
 
     /**
@@ -556,6 +695,45 @@ public final class DataConverter1201 {
         for (int i = 0; i < added; i++) stats.add("empty_tags");
     }
 
+    /**
+     * A tag that names itself: the Forge tag {@code forge:claws} becomes {@code c:claws}, so a mod's {@code c:claws} that included {@code #forge:claws} (both
+     * spellings, as 1.20.1 packs commonly wrote them) now includes itself. 1.21.1 sorts tags by their references and recurses without end on such an entry
+     * (a StackOverflowError: the data packs fail and no world opens). The entry adds nothing, so it goes. Runs after tag files of one path were merged.
+     */
+    static void dropSelfTagReferences(Map<String, byte[]> out, Stats stats) {
+        for (Map.Entry<String, byte[]> e : out.entrySet()) {
+            String n = e.getKey();
+            if (!n.startsWith("data/") || !n.endsWith(".json")) continue;
+            int tags = n.indexOf("/tags/");
+            if (tags < 0 || n.indexOf('/', 5) != tags) continue; // data/<ns>/tags/...
+            String ns = n.substring(5, tags);
+            String rest = n.substring(tags + 6, n.length() - 5);
+            int typeEnd = rest.startsWith("worldgen/") ? rest.indexOf('/', 9) : rest.indexOf('/');
+            if (typeEnd < 0) continue;
+            String self = "#" + ns + ":" + rest.substring(typeEnd + 1);
+            String text = new String(e.getValue(), StandardCharsets.UTF_8);
+            if (!text.contains(self)) continue;
+            try {
+                JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+                if (!root.has("values") || !root.get("values").isJsonArray()) continue;
+                JsonArray kept = new JsonArray();
+                boolean dropped = false;
+                for (JsonElement v : root.getAsJsonArray("values")) {
+                    String id = v.isJsonPrimitive() ? v.getAsString()
+                            : v.isJsonObject() && v.getAsJsonObject().has("id") ? v.getAsJsonObject().get("id").getAsString() : null;
+                    if (self.equals(id)) dropped = true;
+                    else kept.add(v);
+                }
+                if (!dropped) continue;
+                root.add("values", kept);
+                e.setValue(bytes(root));
+                stats.add("self_tag_reference");
+            } catch (RuntimeException ignored) {
+                // not a tag object: left as it is
+            }
+        }
+    }
+
     /** Two tag files that landed on one path (data/forge/tags/items/glass.json and data/forge/tags/items/glass_blocks.json both become c:glass_blocks): their values add up. */
     private static byte[] mergeTags(byte[] a, byte[] b) {
         try {
@@ -585,6 +763,7 @@ public final class DataConverter1201 {
             range.add(0);
             range.add(Integer.MAX_VALUE);
             pack.add("supported_formats", range);
+            if (pack.has("description")) pack.add("description", lenientColors(pack.get("description")));
             pack.remove("forge:resource_pack_format");
             pack.remove("forge:data_pack_format");
             o.remove("forge:resource_pack_format");
@@ -595,6 +774,46 @@ public final class DataConverter1201 {
             // lenient JSON with comments: a plain replacement of the number
             return json.replaceAll("(\"pack_format\"\\s*:\\s*)\\d+", "$1" + (hasData ? 48 : 34)).getBytes(StandardCharsets.UTF_8);
         }
+    }
+
+    /** The 16 named text colours; 1.20.1 also took {@code #RRGGBB}. */
+    private static final Set<String> COLOR_NAMES = Set.of("black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray",
+            "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white");
+
+    /**
+     * The description of a pack inside the jar, read leniently as 1.20.1 did: an unknown colour name ({@code "grey"}) left the text uncoloured there, while
+     * 1.21.1 rejects the whole pack metadata (the pack is missing, and a pack finder that hands the repository its null pack stops the game). The same
+     * bytes come back when nothing changes.
+     */
+    static byte[] packDescription(byte[] data) {
+        try {
+            JsonElement root = JsonParser.parseString(new String(data, StandardCharsets.UTF_8));
+            if (!root.isJsonObject() || !root.getAsJsonObject().has("pack") || !root.getAsJsonObject().get("pack").isJsonObject()) return data;
+            JsonObject pack = root.getAsJsonObject().getAsJsonObject("pack");
+            if (!pack.has("description")) return data;
+            JsonElement before = pack.get("description").deepCopy();
+            JsonElement after = lenientColors(pack.get("description"));
+            if (after.equals(before)) return data;
+            pack.add("description", after);
+            return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
+            return data;
+        }
+    }
+
+    /** A text component without the {@code color} values 1.20.1 ignored (neither a named colour nor {@code #RRGGBB}); changes objects in place. */
+    static JsonElement lenientColors(JsonElement text) {
+        if (text.isJsonArray()) {
+            for (JsonElement part : text.getAsJsonArray()) lenientColors(part);
+        } else if (text.isJsonObject()) {
+            JsonObject o = text.getAsJsonObject();
+            if (o.has("color") && o.get("color").isJsonPrimitive()) {
+                String color = o.get("color").getAsString();
+                if (!COLOR_NAMES.contains(color) && !color.matches("#[0-9a-fA-F]{6}")) o.remove("color");
+            }
+            for (String key : new String[] {"extra", "with"}) if (o.has(key)) lenientColors(o.get(key));
+        }
+        return text;
     }
 
     // ---- the file-level state ---------------------------------------------------------------------------------------------------
@@ -727,6 +946,24 @@ public final class DataConverter1201 {
                     if (!r.equals(s)) o.addProperty(k, r);
                 } else {
                     generic(v, c, model);
+                }
+            }
+            if (!model) {
+                // maps keyed by a registry id (an id-to-modifier mapping): a key that is a renamed id is renamed too
+                for (Map.Entry<String, String> rename : RENAMED_IDS.entrySet()) {
+                    if (o.has(rename.getKey()) && !o.has(rename.getValue())) {
+                        o.add(rename.getValue(), o.remove(rename.getKey()));
+                        c.hit("renamed_ids");
+                    }
+                }
+                // a map keyed by attribute id ({"forge:reach_distance": [modifiers]}): Forge's attribute ids are renamed (keys of other namespaces stay)
+                for (String k : new ArrayList<>(o.keySet())) {
+                    if (!k.startsWith("forge:")) continue;
+                    String r = mapAttributeId(k);
+                    if (!r.equals(k) && !o.has(r)) {
+                        o.add(r, o.remove(k));
+                        c.hit("attribute_ids");
+                    }
                 }
             }
             wrapIngredientArrays(o, c);
@@ -931,8 +1168,10 @@ public final class DataConverter1201 {
                     r.add("conditions", branch.get("conditions"));
                 }
                 Ctx bc = new Ctx();
+                JsonObject original = keepsOriginal(r) ? r.deepCopy() : null;
                 recipeBody(r, bc);
                 generic(r, bc, false);
+                keepOriginal(r, original, bc);
                 c.categories.addAll(bc.categories);
                 String p = i == 0 ? path : path.substring(0, path.length() - 5) + "_alt" + i + ".json";
                 outs.add(new Out(p, bytes(r)));
@@ -941,10 +1180,42 @@ public final class DataConverter1201 {
             // a conditional recipe without any usable branch is nothing at all (1.21.1 has no such serializer, so the file would fail to parse)
             return outs;
         }
+        JsonObject original = keepsOriginal(o) ? o.deepCopy() : null;
         recipeBody(o, c);
         generic(o, c, false);
+        keepOriginal(o, original, c);
         outs.add(new Out(path, bytes(o)));
         return outs;
+    }
+
+    /**
+     * The key under which a reshaped recipe of a mod's type keeps its original form. Whether that type's serializer is a 1.21.1 one (a native build of the
+     * mod: it reads the reshaped form and ignores this key) or the hosted legacy mod's own {@code fromJson} (it reads {@code "item"}, {@code processingTime},
+     * a bare result name ...) is not known per jar: the hosted serializer is handed the original ({@code RecipeCompat.legacyView}), the native one the
+     * reshaped recipe. Before, a hosted Create, Productive Bees ... could not read its own recipes (Missing item, expected to find a string).
+     */
+    public static final String ORIGINAL_KEY = "legacyconnector:original";
+
+    /** A recipe of a mod's own type (vanilla's and NeoForge's serializers are always 1.21.1's). */
+    private static boolean keepsOriginal(JsonObject o) {
+        if (!(o.get("type") instanceof JsonPrimitive p) || !p.isString()) return false;
+        String type = p.getAsString();
+        int colon = type.indexOf(':');
+        if (colon <= 0) return false;
+        String ns = type.substring(0, colon);
+        return !ns.equals("minecraft") && !ns.equals("forge") && !ns.equals("neoforge");
+    }
+
+    /** Adds {@code original} (the same value mappings applied, without its conditions, which the reshaped recipe carries) when the conversion reshaped it. */
+    private static void keepOriginal(JsonObject converted, JsonObject original, Ctx c) {
+        if (original == null) return;
+        generic(original, new Ctx(), false);
+        for (String k : new String[] {"conditions", "forge:conditions", "neoforge:conditions"}) original.remove(k);
+        JsonObject compare = converted.deepCopy();
+        compare.remove("neoforge:conditions");
+        if (compare.equals(original)) return;
+        converted.add(ORIGINAL_KEY, original);
+        c.hit("recipe_original_kept");
     }
 
     private static void recipeBody(JsonObject o, Ctx c) {
@@ -957,12 +1228,23 @@ public final class DataConverter1201 {
         }
         // a mod's wrapper of the shaped recipe (Mekanism's mek_data, Mystical Agriculture's own types) reads the vanilla shape: same conversion as vanilla's
         // (the same for a mod's wrapper of the shapeless recipe: ingredients and a result, which 1.21.1's inherited codec reads as {id,count,components})
-        if (!vanilla && !(o.has("pattern") && o.has("key") && o.has("result")) && !(o.get("ingredients") instanceof JsonArray && o.get("result") instanceof JsonObject)) {
+        // a mod's single-item recipe ({ingredient, result: "name", count}: the vanilla SingleItemRecipe.Serializer a mod's woodcutter or sawmill extends)
+        // is read by 1.21.1's inherited codec as {ingredient, result: {id, count}}, the stonecutting conversion
+        boolean singleItem = !vanilla && o.has("ingredient") && o.get("result") instanceof JsonPrimitive r && r.isString();
+        if (!vanilla && !singleItem && !(o.has("pattern") && o.has("key") && o.has("result")) && !(o.get("ingredients") instanceof JsonArray && o.get("result") instanceof JsonObject)) {
+            // a recipe wrapping other recipes (Botania's gog_alternation {base, gog} and nbt_output_wrapper {recipe}) decodes each of them with the
+            // 1.21.1 recipe codec: every nested object that is a recipe of its own (a type and a result) is converted like a top-level recipe
+            for (String k : new ArrayList<>(o.keySet())) {
+                if (o.get(k) instanceof JsonObject inner && inner.get("type") instanceof JsonPrimitive && inner.has("result")) {
+                    recipeBody(inner, c);
+                    c.hit("recipe_nested");
+                }
+            }
             // any other recipe type of a mod keeps its own shape, but the NBT ingredients inside it (forge:partial_nbt...) are read by the 1.21.1 ingredient codec
             nbtIngredientsDeep(o, c);
             return;
         }
-        if (!vanilla) type = "minecraft:crafting_shaped";
+        if (!vanilla) type = singleItem ? "minecraft:stonecutting" : "minecraft:crafting_shaped";
         String t = type.startsWith("minecraft:") ? type.substring(10) : type;
         boolean hasResult = o.has("result");
         if (hasResult) {
@@ -1022,8 +1304,10 @@ public final class DataConverter1201 {
             switch (en.getKey()) {
                 case "item" -> out.add("id", en.getValue());
                 case "nbt" -> {
-                    // Patchouli's guide book names its book in a data component of its own on 1.21.1 (not custom data)
-                    JsonObject comps = PATCHOULI_GUIDE.equals(o.get("item")) ? patchouliBookComponent(en.getValue()) : null;
+                    // Patchouli's guide book names its book in a data component of its own on 1.21.1 (not custom data); a hosted legacy
+                    // Patchouli has no such component and reads the book id from the stack's tag (custom data), as everything below
+                    JsonObject comps = PATCHOULI_GUIDE.equals(o.get("item")) && nativeBuild.test("patchouli")
+                            ? patchouliBookComponent(en.getValue()) : null;
                     if (comps == null) comps = components(en.getValue(), c, o.has("item") && o.get("item").isJsonPrimitive() ? o.get("item").getAsString() : null, true);
                     if (comps.size() > 0) out.add("components", comps);
                     c.hit("recipe_nbt");
@@ -1084,22 +1368,67 @@ public final class DataConverter1201 {
                 if (converted != original) array.set(i, converted);
             }
         } else if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
-            String stack = value.getAsString();
-            int tagStart = stack.indexOf('{');
-            if (tagStart < 0 || !stack.endsWith("}")) return value;
-            String item = stack.substring(0, tagStart);
-            switch (item) {
-                case "minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:tipped_arrow" -> { }
-                default -> { return value; }
+            // one stack, or Patchouli's comma-separated list of stacks (a spotlight page cycling through several)
+            String text = value.getAsString();
+            List<String> stacks = topLevelCommaSplit(text);
+            // a list only when every part is an item stack (prose with a comma stays as it is)
+            if (stacks.size() > 1 && !stacks.stream().allMatch(s -> STACK_STRING.matcher(s).matches())) return value;
+            StringBuilder out = new StringBuilder();
+            boolean changed = false;
+            for (String stack : stacks) {
+                String converted = patchouliPotionStack(stack);
+                changed |= converted != null;
+                if (out.length() > 0) out.append(',');
+                out.append(converted != null ? converted : stack);
             }
-            JsonObject tag = legacyTagObject(new JsonPrimitive(stack.substring(tagStart)));
-            if (tag == null || tag.size() != 1) return value;
-            JsonElement potion = tag.get("Potion");
-            if (potion == null || !potion.isJsonPrimitive() || !potion.getAsJsonPrimitive().isString()) return value;
+            if (!changed) return value;
             c.hit("patchouli_potion_stack");
-            return new JsonPrimitive(item + "[minecraft:potion_contents={potion:" + GSON.toJson(potion) + "}]");
+            return new JsonPrimitive(out.toString());
         }
         return value;
+    }
+
+    /** A legacy potion stack string ({@code minecraft:potion{Potion:"id"}}) as its 1.21.1 component form, or null when it is not one. */
+    private static String patchouliPotionStack(String stack) {
+        int tagStart = stack.indexOf('{');
+        if (tagStart < 0 || !stack.endsWith("}")) return null;
+        String item = stack.substring(0, tagStart);
+        switch (item) {
+            case "minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:tipped_arrow" -> { }
+            default -> { return null; }
+        }
+        JsonObject tag = legacyTagObject(new JsonPrimitive(stack.substring(tagStart)));
+        if (tag == null || tag.size() != 1) return null;
+        JsonElement potion = tag.get("Potion");
+        if (potion == null || !potion.isJsonPrimitive() || !potion.getAsJsonPrimitive().isString()) return null;
+        return item + "[minecraft:potion_contents={potion:" + GSON.toJson(potion) + "}]";
+    }
+
+    private static final Pattern STACK_STRING = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+([{\\[].*)?", Pattern.DOTALL);
+
+    /** Splits at commas outside braces, brackets and quotes (the separators of a stack list, not those inside a stack's tag). */
+    static List<String> topLevelCommaSplit(String text) {
+        List<String> parts = new ArrayList<>();
+        int depth = 0, start = 0;
+        char quote = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (quote != 0) {
+                if (ch == '\\') i++;
+                else if (ch == quote) quote = 0;
+            } else if (ch == '"' || ch == '\'') {
+                quote = ch;
+            } else if (ch == '{' || ch == '[') {
+                depth++;
+            } else if (ch == '}' || ch == ']') {
+                depth--;
+            } else if (ch == ',' && depth == 0) {
+                parts.add(text.substring(start, i));
+                start = i + 1;
+            }
+        }
+        parts.add(text.substring(start));
+        return parts;
     }
 
     static JsonElement ingredient(JsonElement e, Ctx c) {
@@ -1185,11 +1514,67 @@ public final class DataConverter1201 {
                 i++;
             }
             if (!outs.isEmpty()) return outs;
+            // no branch carries an advancement (Forge wrote the file as "no advancement when the conditions hold"): nothing for 1.21.1 to load
+            c.hit("adv_conditional_empty");
+            return outs;
         }
         advancementBody(o, c);
         generic(o, c, false);
         outs.add(new Out(path, bytes(o)));
         return outs;
+    }
+
+    private static final Set<String> TEXT_COLORS = Set.of("black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray",
+            "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white");
+    private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+
+    /**
+     * 1.20.1 read a text component's {@code "color": ""} (or any unknown name) as "no colour"; 1.21.1 rejects the whole component, and with it the
+     * advancement (Ultris: 34 files). Removes such colours from the component tree; returns whether any was removed.
+     */
+    static boolean invalidTextColors(JsonElement e) {
+        boolean changed = false;
+        if (e.isJsonObject()) {
+            JsonObject o = e.getAsJsonObject();
+            JsonElement color = o.get("color");
+            if (color != null && color.isJsonPrimitive() && color.getAsJsonPrimitive().isString()) {
+                String v = color.getAsString();
+                if (!TEXT_COLORS.contains(v) && !HEX_COLOR.matcher(v).matches()) {
+                    o.remove("color");
+                    changed = true;
+                }
+            }
+            for (JsonElement child : new ArrayList<>(o.asMap().values())) changed |= invalidTextColors(child);
+        } else if (e.isJsonArray()) {
+            for (JsonElement child : e.getAsJsonArray()) changed |= invalidTextColors(child);
+        }
+        return changed;
+    }
+
+    /**
+     * An advancement modifier group ({@code data/<ns>/modifiers/advancements/}, a library's own format that its native 1.21.1 build reads): a
+     * {@code criteria} modifier must name {@code should_replace_requirements} in 1.21.1, which 1.20.1 read only next to {@code requirements} and
+     * otherwise took as false; its criteria get the conversions of advancement criteria.
+     */
+    private static void advancementModifierGroup(JsonObject o, Ctx c) {
+        if (!o.has("modifiers") || !o.get("modifiers").isJsonArray()) return;
+        for (JsonElement e : o.getAsJsonArray("modifiers")) {
+            if (!e.isJsonObject()) continue;
+            JsonObject m = e.getAsJsonObject();
+            String type = m.has("type") && m.get("type").isJsonPrimitive() ? m.get("type").getAsString() : "";
+            if (!(type.equals("criteria") || type.endsWith(":criteria")) || !m.has("config") || !m.get("config").isJsonObject()) continue;
+            JsonObject config = m.getAsJsonObject("config");
+            if (!config.has("should_replace_requirements")) {
+                config.addProperty("should_replace_requirements", false);
+                c.hit("adv_modifier_replace_flag");
+            }
+            if (config.has("criteria")) {
+                itemPredicates(config.get("criteria"), c);
+                advancementLocationPredicates(config.get("criteria"), c);
+                criterionConditions(config.get("criteria"), c);
+                statePredicateValues(config.get("criteria"), c);
+            }
+        }
     }
 
     private static void advancementBody(JsonObject o, Ctx c) {
@@ -1201,6 +1586,7 @@ public final class DataConverter1201 {
         }
         if (o.has("display") && o.get("display").isJsonObject()) {
             JsonObject d = o.getAsJsonObject("display");
+            for (String k : new String[] {"title", "description"}) if (d.has(k) && invalidTextColors(d.get(k))) c.hit("text_color_invalid");
             if (d.has("icon") && d.get("icon").isJsonObject()) {
                 JsonObject icon = d.getAsJsonObject("icon");
                 if (icon.has("item") || icon.has("nbt")) {
@@ -1274,6 +1660,14 @@ public final class DataConverter1201 {
                         && location.get("structure").getAsJsonPrimitive().isString()) {
                     location.add("structures", location.remove("structure"));
                     c.hit("advancement_location_structures");
+                }
+                // the same for the biome: 1.20.1 wrote "biome": "mod:name", 1.21.1 reads "biomes" and ignores the old key, so the criterion matched everywhere
+                // (Prehistoric Fauna's "Intrepid Interloper" was granted at world creation)
+                if (location.has("biome") && !location.has("biomes")
+                        && location.get("biome").isJsonPrimitive()
+                        && location.get("biome").getAsJsonPrimitive().isString()) {
+                    location.add("biomes", location.remove("biome"));
+                    c.hit("advancement_location_biomes");
                 }
             }
             advancementLocationPredicates(value, c);
@@ -1587,6 +1981,15 @@ public final class DataConverter1201 {
                 }
                 c.hit("loot_function");
             }
+            case "minecraft:set_lore" -> {
+                // 1.21.1 requires "mode" (1.20.1: optional boolean "replace", default append)
+                JsonElement replace = o.remove("replace");
+                if (!o.has("mode")) {
+                    boolean replaceAll = replace != null && replace.isJsonPrimitive() && replace.getAsJsonPrimitive().isBoolean() && replace.getAsBoolean();
+                    o.addProperty("mode", replaceAll ? "replace_all" : "append");
+                    c.hit("loot_function");
+                }
+            }
             case "minecraft:copy_nbt" -> {
                 o.addProperty("function", "minecraft:copy_custom_data");
                 c.hit("loot_function");
@@ -1644,7 +2047,8 @@ public final class DataConverter1201 {
                 }
             }
             case "minecraft:set_contents" -> {
-                if (o.has("type") && !o.has("component")) {
+                // 1.20.1 named the block entity type, 1.16 to 1.19 nothing: since 1.20.5 the contents go to a data component, the container one
+                if (!o.has("component")) {
                     o.remove("type");
                     o.addProperty("component", "minecraft:container");
                     c.hit("loot_function");
@@ -1690,6 +2094,41 @@ public final class DataConverter1201 {
      * 1.21 fails the whole world load when one worldgen element does not parse, where 1.20.1 only logged it: a structure set's exclusion zone
      * allows 1 to 16 chunks and some packs say more (Dungeons and Taverns says 17).
      */
+    /** Data pack registry folders (1.21.1) in which a file holding only tag keys is never an element. */
+    private static final Set<String> REGISTRY_FOLDERS = Set.of("damage_type", "dimension_type", "dimension", "chat_type", "trim_pattern", "trim_material",
+            "painting_variant", "wolf_variant", "banner_pattern", "enchantment", "enchantment_provider", "jukebox_song", "worldgen");
+
+    static boolean tagShapedRegistryFile(String mappedPath, JsonElement root) {
+        if (!mappedPath.startsWith("data/") || !root.isJsonObject()) return false;
+        String[] p = mappedPath.split("/", 4);
+        if (p.length < 4 || !REGISTRY_FOLDERS.contains(p[2])) return false;
+        JsonObject o = root.getAsJsonObject();
+        if (!o.has("values") && !o.has("value")) return false;
+        for (String k : o.keySet()) if (!k.equals("replace") && !k.equals("values") && !k.equals("value") && !k.equals("remove")) return false;
+        return true;
+    }
+
+    /**
+     * 1.21.1 limits a template pool element's weight to 1..150 (1.20.1 took any positive int; Dungeon Now Loading writes 300 for its empty element,
+     * which fails the whole template pool registry and with it world creation). Over the limit: every weight of the pool is scaled so the largest
+     * becomes 150, keeping the ratios (minimum 1).
+     */
+    private static void templatePool(JsonObject o, Ctx c) {
+        if (!(o.get("elements") instanceof JsonArray elements)) return;
+        int max = 0;
+        for (JsonElement e : elements) if (e.isJsonObject() && e.getAsJsonObject().has("weight") && e.getAsJsonObject().get("weight").isJsonPrimitive()) {
+            try { max = Math.max(max, e.getAsJsonObject().get("weight").getAsInt()); } catch (RuntimeException ignored) { }
+        }
+        if (max <= 150) return;
+        for (JsonElement e : elements) if (e.isJsonObject() && e.getAsJsonObject().has("weight") && e.getAsJsonObject().get("weight").isJsonPrimitive()) {
+            try {
+                int w = e.getAsJsonObject().get("weight").getAsInt();
+                e.getAsJsonObject().addProperty("weight", Math.max(1, (int) Math.round(w * 150.0 / max)));
+            } catch (RuntimeException ignored) { }
+        }
+        c.hit("template_pool_weight");
+    }
+
     private static void structureSet(JsonObject o, Ctx c) {
         if (!o.has("placement") || !o.get("placement").isJsonObject()) return;
         JsonObject placement = o.getAsJsonObject("placement");
@@ -1792,6 +2231,11 @@ public final class DataConverter1201 {
             for (Map.Entry<String, JsonElement> en : inner.entrySet()) o.add(en.getKey(), en.getValue());
             c.hit("int_provider");
         }
+        // a root placer (mangrove roots) without trunk_offset_y: 1.20.1 read it as optional, 1.21.1 requires it, and one unparsable feature fails the whole data load
+        if (o.has("root_provider") && o.has("type") && !o.has("trunk_offset_y")) {
+            o.addProperty("trunk_offset_y", 0);
+            c.hit("root_placer_offset");
+        }
         if (o.has("particle") && o.get("particle").isJsonObject()) particleOptions(o.getAsJsonObject("particle"), c);
         if (o.has("spawners") && o.get("spawners").isJsonObject() && !o.has("type")) {
             JsonObject spawners = o.getAsJsonObject("spawners");
@@ -1809,8 +2253,21 @@ public final class DataConverter1201 {
 
     // ---- dimension types -----------------------------------------------------------------------------------------------------------
 
-    /** 1.21 requires the monster spawn light fields of a dimension type. */
+    /**
+     * 1.21 requires the monster spawn light fields of a dimension type. A 1.16/1.17 dimension type has no height (the world was 256 blocks from y 0,
+     * the default 1.18 kept for it) and names its infiniburn tag without the {@code #} 1.18 made mandatory.
+     */
     private static void dimensionType(JsonObject o, Ctx c) {
+        if (!o.has("height") && !o.has("min_y")) {
+            o.addProperty("min_y", 0);
+            o.addProperty("height", 256);
+            if (!o.has("logical_height")) o.addProperty("logical_height", 256);
+            c.hit("dimension_type");
+        }
+        if (o.get("infiniburn") instanceof JsonPrimitive p && p.isString() && !p.getAsString().startsWith("#")) {
+            o.addProperty("infiniburn", "#" + p.getAsString());
+            c.hit("dimension_type");
+        }
         if (!o.has("monster_spawn_light_level")) {
             JsonObject light = new JsonObject();
             light.addProperty("type", "minecraft:uniform");

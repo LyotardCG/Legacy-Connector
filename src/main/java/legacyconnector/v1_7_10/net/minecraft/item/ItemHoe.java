@@ -44,4 +44,34 @@ public class ItemHoe extends Item {
     public String getToolMaterialName() {
         return theToolMaterial.toString();
     }
+
+    // A hoe mined nothing faster in this version; on 1.21.1 it is the tool of leaves, hay, moss, sculk and the like (mineable/hoe), at its material's
+    // speed and wearing as it breaks them. A mod's own answer (an overridden method) stays.
+
+    private boolean mcc$mines(Block block, int meta) {
+        return theToolMaterial != null && ItemTool.effectiveFor("hoe", block, meta);
+    }
+
+    @Override
+    public float getStrVsBlock(ItemStack stack, Block block) {
+        return mcc$mines(block, 0) ? theToolMaterial.getEfficiencyOnProperMaterial() : super.getStrVsBlock(stack, block);
+    }
+
+    @Override
+    public float getDigSpeed(ItemStack stack, Block block, int meta) {
+        return mcc$mines(block, meta) ? theToolMaterial.getEfficiencyOnProperMaterial() : super.getDigSpeed(stack, block, meta);
+    }
+
+    @Override
+    public boolean canHarvestBlock(Block block, ItemStack stack) {
+        if (!mcc$mines(block, 0)) return super.canHarvestBlock(block, stack);
+        return theToolMaterial.getHarvestLevel() >= (block.getHarvestTool(0) != null ? block.getHarvestLevel(0) : ItemTool.requiredLevel(block));
+    }
+
+    @Override
+    public boolean onBlockDestroyed(ItemStack stack, World world, Block block, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity) {
+        if (!mcc$mines(block, 0) || block.getBlockHardness(world, x, y, z) == 0.0F) return super.onBlockDestroyed(stack, world, block, x, y, z, entity);
+        stack.damageItem(1, entity);
+        return true;
+    }
 }

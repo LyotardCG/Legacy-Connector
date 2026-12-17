@@ -138,4 +138,12 @@ public class ItemTool extends Item {
         if ((double) state.getBlockHardness(world, pos) != 0.0D) stack.damageItem(1, entity);
         return true;
     }
+
+    /** Repaired in an anvil by the material's repair item (ore dictionary match), as in Forge. */
+    @Override
+    public boolean getIsRepairable(ItemStack toRepair, ItemStack repair) {
+        ItemStack mat = toolMaterial.getRepairItemStack();
+        if (!mat.isEmpty() && legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.itemMatches(mat, repair, false)) return true;
+        return super.getIsRepairable(toRepair, repair);
+    }
 }

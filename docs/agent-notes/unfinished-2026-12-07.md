@@ -2,7 +2,10 @@
 name: unfinished-2026-12-07
 description: "START HERE when resuming: leftovers after the 2026-12-07 worker run (supersedes the 2026-12-03 list) and two testing traps on this Mac"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: ef98c1ea-337c-4d80-bd32-7440fe5b216a
+  modified: 2026-12-07T21:14:11.921Z
 ---
 
 2026-12-07 run: all worker commits on master (89f75d128), reporters replied to. Little or nothing was client-verified.

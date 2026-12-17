@@ -40,7 +40,9 @@ public class ChunkCoordinates implements Comparable<ChunkCoordinates> {
 
     @Override
     public int hashCode() {
-        return posX + posZ << 8 + posY << 16;
+        // 1.7.10's (posX + posZ << 8 + posY << 16) collided for most nearby positions; equal coordinates still hash equally
+        int h = posX * 31 + posY;
+        return h * 1_000_003 + posZ;
     }
 
     @Override

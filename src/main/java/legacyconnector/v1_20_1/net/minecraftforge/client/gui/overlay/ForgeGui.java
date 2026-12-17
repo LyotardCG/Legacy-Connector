@@ -6,8 +6,13 @@ import net.minecraft.client.gui.Gui;
 
 /** Forge 1.20.1's in-game GUI subclass, which overlays received as their first argument. A plain {@code Gui} of its own; the layer keeps one instance. */
 public class ForgeGui extends Gui {
+    /** Forge's reach for the block and fluid lines of the debug screen (mods' own debug lines read it too). */
+    public static double rayTraceDistance = 20.0D;
     public int leftHeight = 39;
     public int rightHeight = 39;
+    /** 1.20.1's {@code Gui.screenWidth/screenHeight} (gone from 1.21.1's Gui): the scaled window size, refreshed whenever an overlay gets this instance. */
+    public int screenWidth;
+    public int screenHeight;
     private final Minecraft mcc$minecraft;
 
     public ForgeGui(Minecraft mc) {
@@ -39,6 +44,10 @@ public class ForgeGui extends Gui {
     /** The shared instance handed to overlays. */
     public static synchronized ForgeGui mcc$instance() {
         if (instance == null) instance = new ForgeGui(Minecraft.getInstance());
+        if (instance.mcc$minecraft.getWindow() != null) {
+            instance.screenWidth = instance.mcc$minecraft.getWindow().getGuiScaledWidth();
+            instance.screenHeight = instance.mcc$minecraft.getWindow().getGuiScaledHeight();
+        }
         return instance;
     }
 }

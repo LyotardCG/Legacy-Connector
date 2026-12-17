@@ -32,9 +32,19 @@ final class LegacyModReportNotesTest {
     }
 
     @Test
-    void retainsTheUnsupportedLegacyMixinWarningForOlderVersions() {
+    void explainsModClassMixinSupportFor1710() {
         String note = LegacyModReportNotes.mixinStatus(
                 LegacyVersion.V1_7_10,
+                "mixins.solaris.json");
+
+        assertTrue(note.startsWith("NOTE: ships mixins"));
+        assertTrue(note.contains("mixins on classes of other legacy mods are applied"));
+    }
+
+    @Test
+    void retainsTheUnsupportedLegacyMixinWarningForOlderVersions() {
+        String note = LegacyModReportNotes.mixinStatus(
+                LegacyVersion.V1_6_4,
                 "example.mixins.json");
 
         assertTrue(note.startsWith("WARNING: ships mixins"));

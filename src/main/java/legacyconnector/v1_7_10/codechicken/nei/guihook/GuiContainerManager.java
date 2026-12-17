@@ -58,12 +58,18 @@ public class GuiContainerManager {
     }
 
     public static String itemDisplayNameShort(ItemStack stack) {
+        // as NEI: a stack whose item throws while naming it (a subtype the mod never meant to exist) is "Unnamed", never a failure of the caller
+        String name = null;
         try {
-            String name = stack.getDisplayName();
-            return name == null ? "" : name;
-        } catch (RuntimeException e) {
-            return stack.getUnlocalizedName();
+            name = stack.getDisplayName();
+        } catch (Throwable ex) {
+            try {
+                name = stack.getUnlocalizedName();
+            } catch (Throwable ignored) {
+                // stays unnamed
+            }
         }
+        return name == null || name.isEmpty() ? "Unnamed" : name;
     }
 
     /** The name line and the extra lines of the stack's tooltip. */

@@ -14,8 +14,8 @@ public class EntityPlayerSP extends AbstractClientPlayer {
     public EntityPlayerSP(Player modern) {
         super(modern);
         // 1.7.10's client player stood at eye level: posY = feet + yOffset, and its eye height above posY was 0.12
-        this.yOffset = 1.62F;
-        this.mcc$posYShift = 1.62;
+        this.yOffset = (float) mcc$EYE;
+        this.mcc$posYShift = mcc$EYE;
     }
 
     /** 1.7.10's constructor of the client player: mods subclass it for camera stand-ins (MCHeli's view entity); a remote player is the host. */
@@ -23,8 +23,28 @@ public class EntityPlayerSP extends AbstractClientPlayer {
             legacyconnector.v1_7_10.net.minecraft.util.Session session, int dimension) {
         super(world, session != null && session.getProfile() != null ? session.getProfile()
                 : new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("legacy-view-entity".getBytes()), "ViewEntity"));
-        this.yOffset = 1.62F;
-        this.mcc$posYShift = 1.62;
+        this.yOffset = (float) mcc$EYE;
+        this.mcc$posYShift = mcc$EYE;
+    }
+
+    /** 1.7.10's eye level above the feet: posY of the client player outside a frame's world render. */
+    public static final double mcc$EYE = 1.62;
+
+    /**
+     * During a frame's world render: posY (and yOffset, so posY - yOffset is still the feet) at the eye height the camera really has. The
+     * modern camera lowers the eye when the player sneaks (1.27), swims or crawls (0.4) or sleeps, where 1.7.10's view stayed at 1.62; legacy
+     * renderers that place things relative to the player's interpolated posY (particle renderers that set their own camera offset,
+     * world-space effects translated by -posY) drew everything that much too low. {@link #mcc$unpinEye} puts 1.62 back for game logic.
+     */
+    public void mcc$pinEye(double eye) {
+        this.mcc$posYShift = eye;
+        this.yOffset = (float) eye;
+    }
+
+    public void mcc$unpinEye() {
+        if (this.mcc$posYShift == mcc$EYE) return;
+        this.mcc$posYShift = mcc$EYE;
+        this.yOffset = (float) mcc$EYE;
     }
 
     @Override

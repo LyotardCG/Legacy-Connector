@@ -7,6 +7,12 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 public class ItemLeaves extends ItemBlock {
     private final BlockLeaves field_150940_b;
 
+    /** The item of vanilla leaves, as 1.7.10 classed it (icons and tint stay the modern item's). */
+    public ItemLeaves(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, BlockLeaves block) {
+        super(info, block);
+        this.field_150940_b = block;
+    }
+
     public ItemLeaves(BlockLeaves block) {
         super(block);
         this.field_150940_b = block;
@@ -21,11 +27,13 @@ public class ItemLeaves extends ItemBlock {
 
     @Override
     public IIcon getIconFromDamage(int damage) {
+        if (mcc$vanilla != null) return super.getIconFromDamage(damage);
         return field_150940_b.getIcon(0, damage);
     }
 
     @Override
     public int getColorFromItemStack(ItemStack stack, int pass) {
+        if (mcc$vanilla != null) return super.getColorFromItemStack(stack, pass);
         return field_150940_b.getRenderColor(stack.getItemDamage());
     }
 

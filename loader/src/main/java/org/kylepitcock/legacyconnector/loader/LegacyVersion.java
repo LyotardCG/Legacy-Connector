@@ -59,7 +59,46 @@ public enum LegacyVersion {
      * property {@code legacyconnector.mc125}; by default 1.2.5 jars are only detected and reported ({@link Mc125Jars}). Nothing links against a "1.2.5 shim":
      * the prefixes are the 1.4.7 ones, {@link #forward()} is 1.4.7's and it is last so the other versions keep their ordinals.
      */
-    V1_2_5("1.2.5", "legacyconnector/v1_6_4/", "legacyconnector_synth/v1_4_7/");
+    V1_2_5("1.2.5", "legacyconnector/v1_6_4/", "legacyconnector_synth/v1_4_7/"),
+    /**
+     * Minecraft 1.11.2 (Forge 13.20.x), a SOURCE version only: such a jar is translated as {@link #V1_12_2} ({@link LegacyJar#sourceVersion} records it, its
+     * {@code version} stays 1.12.2) and additionally reads the tables of {@code legacyconnector/forward/1.11.2/} (class renames, bridge methods for old-signature
+     * overrides, call redirects for {@code GameRegistry.register} and code recipes) and the 1.11.2 MCP names for the SRG ids 1.12.2 lacks
+     * ({@code McpMappings#forSource}). Nothing links against a "1.11.2 shim": the prefixes are the 1.12.2 ones. Last, so the other versions keep their ordinals.
+     */
+    V1_11_2("1.11.2", "legacyconnector/v1_12_2/", "legacyconnector_synth/v1_12_2/"),
+    /**
+     * Minecraft 1.7.2 (Forge 10.12.x), a SOURCE version only: its jars have the code shape of 1.7.10 jars and are hosted on the 1.7.10 shim as they are ({@link LegacyJar#version} is
+     * {@link #V1_7_10}, {@link LegacyJar#sourceVersion} is this). There is no 1.7.2 shim; the few members 1.7.10 removed or changed live on the 1.7.10 shim ({@link Mc172Jars}).
+     * Last, so the other versions keep their ordinals.
+     */
+    V1_7_2("1.7.2", "legacyconnector/v1_7_10/", "legacyconnector_synth/v1_7_10/"),
+    /**
+     * Minecraft 1.19.2 (Forge 43.x), a SOURCE version only: such a jar has the class model of 1.20.1 (Mojang class names, SRG member ids) and is translated
+     * in place like a {@link #V1_20_1} jar ({@link LegacyJar#version} is 1.20.1, {@link LegacyJar#sourceVersion} is this), with forward stage C
+     * ({@code legacyconnector/forward/1.19.2/}: 1.19.2 to 1.20.1) in front of stage D and the 1.19.2 SRG names under the 1.20.1 ones ({@link Mc1192Jars}).
+     * Last, so the other versions keep their ordinals.
+     */
+    V1_19_2("1.19.2", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/"),
+    /**
+     * Minecraft 1.18.2 (Forge 38 to 40), a SOURCE version only, like {@link #V1_19_2}: translated in place as a {@link #V1_20_1} jar with forward stage B
+     * ({@code legacyconnector/forward/1.18.2/}: 1.18.2 to 1.19.2) and stage C in front of stage D, and the 1.18.2 SRG names under the 1.19.2 and 1.20.1
+     * ones ({@link Mc1182Jars}). Last, so the other versions keep their ordinals.
+     */
+    V1_18_2("1.18.2", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/"),
+    /**
+     * Minecraft 1.17.1 (Forge 37), a SOURCE version only, like {@link #V1_18_2}: translated in place as a {@link #V1_20_1} jar with forward stage A2
+     * ({@code legacyconnector/forward/1.17.1/}: 1.17.1 to 1.18.2) in front of stages B, C and D, and the 1.17.1 SRG names under the newer ones
+     * ({@link Mc1171Jars}). Last, so the other versions keep their ordinals.
+     */
+    V1_17_1("1.17.1", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/"),
+    /**
+     * Minecraft 1.16.5 (Forge 36), a SOURCE version only, like {@link #V1_17_1}: the jar's MCP class names and {@code func_}/{@code field_} ids are first
+     * renamed to Mojang's 1.16.5 names ({@code transform.Mcp1165Names}), then it is translated in place as a {@link #V1_20_1} jar with forward stage A1
+     * ({@code legacyconnector/forward/1.16.5/}: 1.16.5 to 1.17.1) in front of stages A2, B, C and D ({@link Mc1165Jars}). Last, so the other versions keep
+     * their ordinals.
+     */
+    V1_16_5("1.16.5", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/");
 
     /**
      * Package roots (internal names) that are owned by Minecraft/Forge in legacy versions and must be
@@ -99,7 +138,10 @@ public enum LegacyVersion {
             // The sound library 1.7.10 bundled (mods configure it directly); the modern game has its own engine.
             "paulscode/sound/",
             // Guava's TreeTraverser, which the Guava the game ships no longer has (the 1.7.10 and 1.12.2 shims carry it)
-            "com/google/common/collect/TreeTraverser");
+            "com/google/common/collect/TreeTraverser",
+            // JetBrains' annotations: dropped from every jar (one copy per jar would split the package) and not visible from the game, yet read as
+            // classes at runtime (LibrarianLib's save-field scan looks for NotNull); the 1.7.10 and 1.12.2 shims carry them
+            "org/jetbrains/annotations/");
 
     private final String id;
     private final String shimPrefix;
@@ -113,7 +155,9 @@ public enum LegacyVersion {
 
     /** The family whose shim this version's jars link against (1.5.2 and 1.6.4 use the 1.7.10 one), or null when it has its own shim. */
     public LegacyVersion forward() {
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 ? V1_7_10 : null;
+        if (this == V1_11_2) return V1_12_2;
+        if (this == V1_19_2 || this == V1_18_2 || this == V1_17_1 || this == V1_16_5) return V1_20_1;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_7_2 ? V1_7_10 : null;
     }
 
     /** True for the versions with numeric block and item ids (1.4.7, 1.5.2 and 1.6.4): they share the id facade and the notch-name handling. */

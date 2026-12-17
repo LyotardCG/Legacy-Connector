@@ -15,7 +15,12 @@ final class NeiRecipeIds {
     private final Map<String, Integer> occurrences = new HashMap<>();
 
     NeiRecipeIds(Class<?> handlerClass) {
-        handlerName = handlerClass.getName();
+        this(handlerClass.getName());
+    }
+
+    /** By the handler's identity ({@link NeiBridge#keyName}): a class name, or a class and one of its recipe sets. */
+    NeiRecipeIds(String handlerName) {
+        this.handlerName = handlerName;
     }
 
     ResourceLocation next(List<NeiBridge.Slot> inputs, List<NeiBridge.Slot> outputs, List<NeiBridge.Slot> others) {
@@ -30,7 +35,7 @@ final class NeiRecipeIds {
         String fingerprint = hash.hash().toString();
         // A handler can emit multiple rows with identical exposed slots, or no item slots at all.
         int occurrence = occurrences.merge(fingerprint, 1, Integer::sum);
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "nei/" + fingerprint + "/" + occurrence);
+        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "/nei/" + fingerprint + "/" + occurrence);
     }
 
     private static String slotKey(NeiBridge.Slot slot) {

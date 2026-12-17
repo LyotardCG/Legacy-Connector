@@ -204,6 +204,8 @@ public final class BridgeB173 {
         LegacyRegistrar.register(BuiltInRegistries.ITEM, id, modern);
         item.mcc$modern = modern;
         PER_MOD.computeIfAbsent(mod.legacyId, k -> new int[2])[1]++;
+        // a plain item of later vanilla (a mod's own mutton) stands for the vanilla item in stack conversions
+        if (!(item instanceof BlockItem)) LaterVanillaB173.consider(item);
     }
 
     /**

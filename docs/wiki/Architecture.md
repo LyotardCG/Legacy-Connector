@@ -69,9 +69,26 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
 ## Legacy loader behaviour that is reproduced
 
 - FML `@Optional.Interface` / `@Optional.Method` stripping for absent mods, and removal of interfaces from APIs that
-  exist nowhere (what some mods' own coremods did).
+  exist nowhere (what some mods' own coremods did). Methods left behind whose signature names a class that exists nowhere
+  (`overridePipeConnection(IPipeTile.PipeType, ...)` after BuildCraft's interface went) and that no code of the mod set calls are removed
+  too (`OptionalStripper.stripAbsentSignatures`): nothing could call them, but they made every reflective look at the class
+  (`getMethods`, `getDeclaredMethods`: other mods, capability scans, tooltips) throw `NoClassDefFoundError`.
+- `World.setBlock` with the block and metadata already in place does nothing and returns false, as 1.7.10's chunk did. Passing it to
+  the modern call under NeoForge's block snapshot capture (bone meal, item use) cost a linear snapshot removal per call, so a large
+  generator rewriting its own blocks (a huge tree grown by bone meal) stalled the server for minutes.
+- Writes straight into chunk storage (`ExtendedBlockStorage.func_150818_a`, `setExtBlockMetadata`) change the chunk section and do only the
+  modern bookkeeping (heightmaps, the section's empty flag, one queued light check where light properties changed, a batched block change
+  for clients), as 1.7.10 changed the array only (no neighbour updates, block-added callbacks, packets or relighting). Mods use it for bulk
+  placement (MineFactory Reloaded's huge trees): two full block changes per block made that seconds of server time. Blocks with block
+  entities, fluids or points of interest, writes off the server thread and generation keep the ordinary path (`RawStorageWrites`).
+- **Generation is server work.** Legacy code run by world generation on a worker thread (C2ME's or the integrated server's pool) sees `FMLCommonHandler.getEffectiveSide()` as SERVER (`core/ServerWork`, a per-thread marker set by the feature, structure-piece and region entry points). 1.7.10 generated on the server thread; answering CLIENT there made mods send their effects to the server as client packets, so every player heard them (ChromatiCraft crystals dinging hundreds of times while a world was created).
+- **`areAllPlayersAsleep`** is false for a world without players, as in 1.7.10: a mod that skips the night when it holds set the time every tick otherwise (`/time set` did nothing and the sun flickered).
 - Integrations with mods that are not installed: methods that need an absent API are replaced by a lazy
   `NoClassDefFoundError`, so the rest of the class still loads (the JVM verifies whole classes at once).
+- Jars downgraded with JVM Downgrader (built for a newer Java, run on Java 8 through stub classes such as
+  `xyz.wagyourtail.jvmdg.j21.stub.java_base.J_U_List`, e.g. GTNH builds) without its runtime: `JvmDowngraderStubs` turns each stub call
+  (and method reference) back into the Java 21 method it replaced (the stub's package letters and class name name the JDK class; an
+  instance method's receiver is the stub's first argument), before absent classes are stubbed out.
 - Access transformers: the shim is public and non-final throughout, as mods compiled against AT-widened Minecraft.
 - FML's Scala language adapter (`object` mods) and the libraries 1.7.10 shipped: Scala 2.11, Trove, vecmath.
 - The release contains no jar inside the jar. The runtime mod, the legacy libraries and the coremod API jars are stored as plain entries with an
@@ -115,6 +132,17 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
   translation and are shown the original 1.12.2 client classes (`legacy/1.12.2/notch.txt`, from `tools/extract_legacy_signatures.py 1.12.2`). A plugin's own
   SpongePowered Mixin copy (MixinBooter, mixin-only coremods) is isolated in that loader (`LaunchClassLoader.mcc$isolate`) so it never drives the game's Mixin;
   such plugins fail to bootstrap there and are skipped with one log line.
+- Mixin configs of legacy jars (`MixinConfigs` in the manifest; 1.12.2 MixinBooter mods and 1.7.10 UniMixins / GTNH Mixin mods such as Solaris) run on
+  NeoForge's Mixin (`LegacyMixinConfigs`): a mixin is applied when its target is a class of the translated mod set (1.12.2: also a shim class whose members
+  it uses; 1.7.10: mod classes only, since the 1.7.10 engine patches are what 1.21 does natively). The config is renamed to `legacyconnector.legacy.*`, made
+  optional, and loses its refmap, `minVersion` and plugin. A plugin's `getMixins()` is not run; every `@Mixin` class of the config's package that the json does
+  not list is a candidate instead, and the target check keeps those whose target mod is installed (what such plugins decide).
+  A jar that only declares mixin configs (Mixin's `TweakClass`, no `@Mod`, no coremod: 1.7.10 mods split this way to load their mixins after their
+  coremod) is skipped like any tweaker, and its configs are given to the jar that holds the config's mixin package (`MixinOnlyJars`).
+- Client calls from common code (`ClientOnlyMethodGuard`): 1.7.10 mods called client helpers from code that runs on both sides (a projectile's trail
+  through `Minecraft.getMinecraft().theWorld`), which worked in single player and crashed a dedicated server. On a dedicated server a `void` method
+  that reaches client classes on every path returns at once, and one that asks for `Minecraft.getMinecraft()` / `FMLClientHandler.instance()` on
+  some paths returns at that call (what it did before still happens). The client runs both unchanged.
 - LaunchWrapper's `Launch.blackboard` / `Launch.classLoader`.
 - Resource URLs: mod jars are served from NeoForge's `union:` file system; mods that list their own jar's files
   (checking for `jar:`/`file:` URLs) get the equivalent `jar:file:` URL.

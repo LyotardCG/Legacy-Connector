@@ -14,7 +14,7 @@ import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.JukeboxPlayable;
 import net.minecraft.world.item.JukeboxSong;
-import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
+import net.minecraftforge.event.ModifyDefaultComponentsEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

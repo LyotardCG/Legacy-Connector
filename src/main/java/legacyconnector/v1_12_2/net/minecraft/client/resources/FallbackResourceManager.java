@@ -15,10 +15,21 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class FallbackResourceManager implements IResourceManager {
     protected final List<IResourcePack> resourcePacks = new ArrayList<>();
+    /** Packs listed for mods to find and place theirs next to (a mod's own files), whose contents the game's resource system serves. */
+    private final java.util.Set<IResourcePack> mcc$served = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** Lists a pack the lookups here skip: the mod's own pack, which 1.12 held in its domain's stack (see the field). */
+    public synchronized void mcc$addServed(IResourcePack pack) {
+        if (resourcePacks.contains(pack)) return;
+        mcc$served.add(pack);
+        resourcePacks.add(0, pack);
+    }
 
     /** A copy of the packs, oldest first (not a 1.12 method). */
     public List<IResourcePack> mcc$packs() {
-        return new ArrayList<>(resourcePacks);
+        List<IResourcePack> out = new ArrayList<>(resourcePacks);
+        out.removeIf(mcc$served::contains);
+        return out;
     }
     private final MetadataSerializer frmMetadataSerializer;
 
@@ -42,6 +53,7 @@ public class FallbackResourceManager implements IResourceManager {
         ResourceLocation meta = getLocationMcmeta(location);
         for (int i = resourcePacks.size() - 1; i >= 0; --i) {
             IResourcePack pack = resourcePacks.get(i);
+            if (mcc$served.contains(pack)) continue;
             if (metaPack == null && RuntimePackGuard.exists(pack, meta)) metaPack = pack;
             if (RuntimePackGuard.exists(pack, location)) {
                 InputStream mcmeta = metaPack == null ? null : getInputStream(meta, metaPack);
@@ -65,6 +77,7 @@ public class FallbackResourceManager implements IResourceManager {
         List<IResource> out = new ArrayList<>();
         ResourceLocation meta = getLocationMcmeta(location);
         for (IResourcePack pack : resourcePacks) {
+            if (mcc$served.contains(pack)) continue;
             if (RuntimePackGuard.exists(pack, location)) {
                 InputStream mcmeta = RuntimePackGuard.exists(pack, meta) ? getInputStream(meta, pack) : null;
                 out.add(new SimpleResource(pack.getPackName(), location, getInputStream(location, pack), mcmeta, frmMetadataSerializer));

@@ -256,7 +256,9 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         if (m == null) return "world";
         // the world's folder, which need not be the level's name ("New World (1)")
         var root = m.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
-        return root.getFileName() == null ? "world" : root.getFileName().toString();
+        // the same String every call, as the original returned its field: mods compare it with == to notice a new world (Ars Magica 2 rescanned
+        // every entity class on each server tick while it never matched)
+        return root.getFileName() == null ? "world" : root.getFileName().toString().intern();
     }
 
     public com.mojang.authlib.minecraft.MinecraftSessionService getMinecraftSessionService() {

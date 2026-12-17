@@ -14,7 +14,6 @@ public class ModelBook extends ModelBase {
 
     public ModelBook() {
         coverRight.addBox(-6.0F, -5.0F, 0.0F, 6, 10, 0);
-        coverRight.addBox(-6.0F, -5.0F, 0.0F, 6, 10, 0);
         coverLeft.addBox(0.0F, -5.0F, 0.0F, 6, 10, 0);
         bookSpine.addBox(-1.0F, -5.0F, 0.0F, 2, 10, 0);
         pagesRight.addBox(0.0F, -4.0F, -0.99F, 5, 8, 1);

@@ -468,6 +468,10 @@ public final class Registries1122 {
         @Override
         public synchronized V getValue(ResourceLocation key) {
             V v = find(key);
+            if (v == null && key != null) {
+                ResourceLocation aliased = mcc$dealias(key);
+                if (aliased != null && !aliased.equals(key)) v = find(aliased);
+            }
             return v == null && key != null && type == Block.class ? find(new ResourceLocation("minecraft", "air")) : v;
         }
 
@@ -527,6 +531,11 @@ public final class Registries1122 {
             // a stand-in for a modern vanilla item 1.12.2 never had (copper ingot) is named but joins the registry only once its numeric id is
             // asked: mods that hash their stacks by registry name (NTM's ComparableStack) would otherwise swap it for a stick
             if (key == null && value instanceof Item item && item.mcc$vanillaModern != null) return item.getRegistryName();
+            // the same for the stand-in of a modern block the world holds (moss, azalea, cave vines): mods name every state they meet
+            // (a map mod's block colours read Block.REGISTRY.getNameForObject and failed on each such block)
+            if (key == null && value instanceof legacyconnector.v1_12_2.net.minecraft.block.Block block
+                    && block.mcc$modern instanceof net.minecraft.world.level.block.Block
+                    && !(block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) return block.getRegistryName();
             return key;
         }
 

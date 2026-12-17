@@ -2,14 +2,15 @@ package org.kylepitcock.legacyconnector.compat.thaumaturge;
 
 import net.neoforged.fml.common.Mod;
 import org.kylepitcock.legacyconnector.core.LegacyConfig;
+import org.kylepitcock.legacyconnector.core.pack.GeneratedPack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import thaumcraft.api.ThaumcraftApi;
 import thaumcraft.api.internal.DummyInternalMethodHandler;
 
 /**
- * Backs the Thaumcraft 4 API that 1.7.10 addons call with the native Thaumaturge. It only installs itself when the API has no real
- * implementation (the dummy handler of the API jar), so a real Thaumcraft 4 in the pack is left alone; switch it off with
+ * Backs the Thaumcraft 4 API that 1.7.10 add-ons call with the native Thaumaturge. It only installs itself when the API has no real
+ * implementation (the dummy handler of the API classes), so a real Thaumcraft 4 in the pack is left alone; switch it off with
  * {@code bridges.thaumcraft1710.enabled=false}.
  */
 @Mod("thaumcraft")
@@ -24,5 +25,6 @@ public final class Tc4Provider {
             return;
         }
         ThaumcraftApi.internalMethods = new NativeMethods1710();
+        GeneratedPack.addRecipeContributor(Tc4Recipes::contribute);
     }
 }

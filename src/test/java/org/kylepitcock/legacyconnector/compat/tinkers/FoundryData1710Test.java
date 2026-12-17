@@ -126,4 +126,16 @@ class FoundryData1710Test {
         assertTrue(FoundryData1710.coveredNatively("minecraft:iron_ingot"));
         assertTrue(!FoundryData1710.coveredNatively("tconstruct:ingot"));
     }
+
+    @org.junit.jupiter.api.Test
+    void renderInfoAndNames() {
+        org.junit.jupiter.api.Assertions.assertEquals("{\"color\":\"FF46ECE7\",\"fallbacks\":[\"metal\"]}",
+                FoundryData1710.renderInfo(FoundryData1710.color(0xFF46ECE7, "\u00a7b"), "diamond").toString());
+        // no colour given (white): the tip style's formatting colour; none at all: grey
+        org.junit.jupiter.api.Assertions.assertEquals(0xFFAA00, FoundryData1710.color(0xFFFFFFFF, "\u00a76"));
+        org.junit.jupiter.api.Assertions.assertEquals(0x8C8C8C, FoundryData1710.color(0, ""));
+        org.junit.jupiter.api.Assertions.assertEquals("Blue Slime", FoundryData1710.title("blue_slime"));
+        org.junit.jupiter.api.Assertions.assertFalse(FoundryData1710.isName("material.iron", "material.iron"));
+        org.junit.jupiter.api.Assertions.assertTrue(FoundryData1710.isName("Iron", "material.iron"));
+    }
 }

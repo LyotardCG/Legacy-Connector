@@ -16,3 +16,13 @@ members were these.
 | 1.12.2 `IUnlistedProperty.getName/getType/isValid/valueToString` | BENIGN: `getExtendedState` is called by `Models1122`; values are read by property identity from the mod's own model code. The metadata is only used by Forge for registration and validation. |
 | `Slot.onCrafting(ItemStack)` (both) | BENIGN: vanilla `Slot` calls it only from `onSlotChange` and the crafting-result slots, which the shim has. |
 | 1.7.10 `Container.retrySlotClick`, `getSlotFromInventory`, 1.12.2 `TileEntity.getDisplayName`, `hasFastRenderer`, `canRenderBreaking`, `rotate`, `mirror` | LEFT: no vanilla-1.21 route found in this pass (rendering, structure placement). |
+
+## Verification (2026-12-13, after merging master with NeoForge 21.1.268)
+
+Audit (`checkLegacyMod -PcheckJson`, override-never-called findings of these members; before = sweep JSON, after = this branch):
+AE2 rv6 (canDragIntoSlot 1, putStackInSlot 1, getBackgroundLocation 1, getBackgroundSprite 1, isSameInventory 2, Slot.onCrafting 1) -> 0;
+Charset Lib (setWorldCreate 1, IWorldEventListener 8) -> 0; Thaumcraft (putStackInSlot 1, onCrafting 1, setWorldCreate 1) -> 0;
+Botania r1.10 (setAll 1) -> 0; AE2 rv3 (putStackInSlot 1, putStacksInSlots 1, onCrafting 1) -> 0; AgriCraft (putStackInSlot 1) -> 0;
+EnderIO 1.7.10 (putStackInSlot 1, putStacksInSlots 1, onCrafting 1) -> 0. (onCrafting is allowlisted, the rest is now called by the layer.)
+
+Server probes: `tools/dev/server-scripts/r1-1122-probe.js`, `r1-1710-probe.js` (run-r1-* dirs, ports 25961/25962). Results in the report.

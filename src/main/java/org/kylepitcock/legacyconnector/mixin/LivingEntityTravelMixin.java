@@ -19,6 +19,8 @@ public abstract class LivingEntityTravelMixin {
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
     private void legacyconnector$fiskHeroesTravel(Vec3 travel, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
+        // 1.7.10 had no spectator mode: legacy movement hooks must not hijack spectator flight
+        if (self.isSpectator()) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.TRAVEL.listed() ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.travel(self, travel)
                 : org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.moveEntityWithHeading(self, travel)) ci.cancel();
     }

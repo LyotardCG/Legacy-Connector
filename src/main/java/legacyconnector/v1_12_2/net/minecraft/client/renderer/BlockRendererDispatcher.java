@@ -18,10 +18,12 @@ public class BlockRendererDispatcher {
     private static BlockRendererDispatcher instance;
     private final BlockModelShapes blockModelShapes;
     private final BlockModelRenderer blockModelRenderer;
+    private final BlockFluidRenderer fluidRenderer;
 
     public BlockRendererDispatcher(BlockModelShapes shapes, BlockColors colors) {
         blockModelShapes = shapes;
         blockModelRenderer = new BlockModelRenderer(colors);
+        fluidRenderer = new BlockFluidRenderer(colors);
     }
 
     /** The game's block renderer (Minecraft.getBlockRendererDispatcher()). */
@@ -34,13 +36,49 @@ public class BlockRendererDispatcher {
         return blockModelShapes;
     }
 
+    /**
+     * The cracks of a block being broken, meshed into the tessellator's buffer (1.12.2: the block's model with every face retextured to the stage's
+     * sprite). Hooks at the start draw them themselves (CoremodSitesR8A1122.BLOCK_DAMAGE); 1.21's own crack pass calls the same hooks.
+     */
     public void renderBlockDamage(IBlockState state, BlockPos pos, TextureAtlasSprite texture, IBlockAccess blockAccess) {
+        if (state == null || pos == null || blockAccess == null) return;
+        try {
+            var damageSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.BLOCK_DAMAGE; // coremod hook site (no-op unless listed)
+            if (damageSite.listed() && damageSite.active() && damageSite.cancels(state, pos, texture, blockAccess)) return;
+            if (texture == null || state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return;
+            IBlockState actual = state.getActualState(blockAccess, pos);
+            IBakedModel model = blockModelShapes.getModelForState(actual);
+            if (model == null) return;
+            IBlockState extended = actual.getBlock().getExtendedState(actual, blockAccess, pos);
+            IBakedModel damage = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.SimpleBakedModel.Builder(extended, model, texture, pos)
+                    .makeBakedModel();
+            blockModelRenderer.renderModel(blockAccess, damage, extended, pos, Tessellator.getInstance().getBuffer(), true);
+        } catch (RuntimeException e) {
+            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing block cracks", e);
+        }
     }
 
     public boolean renderBlock(IBlockState state, BlockPos pos, IBlockAccess blockAccess, BufferBuilder bufferBuilderIn) {
         try {
+            var redirectSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_REDIRECT; // coremod hook site (no-op unless listed)
+            if (redirectSite.listed() && redirectSite.active()) {
+                Object[] answer = redirectSite.answer(this, state, pos, blockAccess, bufferBuilderIn);
+                if (answer != null && answer[0] instanceof Integer result && (result == 0 || result == 1)) return result == 1;
+            }
+            var specialSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_SPECIAL; // coremod hook site (no-op unless listed)
+            if (specialSite.listed() && specialSite.active() && specialSite.cancels(this, state, pos, blockAccess, bufferBuilderIn)) return true;
+            var fluidSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.FLUID_MESHED; // coremod hook site (no-op unless listed)
+            if (fluidSite.listed() && state.getRenderType() == legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.LIQUID) {
+                // 1.12.2's fluid branch: the fluid renderer meshes the liquid, then the hooks at its end run
+                boolean fluidDrawn = fluidRenderer.renderFluid(blockAccess, state, pos, bufferBuilderIn);
+                if (fluidSite.active()) fluidSite.fire(fluidRenderer, blockAccess, state, pos, bufferBuilderIn);
+                return fluidDrawn;
+            }
             IBakedModel model = getModelForState(state);
-            return blockModelRenderer.renderModel(blockAccess, model, state, pos, bufferBuilderIn, true);
+            boolean drawn = blockModelRenderer.renderModel(blockAccess, model, state, pos, bufferBuilderIn, true);
+            var meshedSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_MODEL; // coremod hook site (no-op unless listed)
+            if (meshedSite.listed() && meshedSite.active()) meshedSite.fire(blockModelRenderer, blockAccess, model, state, pos, bufferBuilderIn);
+            return drawn;
         } catch (RuntimeException e) {
             org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block", e);
             return false;

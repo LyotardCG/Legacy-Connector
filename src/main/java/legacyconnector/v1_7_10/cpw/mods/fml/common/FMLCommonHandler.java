@@ -8,6 +8,10 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
 public class FMLCommonHandler {
+    /** The title screen's branding lines (FML's lists, read by reflection), filled by {@link #computeBranding()}. */
+    private java.util.List<String> brandings;
+    private java.util.List<String> brandingsNoMC;
+
     private static final FMLCommonHandler INSTANCE = new FMLCommonHandler();
     /** The "FML bus" (ticks, player login/logout, crafting) - separate from MinecraftForge.EVENT_BUS in 1.7.10. */
     private final EventBus bus = new EventBus("1.7.10-fml");
@@ -35,6 +39,8 @@ public class FMLCommonHandler {
     }
 
     /** Logical side of the calling thread: the integrated server thread counts as SERVER. */
+    private static volatile boolean mcc$toldWorker;
+
     public Side getEffectiveSide() {
         Thread t = Thread.currentThread();
         String name = t.getName();
@@ -44,6 +50,14 @@ public class FMLCommonHandler {
         }
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server != null && server.isSameThread()) return Side.SERVER;
+        // world generation on a generation worker is the server's work (1.7.10/1.12.2 generated on the server thread)
+        if (org.kylepitcock.legacyconnector.core.ServerWork.active()) {
+            if (!mcc$toldWorker) {
+                mcc$toldWorker = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Side").info("Effective side SERVER for world generation on {} (was {})", name, getSide());
+            }
+            return Side.SERVER;
+        }
         return getSide();
     }
 
@@ -136,6 +150,8 @@ public class FMLCommonHandler {
 
     /** FML builds the title screen's branding lines in here: {@link #getBrandings} computes them on demand, so there is nothing to cache. */
     public void computeBranding() {
+        brandings = java.util.List.copyOf(getBrandings(true));
+        brandingsNoMC = java.util.List.copyOf(getBrandings(false));
     }
 
     /** Strips the section-sign colour codes from a string (FML used it for the server's message of the day). */

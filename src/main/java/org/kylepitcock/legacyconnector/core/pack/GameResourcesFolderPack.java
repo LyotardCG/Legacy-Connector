@@ -90,12 +90,30 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
         add(event, "legacyconnector_resources_folder", "resources folder", game.resolve("resources"));
         add(event, "legacyconnector_txloader_load", "TXLoader load folder", game.resolve("config/txloader/load"));
         add(event, "legacyconnector_txloader_forceload", "TXLoader forceload folder", game.resolve("config/txloader/forceload"));
+        // textures of 1.12.2 jars used only as API libraries (the loader's LegacyApiLibraries1122): no resource pack covers a library, but add-ons draw
+        // its textures (TAIGA's molten fluids, Tinkers' molten_metal); at the bottom, so any mod's own copy of a texture wins
+        add(event, "legacyconnector_api_library_textures", "API library textures", game.resolve(".legacyconnector/api/assets"), Pack.Position.BOTTOM);
     }
 
     private static void add(AddPackFindersEvent event, String id, String title, Path dir) {
+        add(event, id, title, dir, Pack.Position.TOP);
+    }
+
+    private static void add(AddPackFindersEvent event, String id, String title, Path dir, Pack.Position position) {
         if (!Files.isDirectory(dir)) return;
-        Pack.ResourcesSupplier supplier = location -> new GameResourcesFolderPack(location, dir);
-        Pack pack = Pack.readMetaAndCreate(id, Component.literal("Legacy Connector: " + title), true, supplier, PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN);
+        PackLocationInfo info = new PackLocationInfo(id, Component.literal("Legacy Connector: " + title), PackSource.BUILT_IN, Optional.empty());
+        Pack.ResourcesSupplier supplier = new Pack.ResourcesSupplier() {
+            @Override
+            public PackResources openPrimary(PackLocationInfo location) {
+                return new GameResourcesFolderPack(location, dir);
+            }
+
+            @Override
+            public PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) {
+                return new GameResourcesFolderPack(location, dir);
+            }
+        };
+        Pack pack = Pack.readMetaAndCreate(info, supplier, PackType.CLIENT_RESOURCES, new PackSelectionConfig(true, position, false));
         if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
     }
 

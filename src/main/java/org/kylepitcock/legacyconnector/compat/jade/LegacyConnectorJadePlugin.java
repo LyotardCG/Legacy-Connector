@@ -1,5 +1,8 @@
 package org.kylepitcock.legacyconnector.compat.jade;
 
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
 import java.util.ArrayList;
 import java.util.List;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaDataAccessor;
@@ -43,13 +46,99 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
     public void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new Blocks(), net.minecraft.world.level.block.Block.class);
         registration.registerEntityComponent(new Entities(), net.minecraft.world.entity.Entity.class);
+        // an entity hosted by a shared fallback type: name the legacy mod of its class, not the layer that registers the shared type
+        registration.addTooltipCollectedCallback((box, accessor) -> {
+            if (!(accessor instanceof EntityAccessor entity)) return;
+            String owner = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.fallbackOwnerName(entity.getEntity());
+            if (owner == null) return;
+            box.getTooltip().replace(snownee.jade.api.JadeIds.CORE_MOD_NAME, lines -> {
+                List<List<snownee.jade.api.ui.IElement>> out = new ArrayList<>();
+                var style = snownee.jade.api.config.IWailaConfig.get().getFormatting().getItemModNameStyle();
+                out.add(new ArrayList<>(List.of(snownee.jade.api.ui.IElementHelper.get().text(Component.literal(owner).withStyle(style))
+                        .tag(snownee.jade.api.JadeIds.CORE_MOD_NAME))));
+                return out;
+            });
+        });
+        // Waila of 1.7.10/1.12 named what the crosshair hit (objectMouseOver), and that skipped entities whose canBeCollidedWith is false:
+        // arrows stuck in the ground, visual effects (iChunUtil's trails). Jade picks entities without asking isPickable, so a stuck arrow
+        // in a plant was named "Arrow" in place of the plant. A legacy entity the crosshair can not pick is passed over: Jade shows the
+        // block behind it, or nothing.
+        registration.addRayTraceCallback((hit, accessor, original) -> {
+            if (!(accessor instanceof EntityAccessor e) || !unpickableLegacy(e.getEntity())) return accessor;
+            return blockBehind(registration);
+        });
+        // legacy fluid blocks have no fluid state and no outline, so Jade's ray went through them; with Jade's fluid display on they are
+        // picked like modern fluids (the nearest one along the view before whatever Jade hit; "source only" keeps metadata 0)
+        registration.addRayTraceCallback((hit, accessor, original) -> {
+            BlockHitResult fluid = legacyFluidHit(accessor);
+            if (fluid == null) return accessor;
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            return registration.blockAccessor().level(mc.level).player(mc.player).hit(fluid).blockState(mc.level.getBlockState(fluid.getBlockPos()))
+                    .serverConnected(registration.isServerConnected()).showDetails(registration.isShowDetailsPressed()).build();
+        });
         LegacyJade1122.registerClient(registration);
+        // a body part of a multi-part legacy mob is an entity of its own: point the tooltip at the mob it belongs to
+        registration.addRayTraceCallback((hit, accessor, original) -> {
+            if (!(accessor instanceof EntityAccessor ea) || ea.getEntity() == null) return accessor;
+            var parent = org.kylepitcock.legacyconnector.v1_7_10.entity.EntityParts1710.parentOf(ea.getEntity());
+            if (parent == null) return accessor;
+            return registration.entityAccessor().from(ea).entity(parent).hit(new net.minecraft.world.phys.EntityHitResult(parent, hit.getLocation())).build();
+        });
+    }
+
+    /** A legacy-hosted entity (any version) that the crosshair of its own game could not pick. */
+    private static boolean unpickableLegacy(net.minecraft.world.entity.Entity entity) {
+        boolean legacy = entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost
+                || entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122;
+        return legacy && !entity.isPickable();
+    }
+
+    /** The block along the player's view within Jade's reach (what the crosshair shows past an entity it skips), or null. */
+    private static snownee.jade.api.Accessor<?> blockBehind(IWailaClientRegistration registration) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        Vec3 eye = mc.player.getEyePosition(1.0F);
+        double reach = mc.player.blockInteractionRange() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
+        Vec3 end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
+        BlockHitResult block = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+        if (block == null || block.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        BlockState state = mc.level.getBlockState(block.getBlockPos());
+        if (state.isAir()) return null;
+        return registration.blockAccessor().level(mc.level).player(mc.player).hit(block).blockState(state)
+                .serverConnected(registration.isServerConnected()).showDetails(registration.isShowDetailsPressed()).build();
+    }
+
+    /** The nearest legacy fluid block along the player's view, if Jade shows fluids and it lies before Jade's own hit. */
+    private static BlockHitResult legacyFluidHit(snownee.jade.api.Accessor<?> current) {
+        var mode = snownee.jade.api.config.IWailaConfig.get().getGeneral().getDisplayFluids();
+        if (mode == snownee.jade.api.config.IWailaConfig.FluidMode.NONE) return null;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        Vec3 eye = mc.player.getEyePosition(1.0F);
+        double reach = mc.player.blockInteractionRange() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
+        double limit = reach * reach;
+        if (current != null && current.getHitResult() != null) limit = Math.min(limit, current.getHitResult().getLocation().distanceToSqr(eye));
+        Vec3 end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
+        boolean sourceOnly = mode == snownee.jade.api.config.IWailaConfig.FluidMode.SOURCE_ONLY;
+        double max = limit;
+        var level = mc.level;
+        BlockHitResult found = net.minecraft.world.level.BlockGetter.traverseBlocks(eye, end, null, (ctx, pos) -> {
+            BlockState state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter adapter)) return null;
+            if (!(adapter.legacy() instanceof legacyconnector.v1_7_10.net.minecraft.block.Block legacy) || !legacy.getMaterial().isLiquid()) return null;
+            if (sourceOnly && org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.metaOf(state) != 0) return null;
+            var box = new net.minecraft.world.phys.AABB(pos).clip(eye, end);
+            Vec3 at = box.orElse(Vec3.atCenterOf(pos));
+            if (at.distanceToSqr(eye) > max) return null;
+            return new BlockHitResult(at, net.minecraft.core.Direction.getNearest(eye.x - at.x, eye.y - at.y, eye.z - at.z), pos, false);
+        }, ctx -> null);
+        return found;
     }
 
     @Override
     public void register(snownee.jade.api.IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(new BlockData(), net.minecraft.world.level.block.entity.BlockEntity.class);
-        LegacyJade1122.registerCommon(registration);
     }
 
     private static final String DATA_KEY = "mcc_waila_1710";
@@ -94,6 +183,46 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
         public ResourceLocation getUid() {
             return BLOCK_DATA;
         }
+    }
+
+    /**
+     * A legacy machine's Waila lines often print its tanks ("Water: 2000/4000 mB"), and Jade shows the same tank itself from the fluid
+     * capability the layer gives every legacy fluid tile (when its fluid display is on). A line is dropped only when it names a fluid
+     * that is in one of the tile's tanks and holds that tank's amount: whatever else a line says stays.
+     */
+    static List<String> withoutShownTanks(List<String> lines, BlockAccessor accessor, IPluginConfig config) {
+        try {
+            if (lines.isEmpty() || !config.get(snownee.jade.api.JadeIds.UNIVERSAL_FLUID_STORAGE) || accessor.getLevel() == null) return lines;
+            var handler = accessor.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, accessor.getPosition(), null);
+            if (handler == null) return lines;
+            List<String> names = new ArrayList<>();
+            List<String> amounts = new ArrayList<>();
+            for (int i = 0; i < handler.getTanks(); i++) {
+                var fluid = handler.getFluidInTank(i);
+                if (fluid.isEmpty()) continue;
+                names.add(fluid.getHoverName().getString().toLowerCase(java.util.Locale.ROOT));
+                amounts.add(Integer.toString(fluid.getAmount()));
+            }
+            if (names.isEmpty()) return lines;
+            List<String> kept = new ArrayList<>();
+            for (String line : lines) {
+                if (line != null && isShownTankLine(line, names, amounts)) continue;
+                kept.add(line);
+            }
+            return kept;
+        } catch (RuntimeException | LinkageError e) {
+            return lines;
+        }
+    }
+
+    private static boolean isShownTankLine(String line, List<String> names, List<String> amounts) {
+        String plain = line.replaceAll("\u00a7.", "").replace(",", "").replace(".", "").toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < names.size(); i++) {
+            if (!plain.contains(names.get(i).replace(".", ""))) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![0-9])" + amounts.get(i) + "(?![0-9])").matcher(plain);
+            if (m.find()) return true;
+        }
+        return false;
     }
 
     /** Appends one line to Jade's tooltip. */
@@ -148,7 +277,7 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
             } catch (RuntimeException | LinkageError e) {
                 return; // a broken legacy provider must not break Jade
             }
-            addLines(tooltip, lines);
+            addLines(tooltip, withoutShownTanks(lines, accessor, config));
         }
 
         private static List<String> call(IWailaDataProvider p, ItemStack stack, List<String> tip, Accessor a) {

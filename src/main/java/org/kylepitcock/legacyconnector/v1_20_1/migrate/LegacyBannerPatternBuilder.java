@@ -23,7 +23,17 @@ public class LegacyBannerPatternBuilder {
     }
 
     public LegacyBannerPatternBuilder addPattern(net.minecraft.core.Holder<BannerPattern> pattern, DyeColor color) {
-        return addPattern(pattern.unwrapKey().orElseThrow(), color);
+        // a direct holder of a mod's own pattern (read before banner patterns existed as a registry): the key it was registered under
+        ResourceKey<BannerPattern> key = pattern.unwrapKey().or(() -> DataEntryKeys1201.keyOf(pattern.value()))
+                .orElseGet(() -> ResourceKey.create(net.minecraft.core.registries.Registries.BANNER_PATTERN, pattern.value().assetId()));
+        return addPattern(key, color);
+    }
+
+    /** 1.19.2's {@code addPattern(pattern, color)} (patterns were an enum): the key the pattern is registered under, else its asset id. */
+    public LegacyBannerPatternBuilder addPattern(BannerPattern pattern, DyeColor color) {
+        ResourceKey<BannerPattern> key = DataEntryKeys1201.<BannerPattern>keyOf(pattern)
+                .orElseGet(() -> ResourceKey.create(net.minecraft.core.registries.Registries.BANNER_PATTERN, pattern.assetId()));
+        return addPattern(key, color);
     }
 
     public ListTag toListTag() {

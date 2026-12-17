@@ -51,6 +51,28 @@ class JadeProviderCompat1201Test implements Opcodes {
     }
 
     @Test
+    void blockAndEntityProviderDispatchesByAccessor() {
+        ClassNode node = provider("example/BothProvider", BLOCK_PROVIDER, BLOCK_ACCESSOR);
+        node.interfaces = List.of(BLOCK_PROVIDER, ENTITY_PROVIDER);
+        node.methods.add(provider("x/Y", ENTITY_PROVIDER, ENTITY_ACCESSOR).methods.get(0));
+
+        assertEquals(1, JadeProviderCompat1201.apply(node));
+
+        MethodNode bridge = find(node, ERASED_DESC);
+        assertNotNull(bridge);
+        List<String> calls = new java.util.ArrayList<>();
+        String tested = null;
+        for (AbstractInsnNode instruction : bridge.instructions) {
+            if (instruction instanceof TypeInsnNode type && type.getOpcode() == INSTANCEOF) tested = type.desc;
+            if (instruction instanceof MethodInsnNode call) calls.add(call.desc);
+        }
+        assertEquals(BLOCK_ACCESSOR, tested, "a block accessor goes to the block overload, anything else to the entity one");
+        assertEquals(List.of("(L" + TOOLTIP + ";L" + BLOCK_ACCESSOR + ";L" + PLUGIN_CONFIG + ";)V",
+                "(L" + TOOLTIP + ";L" + ENTITY_ACCESSOR + ";L" + PLUGIN_CONFIG + ";)V"), calls);
+        assertEmittable(node);
+    }
+
+    @Test
     void unrelatedAndAlreadyBridgedClassesStayUntouched() {
         ClassNode unrelated = provider("example/Other", "example/OtherProvider", ENTITY_ACCESSOR);
         ClassNode alreadyBridged = provider("example/AlreadyBridged", ENTITY_PROVIDER, ENTITY_ACCESSOR);

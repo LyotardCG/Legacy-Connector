@@ -25,7 +25,9 @@ public class SlotBauble extends SlotItemHandler {
     public boolean canTakeStack(EntityPlayer playerIn) {
         ItemStack stack = getStack();
         if (stack.isEmpty()) return false;
-        if (stack.getItem() instanceof legacyconnector.v1_12_2.baubles.api.IBauble b) return b.canUnequip(stack, playerIn);
+        var cap = legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.CAPABILITY_ITEM_BAUBLE;
+        var b = stack.getItem() instanceof legacyconnector.v1_12_2.baubles.api.IBauble i ? i : cap == null ? null : stack.getCapability(cap, null);
+        if (b != null) return b.canUnequip(stack, playerIn);
         return true;
     }
 

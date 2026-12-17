@@ -9,4 +9,9 @@ public final class FMLClientHandler {
         if (packet == null) return;
         legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE.addToSendQueue(packet);
     }
+
+    /** 1.6.4 {@code isLoading()}: whether the mods are still being constructed and initialized (until postInit is over). */
+    public static boolean isLoading(legacyconnector.v1_7_10.cpw.mods.fml.client.FMLClientHandler self) {
+        return legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$isLoading();
+    }
 }

@@ -22,6 +22,7 @@ public abstract class EntityGravityMixin {
                 : org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.gravity(self, result);
         // the constants themselves (hooks that stand in for 0.08, 0.04, 0.05)
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.gravityConstantListed()) scaled = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.gravityConstant(self, scaled);
+        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.gravityConstantListed()) scaled = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.gravityConstant(self, scaled);
         if (scaled != result) cir.setReturnValue(scaled);
     }
 

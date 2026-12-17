@@ -102,9 +102,4 @@ public class BlockCarpet extends Block {
     @Override
     public void registerBlockIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
     }
-
-    @Override
-    public legacyconnector.v1_7_10.net.minecraft.block.material.MapColor getMapColor(int meta) {
-        return legacyconnector.v1_7_10.net.minecraft.block.material.MapColor.getMapColorForBlockColored(meta);
-    }
 }

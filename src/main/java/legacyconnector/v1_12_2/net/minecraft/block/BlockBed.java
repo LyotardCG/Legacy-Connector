@@ -62,7 +62,8 @@ public class BlockBed extends BlockHorizontal implements ITileEntityProvider {
             worldIn.setBlockToAir(pos);
             BlockPos foot = pos.offset(state.getValue(FACING).getOpposite());
             if (worldIn.getBlockState(foot).getBlock() == this) worldIn.setBlockToAir(foot);
-            worldIn.newExplosion(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 5.0F, true, true);
+            // coremod hook site (no-op unless listed)
+            if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.bedExploded(worldIn, pos)) worldIn.newExplosion(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 5.0F, true, true);
             return true;
         }
         playerIn.trySleep(pos);
@@ -93,7 +94,7 @@ public class BlockBed extends BlockHorizontal implements ITileEntityProvider {
 
     @Override
     public Item getItemDropped(IBlockState state, Random rand, int fortune) {
-        return state.getValue(PART) == EnumPartType.FOOT ? null : legacyconnector.v1_12_2.net.minecraft.init.Items.BED;
+        return state.getValue(PART) == EnumPartType.FOOT ? legacyconnector.v1_12_2.net.minecraft.init.Items.AIR : legacyconnector.v1_12_2.net.minecraft.init.Items.BED;
     }
 
     @Override

@@ -54,3 +54,9 @@ projecte 1, libvulpes 1, eleccore 1, customnpcs 1, techreborn_compat 1, thaumcra
 `cofh.api.energy` only; these mods declare `required-after:CoFHCore` but link without it (3 of 4). Not changed: marking CoFHCore as provided
 would hide real gaps (cofh.core/cofh.lib are not bridged). **teslacorelib** (1.12.2) could be treated the same way once Tesla is bridged
 to NeoForge energy.
+
+## Triage 2026-12-12 (offline)
+Implemented since the table: Waila 1.12 `config.FormattingConfig` (format strings, non-null) and `cbcore.LangUtil.translateG`; Baubles 1.12
+`common.Config.renderBaubles` (true). Still open as listed: NEI window internals of later NEI forks (no JEI equivalent), Baubles'
+own packets (`PacketHandler.INSTANCE` stays synthesized; Curios syncs itself; not checked here whether the synthesized field is null or an instance), Waila `overlay.DisplayUtil` and
+`utils.ModIdentification` (one jar each). CoFHCore/teslacorelib: decision unchanged.

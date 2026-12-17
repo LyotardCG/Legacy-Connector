@@ -61,11 +61,19 @@ public final class ClasspathTextures {
     }
 
     private static void ensure(ResourceLocation rl, String path) {
+        ensure(rl, path, null);
+    }
+
+    private interface Opener {
+        InputStream open() throws Exception;
+    }
+
+    private static void ensure(ResourceLocation rl, String path, Opener opener) {
         if (DONE.contains(rl)) return;
         if (!RenderSystem.isOnRenderThread()) {
             if (QUEUED.add(rl)) RenderSystem.recordRenderCall(() -> {
                 QUEUED.remove(rl);
-                ensure(rl, path);
+                ensure(rl, path, opener);
             });
             return;
         }
@@ -75,13 +83,45 @@ public final class ClasspathTextures {
         if (manager == null || !DONE.add(rl)) return;
         // a legacy texture object registered under this name (TextureManager#loadTexture) stays
         if (manager.getTexture(rl, null) != null) return;
-        NativeImage image = read(path);
+        NativeImage image = opener == null ? read(path) : read(path, opener);
         if (image == null) {
-            LOG.warn("A legacy texture names the class path file {}, which no mod contains", path);
+            LOG.warn(opener == null ? "A legacy texture names the class path file {}, which no mod contains" : "The mod-served legacy texture {} was not found", path);
             manager.register(rl, MissingTextureAtlasSprite.getTexture());
             return;
         }
         manager.register(rl, new DynamicTexture(image));
+    }
+
+    /**
+     * A texture of a domain that a mod serves itself: 1.7.10 mods put their own manager into the resource manager's
+     * {@code domainResourceManagers} (DragonAPI's {@code DirectResourceManager} answers {@code custom_path:Reika/...} from the class path),
+     * and the game's texture loading asked it. The modern game knows nothing of it, so the image is read through that manager and
+     * registered once under {@code legacyconnector:domain/<domain>/<path>}. Null when no mod serves the domain (an ordinary asset).
+     */
+    public static ResourceLocation modServed(String domain, String path) {
+        if (domain == null || path == null || !path.regionMatches(true, path.length() - 4, ".png", 0, 4)) return null;
+        legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager own = modManager(domain);
+        if (own == null) return null;
+        String key = domain + ":" + path;
+        ResourceLocation rl = LOCATIONS.computeIfAbsent(key, k -> {
+            ResourceLocation named = name("/" + Ids.namespace(domain) + "/" + path);
+            return ResourceLocation.fromNamespaceAndPath("legacyconnector", "domain/" + named.getPath().substring("classpath/".length()));
+        });
+        ensure(rl, key, () -> own.getResource(new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(domain, path)).getInputStream());
+        return rl;
+    }
+
+    /** The manager a mod installed for {@code domain}, or null (none, or one of the layer's own per-domain managers). */
+    private static legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager modManager(String domain) {
+        try {
+            var game = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+            if (!(game instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.SimpleReloadableResourceManager s)) return null;
+            Object own = s.domainResourceManagers.get(domain);
+            if (own == game || own instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.FallbackResourceManager) return null;
+            return own instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager m ? m : null;
+        } catch (RuntimeException | LinkageError e) {
+            return null; // no legacy client (server, or before it exists)
+        }
     }
 
     /** The class path file {@code path} names (a texture pack's {@code getResourceAsStream}), or null. */
@@ -95,6 +135,15 @@ public final class ClasspathTextures {
             if (in != null) return in;
         }
         return null;
+    }
+
+    private static NativeImage read(String path, Opener opener) {
+        try (InputStream in = opener.open()) {
+            return in == null ? null : NativeImage.read(in);
+        } catch (Exception e) {
+            LOG.warn("Reading the legacy texture {} failed: {}", path, e.toString());
+            return null;
+        }
     }
 
     private static NativeImage read(String path) {

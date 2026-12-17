@@ -607,13 +607,31 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 });
     }
 
+    /**
+     * The modern stacks a hidden 1.12 stack stands for. JEI 1.12 hid exactly that subtype, or every subtype for the wildcard metadata; a subtype
+     * that has no modern item of its own (never listed, so never shown) hides nothing, where converting it would hide the item's base variant
+     * (a mod hiding its unused metadata 4 hid the first variant the players need).
+     */
+    static List<net.minecraft.world.item.ItemStack> hiddenStacks(legacyconnector.v1_12_2.net.minecraft.item.ItemStack s) {
+        var item = s.getItem();
+        int meta = s.getMetadata();
+        var variants = org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item);
+        if (!variants.isEmpty() && meta == 32767) {
+            List<net.minecraft.world.item.ItemStack> all = new ArrayList<>();
+            for (var m : new java.util.LinkedHashSet<>(variants.values())) all.add(new net.minecraft.world.item.ItemStack(m));
+            return all;
+        }
+        if (!variants.isEmpty() && !variants.containsKey(meta) && item.getHasSubtypes() && !item.isDamageable()) return List.of();
+        return List.of(Stacks1122.toModern(s));
+    }
+
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         Helpers.runtime = runtime;
         List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
         List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
         for (Object o : Helpers.BLACKLIST) {
-            if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.add(Stacks1122.toModern(s));
+            if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.addAll(hiddenStacks(s));
             else if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
         }
         try {
@@ -793,6 +811,26 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
     /** One shown legacy recipe: its wrapper and its category. */
     record Recipe(IRecipeWrapper wrapper, Category category) {}
 
+    /** Whether any slot of the lists holds the value (stacks by item and damage, fluids by fluid, others by equals). */
+    static boolean mcc$mentions(java.util.Collection<List<List<?>>> slots, Object value) {
+        for (List<List<?>> lists : slots) {
+            for (List<?> slot : lists) {
+                for (Object o : slot) {
+                    if (o == null) continue;
+                    if (value instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack v && o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s) {
+                        if (!s.isEmpty() && s.getItem() == v.getItem()
+                                && (s.getItemDamage() == legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE || s.getItemDamage() == v.getItemDamage())) return true;
+                    } else if (value instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack v && o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) {
+                        if (f.getFluid() == v.getFluid()) return true;
+                    } else if (o.equals(value)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     static final class Category implements mezz.jei.api.recipe.category.IRecipeCategory<Recipe> {
         final IRecipeCategory<IRecipeWrapper> legacy;
         final RecipeType<Recipe> type;
@@ -947,7 +985,11 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         @Override public <T> void setInput(Class<? extends T> c, T v) { inputs.put(key(c), singles(java.util.Collections.singletonList(v))); }
         @Override public <T> void setInputs(Class<? extends T> c, List<T> v) { inputs.put(key(c), singles(v)); }
         @Override public <T> void setInputLists(Class<? extends T> c, List<List<T>> v) { inputs.put(key(c), lists(v)); }
-        @Override public <T> void setOutput(Class<? extends T> c, T v) { outputs.put(key(c), singles(java.util.Collections.singletonList(v))); }
+        @Override public <T> void setOutput(Class<? extends T> c, T v) {
+            // An explicit nullable output still has one slot and one value. Legacy categories
+            // read that value by index and pass it to the GUI group, which clears null slots.
+            outputs.put(key(c), lists(List.of(java.util.Collections.singletonList(v))));
+        }
         @Override public <T> void setOutputs(Class<? extends T> c, List<T> v) { outputs.put(key(c), singles(v)); }
         @Override public <T> void setOutputLists(Class<? extends T> c, List<List<T>> v) { outputs.put(key(c), lists(v)); }
 
@@ -1465,6 +1507,25 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 }
             }
 
+            @Override
+            public <V> void removeIngredientsAtRuntime(Class<V> cls, List<V> list) {
+                var rt = runtime;
+                if (rt == null || cls == null || list == null) return;
+                try {
+                    if (legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class.isAssignableFrom(cls)) {
+                        List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
+                        for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.addAll(hiddenStacks(s));
+                        if (!items.isEmpty()) rt.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, items);
+                    } else if (legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack.class.isAssignableFrom(cls)) {
+                        List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
+                        for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
+                        if (!fluids.isEmpty()) rt.getIngredientManager().removeIngredientsAtRuntime(NeoForgeTypes.FLUID_STACK, fluids);
+                    }
+                } catch (RuntimeException e) {
+                    LOG.debug("JEI refused to remove 1.12.2 ingredients at runtime: {}", e.toString());
+                }
+            }
+
             @SuppressWarnings("unchecked")
             @Override
             public <V> legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientHelper<V> getIngredientHelper(Class<V> cls) {
@@ -1579,6 +1640,86 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                         } catch (RuntimeException e) {
                             LOG.debug("JEI refused a 1.12.2 recipe added at runtime to {}: {}", uid, e.toString());
                         }
+                    }
+
+                    @Override
+                    public void hideRecipe(IRecipeWrapper wrapper, String uid) {
+                        Category c = categoryOf(uid);
+                        if (c == null || wrapper == null) return;
+                        List<Recipe> hide = new ArrayList<>();
+                        for (Recipe r : c.recipes) if (r.wrapper() == wrapper) hide.add(r);
+                        if (hide.isEmpty()) return;
+                        try {
+                            if (runtime != null) runtime.getRecipeManager().hideRecipes(c.type, hide);
+                        } catch (RuntimeException e) {
+                            LOG.debug("JEI refused to hide a 1.12.2 recipe of {}: {}", uid, e.toString());
+                        }
+                    }
+
+                    @Override
+                    public void unhideRecipe(IRecipeWrapper wrapper, String uid) {
+                        Category c = categoryOf(uid);
+                        if (c == null || wrapper == null) return;
+                        List<Recipe> show = new ArrayList<>();
+                        for (Recipe r : c.recipes) if (r.wrapper() == wrapper) show.add(r);
+                        if (show.isEmpty()) return;
+                        try {
+                            if (runtime != null) runtime.getRecipeManager().unhideRecipes(c.type, show);
+                        } catch (RuntimeException e) {
+                            LOG.debug("JEI refused to unhide a 1.12.2 recipe of {}: {}", uid, e.toString());
+                        }
+                    }
+
+                    @Override
+                    public void hideRecipe(IRecipeWrapper wrapper) {
+                        var bridge = current;
+                        if (bridge != null) for (Category c : bridge.categories) hideRecipe(wrapper, c.uid);
+                    }
+
+                    @Override
+                    public void unhideRecipe(IRecipeWrapper wrapper) {
+                        var bridge = current;
+                        if (bridge != null) for (Category c : bridge.categories) unhideRecipe(wrapper, c.uid);
+                    }
+
+                    @Override
+                    public void hideRecipeCategory(String uid) {
+                        Category c = categoryOf(uid);
+                        try {
+                            if (c != null && runtime != null) runtime.getRecipeManager().hideRecipeCategory(c.type);
+                        } catch (RuntimeException e) {
+                            LOG.debug("JEI refused to hide the 1.12.2 category {}: {}", uid, e.toString());
+                        }
+                    }
+
+                    @Override
+                    public void unhideRecipeCategory(String uid) {
+                        Category c = categoryOf(uid);
+                        try {
+                            if (c != null && runtime != null) runtime.getRecipeManager().unhideRecipeCategory(c.type);
+                        } catch (RuntimeException e) {
+                            LOG.debug("JEI refused to unhide the 1.12.2 category {}: {}", uid, e.toString());
+                        }
+                    }
+
+                    @SuppressWarnings("unchecked")
+                    @Override
+                    public <T extends IRecipeWrapper, V> List<T> getRecipeWrappers(IRecipeCategory<T> category, legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<V> focus) {
+                        List<T> all = getRecipeWrappers(category);
+                        if (focus == null || focus.getValue() == null) return all;
+                        List<T> out = new ArrayList<>();
+                        boolean input = focus.getMode() == legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus.Mode.INPUT;
+                        for (T wrapper : all) {
+                            try {
+                                Ingredients ingredients = new Ingredients();
+                                wrapper.getIngredients(ingredients);
+                                var lists = (input ? ingredients.inputs : ingredients.outputs).values();
+                                if (mcc$mentions(lists, focus.getValue())) out.add(wrapper);
+                            } catch (RuntimeException | LinkageError e) {
+                                // a wrapper that cannot list its ingredients is left out
+                            }
+                        }
+                        return out;
                     }
 
                     @Override

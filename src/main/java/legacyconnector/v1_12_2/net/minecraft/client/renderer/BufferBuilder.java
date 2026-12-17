@@ -125,6 +125,12 @@ public class BufferBuilder {
     }
 
     private static float getDistanceSq(FloatBuffer buf, float x, float y, float z, int integerSize, int offset) {
+        float distance = getDistanceSq0(buf, x, y, z, integerSize, offset);
+        // coremod hook site (no-op unless listed): at the end, the hook answers the distance
+        return org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_DISTANCE.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.quadDistance(distance, buf, x, y, z, integerSize, offset) : distance;
+    }
+
+    private static float getDistanceSq0(FloatBuffer buf, float x, float y, float z, int integerSize, int offset) {
         float x0 = buf.get(offset), y0 = buf.get(offset + 1), z0 = buf.get(offset + 2);
         float x1 = buf.get(offset + integerSize), y1 = buf.get(offset + integerSize + 1), z1 = buf.get(offset + integerSize + 2);
         float x2 = buf.get(offset + integerSize * 2), y2 = buf.get(offset + integerSize * 2 + 1), z2 = buf.get(offset + integerSize * 2 + 2);

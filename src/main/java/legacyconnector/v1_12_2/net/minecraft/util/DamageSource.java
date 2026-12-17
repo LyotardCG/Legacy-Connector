@@ -51,6 +51,8 @@ public class DamageSource {
     }
 
     public static DamageSource causePlayerDamage(EntityPlayer player) {
+        DamageSource hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.playerDamage(player); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked;
         return new EntityDamageSource("player", player);
     }
 
@@ -174,6 +176,8 @@ public class DamageSource {
             java.util.Map.entry("in_fire", "inFire"), java.util.Map.entry("lightning_bolt", "lightningBolt"), java.util.Map.entry("on_fire", "onFire"),
             java.util.Map.entry("hot_floor", "hotFloor"), java.util.Map.entry("in_wall", "inWall"), java.util.Map.entry("fly_into_wall", "flyIntoWall"),
             java.util.Map.entry("out_of_world", "outOfWorld"), java.util.Map.entry("dragon_breath", "dragonBreath"),
+            // the /kill command: 1.12's onKillCommand dealt OUT_OF_WORLD damage, which mods' damage guards let through
+            java.util.Map.entry("generic_kill", "outOfWorld"),
             java.util.Map.entry("falling_anvil", "anvil"), java.util.Map.entry("falling_block", "fallingBlock"), java.util.Map.entry("mob_attack", "mob"),
             java.util.Map.entry("mob_attack_no_aggro", "mob"), java.util.Map.entry("player_attack", "player"), java.util.Map.entry("arrow", "arrow"),
             java.util.Map.entry("trident", "trident"), java.util.Map.entry("fireball", "fireball"), java.util.Map.entry("thrown", "thrown"),

@@ -38,7 +38,7 @@ class LegacySupportTest {
     @Test
     void stateConversionExistsOnlyFor1122AndInPlace() {
         for (LegacyVersion v : LegacyVersion.values()) {
-            boolean expected = v == LegacyVersion.V1_12_2 || v == LegacyVersion.V1_20_1;
+            boolean expected = v == LegacyVersion.V1_12_2 || v == LegacyVersion.V1_11_2 || v == LegacyVersion.V1_20_1;
             assertEquals(expected, LegacySupport.of(Feature.BLOCK_STATE_CONVERSION, v).available(), v.id());
         }
     }

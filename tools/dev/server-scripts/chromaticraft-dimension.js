@@ -5,7 +5,9 @@ if (tick == 0) {
   T("Reika.ChromatiCraft.Magic.Progression.ProgressionManager").instance.maxPlayerProgression(p, false);
   T("Reika.ChromatiCraft.Magic.Progression.ChromaResearchManager").instance.maxPlayerResearch(p, false);
   var l60 = null;
-  server.getAllLevels().forEach(function (l) { if (String(l.dimension().location()).indexOf("dim_60") >= 0) l60 = l; });
+  // legacyconnector:dim_60 is an alias of the dimension's key (chromaticraft:chroma_dimension by default)
+  l60 = server.getLevel(Java.type("net.minecraft.resources.ResourceKey").create(Java.type("net.minecraft.core.registries.Registries").DIMENSION,
+      Java.type("net.minecraft.resources.ResourceLocation").parse("legacyconnector:dim_60")));
   dim = l60;
   out += P("dim60 level", function () { return "" + dim.dimension().location() + " minY " + dim.getMinBuildHeight() + " maxY " + dim.getMaxBuildHeight() + " spawn " + dim.getSharedSpawnPos() + " provider " + lworld(dim).provider; });
   t0 = server.getAverageTickTimeNanos();

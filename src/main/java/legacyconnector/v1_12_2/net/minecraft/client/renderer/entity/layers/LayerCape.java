@@ -19,6 +19,11 @@ public class LayerCape implements LayerRenderer<AbstractClientPlayer> {
         if (entitylivingbaseIn.isInvisible() || !(entitylivingbaseIn.mcc$entity instanceof net.minecraft.client.player.AbstractClientPlayer player)) return;
         var cape = player.getCloakTextureLocation();
         if (cape == null || !player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.CAPE)) return;
+        // as 1.12: no cape over an elytra; the chest stack and the cape itself go through the coremod hook sites (no-op unless listed)
+        var chest = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.CAPE_CHEST.listed()) chest = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.capeChest(chest, entitylivingbaseIn); // coremod hook site (no-op unless listed)
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.CAPE_SHOWN.listed() && !org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.capeShown(entitylivingbaseIn)) return; // coremod hook site (no-op unless listed)
+        if (chest.is(net.minecraft.world.item.Items.ELYTRA)) return;
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         playerRenderer.bindTexture(new ResourceLocation(cape.getNamespace(), cape.getPath()));
         GlStateManager.pushMatrix();

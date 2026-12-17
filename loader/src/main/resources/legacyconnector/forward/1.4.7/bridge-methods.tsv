@@ -25,3 +25,6 @@ net/minecraft/entity/player/EntityPlayer	displayGUIEnchantment	(III)V	displayGUI
 net/minecraft/entity/player/EntityPlayer	displayGUIMerchant	(Lnet/minecraft/entity/IMerchant;)V	displayGUIMerchant	(Lnet/minecraft/entity/IMerchant;Ljava/lang/String;)V
 # a mod's own IBlockAccess answered redstone power with a boolean before 1.5
 net/minecraft/world/IBlockAccess	isBlockProvidingPowerTo	(IIII)Z	isBlockProvidingPowerTo	(IIII)I	declarations
+# 1.4.7 asked an entity how well a block resists its explosion without the world (1.5 added it, before the block): the override gets the 1.7.10 shape
+net/minecraft/entity/Entity	func_82146_a	(Lnet/minecraft/world/Explosion;Lnet/minecraft/block/Block;III)F	getExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)F	0,5,2,3,4
+net/minecraft/entity/Entity	getBlockExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/block/Block;III)F	getExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)F	0,5,2,3,4

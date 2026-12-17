@@ -137,4 +137,14 @@ public final class Round7ClientCompat {
     public static void bookRender(BookModel model, PoseStack stack, VertexConsumer consumer, int light, int overlay, float r, float g, float b, float a) {
         ClientCompat.renderToBuffer(model, stack, consumer, light, overlay, r, g, b, a);
     }
+
+    /** 1.20.1 {@code AbstractWidget.renderTexture}: the sprite row moves down by {@code diff} when hovered or focused, by twice that when inactive (gone in 1.21.1). */
+    public static void widgetRenderTexture(net.minecraft.client.gui.components.AbstractWidget widget, net.minecraft.client.gui.GuiGraphics graphics, ResourceLocation texture,
+                                           int x, int y, int u, int v, int diff, int width, int height, int textureWidth, int textureHeight) {
+        int row = v;
+        if (!widget.isActive()) row = v + diff * 2;
+        else if (widget.isHoveredOrFocused()) row = v + diff;
+        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        graphics.blit(texture, x, y, u, row, width, height, textureWidth, textureHeight);
+    }
 }

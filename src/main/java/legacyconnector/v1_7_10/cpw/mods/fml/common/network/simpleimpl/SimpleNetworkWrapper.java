@@ -57,6 +57,11 @@ public class SimpleNetworkWrapper {
         return new MessagePacket(channel.payload(message));
     }
 
+    /** The channel payload of a packet {@link #getPacketFrom} made, or null for any other packet (tile descriptions carry it to the client). */
+    public static org.kylepitcock.legacyconnector.core.network.LegacyPayload mcc$payloadOf(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
+        return packet instanceof MessagePacket message ? message.payload : null;
+    }
+
     /** A channel message wrapped as a packet: delivered to a player or the server as the channel's payload. */
     private static final class MessagePacket extends legacyconnector.v1_7_10.net.minecraft.network.Packet {
         private final org.kylepitcock.legacyconnector.core.network.LegacyPayload payload;

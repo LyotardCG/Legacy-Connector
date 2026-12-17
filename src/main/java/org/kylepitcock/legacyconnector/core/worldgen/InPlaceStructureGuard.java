@@ -63,6 +63,8 @@ public final class InPlaceStructureGuard {
         final WorldGenRegion region;
         final List<BoundingBox> boxes;
         final Map<BlockPos, Old> old = new LinkedHashMap<>();
+        /** Writes refused in this call, by position: what the generator believes it placed there. */
+        final Map<BlockPos, BlockState> refused = new java.util.HashMap<>();
         final List<Runnable> deferred = new ArrayList<>();
         final int[] entities = new int[9];
         /** Where the call's writes past the region start in the run's held ones. */
@@ -182,6 +184,7 @@ public final class InPlaceStructureGuard {
             BlockState prev = j.region.getBlockState(pos);
             boolean build = isBuild(prev, next);
             if (inside(j.boxes, pos) && !(isGround(prev) && !next.isAir())) {
+                j.refused.put(pos.immutable(), next);
                 if (build) {
                     j.builds++;
                     j.refusedBuilds++;
@@ -205,6 +208,16 @@ public final class InPlaceStructureGuard {
             // a position the region cannot read: let the write decide
         }
         return true;
+    }
+
+    /**
+     * The block a generator running here tried to place at {@code pos} and was refused, or null. A generator that places a block and then
+     * configures its tile entity (ChromatiCraft's pylons) gets a detached one for it, as if the write had gone ahead; the call is undone or
+     * keeps its other writes as usual.
+     */
+    public static BlockState refusedAt(LevelAccessor level, BlockPos pos) {
+        Journal j = JOURNAL.get();
+        return j == null || j.region != level ? null : j.refused.get(pos);
     }
 
     /** A write past the region (placed when that chunk generates): held until the guarded call is kept. False: run it now. */

@@ -105,11 +105,18 @@ public final class LegacyModDecl {
      */
     public static final java.util.Set<String> RESERVED = java.util.Set.of("computercraft", "journeymap");
 
+    /**
+     * Entries are separated by {@code ;}; some mods wrote commas ({@code required-after:a, after:b}), which loaded on 1.12.2, so a comma
+     * that starts another instruction separates too (a version range's comma, {@code @[14.23,)}, does not).
+     */
+    public static final java.util.regex.Pattern SEPARATOR =
+            java.util.regex.Pattern.compile(";|,(?=\\s*(?:client-|server-)?(?:required-)?(?:after|before|required)\\s*:)");
+
     /** Legacy ids of mods this one must load after ({@code required-after}, {@code after}). */
     public List<Dependency> parsedDependencies() {
         List<Dependency> out = new ArrayList<>();
         if (dependencies == null || dependencies.isBlank()) return out;
-        for (String part : dependencies.split(";")) {
+        for (String part : SEPARATOR.split(dependencies)) {
             part = part.trim();
             int colon = part.indexOf(':');
             if (colon < 0) continue;

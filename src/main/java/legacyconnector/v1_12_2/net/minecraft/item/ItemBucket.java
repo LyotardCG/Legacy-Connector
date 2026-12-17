@@ -103,7 +103,7 @@ public class ItemBucket extends Item {
         if (containedBlock == Blocks.AIR) return false;
         IBlockState state = worldIn.getBlockState(posIn);
         Material material = state.getMaterial();
-        boolean notSolid = !material.isSolid();
+        boolean notSolid = !org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.bucketSolid(state, material.isSolid()); // coremod hook site (no-op unless listed)
         boolean replaceable = state.getBlock().isReplaceable(worldIn, posIn);
         if (!worldIn.isAirBlock(posIn) && !notSolid && !replaceable) return false;
         var level = worldIn.mcc$level();

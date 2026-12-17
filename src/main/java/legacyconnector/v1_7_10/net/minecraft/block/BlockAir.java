@@ -11,4 +11,10 @@ public class BlockAir extends Block {
     protected BlockAir() {
         super(Material.air);
     }
+
+    /** 1.7.10: ray traces never hit air. */
+    @Override
+    public boolean canCollideCheck(int meta, boolean includeLiquid) {
+        return false;
+    }
 }

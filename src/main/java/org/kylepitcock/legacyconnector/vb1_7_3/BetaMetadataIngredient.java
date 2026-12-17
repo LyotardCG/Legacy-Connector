@@ -9,9 +9,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.neoforged.neoforge.common.crafting.ICustomIngredient;
-import net.neoforged.neoforge.common.crafting.IngredientType;
-import net.neoforged.neoforge.registries.*;
+import net.minecraftforge.common.crafting.ICustomIngredient;
+import net.minecraftforge.common.crafting.IngredientType;
+import net.minecraftforge.registries.*;
 
 /** Beta recipe metadata compares the old integer only; unrelated native stack components remain compatible. */
 public record BetaMetadataIngredient(Item item,int metadata) implements ICustomIngredient {

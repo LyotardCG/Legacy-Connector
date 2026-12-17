@@ -10,7 +10,7 @@ public class LegacyTridentLoyaltyEnchantment extends LegacyEnchantment {
 
     @Override
     public int getMinCost(int level) {
-        return 12 + level * 7;
+        return 5 + level * 7;
     }
 
     @Override

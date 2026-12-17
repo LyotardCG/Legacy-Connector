@@ -106,8 +106,11 @@ final class IsbrhQuads {
                         Float.intBitsToFloat(data[i * 8 + 2]), Float.intBitsToFloat(data[i * 8 + 4]), Float.intBitsToFloat(data[i * 8 + 5])));
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/ISBRH").info("quad {} sheet {} sprite {} coloured {}{}", dir, sheet, quadSprite.contents().name(), coloured, sb);
             }
-            if (!coloured) out.add(new BakedQuad(data, -1, dir, quadSprite, true));
-            else out.add(new BakedQuad(data, -1, dir, quadSprite, unshade != 1.0F, uniform));
+            // Ambient occlusion only on a standard block's faces, which 1.7.10 lit smoothly (Capture.smooth); faces a renderer drew itself
+            // were lit flat (warded glass walls showed every block as a shaded square under AO)
+            boolean ao = capture.smooth(q);
+            if (!coloured) out.add(new BakedQuad(data, -1, dir, quadSprite, true, ao));
+            else out.add(new BakedQuad(data, -1, dir, quadSprite, unshade != 1.0F, uniform && ao));
         }
         return out;
     }
@@ -117,7 +120,7 @@ final class IsbrhQuads {
         net.minecraft.resources.ResourceLocation rl = WHOLE.computeIfAbsent(sheet, s -> net.minecraft.resources.ResourceLocation.parse(
                 "legacy147:blocks/whole/" + org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.slug(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(s))));
         try {
-            var atlas = net.minecraft.client.Minecraft.getInstance().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
             TextureAtlasSprite found = atlas.getSprite(rl);
             return found.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation()) ? null : found;
         } catch (RuntimeException e) {
@@ -134,7 +137,7 @@ final class IsbrhQuads {
         net.minecraft.resources.ResourceLocation rl = name == null ? null : net.minecraft.resources.ResourceLocation.tryParse(name);
         if (rl == null) return null;
         try {
-            var atlas = net.minecraft.client.Minecraft.getInstance().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
             TextureAtlasSprite found = atlas.getSprite(rl);
             boolean missing = found.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
             // a renderer that draws a tile of a sheet by UV (Xycraft's ores) on an ore's deepslate variant: the tile's deepslate form (see DeepSprites)
@@ -225,7 +228,7 @@ final class IsbrhQuads {
             sb.append(String.format(" (%.4f,%.4f)", capture.get(first, i, 3), capture.get(first, i, 4)));
         }
         try {
-            var atlas = net.minecraft.client.Minecraft.getInstance().getModelManager().getAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
             String found = null, onEdge = null;
             java.lang.reflect.Field f = net.minecraft.client.renderer.texture.TextureAtlas.class.getDeclaredField("texturesByName");
             f.setAccessible(true);

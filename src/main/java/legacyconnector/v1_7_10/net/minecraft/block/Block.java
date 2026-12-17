@@ -113,11 +113,18 @@ public class Block {
     public net.minecraft.world.level.block.Block mcc$modern;
     /** Non-null for wrappers of vanilla (or modern-only) blocks. */
     public org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo mcc$vanilla;
+    /** LC: the legacy id registered for this object, plus one (0: none yet); kept in step with the bridge's id table (lock-free idOf). */
+    public volatile int mcc$registeredIdPlusOne;
+    /** LC: a modern-only id, packed with the {@code IdCache} generation it was computed in (0: none). */
+    public volatile long mcc$modernIdCache;
 
     /** Wrapper constructor for vanilla blocks; properties come from the modern default state. */
     public Block(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         this.mcc$vanilla = info;
-        this.blockMaterial = BlockBridge.vanillaMaterial(info);
+        // what 1.7.10's own registration gave this block (material, sound, tab, ...); blocks 1.7.10 did not have derive them from the modern block
+        this.mcc$row = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.block(info.legacyName());
+        Material tableMaterial = mcc$row == null ? null : (Material) org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(Material.class, mcc$row.material());
+        this.blockMaterial = tableMaterial != null ? tableMaterial : BlockBridge.vanillaMaterial(info);
         this.stepSound = soundTypeStone;
         this.blockParticleGravity = 1.0F;
         this.slipperiness = 0.6F;
@@ -129,7 +136,21 @@ public class Block {
         this.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
         this.opaque = this.isOpaqueCube();
         this.canBlockGrass = !blockMaterial.getCanBlockGrass();
+        if (mcc$row != null) {
+            this.blockHardness = mcc$row.hardness();
+            this.blockResistance = mcc$row.resistance();
+            this.lightValue = mcc$row.light();
+            this.lightOpacity = mcc$row.opacity();
+            this.slipperiness = mcc$row.slipperiness();
+            this.useNeighborBrightness = mcc$row.neighborBrightness();
+            this.needsRandomTick = mcc$row.randomTicks();
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(Block.class, mcc$row.sound()) instanceof SoundType st) this.stepSound = st;
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(CreativeTabs.class, mcc$row.tab()) instanceof CreativeTabs tab) this.displayOnCreativeTab = tab;
+        }
     }
+
+    /** 1.7.10's values for a vanilla block (VanillaObjects1710), or null. */
+    private org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.BlockRow mcc$row;
 
     /**
      * 1.4.7 mods read {@code Block.blockIndexInTexture} of vanilla blocks as a field (a tank draws the liquid a stack holds from the tile of its block in
@@ -194,7 +215,9 @@ public class Block {
     }
 
     public static Block getBlockFromName(String name) {
-        return BlockBridge.byName(name);
+        Block found = BlockBridge.byName(name);
+        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("block", String.valueOf(name));
+        return found;
     }
 
     public static boolean isEqualTo(Block a, Block b) {
@@ -364,6 +387,7 @@ public class Block {
     }
 
     public MapColor getMapColor(int meta) {
+        if (mcc$row != null && mcc$vanillaShell() && meta >= 0 && meta < mcc$row.mapColor().length) return MapColor.mapColorArray[mcc$row.mapColor()[meta]];
         return blockMaterial.getMaterialMapColor();
     }
 
@@ -433,11 +457,13 @@ public class Block {
     }
 
     public boolean isOpaqueCube() {
+        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.opaqueCube();
         if (mcc$plainVanilla()) return mcc$modernSolid(true);
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaBlockConstants.get(getClass(), "func_149662_c", 1) != 0;
     }
 
     public boolean renderAsNormalBlock() {
+        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.normalBlock();
         if (mcc$plainVanilla()) return mcc$modernSolid(true);
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaBlockConstants.get(getClass(), "func_149686_d", 1) != 0;
     }
@@ -456,6 +482,14 @@ public class Block {
     /** A vanilla block wrapped as a plain Block: the constant table only knows Block's own defaults for it. */
     private boolean mcc$plainVanilla() {
         return mcc$vanilla != null && getClass() == Block.class;
+    }
+
+    /**
+     * Any vanilla wrapper, of whichever 1.7.10 class (fire is a BlockFire, a flower a BlockFlower), as opposed to a mod's block, a mod's
+     * subclass of a vanilla class or a mod block that took over a vanilla slot.
+     */
+    private boolean mcc$vanillaShell() {
+        return mcc$vanilla != null && getClass().getName().startsWith("legacyconnector.v1_7_10.net.minecraft.");
     }
 
     /**
@@ -567,10 +601,12 @@ public class Block {
     }
 
     public int getRenderType() {
+        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.renderType();
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaBlockConstants.get(getClass(), "func_149645_b", 0);
     }
 
     public int getRenderBlockPass() {
+        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.renderPass();
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaBlockConstants.get(getClass(), "func_149701_w", 0);
     }
 
@@ -580,6 +616,22 @@ public class Block {
     }
 
     public int getMobilityFlag() {
+        if (mcc$vanillaShell()) {
+            // a vanilla block (a door, ice...) moves as its modern block: 0 pushed, 1 broken by a piston, 2 immovable
+            try {
+                var state = mcc$modern != null ? mcc$modern.defaultBlockState()
+                        : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+                if (state != null) {
+                    switch (state.getPistonPushReaction()) {
+                        case DESTROY: return 1;
+                        case BLOCK: return 2;
+                        default: return 0;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // not bridged yet: the material's answer
+            }
+        }
         return this.blockMaterial.getMaterialMobility();
     }
 
@@ -635,6 +687,7 @@ public class Block {
 
     /** Whether ray traces may hit this block for this metadata ({@code boolean}: the player is holding the block's item). */
     public boolean canCollideCheck(int meta, boolean includeLiquid) {
+        if (blockMaterial == Material.air && mcc$vanillaShell()) return false; // 1.7.10's BlockAir: ray traces never hit air
         return isCollidable();
     }
 
@@ -690,7 +743,10 @@ public class Block {
         return true;
     }
 
+    /** 1.7.10's misnamed query: true when entities can walk through (an open door, a fence gate, water but not lava). */
     public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null) return state.isPathfindable(net.minecraft.world.level.pathfinder.PathComputationType.LAND);
         return !getMaterial().blocksMovement();
     }
 
@@ -772,8 +828,24 @@ public class Block {
     public static volatile java.util.function.ToIntFunction<Block> mcc$legacyFlammability;
     public static volatile java.util.function.ToIntFunction<Block> mcc$legacyFireSpread;
 
+    /**
+     * Calls of the Forge 1.7.10 fire methods below that are inside a call of their 1.6.4 metadata shape on this thread. A 1.7.10 mod can declare a
+     * method of that shape for its own use and call the 1.7.10 one from it (Natura's planks: {@code getFlammability(world, x, y, z, meta, face)}
+     * asks {@code getFlammability(world, x, y, z, face)}); 1.7.10 Forge never called it, but here it overrides the 1.6.4 shape the defaults below
+     * ask, and the two called each other until the stack overflowed (fire next to Natura planks crashed the server). Re-entered from there, the
+     * 1.7.10 method of the same block answers what 1.7.10 Forge did: the fire table (other blocks asked meanwhile answer as usual).
+     */
+    private static final ThreadLocal<Block> MCC_FIRE_BLOCK = new ThreadLocal<>();
+
     public boolean isFlammable(IBlockAccess world, int x, int y, int z, ForgeDirection face) {
-        return isFlammable(world, x, y, z, world.getBlockMetadata(x, y, z), face);
+        Block outer = MCC_FIRE_BLOCK.get();
+        if (outer == this) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.fire.getFlammability(this) > 0;
+        MCC_FIRE_BLOCK.set(this);
+        try {
+            return isFlammable(world, x, y, z, world.getBlockMetadata(x, y, z), face);
+        } finally {
+            MCC_FIRE_BLOCK.set(outer);
+        }
     }
 
     /** Forge 1.6.4 shape with the metadata (1.6.4 mods override this one); the default asks {@link #getFlammability(IBlockAccess, int, int, int, ForgeDirection)}. */
@@ -782,7 +854,14 @@ public class Block {
     }
 
     public int getFlammability(IBlockAccess world, int x, int y, int z, ForgeDirection face) {
-        return getFlammability(world, x, y, z, world.getBlockMetadata(x, y, z), face);
+        Block outer = MCC_FIRE_BLOCK.get();
+        if (outer == this) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.fire.getFlammability(this);
+        MCC_FIRE_BLOCK.set(this);
+        try {
+            return getFlammability(world, x, y, z, world.getBlockMetadata(x, y, z), face);
+        } finally {
+            MCC_FIRE_BLOCK.set(outer);
+        }
     }
 
     /** Forge 1.6.4 shape with the metadata; the default asks the Forge 3.x shape (an int side), which 1.2.x mods override. */
@@ -798,8 +877,15 @@ public class Block {
     }
 
     public int getFireSpreadSpeed(IBlockAccess world, int x, int y, int z, ForgeDirection face) {
-        if (world instanceof legacyconnector.v1_7_10.net.minecraft.world.World w) return getFireSpreadSpeed(w, x, y, z, w.getBlockMetadata(x, y, z), face);
-        return getFireSpreadSpeed(null, x, y, z, 0, face);
+        Block outer = MCC_FIRE_BLOCK.get();
+        if (outer == this) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.fire.getEncouragement(this);
+        MCC_FIRE_BLOCK.set(this);
+        try {
+            if (world instanceof legacyconnector.v1_7_10.net.minecraft.world.World w) return getFireSpreadSpeed(w, x, y, z, w.getBlockMetadata(x, y, z), face);
+            return getFireSpreadSpeed(null, x, y, z, 0, face);
+        } finally {
+            MCC_FIRE_BLOCK.set(outer);
+        }
     }
 
     /** Forge 1.6.4 shape (a {@code World} and the metadata; 1.6.4 mods override this one); the default is the legacy table entry of the block, else the vanilla fire table. */
@@ -837,7 +923,7 @@ public class Block {
 
     public IIcon getIcon(int side, int meta) {
         if (blockIndexInTexture >= 0 && mcc$vanilla == null) return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, blockIndexInTexture);
-        if (this.blockIcon == null) {
+        if (this.blockIcon == null || this.blockIcon == mcc$autoIcon) {
             if (mcc$vanilla != null) return mcc$vanillaBlockIcon(side, meta);
         }
         return this.blockIcon;
@@ -904,6 +990,28 @@ public class Block {
     /** The first icons registerBlockIcons registered, whichever way it keeps them (Binnie's machines hand them to their own tables): the last resort of model generation. */
     public java.util.List<IIcon> mcc$registeredIcons = java.util.List.of();
 
+    /** The icon {@link #mcc$fillVanillaIcon} put in {@code blockIcon}; {@link #getIcon(int, int)} still answers per face and metadata. */
+    private IIcon mcc$autoIcon;
+
+    /**
+     * A vanilla wrapper's {@code blockIcon} as 1.7.10's registerBlockIcons left it (its side texture): coremods read the field
+     * directly (LOTR's patch gives BlockStone a getIcon that returns it), so it must not stay null. Runs before mods register icons.
+     */
+    public final void mcc$fillVanillaIcon() {
+        if (mcc$vanilla == null) return;
+        // the class's other icon fields (Blocks.grass.field_149993_M, the snowy side a mod's snowy grass draws)
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaIconFields.fill(this, mcc$vanilla.legacyName(), Block::mcc$vanillaIcon);
+        if (this.blockIcon != null) return;
+        IIcon icon = getIcon(2, 0); // the wrapper's own vanilla rule (anvil_base, endframe_side...)
+        if (icon == null) icon = mcc$vanillaBlockIcon(2, 0);
+        this.blockIcon = this.mcc$autoIcon = icon;
+    }
+
+    /** {@code blockIcon} unless it is only the one {@link #mcc$fillVanillaIcon} filled in: null means "use the vanilla rule". */
+    protected final IIcon mcc$ownIcon() {
+        return this.blockIcon == mcc$autoIcon ? null : this.blockIcon;
+    }
+
     /** The icon of a vanilla block's face under its 1.7.10 name (see {@code VanillaIcons}). */
     protected final IIcon mcc$vanillaBlockIcon(int side, int meta) {
         return mcc$vanillaIcon(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaIcons.name(this, textureName, side, meta));
@@ -911,6 +1019,23 @@ public class Block {
 
     private static final legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap VANILLA_ICONS =
             new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(0, "textures/blocks");
+
+    /**
+     * After the icon stitch, for a mod block that took over a vanilla slot ({@code Blocks.leaves} and the like): the icon fields of the
+     * vanilla class that the mod left empty get vanilla's icons, since other mods read them from the slot. Filled fields are kept.
+     */
+    public void mcc$fillMissingVanillaIcons() {
+    }
+
+    /** Vanilla icons by 1.7.10 name for an icon array a mod left empty (or short, or holding nulls); the array as it was otherwise. */
+    protected static IIcon[] mcc$fillIcons(IIcon[] icons, String... names) {
+        boolean complete = icons != null && icons.length >= names.length;
+        if (complete) for (int i = 0; i < names.length; i++) complete &= icons[i] != null;
+        if (complete) return icons;
+        IIcon[] out = new IIcon[names.length];
+        for (int i = 0; i < names.length; i++) out[i] = icons != null && i < icons.length && icons[i] != null ? icons[i] : mcc$vanillaIcon(names[i]);
+        return out;
+    }
 
     /** The icon of a vanilla texture under its 1.7.10 name (mods ask vanilla blocks for their icons). */
     protected static IIcon mcc$vanillaIcon(String name) {
@@ -1050,6 +1175,15 @@ public class Block {
 
     /** Vanilla: adds the collision boxes that intersect {@code mask} (blocks with several boxes override this). */
     public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list, Entity entity) {
+        var shape = mcc$shellShape(world, x, y, z, true);
+        if (shape != null) {
+            // a vanilla block of several boxes (fences, stairs, cauldrons, the end portal frame with its eye): each box of the modern shape
+            for (var b : shape.toAabbs()) {
+                AxisAlignedBB box = AxisAlignedBB.getBoundingBox(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ);
+                if (mask.intersectsWith(box)) list.add(box);
+            }
+            return;
+        }
         AxisAlignedBB box = getCollisionBoundingBoxFromPool(world, x, y, z);
         if (box != null && mask.intersectsWith(box)) list.add(box);
     }
@@ -1166,7 +1300,10 @@ public class Block {
     }
 
     public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // coremod hooks of 1.7.10's base harvestBlock (CoremodSitesWorld.HARVEST_START/END); a block's own harvest that calls this one reaches them here
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(false, this, world, player, x, y, z, meta);
         dropBlockAsItem(world, x, y, z, meta, 0);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(true, this, world, player, x, y, z, meta);
     }
 
     public boolean canHarvestBlock(EntityPlayer player, int meta) {
@@ -1187,7 +1324,23 @@ public class Block {
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        return world.getBlock(x, y, z).isReplaceable(world, x, y, z);
+        if (!world.getBlock(x, y, z).isReplaceable(world, x, y, z)) return false;
+        // a vanilla block whose class does not answer itself (a door, a crop, redstone wire...): whether its modern block survives there
+        Boolean survives = mcc$shellSurvives(world, x, y, z);
+        return survives == null || survives;
+    }
+
+    /** Whether this vanilla shell's modern block (its default state) can stand at the position; null when not a shell or not readable. */
+    private Boolean mcc$shellSurvives(World world, int x, int y, int z) {
+        if (world == null || !mcc$vanillaShell() || mcc$shellState(world, x, y, z) == null) return null;
+        try {
+            var state = mcc$modern != null ? mcc$modern.defaultBlockState()
+                    : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+            if (state == null || !(world.mcc$blockGetter() instanceof net.minecraft.world.level.LevelReader reader)) return null;
+            return state.canSurvive(reader, new net.minecraft.core.BlockPos(x, y, z));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public boolean canPlaceBlockOnSide(World world, int x, int y, int z, int side) {
@@ -1195,13 +1348,22 @@ public class Block {
     }
 
     public boolean canBlockStay(World world, int x, int y, int z) {
+        // a vanilla block whose class does not answer itself (cake, cocoa...): the modern block at the position, as it stands there
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null && world.mcc$blockGetter() instanceof net.minecraft.world.level.LevelReader reader) {
+            try {
+                return state.canSurvive(reader, new net.minecraft.core.BlockPos(x, y, z));
+            } catch (RuntimeException ignored) {
+                return true;
+            }
+        }
         return true;
     }
 
     public boolean canProvidePower() {
-        // a vanilla block wrapped as a plain Block (redstone block, observer...) is a power source as its modern block says;
+        // a vanilla block (redstone block, observer, trapped chest...) whose class does not answer itself is a power source as its modern block says;
         // wires of legacy mods (RedLogic) only connect to blocks that answer true
-        if (mcc$plainVanilla()) {
+        if (mcc$vanillaShell()) {
             try {
                 var state = mcc$plainVanillaState();
                 return state != null && state.isSignalSource();
@@ -1250,32 +1412,73 @@ public class Block {
     }
 
     public boolean hasComparatorInputOverride() {
+        if (mcc$vanillaShell()) {
+            try {
+                var state = mcc$modern != null ? mcc$modern.defaultBlockState()
+                        : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+                return state != null && state.hasAnalogOutputSignal();
+            } catch (RuntimeException ignored) {
+                // not bridged yet
+            }
+        }
         return false;
     }
 
     public int getComparatorInputOverride(World world, int x, int y, int z, int side) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null && state.hasAnalogOutputSignal() && world.mcc$blockGetter() instanceof net.minecraft.world.level.Level level) {
+            try {
+                return state.getAnalogOutputSignal(level, new net.minecraft.core.BlockPos(x, y, z));
+            } catch (RuntimeException ignored) {
+                return 0;
+            }
+        }
         return 0;
     }
 
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        // a vanilla block whose class does not answer itself (a door, cake, cocoa, a fence...): its bounds are the modern outline at the
+        // position, as 1.7.10's own class set them; legacy ray traces and selection boxes read them
+        var shape = mcc$shellShape(world, x, y, z, false);
+        if (shape != null && !shape.isEmpty()) {
+            var b = shape.bounds();
+            setBlockBounds((float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY, (float) b.maxZ);
+        }
+    }
+
+    /** The modern block state at the position when this is a vanilla shell and the position is loaded; else null. */
+    private net.minecraft.world.level.block.state.BlockState mcc$shellState(IBlockAccess world, int x, int y, int z) {
+        if (world == null || !mcc$vanillaShell()) return null;
+        try {
+            return world.mcc$modernState(x, y, z);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The modern collision (or outline) shape at the position, for a vanilla shell; null where it cannot be read. */
+    private net.minecraft.world.phys.shapes.VoxelShape mcc$shellShape(IBlockAccess world, int x, int y, int z, boolean collision) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state == null) return null;
+        try {
+            var getter = world.mcc$blockGetter();
+            if (getter == null) getter = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+            var pos = new net.minecraft.core.BlockPos(x, y, z);
+            return collision ? state.getCollisionShape(getter, pos) : state.getShape(getter, pos);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        if (mcc$plainVanilla() && world != null) {
-            // a vanilla block seen as a plain Block (air, torches, flowers, rails, water...): its box is the modern block's collision shape at the
-            // position, as 1.7.10's own classes answered (air and liquids: none; MFR's weather collector found the sky blocked by a full box of air)
-            try {
-                var access = world.mcc$level();
-                if (access != null) {
-                    var pos = new net.minecraft.core.BlockPos(x, y, z);
-                    var shape = access.getBlockState(pos).getCollisionShape((Object) access instanceof net.minecraft.world.level.BlockGetter g ? g : net.minecraft.world.level.EmptyBlockGetter.INSTANCE, pos);
-                    if (shape.isEmpty()) return null;
-                    var box = shape.bounds();
-                    return AxisAlignedBB.getBoundingBox(x + box.minX, y + box.minY, z + box.minZ, x + box.maxX, y + box.maxY, z + box.maxZ);
-                }
-            } catch (RuntimeException e) {
-                // fall back to the block bounds
-            }
+        // a vanilla block (air, torches, flowers, rails, water, fire...) whose class does not answer itself: its box is the modern block's
+        // collision shape at the position, as 1.7.10's own classes answered (air and liquids: none, MFR's weather collector found the sky
+        // blocked by a full box of air; fire: none, it was a full cube to legacy entities and mods' movement code)
+        var shape = mcc$shellShape(world, x, y, z, true);
+        if (shape != null) {
+            if (shape.isEmpty()) return null;
+            var box = shape.bounds();
+            return AxisAlignedBB.getBoundingBox(x + box.minX, y + box.minY, z + box.minZ, x + box.maxX, y + box.maxY, z + box.maxZ);
         }
         return AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ, x + maxX, y + maxY, z + maxZ);
     }
@@ -1310,6 +1513,11 @@ public class Block {
     }
 
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        var shape = mcc$shellShape(world, x, y, z, false);
+        if (shape != null && !shape.isEmpty()) {
+            var b = shape.bounds();
+            return AxisAlignedBB.getBoundingBox(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ);
+        }
         return AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ, x + maxX, y + maxY, z + maxZ);
     }
 
@@ -1322,6 +1530,7 @@ public class Block {
     // ------------------------------------------------------------------ drops
 
     public int quantityDropped(Random random) {
+        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.quantityDropped();
         return 1;
     }
 
@@ -1334,10 +1543,17 @@ public class Block {
     }
 
     public Item getItemDropped(int meta, Random random, int fortune) {
+        if (mcc$row != null && mcc$vanillaShell() && meta >= 0 && meta < mcc$row.itemDropped().length) {
+            // 1.7.10's dropped item ("=" the block's own item, "-" none)
+            String d = mcc$row.itemDropped()[meta];
+            if (d.equals("-")) return null;
+            if (!d.equals("=")) return Item.itemRegistry.getObject(d) instanceof Item i ? i : null;
+        }
         return Item.getItemFromBlock(this);
     }
 
     public int damageDropped(int meta) {
+        if (mcc$row != null && mcc$vanillaShell() && meta >= 0 && meta < mcc$row.damageDropped().length) return mcc$row.damageDropped()[meta];
         return 0;
     }
 
@@ -1400,8 +1616,8 @@ public class Block {
     protected void dropBlockAsItem(World world, int x, int y, int z, ItemStack stack) {
         if (world.isRemote || stack == null || stack.mcc$count() <= 0) return;
         // 1.7.10 checked doTileDrops here, so mods' own drops (custom explosions, harvest code) obey the rule
-        if (world.mcc$levelObject() != null
-                && !world.mcc$levelObject().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) return;
+        if (world.mcc$levelObject() instanceof net.minecraft.world.level.Level level
+                && !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) return;
         if (captureDrops.get()) {
             capturedDrops.get().add(stack);
             return;

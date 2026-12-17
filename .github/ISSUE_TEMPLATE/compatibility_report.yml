@@ -15,6 +15,9 @@ body:
         - the newest file in **`crash-reports/`** if the game crashed.
 
         Copy the logs **right after** the problem happened and **before** you restart the game: `latest.log` is overwritten on every launch.
+
+        **If something looks or behaves wrong** (a block, item or mob that is invisible, black, has the wrong shape or does nothing): look at it, or hold it, and press **F7** (or run `/legacyconnector probe`) before you run the report command. That writes `logs/legacyconnector-probe-<n>.txt` (what the layer thinks the thing is: classes, mod, model, tile entity, entity AI, item data) and a screenshot in `screenshots/`; the bundle includes the probe text, attach the screenshot too.
+
         Do not paste the text of a log into the form; attach the file.
 
   - type: input
@@ -37,21 +40,23 @@ body:
     id: legacy-version
     attributes:
       label: Legacy Minecraft version of the mod
-      description: "Supported: 1.7.10 and 1.12.2. In development or planned (reports are still welcome, they become the test list): 1.6.4, 1.5.2, 1.4.7, 1.20.1, 1.19.2, 1.18.2, 1.16.5. Experimental and opt-in (needs build and run flags, see the wiki): 1.2.5 and Beta 1.7.3. Not supported: 1.8 to 1.11.2 (choose Other)."
+      description: "Beta: 1.7.10 (includes 1.7.2), 1.12.2 and 1.6.4. Alpha: 1.5.2, 1.4.7, 1.2.5, 1.11.2, Forge 1.16.5 to 1.20.1 and Beta 1.7.3. Not supported yet: 1.8 to 1.10.2 (choose Other)."
       options:
         - "1.7.10"
         - "1.12.2"
-        - "1.6.4 (in development)"
-        - "1.5.2 (planned)"
-        - "1.4.7 (planned)"
+        - "1.6.4"
+        - "1.5.2"
+        - "1.4.7"
         - "1.20.1 (Forge)"
         - "1.20.1 (Fabric, via Sinytra Connector)"
-        - "1.19.2 (planned)"
-        - "1.18.2 (planned)"
-        - "1.16.5 (planned)"
-        - "1.2.5 (experimental, opt-in)"
-        - "Beta 1.7.3 (alpha, ModLoader)"
-        - "Other (1.8 - 1.11.2 are not supported)"
+        - "1.19.2"
+        - "1.18.2"
+        - "1.17.1"
+        - "1.16.5"
+        - "1.11.2"
+        - "1.2.5"
+        - "Beta 1.7.3"
+        - "Other (1.8 - 1.10.2 are not supported)"
     validations:
       required: true
 
@@ -99,7 +104,7 @@ body:
     id: neoforge-version
     attributes:
       label: NeoForge version
-      placeholder: "21.1.258"
+      placeholder: "21.1.268"
     validations:
       required: true
 

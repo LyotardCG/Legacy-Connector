@@ -2,7 +2,10 @@
 """Chooses which jars of run-perfmods/ may be copied into a game's mods folder: a jar whose mandatory dependency (neoforge.mods.toml,
 type="required" / mandatory=true) names a mod id that no jar of the set (or the game's mods folder) provides is skipped, with a printed line.
 
-usage: perfmods_filter.py <perfmods-dir> [<game-mods-dir>]     prints the jars to copy (one path per line); skipped ones go to stderr.
+usage: perfmods_filter.py [--skip-present] <perfmods-dir> [<game-mods-dir>]     prints the jars to copy (one path per line); skipped ones go to stderr.
+
+--skip-present (whole-pack runs, tools/dev/pack-shots.sh): the game's mods folder is read with its sub folders, and a performance jar is also
+skipped when the pack already has one of its mods or a mod it cannot run beside (CONFLICTS: a pack on Embeddium keeps it, Sodium stays out).
 
 Some mods crash without a mod their toml only lists as optional because their mixin configs target it (Iris Veil Compat without Veil):
 EXTRA_REQUIRES names those pairs.
@@ -22,6 +25,8 @@ except ImportError:  # Python < 3.11
 BUILTIN = {"minecraft", "neoforge", "forge", "javafml", "lowcodefml", "mixinextras", "mixin"}
 # mod id -> ids that must be present although the toml marks them optional (mixin-only hard dependencies)
 EXTRA_REQUIRES = {"irisveil": {"veil"}}
+# performance mod id -> ids of mods doing the same job that a pack may bring instead (both in one game crash or fight over the same mixins)
+CONFLICTS = {"sodium": {"embeddium", "rubidium"}, "iris": {"oculus"}, "entityculling": set(), "modernfix": set()}
 
 
 def _parse(text):
@@ -102,16 +107,32 @@ def select(jar_info, extra_provided=()):
 
 
 def main(argv):
+    skip_present = "--skip-present" in argv
+    argv = [a for a in argv if a != "--skip-present"]
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2
     jars = sorted(os.path.join(argv[1], f) for f in os.listdir(argv[1]) if f.endswith(".jar")) if os.path.isdir(argv[1]) else []
     extra = set()
     if len(argv) > 2 and os.path.isdir(argv[2]):
-        for f in os.listdir(argv[2]):
-            if f.endswith(".jar"):
-                extra |= read_jar(os.path.join(argv[2], f))[0]
-    kept, skipped = select({j: read_jar(j) for j in jars}, extra)
+        if skip_present:
+            for d, _, files in os.walk(argv[2]):
+                for f in files:
+                    if f.endswith(".jar") and os.path.join(d, f) not in jars:
+                        extra |= read_jar(os.path.join(d, f))[0]
+        else:
+            for f in os.listdir(argv[2]):
+                if f.endswith(".jar"):
+                    extra |= read_jar(os.path.join(argv[2], f))[0]
+    info = {j: read_jar(j) for j in jars}
+    if skip_present:
+        for j in list(info):
+            prov = info[j][0]
+            clash = sorted((prov & extra) | {c for p in prov for c in CONFLICTS.get(p, set()) if c in extra})
+            if clash:
+                print("perfmods: skipping %s (the pack has %s)" % (os.path.basename(j), ", ".join(clash)), file=sys.stderr)
+                del info[j]
+    kept, skipped = select(info, extra)
     for j, missing in skipped.items():
         print("perfmods: skipping %s (needs %s, not present)" % (os.path.basename(j), ", ".join(missing)), file=sys.stderr)
     for j in kept:

@@ -31,4 +31,20 @@ class OreHostTest {
         assertEquals("end_stone", OreHost.of(List.of("oreClathrateEnder", "Resonant End Stone"), "pickaxe"));
         assertEquals("", OreHost.of(List.of("oreSomething", "Something"), "shovel"));
     }
+
+    @Test
+    void hostFromRegistryPathsAndDensityWords() {
+        assertEquals("netherrack", OreHost.of(List.of("nether_copper_ore", "dense_nether_iron_ore"), null));
+        assertEquals("end_stone", OreHost.of(List.of("end_gold_ore"), null));
+        assertEquals("end_stone", OreHost.of(List.of("oreEndTin"), null));
+        assertEquals("sand", OreHost.of(List.of("sand_iron_ore"), null));
+        assertEquals("gravel", OreHost.of(List.of("oreGravelGold", "Gold Gravel Ore"), null));
+        assertEquals("dirt", OreHost.of(List.of("dirt_copper_ore"), null));
+        assertEquals("obsidian", OreHost.of(List.of("oreObsidianDiamond"), null));
+        assertEquals("sandstone", OreHost.of(List.of("sandstone_lapis_ore"), null));
+        // dense, poor and sample are not hosts: a dense stone ore stays a stone ore
+        assertNull(OreHost.of(List.of("dense_copper_ore", "oreDenseCopper", "poor_iron_ore", "sample_tin_ore"), "pickaxe"));
+        // "ender" is not "end", "stone" alone is the default host
+        assertNull(OreHost.of(List.of("ender_ore", "stone_copper_ore", "oreEnderium"), null));
+    }
 }

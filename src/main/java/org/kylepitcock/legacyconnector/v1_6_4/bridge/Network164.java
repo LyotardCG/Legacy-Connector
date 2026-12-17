@@ -123,6 +123,11 @@ public final class Network164 {
         FmlChannelBridge.registerRaw(channel, Network164::receive);
     }
 
+    /** Whether a mod registered a packet handler for {@code channel}. */
+    public static boolean isChannelRegistered(String channel) {
+        return channel != null && CHANNELS.containsKey(channel);
+    }
+
     public static void registerConnectionHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.network.IConnectionHandler handler) {
         Players164.registerConnectionHandler(handler);
     }

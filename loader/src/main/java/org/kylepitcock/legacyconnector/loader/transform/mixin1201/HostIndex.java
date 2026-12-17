@@ -24,6 +24,11 @@ public interface HostIndex {
     /** True when {@code owner} is a class of the index (Minecraft or NeoForge), false when it is not (a mod, a library, or removed in 1.21.1). */
     boolean hasClass(String owner);
 
+    /** The classes above {@code owner} (superclasses and interfaces, nearest first), empty when unknown; the table of remapped targets applies to subclasses that override the method. */
+    default List<String> allSupers(String owner) {
+        return List.of();
+    }
+
     /** Methods of this name, or null when {@code owner} is not a class of the index. */
     Lookup methods(String owner, String name);
 

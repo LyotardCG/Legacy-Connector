@@ -68,21 +68,34 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        NeiBridge.loadConfigs();
         categories.clear();
+        // the EMI plugin shows the NEI handlers (compat.emi.LegacyConnectorEmiPlugin); this side only those it could not take (NeiBridge.routeToJei)
+        boolean emi = NeiBridge.emiNative();
+        if (emi && !NeiBridge.hasEmiPluginRun()) {
+            LOG.warn("JEI plugins ran before EMI's: the NEI handlers are shown by EMI only");
+            return;
+        }
+        NeiBridge.loadConfigs();
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         for (TemplateRecipeHandler handler : NeiBridge.templateHandlers()) {
-            List<NeiBridge.Recipe> recipes = NeiBridge.recipes(handler);
-            String path = "nei_" + handler.getClass().getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
-            // under the mod's namespace (JEI names a category's mod after it), with the mod's machine as icon and catalyst
-            NeiBridge.Presentation shown = NeiBridge.present(handler, recipes);
-            RecipeType<NeiBridge.Recipe> type = RecipeType.create(shown.namespace(), path, NeiBridge.Recipe.class);
-            net.minecraft.world.item.ItemStack iconStack = !shown.catalysts().isEmpty() ? shown.catalysts().get(0)
-                    : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() && !recipes.get(0).outputs().get(0).stacks().isEmpty()
-                    ? recipes.get(0).outputs().get(0).stacks().get(0)
-                    : new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
-            IDrawable icon = gui.createDrawableItemStack(iconStack);
-            categories.add(new Category(type, Component.literal(shown.title()), height(handler, recipes), icon, recipes, handler, shown.catalysts()));
+            if (emi && !NeiBridge.routedToJei(handler)) continue;
+            try {
+                List<NeiBridge.Recipe> recipes = NeiBridge.recipes(handler);
+                String path = "nei_" + NeiBridge.keyName(handler).toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+                // under the mod's namespace (JEI names a category's mod after it), with the mod's machine as icon and catalyst
+                NeiBridge.Presentation shown = NeiBridge.present(handler, recipes);
+                if (!shown.listed()) continue;
+                RecipeType<NeiBridge.Recipe> type = RecipeType.create(shown.namespace(), path, NeiBridge.Recipe.class);
+                net.minecraft.world.item.ItemStack iconStack = !shown.catalysts().isEmpty() ? shown.catalysts().get(0)
+                        : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() && !recipes.get(0).outputs().get(0).stacks().isEmpty()
+                        ? recipes.get(0).outputs().get(0).stacks().get(0)
+                        : new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
+                IDrawable icon = gui.createDrawableItemStack(iconStack);
+                NeiBridge.measurePageStep(handler, recipes);
+                categories.add(new Category(type, Component.literal(shown.title()), height(handler, recipes), icon, recipes, handler, shown.catalysts()));
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("NEI handler {} could not become a JEI category: {}", handler.getClass().getName(), e.toString());
+            }
         }
         if (!categories.isEmpty()) registration.addRecipeCategories(categories.toArray(new IRecipeCategory[0])); // JEI rejects an empty list
     }
@@ -96,9 +109,10 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         }
         // Extra output rows need room for their slots and the labels a handler draws underneath them.
         for (NeiBridge.Recipe recipe : recipes) {
-            for (NeiBridge.Slot slot : recipe.inputs()) height = Math.max(height, slot.y() + 28);
-            for (NeiBridge.Slot slot : recipe.outputs()) height = Math.max(height, slot.y() + 28);
-            for (NeiBridge.Slot slot : recipe.others()) height = Math.max(height, slot.y() + 28);
+            int shift = NeiBridge.pageShift(recipe);
+            for (NeiBridge.Slot slot : recipe.inputs()) height = Math.max(height, slot.y() - shift + 28);
+            for (NeiBridge.Slot slot : recipe.outputs()) height = Math.max(height, slot.y() - shift + 28);
+            for (NeiBridge.Slot slot : recipe.others()) height = Math.max(height, slot.y() - shift + 28);
         }
         return height;
     }
@@ -116,6 +130,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             }
         }
         // legacy workbenches (automatic, advanced) craft the crafting-table recipes: their uses list them, as a crafting table's do
+        if (NeiBridge.emiNative()) return;
         try {
             for (net.minecraft.world.item.ItemStack station : org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.find(
                     legacyconnector.v1_7_10.codechicken.nei.ItemList.items)) {
@@ -180,6 +195,17 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
     /** JEI keeps its item list out of the side tabs that open over it: what a mod's NEI handler hides, and what the GUI drew beside itself. */
     @Override
     public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+        // buttons legacy mods add to the game's screens (an inventory tab beside the inventory): JEI's panels keep clear of them
+        registration.addGlobalGuiHandler(new mezz.jei.api.gui.handlers.IGlobalGuiHandler() {
+            @Override
+            public java.util.Collection<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas() {
+                List<net.minecraft.client.renderer.Rect2i> out = new java.util.ArrayList<>();
+                for (int[] a : org.kylepitcock.legacyconnector.client.LegacyWidgets.areas(net.minecraft.client.Minecraft.getInstance().screen)) {
+                    out.add(new net.minecraft.client.renderer.Rect2i(a[0], a[1], a[2], a[3]));
+                }
+                return out;
+            }
+        });
         registration.addGuiContainerHandler(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyContainerScreen.class,
                 new mezz.jei.api.gui.handlers.IGuiContainerHandler<org.kylepitcock.legacyconnector.v1_7_10.client.LegacyContainerScreen>() {
                     @Override
@@ -191,6 +217,14 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                         }
                         for (int[] a : screen.sidePanelAreas()) out.add(new net.minecraft.client.renderer.Rect2i(a[0], a[1], a[2], a[3]));
                         return out;
+                    }
+
+                    /** Fluid gauges the GUI draws, and what an NEI object handler shows under the mouse: R and U on them, as on a slot. */
+                    @Override
+                    public java.util.Optional<? extends mezz.jei.api.runtime.IClickableIngredient<?>> getClickableIngredientUnderMouse(
+                            mezz.jei.api.gui.builder.IClickableIngredientFactory factory,
+                            org.kylepitcock.legacyconnector.v1_7_10.client.LegacyContainerScreen screen, double mouseX, double mouseY) {
+                        return LegacyGuiIngredients.under(factory, screen.legacy(), screen.getGuiLeft(), screen.getGuiTop(), mouseX, mouseY);
                     }
                 });
         // screens with their own copy of GuiContainer (Forestry's) open their ledgers over the list too
@@ -207,6 +241,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
+        if (NeiBridge.emiNative()) return;
         List<net.minecraft.world.item.ItemStack> hidden = NeiBridge.hiddenItems();
         if (!hidden.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
     }
@@ -246,13 +281,14 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
         @Override
         public void setRecipe(IRecipeLayoutBuilder builder, NeiBridge.Recipe recipe, IFocusGroup focuses) {
-            for (NeiBridge.Slot s : recipe.inputs()) slot(builder, RecipeIngredientRole.INPUT, s);
-            for (NeiBridge.Slot s : recipe.outputs()) slot(builder, RecipeIngredientRole.OUTPUT, s);
-            for (NeiBridge.Slot s : recipe.others()) slot(builder, RecipeIngredientRole.RENDER_ONLY, s);
+            int shift = NeiBridge.pageShift(recipe);
+            for (NeiBridge.Slot s : recipe.inputs()) slot(builder, RecipeIngredientRole.INPUT, s, shift);
+            for (NeiBridge.Slot s : recipe.outputs()) slot(builder, RecipeIngredientRole.OUTPUT, s, shift);
+            for (NeiBridge.Slot s : recipe.others()) slot(builder, RecipeIngredientRole.RENDER_ONLY, s, shift);
         }
 
-        private static void slot(IRecipeLayoutBuilder builder, RecipeIngredientRole role, NeiBridge.Slot s) {
-            var slot = builder.addSlot(role, s.x(), s.y());
+        private static void slot(IRecipeLayoutBuilder builder, RecipeIngredientRole role, NeiBridge.Slot s, int shift) {
+            var slot = builder.addSlot(role, s.x(), s.y() - shift);
             if (!s.stacks().isEmpty()) slot.addItemStacks(s.stacks());
             if (!s.fluids().isEmpty()) {
                 slot.addIngredients(mezz.jei.api.neoforge.NeoForgeTypes.FLUID_STACK, s.fluids());
@@ -270,8 +306,10 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             TemplateRecipeHandler h = recipe.handler();
             if (h == null) return List.of();
             try {
-                List<String> tips = new RecipeScreen(h, (int) Math.floor(mouseX), (int) Math.floor(mouseY)).getTooltip(h, recipe.index());
-                if (tips == null || tips.isEmpty()) return List.of();
+                int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY) + NeiBridge.pageShift(recipe);
+                List<String> tips = new RecipeScreen(h, mx, my).getTooltip(h, recipe.index());
+                if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mx, my);
+                if (tips.isEmpty()) return List.of();
                 List<Component> out = new ArrayList<>(tips.size());
                 for (String line : tips) out.add(Component.literal(line));
                 return out;
@@ -293,14 +331,20 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             TemplateRecipeHandler h = recipe.handler();
             if (h == null) return;
             h.cycleticks = (int) (net.minecraft.Util.getMillis() / 50L);
+            int shift = NeiBridge.pageShift(recipe);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, (float) -shift, 0.0F);
             org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.beginGui(graphics);
+            org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.begin();
             try {
                 h.drawBackground(recipe.index());
                 h.drawForeground(recipe.index());
             } catch (RuntimeException | LinkageError e) {
                 if (DRAW_FAILED.add(h.getClass())) LOG.warn("NEI handler {} failed to draw a recipe: {}", h.getClass().getName(), e.toString());
             } finally {
+                NeiBridge.drawn(recipe, org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.end());
                 org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.end();
+                graphics.pose().popPose();
             }
         }
     }

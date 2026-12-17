@@ -117,6 +117,12 @@ public final class Round9Compat {
         return path;
     }
 
+    /** {@code BannerPattern.location(key, banner)} (removed in 1.20.5): {@code entity/banner/<path>} or {@code entity/shield/<path>}. */
+    public static ResourceLocation bannerPatternLocation(ResourceKey<?> pattern, boolean banner) {
+        String prefix = banner ? "entity/banner/" : "entity/shield/";
+        return pattern.location().withPrefix(prefix);
+    }
+
     /** {@code BannerBlockEntity.createPatterns(base, listTag)}: the layers of the old {@code [{Pattern, Color}]} list, the base colour first. */
     public static List<Pair<Holder<BannerPattern>, DyeColor>> createPatterns(DyeColor base, ListTag tags) {
         List<Pair<Holder<BannerPattern>, DyeColor>> out = new ArrayList<>();
@@ -179,7 +185,11 @@ public final class Round9Compat {
      */
     public static InteractionResult cauldronInteract(net.minecraft.core.cauldron.CauldronInteraction interaction, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, ItemStack stack) {
-        ItemInteractionResult result = interaction.interact(state, level, pos, player, hand, stack);
+        return cauldronResult(interaction.interact(state, level, pos, player, hand, stack));
+    }
+
+    /** The 1.21.1 cauldron result as the 1.20.1 {@code InteractionResult}. */
+    public static InteractionResult cauldronResult(ItemInteractionResult result) {
         return switch (result) {
             case SUCCESS -> InteractionResult.SUCCESS;
             case CONSUME -> InteractionResult.CONSUME;
@@ -221,8 +231,12 @@ public final class Round9Compat {
         return true;
     }
 
-    /** {@code ModConfig.getHandler()}: FML 4 reads the files itself; the 1.20.1 handler object answers nothing but is a valid value to pass around. */
-    public static legacyconnector.v1_20_1.net.minecraftforge.fml.config.ConfigFileTypeHandler configHandler(net.neoforged.fml.config.ModConfig config) {
+    /**
+     * {@code ModConfig.getHandler()}: FML 4 reads the files itself; the handler reads a file only when a mod asks it to (a config loaded by hand). The receiver is
+     * an {@code Object}: a mod's own config subclass (moved to {@code LegacyModConfig}) answers with its own handler, an override included.
+     */
+    public static legacyconnector.v1_20_1.net.minecraftforge.fml.config.ConfigFileTypeHandler configHandler(Object config) {
+        if (config instanceof legacyconnector.v1_20_1.net.minecraftforge.fml.config.LegacyModConfig l) return l.getHandler();
         return new legacyconnector.v1_20_1.net.minecraftforge.fml.config.ConfigFileTypeHandler();
     }
 }

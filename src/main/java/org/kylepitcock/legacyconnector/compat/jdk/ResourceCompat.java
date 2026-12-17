@@ -29,6 +29,7 @@ public final class ResourceCompat {
     private ResourceCompat() {}
 
     public static URL getResource(Class<?> cls, String name) {
+        if (unnamable(name)) return null;
         URL url = cls.getResource(name);
         if (url == null) {
             String lower = lowerAssets(name);
@@ -40,6 +41,7 @@ public final class ResourceCompat {
     }
 
     public static URL getResource(ClassLoader loader, String name) {
+        if (unnamable(name)) return null;
         URL url = loader.getResource(name);
         if (url == null) {
             String lower = lowerAssets(name);
@@ -49,6 +51,7 @@ public final class ResourceCompat {
     }
 
     public static java.io.InputStream getResourceAsStream(Class<?> cls, String name) {
+        if (unnamable(name)) return null;
         java.io.InputStream in = cls.getResourceAsStream(name);
         if (in == null) {
             String lower = lowerAssets(name);
@@ -94,6 +97,20 @@ public final class ResourceCompat {
         }
     }
 
+    /**
+     * Whether the name holds a character no file name may hold ({@code <>"|?*}, control characters). LaunchWrapper's class loader looked
+     * such names up in jar URLs and found nothing; the module class loader turns them into paths and throws InvalidPathException on
+     * Windows, so they count as absent here (a mod probing for optional scripts by generated names).
+     */
+    static boolean unnamable(String name) {
+        if (name == null) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 32 || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*') return true;
+        }
+        return false;
+    }
+
     /** Class-relative names resolve against the package, absolute ones against the root, then through the whole loader. */
     private static String loaderPath(Class<?> cls, String name) {
         if (name.startsWith("/")) return name.substring(1);
@@ -122,6 +139,7 @@ public final class ResourceCompat {
     }
 
     public static java.io.InputStream getResourceAsStream(ClassLoader loader, String name) {
+        if (unnamable(name)) return null;
         java.io.InputStream in = loader.getResourceAsStream(name);
         if (in == null) {
             String lower = lowerAssets(name);
@@ -144,6 +162,7 @@ public final class ResourceCompat {
 
     public static Enumeration<URL> getResources(ClassLoader loader, String name) throws IOException {
         List<URL> out = new ArrayList<>();
+        if (unnamable(name)) return Collections.enumeration(out);
         for (Enumeration<URL> e = loader.getResources(name); e.hasMoreElements(); ) {
             URL original = e.nextElement();
             URL converted = legacy(original);

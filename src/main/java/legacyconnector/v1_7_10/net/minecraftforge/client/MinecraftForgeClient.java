@@ -12,8 +12,11 @@ public class MinecraftForgeClient {
     /** Forge 1.4.7: loads a texture file ahead of its first use; textures are resolved when bound here. */
     public static void preloadTexture(String texture) {}
 
+    /** As Forge's map: a null renderer clears the item's (LOTR clears every item's on each resource reload, then registers anew). */
     public static void registerItemRenderer(Item item, IItemRenderer renderer) {
-        if (item != null && renderer != null) RENDERERS.put(item, renderer);
+        if (item == null) return;
+        if (renderer != null) RENDERERS.put(item, renderer);
+        else RENDERERS.remove(item);
     }
 
     public static IItemRenderer getItemRenderer(ItemStack item, IItemRenderer.ItemRenderType type) {
@@ -37,8 +40,8 @@ public class MinecraftForgeClient {
     public static int getRenderPass() {
         // while a chunk is meshed, block renderers (Reika's pipes) ask for the pass of the chunk render, as 1.7.10's shared variable gave
         int world = ForgeHooksClient.mcc$get$worldRenderPass();
-        int pass = world >= 0 ? world : ForgeHooksClient.renderPass;
-        return pass < 0 ? 0 : pass;
+        // 1.7.10 answered ForgeHooksClient.renderPass as is: -1 outside the world's entity passes (an item renderer draws all its parts)
+        return world >= 0 ? world : ForgeHooksClient.mcc$get$renderPass();
     }
 
     // Forge's private pool of free stencil bits (CoFH Core replaces it reflectively).

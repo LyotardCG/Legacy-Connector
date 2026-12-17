@@ -16,7 +16,7 @@ public class BlockEndPortalFrame extends Block {
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
         if (side == 1) return iconEndPortalFrameTop != null ? iconEndPortalFrameTop : mcc$vanillaIcon("endframe_top");
         if (side == 0) return legacyconnector.v1_7_10.net.minecraft.init.Blocks.end_stone.getBlockTextureFromSide(side);
-        return blockIcon != null ? blockIcon : mcc$vanillaIcon("endframe_side");
+        return mcc$ownIcon() != null ? blockIcon : mcc$vanillaIcon("endframe_side");
     }
 
     @Override

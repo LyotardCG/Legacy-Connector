@@ -12,7 +12,7 @@ shares and allocation are not).
 |---|---|---|---|---|---|
 | 1 | `Registries1122$Reg.getValues` (copy of the whole registry per call) | 20.7% | 49.3% (7.1 GB) | `EntityList.getKey/newEntity/getID`, `EntityRegistry.*` scans, which mods call per entity per tick (SRParasites: `ParasiteEventEntity.checkEntity`, `EntityParasiteBase.canAttackClass`) | fixed |
 | 2 | `MobHost1122.travel` (vanilla travel/move underneath; the host overhead itself is a `new Vec3` and one cached `overrides` check) | 9.7% | 1.5% | `LivingEntity.aiStep` | not the layer's cost (vanilla physics), left |
-| 3 | `World.mcc$get$loadedEntityList` (wraps every entity of the level into a new list per call) | 1.3% (self) | small | `getEntities(Class, Predicate)`, `countEntities`, `getLoadedEntityList`: SRParasites `EntityAIFollowBodies.getFather` per mob per tick: O(entities^2) | open (needs a per-tick snapshot with invalidation on add/remove; behaviour risk) |
+| 3 | `World.mcc$get$loadedEntityList` (wraps every entity of the level into a new list per call) | 1.3% (self) | small | `getEntities(Class, Predicate)`, `countEntities`, `getLoadedEntityList`: SRParasites `EntityAIFollowBodies.getFather` per mob per tick: O(entities^2) | fixed since: per-tick snapshot per world view (1.12.2 `mcc$entityListKey`, 1.7.10 `mcc$entityListTick`), invalidated on adds/removes through the view; 2026-12-12 triage: the snapshot is built on the server thread only (other threads get an empty list) |
 | 4 | `PathNavigate.getPathToEntityLiving`, `World.getEntitiesWithinAABB*`, `modernEntities`, `EntityBridge1122.wrap` | 4.5%, 3.8%, 3.6%, 3.3% (inclusive of vanilla below) | 2.6% (`getEntitiesWithinAABB`) | AI goals | cheap per call; wrap is already a field read |
 | 5 | `ResourceLocation.toString` (string concat per call) | n/a | 2.1% | key lookups | fixed (cached string) |
 | 6 | `EnumFacing.values()` (enum clone per call) | n/a | 1.7% | mod code (`for (EnumFacing f : EnumFacing.values())`) | not fixable in the shim (compiler generated); a mod-side pattern |
@@ -59,6 +59,13 @@ The change makes `LegacyItemRenderer.renderByItem` and the block handler path ca
 
 ## Next candidates (not done)
 
-1. `World.mcc$get$loadedEntityList`: per-tick snapshot per level, invalidated by an entity add/remove counter (unsafe to do blind: 1.12 mods mutate and re-read).
+1. ~~`World.mcc$get$loadedEntityList`: per-tick snapshot~~ done (see row 3).
 2. `LegacyCoreModTransformers.applyToVanilla` and jar inspection on a warm start: cache by jar fingerprint.
 3. Translation: ASM parse flags (`SKIP_DEBUG`/`SKIP_FRAMES` where the pass does not need them) in `LegacyCoreModTransformers.apply`.
+
+Triage 2026-12-12 (offline, no profiler run): candidates 2 and 3 are left. Both are start-up costs whose size is only known from a warm-start JFR
+recording (`-Pjfr`, `tools/dev/perf/JfrLayer.java`) of a pack with coremods; by reading the code, `applyToVanilla` is reached from
+`CoremodHookScan.write` inside the class-transform callback of `LegacyModLocator` (so it should only run when a mod set is translated, not on a
+warm start), and the inspecting coremod passes already read with `SKIP_DEBUG | SKIP_FRAMES`; whether either still shows on a warm start needs
+that recording. The `CAPTURE_LOCK` fairness note above concerns `client/RenderContext`, which was not touched in this
+triage (in use elsewhere); it still needs the frame-time measurement described there.

@@ -74,10 +74,15 @@ public final class Round10ClientCompat {
         private final Object type;
         private final java.lang.reflect.Method end;
         private final Tesselator tesselator;
-        private final com.mojang.blaze3d.vertex.ByteBufferBuilder buffer;
+
+        /**
+         * One buffer per render type, kept like the Tesselator's own: the engine uploads the mesh {@link #build} answers after build returns, so the
+         * buffer must stay open (closing it there made every type whose particles drew something fail with "Buffer is no longer valid").
+         */
+        private static final java.util.Map<Class<?>, com.mojang.blaze3d.vertex.ByteBufferBuilder> BUFFERS = new java.util.concurrent.ConcurrentHashMap<>();
 
         EndHookBuilder(Object type, java.lang.reflect.Method end, Tesselator tesselator) {
-            this(type, end, tesselator, new com.mojang.blaze3d.vertex.ByteBufferBuilder(64));
+            this(type, end, tesselator, BUFFERS.computeIfAbsent(type.getClass(), k -> new com.mojang.blaze3d.vertex.ByteBufferBuilder(256)));
         }
 
         private EndHookBuilder(Object type, java.lang.reflect.Method end, Tesselator tesselator, com.mojang.blaze3d.vertex.ByteBufferBuilder buffer) {
@@ -85,7 +90,6 @@ public final class Round10ClientCompat {
             this.type = type;
             this.end = end;
             this.tesselator = tesselator;
-            this.buffer = buffer;
         }
 
         @Override
@@ -102,11 +106,7 @@ public final class Round10ClientCompat {
                     org.slf4j.LoggerFactory.getLogger("LegacyConnector/Particles").warn("end(Tesselator) of particle render type {} failed (logged once)", type.getClass().getName(), e);
                 }
             }
-            try {
-                return super.build();
-            } finally {
-                buffer.close();
-            }
+            return super.build();
         }
     }
 

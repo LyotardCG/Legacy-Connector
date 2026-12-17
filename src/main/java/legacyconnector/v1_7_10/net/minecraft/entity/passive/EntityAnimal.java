@@ -72,6 +72,9 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     }
 
     public boolean canMateWith(EntityAnimal other) {
+        // a vanilla animal's view: the modern animal's own rules (a wolf tamed and standing, horses tamed and adult, cats of one owner...)
+        if (other != null && mcc$entity instanceof net.minecraft.world.entity.animal.Animal a && !mcc$hosted()
+                && other.mcc$entity instanceof net.minecraft.world.entity.animal.Animal b) return a.canMate(b);
         return other != this && other.getClass() == getClass() && isInLove() && other.isInLove();
     }
 

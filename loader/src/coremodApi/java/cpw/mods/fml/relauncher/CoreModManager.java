@@ -15,6 +15,8 @@ import net.minecraft.launchwrapper.LaunchClassLoader;
  * plugins itself (LegacyCoreModTransformers); it takes the wrappers added to {@code loadPlugins} while a plugin was constructed.
  */
 public class CoreModManager {
+    /** False: the mods run against obfuscated Minecraft. Plugins read it by reflection (ASJCore's hook loader, hooklib's HookLibPlugin.getObfuscated). */
+    private static boolean deobfuscatedEnvironment = false;
     private static final List<String> ignoredModFiles = new ArrayList<>();
     private static final List<String> reparsedCoremods = new ArrayList<>();
     private static final List<String> loadedCoremods = new ArrayList<>();

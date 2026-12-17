@@ -1,0 +1,3 @@
+forge.png: the animated Forge logo of the Forge 1.12.2 loading screen (Minecraft Forge 14.23.5.2860, assets/fml/textures/gui/forge.png),
+used unchanged by Legacy Connector's legacy loading screen. Minecraft Forge is licensed under the GNU Lesser General Public License 2.1
+(http://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt); source: https://github.com/MinecraftForge/MinecraftForge

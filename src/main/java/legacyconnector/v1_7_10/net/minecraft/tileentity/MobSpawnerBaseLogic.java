@@ -214,7 +214,8 @@ public class MobSpawnerBaseLogic {
         return getRandomEntity().entityTypeName;
     }
 
-    private static EntityType<?> typeFor(String name) {
+    /** The modern type of a 1.7.10 entity name (vanilla names, mods' EntityList names, modern ids); null if none. */
+    public static EntityType<?> typeFor(String name) {
         if (name == null || name.isEmpty()) return null;
         // never BuiltInRegistries.ENTITY_TYPE.get(id): the registry is defaulted and answers a pig for any id it does not know
         String vanilla = VANILLA.get(name);

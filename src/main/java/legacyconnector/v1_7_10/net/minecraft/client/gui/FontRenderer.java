@@ -122,6 +122,19 @@ public class FontRenderer implements IResourceManagerReloadListener {
         return Minecraft.getInstance().font;
     }
 
+    /**
+     * The style the game's font view draws and measures with: the uniform (unicode) font while a mod has set the unicode flag. 1.7.10
+     * drew every glyph from the unicode pages then; books (Botania's lexicon, DragonAPI's DelegateFontRenderer forwards the flag here)
+     * measure words with the unicode glyph sizes and place them one at a time, so drawing them in the default font made them overlap.
+     */
+    private net.minecraft.network.chat.Style mcc$style() {
+        return unicodeFlag ? net.minecraft.network.chat.Style.EMPTY.withFont(Minecraft.UNIFORM_FONT) : net.minecraft.network.chat.Style.EMPTY;
+    }
+
+    private net.minecraft.util.FormattedCharSequence mcc$unicode(String text) {
+        return net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.of(text, mcc$style()));
+    }
+
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
         if (mcc$bitmap) readFontTexture();
@@ -249,10 +262,18 @@ public class FontRenderer implements IResourceManagerReloadListener {
         if (!mcc$bitmap) {
             // DragonAPI's font keys (the text of another font; DelegateFontRenderer hands keyed strings it has no font
             // for to this one) are not drawn: see LegacyText
-            text = LegacyText.strip(text);
+            text = LegacyText.stripLine(text);
             var gui = RenderContext.gui();
             // Legacy colors had no alpha; 0 alpha meant opaque.
             int argb = (color & 0xFC000000) == 0 ? color | 0xFF000000 : color;
+            if (unicodeFlag && font() != null) {
+                var seq = mcc$unicode(text);
+                if (gui != null) return RenderContext.mcc$drawString(gui, font(), seq, x, y, argb, shadow);
+                var pose = RenderContext.pose();
+                if (pose == null) return x + getStringWidth(text);
+                return font().drawInBatch(seq, x, y, argb, shadow, pose.last().pose(), RenderContext.buffers(),
+                        RenderContext.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH, 0, RenderContext.light());
+            }
             if (gui != null) return RenderContext.mcc$drawString(gui, font(), text, x, y, argb, shadow);
             var pose = RenderContext.pose();
             if (pose == null) return x + getStringWidth(text);
@@ -276,10 +297,9 @@ public class FontRenderer implements IResourceManagerReloadListener {
     /** Right-to-left text in visual order (Arabic shaping, bidi reordering), as 1.7.10 did for bidi languages. */
     protected String bidiReorder(String text) {
         try {
-            com.ibm.icu.text.Bidi bidi = new com.ibm.icu.text.Bidi(new com.ibm.icu.text.ArabicShaping(8).shape(text), 127);
-            bidi.setReorderingMode(0);
-            return bidi.writeReordered(2);
-        } catch (com.ibm.icu.text.ArabicShapingException | RuntimeException | LinkageError e) {
+            // ICU lives in its own class: no ICU type in this class's code (absent on a dedicated server, see BidiText)
+            return org.kylepitcock.legacyconnector.core.client.BidiText.reorder(text);
+        } catch (LinkageError e) {
             return text;
         }
     }
@@ -412,8 +432,9 @@ public class FontRenderer implements IResourceManagerReloadListener {
     public int getStringWidth(String text) {
         if (text == null) return 0;
         if (!mcc$bitmap) {
-            if (font() == null) return approximateWidth(LegacyText.strip(text));
-            return font().width(LegacyText.strip(text));
+            if (font() == null) return approximateWidth(LegacyText.stripLine(text));
+            if (unicodeFlag) return font().width(mcc$unicode(LegacyText.stripLine(text)));
+            return font().width(LegacyText.stripLine(text));
         }
         int width = 0;
         boolean bold = false;
@@ -437,7 +458,9 @@ public class FontRenderer implements IResourceManagerReloadListener {
     }
 
     public int getCharWidth(char c) {
-        if (!mcc$bitmap) return c == 167 ? -1 : font() == null ? approximateWidth(String.valueOf(c)) : font().width(String.valueOf(c));
+        // 1.7.10 gave control characters no width (their glyph_sizes entries are empty)
+        if (!mcc$bitmap) return c == 167 ? -1 : LegacyText.isControl(c, true) ? 0 : font() == null ? approximateWidth(String.valueOf(c))
+                : unicodeFlag ? font().width(mcc$unicode(String.valueOf(c))) : font().width(String.valueOf(c));
         mcc$ensureFont();
         if (c == 167) return -1;
         if (c == 32) return 4;
@@ -462,11 +485,11 @@ public class FontRenderer implements IResourceManagerReloadListener {
 
     public String trimStringToWidth(String text, int width, boolean reverse) {
         if (!mcc$bitmap) {
-            text = LegacyText.strip(text);
+            text = LegacyText.stripLine(text);
             if (font() == null) return text;
-            if (!reverse) return font().plainSubstrByWidth(text, width);
+            if (!reverse) return font().getSplitter().plainHeadByWidth(text, width, mcc$style());
             String r = new StringBuilder(text).reverse().toString();
-            return new StringBuilder(font().plainSubstrByWidth(r, width)).reverse().toString();
+            return new StringBuilder(font().getSplitter().plainHeadByWidth(r, width, mcc$style())).reverse().toString();
         }
         StringBuilder out = new StringBuilder();
         int used = 0;
@@ -539,7 +562,7 @@ public class FontRenderer implements IResourceManagerReloadListener {
                 out.add(current.toString());
                 return out;
             }
-            for (var line : font().getSplitter().splitLines(LegacyText.strip(text), width, net.minecraft.network.chat.Style.EMPTY)) out.add(line.getString());
+            for (var line : font().getSplitter().splitLines(LegacyText.strip(text), width, mcc$style())) out.add(line.getString());
             return out;
         }
         return Arrays.asList(wrapFormattedStringToWidth(text, width).split("\n"));

@@ -33,7 +33,6 @@ M	net/minecraft/entity/ai/attributes/BaseAttributeMap	func_111150_b	(Lnet/minecr
 M	net/minecraft/tileentity/TileEntityMobSpawner	func_98049_a	()Lnet/minecraft/tileentity/MobSpawnerBaseLogic;	func_145881_a
 M	net/minecraft/item/ItemEnchantedBook	func_92111_a	(Lnet/minecraft/enchantment/EnchantmentData;)Lnet/minecraft/item/ItemStack;	getEnchantedItemStack
 # Stub pass 2026-11-07 (1.4.7/1.5.2): constructors and calls whose signature changed, Forward152
-C	net/minecraft/entity/player/EntityPlayerMP	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/server/management/ItemInWorldManager;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/WorldServer;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/management/ItemInWorldManager;)V	args	0	1:legacyconnector/v1_6_4/forward/Forward164#worldServer#(Lnet/minecraft/world/World;)Lnet/minecraft/world/WorldServer;	2:legacyconnector/v1_6_4/forward/Forward164#profile#(Ljava/lang/String;)Lcom/mojang/authlib/GameProfile;	3
 C	net/minecraft/entity/ai/EntityAITempt	(Lnet/minecraft/entity/EntityCreature;FIZ)V	(Lnet/minecraft/entity/EntityCreature;DLnet/minecraft/item/Item;Z)V	args	0	1:legacyconnector/v1_6_4/forward/Forward152#widen#(F)D	2:legacyconnector/v1_6_4/forward/Forward152#item#(I)Lnet/minecraft/item/Item;	3
 C	net/minecraft/inventory/InventoryBasic	(Ljava/lang/String;I)V	(Ljava/lang/String;ZI)V	args	0	-1:legacyconnector/v1_6_4/forward/Forward152#no#()Z	1
 C	net/minecraftforge/common/config/Property	()V	(Ljava/lang/String;Ljava/lang/String;Lnet/minecraftforge/common/config/Property$Type;)V	args	-1:legacyconnector/v1_6_4/forward/Forward152#empty#()Ljava/lang/String;	-1:legacyconnector/v1_6_4/forward/Forward152#empty#()Ljava/lang/String;	-1:legacyconnector/v1_6_4/forward/Forward152#stringType#()Lnet/minecraftforge/common/config/Property$Type;
@@ -126,3 +125,16 @@ R	cpw/mods/fml/client/registry/RenderingRegistry	getUniqueTextureIndex	(Ljava/la
 M	net/minecraft/tileentity/TileEntityHopper	isCoolingDown	()Z	isOnTransferCooldown
 M	net/minecraft/entity/Entity	func_82149_j	(Lnet/minecraft/entity/Entity;)V	copyLocationAndAnglesFrom
 G	net/minecraft/client/renderer/entity/RenderPlayer	armorFilenamePrefix	[Ljava/lang/String;	sfield	net/minecraft/client/renderer/entity/RenderBiped	bipedArmorFilenamePrefix
+# pre-1.7 triage (2026-12-12): health and damage were ints up to 1.5.2 (moved here from the 1.4.7 file, which loads this one); carryoverDamage kept the
+# armor remainder between hits (1.6 armor math is float): stored per entity
+G	net/minecraft/entity/EntityLivingBase	prevHealth	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	prevHealth	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	prevHealth	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setPrevHealth	(Lnet/minecraft/entity/EntityLivingBase;I)V
+G	net/minecraft/entity/EntityLivingBase	lastDamage	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	lastDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	lastDamage	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setLastDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
+G	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	carryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setCarryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
+# Forge's slot background sheet was a texture path up to 1.5.2 (1.7.10: a ResourceLocation)
+R	net/minecraft/inventory/Slot	setBackgroundIconTexture	(Ljava/lang/String;)V	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V
+R	net/minecraft/inventory/Slot	getBackgroundIconTexture	()Ljava/lang/String;	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
+G	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
+S	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V

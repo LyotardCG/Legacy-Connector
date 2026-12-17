@@ -89,6 +89,7 @@ public class BlockModelRenderer {
                 float r = (color >> 16 & 255) / 255.0F, g = (color >> 8 & 255) / 255.0F, b = (color & 255) / 255.0F;
                 for (int i = 4; i >= 1; i--) buffer.putColorMultiplier(r, g, b, i);
             }
+            if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT, world, state, pos, buffer, quad, light); // coremod hook site (no-op unless listed)
         }
     }
 

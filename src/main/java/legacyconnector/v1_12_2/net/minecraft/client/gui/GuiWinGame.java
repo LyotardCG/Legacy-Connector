@@ -2,6 +2,8 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui;
 
 /** The end poem and credits. Displaying it shows the modern credits screen, which runs {@code onFinished} when it closes. */
 public class GuiWinGame extends GuiScreen {
+    /** The credits' lines (mods add theirs by reflection; the modern credits screen reads its own file). */
+    private java.util.List<String> lines = new java.util.ArrayList<>();
     private final boolean poem;
     private final Runnable onFinished;
 

@@ -13,7 +13,11 @@ import org.slf4j.LoggerFactory;
 /** Fills the static fields of {@link Config} classes from the mod's config file (and writes the defaults back). */
 public final class ConfigManager {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Config");
-    private static final Map<String, List<Class<?>>> CLASSES = new ConcurrentHashMap<>();
+    /**
+     * Forge's own name and type for the {@link Config} classes per mod id: libraries reach it by reflection to register a config class after
+     * the scan (a config library that mods call from their config class' static initializer), with sets of their own.
+     */
+    private static final Map<String, java.util.Set<Class<?>>> MOD_CONFIG_CLASSES = new ConcurrentHashMap<>();
     private static final Map<String, Configuration> FILES = new ConcurrentHashMap<>();
     /** Forge's table of loaded config files by absolute path (First Aid reads it by reflection). */
     private static final Map<String, Configuration> CONFIGS = new ConcurrentHashMap<>();
@@ -30,14 +34,13 @@ public final class ConfigManager {
     public static void mcc$register(Class<?> cls) {
         Config c = cls.getAnnotation(Config.class);
         if (c == null) return;
-        List<Class<?>> list = CLASSES.computeIfAbsent(c.modid(), k -> new ArrayList<>());
-        if (!list.contains(cls)) list.add(cls);
+        MOD_CONFIG_CLASSES.computeIfAbsent(c.modid(), k -> java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>())).add(cls);
     }
 
     public static void sync(String modid, Config.Type type) {
-        for (Class<?> cls : CLASSES.getOrDefault(modid, List.of())) {
+        for (Class<?> cls : classesOf(modid)) {
             Config c = cls.getAnnotation(Config.class);
-            if (c.type() != type) continue;
+            if (c == null || c.type() != type) continue;
             try {
                 String name = c.name().isEmpty() ? modid : c.name();
                 Configuration cfg = FILES.computeIfAbsent(modid + "/" + name, k -> {
@@ -73,8 +76,9 @@ public final class ConfigManager {
     /** The categories of a mod's {@link Config} classes in their config files (what Forge's config GUI lists for the mod). */
     public static List<ConfigCategory> mcc$categories(String modid) {
         List<ConfigCategory> out = new ArrayList<>();
-        for (Class<?> cls : CLASSES.getOrDefault(modid, List.of())) {
+        for (Class<?> cls : classesOf(modid)) {
             Config c = cls.getAnnotation(Config.class);
+            if (c == null) continue;
             String name = c.name().isEmpty() ? modid : c.name();
             Configuration cfg = FILES.get(modid + "/" + name);
             if (cfg == null) continue;
@@ -92,7 +96,16 @@ public final class ConfigManager {
     }
 
     public static Class<?>[] getModConfigClasses(String modid) {
-        return CLASSES.getOrDefault(modid, List.of()).toArray(new Class<?>[0]);
+        return classesOf(modid).toArray(new Class<?>[0]);
+    }
+
+    /** A copy of the mod's config classes (the set may be one a library put there, and may change while it is read). */
+    private static List<Class<?>> classesOf(String modid) {
+        java.util.Set<Class<?>> set = MOD_CONFIG_CLASSES.get(modid);
+        if (set == null) return List.of();
+        synchronized (set) {
+            return new ArrayList<>(set);
+        }
     }
 
     private static String nameOf(Field f) {
@@ -101,17 +114,34 @@ public final class ConfigManager {
     }
 
     private static boolean isCategoryObject(Class<?> type) {
-        return !type.isPrimitive() && !type.isArray() && !Map.class.isAssignableFrom(type) && !type.getName().startsWith("java.");
+        return !type.isPrimitive() && !type.isArray() && !type.isEnum() && !Map.class.isAssignableFrom(type) && !type.getName().startsWith("java.");
     }
 
     private static String childCategory(String parent, String child) {
         return parent == null || parent.isEmpty() ? child : parent + "." + child;
     }
 
+    /**
+     * Forge 1.12's own private worker, which mods reach by reflection to sync a config class into a file of their choice (ConfigAnytime):
+     * {@code instance} is the category object (null for the static fields of {@code cls}).
+     */
+    private static void sync(Configuration cfg, Class<?> cls, String modid, String category, boolean loading, Object instance) {
+        if (cfg == null || cls == null) return;
+        String cat = category == null ? "" : category;
+        try {
+            if (instance == null) sync(cfg, cls, cat);
+            else syncInstance(cfg, instance, cat);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOG.warn("Could not sync the config of {}: {}", cls.getName(), e.toString());
+        }
+        if (cfg.hasChanged()) cfg.save();
+    }
+
     private static void sync(Configuration cfg, Class<?> cls, String category) {
         for (Field f : cls.getDeclaredFields()) {
             int mod = f.getModifiers();
-            if (!Modifier.isPublic(mod) || !Modifier.isStatic(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
+            // an enum's own constants are no options (a config class nests the enum its option fields take)
+            if (!Modifier.isPublic(mod) || !Modifier.isStatic(mod) || f.isEnumConstant() || f.isSynthetic() || f.isAnnotationPresent(Config.Ignore.class)) continue;
             try {
                 f.setAccessible(true);
                 Config.Comment comment = f.getAnnotation(Config.Comment.class);
@@ -167,7 +197,7 @@ public final class ConfigManager {
             }
         }
         for (Class<?> nested : cls.getDeclaredClasses()) {
-            if (!Modifier.isStatic(nested.getModifiers())) continue;
+            if (!Modifier.isStatic(nested.getModifiers()) || nested.isEnum() || nested.isInterface()) continue;
             Config.Name n = nested.getAnnotation(Config.Name.class);
             sync(cfg, nested, childCategory(category, n != null ? n.value() : nested.getSimpleName()));
         }

@@ -125,3 +125,9 @@ net/minecraft/world/level/dimension/LevelStem	typeHolder	()Lnet/minecraft/core/H
 net/minecraft/world/level/lighting/DynamicGraphMinFixedPoint$1	val$minQueueSize	:I	val$minMapSize	gen
 net/minecraft/world/level/pathfinder/FlyNodeEvaluator	getNode	(III)Lnet/minecraft/world/level/pathfinder/Node;	findAcceptedNode	gen
 net/minecraft/world/level/pathfinder/SwimNodeEvaluator	getNode	(III)Lnet/minecraft/world/level/pathfinder/Node;	findAcceptedNode	gen
+# PackResources.getName() became packId() in 1.19.3 (other SRG ids, so no gen row); a pack class keeping getName left 1.21.1's packId() to the default,
+# which asks location(), whose generated body asks packId() (MiscCompat.packLocation): a stack overflow on world load (Moonlight's dynamic packs)
+net/minecraft/server/packs/PackResources	getName	()Ljava/lang/String;	packId	hand
+# 1.19.3 folded the owned-registry lookups into registry/registryOrThrow
+net/minecraft/core/RegistryAccess	ownedRegistryOrThrow	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Registry;	registryOrThrow	hand
+net/minecraft/core/RegistryAccess	ownedRegistry	(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;	registry	hand

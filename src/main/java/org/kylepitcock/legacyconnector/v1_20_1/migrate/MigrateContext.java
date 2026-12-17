@@ -27,6 +27,8 @@ public final class MigrateContext {
         final EntityDataScope parent;
         SynchedEntityData view;
         boolean legacy;
+        /** The view stands in {@code entity.entityData} while the legacy callback runs. */
+        boolean installed;
 
         EntityDataScope(Entity entity, SynchedEntityData.Builder builder, EntityDataScope parent) {
             this.entity = entity;
@@ -66,12 +68,25 @@ public final class MigrateContext {
         if (o instanceof HolderLookup.Provider p) {
             // the empty access of a call before any registries existed must not hide the real one remembered earlier
             if (p instanceof RegistryAccess empty && empty.registries().findAny().isEmpty()) return;
+            // nor may an access of no world (the built-in registries only: this class's own fallback before any world, which translated code then hands
+            // back to a bridged method): remembered on the render thread before the first world, it hid the client's registries in that world, and a
+            // mod's data-driven enchantment then had "no registry yet" (a client recipe-sync handler that builds an entry per enchantment)
+            if (p instanceof RegistryAccess ra && worldless(ra)) return;
             PROVIDER.set(new Stamped(p, generation));
             last = p;
             if (p instanceof RegistryAccess ra) lastAccess = ra;
         } else if (o instanceof SynchedEntityData.Builder builder) {
             EntityDataScope scope = ENTITY_DATA.get();
-            if (scope != null && scope.builder == builder) scope.legacy = true;
+            if (scope != null && scope.builder == builder) {
+                scope.legacy = true;
+                // 1.20.1 and older built the entity's data holder before defineSynchedData: vanilla code a legacy override calls there (a 1.19.2 Foxhound's
+                // setCollarColor, Wolf code reading this.entityData) finds the view over the builder in the field, as it found the holder; build() replaces it
+                if (!scope.installed && scope.entity instanceof EntityDataSlot slot && slot.legacyconnector$entityData() == null) {
+                    if (scope.view == null) scope.view = ((OverridableBuilder) scope.builder).legacyconnector$view();
+                    slot.legacyconnector$setEntityData(scope.view);
+                    scope.installed = true;
+                }
+            }
         }
     }
 
@@ -84,8 +99,14 @@ public final class MigrateContext {
 
     public static RegistryAccess registries() {
         HolderLookup.Provider p = current();
-        if (p instanceof RegistryAccess ra) return ra;
+        if (p instanceof RegistryAccess ra && !worldless(ra)) return ra;
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        // The client's own registries on a client thread: holders of the integrated server's (another instance with the same keys)
+        // made client stacks no packet could encode ("Can't find id for ... minecraft:sharpness" when a creative slot was sent)
+        if (FMLEnvironment.dist.isClient() && Client.onRenderThread()) {
+            RegistryAccess ra = Client.registries();
+            if (ra != null) return ra;
+        }
         if (server != null) return server.registryAccess();
         if (FMLEnvironment.dist.isClient()) {
             RegistryAccess ra = Client.registries();
@@ -93,15 +114,52 @@ public final class MigrateContext {
         }
         if (last instanceof RegistryAccess ra) return ra;
         RegistryAccess remembered = lastAccess;
-        return remembered != null ? remembered : RegistryAccess.EMPTY;
+        // no world yet (a mod parsing JSON while it loads): the built-in registries (items, blocks, entity types...), which exist from the start
+        return remembered != null ? remembered : STATIC;
+    }
+
+    /**
+     * An access of no world: only the built-in registries, none of the data-driven ones every world has (dimension types are in the server's access and
+     * in the registries a client receives). Such an access never stands for a world's.
+     */
+    static boolean worldless(RegistryAccess access) {
+        return access == STATIC || access.registry(net.minecraft.core.registries.Registries.DIMENSION_TYPE).isEmpty();
+    }
+
+    private static final RegistryAccess STATIC = RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
+
+    /**
+     * The registry of {@code key}: the current one ({@link #registries()}), or, for a data registry read before any world exists (a static registry in
+     * 1.20.1, such as painting variants, that mods read while loading), a frozen copy of vanilla's built-in entries of it.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> net.minecraft.core.Registry<T> registryOrVanilla(net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<? extends T>> key) {
+        java.util.Optional<? extends net.minecraft.core.Registry<? extends T>> live = registries().registry(key);
+        if (live.isPresent()) return (net.minecraft.core.Registry<T>) live.get();
+        return (net.minecraft.core.Registry<T>) VANILLA_DATA.computeIfAbsent(key, MigrateContext::vanillaData);
+    }
+
+    private static final java.util.Map<net.minecraft.resources.ResourceKey<?>, net.minecraft.core.Registry<?>> VANILLA_DATA = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static net.minecraft.core.Registry<?> vanillaData(net.minecraft.resources.ResourceKey<?> key) {
+        net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Object>> k = (net.minecraft.resources.ResourceKey) key;
+        HolderLookup.RegistryLookup<Object> lookup = net.minecraft.data.registries.VanillaRegistries.createLookup().lookup(k)
+                .orElseThrow(() -> new IllegalStateException("Missing registry: " + key));
+        net.minecraft.core.MappedRegistry<Object> copy = new net.minecraft.core.MappedRegistry<>(k, com.mojang.serialization.Lifecycle.stable());
+        lookup.listElements().forEach(ref -> copy.register(ref.key(), ref.value(), net.minecraft.core.RegistrationInfo.BUILT_IN));
+        copy.freeze();
+        return copy;
     }
 
     public static void withEntityData(Entity entity, SynchedEntityData.Builder builder, Runnable callback) {
         EntityDataScope previous = ENTITY_DATA.get();
-        ENTITY_DATA.set(new EntityDataScope(entity, builder, previous));
+        EntityDataScope scope = new EntityDataScope(entity, builder, previous);
+        ENTITY_DATA.set(scope);
         try {
             callback.run();
         } finally {
+            if (scope.installed && entity instanceof EntityDataSlot slot && slot.legacyconnector$entityData() == scope.view) slot.legacyconnector$setEntityData(null);
             if (previous == null) ENTITY_DATA.remove();
             else ENTITY_DATA.set(previous);
         }
@@ -145,6 +203,10 @@ public final class MigrateContext {
 
     /** Client-only classes stay out of this class's linkage. */
     private static final class Client {
+        static boolean onRenderThread() {
+            return com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread();
+        }
+
         static RegistryAccess registries() {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null) return null; // unit tests and early loading: no client instance yet

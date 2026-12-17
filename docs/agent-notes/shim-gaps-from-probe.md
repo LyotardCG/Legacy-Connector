@@ -2,7 +2,10 @@
 name: shim-gaps-from-probe
 description: "Index and headline numbers of the shim gap worklists (missing classes/members, empty stubs) for 1.7.10 and 1.12.2 from the 2026-11-03 link probe; details are in the four per-version files"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 687fea1a-f6a6-4718-8c9e-195f9710cf57
+  modified: 2026-11-03T22:36:15.427Z
 ---
 
 Snapshot of the automated link probe (Modrinth top 700 jars per version plus the local corpus, Connector 0.3.18, 2026-11-03). Goal: make as many shims as possible COMPLETELY work ([[shim-completeness-goal]]); overview of everything open in [[open-work-backlog]].

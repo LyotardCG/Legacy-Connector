@@ -37,7 +37,7 @@ class MineTweakerHost1710Test {
     @Test
     void nativeActionDelegatesToTheLegacyAction() {
         AtomicInteger applied = new AtomicInteger();
-        var nativeAction = new MineTweakerHost1710.NativeAction(action(applied));
+        var nativeAction = new MineTweakerHost1710.Native.NativeAction(action(applied));
         assertEquals("Adding a test recipe", nativeAction.describe());
         assertEquals("LegacyConnector", nativeAction.systemName());
         nativeAction.apply();

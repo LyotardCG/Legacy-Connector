@@ -37,9 +37,9 @@ public final class SrgMojangTable {
     private static final Pattern CLASS = Pattern.compile("^(\\S+) -> (\\S+):$");
     private static final Pattern METHOD = Pattern.compile("^\\s+(?:\\d+:\\d+:)?(\\S+) (\\S+)\\((.*?)\\)(?::\\d+:\\d+)? -> (\\S+)$");
     private static final Pattern FIELD = Pattern.compile("^\\s+(\\S+) (\\S+) -> (\\S+)$");
-    // func_/field_ ids: EXPERIMENTAL 1.16.5 scoping (opt-in, tsrg1 joined file)
-    private static final Pattern SRG_METHOD = Pattern.compile("^(m_\\d+_|func_\\d+_[A-Za-z]+_?)$");
-    private static final Pattern SRG_FIELD = Pattern.compile("^(f_\\d+_|field_\\d+_[A-Za-z]+_?)$");
+    // func_/field_ ids: EXPERIMENTAL 1.16.5 scoping (opt-in, tsrg1 joined file); an obfuscated name may end in "_" (as_ -> func_231175_as__)
+    private static final Pattern SRG_METHOD = Pattern.compile("^(m_\\d+_|func_\\d+_[A-Za-z]+_*)$");
+    private static final Pattern SRG_FIELD = Pattern.compile("^(f_\\d+_|field_\\d+_[A-Za-z]+_*)$");
 
     private static final Pattern SRG_NUMBER = Pattern.compile("[0-9]+");
     private static long srgNumber(String id) {
@@ -130,8 +130,11 @@ public final class SrgMojangTable {
 
     /**
      * The SRG to Mojang table for a jar of {@code sourceVersion} that goes through the stage chain: the table of each stage's source version, later stages
-     * winning (SRG ids are stable across versions, so an id that 1.20.1 still has gets its 1.20.1 name; ids only the older game has keep their older name,
-     * which the stages' class and member rows then carry forward). 1.20.1 is the plain {@link #load()}.
+     * winning for an id that still stands for the same member (a member Mojang renamed gets its 1.20.1 name directly); ids only the older game has keep
+     * their older name, which the stages' class and member rows then carry forward. MCPConfig did not always keep an id with its member: an id that 1.20.1
+     * gave to another member ({@link SrgIdentityChanges}, listed next to the version's table) keeps the older name too, or the jar would name another
+     * method ({@code getDurabilityForSlot} read as {@code getDefenseForType}) and the stage rows, written against the older names, would miss it.
+     * 1.20.1 is the plain {@link #load()}.
      */
     public static synchronized Map<String, String> loadChain(String sourceVersion) {
         var chain = org.kylepitcock.legacyconnector.loader.transform.ForwardStage.chainFrom(sourceVersion);
@@ -139,8 +142,33 @@ public final class SrgMojangTable {
         return CHAINS.computeIfAbsent(sourceVersion, v -> {
             Map<String, String> merged = new HashMap<>(100_000);
             for (var s : chain) merged.putAll(s.source().equals("1.20.1") ? load() : loadVersion(s.source()));
+            // the jar's own version last: each list compares with 1.20.1, so the name the jar was built with is the one its first stage's rows expect
+            for (int i = chain.size() - 1; i >= 0; i--) {
+                String source = chain.get(i).source();
+                if (source.equals("1.20.1")) continue;
+                Map<String, String> older = loadVersion(source);
+                for (String id : identityChanges(source)) {
+                    String name = older.get(id);
+                    if (name != null) merged.put(id, name);
+                }
+            }
             return Collections.unmodifiableMap(merged);
         });
+    }
+
+    /** The ids of {@code version} whose member 1.20.1 gave its id to another member ({@link SrgIdentityChanges}); empty when the build has no list. */
+    static java.util.Set<String> identityChanges(String version) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        String resource = "legacyconnector/mappings/" + version + "/srg-identity-changes.tsv";
+        try (InputStream in = SrgMojangTable.class.getClassLoader().getResourceAsStream(resource)) {
+            if (in != null) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                for (String line; (line = reader.readLine()) != null;) if (!line.isBlank()) out.add(line.trim());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot read " + resource, e);
+        }
+        return out;
     }
 
     private static Map<String, String> loadVersion(String version) {
@@ -160,9 +188,50 @@ public final class SrgMojangTable {
         return map;
     }
 
+    private static final Map<String, java.util.Set<String>> ONLY_IN = new HashMap<>();
+
+    /**
+     * The SRG ids of an older version's table that 1.20.1's table does not have (members the game removed or replaced since): a jar that references one
+     * was compiled against that older game. Empty when either table is missing from the build.
+     */
+    public static synchronized java.util.Set<String> onlyIn(String version) {
+        return ONLY_IN.computeIfAbsent(version, v -> {
+            Map<String, String> newer = load();
+            if (newer.isEmpty()) return java.util.Set.of();
+            java.util.Set<String> out = new java.util.HashSet<>();
+            for (String id : loadVersion(v).keySet()) if (!newer.containsKey(id)) out.add(id);
+            return java.util.Collections.unmodifiableSet(out);
+        });
+    }
+
+    /**
+     * The SRG ids of {@code version}'s table that neither 1.20.1's table nor any of the {@code alsoAbsentFrom} versions' tables has (1.18.2 ids that
+     * 1.19.2 dropped too): a jar that references one was compiled against {@code version}. Empty when a table is missing from the build.
+     */
+    public static synchronized java.util.Set<String> onlyIn(String version, String... alsoAbsentFrom) {
+        if (alsoAbsentFrom.length == 0) return onlyIn(version);
+        String key = version + "|" + String.join(",", alsoAbsentFrom);
+        java.util.Set<String> cached = ONLY_IN.get(key);
+        if (cached != null) return cached;
+        // computed outside computeIfAbsent: onlyIn(version) fills the same map
+        java.util.Set<String> out = new java.util.HashSet<>(onlyIn(version));
+        for (String v : alsoAbsentFrom) {
+            Map<String, String> other = loadVersion(v);
+            if (other.isEmpty()) {
+                out.clear();
+                break;
+            }
+            out.removeAll(other.keySet());
+        }
+        java.util.Set<String> result = out.isEmpty() ? java.util.Set.of() : java.util.Collections.unmodifiableSet(out);
+        ONLY_IN.put(key, result);
+        return result;
+    }
+
     public static synchronized void releaseCaches() {
         table = null;
         CHAINS.clear();
+        ONLY_IN.clear();
     }
 
     /** Build step: {@code <joined.tsrg> <client.txt> <out.tsv> [coverage.properties]}. */

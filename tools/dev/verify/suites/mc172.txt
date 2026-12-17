@@ -1,0 +1,16 @@
+# Minecraft 1.7.2 (hosted on the 1.7.10 shim, mods/1.7.2/): the real 1.7.2 jars of test-mods-172 (gitignored, from Modrinth), see docs/wiki/Legacy-1.7.2.md
+1.7.2 immibis-core
+1.7.2 immibis-microblocks
+1.7.2 redlogic
+1.7.2 mystcraft
+1.7.2 Super-TNT-Mod
+1.7.2 tubestuff
+1.7.2 infinitubes
+1.7.2 liquid-xp
+1.7.2 dimensional-anchor
+1.7.2 cloudstorage
+1.7.2 autofood
+1.7.2 SimpleRecycling
+1.7.2 the_Chaos_mod
+1.7.2 AltimitmineMod
+1.7.2 the_Better_Minerals

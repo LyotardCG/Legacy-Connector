@@ -2,6 +2,7 @@ package org.kylepitcock.legacyconnector.loader.transform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -10,12 +11,14 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
@@ -43,7 +46,7 @@ class SoftLink1201Test implements Opcodes {
     @AfterAll
     static void restore() {
         McMembers1201.setForTests(null);
-        Mc1201Hierarchy.setMinecraftForTests(Map.of());
+        Mc1201Hierarchy.setMinecraftForTests(null);   // the real tree again: later tests of the same JVM read it
     }
 
     private static ClassNode cls(String name, String sup) {
@@ -72,6 +75,68 @@ class SoftLink1201Test implements Opcodes {
             if (in.getOpcode() == opcode && (name == null || (in instanceof MethodInsnNode mi && mi.name.equals(name)))) return true;
         }
         return false;
+    }
+
+    @Test
+    void membersInheritedFromAnotherLegacyJarAreNeverJudgedMissing() {
+        // GTCEu: GTRegistrate extends its nested Registrate's AbstractRegistrate, which a mixin of GTCEu targets; merequester: a part reads AE2's
+        // inherited static MODEL_BASE. The peer records list only the members migration tables name, so neither member is known here: both stay.
+        ClassNode sub = cls("mod/GTReg", "lib/AbstractReg");
+        ClassNode mixin = cls("mod/mixin/RegMixin", "java/lang/Object");
+        mixin.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false).visitArray("value").visit(null, Type.getObjectType("lib/AbstractReg"));
+        ClassNode part = cls("mod/Part", "lib/DisplayPart");
+        ClassNode c = cls("mod/User2", "java/lang/Object");
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "run", "(Lmod/GTReg;)V", null, null);
+        c.methods.add(m);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new org.objectweb.asm.tree.LdcInsnNode("x"));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "mod/GTReg", "entry", "(Ljava/lang/String;)Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "mod/Part", "MODEL_BASE", "Ljava/lang/Object;"));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(RETURN));
+        java.util.Map<String, org.kylepitcock.legacyconnector.loader.shim.ClassInfo> peers = new java.util.HashMap<>();
+        peers.put("lib/AbstractReg", new org.kylepitcock.legacyconnector.loader.shim.ClassInfo("lib/AbstractReg", "java/lang/Object", List.of(), ACC_PUBLIC));
+        peers.put("lib/DisplayPart", new org.kylepitcock.legacyconnector.loader.shim.ClassInfo("lib/DisplayPart", "java/lang/Object", List.of(), ACC_PUBLIC));
+        Mc1201Hierarchy h = new Mc1201Hierarchy().peers(peers);
+        for (ClassNode n : List.of(sub, mixin, part, c)) h.add(n);
+        new SoftLink1201(List.of(sub, mixin, part, c), h).apply(c);
+        assertTrue(has(m, INVOKEVIRTUAL, "entry"), "a mixin-targeted peer class answers unknown, not missing");
+        assertTrue(has(m, GETSTATIC, null), "an inherited static field of a peer class stays");
+    }
+
+    @Test
+    void methodsTheJarsOwnMixinAddsToAGameClassLink() {
+        // KubeJS style: a mixin on Sub implements the mod's interface, whose default method the mod calls on a Sub receiver
+        ClassNode iface = cls("mod/core/SubKJS", "java/lang/Object");
+        iface.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        MethodNode dflt = new MethodNode(ACC_PUBLIC, "kjs$getId", "()Ljava/lang/String;", null, null);
+        dflt.visitInsn(ACONST_NULL);
+        dflt.visitInsn(ARETURN);
+        iface.methods.add(dflt);
+        ClassNode mixin = cls("mod/mixin/SubMixin", "java/lang/Object");
+        mixin.interfaces.add(iface.name);
+        mixin.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false).visitArray("value").visit(null, Type.getObjectType(SUB));
+        MethodNode own = new MethodNode(ACC_PUBLIC, "kjs$self", "()Ljava/lang/Object;", null, null);
+        own.visitInsn(ACONST_NULL);
+        own.visitInsn(ARETURN);
+        mixin.methods.add(own);
+        ClassNode c = cls("mod/User", "java/lang/Object");
+        MethodNode m = method(c);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, SUB, "kjs$getId", "()Ljava/lang/String;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, SUB, "kjs$self", "()Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, SUB, "kjs$absent", "()V", false));
+        m.instructions.add(new InsnNode(RETURN));
+        SoftLink1201 s = link(iface, mixin, c);
+        s.apply(c);
+        assertTrue(has(m, INVOKEVIRTUAL, "kjs$getId"), "the interface the mixin adds has it");
+        assertTrue(has(m, INVOKEVIRTUAL, "kjs$self"), "the mixin declares it");
+        assertFalse(has(m, INVOKEVIRTUAL, "kjs$absent"), "nothing adds it");
     }
 
     @Test
@@ -134,7 +199,7 @@ class SoftLink1201Test implements Opcodes {
         assertEquals(1, s.apply(c)); // frames are kept: the stand-in leaves the stack as the call did
         assertEquals(Set.of(SUB + ".removed(I)V"), s.stats.missingMethods);
         assertFalse(has(m, INVOKEVIRTUAL, "removed"));
-        assertTrue(has(m, INVOKESTATIC, "fail"));
+        assertTrue(has(m, INVOKESTATIC, "noop")); // a void member answers nothing
         assertTrue(has(m, POP, null));
         assertTrue(s.stats.lines().get(0).contains("Soft link: method"));
     }
@@ -162,11 +227,31 @@ class SoftLink1201Test implements Opcodes {
     }
 
     @Test
-    void missingVoidMethodOutsideConstructionStillThrows() {
+    void missingQueryAnswersAnEmptyMapAndIsOnTheLoadPath() {
+        ClassNode c = cls("mod/Q", "java/lang/Object");
+        c.visibleAnnotations = new java.util.ArrayList<>();
+        c.visibleAnnotations.add(new org.objectweb.asm.tree.AnnotationNode("Lnet/neoforged/fml/common/Mod;"));
+        MethodNode m = new MethodNode(ACC_PUBLIC, "<init>", "()V", null, null);
+        c.methods.add(m);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEVIRTUAL, SUB, "getValues", "()Ljava/util/Map;", false);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        s.apply(c);
+        assertTrue(has(m, INVOKESTATIC, "defaulted"));
+        assertTrue(has(m, INVOKESTATIC, "emptyMap"));
+        assertFalse(has(m, INVOKESTATIC, "fail"));
+        assertEquals(Set.of(SUB + ".getValues()Ljava/util/Map;"), LoadPath1201.onLoadPath(java.util.List.of(c), s.holders).stream().collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void missingFactoryOutsideConstructionStillThrows() {
         ClassNode c = cls("mod/G", "java/lang/Object");
         MethodNode m = method(c);
         m.visitVarInsn(ALOAD, 0);
-        m.visitMethodInsn(INVOKEVIRTUAL, SUB, "setFlag", "(Z)V", false);
+        m.visitMethodInsn(INVOKEVIRTUAL, SUB, "createThing", "(Z)Lmod/G;", false);
+        m.visitInsn(POP);
         m.visitInsn(RETURN);
         // the argument is missing on purpose: only the policy is checked
         SoftLink1201 s = link(c);
@@ -195,6 +280,32 @@ class SoftLink1201Test implements Opcodes {
         }
         assertTrue(lconst);
         assertFalse(has(m, ATHROW, null));
+    }
+
+    @Test
+    void tagConstantOfAMissingClassIsAKeyNotNull() {
+        // a library's tag holder class its native build renamed: ItemStack.is(null) threw in the mod's right-click handler
+        String tag = "Lnet/minecraft/tags/TagKey;";
+        ClassNode c = cls("mod/T", "java/lang/Object");
+        MethodNode m = method(c);
+        m.visitFieldInsn(GETSTATIC, GONE, "TOOLS_KNIVES", tag);
+        m.visitInsn(POP);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, SUB, "goneTag", tag);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        assertTrue(s.apply(c) > 0);
+        int calls = 0;
+        for (AbstractInsnNode in : m.instructions) {
+            assertFalse(in instanceof FieldInsnNode);
+            assertFalse(in.getOpcode() == ACONST_NULL);
+            if (in instanceof MethodInsnNode mi && mi.name.equals("missingTag")) {
+                assertEquals("(Ljava/lang/String;Ljava/lang/String;)" + tag, mi.desc);
+                calls++;
+            }
+        }
+        assertEquals(2, calls);
     }
 
     @Test
@@ -294,6 +405,45 @@ class SoftLink1201Test implements Opcodes {
         SoftLink1201 s = link(c);
         assertEquals(1, s.apply(c));
         assertTrue(m.tryCatchBlocks.isEmpty());
+    }
+
+    /**
+     * ATM9 (Ars Elemental): {@code EFFECTS.register("venom", VenomEffect::new)} in a registry class's static initialiser, VenomEffect unloadable. The method
+     * reference is still made (the class initialiser runs); only calling the supplier fails.
+     */
+    @Test
+    void methodReferenceToAMissingClassFailsOnlyWhenCalled() throws Exception {
+        ClassNode c = cls("mod/Lazy", "java/lang/Object");
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "make", "()Ljava/util/function/Supplier;", null, null);
+        c.methods.add(m);
+        Handle bsm = new Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;"
+                        + "Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        m.visitInvokeDynamicInsn("get", "()Ljava/util/function/Supplier;", bsm, Type.getType("()Ljava/lang/Object;"),
+                new Handle(H_NEWINVOKESPECIAL, GONE, "<init>", "()V", false), Type.getType("()L" + GONE + ";"));
+        m.visitInsn(ARETURN);
+        SoftLink1201 s = link(c);
+        assertEquals(1, s.apply(c));
+        assertTrue(s.stats.missingClasses.contains(GONE));
+        InvokeDynamicInsnNode indy = null;
+        for (AbstractInsnNode in : m.instructions) if (in instanceof InvokeDynamicInsnNode i) indy = i;
+        assertTrue(indy != null, "the lambda is still made");
+        Handle target = (Handle) indy.bsmArgs[1];
+        assertEquals("mod/Lazy", target.getOwner());
+        assertEquals(Type.getType("()Ljava/lang/Object;"), indy.bsmArgs[2]);
+        assertTrue(c.methods.stream().anyMatch(x -> x.name.equals(target.getName()) && x.desc.equals(target.getDesc())));
+
+        org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(org.objectweb.asm.ClassWriter.COMPUTE_FRAMES);
+        c.accept(w);
+        byte[] bytes = w.toByteArray();
+        Class<?> k = new ClassLoader(getClass().getClassLoader()) {
+            Class<?> define() {
+                return defineClass("mod.Lazy", bytes, 0, bytes.length);
+            }
+        }.define();
+        java.util.function.Supplier<?> supplier = (java.util.function.Supplier<?>) k.getMethod("make").invoke(null);
+        // the stand-in body calls the runtime's fail(), which only the game has: reaching it proves the call, not the creation, fails
+        assertThrows(NoClassDefFoundError.class, supplier::get);
     }
 
     @Test

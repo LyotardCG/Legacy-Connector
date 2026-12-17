@@ -83,6 +83,20 @@ public final class LinkReport {
      * Classes in a package of a modern mod the legacy mod lists as a REQUIRED dependency, that the modern jar does not have (the id is satisfied by
      * the modern mod, but it is another API generation: CodeChickenLib 1.21.1 for a 1.12.2 mod). Class -> referencing classes; counts as unresolved.
      */
+    /**
+     * Classes no jar of this mod's legacy version holds, but a jar of another legacy version does (a 1.7.10 mod calling EnderCore while only the
+     * 1.12.2 EnderCore is installed). They load at run time, from the other version's copy, whose API is another generation: calls into it fail
+     * when they run. Not counted as unresolved links (a version-neutral library shared that way works), but reported and logged.
+     */
+    public final Map<String, TreeSet<String>> otherVersionClasses = new TreeMap<>();
+
+    /** The packages of {@link #otherVersionClasses}, for the log line. */
+    public java.util.Set<String> otherVersionPackages() {
+        java.util.Set<String> out = new TreeSet<>();
+        for (String c : otherVersionClasses.keySet()) out.add(c.lastIndexOf('/') > 0 ? c.substring(0, c.lastIndexOf('/')).replace('/', '.') : c);
+        return out;
+    }
+
     public final Map<String, TreeSet<String>> missingRequiredLibClasses = new TreeMap<>();
     /** The required library (mod id) each entry of {@link #missingRequiredLibClasses} was looked for in. */
     public final Map<String, String> requiredLibOf = new TreeMap<>();
@@ -93,6 +107,10 @@ public final class LinkReport {
     /** A class found nowhere: external, unless its package belongs to a required modern mod, where it is an unresolved link. */
     void absentClass(Hierarchy hierarchy, String owner, String from) {
         String lib = hierarchy.requiredLibrary(owner);
+        if (lib == null && hierarchy.inOtherVersion(owner)) {
+            otherVersionClasses.computeIfAbsent(owner, k -> new TreeSet<>()).add(from);
+            return;
+        }
         if (lib == null) {
             externalClass(owner, from);
             return;
@@ -140,6 +158,13 @@ public final class LinkReport {
             missingRequiredLibs().forEach((lib, n) -> sb.append("  Required library '").append(lib).append("': only a modern mod with that id is installed and it lacks ").append(n)
                     .append(" class(es) this mod needs (another API generation; install the legacy ").append(lib).append(" jar for this Minecraft version next to it)\n"));
             section(sb, "Classes of a required library that the installed modern mod lacks", missingRequiredLibClasses);
+        }
+        if (!otherVersionClasses.isEmpty()) {
+            sb.append("  Uses ").append(otherVersionClasses.size()).append(" class(es) that only a jar of ANOTHER legacy version holds (packages ")
+                    .append(otherVersionPackages()).append("): its dependency for this mod's own Minecraft version is not installed, and the other version's"
+                    + " copy has a different API, so these calls fail when they run. Install the dependency for this Minecraft version next to the other one"
+                    + " (both versions run side by side).\n");
+            section(sb, "Classes found only in another legacy version's jars", otherVersionClasses);
         }
         section(sb, "Missing shim classes (legacy API not implemented yet)", missingClasses);
         section(sb, "Missing shim members", missingShimMembers);

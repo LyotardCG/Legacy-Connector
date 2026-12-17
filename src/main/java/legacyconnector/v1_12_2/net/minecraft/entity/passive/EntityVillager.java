@@ -537,6 +537,26 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         }
     }
 
+    /** Sells an enchanted book (a random enchantment at a random level of its range) for emeralds and a book. */
+    public static class ListEnchantedBookForEmeralds implements ITradeList {
+        @Override
+        public void addMerchantRecipe(IMerchant merchant, MerchantRecipeList recipeList, Random random) {
+            var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.ENCHANTED_BOOK_TRADE; // coremod hook site (no-op unless listed)
+            if (site.listed() && site.active() && site.stands(recipeList, random)) return;
+            legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("protection"); // the vanilla enchantments register on first use
+            legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment enchantment = legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getRandomObject(random);
+            if (enchantment == null) return;
+            int i = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, enchantment.getMinLevel(), enchantment.getMaxLevel());
+            ItemStack book = legacyconnector.v1_12_2.net.minecraft.item.ItemEnchantedBook.getEnchantedItemStack(
+                    new legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentData(enchantment, i));
+            int j = 2 + random.nextInt(5 + i * 10) + 3 * i;
+            if (enchantment.isTreasureEnchantment()) j *= 2;
+            if (j > 64) j = 64;
+            recipeList.add(new MerchantRecipe(new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.BOOK),
+                    new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD, j, 0), book));
+        }
+    }
+
     /** Turns an item plus emeralds into another item. */
     public static class ItemAndEmeraldToItem implements ITradeList {
         public ItemStack buyingItemStack;

@@ -160,15 +160,26 @@ public final class VanillaModelIcons {
             if (mc == null || mc.getVanillaPackResources() == null) return null;
             var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
             if (!key.getNamespace().equals("minecraft")) return null;
-            var file = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "models/item/" + key.getPath() + ".json");
-            var supplier = mc.getVanillaPackResources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, file);
-            if (supplier == null) return null;
-            com.google.gson.JsonObject json;
-            try (var in = new java.io.InputStreamReader(supplier.get(), java.nio.charset.StandardCharsets.UTF_8)) {
-                json = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+            // the layers may sit in a parent (1.21's spawn eggs are only {"parent": "minecraft:item/template_spawn_egg"}, which names
+            // the shell and the spots): follow the chain, a child's textures winning
+            String modelPath = "item/" + key.getPath();
+            com.google.gson.JsonObject textures = new com.google.gson.JsonObject();
+            for (int depth = 0; depth < 8 && modelPath != null; depth++) {
+                var file = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "models/" + modelPath + ".json");
+                var supplier = mc.getVanillaPackResources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, file);
+                if (supplier == null) break;
+                com.google.gson.JsonObject json;
+                try (var in = new java.io.InputStreamReader(supplier.get(), java.nio.charset.StandardCharsets.UTF_8)) {
+                    json = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+                }
+                if (json.has("textures")) {
+                    for (var t : json.getAsJsonObject("textures").entrySet()) if (!textures.has(t.getKey())) textures.add(t.getKey(), t.getValue());
+                }
+                String parent = json.has("parent") ? json.get("parent").getAsString() : null;
+                if (parent == null || parent.startsWith("builtin/") || parent.startsWith("minecraft:builtin/")) break;
+                if (parent.startsWith("minecraft:")) parent = parent.substring("minecraft:".length());
+                modelPath = parent.indexOf(':') < 0 ? parent : null;
             }
-            if (!json.has("textures")) return null;
-            var textures = json.getAsJsonObject("textures");
             String layer = null;
             for (int p = Math.min(pass, 7); p >= 0 && layer == null; p--) {
                 if (textures.has("layer" + p)) layer = textures.get("layer" + p).getAsString();

@@ -78,7 +78,16 @@ public final class LegacyConnector {
     private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.biome.BiomeSource>> BIOME_SOURCES =
             DeferredRegister.create(Registries.BIOME_SOURCE, MOD_ID);
 
+    /** {@code legacyconnector:terrain_1165}: the biome depth and scale of 1.16 noise settings the loader approximated (Terrain1165). */
+    // 1.16 surface builders of mods, run as a surface rule (LegacySurfaceRule1165)
+    private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.levelgen.SurfaceRules.RuleSource>> MATERIAL_RULES =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.MATERIAL_RULE, MOD_ID);
+    private static final DeferredRegister<com.mojang.serialization.MapCodec<? extends net.minecraft.world.level.levelgen.DensityFunction>> DENSITY_FUNCTION_TYPES =
+            DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, MOD_ID);
+
     static {
+        DENSITY_FUNCTION_TYPES.register("terrain_1165", () -> org.kylepitcock.legacyconnector.v1_16_5.world.Terrain1165.CODEC);
+        MATERIAL_RULES.register("surface_builder_1165", () -> org.kylepitcock.legacyconnector.v1_16_5.world.LegacySurfaceRule1165.CODEC);
         // Mod dimensions (see org.kylepitcock.legacyconnector.v1_7_10.dimension): ids "legacyconnector:legacy".
         CHUNK_GENERATORS.register("legacy", () -> org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.CODEC);
         CHUNK_GENERATORS.register("legacy_end", () -> org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyEndChunkGenerator.CODEC);
@@ -135,6 +144,10 @@ public final class LegacyConnector {
 
     public LegacyConnector(IEventBus modBus, ModContainer container) {
         BETA_ENTITIES.register(modBus);
+        // what the mixin plugin found during class transforms (it must not load the report classes there)
+        org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections();
+        modBus.addListener(net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent.class,
+                e -> org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections());
         if (!Flags.FORGE1201_MODS.get("").isEmpty()) {
             org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.init(modBus);
             // translated 1.20.1 jars are plain NeoForge mods: the problems collector knows them by id
@@ -147,12 +160,21 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.core.DirectMemoryGuard.start();
         org.kylepitcock.legacyconnector.core.LegacyLogFilter.install();
         org.kylepitcock.legacyconnector.core.EntityCensus.register();
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.BreakingTool.register(); // LegacyItems.breakingTool for every block break
+        org.kylepitcock.legacyconnector.core.ExitWatchdog.install();
         org.kylepitcock.legacyconnector.core.problems.LegacyProblems.register(modBus);
         org.kylepitcock.legacyconnector.core.LegacyCrashInfo.register();
+        org.kylepitcock.legacyconnector.core.scripts.LegacyScripts.register(); // legacy pack scripts as data pack recipes and tags
         {
             java.util.Set<String> forge1201 = new java.util.HashSet<>(java.util.Arrays.asList(Flags.FORGE1201_MODS.get("").split(",")));
             forge1201.remove("");
             org.kylepitcock.legacyconnector.core.Quarantine.install(forge1201);
+            if (!forge1201.isEmpty()) org.kylepitcock.legacyconnector.v1_20_1.migrate.FailureAttribution1201.install(modBus);
+            // the template-less smithing recipe of 1.19.2 and older under its old id, for recipes made at run time (scripts, world data packs); keyed by
+            // the config switch, not the mod set: a synced registry entry must be the same on a client and a server whose mod sets differ (client-only mods)
+            if (!"false".equalsIgnoreCase(org.kylepitcock.legacyconnector.core.LegacyConfig.currentValue("experimental.forge1201", "true").trim())) {
+                org.kylepitcock.legacyconnector.v1_19_2.migrate.LegacySmithingSerializer1192.register(modBus);
+            }
         }
         org.kylepitcock.legacyconnector.core.SilentFailureChecks.register();
         org.kylepitcock.legacyconnector.core.SelfTestWatchdogGuard.register();
@@ -171,15 +193,26 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyCraftingRecipe.REGISTER.register(modBus);
         org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyRecipes1122.register(modBus);
         org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyShapedCraftingRecipe.SERIALIZER.getId(); // class init registers the serializer
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodChestLoot.SERIALIZER.getId(); // class init adds the serializer to the register
         org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.REGISTER.register(modBus);
+        org.kylepitcock.legacyconnector.core.emulation.LegacyEmulationLoot.REGISTER.register(modBus);
+        modBus.addListener(org.kylepitcock.legacyconnector.core.emulation.LegacyEmulation::onBuildTab);
+        // messages NeoForge (1.20.1) mods send to legacy mods, delivered at NeoForge's IMC phase
+        modBus.addListener(org.kylepitcock.legacyconnector.core.crossversion.CrossImc::deliverModern);
+        org.kylepitcock.legacyconnector.core.emulation.LegacyEmulation.init();
         FEATURES.register(modBus);
+        org.kylepitcock.legacyconnector.v1_17_1.world.Features1171.register(modBus);
+        org.kylepitcock.legacyconnector.v1_17_1.world.structure.Structures1171.install();   // 1.17 structure sets from code (forward stage A2)   // 1.17 decorated features and patches (forward stage A2)
         CHUNK_GENERATORS.register(modBus);
         BIOME_SOURCES.register(modBus);
+        DENSITY_FUNCTION_TYPES.register(modBus);
+        MATERIAL_RULES.register(modBus);
         STRUCTURE_TYPES.register(modBus);
         STRUCTURE_PIECES.register(modBus);
         TRIGGERS.register(modBus);
         modBus.addListener(org.kylepitcock.legacyconnector.core.worldgen.BiomePlacement::onCommonSetup);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts::onAttributeCreation);
+        modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge::onModifyDefaultComponents);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122::onAttributeCreation);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts::onSpawnPlacements);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122::onSpawnPlacements);
@@ -196,7 +229,12 @@ public final class LegacyConnector {
         modBus.addListener(org.kylepitcock.legacyconnector.core.LegacyChunkLoading::register);
         org.kylepitcock.legacyconnector.core.LegacyChunkLoading.init();
         // Optional: Create's contraption movement checks follow the legacy piston rules (also used by Create Aeronautics).
-        if (net.minecraftforge.fml.ModList.get().isLoaded("create")) org.kylepitcock.legacyconnector.compat.create.CreateCompat.init();
+        if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("create")) org.kylepitcock.legacyconnector.compat.create.CreateCompat.init();
+        // Optional: the chunks of Sable / Create Aeronautics ships join the legacy lists of loaded chunks and tile entities.
+        if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("sable")) org.kylepitcock.legacyconnector.compat.sable.SableCompat.init();
+        if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("biolith")) org.kylepitcock.legacyconnector.compat.biolith.BiolithEnd.init();
+        if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.StitchedAtlases.register(modBus);
+        if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.FrameStallLog.register();
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.Client1710.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.Client1122.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.vb1_7_3.client.ClientB173.register(modBus);
@@ -206,11 +244,14 @@ public final class LegacyConnector {
         modBus.addListener(EventPriority.LOWEST, LegacyLifecycle::onRegister);
         modBus.addListener(LegacyLifecycle::onCommonSetup);
         modBus.addListener(LegacyLifecycle::onLoadComplete);
+        modBus.addListener(LegacyLifecycle::onInterModEnqueue);
         modBus.addListener(GeneratedPack::onAddPackFinders);
         modBus.addListener(org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack::onAddPackFinders);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.LegacyModPacks::onAddPackFinders);
         modBus.addListener(LegacyNetwork::onRegisterPayloads);
         org.kylepitcock.legacyconnector.core.network.LightRecheck.install();
+        // per-mod work that hooks the game itself (compat/mods)
+        org.kylepitcock.legacyconnector.compat.mods.ModHooks.install();
         org.kylepitcock.legacyconnector.vb1_7_3.PlayerMotionB173.init();
         org.kylepitcock.legacyconnector.vb1_7_3.BetaRidingB173.init();
         org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.init();
@@ -243,6 +284,8 @@ public final class LegacyConnector {
         });
         org.kylepitcock.legacyconnector.compat.Compat1710.register();
         GeneratedPack.addRecipeContributor(org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710::contribute);
+        // library bridges under compat/ (generated pack parts, capabilities, client hooks)
+        org.kylepitcock.legacyconnector.compat.LibraryCompat.init(modBus);
         org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.register();
         org.kylepitcock.legacyconnector.core.worldgen.LegacyStructureIndex.register();
         GeneratedPack.addRecipeContributor((type, out) -> {
@@ -253,12 +296,20 @@ public final class LegacyConnector {
         GeneratedPack.addRecipeContributor((type, out) -> {
             if (type == net.minecraft.server.packs.PackType.SERVER_DATA) org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173.generate(out);
         });
+        // last of the recipe contributors (opt-in, oreDictionary.sameThings): the same thing from different mods shares a tag, and the legacy recipes above take any of it
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.SameThings1710.register();
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.SameThings1122.register();
+        GeneratedPack.addRecipeContributor(org.kylepitcock.legacyconnector.core.recipe.SameThings::contribute);
 
         IEventBus game = MinecraftForge.EVENT_BUS;
         // translated 1.20.1 mods read enchantments in their tags-updated handlers: the registries of that reload are the ones to read from (before the server exists)
-        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (net.minecraftforge.event.TagsUpdatedEvent e) -> org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.remember(e.getRegistryAccess()));
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (net.minecraftforge.event.TagsUpdatedEvent e) -> {
+            org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.remember(e.getRegistryAccess());
+            org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.invalidateAll();
+        });
         org.kylepitcock.legacyconnector.core.LevelReleases.register(game);
         org.kylepitcock.legacyconnector.core.WorldStateReset.register(game);
+        org.kylepitcock.legacyconnector.core.DimensionWeather.register(game);
         org.kylepitcock.legacyconnector.core.pack.LegacyRecipeSync.register(game);
         EventBridge1710.register(game);
         org.kylepitcock.legacyconnector.v1_7_10.bridge.ForgeEvents1710.register(game);
@@ -274,6 +325,28 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.vb1_7_3.BlockHeightmapsB173.register(game);
         // issue 113: nothing of the previous world's component encodings (failed ones included) is carried into the next world of the same session
         game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
+        // legacy commands and 1.12.2 permission nodes as NeoForge permission nodes (core/permission)
+        org.kylepitcock.legacyconnector.core.permission.NativePermissions.listen();
+        // renamed legacy biomes (core/NameMappings): their old ids resolve in the server's biome registry before any level reads a chunk
+        game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.NameMappings.addAliases(
+                org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, e.getServer().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)));
+        // the names legacy content resolved to (core/NameMappings), for the player to look up instead of guessing numbers
+        game.addListener((net.minecraftforge.event.server.ServerStartedEvent e) -> {
+            try {
+                for (int id : legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$modDimensions().keySet())
+                    org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.id(id);
+            } catch (Throwable t) {
+                LOGGER.debug("legacy dimension names not decided", t);
+            }
+            try {
+                // subtypes whose names need the client's languages or a loaded world (core/LearnedNames)
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.learnSubtypeNames();
+            } catch (Throwable t) {
+                LOGGER.debug("subtype names not learned", t);
+            }
+            org.kylepitcock.legacyconnector.core.NameMappings.writeResolved(
+                    net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("legacyconnector").resolve("names.txt"));
+        });
         game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> org.kylepitcock.legacyconnector.core.StackHolders.clearEncoderCache());
         game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> {
             if (!e.getServer().isDedicatedServer()) return;
@@ -298,9 +371,19 @@ public final class LegacyConnector {
         org.kylepitcock.legacyconnector.core.MixinSelfCheckHook.register(game);
         org.kylepitcock.legacyconnector.core.DevConsoles.register(game);
         org.kylepitcock.legacyconnector.core.TickProfile.register(game);
+        org.kylepitcock.legacyconnector.core.DimensionTour.register(game);
         int stopTicks = Flags.AUTOSTOP_TICKS.getInt(0);
         if (stopTicks > 0) {
             int[] ticks = {0};
+            if (Flags.AUTOSTOP_SPRINT.on()) {
+                // the self tests are done once the world is unfrozen: the ticks left only run the world (census, tick errors) and need no wall time
+                org.kylepitcock.legacyconnector.v1_7_10.entity.SelfTestClock.whenReleased(server -> {
+                    int left = stopTicks - ticks[0];
+                    if (left > 0 && server.tickRateManager().requestGameToSprint(left + 20)) LOGGER.info("Test autostop: sprinting the {} ticks left", left);
+                });
+                // a later test that freezes the world again gets its ticks at the normal pace
+                org.kylepitcock.legacyconnector.v1_7_10.entity.SelfTestClock.whenFrozen(server -> server.tickRateManager().stopSprinting());
+            }
             game.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
                 if (++ticks[0] != stopTicks) return;
                 org.kylepitcock.legacyconnector.v1_6_4.bridge.SelfTest164.report();

@@ -34,6 +34,39 @@ public final class Compat1201 {
         return Enum.valueOf(cls, renamed != null ? renamed : name);
     }
 
+    /*
+     * Chunk-loaded checks of 1.20.1 mods. On a server level vanilla's hasChunk / hasChunkAt / isLoaded are true as soon as a chunk has
+     * a full-status ticket, also while it is still being generated or promoted; a mod that checks and then reads the chunk on the
+     * server thread then parks that thread until the chunk is done, and a chunk system that moves chunks on only between server ticks
+     * (C2ME) never finishes it: the server stood still for good (a world tick that checked the chunks around each player). Mods mean
+     * "the chunk is there to read", so on a server level these answer whether the full chunk is ready now (ReadyChunks, any thread).
+     */
+    public static boolean hasChunk(net.minecraft.world.level.LevelReader level, int cx, int cz) {
+        return level instanceof net.minecraft.server.level.ServerLevel sl
+                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : level.hasChunk(cx, cz);
+    }
+
+    public static boolean hasChunkAt(net.minecraft.world.level.LevelReader level, int x, int z) {
+        return level instanceof net.minecraft.server.level.ServerLevel sl
+                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, x >> 4, z >> 4) : level.hasChunkAt(x, z);
+    }
+
+    public static boolean hasChunkAt(net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos) {
+        return level instanceof net.minecraft.server.level.ServerLevel sl
+                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4) : level.hasChunkAt(pos);
+    }
+
+    public static boolean isLoaded(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        return level instanceof net.minecraft.server.level.ServerLevel sl
+                ? !sl.isOutsideBuildHeight(pos) && org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4)
+                : level.isLoaded(pos);
+    }
+
+    public static boolean hasChunk(net.minecraft.world.level.chunk.ChunkSource source, int cx, int cz) {
+        return source instanceof net.minecraft.server.level.ServerChunkCache cache && cache.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : source.hasChunk(cx, cz);
+    }
+
     /**
      * {@code Enum.name()} for 1.20.1 code: constants 1.21.1 renamed report their 1.20.1 name, so name-keyed lookups (Mantle's
      * {@code EnumLoadable} matches {@code name().toLowerCase()} against the JSON, e.g. "addition") and serialized names keep working.

@@ -116,6 +116,8 @@ public final class AdvancementConverter1122 {
                 JsonObject i = d.getAsJsonObject("icon");
                 if (i.has("item")) {
                     List<String> ids = r.items(i.get("item").getAsString(), i.has("data") ? i.get("data").getAsInt() : 0);
+                    // no data: 1.12 drew subtype 0; an item without one (its subtypes start higher) shows its first subtype, not a barrier
+                    if (ids.isEmpty() && !i.has("data")) ids = r.items(i.get("item").getAsString(), null);
                     if (!ids.isEmpty()) id = ids.get(0);
                     else note("icon item " + i.get("item").getAsString() + " is unknown");
                 }
@@ -127,11 +129,23 @@ public final class AdvancementConverter1122 {
                 else out.addProperty(key, "");
             }
             if (d.has("frame") && d.get("frame").isJsonPrimitive()) out.addProperty("frame", d.get("frame").getAsString().toLowerCase(Locale.ROOT));
-            if (d.has("background") && d.get("background").isJsonPrimitive()) out.addProperty("background", r.resource(d.get("background").getAsString()));
+            if (d.has("background") && d.get("background").isJsonPrimitive()) out.addProperty("background", background(r.resource(d.get("background").getAsString())));
             for (String flag : new String[] {"show_toast", "announce_to_chat", "hidden"}) {
                 if (d.has(flag) && d.get(flag).isJsonPrimitive()) out.add(flag, d.get(flag));
             }
             return out;
+        }
+
+        /**
+         * A tab background: a vanilla texture named the 1.12 way ({@code minecraft:textures/blocks/planks_oak.png}) as 1.21.1 names it
+         * ({@code minecraft:textures/block/oak_planks.png}); the tab otherwise showed the missing texture. A mod's own texture keeps its path.
+         */
+        static String background(String id) {
+            String prefix = "minecraft:textures/";
+            if (!id.startsWith(prefix) || !id.endsWith(".png")) return id;
+            String path = id.substring(prefix.length(), id.length() - ".png".length());
+            if (!path.startsWith("blocks/") && !path.startsWith("items/")) return id;
+            return prefix + org.kylepitcock.legacyconnector.v1_12_2.VanillaTextures1122.modern(path) + ".png";
         }
 
         JsonObject rewards(JsonObject rw) {
@@ -220,7 +234,13 @@ public final class AdvancementConverter1122 {
                 }
                 case "player_killed_entity", "entity_killed_player" -> {
                     if (!putEntity(o, "entity", cond.get("entity"))) return null;
-                    if (cond.has("killing_blow")) note("killing_blow condition of " + name + " dropped");
+                    // dropped, any kill met it: an advancement for a kill with one weapon was earned with every weapon
+                    if (cond.has("killing_blow")) {
+                        if (!cond.get("killing_blow").isJsonObject()) return null;
+                        JsonObject blow = damageSource(cond.getAsJsonObject("killing_blow"));
+                        if (blow == null) return null;
+                        if (blow.size() > 0) o.add("killing_blow", blow);
+                    }
                     return o;
                 }
                 case "player_hurt_entity", "entity_hurt_player" -> {
@@ -261,19 +281,49 @@ public final class AdvancementConverter1122 {
                     return o;
                 }
                 case "placed_block" -> {
+                    // every 1.12 field is a condition of the placement (an unread one was met by every placement: Betweenlands' vine bush
+                    // advancement asks for the item placed)
+                    JsonArray a = new JsonArray();
+                    String block = null;
                     if (cond.has("block") && cond.get("block").isJsonPrimitive()) {
-                        String block = r.block(cond.get("block").getAsString());
+                        block = r.block(cond.get("block").getAsString());
                         if (block == null) {
                             note("block " + cond.get("block").getAsString() + " is unknown");
                             return null;
                         }
+                    }
+                    if (block != null || cond.has("state")) {
                         JsonObject check = new JsonObject();
                         check.addProperty("condition", "minecraft:block_state_property");
+                        if (block == null) {
+                            note("placed_block state without a block (the criterion can not be met)");
+                            return null;
+                        }
                         check.addProperty("block", block);
-                        JsonArray a = new JsonArray();
+                        if (cond.has("state")) {
+                            JsonObject properties = state(block, cond.get("state"));
+                            if (properties == null) return null;
+                            if (properties.size() > 0) check.add("properties", properties);
+                        }
                         a.add(check);
-                        o.add("location", a);
                     }
+                    if (cond.has("item")) {
+                        JsonObject p = item(cond.get("item"));
+                        if (p == null) return null;
+                        JsonObject tool = new JsonObject();
+                        tool.addProperty("condition", "minecraft:match_tool");
+                        tool.add("predicate", p);
+                        a.add(tool);
+                    }
+                    if (cond.has("location") && cond.get("location").isJsonObject()) {
+                        JsonObject loc = location(cond.getAsJsonObject("location"));
+                        if (loc == null) return null;
+                        JsonObject at = new JsonObject();
+                        at.addProperty("condition", "minecraft:location_check");
+                        at.add("predicate", loc);
+                        a.add(at);
+                    }
+                    if (a.size() > 0) o.add("location", a);
                     return o;
                 }
                 case "enter_block" -> {
@@ -284,7 +334,28 @@ public final class AdvancementConverter1122 {
                             return null;
                         }
                         o.addProperty("block", block);
+                        if (cond.has("state")) {
+                            JsonObject properties = state(block, cond.get("state"));
+                            if (properties == null) return null;
+                            if (properties.size() > 0) o.add("state", properties);
+                        }
+                    } else if (cond.has("state")) {
+                        note("enter_block state without a block (the criterion can not be met)");
+                        return null;
                     }
+                    return o;
+                }
+                case "slept_in_bed" -> {
+                    // 1.12 checked where the bed was; the sleeper lies in it
+                    if (cond.has("location") && cond.get("location").isJsonObject()) {
+                        JsonObject loc = location(cond.getAsJsonObject("location"));
+                        if (loc == null) return null;
+                        if (loc.size() > 0) o.add("player", entityCheck(wrapPredicate("location", loc)));
+                    }
+                    return o;
+                }
+                case "used_ender_eye" -> {
+                    if (cond.has("distance")) o.add("distance", cond.get("distance"));
                     return o;
                 }
                 case "recipe_unlocked" -> {
@@ -402,19 +473,127 @@ public final class AdvancementConverter1122 {
                 }
                 o.add("effects", effects);
             }
-            if (e.has("nbt")) note("entity nbt condition dropped (legacy NBT does not match the modern entity data)");
+            if (e.has("nbt")) {
+                // a dropped condition is met by everything (Betweenlands' "kill with a weedwood sword" by any weapon): the held item becomes the
+                // modern equipment predicate; NBT without a modern counterpart makes the criterion one that can not be met
+                JsonObject equipment = e.get("nbt").isJsonPrimitive() ? heldItem(e.get("nbt").getAsString()) : null;
+                if (equipment != null) {
+                    o.add("equipment", equipment);
+                } else if (e.get("nbt").isJsonPrimitive() && o.has("type") && !o.get("type").getAsString().startsWith("minecraft:")) {
+                    // a mod's own entity: the hosted legacy entity writes its legacy keys into the modern entity data, and the modern nbt
+                    // predicate matches a subset of that data as 1.12's did (Betweenlands' arrows: {arrowType: "angler_poison"})
+                    o.add("nbt", e.get("nbt"));
+                } else {
+                    // vanilla entities' saved keys changed since 1.12
+                    note("entity nbt condition " + e.get("nbt") + " has no modern counterpart (the criterion can not be met)");
+                    return null;
+                }
+            }
+            return o;
+        }
+
+        /**
+         * The entity NBT {@code {SelectedItem: {id: "mod:item", Damage: 3}}} (the item in the main hand, as 1.12 saved a player) as the modern
+         * equipment predicate; null for any other NBT.
+         */
+        JsonObject heldItem(String snbt) {
+            net.minecraft.nbt.CompoundTag tag;
+            try {
+                tag = net.minecraft.nbt.TagParser.parseTag(snbt);
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException ex) {
+                return null;
+            }
+            if (tag.size() != 1 || !tag.contains("SelectedItem", net.minecraft.nbt.Tag.TAG_COMPOUND)) return null;
+            net.minecraft.nbt.CompoundTag held = tag.getCompound("SelectedItem");
+            JsonObject legacy = new JsonObject();
+            for (String key : held.getAllKeys()) {
+                switch (key) {
+                    case "id" -> {
+                        if (!held.contains("id", net.minecraft.nbt.Tag.TAG_STRING)) return null;
+                        legacy.addProperty("item", held.getString("id"));
+                    }
+                    case "Damage" -> {
+                        if (!held.contains("Damage", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) return null;
+                        legacy.addProperty("data", held.getInt("Damage"));
+                    }
+                    case "Count" -> {
+                        if (!held.contains("Count", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)) return null;
+                        legacy.addProperty("count", held.getInt("Count"));
+                    }
+                    default -> {
+                        return null; // the stack's own tag, ...: no item predicate field says the same
+                    }
+                }
+            }
+            if (!legacy.has("item")) return null;
+            JsonObject item = item(legacy);
+            if (item == null) return null;
+            JsonObject equipment = new JsonObject();
+            equipment.add("mainhand", item);
+            return equipment;
+        }
+
+        /**
+         * A 1.12 damage source predicate (killing_blow, a damage's type) as the modern one: its flags are the damage type tags that say the
+         * same, its entities entity predicates; null when it holds something with no modern counterpart.
+         */
+        JsonObject damageSource(JsonObject d) {
+            JsonObject o = new JsonObject();
+            JsonArray tags = new JsonArray();
+            for (Map.Entry<String, JsonElement> en : d.entrySet()) {
+                String tag = switch (en.getKey()) {
+                    case "is_projectile" -> "minecraft:is_projectile";
+                    case "is_explosion" -> "minecraft:is_explosion";
+                    case "is_fire" -> "minecraft:is_fire";
+                    case "is_lightning" -> "minecraft:is_lightning";
+                    case "bypasses_armor" -> "minecraft:bypasses_armor";
+                    case "bypasses_invulnerability" -> "minecraft:bypasses_invulnerability";
+                    case "bypasses_magic" -> "minecraft:bypasses_effects";
+                    case "is_magic" -> "minecraft:witch_resistant_to"; // magic and indirect magic (with thorns and the sonic boom)
+                    default -> null;
+                };
+                if (tag != null) {
+                    if (!en.getValue().isJsonPrimitive() || !en.getValue().getAsJsonPrimitive().isBoolean()) return null;
+                    JsonObject t = new JsonObject();
+                    t.addProperty("id", tag);
+                    t.addProperty("expected", en.getValue().getAsBoolean());
+                    tags.add(t);
+                    continue;
+                }
+                switch (en.getKey()) {
+                    case "direct_entity", "source_entity" -> {
+                        if (!en.getValue().isJsonObject()) return null;
+                        JsonObject entity = entity(en.getValue().getAsJsonObject());
+                        if (entity == null) return null;
+                        if (entity.size() > 0) o.add(en.getKey(), entity);
+                    }
+                    default -> {
+                        note("damage source condition " + en.getKey() + " has no modern counterpart (the criterion can not be met)");
+                        return null;
+                    }
+                }
+            }
+            if (tags.size() > 0) o.add("tags", tags);
             return o;
         }
 
         JsonObject damage(JsonObject d) {
             JsonObject o = new JsonObject();
-            for (String k : new String[] {"blocked", "dealt", "taken"}) if (d.has(k)) o.add(k, d.get(k));
+            // 1.21's names: under 1.12's ("dealt", "taken") the limits were ignored and every hit met them
+            if (d.has("blocked")) o.add("blocked", d.get("blocked"));
+            if (d.has("dealt")) o.add("dealt_damage", d.get("dealt"));
+            if (d.has("taken")) o.add("taken_damage", d.get("taken"));
             if (d.has("source_entity") && d.get("source_entity").isJsonObject()) {
                 JsonObject src = entity(d.getAsJsonObject("source_entity"));
                 if (src == null) return null;
                 o.add("source_entity", src);
             }
-            if (d.has("type")) note("damage type condition dropped");
+            if (d.has("type")) {
+                if (!d.get("type").isJsonObject()) return null;
+                JsonObject type = damageSource(d.getAsJsonObject("type"));
+                if (type == null) return null;
+                if (type.size() > 0) o.add("type", type);
+            }
             return o;
         }
 
@@ -451,6 +630,21 @@ public final class AdvancementConverter1122 {
             for (String axis : new String[] {"x", "y", "z"}) if (l.has(axis)) pos.add(axis, l.get(axis));
             if (pos.size() > 0) o.add("position", pos);
             return o;
+        }
+
+        /**
+         * A 1.12 block state condition ({@code {"facing": "north"}}) as modern block state properties: kept for vanilla blocks, whose property
+         * names and values are the same; a mod block keeps its legacy state in one {@code meta} property here, so its condition can not be met
+         * (null) rather than be met by every state.
+         */
+        JsonObject state(String block, JsonElement state) {
+            if (state == null || !state.isJsonObject()) return null;
+            if (state.getAsJsonObject().size() == 0) return new JsonObject();
+            if (!block.startsWith("minecraft:")) {
+                note("block state condition of " + block + " (legacy properties; the criterion can not be met)");
+                return null;
+            }
+            return state.getAsJsonObject().deepCopy();
         }
 
         /** A 1.12 item predicate as the modern one; null when the item does not exist. */

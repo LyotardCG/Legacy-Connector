@@ -114,6 +114,7 @@ public final class ChestLootBridge1710 {
         double averageRolls = (info.getMin() + info.getMax()) / 2.0D;
         float expected = (float) (averageRolls * weight / (weight + ASSUMED_VANILLA_WEIGHT));
         LOG.info("Legacy loot for {}: {} entries, about {} rolls", category, added, expected);
-        return builder.setRolls(UniformGenerator.between(0.0F, Math.max(1.0F, expected * 2.0F))).build();
+        // named, so other mods' table edits can tell it apart (an unnamed pool took the generated name of the table's first pool)
+        return builder.name("legacyconnector:legacy_chest_loot").setRolls(UniformGenerator.between(0.0F, Math.max(1.0F, expected * 2.0F))).build();
     }
 }

@@ -207,10 +207,22 @@ public abstract class CreativeTabs {
         return null;
     }
 
+    /**
+     * A legacy tab that stands for a tab another (modern) mod registered, {@code namespace:path} given lazily: items a legacy mod puts in it are listed
+     * in that modern tab (a bridged library's tabs, e.g. Forestry's {@code Tabs.tabApiculture}). No modern tab of its own is made for it.
+     */
+    public static CreativeTabs mcc$mirror(String label, java.util.function.Supplier<String> modernTab) {
+        return new Vanilla(getNextID(), label, modernTab);
+    }
+
     static final class Vanilla extends CreativeTabs {
-        private final String modern;
+        private final java.util.function.Supplier<String> modern;
 
         Vanilla(int index, String label, String modern) {
+            this(index, label, () -> modern);
+        }
+
+        Vanilla(int index, String label, java.util.function.Supplier<String> modern) {
             super(index, label);
             this.modern = modern;
         }
@@ -222,7 +234,7 @@ public abstract class CreativeTabs {
 
         @Override
         public String mcc$vanillaTab() {
-            return modern;
+            return modern.get();
         }
     }
 }

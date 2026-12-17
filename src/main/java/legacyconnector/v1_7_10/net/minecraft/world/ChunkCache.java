@@ -67,7 +67,9 @@ public class ChunkCache implements IBlockAccess {
 
     @Override
     public int getLightBrightnessForSkyBlocks(int x, int y, int z, int min) {
-        return worldObj == null ? min << 4 : worldObj.getLightBrightnessForSkyBlocks(x, y, z, min);
+        int packed = worldObj == null ? min << 4 : worldObj.getLightBrightnessForSkyBlocks(x, y, z, min);
+        // the last thing of 1.7.10's method is a coremod place (CoremodSitesBlockRender.LIGHT_MIXED)
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIGHT_MIXED.listed() ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.light(this, x, y, z, packed) : packed;
     }
 
     public int getSkyBlockTypeBrightness(EnumSkyBlock type, int x, int y, int z) {
@@ -84,6 +86,16 @@ public class ChunkCache implements IBlockAccess {
     public int getBlockMetadata(int x, int y, int z) {
         Chunk chunk = mcc$chunk(x, y, z);
         return chunk == null ? 0 : chunk.getBlockMetadata(x & 15, y, z & 15);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
+        return mcc$chunk(x, y, z) == null ? null : worldObj.mcc$modernState(x, y, z);
+    }
+
+    @Override
+    public net.minecraft.world.level.BlockGetter mcc$blockGetter() {
+        return worldObj == null ? null : worldObj.mcc$blockGetter();
     }
 
     @Override

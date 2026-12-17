@@ -59,6 +59,18 @@ class PickerTest(unittest.TestCase):
             self.assertEqual(picker.pick("1.5.2", "Twilight*1.5.2", roots)[0], "ok")
             self.assertEqual(picker.pick("1.5.2", "x[1]", roots)[0], "ok")
 
+    def test_mod_version_token_loses_to_the_version_folder_named_in_the_jar(self):
+        self.assertEqual(picker.infer("Y:/r/1.12.2 test mods/Baubles-1.12-1.5.2.jar"), "1.12.2")
+        self.assertEqual(picker.infer("Y:/r/test-mods-152/Thing-1.5.2.jar"), "1.5.2")
+        self.assertEqual(picker.infer("Y:/r/1.12.2 test mods/Old-1.5.2.jar"), "1.5.2")
+
+    def test_a_suite_line_keeps_a_jar_name_with_spaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("# comment\n1.12.2 Botania r1.10-363.jar\n1.12.2 Baubles-1.12-1.5.2.jar\n")
+            self.assertEqual(list(picker.parse_suite(path)), [("1.12.2", "Botania r1.10-363.jar"), ("1.12.2", "Baubles-1.12-1.5.2.jar")])
+
     def test_beta_173_is_not_confused_with_a_mod_version(self):
         self.assertIsNone(picker.infer("mowziesmobs-1.7.3.jar"))
         self.assertEqual(picker.infer("Y:/r/test-mods-b173/Aether_1.7.3_v1.01.zip"), "b1.7.3")

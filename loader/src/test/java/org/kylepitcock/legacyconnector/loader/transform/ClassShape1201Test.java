@@ -85,4 +85,25 @@ class ClassShape1201Test implements Opcodes {
         assertTrue(n.methods.stream().anyMatch(m -> m.name.equals("deserializeNBT") && m.desc.equals("(Lnet/minecraft/nbt/CompoundTag;)V")));
         assertEquals(0, new ClassShape1201().apply(n));
     }
+
+    /** A crop that overrides CropBlock.isMaxAge (final since 1.19; open in 1.18.2): the access transformer takes the final away. */
+    @Test
+    void anOverrideOfANowFinalGameMethodOpensIt() {
+        ClassNode n = new ClassNode();
+        n.version = V17;
+        n.access = ACC_PUBLIC;
+        n.name = "mod/FlaxBlock";
+        n.superName = "net/minecraft/world/level/block/CropBlock";
+        MethodNode m = new MethodNode(ACC_PUBLIC, "isMaxAge", "(Lnet/minecraft/world/level/block/state/BlockState;)Z", null, null);
+        m.visitInsn(ICONST_0);
+        m.visitInsn(IRETURN);
+        n.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(n);
+        ClassShape1201 shape = new ClassShape1201();
+        org.junit.jupiter.api.Assumptions.assumeFalse(h.minecraftAncestors(n.superName).size() < 3, "mc-hierarchy.tsv.gz not on the test classpath");
+        assertEquals(1, shape.apply(n, h));
+        assertTrue(shape.openedMethods.contains("public-f net.minecraft.world.level.block.CropBlock isMaxAge(Lnet/minecraft/world/level/block/state/BlockState;)Z"),
+                shape.openedMethods.toString());
+    }
 }

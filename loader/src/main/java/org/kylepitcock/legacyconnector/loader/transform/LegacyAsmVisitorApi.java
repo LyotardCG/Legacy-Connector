@@ -32,7 +32,7 @@ final class LegacyAsmVisitorApi {
         boolean changed = false;
         for (var method : node.methods) {
             if (!method.name.equals("<init>")) continue;
-            for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
+            for (AbstractInsnNode n = method.instructions.get(0); n != null; n = n.getNext()) {
                 if (!(n instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESPECIAL
                         || !call.owner.equals(node.superName) || !call.name.equals("<init>")
                         || !(call.desc.equals("(I)V") || call.desc.equals("(IL" + node.superName + ";)V"))) continue;
@@ -41,12 +41,20 @@ final class LegacyAsmVisitorApi {
                     if (!(arg instanceof VarInsnNode v) || v.getOpcode() != Opcodes.ALOAD) continue;
                     arg = previous(arg);
                 }
-                if (!(arg instanceof LdcInsnNode literal) || !(literal.cst instanceof Integer api)
-                        || api < Opcodes.ASM4 || api >= Opcodes.ASM9 || (api & 0xffff) != 0) continue;
                 AbstractInsnNode receiver = previous(arg);
                 if (!(receiver instanceof VarInsnNode v) || v.getOpcode() != Opcodes.ALOAD || v.var != 0) continue;
-                literal.cst = Opcodes.ASM9;
-                changed = true;
+                if (arg instanceof LdcInsnNode literal && literal.cst instanceof Integer api
+                        && api >= Opcodes.ASM4 && api < Opcodes.ASM9 && (api & 0xffff) == 0) {
+                    literal.cst = Opcodes.ASM9;
+                    changed = true;
+                } else if (arg instanceof VarInsnNode level && level.getOpcode() == Opcodes.ILOAD
+                        && !(level.getNext() instanceof LdcInsnNode raised && Integer.valueOf(Opcodes.ASM9).equals(raised.cst))) {
+                    // an anonymous visitor (new ClassVisitor(ASM5, cv) { ... }) gets the level as a constructor argument: at least ASM9
+                    method.instructions.insert(level, new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/Math", "max", "(II)I", false));
+                    method.instructions.insert(level, new LdcInsnNode(Opcodes.ASM9));
+                    method.maxStack++; // the ASM9 operand sits on the stack beside the argument
+                    changed = true;
+                }
             }
         }
         return changed;

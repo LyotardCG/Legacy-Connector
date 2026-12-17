@@ -78,7 +78,8 @@ public final class LegacyOverrideLookup1122 {
             addKnownDescriptor(descriptors, key, "removedByPlayer", REMOVED_DESCRIPTOR);
         }
         // A dynamically generated class may have no resource, and mixins can introduce entirely new methods.
-        if (descriptors.isEmpty()) return fallback(type, key, "signature unavailable");
+        // (every class was read and none declares the method: it is not overridden)
+        if (descriptors.isEmpty()) return unreadable && fallback(type, key, "signature unavailable");
         if (lookup == null) return fallback(type, key, "method lookup unavailable");
         boolean resolvedBase = false;
         String failureReason = null;

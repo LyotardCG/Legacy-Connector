@@ -66,7 +66,7 @@ class CustomModelLocationIdentityTest {
         boolean wasFrozen = frozen.getBoolean(blockRegistry);
         try {
             frozen.setBoolean(blockRegistry, false);
-            block.mcc$modern = new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block(block,
+            block.mcc$modern = new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122PlainBlock(block,
                     net.minecraft.world.level.block.state.BlockBehaviour.Properties.of());
         } finally {
             frozen.setBoolean(blockRegistry, wasFrozen);

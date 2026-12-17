@@ -14,7 +14,12 @@ public abstract class GenLayer {
 
     private long worldGenSeed;
     protected GenLayer parent;
-    private long chunkSeed;
+    /**
+     * The layer's position random, per thread: 1.12 sampled the biome layers on the server thread only, and a layer shared by
+     * generation threads (parallel chunk generation, biome lookups) must not mix their sequences. Mods reach it only through
+     * {@link #initChunkSeed}, {@link #nextInt} and {@link #nextLong}.
+     */
+    private final ThreadLocal<long[]> mcc$chunkSeed = ThreadLocal.withInitial(() -> new long[1]);
     protected long baseSeed;
 
     public GenLayer(long seed) {
@@ -103,7 +108,8 @@ public abstract class GenLayer {
     }
 
     public void initChunkSeed(long x, long z) {
-        chunkSeed = worldGenSeed;
+        long[] seed = mcc$chunkSeed.get();
+        long chunkSeed = worldGenSeed;
         chunkSeed *= chunkSeed * MUL + ADD;
         chunkSeed += x;
         chunkSeed *= chunkSeed * MUL + ADD;
@@ -112,23 +118,30 @@ public abstract class GenLayer {
         chunkSeed += x;
         chunkSeed *= chunkSeed * MUL + ADD;
         chunkSeed += z;
+        seed[0] = chunkSeed;
     }
 
     protected int nextInt(int bound) {
         if (bound <= 0) return 0; // an empty weighted list (a mod whose biomes failed to register) must not fail every chunk with / by zero
+        long[] seed = mcc$chunkSeed.get();
+        long chunkSeed = seed[0];
         int i = (int) ((chunkSeed >> 24) % bound);
         if (i < 0) i += bound;
         chunkSeed *= chunkSeed * MUL + ADD;
         chunkSeed += worldGenSeed;
+        seed[0] = chunkSeed;
         return i;
     }
 
     /** Forge: {@link #nextInt} for a long bound (weighted picks over a large total weight). */
     protected long nextLong(long bound) {
+        long[] seed = mcc$chunkSeed.get();
+        long chunkSeed = seed[0];
         long l = (chunkSeed >> 24) % bound;
         if (l < 0) l += bound;
         chunkSeed *= chunkSeed * MUL + ADD;
         chunkSeed += worldGenSeed;
+        seed[0] = chunkSeed;
         return l;
     }
 

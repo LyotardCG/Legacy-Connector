@@ -189,8 +189,8 @@ public final class MapGenStructures1122 {
                     out[0] = generator.mcc$startAt(world, chunkX, chunkZ);
                 } catch (RuntimeException e) {
                     failure[0] = e;
-                } catch (LinkageError e) {
-                    failure[0] = new IllegalStateException(e);
+                } catch (Error e) { // LinkageError, Mixin's IllegalClassLoadError: the start fails, not the chunk
+                    failure[0] = new IllegalStateException(LegacyStructureRegistry.contained(e));
                 }
             });
             if (failure[0] != null) {
@@ -223,8 +223,8 @@ public final class MapGenStructures1122 {
                     } else if (handle instanceof StructureStart s) {
                         s.generateStructure(world, new Random(seed), chunk);
                     }
-                } catch (RuntimeException | LinkageError e) {
-                    LegacyStructureRegistry.failed(key, "placing a piece", e);
+                } catch (RuntimeException | Error e) {
+                    LegacyStructureRegistry.failed(key, "placing a piece", LegacyStructureRegistry.contained(e));
                 }
             });
             return keep[0];

@@ -12,6 +12,17 @@ class FunctionConverter1201Test {
     private static String quoted(String value) { return (char)34 + value + (char)34; }
 
     @Test
+    void particleCommandsWithoutTheOptionalTailConvert() {
+        // vanilla's particle command takes the position and the delta/speed/count part as optional arguments
+        assertEquals("particle minecraft:dust{color:[0.984,0.0,1.0],scale:1.0} ^ ^ ^1",
+                FunctionConverter1201.convertCommand("particle dust 0.984 0 1 1 ^ ^ ^1"));
+        assertEquals("particle minecraft:dust{color:[1.0,0.0,0.0],scale:1.0}", FunctionConverter1201.convertCommand("particle dust 1 0 0 1"));
+        assertEquals("particle minecraft:block{block_state:" + quoted("minecraft:stone") + "} ~ ~1 ~",
+                FunctionConverter1201.convertCommand("particle block stone ~ ~1 ~"));
+        assertEquals("particle minecraft:item{item:{id:" + quoted("minecraft:apple") + "}}", FunctionConverter1201.convertCommand("particle item apple"));
+    }
+
+    @Test
     void convertsLegacyParticleOptionsAndKeepsParticleArguments() {
         assertEquals("particle minecraft:dust{color:[0.7,1.0,18000000.0],scale:2.0} ~ ~ ~ 1 1 1 0 10",
                 FunctionConverter1201.convertCommand(
@@ -143,5 +154,16 @@ class FunctionConverter1201Test {
                 .contains("minecraft:block{block_state:" + quoted("minecraft:stone") + "}"));
         assertEquals("say unchanged\n",
                 new String(converted.get("data/example/function/other.mcfunction"), StandardCharsets.UTF_8));
+    }
+
+    @org.junit.jupiter.api.Test
+    void anItemArgumentsNbtBecomesComponents() {
+        String out = FunctionConverter1201.convertCommand("give @p aether:zanite_pickaxe{Unbreakable:1}");
+        org.junit.jupiter.api.Assertions.assertTrue(out.startsWith("give @p aether:zanite_pickaxe[minecraft:unbreakable="), out);
+        org.junit.jupiter.api.Assertions.assertFalse(out.contains("{Unbreakable"), out);
+        String own = FunctionConverter1201.convertCommand("give @s mymod:wand{Charge:5} 1");
+        org.junit.jupiter.api.Assertions.assertTrue(own.contains("mymod:wand[minecraft:custom_data={Charge:5"), own);
+        org.junit.jupiter.api.Assertions.assertTrue(own.endsWith(" 1"), own);
+        org.junit.jupiter.api.Assertions.assertEquals("say hi {x}", FunctionConverter1201.convertCommand("say hi {x}"));
     }
 }

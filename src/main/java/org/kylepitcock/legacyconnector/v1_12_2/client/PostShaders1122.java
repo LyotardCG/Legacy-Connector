@@ -15,7 +15,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Decides whether a legacy post-processing chain can run on the modern renderer. The modern game compiles GLSL for the core profile
  * ({@code #version 150}); the programs of 1.12 mods are mostly {@code #version 120} ({@code varying}, {@code gl_FragColor}) and either fail
- * to link or, worse, run with unset uniforms and tint the whole screen. Such a chain is ignored (once-only log line) instead.
+ * to link or, worse, run with unset uniforms and tint the whole screen. With {@code render.legacyShaders} their sources are translated to
+ * GLSL 1.50 as the game compiles them, so the chain runs; with it off such a chain is ignored (once-only log line) instead.
  */
 public final class PostShaders1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Shaders");
@@ -57,6 +58,8 @@ public final class PostShaders1122 {
     }
 
     private static String oldProgram(ResourceManager rm, ResourceLocation prog) throws java.io.IOException {
+        // the sources are translated to GLSL 1.50 as the game compiles them (ProgramLegacyGlslMixin, LegacyShaderSources)
+        if (org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled()) return null;
         var res = rm.getResource(ResourceLocation.fromNamespaceAndPath(prog.getNamespace(), "shaders/program/" + prog.getPath() + ".json"));
         if (res.isEmpty()) return null;
         JsonObject o;

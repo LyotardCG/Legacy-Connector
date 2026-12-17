@@ -90,6 +90,171 @@ class Mixin1201RepairTest implements Opcodes {
     }
 
     @Test
+    void overwriteWhoseTargetIsGoneIsDroppedAlone() {
+        ClassNode n = mixin("m/OverwriteMixin", ITEM_STACK);
+        for (String name : new String[] {"hasCustomHoverName", "isEmpty"}) {
+            MethodNode m = new MethodNode(ACC_PUBLIC, name, "()Z", null, null);
+            m.instructions.add(new InsnNode(ICONST_0));
+            m.instructions.add(new InsnNode(IRETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+            m.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Overwrite;")));
+            n.methods.add(m);
+        }
+        Mixin1201.Stats st = run(n);
+        assertEquals(1, st.repair.dropped);
+        assertEquals(List.of("isEmpty"), n.methods.stream().map(m -> m.name).toList());
+    }
+
+    @Test
+    void allowIsLiftedLikeRequire() {
+        ClassNode n = mixin("m/AllowMixin", ITEM_STACK);
+        MethodNode h = handler(n, "onEmpty", "(" + CIR + ")V");
+        AnnotationNode a = injector(h, INJECT, "isEmpty()Z", "HEAD", null);
+        a.values.add("allow");
+        a.values.add(1);
+        run(n);
+        // removed, not -1: Mixin reads a present allow as max(max(require, 1), allow), so allow = -1 would allow exactly one injection point
+        assertEquals(-1, a.values.indexOf("allow"));
+    }
+
+    @Test
+    void aConstructorInvokerThatNoLongerMatchesGoesWithTheInjectorCallingIt() {
+        // Item has no Item(int) constructor in 1.21.1 (and is no enum, so nothing rewrites the invoker)
+        String icon = "net/minecraft/world/item/Item";
+        ClassNode n = mixin("m/IconMixin", icon);
+        MethodNode create = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "create", "(I)L" + icon + ";", null, null);
+        AnnotationNode invoker = new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        invoker.values = new ArrayList<>(List.of("value", "<init>"));
+        create.invisibleAnnotations = new ArrayList<>(List.of(invoker));
+        n.methods.add(create);
+        MethodNode clinit = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "addIcon", "(" + CI + ")V", null, null);
+        clinit.visibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Inject;")));
+        clinit.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(org.objectweb.asm.Opcodes.INVOKESTATIC, n.name, "create", create.desc, false));
+        clinit.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.RETURN));
+        n.methods.add(clinit);
+        MethodNode other = new MethodNode(ACC_PRIVATE, "other", "()V", null, null);
+        n.methods.add(other);
+        List<String> removed = Mixin1201.removeUnresolvableAccessors(n, List.of(icon), new Mc1201Hierarchy());
+        assertEquals(2, removed.size(), removed.toString());
+        assertEquals(List.of("other"), n.methods.stream().map(m -> m.name).toList());
+    }
+
+    @Test
+    void aMixinWhoseStaticInitializerCallsAGoneConstructorInvokerIsDropped() {
+        // the mixin's static initializer (merged into the target's) would throw there and fail the whole target class
+        String icon = "net/minecraft/world/item/Item";
+        ClassNode n = mixin("m/IconMixin", icon);
+        MethodNode create = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "create", "(I)L" + icon + ";", null, null);
+        AnnotationNode invoker = new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        invoker.values = new ArrayList<>(List.of("value", "<init>"));
+        create.invisibleAnnotations = new ArrayList<>(List.of(invoker));
+        n.methods.add(create);
+        MethodNode clinit = new MethodNode(org.objectweb.asm.Opcodes.ACC_STATIC, "<clinit>", "()V", null, null);
+        clinit.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(org.objectweb.asm.Opcodes.INVOKESTATIC, n.name, "create", create.desc, false));
+        clinit.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.POP));
+        clinit.instructions.add(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.RETURN));
+        n.methods.add(clinit);
+        Mixin1201.Stats st = run(n);
+        assertTrue(st.droppedClasses.contains("m/IconMixin"), st.dropped.toString());
+    }
+
+    @Test
+    void anEnumConstantInvokerIsRewrittenOntoTheNewConstructor() {
+        // 1.20.1 GuiMessageTag.Icon(String, int, int u, int v, int width, int height); 1.21.1: (String, int, ResourceLocation sprite, int width, int height)
+        String icon = "net/minecraft/client/GuiMessageTag$Icon";
+        ClassNode n = mixin("m/IconMixin", icon);
+        MethodNode create = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "create", "(Ljava/lang/String;IIIII)L" + icon + ";", null, null);
+        AnnotationNode invoker = new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        invoker.values = new ArrayList<>(List.of("value", "<init>"));
+        create.invisibleAnnotations = new ArrayList<>(List.of(invoker));
+        n.methods.add(create);
+        assertEquals(List.of(), Mixin1201.removeUnresolvableAccessors(n, List.of(icon), new Mc1201Hierarchy()));
+        assertTrue(create.invisibleAnnotations.isEmpty());
+        List<String> code = new ArrayList<>();
+        for (var in : create.instructions) {
+            if (in instanceof org.objectweb.asm.tree.VarInsnNode v) code.add("load " + v.var);
+            else if (in.getOpcode() == org.objectweb.asm.Opcodes.ACONST_NULL) code.add("null");
+            else if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) code.add(mi.name + mi.desc);
+        }
+        // name, ordinal, no sprite, width (slot 4), height (slot 5)
+        assertEquals(List.of("load 0", "load 1", "null", "load 4", "load 5", "<init>(Ljava/lang/String;ILnet/minecraft/resources/ResourceLocation;II)V"), code);
+    }
+
+    @Test
+    void anUppercaseAccessorNameIsTheFieldItself() {
+        // Mixin keeps an all-uppercase rest as is: setCACHED_PARAMETERS is the field CACHED_PARAMETERS, not cACHED_PARAMETERS
+        String tabs = "net/minecraft/world/item/CreativeModeTabs";
+        ClassNode n = mixin("m/TabsAccessor", tabs);
+        MethodNode set = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "setCACHED_PARAMETERS",
+                "(Lnet/minecraft/world/item/CreativeModeTab$ItemDisplayParameters;)V", null, null);
+        set.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Accessor;")));
+        n.methods.add(set);
+        assertEquals(List.of(), Mixin1201.removeUnresolvableAccessors(n, List.of(tabs), new Mc1201Hierarchy()));
+        assertEquals("CACHED_PARAMETERS", Mixin1201.inflect("CACHED_PARAMETERS"));
+        assertEquals("entries", Mixin1201.inflect("Entries"));
+    }
+
+    @Test
+    void aConstructorInvokerThatStillMatchesStays() {
+        String icon = "net/minecraft/client/GuiMessageTag$Icon";
+        ClassNode n = mixin("m/IconMixin", icon);
+        MethodNode create = new MethodNode(ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "create",
+                "(Ljava/lang/String;ILnet/minecraft/resources/ResourceLocation;II)L" + icon + ";", null, null);
+        AnnotationNode invoker = new AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        invoker.values = new ArrayList<>(List.of("value", "<init>"));
+        create.invisibleAnnotations = new ArrayList<>(List.of(invoker));
+        n.methods.add(create);
+        assertEquals(List.of(), Mixin1201.removeUnresolvableAccessors(n, List.of(icon), new Mc1201Hierarchy()));
+        assertEquals(1, n.methods.size());
+    }
+
+    @Test
+    void anUnlimitedAllowIsRemovedToo() {
+        ClassNode n = mixin("m/AllowMixin", ITEM_STACK);
+        MethodNode h = handler(n, "onEmpty", "(" + CIR + ")V");
+        AnnotationNode a = injector(h, INJECT, "isEmpty()Z", "HEAD", null);
+        a.values.add("allow");
+        a.values.add(-1);
+        run(n);
+        assertEquals(-1, a.values.indexOf("allow"));
+    }
+
+    @Test
+    void configPluginCallbacksAreGuarded() {
+        ClassNode n = new ClassNode();
+        n.version = V17;
+        n.access = ACC_PUBLIC;
+        n.name = "m/Plugin";
+        n.superName = "java/lang/Object";
+        n.interfaces.add("org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin");
+        MethodNode m = new MethodNode(ACC_PUBLIC, "shouldApplyMixin", "(Ljava/lang/String;Ljava/lang/String;)Z", null, null);
+        m.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(NEW, "java/lang/IllegalStateException"));
+        m.instructions.add(new InsnNode(DUP));
+        m.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "()V", false));
+        m.instructions.add(new InsnNode(ATHROW));
+        m.maxStack = 2;
+        m.maxLocals = 3;
+        n.methods.add(m);
+        MethodNode other = new MethodNode(ACC_PUBLIC, "helper", "()V", null, null);
+        other.instructions.add(new InsnNode(RETURN));
+        n.methods.add(other);
+        assertEquals(1, MixinPluginGuard1201.apply(n));
+        assertEquals(1, m.tryCatchBlocks.size());
+        assertEquals("java/lang/Throwable", m.tryCatchBlocks.get(0).type);
+        assertTrue(m.tryCatchBlocks.get(0).handler.getPrevious() != null);
+        assertEquals(0, other.tryCatchBlocks.size());
+    }
+
+    @Test
+    void appendedParametersOfTheSameTypeAreARepair() {
+        // EntityRenderDispatcher.renderHitbox(PoseStack, VertexConsumer, Entity, F) gained three trailing floats: four equal types, still a pure addition
+        String old = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;F)V";
+        String now = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;FFFF)V";
+        assertEquals(List.of(new ParamAlignment.Insert(4, "F"), new ParamAlignment.Insert(4, "F"), new ParamAlignment.Insert(4, "F")), ParamAlignment.pureInsertions(old, now));
+    }
+
+    @Test
     void leadingParameterAddedToTheTarget_issue250() {
         ClassNode n = mixin("m/TooltipMixin", ITEM_STACK);
         // 1.20.1: getTooltipLines(Player, TooltipFlag)
@@ -172,6 +337,29 @@ class Mixin1201RepairTest implements Opcodes {
         assertTrue(st.repair.notes.stream().anyMatch(s -> s.contains("GoneMixin.onGone") && s.contains("dropped") && s.contains("noSuchMethodInAnyMinecraft")), st.repair.notes.toString());
     }
 
+    /**
+     * A name-only {@code @Inject} at RETURN whose handler reads the 1.20.1 return type ({@code CallbackInfoReturnable<PathPackResources>}) into a method
+     * that now returns an unrelated type ({@code Pack.ResourcesSupplier}): the handler's cast would fail inside the target, so it is dropped alone.
+     */
+    @Test
+    void injectionReadingAReturnTypeThatChangedIsDropped() {
+        String loader = "net/neoforged/neoforge/resource/ResourcePackLoader";
+        String info = "Lnet/neoforged/neoforgespi/language/IModFileInfo;";
+        ClassNode n = mixin("m/PackLoaderMixin", loader);
+        MethodNode stale = handler(n, "onCreate", "(" + info + CIR + ")V");
+        stale.access |= ACC_STATIC;
+        stale.signature = "(" + info + "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Llegacyconnector/v1_20_1/net/minecraftforge/resource/PathPackResources;>;)V";
+        injector(stale, INJECT, "createPackForMod", "RETURN", null);
+        MethodNode fits = handler(n, "onCreateFits", "(" + info + CIR + ")V");
+        fits.access |= ACC_STATIC;
+        fits.signature = "(" + info + "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable<Lnet/minecraft/server/packs/repository/Pack$ResourcesSupplier;>;)V";
+        injector(fits, INJECT, "createPackForMod", "RETURN", null);
+        Mixin1201.Stats st = run(n);
+        assertFalse(n.methods.contains(stale), "the handler reading the old return type is removed");
+        assertTrue(n.methods.contains(fits), "a handler of the new return type stays");
+        assertTrue(st.repair.notes.stream().anyMatch(x -> x.contains("onCreate") && x.contains("return type")), st.repair.notes.toString());
+    }
+
     @Test
     void oneDeadSelectorOfSeveralIsRemovedFromItsAnnotation() {
         ClassNode n = mixin("m/TwoMixin", ENTITY);
@@ -240,8 +428,10 @@ class Mixin1201RepairTest implements Opcodes {
 
     @Test
     void ambiguousAlignmentIsNotClaimed() {
-        // (int) to (int, int): the old int could be either one
-        assertNull(ParamAlignment.pureInsertions("(I)V", "(II)V"));
+        // (int) to (int, int): the old int could be either one; Minecraft appends, so the new one is read as trailing
+        assertEquals(List.of(new ParamAlignment.Insert(1, "I")), ParamAlignment.pureInsertions("(I)V", "(II)V"));
+        // (float) to (int, float, float): two alignments and the old list is not a prefix: nothing is claimed
+        assertNull(ParamAlignment.pureInsertions("(F)V", "(IFF)V"));
         // (Player, Flag) to (Context, Player, Flag): one way
         List<ParamAlignment.Insert> ins = ParamAlignment.pureInsertions("(" + PLAYER + FLAG + ")V", "(" + CONTEXT + PLAYER + FLAG + ")V");
         assertNotNull(ins);
@@ -358,5 +548,67 @@ class Mixin1201RepairTest implements Opcodes {
         assertEquals("render(Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;FLnet/minecraft/client/renderer/culling/Frustum;Ljava/util/function/Predicate;)V",
                 methods(a).get(0));
         assertEquals(1, st.repair.repaired);
+    }
+
+    @Test
+    void parameterNarrowedToASubclassKeepsTheHandler() {
+        // ClientboundUpdateMobEffectPacket.write(FriendlyByteBuf) became write(RegistryFriendlyByteBuf), a subclass: the old handler takes the new buffer as it is
+        ClassNode n = mixin("m/PacketMixin", "net/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket");
+        MethodNode h = handler(n, "onWrite", "(Lnet/minecraft/network/FriendlyByteBuf;" + CI + ")V");
+        AnnotationNode a = injector(h, INJECT, "write(Lnet/minecraft/network/FriendlyByteBuf;)V", "TAIL", null);
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onWrite$mcc1201");
+        assertNotNull(w, "a wrapper with the 1.21.1 parameter; notes: " + st.repair.notes);
+        assertEquals("(Lnet/minecraft/network/RegistryFriendlyByteBuf;" + CI + ")V", w.desc);
+        assertEquals("write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V", methods(a).get(0));
+        assertTrue(w.invisibleAnnotations.contains(a));
+    }
+
+    @Test
+    void oldBooleanResultHandlerRunsWhereTheNewTargetBreaksTheItem() {
+        // ItemStack.hurt(int, RandomSource, ServerPlayer) -> boolean "broke" became hurtAndBreak(int, ServerLevel, LivingEntity, Consumer), which breaks the item itself
+        ClassNode n = mixin("m/HurtMixin", ITEM_STACK);
+        MethodNode h = handler(n, "onHurt", "(ILnet/minecraft/util/RandomSource;Lnet/minecraft/server/level/ServerPlayer;" + CIR + ")V");
+        AnnotationNode a = injector(h, INJECT, "hurt(ILnet/minecraft/util/RandomSource;Lnet/minecraft/server/level/ServerPlayer;)Z", "TAIL", null);
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onHurt$mcc1201");
+        assertNotNull(w, "notes: " + st.repair.notes);
+        assertEquals("(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;" + CI + ")V", w.desc);
+        assertEquals("hurtAndBreak(ILnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V", methods(a).get(0));
+        AnnotationNode at = (AnnotationNode) ((List<?>) a.values.get(a.values.indexOf("at") + 1)).get(0);
+        assertEquals(List.of("value", "INVOKE", "target", "Lnet/minecraft/world/item/ItemStack;shrink(I)V"), at.values);
+        assertEquals(Boolean.TRUE, a.values.get(a.values.indexOf("cancellable") + 1));
+        List<String> calls = new ArrayList<>();
+        for (var in = w.instructions.getFirst(); in != null; in = in.getNext()) if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) calls.add(mi.name);
+        assertEquals(List.of("returnableBreaking", "levelRandom", "serverPlayerOf", "onHurt", "propagateBreak"), calls);
+    }
+
+    @Test
+    void headHandlerOfTheOldBooleanTargetStaysAtTheHead() {
+        ClassNode n = mixin("m/HurtHeadMixin", ITEM_STACK);
+        MethodNode h = handler(n, "onHurt", "(ILnet/minecraft/util/RandomSource;Lnet/minecraft/server/level/ServerPlayer;" + CIR + ")V");
+        AnnotationNode a = injector(h, INJECT, "hurt(ILnet/minecraft/util/RandomSource;Lnet/minecraft/server/level/ServerPlayer;)Z", "HEAD", null);
+        run(n);
+        MethodNode w = find(n, "onHurt$mcc1201");
+        assertNotNull(w);
+        AnnotationNode at = (AnnotationNode) ((List<?>) a.values.get(a.values.indexOf("at") + 1)).get(0);
+        assertEquals(List.of("value", "HEAD"), at.values);
+        List<String> calls = new ArrayList<>();
+        for (var in = w.instructions.getFirst(); in != null; in = in.getNext()) if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) calls.add(mi.name);
+        assertTrue(calls.contains("returnableOf") && calls.contains("propagate"), calls.toString());
+    }
+
+    @Test
+    void injectionIntoAMethodTheLayerPutsBackIsKept() {
+        // EnchantmentHelper.getFireAspect(LivingEntity) is gone from 1.21.1; the layer's LegacyQueryMethodsMixin adds it back (E row)
+        ClassNode n = mixin("m/FireMixin", "net/minecraft/world/item/enchantment/EnchantmentHelper");
+        MethodNode h = new MethodNode(ACC_PRIVATE | ACC_STATIC, "onFire", "(Lnet/minecraft/world/entity/LivingEntity;" + CIR + ")V", null, null);
+        h.instructions.add(new InsnNode(RETURN));
+        n.methods.add(h);
+        AnnotationNode a = injector(h, INJECT, "getFireAspect(Lnet/minecraft/world/entity/LivingEntity;)I", "HEAD", null);
+        Mixin1201.Stats st = run(n);
+        assertTrue(h.invisibleAnnotations.contains(a), "kept: " + st.repair.notes);
+        assertEquals(0, st.repair.dropped);
+        assertEquals("getFireAspect(Lnet/minecraft/world/entity/LivingEntity;)I", methods(a).get(0));
     }
 }

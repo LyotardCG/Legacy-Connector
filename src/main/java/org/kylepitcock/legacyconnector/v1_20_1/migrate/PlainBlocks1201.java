@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.block.BaseCoralPlantTypeBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
@@ -19,6 +20,29 @@ public final class PlainBlocks1201 {
 
     public static BaseCoralPlantTypeBlock coralPlant(BlockBehaviour.Properties properties) {
         return new CoralPlant(properties);
+    }
+
+    /** {@code new FallingBlock(properties)}: 1.20.1's plain falling block, whose falling dust was opaque black. */
+    public static FallingBlock falling(BlockBehaviour.Properties properties) {
+        return new Falling(properties);
+    }
+
+    private static final class Falling extends FallingBlock {
+        private static final MapCodec<Falling> CODEC = Block.simpleCodec(Falling::new);
+
+        Falling(BlockBehaviour.Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends FallingBlock> codec() {
+            return CODEC;
+        }
+
+        @Override
+        public int getDustColor(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+            return -16777216;
+        }
     }
 
     private static final class Bush extends BushBlock {

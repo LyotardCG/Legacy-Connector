@@ -32,6 +32,8 @@ public class ModelSkeleton extends ModelBiped {
     }
 
     private static boolean attacking(Entity e) {
+        if (e instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.AbstractSkeleton skeleton)
+            return skeleton.isSwingingArms();
         return e != null && e.mcc$entity instanceof net.minecraft.world.entity.Mob mob && mob.isAggressive();
     }
 

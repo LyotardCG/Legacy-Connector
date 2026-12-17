@@ -110,12 +110,51 @@ final class VanillaOres {
         b("grass", V.block("GRASS"), ANY);
         b("endstone", Blocks.END_STONE, 0);
         b("bookshelf", Blocks.BOOKSHELF, 0);
+        // every wood of the kind, as Forge 1.12 listed them
         b("fenceWood", Blocks.OAK_FENCE, 0);
+        b("fenceWood", Blocks.SPRUCE_FENCE, 0);
+        b("fenceWood", Blocks.BIRCH_FENCE, 0);
+        b("fenceWood", Blocks.JUNGLE_FENCE, 0);
+        b("fenceWood", Blocks.ACACIA_FENCE, 0);
+        b("fenceWood", Blocks.DARK_OAK_FENCE, 0);
         b("fenceGateWood", Blocks.OAK_FENCE_GATE, 0);
+        b("fenceGateWood", Blocks.SPRUCE_FENCE_GATE, 0);
+        b("fenceGateWood", Blocks.BIRCH_FENCE_GATE, 0);
+        b("fenceGateWood", Blocks.JUNGLE_FENCE_GATE, 0);
+        b("fenceGateWood", Blocks.ACACIA_FENCE_GATE, 0);
+        b("fenceGateWood", Blocks.DARK_OAK_FENCE_GATE, 0);
+        i("doorWood", Items.OAK_DOOR, 0);
+        i("doorWood", Items.SPRUCE_DOOR, 0);
+        i("doorWood", Items.BIRCH_DOOR, 0);
+        i("doorWood", Items.JUNGLE_DOOR, 0);
+        i("doorWood", Items.ACACIA_DOOR, 0);
+        i("doorWood", Items.DARK_OAK_DOOR, 0);
+        b("wool", Blocks.WOOL, ANY);
+        b("torch", Blocks.TORCH, 0);
+        i("record", Items.RECORD_13, 0);
+        i("record", Items.RECORD_CAT, 0);
+        i("record", Items.RECORD_BLOCKS, 0);
+        i("record", Items.RECORD_CHIRP, 0);
+        i("record", Items.RECORD_FAR, 0);
+        i("record", Items.RECORD_MALL, 0);
+        i("record", Items.RECORD_MELLOHI, 0);
+        i("record", Items.RECORD_STAL, 0);
+        i("record", Items.RECORD_STRAD, 0);
+        i("record", Items.RECORD_WARD, 0);
+        i("record", Items.RECORD_11, 0);
+        i("record", Items.RECORD_WAIT, 0);
+        b("stoneGranite", Blocks.STONE, 1);
+        b("stoneGranitePolished", Blocks.STONE, 2);
+        b("stoneDiorite", Blocks.STONE, 3);
+        b("stoneDioritePolished", Blocks.STONE, 4);
+        b("stoneAndesite", Blocks.STONE, 5);
+        b("stoneAndesitePolished", Blocks.STONE, 6);
+        b("paneGlassColorless", Blocks.GLASS_PANE, 0);
         String[] dyes = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow", "LightBlue", "Magenta", "Orange", "White"};
         for (int meta = 0; meta < dyes.length; meta++) {
             i("dye" + dyes[meta], Items.DYE, meta);
             b("blockGlass" + dyes[meta], V.block("STAINED_GLASS"), 15 - meta);
+            b("paneGlass" + dyes[meta], V.block("STAINED_GLASS_PANE"), 15 - meta);
         }
         i("dye", Items.DYE, ANY);
         // the game's own blocks and items 1.12 did not have, under the names Forge gave their kind (the modern c: tags put them there too):

@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /** 1.12.2's note block tile entity: the note (0-24) and playing it with the instrument of the block below (mods' note blocks extend it). */
-public class TileEntityNote extends TileEntity {
+public class TileEntityNote extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     public byte note;
     public boolean previousRedstoneState;
 
@@ -23,6 +23,17 @@ public class TileEntityNote extends TileEntity {
         note = compound.getByte("note");
         note = (byte) Math.max(0, Math.min(24, note));
         previousRedstoneState = compound.getBoolean("powered");
+    }
+
+    /** A view of a game note block (it keeps its note in the block state): the note is read from there. */
+    @Override
+    public void mcc$refresh() {
+        // through the accessor: during generation that is the generation region (a worker must never read the real level)
+        var level = world == null ? null : world.mcc$access();
+        if (level == null || pos == null) return;
+        var state = level.getBlockState(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()));
+        if (state.hasProperty(net.minecraft.world.level.block.NoteBlock.NOTE)) note = state.getValue(net.minecraft.world.level.block.NoteBlock.NOTE).byteValue();
+        if (state.hasProperty(net.minecraft.world.level.block.NoteBlock.POWERED)) previousRedstoneState = state.getValue(net.minecraft.world.level.block.NoteBlock.POWERED);
     }
 
     /** One note higher (24 wraps to 0). */

@@ -53,7 +53,8 @@ public class ItemInWorldManager {
     }
 
     public boolean isCreative() {
-        return mcc$player != null && mcc$player.isCreative();
+        // a spectator counts as creative for legacy code (1.7.10 had no spectator mode; see PlayerCapabilities.isCreativeMode)
+        return mcc$player != null && (mcc$player.isCreative() || mcc$player.isSpectator());
     }
 
     public boolean tryHarvestBlock(int x, int y, int z) {
@@ -63,7 +64,9 @@ public class ItemInWorldManager {
 
     public legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType getGameType() {
         if (mcc$player == null) return legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.SURVIVAL;
-        return legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.getByID(mcc$player.gameMode.getGameModeForPlayer().getId());
+        var mode = mcc$player.gameMode.getGameModeForPlayer();
+        if (mode == net.minecraft.world.level.GameType.SPECTATOR) return legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.CREATIVE;
+        return legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.getByID(mode.getId());
     }
 
     /** Changes the player's game mode (and with it the capabilities the client is told about). */

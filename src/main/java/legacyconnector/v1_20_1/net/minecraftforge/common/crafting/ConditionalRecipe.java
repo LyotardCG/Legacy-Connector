@@ -16,6 +16,36 @@ public final class ConditionalRecipe {
     private ConditionalRecipe() {
     }
 
+    /**
+     * Forge 1.20.1's serializer of the conditional wrapper ({@code {"type": "forge:conditional", "recipes": [...]}}). 1.21.1 puts conditions on the recipe
+     * itself and has no wrapper, so a mod that still routes a wrapper through it (decoding, not registering) gets a clear failure instead of a link error:
+     * the datapack loader skips the recipe and logs the message.
+     */
+    public static final net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.Recipe<?>> SERIALZIER = new Serializer();
+
+    private static final class Serializer implements net.minecraft.world.item.crafting.RecipeSerializer<net.minecraft.world.item.crafting.Recipe<?>> {
+        private static final String MESSAGE = "forge:conditional recipes are not supported on 1.21.1: put the conditions on the recipe itself";
+        private static final com.mojang.serialization.MapCodec<net.minecraft.world.item.crafting.Recipe<?>> CODEC = com.mojang.serialization.MapCodec.assumeMapUnsafe(
+                com.mojang.serialization.Codec.of(com.mojang.serialization.Encoder.<net.minecraft.world.item.crafting.Recipe<?>>error(MESSAGE),
+                        com.mojang.serialization.Decoder.<net.minecraft.world.item.crafting.Recipe<?>>error(MESSAGE)));
+        private static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.world.item.crafting.Recipe<?>> STREAM =
+                net.minecraft.network.codec.StreamCodec.of((buf, recipe) -> {
+                    throw new UnsupportedOperationException(MESSAGE);
+                }, buf -> {
+                    throw new UnsupportedOperationException(MESSAGE);
+                });
+
+        @Override
+        public com.mojang.serialization.MapCodec<net.minecraft.world.item.crafting.Recipe<?>> codec() {
+            return CODEC;
+        }
+
+        @Override
+        public net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.world.item.crafting.Recipe<?>> streamCodec() {
+            return STREAM;
+        }
+    }
+
     public static Builder builder() {
         return new Builder();
     }

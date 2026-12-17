@@ -28,6 +28,9 @@ public @interface Mod {
 
     String modLanguage() default "java";
 
+    /** An {@link ILanguageAdapter} class that constructs the mod and sets its proxies (Kotlin objects, ...); empty for the language's own. */
+    String modLanguageAdapter() default "";
+
     String guiFactory() default "";
 
     CustomProperty[] customProperties() default {};

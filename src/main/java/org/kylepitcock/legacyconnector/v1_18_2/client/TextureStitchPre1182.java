@@ -1,0 +1,31 @@
+package org.kylepitcock.legacyconnector.v1_18_2.client;
+
+import java.util.Set;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.Event;
+import net.neoforged.fml.event.IModBusEvent;
+
+/**
+ * Forge 1.18.2's {@code TextureStitchEvent.Pre} (forge-classes.tsv of stage B). 1.19.3 made atlases read their sprites from {@code atlases/*.json}
+ * sources, so there is no stitch to join: {@link Client1182} posts this while the client resources (re)load, before the atlases read their
+ * sources, and turns the sprites a mod adds into {@code single} sources of the layer's generated pack.
+ */
+public class TextureStitchPre1182 extends Event implements IModBusEvent {
+    private final TextureAtlas atlas;
+    private final Set<ResourceLocation> sprites;
+
+    public TextureStitchPre1182(TextureAtlas atlas, Set<ResourceLocation> sprites) {
+        this.atlas = atlas;
+        this.sprites = sprites;
+    }
+
+    public TextureAtlas getAtlas() {
+        return atlas;
+    }
+
+    /** Adds a sprite (a texture path without {@code textures/} and {@code .png}) to the atlas; false when it was added already. */
+    public boolean addSprite(ResourceLocation sprite) {
+        return sprites.add(sprite);
+    }
+}

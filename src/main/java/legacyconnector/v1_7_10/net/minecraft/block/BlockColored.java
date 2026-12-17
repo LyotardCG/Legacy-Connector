@@ -35,10 +35,11 @@ public class BlockColored extends Block {
         return meta;
     }
 
-    /** Forge's patch of the coloured blocks (wool, stained clay): a dye gun or paintbrush sets the colour (the block's own metadata). */
+    /** Forge 1.7.10's {@code Block.recolourBlock} patch applies to wool only (stained clay and the rest answer false): a dye gun or paintbrush sets the colour. */
     @Override
     public boolean recolourBlock(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
             legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection side, int colour) {
+        if (this != legacyconnector.v1_7_10.net.minecraft.init.Blocks.wool) return false;
         int meta = world.getBlockMetadata(x, y, z);
         if (meta == colour || colour < 0 || colour > 15) return false;
         world.setBlockMetadataWithNotify(x, y, z, colour, 3);

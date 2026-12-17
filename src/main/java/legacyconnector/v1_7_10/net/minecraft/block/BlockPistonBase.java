@@ -10,6 +10,7 @@ public class BlockPistonBase extends legacyconnector.v1_7_10.net.minecraft.block
 
     public BlockPistonBase(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
+        this.isSticky = info.legacyName().endsWith("sticky_piston");
     }
 
     protected BlockPistonBase(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {

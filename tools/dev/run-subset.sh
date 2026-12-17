@@ -26,7 +26,7 @@ rm -rf $D/world
 # no watchdog kill (60 s) during the dimension self test of big packs
 [[ -f $D/server.properties ]] && { grep -v '^max-tick-time=' $D/server.properties > $D/server.properties.new; echo "max-tick-time=-1" >> $D/server.properties.new; mv $D/server.properties.new $D/server.properties; }
 if [ -n "${LEGACYCONNECTOR_SHARED_CACHE:-}" ]; then echo "shared translation cache: $LEGACYCONNECTOR_SHARED_CACHE"; fi  # passed to the game as -Dlegacyconnector.sharedCache by build.gradle
-./gradlew runServerSubTest > build/devtools/subtest.log 2>&1 &
+./gradlew runServerSubTest ${PARTS:+-PselfTestParts=$PARTS} > build/devtools/subtest.log 2>&1 &  # PARTS=blocks,entities: only those self tests
 GPID=$!
 for i in $(seq 1 144); do
   sleep 5

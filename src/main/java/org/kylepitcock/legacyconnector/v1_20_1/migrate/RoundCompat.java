@@ -75,7 +75,7 @@ public final class RoundCompat {
 
     /** {@code BuiltInRegistries.PAINTING_VARIANT}: a data registry in 1.21.1 (no static field); read before a world exists, the view asks the registry on each call. */
     public static net.minecraft.core.DefaultedRegistry<?> paintingVariants() {
-        return defaultedView(() -> MigrateContext.registries().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT),
+        return defaultedView(() -> MigrateContext.registryOrVanilla(net.minecraft.core.registries.Registries.PAINTING_VARIANT),
                 net.minecraft.core.registries.Registries.PAINTING_VARIANT, "kebab");
     }
 
@@ -94,8 +94,13 @@ public final class RoundCompat {
                             default -> "registry view " + key.location();
                         };
                     }
+                    net.minecraft.core.Registry<?> real = registry.get();
                     try {
-                        return method.invoke(registry.get(), args);
+                        if (method.getDeclaringClass().isInstance(real)) return method.invoke(real, args);
+                        // a plain registry (the vanilla entries before a world exists): the same method of Registry, with the default entry for an unknown id
+                        Object value = net.minecraft.core.Registry.class.getMethod(method.getName(), method.getParameterTypes()).invoke(real, args);
+                        if (value == null && method.getName().equals("get") && method.getReturnType() == Object.class) return real.get(def);
+                        return value;
                     } catch (java.lang.reflect.InvocationTargetException e) {
                         throw e.getCause();
                     }
@@ -179,7 +184,18 @@ public final class RoundCompat {
 
     /** {@code StrictNBTIngredient.of(ItemStack)}: the item and all of its data (the NBT of 1.20.1 is the custom data component here). */
     public static net.minecraft.world.item.crafting.Ingredient strictIngredient(ItemStack stack) {
-        return net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(true, stack);
+        // the stack's own components (what Forge's tag was), not the item's defaults: the ingredient rebuilds its stack from the item plus these, so it
+        // matches the same stacks, and an item default no codec writes (max_damage 0) stays out of the recipe JSON
+        net.minecraft.core.component.DataComponentMap.Builder own = net.minecraft.core.component.DataComponentMap.builder();
+        for (var e : stack.getComponentsPatch().entrySet()) {
+            if (e.getValue().isPresent()) own.set((net.minecraft.core.component.DataComponentType<Object>) e.getKey(), e.getValue().get());
+        }
+        return net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(true, own.build(), stack.getItem());
+    }
+
+    /** Argument producer for {@code super(stack)} in a subclass of the strict NBT ingredient: the custom part of {@link #strictIngredient}. */
+    public static net.neoforged.neoforge.common.crafting.ICustomIngredient strictCustom(ItemStack stack) {
+        return strictIngredient(stack).getCustomIngredient();
     }
 
     /** {@code PartialNBTIngredient.of(Item, CompoundTag)}: the item whose NBT contains the given tag. */
@@ -191,6 +207,17 @@ public final class RoundCompat {
     public static net.minecraft.world.item.crafting.Ingredient partialIngredient(CompoundTag nbt, net.minecraft.world.level.ItemLike... items) {
         return net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(false, net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                 net.minecraft.world.item.component.CustomData.of(nbt), items);
+    }
+
+    /**
+     * Argument producer for a mod subclass's {@code super(items, nbt)} call to Forge's {@code PartialNBTIngredient} (renamed to Ingredient): the
+     * NeoForge custom ingredient 1.21.1's {@code Ingredient(ICustomIngredient)} takes, matching those items whose data contains the tag.
+     */
+    public static net.neoforged.neoforge.common.crafting.ICustomIngredient partialCustom(java.util.Set<net.minecraft.world.item.Item> items, CompoundTag nbt) {
+        net.minecraft.world.level.ItemLike[] like = items.toArray(net.minecraft.world.level.ItemLike[]::new);
+        // no tag (a stack without data): Forge's partial match of an empty tag accepted any of the items
+        if (nbt == null) return net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(false, net.minecraft.core.component.DataComponentPredicate.EMPTY, like).getCustomIngredient();
+        return partialIngredient(nbt, like).getCustomIngredient();
     }
 
     // ------------------------------------------------------------------ recipe holders (1.21.1 hands out RecipeHolder: id plus recipe)
@@ -219,14 +246,37 @@ public final class RoundCompat {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static java.util.Optional cachedGetRecipeFor(net.minecraft.world.item.crafting.RecipeManager.CachedCheck check, net.minecraft.world.Container container,
             net.minecraft.world.level.Level level) {
-        return ((java.util.Optional<net.minecraft.world.item.crafting.RecipeHolder>) check.getRecipeFor(BridgeHelpers.input(container), level))
+        return ((java.util.Optional<net.minecraft.world.item.crafting.RecipeHolder>) check.getRecipeFor(BridgeHelpers.input(checkType(check), container), level))
                 .map(net.minecraft.world.item.crafting.RecipeHolder::value);
+    }
+
+    private static final java.util.Map<Class<?>, java.util.Optional<java.lang.reflect.Field>> CHECK_TYPE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The recipe type a cached check was made for ({@code createCheck(type)} keeps it in a field of the check), or null when it holds none. */
+    private static net.minecraft.world.item.crafting.RecipeType<?> checkType(Object check) {
+        java.util.Optional<java.lang.reflect.Field> f = CHECK_TYPE.computeIfAbsent(check.getClass(), c -> {
+            for (java.lang.reflect.Field field : c.getDeclaredFields()) {
+                if (!net.minecraft.world.item.crafting.RecipeType.class.isAssignableFrom(field.getType())) continue;
+                try {
+                    field.setAccessible(true);
+                    return java.util.Optional.of(field);
+                } catch (RuntimeException e) {
+                    return java.util.Optional.empty();
+                }
+            }
+            return java.util.Optional.empty();
+        });
+        try {
+            return f.isPresent() ? (net.minecraft.world.item.crafting.RecipeType<?>) f.get().get(check) : null;
+        } catch (IllegalAccessException | RuntimeException e) {
+            return null;
+        }
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static net.minecraft.core.NonNullList<ItemStack> getRemainingItemsFor(net.minecraft.world.item.crafting.RecipeManager manager,
             net.minecraft.world.item.crafting.RecipeType type, net.minecraft.world.Container container, net.minecraft.world.level.Level level) {
-        return manager.getRemainingItemsFor(type, BridgeHelpers.input(container), level);
+        return manager.getRemainingItemsFor(type, BridgeHelpers.input(type, container), level);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -284,9 +334,33 @@ public final class RoundCompat {
                 trapdoorClose, trapdoorOpen, plateOff, plateOn, buttonOff, buttonOn);
     }
 
-    /** {@code new PaintingVariant(width, height)}: the texture is named after the variant by 1.21.1; unknown at construction, so the vanilla placeholder. */
+    /**
+     * {@code new PaintingVariant(width, height)}: 1.20.1 drew {@code textures/painting/<id path>.png} of the registered id, which is 1.21.1's asset id. Made by a
+     * deferred register's supplier, the id is that entry's; otherwise unknown, so the vanilla placeholder. The asset id also keeps variants apart: 1.21.1's
+     * variant is a record compared by value, and every same-size placeholder was equal (a map keyed by the mod's variants failed with "Duplicate key").
+     */
     public static net.minecraft.world.entity.decoration.PaintingVariant newPaintingVariant(int width, int height) {
-        return new net.minecraft.world.entity.decoration.PaintingVariant(width, height, ResourceLocation.withDefaultNamespace("kebab"));
+        ResourceLocation id = legacyconnector.v1_20_1.ForgeApi1201.supplyingId(net.minecraft.core.registries.Registries.PAINTING_VARIANT);
+        return new net.minecraft.world.entity.decoration.PaintingVariant(paintingBlocks(width), paintingBlocks(height),
+                id != null ? id : ResourceLocation.withDefaultNamespace("kebab"));
+    }
+
+    /**
+     * Until 1.20.4 a painting's size was in pixels (a 2x1 painting was 32 x 16); 1.21.1 counts blocks (1 to 16, checked when the variant is written as
+     * data, which failed for every mod painting). A size that is no whole number of blocks rounds up.
+     */
+    static int paintingBlocks(int pixels) {
+        return Math.max(1, Math.min(16, (pixels + 15) / 16));
+    }
+
+    /** {@code PaintingVariant.getWidth()}: in pixels, as the legacy renderer and placement code computed with it. */
+    public static int paintingWidth(net.minecraft.world.entity.decoration.PaintingVariant variant) {
+        return variant.width() * 16;
+    }
+
+    /** {@code PaintingVariant.getHeight()}: in pixels. */
+    public static int paintingHeight(net.minecraft.world.entity.decoration.PaintingVariant variant) {
+        return variant.height() * 16;
     }
 
     /** {@code new BannerPattern(hashname)}: the asset id is the hash name in the layer's namespace. */
@@ -295,8 +369,31 @@ public final class RoundCompat {
                 "block.legacyconnector.banner." + hashName);
     }
 
-    /** {@code Rarity.create(name, color)}: enum constants cannot be added at runtime here, the nearest vanilla rarity stands in. */
+    /** The 1.20.1 names of the rarities declared to NeoForge's enum extender (their constant names there are {@code <MODID>_<NAME>}). */
+    private static final java.util.Map<net.minecraft.world.item.Rarity, String> LEGACY_RARITY_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code Rarity.create(name, color)}: the constant the jar declared to NeoForge's enum extender (see {@link EnumBind}), given Forge's colour and
+     * style (the text colour); a rarity whose name was not a constant falls back to the nearest vanilla one, reported.
+     */
     public static net.minecraft.world.item.Rarity createRarity(String name, net.minecraft.ChatFormatting color) {
+        net.minecraft.world.item.Rarity declared = EnumBind.declared(net.minecraft.world.item.Rarity.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "color", color);
+            EnumBind.set(declared, "styleModifier", (java.util.function.UnaryOperator<net.minecraft.network.chat.Style>) style -> style.withColor(color));
+            LEGACY_RARITY_NAMES.put(declared, name);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.world.item.Rarity.class, name, nearestRarity(color));
+    }
+
+    /** {@code rarity.name()} / {@code toString()}: a declared rarity answers its 1.20.1 name, which mods build registry names from. */
+    public static String rarityName(net.minecraft.world.item.Rarity rarity) {
+        String legacy = LEGACY_RARITY_NAMES.get(rarity);
+        return legacy != null ? legacy : rarity.name();
+    }
+
+    private static net.minecraft.world.item.Rarity nearestRarity(net.minecraft.ChatFormatting color) {
         return switch (color) {
             case AQUA, BLUE, DARK_AQUA, DARK_BLUE -> net.minecraft.world.item.Rarity.RARE;
             case LIGHT_PURPLE, DARK_PURPLE, RED, DARK_RED -> net.minecraft.world.item.Rarity.EPIC;
@@ -320,13 +417,24 @@ public final class RoundCompat {
     /** {@code Codec.dispatch*}'s subtype codec function: 1.20.1 returned a {@code Codec}, 1.21.1 wants the {@code MapCodec} (same erased descriptor). */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static java.util.function.Function mapCodecs(java.util.function.Function codecs) {
+        return k -> toMapCodec(codecs.apply(k));
+    }
+
+    /** {@code Codec.partialDispatch}'s subtype function: a {@code DataResult} of the subtype's codec, a {@code MapCodec} in 1.21.1 (same erased descriptor). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static java.util.function.Function mapCodecResults(java.util.function.Function codecs) {
         return k -> {
-            Object c = codecs.apply(k);
-            if (c instanceof com.mojang.serialization.MapCodec) return c;
-            if (c instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m) return m.codec();
-            if (c instanceof com.mojang.serialization.Codec cc) return com.mojang.serialization.MapCodec.assumeMapUnsafe(cc);
-            return c;
+            Object r = codecs.apply(k);
+            return r instanceof com.mojang.serialization.DataResult d ? d.map(RoundCompat::toMapCodec) : r;
         };
+    }
+
+    @SuppressWarnings({"rawtypes"})
+    private static Object toMapCodec(Object c) {
+        if (c instanceof com.mojang.serialization.MapCodec) return c;
+        if (c instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m) return m.codec();
+        if (c instanceof com.mojang.serialization.Codec cc) return com.mojang.serialization.MapCodec.assumeMapUnsafe(cc);
+        return c;
     }
 
     /** {@code new SmithingTemplateItem(5 components, 2 icon lists)}: 1.21.1 only adds the (empty) feature flag varargs. */
@@ -343,9 +451,20 @@ public final class RoundCompat {
                 net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false));
     }
 
-    /** {@code TextColor.parseColor(String)}: a {@code DataResult} now; null for text that is no colour, as before. */
+    /**
+     * {@code TextColor.parseColor(String)}: a {@code DataResult} now; null for text that is no colour, as before. 1.20.1 and older took any hex number
+     * after {@code #} (a mod's data with {@code "#6238757"}, seven digits); 1.21.1 refuses one above {@code 0xFFFFFF}: such a value is taken as before.
+     */
     public static net.minecraft.network.chat.TextColor parseColor(String text) {
-        return net.minecraft.network.chat.TextColor.parseColor(text).result().orElse(null);
+        net.minecraft.network.chat.TextColor color = net.minecraft.network.chat.TextColor.parseColor(text).result().orElse(null);
+        if (color == null && text != null && text.startsWith("#")) {
+            try {
+                color = net.minecraft.network.chat.TextColor.fromRgb(Integer.parseInt(text.substring(1), 16));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return color;
     }
 
     /** {@code EntityType.updateCustomEntityTag(level, player, entity, tag)}: the tag is custom data now. */
@@ -422,6 +541,14 @@ public final class RoundCompat {
     /** {@code new EnchantmentPredicate(enchantment, levels)}: a set of enchantments in 1.21.1. */
     public static net.minecraft.advancements.critereon.EnchantmentPredicate newEnchantmentPredicate(LegacyEnchantment enchantment,
             net.minecraft.advancements.critereon.MinMaxBounds.Ints levels) {
+        // by key, resolved where the predicate is used: a predicate built while no world exists (a static of the mod) held a holder of no live registry
+        net.minecraft.resources.ResourceLocation id = enchantment == null ? null : enchantment.wrappedId();
+        if (id == null && enchantment != null) id = LegacyEnchantments.idOf(enchantment);
+        if (id != null) {
+            return new net.minecraft.advancements.critereon.EnchantmentPredicate(java.util.Optional.of(new LiveKeyHolderSet<>(
+                    net.minecraft.core.registries.Registries.ENCHANTMENT,
+                    java.util.List.of(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENCHANTMENT, id)))), levels);
+        }
         return new net.minecraft.advancements.critereon.EnchantmentPredicate(
                 java.util.Optional.of(net.minecraft.core.HolderSet.direct(HolderCompat.holder(enchantment))), levels);
     }
@@ -449,7 +576,7 @@ public final class RoundCompat {
         }, (tag, provider) -> {
             MigrateContext.remember(provider);
             return loader.apply(tag);
-        }, null), name);
+        }, null), legacyconnector.v1_20_1.ForgeApi1201.isolatedSavedDataName(loader, name));
     }
 
     public static void saveSavedData(net.minecraft.world.level.saveddata.SavedData data, java.io.File file) {
@@ -512,8 +639,14 @@ public final class RoundCompat {
         return net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false);
     }
 
-    /** {@code Rarity.create(name, styleModifier)}: the colour the modifier gives a plain style picks the nearest vanilla rarity. */
+    /** {@code Rarity.create(name, styleModifier)}: the declared constant with the mod's style modifier (Forge's colour for it: black), as on Forge. */
     public static net.minecraft.world.item.Rarity createRarityStyled(String name, java.util.function.UnaryOperator<net.minecraft.network.chat.Style> modifier) {
+        net.minecraft.world.item.Rarity declared = EnumBind.declared(net.minecraft.world.item.Rarity.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "color", net.minecraft.ChatFormatting.BLACK);
+            EnumBind.set(declared, "styleModifier", modifier);
+            return declared;
+        }
         net.minecraft.network.chat.TextColor color = modifier.apply(net.minecraft.network.chat.Style.EMPTY).getColor();
         net.minecraft.ChatFormatting nearest = net.minecraft.ChatFormatting.WHITE;
         if (color != null) {
@@ -528,15 +661,26 @@ public final class RoundCompat {
                 }
             }
         }
-        return createRarity(name, nearest);
+        return EnumBind.undeclared(net.minecraft.world.item.Rarity.class, name, nearestRarity(nearest));
     }
 
-    // ---- Forge enum extension ({@code Enum.create(...)}): constants cannot be added at runtime, the nearest vanilla one stands in ----
+    // ---- Forge enum extension ({@code Enum.create(...)}): the constants the jar declared to NeoForge's enum extender, given the mod's arguments
+    // (EnumBind); without a declaration (a computed name) the nearest vanilla constant stands in, reported as an error ----
 
-    /** {@code MobCategory.create(name, key, max, friendly, persistent, despawn)}: friendly persistent mobs count as creatures, friendly ones as ambient, the rest as monsters. */
+    /** {@code MobCategory.create(name, key, max, friendly, persistent, despawn)}: the declared category with the mod's serialized name, cap and rules. */
     public static net.minecraft.world.entity.MobCategory createMobCategory(String name, String key, int max, boolean friendly, boolean persistent, int despawn) {
-        return friendly ? (persistent ? net.minecraft.world.entity.MobCategory.CREATURE : net.minecraft.world.entity.MobCategory.AMBIENT)
-                : net.minecraft.world.entity.MobCategory.MONSTER;
+        net.minecraft.world.entity.MobCategory declared = EnumBind.declared(net.minecraft.world.entity.MobCategory.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "name", key);
+            EnumBind.set(declared, "max", max);
+            EnumBind.set(declared, "isFriendly", friendly);
+            EnumBind.set(declared, "isPersistent", persistent);
+            EnumBind.set(declared, "despawnDistance", despawn);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.world.entity.MobCategory.class, name,
+                friendly ? (persistent ? net.minecraft.world.entity.MobCategory.CREATURE : net.minecraft.world.entity.MobCategory.AMBIENT)
+                        : net.minecraft.world.entity.MobCategory.MONSTER);
     }
 
     /** {@code SpawnPlacements.Type}-style custom placement: a placement type that asks the predicate. */
@@ -550,16 +694,73 @@ public final class RoundCompat {
     /** Placement types made with {@code SpawnPlacements.Type.create(name, ...)}: {@code Type.valueOf(name)} finds them again. */
     static final java.util.Map<String, net.minecraft.world.entity.SpawnPlacementType> CUSTOM_PLACEMENTS = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** {@code Raid.RaiderType.create(name, type, waveCounts)}: the declared raider type with the mod's entity type and wave counts. */
+    @SuppressWarnings("unchecked")
     public static net.minecraft.world.entity.raid.Raid.RaiderType createRaiderType(String name, net.minecraft.world.entity.EntityType<?> type, int[] counts) {
-        return net.minecraft.world.entity.raid.Raid.RaiderType.VINDICATOR;
+        net.minecraft.world.entity.raid.Raid.RaiderType declared = EnumBind.declared(net.minecraft.world.entity.raid.Raid.RaiderType.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "entityType", type);
+            EnumBind.set(declared, "entityTypeSupplier", (java.util.function.Supplier<net.minecraft.world.entity.EntityType<?>>) () -> type);
+            EnumBind.set(declared, "spawnsPerWaveBeforeBonus", counts);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.world.entity.raid.Raid.RaiderType.class, name, net.minecraft.world.entity.raid.Raid.RaiderType.VINDICATOR);
     }
 
+    /** {@code PathType.create(name, malus)} ({@code BlockPathTypes} in 1.20.1): the declared path type with the mod's malus. */
     public static net.minecraft.world.level.pathfinder.PathType createPathType(String name, float malus) {
-        return malus < 0 ? net.minecraft.world.level.pathfinder.PathType.BLOCKED : net.minecraft.world.level.pathfinder.PathType.OPEN;
+        // NeoForge 1.21.1 does not let PathType be extended (no enum extension, no other hook for a new path type): the vanilla type that stands for
+        // "some other block" with the same default malus, so a mob without its own malus for it paths around it as the mod's type made it do
+        net.minecraft.world.level.pathfinder.PathType standIn = PATH_STAND_INS.get(malus);
+        if (standIn == null) {
+            standIn = net.minecraft.world.level.pathfinder.PathType.OPEN;
+            for (var t : net.minecraft.world.level.pathfinder.PathType.values()) {
+                if (Math.abs(t.getMalus() - malus) < Math.abs(standIn.getMalus() - malus)) standIn = t;
+            }
+        }
+        if (PATH_WARNED.add(name)) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.20.1").warn("Path type {} (malus {}) cannot be added in NeoForge 1.21.1; {} (malus {}) stands in for it",
+                    name, malus, standIn, standIn.getMalus());
+        }
+        return standIn;
     }
 
+    /** The vanilla path types that mean "another kind of block" for each default malus (BREACH, DAMAGE_FIRE: the only ones with theirs). */
+    private static final java.util.Map<Float, net.minecraft.world.level.pathfinder.PathType> PATH_STAND_INS = java.util.Map.of(
+            -1.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_OTHER,
+            0.0F, net.minecraft.world.level.pathfinder.PathType.OPEN,
+            4.0F, net.minecraft.world.level.pathfinder.PathType.BREACH,
+            8.0F, net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER,
+            16.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE);
+    private static final java.util.Set<String> PATH_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * {@code GrassColorModifier.create(constantName, serializedName, modifier)}: the declared modifier with the mod's serialized name (biome files name it)
+     * and its colour function, which {@code modifyColor} calls.
+     */
+    public static net.minecraft.world.level.biome.BiomeSpecialEffects.GrassColorModifier createGrassColorModifier(String name, String serializedName,
+            net.minecraft.world.level.biome.BiomeSpecialEffects.GrassColorModifier.ColorModifier modifier) {
+        var declared = EnumBind.declared(net.minecraft.world.level.biome.BiomeSpecialEffects.GrassColorModifier.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "name", serializedName);
+            EnumBind.set(declared, "delegate", modifier);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.world.level.biome.BiomeSpecialEffects.GrassColorModifier.class, name,
+                net.minecraft.world.level.biome.BiomeSpecialEffects.GrassColorModifier.NONE);
+    }
+
+    /** {@code ItemDisplayContext.create(name, serializedName, fallback)}: the declared context with the mod's id and fallback (models without it use the fallback's transform). */
     public static net.minecraft.world.item.ItemDisplayContext createDisplayContext(String name, ResourceLocation id, net.minecraft.world.item.ItemDisplayContext parent) {
-        return parent != null ? parent : net.minecraft.world.item.ItemDisplayContext.NONE;
+        net.minecraft.world.item.ItemDisplayContext declared = EnumBind.declared(net.minecraft.world.item.ItemDisplayContext.class, name);
+        if (declared != null) {
+            EnumBind.set(declared, "name", id.toString());
+            EnumBind.set(declared, "fallback", (java.util.function.Supplier<net.minecraft.world.item.ItemDisplayContext>) () -> parent);
+            // Forge 1.20.1 listed a created context under its id (model transforms and data name it): the legacy registry lists it too
+            legacyconnector.v1_20_1.net.minecraftforge.registries.DisplayContextRegistry1201.created(declared);
+            return declared;
+        }
+        return EnumBind.undeclared(net.minecraft.world.item.ItemDisplayContext.class, name, parent != null ? parent : net.minecraft.world.item.ItemDisplayContext.NONE);
     }
 
     /** The (empty) feature flag varargs of a constructor 1.21.1 gave one (the constructor call keeps its other arguments). */
@@ -800,6 +1001,7 @@ public final class RoundCompat {
     /** {@code MobEffect.getAttributeModifierValue(amplifier, modifier)}: the amount scaled by the level. */
     public static double getAttributeModifierValue(net.minecraft.world.effect.MobEffect effect, int amplifier,
             net.minecraft.world.entity.ai.attributes.AttributeModifier modifier) {
+        if (effect instanceof LegacyAttackDamageMobEffect a) return a.getAttributeModifierValue(amplifier, modifier);
         return modifier.amount() * (amplifier + 1);
     }
 
@@ -820,14 +1022,25 @@ public final class RoundCompat {
     public static void addConfig(net.neoforged.fml.ModContainer container, net.neoforged.fml.config.ModConfig config) {
     }
 
-    public static com.electronwill.nightconfig.core.CommentedConfig getConfigData(net.neoforged.fml.config.ModConfig config) {
-        var loaded = config.getLoadedConfig();
+    /**
+     * {@code config.getConfigData()}. The receiver is an {@code Object}: the call may be made on a mod's own config subclass, which the loader moves to
+     * {@code LegacyModConfig} (no {@code ModConfig}); its data is that of the FML config behind it.
+     */
+    public static com.electronwill.nightconfig.core.CommentedConfig getConfigData(Object config) {
+        var loaded = loadedConfigOf(config);
         return loaded == null ? null : loaded.config();
     }
 
-    public static void saveConfig(net.neoforged.fml.config.ModConfig config) {
-        var loaded = config.getLoadedConfig();
+    /** {@code config.save()} (receiver: see {@link #getConfigData}). */
+    public static void saveConfig(Object config) {
+        var loaded = loadedConfigOf(config);
         if (loaded != null) loaded.save();
+    }
+
+    private static net.neoforged.fml.config.IConfigSpec.ILoadedConfig loadedConfigOf(Object config) {
+        if (config instanceof net.neoforged.fml.config.ModConfig m) return m.getLoadedConfig();
+        if (config instanceof legacyconnector.v1_20_1.net.minecraftforge.fml.config.LegacyModConfig l) return l.getLoadedConfig();
+        return null;
     }
 
     // ------------------------------------------------------------------ packs
@@ -906,9 +1119,14 @@ public final class RoundCompat {
         return EnchantmentHelper.getItemEnchantmentLevel(ench(Enchantments.VANISHING_CURSE), stack) > 0;
     }
 
-    /** {@code EnchantmentHelper.getTagEnchantmentLevel(Enchantment, ItemStack)}: the level stored on the stack. */
+    /**
+     * {@code EnchantmentHelper.getTagEnchantmentLevel(Enchantment, ItemStack)}: the level stored on the stack, read from the stack itself as 1.20.1 read its
+     * NBT. Not through {@code ItemStack.getEnchantmentLevel}, which asks the item: an item whose own {@code getEnchantmentLevel} adds the stored level
+     * through this method (Forge's documented pattern) called itself without end.
+     */
     public static int getTagEnchantmentLevel(LegacyEnchantment e, ItemStack stack) {
-        return HolderCompat.stackEnchantmentLevel(stack, e);
+        net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> h = HolderCompat.holderOrNullOf(e);
+        return h == null ? 0 : EnchantmentHelper.getTagEnchantmentLevel(h, stack);
     }
 
     /** {@code EnchantmentInstance.enchantment} (a holder in 1.21.1). */
@@ -927,5 +1145,96 @@ public final class RoundCompat {
             if (holder.isPresent()) out.put(LegacyEnchantments.legacy(holder.get()), (int) c.getShort("lvl"));
         }
         return out;
+    }
+
+    /** 1.20.1 {@code GravelBlock(Properties)}: 1.21.1 builds gravel as a {@code ColoredFallingBlock} with the dust colour 0xFF807C7B (arg: the properties, unused). */
+    public static net.minecraft.util.ColorRGBA gravelDust(net.minecraft.world.level.block.state.BlockBehaviour.Properties properties) {
+        return new net.minecraft.util.ColorRGBA(-8356741);
+    }
+
+    /**
+     * 1.20.1 {@code WorldDimensions.dimensions()} returned the {@code Registry<LevelStem>}; 1.21.1 returns a {@code Map}. A frozen registry view of the map
+     * (get, getOptional, keySet, entrySet, size, containsKey, stream/iteration work as before; it is a copy, so changes to it do not reach the dimensions).
+     */
+    public static net.minecraft.core.Registry<net.minecraft.world.level.dimension.LevelStem> worldDimensions(net.minecraft.world.level.levelgen.WorldDimensions dimensions) {
+        net.minecraft.core.MappedRegistry<net.minecraft.world.level.dimension.LevelStem> view = new net.minecraft.core.MappedRegistry<>(
+                net.minecraft.core.registries.Registries.LEVEL_STEM, com.mojang.serialization.Lifecycle.stable());
+        for (Map.Entry<ResourceKey<net.minecraft.world.level.dimension.LevelStem>, net.minecraft.world.level.dimension.LevelStem> e : dimensions.dimensions().entrySet()) {
+            view.register(e.getKey(), e.getValue(), net.minecraft.core.RegistrationInfo.BUILT_IN);
+        }
+        view.freeze();
+        return view;
+    }
+
+    /** 1.20.1 {@code ForgeEventFactory.canEntityDespawn(Mob, ServerLevelAccessor)} returned the event's result; 1.21.1 posts a {@code MobDespawnEvent} inside {@code checkMobDespawn}. */
+    public static legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result canEntityDespawn(net.minecraft.world.entity.Mob mob, net.minecraft.world.level.ServerLevelAccessor level) {
+        net.neoforged.neoforge.event.entity.living.MobDespawnEvent event = new net.neoforged.neoforge.event.entity.living.MobDespawnEvent(mob, level);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        return switch (event.getResult()) {
+            case ALLOW -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW;
+            case DENY -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DENY;
+            default -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DEFAULT;
+        };
+    }
+
+    /** The executor argument 1.20.1 passed to {@code ChunkGenerator.fillFromNoise}, which 1.21.1 dropped: the game's background executor (arg: the generator, unused). */
+    public static java.util.concurrent.Executor backgroundExecutor(Object generator) {
+        return net.minecraft.Util.backgroundExecutor();
+    }
+
+    /** 1.20.1 {@code AdvancementTab.getAdvancement()}: the tab's root advancement; 1.21.1 keeps the root as an {@code AdvancementNode}. */
+    public static net.minecraft.advancements.AdvancementHolder tabAdvancement(net.minecraft.client.gui.screens.advancements.AdvancementTab tab) {
+        return tab.getRootNode().holder();
+    }
+
+    private static volatile java.lang.reflect.Field widgetNode;
+
+    /** 1.20.1 field {@code AdvancementWidget.advancement}: 1.21.1 keeps the advancement node in the private field {@code advancementNode}. */
+    public static net.minecraft.advancements.AdvancementHolder widgetAdvancement(net.minecraft.client.gui.screens.advancements.AdvancementWidget widget) {
+        try {
+            java.lang.reflect.Field f = widgetNode;
+            if (f == null) {
+                f = net.minecraft.client.gui.screens.advancements.AdvancementWidget.class.getDeclaredField("advancementNode");
+                f.setAccessible(true);
+                widgetNode = f;
+            }
+            return ((net.minecraft.advancements.AdvancementNode) f.get(widget)).holder();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("AdvancementWidget has no advancement node field", e);
+        }
+    }
+
+    private static volatile java.lang.reflect.Field bucketType;
+
+    /** Forge 1.20.1 {@code MobBucketItem.getFishType()} (protected hook); 1.21.1 keeps the entity type in the private field {@code type}. */
+    public static net.minecraft.world.entity.EntityType<?> fishType(net.minecraft.world.item.MobBucketItem item) {
+        if (item instanceof LegacyMobBucketItem legacy) return legacy.getFishType();
+        try {
+            java.lang.reflect.Field f = bucketType;
+            if (f == null) {
+                f = net.minecraft.world.item.MobBucketItem.class.getDeclaredField("type");
+                f.setAccessible(true);
+                bucketType = f;
+            }
+            return (net.minecraft.world.entity.EntityType<?>) f.get(item);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("MobBucketItem has no entity type field", e);
+        }
+    }
+
+    /** A legacy {@code String} resource id ({@code mod:folder/}) as the {@code ResourceLocation} 1.21.1 libraries ask for (Citadel's book text folder). */
+    public static net.minecraft.resources.ResourceLocation locationOf(String id) {
+        return net.minecraft.resources.ResourceLocation.parse(id);
+    }
+
+    /** {@code new DragonFireball(level, owner, ax, ay, az)}: 1.21.1 takes the movement as one vector. */
+    public static net.minecraft.world.entity.projectile.DragonFireball newDragonFireball(net.minecraft.world.level.Level level, net.minecraft.world.entity.LivingEntity owner,
+            double x, double y, double z) {
+        return new net.minecraft.world.entity.projectile.DragonFireball(level, owner, new net.minecraft.world.phys.Vec3(x, y, z));
+    }
+
+    /** The empty tag a bridged {@code save(CompoundTag)} override fills (see mc-bridges.tsv, MobEffectInstance.save). */
+    public static net.minecraft.nbt.CompoundTag emptyTag(Object ignored) {
+        return new net.minecraft.nbt.CompoundTag();
     }
 }

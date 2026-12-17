@@ -14,7 +14,6 @@ public class BiomeManager {
     public static List<BiomeGenBase> oceanBiomes = new ArrayList<>();
     public static ArrayList<BiomeGenBase> strongHoldBiomes = new ArrayList<>();
     public static ArrayList<BiomeGenBase> strongHoldBiomesBlackList = new ArrayList<>();
-    private static final List<BiomeGenBase> VILLAGE = new ArrayList<>();
     private static final List<BiomeGenBase> SPAWN = new ArrayList<>();
 
     static {
@@ -37,11 +36,18 @@ public class BiomeManager {
     public static List<BiomeEntry> icyBiomes = biomes[BiomeType.ICY.ordinal()];
 
     public static void addVillageBiome(BiomeGenBase biome, boolean canSpawn) {
-        if (canSpawn && !VILLAGE.contains(biome)) VILLAGE.add(biome);
+        // a copy: mods assign lists of their own there, some of fixed size
+        if (legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes.contains(biome)) return;
+        List<BiomeGenBase> biomes = new ArrayList<>(legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes);
+        biomes.add(biome);
+        legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes = biomes;
     }
 
     public static void removeVillageBiome(BiomeGenBase biome) {
-        VILLAGE.remove(biome);
+        if (!legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes.contains(biome)) return;
+        List<BiomeGenBase> biomes = new ArrayList<>(legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes);
+        biomes.remove(biome);
+        legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.villageSpawnBiomes = biomes;
     }
 
     public static void addStrongholdBiome(BiomeGenBase biome) {

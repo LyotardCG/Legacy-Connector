@@ -18,8 +18,9 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
 - **Do not stop to report.** In a long or unattended run keep going (test, fix, commit, next problem) until the user says stop; post status in GitHub issue
   comments, never by ending the turn.
 
-- Order (2026-11-06; rationale in `docs/wiki/Version-Roadmap.md`): finish 1.7.10, then 1.12.2 (beta since 2026-11-07), then 1.6.4 (beta since 2026-11-08; was: started: a thin forward layer over the 1.7.10 shim; `docs/wiki/Legacy-1.6.4-Estimate.md`), then 1.5.2 and 1.4.7 (small deltas over 1.6.4: same numeric-id model; 1.4.7 and older use flat `net.minecraft.src` names), then 1.20.1 (in-place remap onto NeoForge 1.21.1, not a shim; `docs/wiki/Legacy-1.20.1-Estimate.md`), then 1.19.2 and 1.18.2 (renames and diffs over the 1.20.1 pipeline), then 1.16.5, then 1.2.5 (ModLoader/`BaseMod` emulation, a different layer). 1.8 to 1.11.2 are out of scope; Beta/Alpha/1.0-1.1 jar-mod era is not feasible. Separately, keep the layer able to follow newer NeoForge/Minecraft host versions (1.21.4+). Don't start a later
+- Order (2026-11-06; rationale in `docs/wiki/Version-Roadmap.md`): finish 1.7.10, then 1.12.2 (beta since 2026-11-07), then 1.6.4 (beta since 2026-11-08; was: started: a thin forward layer over the 1.7.10 shim; `docs/wiki/Legacy-1.6.4-Estimate.md`), then 1.5.2 and 1.4.7 (small deltas over 1.6.4: same numeric-id model; 1.4.7 and older use flat `net.minecraft.src` names), then 1.20.1 (in-place remap onto NeoForge 1.21.1, not a shim; `docs/wiki/Legacy-1.20.1-Estimate.md`), then 1.19.2 and 1.18.2 (renames and diffs over the 1.20.1 pipeline), then 1.16.5, then 1.2.5 (ModLoader/`BaseMod` emulation, a different layer). 1.11.2, 1.10.2, 1.9.4 and 1.8.9 were pulled forward by the maintainer on 2026-12-13, in the order 1.11.2 -> 1.10.2 -> 1.9.4 -> 1.8.9, one at a time, each a forward layer over the 1.12.2 shim (1.11.2: `docs/wiki/Legacy-1.11.2-Estimate.md`, alpha, started); Beta/Alpha/1.0-1.1 jar-mod era is not feasible. Separately, keep the layer able to follow newer NeoForge/Minecraft host versions (1.21.4+). Don't start a later
   version before the earlier one is done (the user may explicitly pull one forward, as for 1.6.4). Keep the README status table and `.gitignore` current.
+  Exception: 1.7.2 was added on request on 2026-12-13 (maintainer: "should be easy"): a SOURCE version hosted on the 1.7.10 shim (`LegacyVersion.V1_7_2`, `Mc172Jars`, `docs/wiki/Legacy-1.7.2.md`), no shim of its own.
   Exception: Beta 1.7.3 (ModLoader / Forge 1.0) was started on request on 2026-11-06, outside that order (`docs/wiki/Legacy-b1.7.3.md`; loader:
   `BetaJars`, `transform/BetaDeobfuscator`, `mapping/BetaMappings`; runtime: `org/.../vb1_7_3` (`PlatformB173`, `BridgeB173`, `VanillaB173`), shim `legacyconnector/vb1_7_3`; test jars in gitignored `test-mods-b173/`, server test with them in `run-subtest/mods/b1.7.3/`).
   Contributor note (Zekken01, 2026-11-07; the maintainer has not set a separate rule for Beta): Beta fixes must implement shared legacy APIs and execute mods' original callbacks, never hardcode behavior by mod identity. The only mod-specific reimplementation considered is a mod's edits to base game classes. Actual-mod regression fixtures may name mods.
@@ -52,7 +53,8 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
 
 - Use JDK 21 (`export JAVA_HOME=$(/usr/libexec/java_home -v 21)` on macOS); the default JDK 26 fails with
   "Unsupported class file major version 70".
-- `./gradlew compileJava --rerun` (compileJava is non-incremental: the shim access widener rewrites class files), then
+- `./gradlew compileJava` (incremental: javac's output stays unwidened; `widenShimClasses` widens a copy in `build/classes/java/widened`, which
+  is the main source set's classes; `--rerun` only forces a full recompile), then
   `./gradlew generateShimIndex`. The latter catches "phantom field access" errors: shim code must read legacy fields
   that exist only as virtual fields through the `mcc$get$`/`mcc$set$` accessors. After moving source files, compare the
   count of `src/main/java/**/*.java` with the classes under `build/classes` (Gradle can silently drop moved classes).
@@ -64,8 +66,12 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
   gitignored (`test-mods/`, `test-mods2/`); never commit or redistribute mod jars. Run only one server at a time and never
   compile while one runs (per worktree; parallel workers each use their own worktree and `VERIFY_PORT_BASE`); kill a stale server of your
   own by its PID. `pkill -9 -f "serverSubTestRunProgramArg[s]"` kills every worktree's servers: use it only when no other worker or session runs one.
-- Translation results are cached per jar and mod set (`run-*/.legacyconnector/cache`). After changing the loader,
-  linker, stubber or shim, delete the cache or the old translation is reused.
+- Translation results are cached per jar and mod set (`run-*/.legacyconnector/cache`). The key holds the loader build id, the runtime (the
+  runtime class files that legacy coremods read during translation, listed in `cache/runtime-reads.txt`, from the embedded jar or the
+  development build folders; the whole jar / `fml.modFolders` folders until a translating launch has written that list) and the shim index,
+  so a rebuilt loader, linker, stubber or shim re-translates by itself, and a runtime rebuild that no coremod reads keeps the cache; deleting
+  the cache by hand is not needed. 1.20.1 entries are keyed per jar: a `.deps.txt` beside each records what it used of the other jars, and only jars whose
+  answers changed translate again (wiki Development).
 - Scripted client scenarios (real window, unattended): `tools/dev/verify-client.sh [scenario ...]`, scenarios in `tools/dev/verify/scenarios/*.txt` (verbs, `expect <regex> :: <JavaScript>`, `shot`, `logabsent`); results and screenshots in `build/devtools/verify-client/`; see wiki Development, "Client scenarios".
 - Client/graphical tests must not open a window on the developer's desktop: use `tools/dev/docker-headless.sh`
   (Colima + Docker, Xvfb + Mesa). `tools/dev/session.sh start <jar fragments>` boots one long-lived headless client you
@@ -77,7 +83,7 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
   in the disposable test profile. Keep the user's Prism audio settings intact.
 - On a Windows desktop (no Docker) `tools/dev/quick-shots.sh` runs the graphical test directly in about a minute: superflat world, no terrain tour, render
   distance 4, 640x360, 12 blocks/items per mod (`EXTRA="-PshotMods=chisel -PdebugIcons=Stairs"` narrows it and logs icon lookups of block classes
-  containing that text). Mods go in `run-screenshots/mods`; move `run-screenshots/.legacyconnector/cache` aside after code changes. The shot list comes from the
+  containing that text). Mods go in `run-screenshots/mods`; the translation cache follows code changes by itself. The shot list comes from the
   mods' creative tabs, so subtypes a mod never lists (e.g. Chisel stairs `.3`-`.7`) show as missing textures in the log without being a defect.
 - **Performance mods are standard in graphical tests.** `tools/dev/quick-shots.sh` copies the jars in `run-perfmods/` (Sodium, Sodium Extra, Iris, ImmediatelyFast, FerriteCore, ModernFix, EntityCulling, MoreCulling, BadOptimizations, C2ME, Clumps, Cloth Config, and the Iris add-ons Colorwheel + Colorwheel Patcher (Create/Flywheel under shaders), EuphoriaPatcher, Iris Veil Compat (Veil shader effects under packs) and Bad Horse Fix; Iris Flywheel Compat is left out (Colorwheel declares it incompatible); taken from a real pack, gitignored) into the game's mods folder; `NOPERF=1` tests without them. Defects such as the Sodium meshing thread race (ChromatiCraft see-through blocks) and C2ME's off-thread generation only show with them.
 - Live probing (fastest loop, no restart): start a session with `SCENARIO=control tools/dev/quick-shots.sh` (add `WORLD=minecraft:normal`), then
@@ -111,6 +117,21 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
   "1.12.2 item placement: N of M placed" (a fake player places every ItemBlock; `-Dlegacyconnector.placementDiag=1` adds the legacy checks per failure). A client smoke test is `./gradlew runClientTest` (mods in `run-clienttest/mods`).
 - The bash tool of this project's sessions rejects some large heredocs (unmatched quote); write files with the Write tool or a Python script file.
 
+## 1.7.2 (alpha, on by default; toggle `versions.minecraft172`)
+
+- No shim of its own: 1.7.2 and 1.7.10 Forge jars share SRG names and `cpw.mods.fml`, so a jar that declares exactly Minecraft 1.7.2 (`@Mod(acceptedMinecraftVersions)`, mcmod.info `mcversion`) or sits in `mods/1.7.2/` is hosted as 1.7.10 with `LegacyJar.sourceVersion` = `V1_7_2` (loader `Mc172Jars`; a jar that says nothing is a 1.7.10 jar). The members 1.7.10 removed live on the 1.7.10 shim (`Vec3Pool`/`AABBPool`, `getPlayerForUsername`, `notifyAdmins`, `EntityTameable.getOwnerName`), `transform/Mc172Calls` rewrites the string-id `GameProfile` constructor (runtime `v1_7_10/bridge/Compat172`).
+- Test: jars in `mods/1.7.2/` (test jars: `test-mods-172`, gitignored), suite `tools/dev/verify.sh mc172`, offline probe `tools/compat/probe.py <dir> --mc 1.7.2`. Delta list and results: `docs/wiki/Legacy-1.7.2.md`.
+
+## 1.11.2 (alpha, started 2026-12-13; toggle `versions.minecraft1112`)
+
+- A SOURCE version like 1.2.5: `LegacyVersion.V1_11_2`, `LegacyJar.sourceVersion`; the jar is hosted as 1.12.2 (same shim and platform, `jar.version` stays `V1_12_2`). No shim of its own. Recognised in `LegacyJarInspector` through `Mc1112Jars` (mcmod.info `mcversion`, `@Mod(acceptedMinecraftVersions)`, folder `mods/1.11.2/`, class evidence).
+- Loader: `McpMappings.forVersion(V1_11_2)` chains `mcp_stable:32-1.11` (extracted at build time, never committed) under the 1.12.2 names; class renames `forward/1.11.2/class-renames.tsv` (`LegacyRemapper.sourceRenames`); old-signature overrides `forward/1.11.2/bridge-methods.tsv` (`BridgeMethods`, the table version is passed as `tables` in `LegacyJarTransformer`); call redirects `forward/1.11.2/call-redirects.tsv` (`ForwardRedirects`, kind `special` = super calls); `transform/Forward1112` (`IRecipe.canFit`). Runtime: `org/.../v1_11_2/bridge/Redirects1112` (`GameRegistry.register`, recipes in code, helpers). Results and limits: `docs/wiki/Legacy-1.11.2.md`. Test jars: `test-mods-1112/`, `run-subtest/mods/1.11.2/`, suite `tools/dev/verify/suites/mc1112.txt`.
+
+## 1.18.2 (alpha, started 2026-12-14; toggle `versions.minecraft1182`)
+
+- A SOURCE version on the in-place Forge pipeline: `LegacyVersion.V1_18_2`, recognised by `Mc1182Jars` (asked before `Mc1192Jars`); hosted as 1.20.1 after forward stage B (`forward/1.18.2/`, 1.18.2 -> 1.19.2), stage C (1.19.2) and stage D. Runtime helpers and stand-ins: `org/.../v1_18_2` (`migrate`, `fluids`, `world`, `loot`, `client`, `client/gui`, `client/model`); loader passes `Random1182Pass` (`Random` -> `RandomSource`) and `ModelData1182Pass` (mods' own `IModelData` classes). Stage B rows are keyed by the final host names; `forge-classes.tsv` may point at layer classes (`hand`).
+- Test jars: `test-mods-atm7/` (gitignored), server dir `run-atm7` (pack jars in `mods/1.18.2/`, native libraries in `mods/`); offline survey `./gradlew gap1182 -PtargetJars=@<list> -PgapJars=<dir> -PgapReport=<abs>` then `tools/compat/link_rate_1192.py`. Status, adapters and limits: `docs/wiki/Legacy-1.18.2.md`.
+
 ## 1.2.5 (alpha, on by default since 0.5.0; toggle `versions.minecraft125`, the old `experimental.minecraft125` is still read)
 
 - No shim of its own: a 1.2.5 jar is renamed to 1.4.7's obfuscation (loader `transform/Notch125To147`, join table from `mapping/Mc125Mappings`, generated by `:loader:genMappings125` from Ornithe Calamus + Feather, never committed) and is a 1.4.7 jar from there on, so it runs on the 1.7.10 shim and the `v1_6_4` forward layer (`ModLoader`/`BaseMod`/`BaseModMp`). Loader: `Mc125Jars` (toggle, `enabled()`), `Mc125Builds` (jar sets), `LegacyVersion.V1_2_5` (source version only, `LegacyJar.sourceVersion`); runtime asks `v1_6_4/bridge/Mc125Host.active()`. The addon API reports such mods as `LegacyVersion.V1_2_5` (per-mod metadata key `sourceVersion`).
@@ -137,10 +158,15 @@ pasted by hand from that file. Do not weaken the branch protection to make a job
 
 Two channels (since 2026-11-13):
 
+Release notes put the biggest changes first, in their own section (maintainer, 2026-12-12): keep `.github/release-highlights.md` current (a bullet when
+something big lands, in plain words, saying if it is unverified in a client); the nightly and the Release workflow print it as "Biggest changes" above the
+full commit list. Empty the list after a stable release. Notes passed to the Release workflow by hand follow the same order.
+
 - **Nightly** (automatic): `.github/workflows/nightly.yml` builds `bundleJar` after every push to master (docs-only pushes are skipped) and
   replaces the rolling GitHub pre-release `nightly` (version `<latest release>-nightly.<run>.<sha>`, never sent to Modrinth/CurseForge). So a
   fix reaches players by pushing to master; point reporters to the nightly when their problem is fixed there. Do not cut a release for a
   single fix.
+- **Pre-flight:** a stable release needs a passing `tools/dev/release-preflight.sh` (gate, startup smoke suites, regression suites; wiki Development, "Release pre-flight"); post the table in the release notes or the issue.
 - **Stable** (less frequent, bigger): only when the maintainer asks or a batch of verified work has accumulated. Pre-1.0 versioning: bump
   the PATCH per release; bump the MINOR only for a milestone (a new legacy version supported); 1.0.0 is reserved for when the project is
   ready. Cut it from GitHub: Actions > **Release** > Run workflow (`.github/workflows/release.yml`; or

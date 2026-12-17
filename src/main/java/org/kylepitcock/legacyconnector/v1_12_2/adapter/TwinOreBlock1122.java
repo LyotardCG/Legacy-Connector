@@ -15,7 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.TwinOres1122;
 
 /** The deepslate variant of a mod ore: the same legacy block, whose drops and pick-block of itself are the variant's item. */
-public class TwinOreBlock1122 extends Legacy1122Block {
+public class TwinOreBlock1122 extends Legacy1122PlainBlock {
     public TwinOreBlock1122(Block legacy, Properties properties) {
         super(legacy, properties);
     }

@@ -63,7 +63,11 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         var items = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(1, "textures/items");
         blockAtlas = blocks;
         itemAtlas = items;
-        registerAll(blocks, items, net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient());
+        boolean client = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient();
+        // as 1.7.10's resource reload: the listeners registered in preInit, the stitch, then the later listeners
+        if (client) org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$reload(true);
+        registerAll(blocks, items, client);
+        if (client) org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$reload(false);
         for (Block b : BlockBridge.modBlocks()) {
             try {
                 blockModels(b, out);
@@ -92,6 +96,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
      */
     public static void firstStitch() {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || blockAtlas != null) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$firstStitch();
         var blocks = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(0, "textures/blocks");
         var items = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(1, "textures/items");
         blockAtlas = blocks;
@@ -108,10 +113,29 @@ public final class Assets1710 implements GeneratedPack.Contributor {
      */
     private static void registerAll(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap blocks,
             legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap items, boolean noteLeaves) {
+        try (var pass = org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus.IconPass.atlas()) {
+            registerAll(blocks, items, noteLeaves, pass);
+        }
+    }
+
+    private static void registerAll(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap blocks,
+            legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap items, boolean noteLeaves,
+            org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus.IconPass pass) {
         boolean client = noteLeaves;
         // Blocks a mod swapped in for a vanilla one register first, as vanilla's own ids came before every mod's in 1.7.10: other
         // blocks' registerBlockIcons read them (Blocks.stone.getIcon(0, 0).getIconName()) and must not see a null icon.
-        java.util.List<Block> ordered = new java.util.ArrayList<>(BlockBridge.modBlocks());
+        // vanilla blocks' blockIcon as their registerBlockIcons left it in 1.7.10 (coremod-added getIcon methods return the field)
+        for (Block b : BlockBridge.vanillaWrappers()) {
+            try {
+                b.mcc$fillVanillaIcon();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("No vanilla icon for {}", b, e);
+            }
+        }
+        // replacements a mod swapped in by reflection, never registered, still registered their icons in 1.7.10 (LOTR's vanilla
+        // leaves: ChromatiCraft and ReactorCraft read Blocks.leaves.getIcon(0, 0) from their own registerBlockIcons)
+        java.util.List<Block> ordered = new java.util.ArrayList<>(BlockBridge.unregisteredReplacements());
+        ordered.addAll(BlockBridge.modBlocks());
         ordered.sort(java.util.Comparator.comparingInt(b -> b.mcc$vanilla != null ? 0 : 1));
         for (Block b : ordered) {
             // the icons leaf blocks register are candidates for the modern leaf pattern (ModernLeaves)
@@ -126,6 +150,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             if (blocks.mcc$count() > registeredBefore) b.mcc$registeredIcons = java.util.List.copyOf(blocks.mcc$since(registeredBefore, 6));
             if (leaves) org.kylepitcock.legacyconnector.v1_7_10.client.ModernLeaves.noteIcons(blocks, mark);
         }
+        // a mod's stand-in in a vanilla slot (Blocks.leaves, Blocks.log...) may keep its icons elsewhere: the vanilla class's icon fields
+        // it left empty get vanilla's icons, for the mods reading them from the slot
+        for (Block slot : BlockBridge.vanillaSlots()) {
+            try {
+                slot.mcc$fillMissingVanillaIcons();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("No vanilla icons for {}", slot, e);
+            }
+        }
         // 1.7.10 fired TextureStitchEvent.Pre for a map after that map's registerIcons calls (mods such as BuildCraft register more
         // icons there, Botania's prismarine fills the array its registerBlockIcons made).
         postStitch(new legacyconnector.v1_7_10.net.minecraftforge.client.event.TextureStitchEvent.Pre(blocks));
@@ -139,6 +172,8 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             }
         }
         postStitch(new legacyconnector.v1_7_10.net.minecraftforge.client.event.TextureStitchEvent.Pre(items));
+        // this pass's subscribers replace the copies earlier icon passes left (ReflectiveEventBus.IconPass), before Post reaches them
+        pass.close();
         // As 1.7.10: every icon is registered, the atlas is stitched, then TextureStitchEvent.Post lets mods set up icons
         // that derive from the stitched ones (Chisel's leaves and connected textures); models read the icons after that.
         // (There is no atlas yet, so UVs are not final; the event fires again once the real atlas exists, see postStitched.)
@@ -328,10 +363,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         if (b.mcc$modern == null) return;
         writeBlockModels(b, BuiltInRegistries.BLOCK.getKey(b.mcc$modern), false, out);
         if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a && a.deepVariant() != null) {
-            ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant());
+            ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant().block());
             writeBlockModels(b, deep, true, out);
             for (var t : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) {
-                if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant())) continue;
+                if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant().block())) continue;
                 ResourceLocation item = BuiltInRegistries.ITEM.getKey(t.item());
                 JsonObject model = new JsonObject();
                 if (isbrhIn3d(b)) {
@@ -402,7 +437,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter base && (!deepslate || base.deepVariant() != null)) {
             // flattened subtype blocks (BlockFlattening1710) show the base block's models of the metadata values they hold
             for (var member : (deepslate ? base.deepVariant() : base).members()) {
-                ResourceLocation mid = BuiltInRegistries.BLOCK.getKey(member);
+                ResourceLocation mid = BuiltInRegistries.BLOCK.getKey(member.block());
                 int[] metas = member.ownMetas();
                 JsonObject memberVariants = new JsonObject();
                 for (int meta : metas) memberVariants.add(metas.length == 1 ? "" : "meta=" + meta, variants.get("meta=" + meta).deepCopy());
@@ -770,6 +805,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             } catch (LinkageError e) {
                 return false;
             }
+            // the holder's icon (a mod bow's pulling icons): drawn per frame with the holder by LegacyItemRenderer
+            try {
+                c.getDeclaredMethod("getIcon", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class,
+                        legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class);
+                return true;
+            } catch (NoSuchMethodException ignored) {
+            } catch (LinkageError e) {
+                return false;
+            }
         }
         return false;
     }
@@ -812,6 +856,40 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         }
     }
 
+    /**
+     * Makes the particle texture of an item that something else draws and that has no icon (a library's sprite sheets): the texture's id,
+     * after writing it to {@code out}, or null when the source does not know the item.
+     */
+    @FunctionalInterface
+    public interface ItemParticleSource {
+        String particle(Item item, int meta, Map<String, Supplier<byte[]>> out);
+    }
+
+    private static final java.util.List<ItemParticleSource> PARTICLE_SOURCES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Adds a source of particle textures for items drawn without an icon (see {@link ItemParticleSource}). */
+    public static void addItemParticleSource(ItemParticleSource source) {
+        if (!PARTICLE_SOURCES.contains(source)) PARTICLE_SOURCES.add(source);
+    }
+
+    /**
+     * The particle texture (eating, breaking) of an item drawn by an item renderer: its icon, else what a particle source makes of it,
+     * else the missing texture.
+     */
+    private static String particleOf(Item item, int meta, IIcon icon, Map<String, Supplier<byte[]>> out) {
+        String name = nameOf(icon);
+        if (!placeholder(name)) return name;
+        for (ItemParticleSource source : PARTICLE_SOURCES) {
+            try {
+                String made = source.particle(item, meta, out);
+                if (made != null) return made;
+            } catch (RuntimeException | LinkageError ignored) {
+                // the next source
+            }
+        }
+        return name;
+    }
+
     private static void itemModels(Item item, Map<String, Supplier<byte[]>> out) {
         for (var e : item.mcc$variants.entrySet()) {
             int meta = e.getKey();
@@ -820,7 +898,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             IIcon icon = null;
             try {
                 icon = item.getIconFromDamage(meta);
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException | LinkageError ignored) {
+            }
+            // an icon method that reads the client player or world (Shadow World's compass: Minecraft.thePlayer's held item) throws
+            // or answers null before any world exists: the icon the item's registerIcons set is the one 1.7.10 drew in slots
+            if (icon == null && !(item instanceof ItemBlock)) {
+                try {
+                    if (!item.requiresMultipleRenderPasses()) icon = item.mcc$registeredItemIcon();
+                } catch (RuntimeException | LinkageError ignored) {
+                }
             }
             // a block item whose icon is vanilla's MISSING_ICON placeholder has no icon: the block's own fallbacks (iconName) apply
             if (icon != null && item instanceof ItemBlock && placeholder(nameOf(icon))) icon = null;
@@ -839,7 +925,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 // (an item renderer that draws a 3D block in slots keeps the side lighting; the icon it falls back to is flat)
                 if (!inventoryBlockRenderer(item, meta)) model.addProperty("gui_light", "front");
                 JsonObject tex = new JsonObject();
-                tex.addProperty("particle", nameOf(icon));
+                tex.addProperty("particle", particleOf(item, meta, icon, out));
+                model.add("textures", tex);
+            } else if (item instanceof ItemBlock ib && icon != null && ib.mcc$block().getItemIconName() != null) {
+                // 1.7.10's RenderItem drew an ItemBlock in 3D only from the block atlas (getSpriteNumber 0); a block that names an item icon
+                // (doors, beds) is that flat icon in slots and hands, whatever its block render type (LOTR's doors have a rendering handler)
+                model.addProperty("parent", "minecraft:item/generated");
+                JsonObject tex = new JsonObject();
+                tex.addProperty("layer0", nameOf(icon));
+                passLayers(item, meta, tex);
                 model.add("textures", tex);
             } else if (item instanceof ItemBlock ib && isbrhIn3d(ib.mcc$block())) {
                 // Drawn by the block's ISimpleBlockRenderingHandler (LegacyItemRenderer): a cube, so in hands and as a drop it is as

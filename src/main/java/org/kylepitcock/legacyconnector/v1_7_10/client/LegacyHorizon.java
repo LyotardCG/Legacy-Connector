@@ -27,7 +27,7 @@ public final class LegacyHorizon {
 
     private static boolean isLegacyDimension(ClientLevel level) {
         var id = level.dimension().location();
-        return id.getNamespace().equals("legacyconnector") && id.getPath().startsWith("dim_");
+        return org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.idOf(id) != null;
     }
 
     private static void markFlat(ClientLevel level) {

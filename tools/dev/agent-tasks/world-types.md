@@ -76,3 +76,8 @@ Jars: gitignored `test-mods-issues/344/<mc>/`; suites `tools/dev/verify/suites/w
 - Blocks exist only from y 0 to 255 (the legacy world); y -64..-1 is void under the bedrock floor of the mod's terrain. Players cannot dig out of it in survival; creative flight below y 0 shows void.
 - Hosted generators replace carvers, surface rules and decoration entirely (the legacy `populate` and the mods' `IWorldGenerator`s run): modern placed features and biome modifiers of other mods do not run in these worlds. `getBaseHeight` is a constant 64, so modern structures (villages...) placed through the vanilla structure sets would use that height.
 - 1.12.2 hosting is also applied to Biomes O' Plenty 1.12.2 (before: vanilla terrain with the BoP preset id); revert by dropping `hasOwnGenerator` from the preset if a client check dislikes it.
+
+## Triage 2026-12-12 (offline)
+Nothing changed. Open items all need a server or client run: RWG's 60% empty columns (no exception was logged, so the cause is not readable
+from code alone), the Botania skyblock start island (placed on join), the untested types without local jars, and the constant `getBaseHeight`
+of hosted overworlds (would need the legacy generator's heights sampled per column at structure placement; a behaviour change to measure first).

@@ -244,7 +244,7 @@ public class EnchantmentHelper {
         if (stack == null || server == null) return stack;
         var modern = stack.mcc$modern();
         var result = net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(net.minecraft.util.RandomSource.create(random.nextLong()),
-                modern, level, false);
+                modern, level, access, registry.getTag(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE));
         if (result != modern) { // a book: vanilla turned this very stack into an enchanted book
             stack.setItem(legacyconnector.v1_7_10.net.minecraft.init.Items.enchanted_book);
             stack.mcc$modern().setTag(result.getTag() == null ? null : result.getTag().copy());

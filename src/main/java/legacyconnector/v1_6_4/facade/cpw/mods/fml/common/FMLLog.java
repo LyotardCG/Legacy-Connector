@@ -18,4 +18,8 @@ public final class FMLLog {
     public static void log(java.util.logging.Level level, Throwable ex, String format, Object... data) {
         LOGGER.log(level, String.format(format, data), ex);
     }
+
+    /** 1.6.4 {@code makeLog(channel)}: created the named child logger {@link #log(String, java.util.logging.Level, String, Object...)} writes to; one logger here. */
+    public static void makeLog(String channel) {
+    }
 }

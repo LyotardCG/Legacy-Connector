@@ -134,7 +134,7 @@ final class TwinOreAssets1122 {
     private byte[] bytes(String path) {
         var generated = out.get(path);
         if (generated != null) return generated.get();
-        try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(path)) {
+        try (InputStream in = org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.open(path, Thread.currentThread().getContextClassLoader())) {
             return in == null ? null : in.readAllBytes();
         } catch (IOException e) {
             return null;

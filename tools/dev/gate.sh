@@ -1,5 +1,5 @@
 #!/bin/bash
-# The merge gate with quiet output: compileJava --rerun, generateShimIndex, check. Prints one line per step and, on failure, only the
+# The merge gate with quiet output: compileJava (incremental), generateShimIndex, check. Prints one line per step and, on failure, only the
 # compiler errors / failed tests (the full log stays in build/devtools/gate.log). Made for agents: the raw Gradle output is hundreds of
 # warning lines per run.   usage: tools/dev/gate.sh [compile|index|check ...]   (default: all three)
 # The LAST line is always `gate: ok` or `gate: FAILED (<stage>)` and the exit code is non-zero on failure. A pipe hides the exit code:
@@ -11,7 +11,7 @@ export JAVA_HOME="${JAVA_HOME_21:-C:/Program Files/Java/jdk-21}"
 mkdir -p build/devtools; LOG=build/devtools/gate.log; : > "$LOG"
 steps=("$@"); [ ${#steps[@]} -eq 0 ] && steps=(compile index check)
 for s in "${steps[@]}"; do
-  case "$s" in compile) args="compileJava --rerun";; index) args="generateShimIndex";; check) args="check";; *) echo "unknown step $s"; echo "gate: FAILED (unknown step $s)"; exit 2;; esac
+  case "$s" in compile) args="compileJava";; index) args="generateShimIndex";; check) args="check";; *) echo "unknown step $s"; echo "gate: FAILED (unknown step $s)"; exit 2;; esac
   start=$(date +%s)
   if ./gradlew $args -q >> "$LOG" 2>&1; then echo "gate $s: ok ($(( $(date +%s) - start )) s)"; else
     echo "gate $s: FAILED ($(( $(date +%s) - start )) s)"

@@ -84,6 +84,11 @@ public class ItemFood extends Item {
     private int potionAmplifier;
     private float potionEffectProbability;
 
+    /** Whether eating this food gives a potion effect (a vanilla food standing in for it would not). */
+    public boolean mcc$hasPotionEffect() {
+        return potionId > 0;
+    }
+
     public ItemFood setPotionEffect(int id, int seconds, int amplifier, float probability) {
         potionId = id;
         potionDuration = seconds;

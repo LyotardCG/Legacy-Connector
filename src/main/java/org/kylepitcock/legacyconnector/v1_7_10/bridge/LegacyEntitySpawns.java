@@ -100,6 +100,11 @@ public final class LegacyEntitySpawns {
     }
 
     /** The modern biome a legacy biome generates as, or null. */
+    /** Whether a legacy biome id is one of 1.7.10's own biomes (0-39 and its mutated variants; 128-167 has gaps mods fill). */
+    public static boolean isVanillaBiomeId(int id) {
+        return VANILLA.containsKey(id);
+    }
+
     public static ResourceLocation modernBiome(BiomeGenBase biome) {
         if (biome == null) return null;
         if (biome.mcc$isModBiome()) return biome.mcc$modernId();
@@ -116,6 +121,64 @@ public final class LegacyEntitySpawns {
             if(common!=null&&biome.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME,ResourceLocation.parse(common))))return true;
         }
         return false;
+    }
+
+    /** The legacy creature types each mob class is listed under (filled when the spawn modifiers are generated; read by the spawn placement). */
+    private static final Map<Class<?>, Set<EnumCreatureType>> LISTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether the mob class is on a spawn list of the given legacy creature type. */
+    public static boolean listedAs(Class<?> cls, EnumCreatureType type) {
+        Set<EnumCreatureType> t = LISTED.get(cls);
+        return t != null && t.contains(type);
+    }
+
+    /** Whether the mob class is on a spawn list of any other type than the given one. */
+    public static boolean listedOtherThan(Class<?> cls, EnumCreatureType type) {
+        Set<EnumCreatureType> t = LISTED.get(cls);
+        if (t == null) return false;
+        for (EnumCreatureType e : t) if (e != type) return true;
+        return false;
+    }
+
+    private static volatile boolean collected;
+
+    /**
+     * Every creature type each mob class is listed under (addSpawn, the vanilla biome lists, the mods' own biomes' lists) and its one modern
+     * category from that, once: the biome data and the spawn modifiers both file the mob under the type's category, so they must agree.
+     */
+    static synchronized void collectListed() {
+        if (collected) return;
+        collected = true;
+        Map<Class<?>, Set<EnumCreatureType>> listed = new java.util.HashMap<>();
+        List<EntityRegistry.Spawn> spawns = new ArrayList<>(EntityRegistry.mcc$spawns());
+        spawns.addAll(vanillaListAdditions(spawns));
+        for (EntityRegistry.Spawn s : spawns) {
+            if (s.weight() > 0 && s.type() != null) listed.computeIfAbsent(s.entityClass(), k -> new LinkedHashSet<>()).add(s.type());
+        }
+        for (BiomeGenBase b : LegacyBiomes.allModBiomes()) {
+            for (EnumCreatureType type : EnumCreatureType.values()) {
+                try {
+                    var list = b.getSpawnableList(type);
+                    if (list == null) continue;
+                    for (var e : list) if (e != null && e.itemWeight > 0 && e.entityClass != null) listed.computeIfAbsent(e.entityClass, k -> new LinkedHashSet<>()).add(type);
+                } catch (RuntimeException | LinkageError e) {
+                    // an unreadable list adds nothing
+                }
+            }
+        }
+        LISTED.putAll(listed);
+        listed.forEach((cls, types) -> {
+            LegacyHosts.Info info = LegacyHosts.info(cls);
+            if (info != null && !types.isEmpty()) adoptCategory(info.type(), chosenCategory(types, types.iterator().next()));
+        });
+    }
+
+    private static net.minecraft.world.entity.MobCategory chosenCategory(Set<EnumCreatureType> all, EnumCreatureType own) {
+        if (all == null || all.size() < 2) return own.mcc$modern();
+        for (EnumCreatureType t : new EnumCreatureType[] {EnumCreatureType.monster, EnumCreatureType.waterCreature, EnumCreatureType.creature, EnumCreatureType.ambient}) {
+            if (all.contains(t)) return t.mcc$modern();
+        }
+        return own.mcc$modern();
     }
 
     /** Writes exact ids and optional common-family tags, returning the generated tag reference. */
@@ -141,15 +204,16 @@ public final class LegacyEntitySpawns {
     }
 
     public static void contribute(Map<String, Supplier<byte[]>> out) {
+        fortressSpawns(out);
         Set<ResourceLocation> generated = new java.util.HashSet<>();
         for (BiomeGenBase b : LegacyBiomes.allModBiomes()) generated.add(b.mcc$modernId());
         int n = 0;
         List<EntityRegistry.Spawn> spawns = new ArrayList<>(EntityRegistry.mcc$spawns());
         spawns.addAll(vanillaListAdditions(spawns));
+        collectListed();
         for (EntityRegistry.Spawn s : spawns) {
             LegacyHosts.Info info = LegacyHosts.info(s.entityClass());
             if (info == null || s.weight() <= 0) continue;
-            adoptCategory(info.type(), s.type().mcc$modern());
             Set<String> biomes = new LinkedHashSet<>();
             for (BiomeGenBase b : s.biomes()) {
                 ResourceLocation id = modernBiome(b);
@@ -169,6 +233,30 @@ public final class LegacyEntitySpawns {
             json.add("spawners", spawner);
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/legacyconnector/neoforge/biome_modifier/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json", () -> bytes);
+        }
+    }
+
+    /** Mod mobs coremods added to the fortress spawn list ({@link CoremodSitesWorld#FORTRESS_SPAWNS}): spawn overrides of the modern fortress. */
+    private static void fortressSpawns(Map<String, Supplier<byte[]>> out) {
+        if (!CoremodSitesWorld.FORTRESS_SPAWNS.listed()) return;
+        int n = 0;
+        for (Object o : new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenNetherBridge().getSpawnList()) {
+            if (!(o instanceof BiomeGenBase.SpawnListEntry e) || e.itemWeight <= 0) continue;
+            LegacyHosts.Info info = LegacyHosts.info(e.entityClass);
+            if (info == null) continue; // vanilla's own fortress mobs
+            adoptMiscCategory(info.type(), net.minecraft.world.entity.MobCategory.MONSTER);
+            JsonObject json = new JsonObject();
+            json.addProperty("type", "neoforge:add_spawns");
+            json.addProperty("structures", "minecraft:fortress");
+            JsonObject spawner = new JsonObject();
+            spawner.addProperty("type", info.id().toString());
+            spawner.addProperty("weight", e.itemWeight);
+            spawner.addProperty("minCount", Math.max(1, e.minGroupCount));
+            spawner.addProperty("maxCount", Math.max(Math.max(1, e.minGroupCount), e.maxGroupCount));
+            json.add("spawners", spawner);
+            byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+            out.put("data/legacyconnector/neoforge/structure_modifier/fortress_spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json",
+                    () -> bytes);
         }
     }
 
@@ -223,7 +311,7 @@ public final class LegacyEntitySpawns {
         if (type != null && type.getCategory() == net.minecraft.world.entity.MobCategory.MISC && LegacyHosts.info(type) != null) adoptCategory(type, wanted);
     }
 
-    private static void adoptCategory(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
+    static void adoptCategory(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
         if (type == null || wanted == null || type.getCategory() == wanted) return;
         try {
             java.lang.reflect.Field f = org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(net.minecraft.world.entity.EntityType.class, "category");

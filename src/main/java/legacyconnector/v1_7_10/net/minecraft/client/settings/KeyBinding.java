@@ -80,8 +80,8 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public KeyBinding(KeyMapping existing) {
         this.description = existing.getName();
         this.category = existing.getCategory();
-        this.mcc$code = KeyCodes.fromGlfw(existing.getKey().getValue());
-        this.keyCodeDefault = KeyCodes.fromGlfw(existing.getDefaultKey().getValue());
+        this.mcc$code = mcc$legacyCode(existing.getKey());
+        this.keyCodeDefault = mcc$legacyCode(existing.getDefaultKey());
         this.modern = existing;
         this.mcc$fromGame = true;
         synchronized (KeyBinding.class) {
@@ -169,7 +169,11 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public int getKeyCode() {
         KeyMapping m = modern;
         if (m == null) return mcc$code;
-        var key = m.getKey();
+        return mcc$legacyCode(m.getKey());
+    }
+
+    /** A modern key in 1.7.10 codes: mouse buttons as button - 100 (vanilla's attack/use/pick block), keyboard keys through the key table. */
+    private static int mcc$legacyCode(com.mojang.blaze3d.platform.InputConstants.Key key) {
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
         return key.getValue() == com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue() ? 0 : KeyCodes.fromGlfw(key.getValue());
     }

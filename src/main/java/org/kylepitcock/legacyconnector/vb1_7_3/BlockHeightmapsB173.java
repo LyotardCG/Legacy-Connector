@@ -12,8 +12,8 @@ public final class BlockHeightmapsB173 {
     private static final EnumSet<Heightmap.Types> TYPES=EnumSet.of(Heightmap.Types.MOTION_BLOCKING,
             Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,Heightmap.Types.OCEAN_FLOOR);
     private BlockHeightmapsB173(){}
-    public static void register(net.neoforged.bus.api.IEventBus bus){
-        bus.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load event)->{
+    public static void register(net.minecraftforge.eventbus.api.IEventBus bus){
+        bus.addListener((net.minecraftforge.event.level.ChunkEvent.Load event)->{
             // Load can precede FULL promotion. Only access the supplied chunk, never the level or neighbors.
             if(event.getChunk() instanceof LevelChunk chunk&&refresh(chunk)&&!event.getLevel().isClientSide())
                 chunk.setUnsaved(true);

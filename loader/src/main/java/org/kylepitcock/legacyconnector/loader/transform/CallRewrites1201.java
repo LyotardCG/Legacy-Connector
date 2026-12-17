@@ -68,7 +68,8 @@ public final class CallRewrites1201 {
     private static final String ENTITY_RENDERERS_ADD_LAYERS =
             "net/neoforged/neoforge/client/event/EntityRenderersEvent$AddLayers";
     private static final String PROJECTILE_IMPACT_EVENT = "net/neoforged/neoforge/event/entity/ProjectileImpactEvent";
-    private static final String PROJECTILE_IMPACT_RESULT = PROJECTILE_IMPACT_EVENT + "$ImpactResult";
+    /** Forge's enum became the migrate class LegacyImpactResult (mc-classes.tsv); the class map runs before this pass. */
+    private static final String PROJECTILE_IMPACT_RESULT = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyImpactResult";
     private static final String PROJECTILE_IMPACT_RESULT_DESC = "L" + PROJECTILE_IMPACT_RESULT + ";";
     private static final String ADD_LAYERS_GET_RENDERER_1201_DESC =
             "(Lnet/minecraft/world/entity/EntityType;)Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;";
@@ -96,6 +97,32 @@ public final class CallRewrites1201 {
             new String[] {"post", "(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;)Z"},
             "net/minecraft/server/level/ServerPlayer.awardRecipesByKey([Lnet/minecraft/resources/ResourceLocation;)V",
             new String[] {"awardRecipesByKey", "(Lnet/minecraft/server/level/ServerPlayer;[Lnet/minecraft/resources/ResourceLocation;)V"});
+
+    /**
+     * Chunk-loaded checks (owner.name+desc to {helper name, helper descriptor}): on a server level they answer whether the full chunk is
+     * ready now, not whether it has a ticket, so the mod's next read of it cannot park the server thread (see {@code Compat1201.hasChunk}).
+     */
+    private static final Map<String, String[]> CHUNK_QUERIES = chunkQueries();
+
+    private static Map<String, String[]> chunkQueries() {
+        String reader = "Lnet/minecraft/world/level/LevelReader;";
+        String pos = "Lnet/minecraft/core/BlockPos;";
+        Map<String, String[]> m = new java.util.HashMap<>();
+        for (String owner : new String[] {"net/minecraft/world/level/LevelReader", "net/minecraft/world/level/LevelAccessor",
+                "net/minecraft/world/level/CommonLevelAccessor", "net/minecraft/world/level/WorldGenLevel",
+                "net/minecraft/world/level/ServerLevelAccessor", "net/minecraft/world/level/Level", "net/minecraft/server/level/ServerLevel"}) {
+            m.put(owner + ".hasChunk(II)Z", new String[] {"hasChunk", "(" + reader + "II)Z"});
+            m.put(owner + ".hasChunkAt(II)Z", new String[] {"hasChunkAt", "(" + reader + "II)Z"});
+            m.put(owner + ".hasChunkAt(" + pos + ")Z", new String[] {"hasChunkAt", "(" + reader + pos + ")Z"});
+        }
+        for (String owner : new String[] {"net/minecraft/world/level/Level", "net/minecraft/server/level/ServerLevel"}) {
+            m.put(owner + ".isLoaded(" + pos + ")Z", new String[] {"isLoaded", "(Lnet/minecraft/world/level/Level;" + pos + ")Z"});
+        }
+        for (String owner : new String[] {"net/minecraft/world/level/chunk/ChunkSource", "net/minecraft/server/level/ServerChunkCache"}) {
+            m.put(owner + ".hasChunk(II)Z", new String[] {"hasChunk", "(Lnet/minecraft/world/level/chunk/ChunkSource;II)Z"});
+        }
+        return Map.copyOf(m);
+    }
 
     private static final String BLOCK = "net/minecraft/world/level/block/Block";
     private static final String STEM_GROWN = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock";
@@ -159,7 +186,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode instruction = method.instructions.getFirst();
+            for (AbstractInsnNode instruction = method.instructions.get(0);
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -216,7 +243,7 @@ public final class CallRewrites1201 {
 
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode instruction = method.instructions.getFirst();
+            for (AbstractInsnNode instruction = method.instructions.get(0);
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof LdcInsnNode format)
@@ -302,7 +329,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (AbstractInsnNode instruction = method.instructions.getFirst();
+            for (AbstractInsnNode instruction = method.instructions.get(0);
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -324,7 +351,7 @@ public final class CallRewrites1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESTATIC && "java/lang/Enum".equals(c.owner)
                         && "valueOf".equals(c.name) && "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;".equals(c.desc)) {
                     c.owner = HELPERS;
@@ -341,7 +368,7 @@ public final class CallRewrites1201 {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
-            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = in.getNext()) {
                 if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKEVIRTUAL && "name".equals(c.name)
                         && "()Ljava/lang/String;".equals(c.desc)
                         && ("java/lang/Enum".equals(c.owner) || ATTRIBUTE_MODIFIER_OPERATION.equals(c.owner)
@@ -380,7 +407,7 @@ public final class CallRewrites1201 {
             if (method.instructions == null || method.instructions.size() == 0) continue;
 
             int propertiesLocal = -1;
-            for (AbstractInsnNode instruction = method.instructions.getFirst();
+            for (AbstractInsnNode instruction = method.instructions.get(0);
                     instruction != null;
                     instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)
@@ -427,7 +454,7 @@ public final class CallRewrites1201 {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             Deque<TypeInsnNode> news = new ArrayDeque<>();
             AbstractInsnNode next;
-            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = next) {
+            for (AbstractInsnNode in = m.instructions.get(0); in != null; in = next) {
                 // InsnList.set/remove clear the replaced node's links: take the successor first
                 next = in.getNext();
                 if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy && indy.bsmArgs != null) {
@@ -531,7 +558,9 @@ public final class CallRewrites1201 {
                         m.instructions.remove(call);
                         n++;
                     } else {
-                        String[] h = STATICS.get(call.owner + "." + call.name + call.desc);
+                        String key = call.owner + "." + call.name + call.desc;
+                        String[] h = STATICS.get(key);
+                        if (h == null && call.getOpcode() != Opcodes.INVOKESPECIAL) h = CHUNK_QUERIES.get(key); // super calls stay
                         if (h != null && call.getOpcode() != Opcodes.INVOKESTATIC) {
                             m.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, h[0], h[1], false));
                             n++;
@@ -551,7 +580,7 @@ public final class CallRewrites1201 {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode instruction = method.instructions.getFirst(); instruction != null; ) {
+            for (AbstractInsnNode instruction = method.instructions.get(0); instruction != null; ) {
                 AbstractInsnNode next = instruction.getNext();
                 if (!(instruction instanceof MethodInsnNode call)
                         || call.getOpcode() != Opcodes.INVOKEVIRTUAL

@@ -6,7 +6,10 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
-    "AttackArrowCheckHookMixin"
+    "AttackArrowCheckHookMixin",
+    "BlockPredicateLegacyBlocksMixin",
+    "StructureStartEmulationMixin",
+    "WorldGenRegionEmulationMixin"
   ],
   "injectors": {
     "defaultRequire": 0

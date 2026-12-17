@@ -4,7 +4,8 @@ package org.kylepitcock.legacyconnector.v1_20_1.migrate;
  * Stands in for {@code net.minecraft.world.entity.MobType} (1.20.1), which 1.21.1 replaced by entity type tags ({@code #minecraft:undead}...). The constants keep their
  * identity so {@code == MobType.UNDEAD} checks work; {@link MiscCompat#getMobType} answers from the tags.
  */
-public final class LegacyMobType {
+// not final: 1.20.1's MobType was an open class, and mods declare their own types as subclasses
+public class LegacyMobType {
     public static final LegacyMobType UNDEFINED = new LegacyMobType("undefined");
     public static final LegacyMobType UNDEAD = new LegacyMobType("undead");
     public static final LegacyMobType ARTHROPOD = new LegacyMobType("arthropod");

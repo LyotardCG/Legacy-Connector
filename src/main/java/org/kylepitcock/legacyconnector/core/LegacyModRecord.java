@@ -39,6 +39,27 @@ public final class LegacyModRecord {
     }
 
     /** The mod's jar also holds a coremod (FMLCorePluginContainsFMLMod); FML loaded those mods first. */
+    /**
+     * True for the copy of a mod that runs next to the same mod of another legacy version under its own id ({@code <id>_l<version>}, the loader's
+     * side-by-side libraries: EnderCore for 1.7.10 next to EnderCore for 1.12.2).
+     */
+    public boolean sideBySideCopy() {
+        // FML's id carries the suffix; the record's modernId stays the mod's own (registry namespace)
+        String fml = container != null ? container.getModId() : modernId;
+        return fml != null && version != null && fml.endsWith("_l" + version.replaceAll("[^a-z0-9]", ""));
+    }
+
+    /**
+     * The config folder this mod's legacy API hands it: the game's, or for a side-by-side copy {@code config/<version>/}, so the two versions
+     * of one mod never read each other's files (they share file names but not formats: 1.12.2 EnderCore's crop list broke the 1.7.10 one).
+     */
+    public java.io.File configDir(java.io.File base) {
+        if (!sideBySideCopy()) return base;
+        java.io.File own = new java.io.File(base, version);
+        own.mkdirs();
+        return own;
+    }
+
     public boolean inCoreModJar() {
         return metadata != null && metadata.has("inCoreModJar") && metadata.get("inCoreModJar").getAsBoolean();
     }

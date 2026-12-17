@@ -1,0 +1,48 @@
+# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/forge-members.tsv; helpers live in org/kylepitcock/legacyconnector/v1_19_2/migrate.
+# Columns as in the 1.20.1 file (its header, kept for reference):
+# Forge 1.20.1 members NeoForge 1.21.1 renamed: original-owner<TAB>name<TAB>new name (any descriptor; fields and methods)
+
+# ====================================================================================================
+# stage 1: tables (registry statics, constructor-to-factory rows, level/world/block/commands/network/chat rows, class moves)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+# Forge 43 -> 47: reach attributes, the capability holders that became ForgeCapabilities (the classes move in mc-classes.tsv), particle registration
+net/minecraftforge/common/ForgeMod	REACH_DISTANCE	BLOCK_REACH
+net/minecraftforge/common/ForgeMod	ATTACK_RANGE	ENTITY_REACH
+net/minecraftforge/items/CapabilityItemHandler	ITEM_HANDLER_CAPABILITY	ITEM_HANDLER
+net/minecraftforge/fluids/capability/CapabilityFluidHandler	FLUID_HANDLER_CAPABILITY	FLUID_HANDLER
+net/minecraftforge/fluids/capability/CapabilityFluidHandler	FLUID_HANDLER_ITEM_CAPABILITY	FLUID_HANDLER_ITEM
+net/minecraftforge/client/event/RegisterParticleProvidersEvent	register(Lnet/minecraft/core/particles/ParticleType;Lnet/minecraft/client/particle/ParticleEngine$SpriteParticleRegistration;)V	registerSpriteSet
+net/minecraftforge/client/event/RegisterParticleProvidersEvent	register(Lnet/minecraft/core/particles/ParticleType;Lnet/minecraft/client/particle/ParticleProvider;)V	registerSpecial
+
+
+# ====================================================================================================
+# stage 2: stand-ins (creative tabs, Material, com.mojang.math, damage sources, entities, loot)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 3: client (GUI, rendering, client other)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ====================================================================================================
+# stage 4: data and worldgen (smithing, recipes, worldgen rows, datagen stripping, atlas listing)
+# Rows of this stage only go between this marker and the next one (keeps parallel work mergeable).
+# ====================================================================================================
+
+
+
+
+
+# ==================================================================================================== end
+# Forge 43 still had the deprecated MessageBuilder.consumer (network thread; the handler enqueues its own work), gone in 1.19.3: consumerNetworkThread
+net/minecraftforge/network/simple/SimpleChannel$MessageBuilder	consumer	consumerNetworkThread	hand

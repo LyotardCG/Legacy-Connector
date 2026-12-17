@@ -35,10 +35,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Graphical test ({@code -Dlegacyconnector.screenshotTest=true}): creates a world, flies around, builds showcase platforms of
- * legacy blocks, fills the inventory with legacy items and writes a screenshot after each step, then quits. The
+ * legacy blocks, shows the legacy items in an opened double chest and writes a screenshot after each step, then quits. The
  * screenshots go to {@code legacyconnector.screenshotDir} (default {gameDir}/shots), so what the game really draws can be looked at.
  *
- * <p>Properties: {@code legacyconnector.shotWorldType} (preset id such as biomesoplenty:biomesop), {@code legacyconnector.shotMods}
+ * <p>Properties: {@code legacyconnector.shotWorldType} (preset id such as biomesoplenty:biomesop, or {@code void}), {@code legacyconnector.shotMods}
  * (comma list; default every legacy mod), {@code legacyconnector.shotBlocksPerMod} (default 24), {@code legacyconnector.shotItemsPerMod}
  * (default 36), {@code legacyconnector.shotTour} (terrain shots, default 6), {@code legacyconnector.shotSeed}.</p>
  */
@@ -48,7 +48,19 @@ public final class WorldScreenshotTest {
     private static final Deque<Action> QUEUE = new ArrayDeque<>();
     private static File dir;
     private static long ticks;
+    /** The run stops when no screenshot was written for this long (a whole pack takes far longer than this in total). */
     private static final long WATCHDOG_TICKS = 20L * 60 * 25;
+    /** shotPace=ready: waits end when the world around is loaded and drawn (tick-driven); fixed: the old fixed tick counts. */
+    private static final boolean READY = !"fixed".equals(Flags.SHOT_PACE.get("ready"));
+    /** PNG encoding and writing happen off the render thread, in order; the run waits for them before it quits. */
+    private static final java.util.concurrent.ExecutorService WRITER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "LegacyConnector screenshot writer");
+        t.setDaemon(true);
+        return t;
+    });
+    /** Where the last showcase placed its blocks and the block each should become (the ready pace waits for the client to have them). */
+    private static final List<Map.Entry<BlockPos, net.minecraft.world.level.block.Block>> placed = new ArrayList<>();
+    private static net.minecraft.world.phys.Vec3 cameraTarget;
 
     private interface Action {
         /** @return true when finished (called once per client tick). */
@@ -59,7 +71,28 @@ public final class WorldScreenshotTest {
 
     public static void register() {
         if (Flags.SCREENSHOT_TEST.get() == null) return;
+        TestWindow.register();
+        // muted from launch: on the first client tick that has a sound engine (the loading and title screens play sounds before any world
+        // exists; during mod construction there is none yet, and setting a volume then fails), on the title screen and again on login.
+        // Session only, never saved.
+        boolean[] mutedOnce = {false};
+        MinecraftForge.EVENT_BUS.addListener((ClientTickEvent.Pre e) -> {
+            if (!mutedOnce[0] && Minecraft.getInstance().getSoundManager() != null) {
+                mutedOnce[0] = true;
+                mute();
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> mute());
+        boolean[] jadeChecked = {false};
         MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Opening e) -> {
+            // a development game runs Jade's dev-only translation check when the first screen after loading is set up (the title screen or a
+            // mod's notice screen); its AssertionError makes Minecraft roll back and repeat the whole first resource reload. Opening is posted
+            // before that screen's init, where Jade checks.
+            if (!jadeChecked[0]) {
+                jadeChecked[0] = true;
+                org.kylepitcock.legacyconnector.compat.jade.JadeDevCheck.skipInTestRun();
+            }
+            if (e.getNewScreen() instanceof TitleScreen) mute();
             // A fresh game directory opens the narrator/accessibility onboarding first and waits for a click: skip it.
             // So do the loading warnings (a legacy mod's missing dependency): the test goes on to the title screen.
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen
@@ -72,6 +105,20 @@ public final class WorldScreenshotTest {
             Minecraft.getInstance().tell(WorldScreenshotTest::begin);
         });
         MinecraftForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> onTick());
+    }
+
+    /** Every sound category at zero for this session (the options are not saved), unless {@code legacyconnector.shotSound} asks for sound. */
+    private static void mute() {
+        if (Flags.SHOT_SOUND.on()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.options == null || mc.getSoundManager() == null) return;
+        for (net.minecraft.sounds.SoundSource s : net.minecraft.sounds.SoundSource.values()) mc.options.getSoundSourceOptionInstance(s).set(0.0);
+        try {
+            mc.getMusicManager().stopPlaying();
+            mc.getSoundManager().stop();
+        } catch (RuntimeException ignored) {
+            // the sound engine is not up yet: the zero volumes are enough
+        }
     }
 
     private static int intProp(Flags key, int def) {
@@ -91,6 +138,31 @@ public final class WorldScreenshotTest {
         mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
         mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
         mc.options.renderDistance().set(intProp(Flags.SHOT_RENDER_DISTANCE, 16));
+        if ("renderoracle".equals(Flags.SHOT_SCENARIO.get(""))) {
+            // the rendering oracle (docs/wiki/Development.md, "Rendering oracle"): legacy GL scenarios against a CPU reference, then quit;
+            // silent for this session only (the options are never saved)
+            for (net.minecraft.sounds.SoundSource s : net.minecraft.sounds.SoundSource.values()) mc.options.getSoundSourceOptionInstance(s).set(0.0);
+            int[] quiet = {0};
+            add(m -> (quiet[0] = m.getOverlay() == null ? quiet[0] + 1 : 0) > 100, run(m -> {
+                org.kylepitcock.legacyconnector.client.renderoracle.RenderOracle.run(Flags.RENDER_ORACLE.get(""));
+                flushShots();
+                LOG.info("Screenshot test finished");
+                m.stop();
+            }));
+            return;
+        }
+        if ("glslcensus".equals(Flags.SHOT_SCENARIO.get(""))) {
+            // the shader census (docs/wiki/Development.md, "Shader census"): every legacy program the mods made is translated and linked, then quit
+            for (net.minecraft.sounds.SoundSource s : net.minecraft.sounds.SoundSource.values()) mc.options.getSoundSourceOptionInstance(s).set(0.0);
+            int[] quiet = {0};
+            add(m -> (quiet[0] = m.getOverlay() == null ? quiet[0] + 1 : 0) > 100, run(m -> {
+                org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.census(dir.toPath().resolve("glsl-census.txt"));
+                flushShots();
+                LOG.info("Screenshot test finished");
+                m.stop();
+            }));
+            return;
+        }
         if (Flags.SHOT_SCENARIO.get("").startsWith("title")) {
             // stays on the title screen (whatever a mod's menu made of it), shoots it and quits
             int[] quiet = {0};
@@ -112,6 +184,7 @@ public final class WorldScreenshotTest {
                         java.util.Arrays.toString(vp), org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST), org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING),
                         m.getMainRenderTarget().frameBufferId, m.getWindow().getWidth(), m.getWindow().getHeight(), m.getMainRenderTarget().width, m.getMainRenderTarget().height, m.getOverlay());
             }), shot("title"), run(m -> {
+                flushShots();
                 LOG.info("Screenshot test finished");
                 m.stop();
             }));
@@ -130,6 +203,14 @@ public final class WorldScreenshotTest {
         String type = Flags.SHOT_WORLD_TYPE.get("");
         long seed = Long.parseLong(Flags.SHOT_SEED.get("20241022"));
         String existing = Flags.SHOT_LOAD_WORLD.get("");
+        if (!existing.isEmpty() && !mc.getLevelSource().levelExists(existing)) {
+            // pack runs keep their world: the first run creates it under this name (folder), later runs open it (no new terrain to generate)
+            LOG.info("Creating the screenshot world '{}' to keep (type '{}', seed {}), shots go to {}", existing, type, seed, dir);
+            net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, new TitleScreen());
+            QUEUE.add(createWorld(type, String.valueOf(seed), existing));
+            queueScript();
+            return;
+        }
         if (!existing.isEmpty()) {
             // a copy of a real save (big packs whose create-world flow a script cannot drive): opened like the world list does
             LOG.info("Opening the existing world '{}', shots go to {}", existing, dir);
@@ -140,13 +221,13 @@ public final class WorldScreenshotTest {
         LOG.info("Creating the screenshot world through the create-world screen (type '{}', seed {}), shots go to {}", type, seed, dir);
         net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, new TitleScreen());
         // The screen builds itself asynchronously; configure it like a player would, then press "Create New World".
-        QUEUE.add(createWorld(type, String.valueOf(seed)));
+        QUEUE.add(createWorld(type, String.valueOf(seed), "LegacyConnectorShots" + System.currentTimeMillis()));
         queueScript();
     }
 
     // ------------------------------------------------------------------ script
 
-    private static Action createWorld(String type, String seed) {
+    private static Action createWorld(String type, String seed, String worldName) {
         int[] waited = {0};
         return mc -> {
             if (!(mc.screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen screen)) {
@@ -156,13 +237,15 @@ public final class WorldScreenshotTest {
             }
             if (++waited[0] < 20) return false;
             var state = screen.getUiState();
-            state.setName("LegacyConnectorShots" + System.currentTimeMillis());
+            state.setName(worldName);
             state.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
             state.setDifficulty(Difficulty.PEACEFUL);
             state.setAllowCommands(true);
             state.setSeed(seed);
             if (!type.isEmpty()) {
-                var wanted = ResourceLocation.parse(type);
+                // "void": vanilla's flat preset "The Void" (air, a small stone platform at spawn), for block and mob checks with no terrain
+                boolean voidWorld = type.equals("void");
+                var wanted = ResourceLocation.parse(voidWorld ? "minecraft:flat" : type);
                 boolean found = false;
                 var all = new ArrayList<>(state.getNormalPresetList());
                 all.addAll(state.getAltPresetList());
@@ -172,6 +255,14 @@ public final class WorldScreenshotTest {
                         state.setWorldType(entry);
                         found = true;
                     }
+                }
+                if (found && voidWorld) {
+                    state.updateDimensions((registries, dims) -> {
+                        var preset = registries.registryOrThrow(net.minecraft.core.registries.Registries.FLAT_LEVEL_GENERATOR_PRESET)
+                                .getHolderOrThrow(net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets.THE_VOID);
+                        return dims.replaceOverworldGenerator(registries,
+                                new net.minecraft.world.level.levelgen.FlatLevelSource(preset.value().settings()));
+                    });
                 }
                 if (!found) {
                     var names = new ArrayList<String>();
@@ -203,8 +294,81 @@ public final class WorldScreenshotTest {
     }
 
     private static Action waitForTerrain(int minTicks) {
+        // ready pace: the chunks around must be there too (an empty client world has nothing left to draw either)
+        if (READY) return settle(0, Math.min(minTicks, 20), Math.max(600, minTicks * 4));
         int[] t = {0};
         return mc -> ++t[0] >= minTicks && mc.levelRenderer.hasRenderedAllSections();
+    }
+
+    // ---- tick-driven readiness (shotPace=ready; shotPace=fixed keeps the fixed tick counts given as the first argument) ----
+
+    /** Every chunk within the render distance (less one, as a circle) around the camera is on the client and every visible section is compiled. */
+    private static boolean worldDrawn(Minecraft mc) {
+        if (mc.level == null || mc.player == null) return false;
+        int r = Math.max(1, mc.options.getEffectiveRenderDistance() - 1);
+        net.minecraft.world.level.ChunkPos c = mc.player.chunkPosition();
+        var chunks = mc.level.getChunkSource();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz > r * r) continue;
+                if (!chunks.hasChunk(c.x + dx, c.z + dz)) return false;
+            }
+        }
+        return mc.levelRenderer.hasRenderedAllSections();
+    }
+
+    /**
+     * Waits for the world around the camera: {@code fixed} ticks with the fixed pace; with the ready pace at least {@code min} ticks (the round
+     * trip of a command that was just sent), then until {@link #worldDrawn} holds on three ticks in a row, at most {@code max} ticks (logged).
+     */
+    private static Action settle(int fixed, int min, int max) {
+        if (!READY) return wait(fixed);
+        int[] t = {0, 0};
+        return mc -> {
+            t[0]++;
+            t[1] = worldDrawn(mc) ? t[1] + 1 : 0;
+            if (t[0] >= min && t[1] >= 3) return true;
+            if (t[0] >= max) {
+                LOG.info("Screenshot wait: the world around was not drawn after {} ticks, going on", max);
+                return true;
+            }
+            return false;
+        };
+    }
+
+    /**
+     * After a showcase: {@code fixed} ticks with the fixed pace; with the ready pace until the client has every placed block (the block the
+     * setblock asked for, or anything after 40 ticks: some blocks turn into others when placed) and the camera is where the showcase put it,
+     * then until the sections are drawn ({@link #settle}).
+     */
+    private static Action showcasePlaced(int fixed) {
+        if (!READY) return wait(fixed);
+        int[] t = {0};
+        Action drawn = settle(0, 1, 200);
+        boolean[] arrived = {false};
+        return mc -> {
+            if (!arrived[0]) {
+                t[0]++;
+                boolean ok = t[0] >= 3 && mc.player != null && (cameraTarget == null || horizontalDistanceSqr(mc.player.position(), cameraTarget) < 0.01);
+                for (int i = 0; ok && i < placed.size(); i++) {
+                    var p = placed.get(i);
+                    var state = mc.level.getBlockState(p.getKey());
+                    ok = t[0] >= 40 ? true : state.getBlock() == p.getValue();
+                }
+                if (t[0] >= 200) {
+                    LOG.info("Screenshot wait: showcase blocks not all on the client after 200 ticks, going on");
+                    ok = true;
+                }
+                arrived[0] = ok;
+                return false;
+            }
+            return drawn.tick(mc);
+        };
+    }
+
+    private static double horizontalDistanceSqr(net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b) {
+        double dx = a.x - b.x, dz = a.z - b.z;
+        return dx * dx + dz * dz;
     }
 
     private static Action command(String c) {
@@ -240,18 +404,41 @@ public final class WorldScreenshotTest {
 
     private static Action shot(String name) {
         int[] t = {0};
+        // the chat is cleared, then a frame or two is drawn without it (fixed pace: 4 ticks after 8)
+        int clearAt = READY ? 1 : 8;
+        int takeAt = READY ? 3 : 12;
         return mc -> {
-            if (++t[0] == 8) mc.gui.getChat().clearMessages(false);
-            if (t[0] < 12) return false;
-            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-                File file = new File(dir, name + ".png");
-                image.writeToFile(file);
-                LOG.info("Screenshot {}", file.getName());
+            if (++t[0] == clearAt) mc.gui.getChat().clearMessages(false);
+            if (t[0] < takeAt) return false;
+            ticks = 0; // the watchdog counts from the last shot
+            NativeImage image;
+            try {
+                image = Screenshot.takeScreenshot(mc.getMainRenderTarget());
             } catch (Exception e) {
                 LOG.error("Screenshot {} failed", name, e);
+                return true;
             }
+            File file = new File(dir, name + ".png");
+            WRITER.execute(() -> {
+                try (image) {
+                    image.writeToFile(file);
+                    LOG.info("Screenshot {}", file.getName());
+                } catch (Exception e) {
+                    LOG.error("Screenshot {} failed", name, e);
+                }
+            });
             return true;
         };
+    }
+
+    /** Waits for the screenshots still being written (called before the game stops). */
+    private static void flushShots() {
+        WRITER.shutdown();
+        try {
+            if (!WRITER.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS)) LOG.error("Screenshots still being written after 60 s");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static Action run(java.util.function.Consumer<Minecraft> r) {
@@ -314,6 +501,7 @@ public final class WorldScreenshotTest {
                 else add(command(c), wait(30));
             }
             add(run(mc -> {
+                flushShots();
                 LOG.info("Screenshot test finished");
                 mc.stop();
             }));
@@ -357,6 +545,7 @@ public final class WorldScreenshotTest {
                 }), wait(30), shot("creative_" + modWanted), run(mc -> mc.setScreen(null)));
             }
             add(run(mc -> {
+                flushShots();
                 LOG.info("Screenshot test finished");
                 mc.stop();
             }));
@@ -378,21 +567,33 @@ public final class WorldScreenshotTest {
             queueGuiScenario();
             return;
         }
+        if ("machines".equals(Flags.SHOT_SCENARIO.get())) {
+            // every legacy machine fed its first recipe and powered, then its GUI photographed (compat/nei/MachineAudit)
+            add(waitForWorld(), wait(40), command("gamemode creative"), command("time set noon"), command("gamerule doDaylightCycle false"),
+                    command("gamerule doMobSpawning false"), waitForTerrain(60));
+            add(mc -> org.kylepitcock.legacyconnector.compat.nei.MachineAudit.tick(mc, WorldScreenshotTest::shotNow));
+            add(run(mc -> {
+                flushShots();
+                LOG.info("Screenshot test finished");
+                mc.stop();
+            }));
+            return;
+        }
         // terrain tour: spectator camera above the surface at spread-out places, four headings and a straight-down shot
         for (int i = 0; i < tour; i++) {
             int x = (int) (Math.cos(i * 1.1) * 220 * (i + 1) / 2);
             int z = (int) (Math.sin(i * 1.1) * 220 * (i + 1) / 2);
-            add(run(mc -> {}), command("tp @s " + x + " 200 " + z), wait(100), waitForTerrain(120));
+            add(run(mc -> {}), command("tp @s " + x + " 200 " + z), settle(100, 5, 1200), waitForTerrain(120));
             int idx = i;
             add(run(mc -> {
                 int y = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 mc.player.connection.sendCommand("tp @s " + x + " " + (y + 6) + " " + z);
-            }), wait(60), waitForTerrain(20));
-            for (int h = 0; h < 4; h++) add(look(h * 90f, 15f), wait(8), shot("terrain_" + idx + "_h" + h));
-            add(look(0f, 90f), wait(8), shot("terrain_" + idx + "_down"));
-            add(look(30f, 25f), debug(true), wait(8), shot("terrain_" + idx + "_debug"), debug(false));
+            }), settle(60, 5, 600), waitForTerrain(20));
+            for (int h = 0; h < 4; h++) add(look(h * 90f, 15f), settle(8, 2, 200), shot("terrain_" + idx + "_h" + h));
+            add(look(0f, 90f), settle(8, 2, 200), shot("terrain_" + idx + "_down"));
+            add(look(30f, 25f), debug(true), settle(8, 2, 200), shot("terrain_" + idx + "_debug"), debug(false));
             // from far above, straight down: shows how big the biomes are
-            add(command("tp @s " + x + " 300 " + z), wait(60), waitForTerrain(40), look(0f, 90f), wait(8), shot("terrain_" + idx + "_overview"));
+            add(command("tp @s " + x + " 300 " + z), settle(60, 5, 1200), waitForTerrain(40), look(0f, 90f), settle(8, 2, 200), shot("terrain_" + idx + "_overview"));
         }
         // block showcases
         String modsProp = Flags.SHOT_MODS.get("");
@@ -400,21 +601,44 @@ public final class WorldScreenshotTest {
         if (onlyBlocks.size() == 1 && onlyBlocks.get(0).isEmpty()) onlyBlocks = List.of();
         List<String> mods = new ArrayList<>();
         Map<String, List<ResourceLocation>> blocks = new LinkedHashMap<>();
-        for (var e : BuiltInRegistries.BLOCK.entrySet()) {
+        for (var e : inIdOrder(BuiltInRegistries.BLOCK)) {
             if (!(e.getValue() instanceof LegacyBlockAdapter a0) || a0.isFlattenedMember()) continue;
             ResourceLocation id = e.getKey().location();
             if (!modsProp.isEmpty() && !java.util.Arrays.asList(modsProp.split(",")).contains(id.getNamespace())) continue;
             if (!onlyBlocks.isEmpty() && !onlyBlocks.contains(id.toString())) continue;
             blocks.computeIfAbsent(id.getNamespace(), k -> new ArrayList<>()).add(id);
         }
-        add(command("gamemode creative"), command("tp @s 0 200 0"), wait(60), look(0f, 20f), wait(10), shot("hud_creative"));
+        // Forge 1.20.1 mods register ordinary blocks under their own namespace (no adapter): spread over each mod's registry
+        java.util.Set<String> mods1201 = org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.modIds();
+        java.util.Set<String> skip = new java.util.HashSet<>(java.util.Arrays.asList(Flags.SHOT_SKIP.get("").split(",")));
+        skip.remove("");
+        java.util.Set<String> skipBlocks = new java.util.HashSet<>(java.util.Arrays.asList(Flags.SHOT_SKIP_BLOCKS.get("").split(",")));
+        if (!mods1201.isEmpty()) {
+            Map<String, List<ResourceLocation>> all = new LinkedHashMap<>();
+            for (var e : inIdOrder(BuiltInRegistries.BLOCK)) {
+                ResourceLocation id = e.getKey().location();
+                if (!mods1201.contains(id.getNamespace()) || e.getValue().defaultBlockState().isAir()) continue;
+                // a block without an item is technical (a mod's render or placeholder block, a fluid's block): only the mod's own code places it, with the
+                // data its block entity needs; set bare, a mod's render block crashed the server on its first update packet (a null list it fills on use)
+                if (e.getValue().asItem() == net.minecraft.world.item.Items.AIR) continue;
+                if (skip.contains(id.getNamespace()) || skipBlocks.contains(id.getNamespace()) || skip.contains(id.toString())) continue;
+                if (!modsProp.isEmpty() && !java.util.Arrays.asList(modsProp.split(",")).contains(id.getNamespace())) continue;
+                if (!onlyBlocks.isEmpty() && !onlyBlocks.contains(id.toString())) continue;
+                all.computeIfAbsent(id.getNamespace(), k -> new ArrayList<>()).add(id);
+            }
+            all.forEach((ns, ids) -> blocks.put(ns, spread(ids, perModBlocks)));
+            LOG.info("Forge 1.20.1 mods with blocks to show: {} of {}", all.size(), mods1201.size());
+        }
+        add(command("gamemode creative"), command("tp @s 0 200 0"), settle(60, 5, 600), look(0f, 20f), settle(10, 2, 200), shot("hud_creative"));
+        // the held item (a pack's starting kit) covered part of every later shot: the hand is not drawn from here on
+        add(run(mc -> mc.gameRenderer.setRenderHand(false)));
         for (var entry : blocks.entrySet()) {
             List<ResourceLocation> ids = entry.getValue();
             for (int start = 0, part = 0; start < Math.min(ids.size(), perModBlocks); start += 12, part++) {
                 int from = start;
                 int to = Math.min(Math.min(ids.size(), perModBlocks), start + 12);
                 String name = "blocks_" + entry.getKey() + "_" + part;
-                add(run(mc -> buildShowcase(mc, ids.subList(from, to))), wait(50), look(0f, 20f), wait(15), shot(name));
+                add(run(mc -> buildShowcase(mc, ids.subList(from, to))), showcasePlaced(50), look(0f, 20f), settle(15, 2, 200), shot(name));
             }
         }
         // items in the inventory
@@ -426,21 +650,53 @@ public final class WorldScreenshotTest {
                 items.computeIfAbsent(id.getNamespace(), k -> new ArrayList<>()).add(id);
             }
         }
+        if (!mods1201.isEmpty()) {
+            Map<String, List<ResourceLocation>> all = new LinkedHashMap<>();
+            for (var e : inIdOrder(BuiltInRegistries.ITEM)) {
+                ResourceLocation id = e.getKey().location();
+                if (!mods1201.contains(id.getNamespace()) || skip.contains(id.getNamespace()) || skip.contains(id.toString())) continue;
+                if (!modsProp.isEmpty() && !java.util.Arrays.asList(modsProp.split(",")).contains(id.getNamespace())) continue;
+                all.computeIfAbsent(id.getNamespace(), k -> new ArrayList<>()).add(id);
+            }
+            all.forEach((ns, ids) -> items.put(ns, spread(ids, perModItems)));
+            LOG.info("Forge 1.20.1 mods with items to show: {} of {}", all.size(), mods1201.size());
+        }
         for (var entry : items.entrySet()) {
             List<ResourceLocation> ids = entry.getValue();
             int cap = Math.min(ids.size(), perModItems);
-            for (int start = 0, part = 0; start < cap; start += 36, part++) {
-                int from = start;
-                int to = Math.min(cap, start + 36);
-                add(command("gamemode survival"), command("clear @s"));
-                for (int i = from; i < to; i++) add(command("give @s " + ids.get(i) + " 1"));
-                add(wait(10), run(mc -> mc.setScreen(new InventoryScreen(mc.player))), wait(10), shot("items_" + entry.getKey() + "_" + part), run(mc -> mc.setScreen(null)));
+            for (int start = 0, part = 0; start < cap; start += CHEST_SLOTS, part++) {
+                List<ResourceLocation> chunk = ids.subList(start, Math.min(cap, start + CHEST_SLOTS));
+                add(command("gamemode creative"), command("clear @s"), command("tp @s " + CHEST_X + ".0 " + CHEST_Y + " " + (CHEST_Z - 2) + ".0 0 30"), wait(20),
+                        run(mc -> fillDoubleChest(mc, chunk)), wait(20), run(WorldScreenshotTest::openDoubleChest), wait(15),
+                        shot("items_" + entry.getKey() + "_" + part), run(mc -> {
+                            if (mc.player != null) mc.player.closeContainer();
+                        }));
             }
         }
+        queueStands(items.keySet(), intProp(Flags.SHOT_STANDS_PER_MOD, 6));
         add(run(mc -> {
+            flushShots();
             LOG.info("Screenshot test finished");
             mc.stop();
         }));
+    }
+
+    /** Up to {@code n} entries spread evenly over {@code ids} (all of them when there are no more than {@code n}). */
+    /**
+     * A registry's entries in id (registration) order. {@code entrySet()} follows the identity hash codes of the keys, which change on every launch, so the
+     * shot list (which blocks and items of a mod are shown) would differ from run to run and screenshots of two runs could not be compared.
+     */
+    static <T> List<Map.Entry<net.minecraft.resources.ResourceKey<T>, T>> inIdOrder(net.minecraft.core.Registry<T> registry) {
+        List<Map.Entry<net.minecraft.resources.ResourceKey<T>, T>> out = new ArrayList<>(registry.entrySet());
+        out.sort(java.util.Comparator.comparingInt(e -> registry.getId(e.getValue())));
+        return out;
+    }
+
+    static <T> List<T> spread(List<T> ids, int n) {
+        if (ids.size() <= n || n <= 0) return ids.size() <= n ? ids : List.of();
+        List<T> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(ids.get((int) ((long) i * ids.size() / n)));
+        return out;
     }
 
     /** Reflective probe of Twilight Forest's portal conditions on the server thread (development diagnostics). */
@@ -508,7 +764,7 @@ public final class WorldScreenshotTest {
             if (part.endsWith(":all")) {
                 String ns = part.substring(0, part.length() - 4);
                 List<ResourceLocation> all = new ArrayList<>();
-                for (var e : registry.entrySet()) {
+                for (var e : inIdOrder(registry)) {
                     if (!e.getKey().location().getNamespace().equals(ns)) continue;
                     if (legacyBlocksOnly && !(e.getValue() instanceof LegacyBlockAdapter a0 && !a0.isFlattenedMember())) continue;
                     all.add(e.getKey().location());
@@ -591,6 +847,7 @@ public final class WorldScreenshotTest {
             }), wait(60), look(0f, 14f), hideGui(true), wait(40), shot("gallery_entities"));
         }
         add(run(mc -> {
+            flushShots();
             LOG.info("Screenshot test finished");
             mc.stop();
         }));
@@ -607,7 +864,7 @@ public final class WorldScreenshotTest {
         String modsProp = Flags.SHOT_MODS.get("");
         int cap = intProp(Flags.SHOT_BLOCKS_PER_MOD, 24);
         Map<String, List<ResourceLocation>> byMod = new LinkedHashMap<>();
-        for (var e : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+        for (var e : inIdOrder(BuiltInRegistries.ENTITY_TYPE)) {
             ResourceLocation id = e.getKey().location();
             if (id.getNamespace().equals("minecraft")) continue;
             if (!modsProp.isEmpty() && !java.util.Arrays.asList(modsProp.split(",")).contains(id.getNamespace())) continue;
@@ -671,6 +928,7 @@ public final class WorldScreenshotTest {
             }
         }
         add(run(mc -> {
+            flushShots();
             LOG.info("Screenshot test finished");
             mc.stop();
         }));
@@ -696,6 +954,7 @@ public final class WorldScreenshotTest {
                 run(mc -> mc.player.connection.sendCommand("tp @s " + (at[0] - 40) + " 95 " + (at[1] - 40))), wait(120), waitForTerrain(100),
                 look(-45f, 25f), wait(8), shot("village_oblique"),
                 run(mc -> {
+                    flushShots();
                     LOG.info("Screenshot test finished");
                     mc.stop();
                 }));
@@ -709,7 +968,7 @@ public final class WorldScreenshotTest {
         Map<String, Integer> perMod = new LinkedHashMap<>();
         // (block, metadata) pairs: metadata from the property, or "variants" = the block item's registered subtypes
         List<Object[]> targets = new ArrayList<>();
-        for (var e : BuiltInRegistries.BLOCK.entrySet()) {
+        for (var e : inIdOrder(BuiltInRegistries.BLOCK)) {
             if (!(e.getValue() instanceof LegacyBlockAdapter adapter) || adapter.isFlattenedMember()) continue;
             ResourceLocation id = e.getKey().location();
             if (!modsProp.isEmpty() && !java.util.Arrays.asList(modsProp.split(",")).contains(id.getNamespace())) continue;
@@ -772,6 +1031,7 @@ public final class WorldScreenshotTest {
             }), wait(2));
         }
         add(run(mc -> {
+            flushShots();
             LOG.info("Screenshot test finished");
             mc.stop();
         }));
@@ -806,12 +1066,199 @@ public final class WorldScreenshotTest {
             mc.player.connection.sendCommand("tp @s " + x + " " + (y - 2) + " " + z);
         }), wait(100), shot("portal_enter"), run(mc -> {
             LOG.info("PORTAL TEST: player dimension {}", mc.level.dimension().location());
+            flushShots();
             LOG.info("Screenshot test finished");
             mc.stop();
         }));
     }
 
     /** A stone platform in front of the player with the blocks in rows of six, two blocks apart. */
+    /** Item shots show the items in an opened double chest (54 slots), high above the showcases. */
+    private static final int CHEST_SLOTS = 54, CHEST_X = 0, CHEST_Y = 230, CHEST_Z = 0;
+
+    /**
+     * A double chest facing north at ({@code CHEST_X}, {@code CHEST_Y}, {@code CHEST_Z}) and the block east of it (facing north, the "left" half
+     * connects east), filled with one of each item: the first 27 in the east half (type=right, the upper rows of the chest screen), the rest in the west half.
+     */
+    private static void fillDoubleChest(Minecraft mc, List<ResourceLocation> ids) {
+        var conn = mc.player.connection;
+        int x = CHEST_X, y = CHEST_Y, z = CHEST_Z;
+        conn.sendCommand("fill " + (x - 3) + " " + y + " " + (z - 4) + " " + (x + 4) + " " + (y + 3) + " " + (z + 2) + " minecraft:air");
+        conn.sendCommand("fill " + (x - 3) + " " + (y - 1) + " " + (z - 4) + " " + (x + 4) + " " + (y - 1) + " " + (z + 2) + " minecraft:smooth_stone");
+        conn.sendCommand("setblock " + x + " " + y + " " + z + " minecraft:chest[facing=north,type=left]");
+        conn.sendCommand("setblock " + (x + 1) + " " + y + " " + z + " minecraft:chest[facing=north,type=right]");
+        LOG.info("Chest items: {}", ids);
+        // the creative tab's stack of each item, as for the armor stands (a bare one of an item built from stack data shows nothing or a missing model)
+        Map<net.minecraft.world.item.Item, net.minecraft.world.item.ItemStack> listed = tabStacks(mc);
+        var server = mc.getSingleplayerServer();
+        var dimension = mc.player.level().dimension();
+        if (server == null) return;
+        server.execute(() -> {
+            var level = server.getLevel(dimension);
+            if (level == null) return;
+            for (int i = 0; i < ids.size(); i++) {
+                var item = BuiltInRegistries.ITEM.get(ids.get(i));
+                var stack = listed.containsKey(item) ? listed.get(item).copyWithCount(1) : new net.minecraft.world.item.ItemStack(item);
+                if (level.getBlockEntity(new BlockPos(x + 1 - i / 27, y, z)) instanceof net.minecraft.world.Container chest) chest.setItem(i % 27, stack);
+            }
+        });
+    }
+
+    /**
+     * Armor stand shots: a row of stands wearing a mod's armor and holding its tools, weapons and shields, seen from the front with the GUI hidden. The
+     * chest shots only show inventory icons; this shows the armor layers and the third-person (held) item models. East of the item chest.
+     */
+    private static final int STANDS_X = 40, STANDS_Y = 230, STANDS_Z = 0;
+
+    /** Where an item goes on a stand; {@code NONE} items are not shown. */
+    enum StandSlot { HEAD, CHEST, LEGS, FEET, MAIN_HAND, OFF_HAND, NONE }
+
+    private static final StandSlot[] ARMOR_SLOTS = {StandSlot.HEAD, StandSlot.CHEST, StandSlot.LEGS, StandSlot.FEET};
+
+    /**
+     * The stands of one mod, at most {@code max}: each piece of armor goes on the first stand whose slot is still free (sets registered helmet to boots end up
+     * on one stand), main-hand and off-hand items one per stand in order. Each stand is {@code [head, chest, legs, feet, main hand, off hand]}, null = empty.
+     */
+    static <T> List<List<T>> planStands(List<T> items, java.util.function.Function<T, StandSlot> slotOf, int max) {
+        List<List<T>> stands = new ArrayList<>();
+        int[] nextHand = new int[2];
+        for (T item : items) {
+            StandSlot slot = slotOf.apply(item);
+            if (slot == null || slot == StandSlot.NONE) continue;
+            int index = slot.ordinal();
+            int from = slot == StandSlot.MAIN_HAND ? nextHand[0] : slot == StandSlot.OFF_HAND ? nextHand[1] : 0;
+            int at = -1;
+            for (int i = from; i < max; i++) {
+                if (i >= stands.size() || stands.get(i).get(index) == null) {
+                    at = i;
+                    break;
+                }
+            }
+            if (at < 0) continue;
+            while (stands.size() <= at) stands.add(new ArrayList<>(java.util.Collections.nCopies(6, (T) null)));
+            stands.get(at).set(index, item);
+            if (slot == StandSlot.MAIN_HAND) nextHand[0] = at + 1;
+            if (slot == StandSlot.OFF_HAND) nextHand[1] = at + 1;
+        }
+        return stands;
+    }
+
+    /** Where a stand shows {@code item}: its armor slot, a hand for tools, weapons and shields (block items and anything else: NONE). */
+    private static StandSlot standSlot(net.minecraft.world.item.Item item) {
+        try {
+            var stack = new net.minecraft.world.item.ItemStack(item);
+            net.minecraft.world.entity.EquipmentSlot slot = stack.getEquipmentSlot();
+            if (slot == null) {
+                var equipable = net.minecraft.world.item.Equipable.get(stack);
+                if (equipable != null) slot = equipable.getEquipmentSlot();
+            }
+            if (slot != null && slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) {
+                return switch (slot) {
+                    case HEAD -> StandSlot.HEAD;
+                    case CHEST -> StandSlot.CHEST;
+                    case LEGS -> StandSlot.LEGS;
+                    default -> StandSlot.FEET;
+                };
+            }
+            if (item instanceof net.minecraft.world.item.BlockItem) return StandSlot.NONE;
+            if (item instanceof net.minecraft.world.item.ShieldItem || slot == net.minecraft.world.entity.EquipmentSlot.OFFHAND) return StandSlot.OFF_HAND;
+            if (item instanceof net.minecraft.world.item.TieredItem || item instanceof net.minecraft.world.item.ProjectileWeaponItem
+                    || item instanceof net.minecraft.world.item.TridentItem || item instanceof net.minecraft.world.item.MaceItem
+                    || slot == null && stack.isDamageableItem()) return StandSlot.MAIN_HAND;
+        } catch (RuntimeException | LinkageError e) {
+            LOG.info("Armor stand shot: {} not shown: {}", BuiltInRegistries.ITEM.getKey(item), e.toString());
+        }
+        return StandSlot.NONE;
+    }
+
+    /** One armor stand shot per mod of {@code mods} that has armor or held items ({@code max} stands; 0 leaves them out). */
+    private static void queueStands(java.util.Set<String> mods, int max) {
+        if (max <= 0 || mods.isEmpty()) return;
+        Map<String, List<net.minecraft.world.item.Item>> byMod = new LinkedHashMap<>();
+        for (var e : inIdOrder(BuiltInRegistries.ITEM)) {
+            String ns = e.getKey().location().getNamespace();
+            if (mods.contains(ns)) byMod.computeIfAbsent(ns, k -> new ArrayList<>()).add(e.getValue());
+        }
+        int shots = 0;
+        for (var entry : byMod.entrySet()) {
+            List<List<net.minecraft.world.item.Item>> stands = planStands(entry.getValue(), WorldScreenshotTest::standSlot, max);
+            if (stands.isEmpty()) continue;
+            shots++;
+            String mod = entry.getKey();
+            double eyeX = STANDS_X + 0.5 + (stands.size() - 1) * 0.75;
+            // 7 blocks back: beyond the reach in which the crosshair targets a stand (Jade and the like draw its name over the shot)
+            add(command("gamemode creative"), command("clear @s"), command("tp @s " + eyeX + " " + STANDS_Y + " " + (STANDS_Z - 7) + ".5 0 10"), wait(20),
+                    run(mc -> dressStands(mc, mod, stands)), wait(20), run(mc -> equipStands(mc, stands)), wait(10), hideGui(true), settle(10, 2, 200),
+                    shot("stands_" + mod), hideGui(false));
+        }
+        LOG.info("Armor stand shots: {} of {} mod(s) have armor, tools or weapons to show", shots, byMod.size());
+    }
+
+    /** A floor and one stand per entry of {@code stands} (see {@link #planStands}), 1.5 blocks apart, facing the camera; earlier stands are removed. */
+    private static void dressStands(Minecraft mc, String mod, List<List<net.minecraft.world.item.Item>> stands) {
+        var conn = mc.player.connection;
+        int x = STANDS_X, y = STANDS_Y, z = STANDS_Z;
+        conn.sendCommand("kill @e[type=minecraft:armor_stand,x=" + (x - 3) + ",y=" + (y - 1) + ",z=" + (z - 3) + ",dx=16,dy=5,dz=6]");
+        conn.sendCommand("fill " + (x - 3) + " " + y + " " + (z - 6) + " " + (x + 12) + " " + (y + 3) + " " + (z + 3) + " minecraft:air");
+        conn.sendCommand("fill " + (x - 3) + " " + (y - 1) + " " + (z - 6) + " " + (x + 12) + " " + (y - 1) + " " + (z + 3) + " minecraft:smooth_stone");
+        for (int i = 0; i < stands.size(); i++) {
+            String command = "summon minecraft:armor_stand " + (x + 0.5 + i * 1.5) + " " + y + " " + (z + 0.5)
+                    + " {ShowArms:1b,NoBasePlate:1b,NoGravity:1b,Invulnerable:1b,Rotation:[180f,0f],Pose:{RightArm:[-30f,0f,0f],LeftArm:[-30f,0f,0f]}}";
+            conn.sendCommand(command);
+        }
+        LOG.info("Armor stands of {}: {}", mod, stands.stream().map(s -> s.stream().map(it -> it == null ? "-" : BuiltInRegistries.ITEM.getKey(it).getPath()).toList()).toList());
+    }
+
+    /**
+     * Puts the items on the stands {@link #dressStands} summoned, on the server thread: the stack a creative tab lists for each item, not a bare one. Items
+     * built from data on the stack (a tool of materials, a filled tank) render as nothing or a missing model without it, as no player ever holds them.
+     */
+    private static void equipStands(Minecraft mc, List<List<net.minecraft.world.item.Item>> stands) {
+        var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null) return;
+        Map<net.minecraft.world.item.Item, net.minecraft.world.item.ItemStack> listed = tabStacks(mc);
+        var slots = new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+                net.minecraft.world.entity.EquipmentSlot.OFFHAND};
+        var dimension = mc.player.level().dimension();
+        server.execute(() -> {
+            var level = server.getLevel(dimension);
+            if (level == null) return;
+            var box = new net.minecraft.world.phys.AABB(STANDS_X - 3, STANDS_Y - 1, STANDS_Z - 3, STANDS_X + 13, STANDS_Y + 4, STANDS_Z + 3);
+            List<net.minecraft.world.entity.decoration.ArmorStand> found = new ArrayList<>(level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ArmorStand.class, box));
+            found.sort(java.util.Comparator.comparingDouble(net.minecraft.world.entity.Entity::getX));
+            for (int i = 0; i < Math.min(found.size(), stands.size()); i++) {
+                List<net.minecraft.world.item.Item> s = stands.get(i);
+                for (int k = 0; k < slots.length; k++) {
+                    var item = s.get(k);
+                    if (item == null) continue;
+                    var listedStack = listed.get(item);
+                    found.get(i).setItemSlot(slots[k], listedStack != null ? listedStack.copyWithCount(1) : new net.minecraft.world.item.ItemStack(item));
+                }
+            }
+        });
+    }
+
+    /** The first stack each item has in the creative tabs (built for this world first). */
+    private static Map<net.minecraft.world.item.Item, net.minecraft.world.item.ItemStack> tabStacks(Minecraft mc) {
+        Map<net.minecraft.world.item.Item, net.minecraft.world.item.ItemStack> out = new java.util.HashMap<>();
+        try {
+            net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.player.connection.enabledFeatures(), true, mc.level.registryAccess());
+            for (var tab : net.minecraft.world.item.CreativeModeTabs.allTabs()) for (var stack : tab.getDisplayItems()) out.putIfAbsent(stack.getItem(), stack);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.info("Creative tab stacks for the armor stands: {}", e.toString());
+        }
+        return out;
+    }
+
+    /** Opens the double chest of {@link #fillDoubleChest} as a player's right click on its front does. */
+    private static void openDoubleChest(Minecraft mc) {
+        if (mc.player == null || mc.gameMode == null) return;
+        BlockPos pos = new BlockPos(CHEST_X, CHEST_Y, CHEST_Z);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0, 0, -0.5), net.minecraft.core.Direction.NORTH, pos, false);
+        mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+    }
+
     private static void buildShowcase(Minecraft mc, List<ResourceLocation> ids) {
         BlockPos base = mc.player.blockPosition();
         int x0 = base.getX() - 6;
@@ -840,12 +1287,19 @@ public final class WorldScreenshotTest {
         }
         conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y + 5) + " " + (z0 + 6) + " minecraft:air");
         conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y - 1) + " " + (z0 + 6) + " minecraft:smooth_stone");
+        placed.clear();
         for (int i = 0; i < ids.size(); i++) {
             int x = x0 + (i % 6) * 2;
             int z = z0 + (i / 6) * 3;
-            conn.sendCommand("setblock " + x + " " + y + " " + z + " " + ids.get(i));
+            // a block that never calls registerDefaultState keeps the first value of each property: waterlogged=true for a waterloggable one (a mod's
+            // rails on 1.20.1 as well), whose water then flooded the platform; a player's placement asks the fluid at the spot, so show it dry
+            boolean waterloggable = BuiltInRegistries.BLOCK.get(ids.get(i)).defaultBlockState()
+                    .hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
+            conn.sendCommand("setblock " + x + " " + y + " " + z + " " + ids.get(i) + (waterloggable ? "[waterlogged=false]" : ""));
+            placed.add(Map.entry(new BlockPos(x, y, z), BuiltInRegistries.BLOCK.get(ids.get(i))));
         }
         conn.sendCommand("tp @s " + (x0 + 5) + " " + (y + 3) + " " + (z0 - 6));
+        cameraTarget = new net.minecraft.world.phys.Vec3(x0 + 5 + 0.5, y + 3, z0 - 6 + 0.5);
     }
 
     /**
@@ -896,11 +1350,14 @@ public final class WorldScreenshotTest {
             mc.stop();
             return;
         }
-        if (++ticks > WATCHDOG_TICKS && !Flags.SHOT_SCENARIO.get("").startsWith("control")) {
+        if (++ticks > WATCHDOG_TICKS && !Flags.SHOT_SCENARIO.get("").startsWith("control") && !"machines".equals(Flags.SHOT_SCENARIO.get(""))) {
             LOG.error("Screenshot test timed out");
             mc.stop();
             return;
         }
+        // Never act under a loading overlay: a player cannot click through one, and a world created while a resource reload
+        // runs never finishes loading (Minecraft.doWorldLoad ticks without running the reload's render-thread tasks).
+        if (mc.getOverlay() != null) return;
         Action a = QUEUE.peek();
         if (a == null) return;
         try {

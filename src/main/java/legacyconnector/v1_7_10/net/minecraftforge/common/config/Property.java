@@ -205,6 +205,20 @@ public class Property {
         return this;
     }
 
+    public Property setDefaultValues(int[] v) {
+        return setDefaultValues(v == null ? null : Arrays.stream(v).mapToObj(Integer::toString).toArray(String[]::new));
+    }
+
+    public Property setDefaultValues(double[] v) {
+        return setDefaultValues(v == null ? null : Arrays.stream(v).mapToObj(Double::toString).toArray(String[]::new));
+    }
+
+    public Property setDefaultValues(boolean[] v) {
+        String[] s = new String[v == null ? 0 : v.length];
+        for (int i = 0; i < s.length; i++) s[i] = Boolean.toString(v[i]);
+        return setDefaultValues(s);
+    }
+
     public Property setDefaultValue(int v) {
         return setDefaultValue(Integer.toString(v));
     }
@@ -520,5 +534,10 @@ public class Property {
         } catch (NumberFormatException | NullPointerException e) {
             return fallback;
         }
+    }
+
+    /** Forge: a single value that was read or not, with its language key. */
+    public Property(String name, String value, Type type, boolean read, String langKey) {
+        this(name, value, type, read, new String[0], langKey);
     }
 }

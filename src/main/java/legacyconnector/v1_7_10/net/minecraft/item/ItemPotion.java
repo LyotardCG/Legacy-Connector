@@ -77,6 +77,35 @@ public class ItemPotion extends legacyconnector.v1_7_10.net.minecraft.item.Item 
         super();
     }
 
+    /** {@code field_77835_b}: one potion value per distinct effect list, in 1.7.10's order. */
+    private static final java.util.Map<java.util.List<legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect>, Integer> mcc$subPotions =
+            new java.util.LinkedHashMap<>();
+
+    /**
+     * 1.7.10's listing: the water bottle, then one drinkable or splash value per distinct effect list the brewing tables give (every
+     * modern potion is one item, so the generic vanilla listing found only the water bottle).
+     */
+    @Override
+    @SuppressWarnings("unchecked")
+    public void getSubItems(Item item, legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs tab, java.util.List list) {
+        list.add(new ItemStack(item, 1, 0));
+        synchronized (mcc$subPotions) {
+            if (mcc$subPotions.isEmpty()) {
+                for (int i = 0; i <= 15; i++) {
+                    for (int splash = 0; splash <= 1; splash++) {
+                        int base = splash == 0 ? i | 8192 : i | 16384;
+                        for (int variant = 0; variant <= 2; variant++) {
+                            int meta = variant == 0 ? base : variant == 1 ? base | 32 : base | 64;
+                            var effects = legacyconnector.v1_7_10.net.minecraft.potion.PotionHelper.getPotionEffects(meta, false);
+                            if (effects != null && !effects.isEmpty()) mcc$subPotions.put(effects, meta);
+                        }
+                    }
+                }
+            }
+            for (int meta : mcc$subPotions.values()) list.add(new ItemStack(item, 1, meta));
+        }
+    }
+
     /**
      * The effects of a potion stack: its {@code CustomPotionEffects} tag, a modern potion's contents, or else the effects of its
      * damage value.

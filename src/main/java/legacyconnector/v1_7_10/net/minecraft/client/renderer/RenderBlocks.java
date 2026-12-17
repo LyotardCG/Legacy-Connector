@@ -330,12 +330,25 @@ public class RenderBlocks {
         return renderStandardBlockWithColorMultiplier(block, x, y, z, (c >> 16 & 255) / 255.0F, (c >> 8 & 255) / 255.0F, (c & 255) / 255.0F);
     }
 
+    /**
+     * renderBlockByRenderType's standard block (render type 0): a coremod hook may draw it in its stead (CoremodSitesBlockRender.STANDARD_BLOCK).
+     * Also used by the layer's per-position standard block handler, which stands for that dispatch.
+     */
+    public boolean mcc$standardBlock(Block block, int x, int y, int z) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.STANDARD_BLOCK.listed()) {
+            Boolean drawn = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.standardBlock(this, block, x, y, z);
+            if (drawn != null) return drawn;
+        }
+        return renderStandardBlock(block, x, y, z);
+    }
+
     public boolean renderStandardBlockWithColorMultiplier(Block block, int x, int y, int z, float r, float g, float b) {
         Tessellator t = Tessellator.mcc$get$instance();
         long saved = t.mcc$colorState();
         boolean tinted = r < 1.0F || g < 1.0F || b < 1.0F;
         boolean any = false;
         enableAO = false;
+        boolean standard = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.standardFaces(true);
         try {
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x, y - 1, z, 0)) {
                 faceColor(t, tinted, r, g, b, 0.5F);
@@ -348,29 +361,59 @@ public class RenderBlocks {
                 any = true;
             }
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x, y, z - 1, 2)) {
-                faceColor(t, tinted, r, g, b, 0.8F);
-                renderFaceZNeg(block, x, y, z, getBlockIcon(block, blockAccess, x, y, z, 2));
+                mcc$grassSide(t, block, x, y, z, 2, tinted, r, g, b, 0.8F);
                 any = true;
             }
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x, y, z + 1, 3)) {
-                faceColor(t, tinted, r, g, b, 0.8F);
-                renderFaceZPos(block, x, y, z, getBlockIcon(block, blockAccess, x, y, z, 3));
+                mcc$grassSide(t, block, x, y, z, 3, tinted, r, g, b, 0.8F);
                 any = true;
             }
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x - 1, y, z, 4)) {
-                faceColor(t, tinted, r, g, b, 0.6F);
-                renderFaceXNeg(block, x, y, z, getBlockIcon(block, blockAccess, x, y, z, 4));
+                mcc$grassSide(t, block, x, y, z, 4, tinted, r, g, b, 0.6F);
                 any = true;
             }
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x + 1, y, z, 5)) {
-                faceColor(t, tinted, r, g, b, 0.6F);
-                renderFaceXPos(block, x, y, z, getBlockIcon(block, blockAccess, x, y, z, 5));
+                mcc$grassSide(t, block, x, y, z, 5, tinted, r, g, b, 0.6F);
                 any = true;
             }
         } finally {
             t.mcc$setColorState(saved);
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.standardFaces(standard);
         }
         return any;
+    }
+
+    /**
+     * One side face of a standard block, as 1.7.10 drew it: grass ({@code Blocks.grass}) gets its side untinted, and a side whose icon is
+     * {@code grass_side} gets the tinted overlay over it with fancy grass (coremod place {@code CoremodSitesBlockRender.GRASS_SIDE} answers that overlay).
+     */
+    private void mcc$grassSide(Tessellator t, Block block, int x, int y, int z, int side, boolean tinted, float r, float g, float b, float shade) {
+        IIcon icon = getBlockIcon(block, blockAccess, x, y, z, side);
+        boolean grass = block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass;
+        faceColor(t, tinted && !grass, r, g, b, shade);
+        mcc$face(block, x, y, z, side, icon);
+        if (fancyGrass && !hasOverrideBlockTexture() && icon != null && mcc$isGrassSide(icon.getIconName())) {
+            IIcon overlay = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.grassSideOverlay(
+                    legacyconnector.v1_7_10.net.minecraft.block.BlockGrass.getIconSideOverlay(), block, blockAccess, x, y, z);
+            if (overlay != null) {
+                faceColor(t, tinted, r, g, b, shade);
+                mcc$face(block, x, y, z, side, overlay);
+            }
+        }
+    }
+
+    /** 1.7.10 tested the icon name {@code grass_side}; the shim's vanilla icons may carry the {@code minecraft:} namespace. */
+    private static boolean mcc$isGrassSide(String name) {
+        return name != null && (name.equals("grass_side") || name.equals("minecraft:grass_side") || name.equals("minecraft:block/grass_block_side"));
+    }
+
+    private void mcc$face(Block block, int x, int y, int z, int side, IIcon icon) {
+        switch (side) {
+            case 2 -> renderFaceZNeg(block, x, y, z, icon);
+            case 3 -> renderFaceZPos(block, x, y, z, icon);
+            case 4 -> renderFaceXNeg(block, x, y, z, icon);
+            default -> renderFaceXPos(block, x, y, z, icon);
+        }
     }
 
     private static void faceColor(Tessellator t, boolean tinted, float r, float g, float b, float shade) {
@@ -389,8 +432,21 @@ public class RenderBlocks {
         return renderStandardBlockWithColorMultiplier(block, x, y, z, r, g, b);
     }
 
+    /** 1.7.10's renderBlockAsItem tinted the block by its render colour (grass excepted) before drawing it or calling its handler. */
+    public static void mcc$inventoryTint(Block block, int meta, float brightness) {
+        if (block == null || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass) return;
+        try {
+            int rgb = block.getRenderColor(meta);
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.color((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
+                    (rgb & 255) / 255.0F * brightness, 1.0F);
+        } catch (RuntimeException | LinkageError e) {
+            // a render colour that needs a world: untinted
+        }
+    }
+
     /** The six faces of the current bounds at the origin, with the block's icons for metadata {@code meta}. */
     public void renderBlockAsItem(Block block, int meta, float brightness) {
+        if (useInventoryTint) mcc$inventoryTint(block, meta, brightness);
         // FML: a render type with a rendering handler is drawn by its renderInventoryBlock (Thaumcraft's filled jar item
         // draws its glass this way); 1.7.10's cube renderer turned the block and centred it on the origin
         int renderType = block.getRenderType();
@@ -920,7 +976,7 @@ public class RenderBlocks {
             block.setBlockBoundsBasedOnState(this.blockAccess, i, j, k);
             this.setRenderBoundsFromBlock(block);
             if (l == 0) {
-                return this.renderStandardBlock(block, i, j, k);
+                return this.mcc$standardBlock(block, i, j, k);
             } else if (l == 4) {
                 return this.renderBlockLiquid(block, i, j, k);
             } else if (l == 31) {
@@ -4433,10 +4489,10 @@ public class RenderBlocks {
             double d6 = 0.001F;
             if (this.renderAllFaces || flag) {
                 flag2 = true;
-                IIcon iicon = this.getBlockIconFromSideAndMetadata(block, 1, i1);
+                IIcon iicon = this.mcc$liquidIcon(block, 1, i1, i, j, k);
                 float f7 = (float)BlockLiquid.getFlowDirection(this.blockAccess, i, j, k, material);
                 if (f7 > -999.0F) {
-                    iicon = this.getBlockIconFromSideAndMetadata(block, 2, i1);
+                    iicon = this.mcc$liquidIcon(block, 2, i1, i, j, k);
                 }
 
                 d2 -= d6;
@@ -4512,7 +4568,7 @@ public class RenderBlocks {
                     l1++;
                 }
 
-                IIcon iicon1 = this.getBlockIconFromSideAndMetadata(block, k1 + 2, i1);
+                IIcon iicon1 = this.mcc$liquidIcon(block, k1 + 2, i1, i, j, k);
                 if (this.renderAllFaces || aboolean[k1]) {
                     double d9;
                     double d11;
@@ -4575,6 +4631,15 @@ public class RenderBlocks {
             this.renderMaxY = d1;
             return flag2;
         }
+    }
+
+    /** The icon of a liquid face: its metadata icon, or a coremod hook's world icon there (CoremodSitesBlockRender.LIQUID_ICON). */
+    private IIcon mcc$liquidIcon(Block block, int side, int meta, int x, int y, int z) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_ICON.listed()) {
+            IIcon icon = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidIcon(this, block, side, meta, x, y, z);
+            if (icon != null) return icon;
+        }
+        return this.getBlockIconFromSideAndMetadata(block, side, meta);
     }
 
     public float getLiquidHeight(int i, int j, int k, Material material) {

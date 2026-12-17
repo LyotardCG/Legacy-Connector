@@ -106,7 +106,7 @@ public final class LegacyEnums {
             System.arraycopy(previous, 0, values, 0, previous.length);
             values[previous.length] = value;
             ReflectionCompat.set(valuesField, null, values);
-            resetEnumCaches(enumType);
+            resetEnumCaches(enumType, values.length);
             return value;
         } catch (Throwable t) {
             LOG.error("Could not add {} to {}", enumName, enumType.getName(), t);
@@ -169,15 +169,31 @@ public final class LegacyEnums {
         return f;
     }
 
-    /** Class caches values() results; drop them so valueOf/EnumMap see the new constant. */
-    private static void resetEnumCaches(Class<?> enumType) {
-        for (String name : new String[] {"enumConstants", "enumConstantDirectory"}) {
-            try {
-                Field f = Class.class.getDeclaredField(name);
-                ReflectionCompat.set(f, enumType, null);
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-                // best effort; values() itself reads $VALUES
+    private static volatile boolean cacheWarned;
+
+    /**
+     * Class caches values() results (EnumMap, EnumSet and valueOf read the cache, not $VALUES); drop them so they see the new constant.
+     * A reader that filled the cache from the old $VALUES while the constant was being added would keep it stale, so the cache is checked
+     * afterwards and dropped again if it still lacks the constant. A JDK whose Class no longer has these fields is reported once: EnumMaps of
+     * the extended enum would then fail ("Could not add sound category ... Use the Sound HashMap config").
+     */
+    private static void resetEnumCaches(Class<?> enumType, int expected) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            for (String name : new String[] {"enumConstants", "enumConstantDirectory"}) {
+                try {
+                    Field f = Class.class.getDeclaredField(name);
+                    ReflectionCompat.set(f, enumType, null);
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // checked below
+                }
             }
+            Object[] seen = enumType.getEnumConstants();
+            if (seen != null && seen.length == expected) return;
+        }
+        if (!cacheWarned) {
+            cacheWarned = true;
+            LOG.warn("The enum constant cache of {} could not be refreshed on Java {}: EnumMap/valueOf of extended legacy enums may miss constants",
+                    enumType.getName(), Runtime.version());
         }
     }
 

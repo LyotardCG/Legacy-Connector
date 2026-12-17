@@ -19,6 +19,11 @@ public class LaunchClassLoader extends URLClassLoader {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/LaunchWrapper");
     private final ClassLoader game;
     private final List<IClassTransformer> transformers = new ArrayList<>();
+    /**
+     * LaunchWrapper's private cache of the classes it defined, which libraries fill by reflection after defining a class into this loader
+     * themselves (CodeChickenCore's DelegatedTransformer: its plugin failed with NoSuchFieldException without it); findClass answers from it.
+     */
+    private final java.util.Map<String, Class<?>> cachedClasses = new java.util.concurrent.ConcurrentHashMap<>();
 
     public LaunchClassLoader(URL[] sources) {
         this(LaunchClassLoader.class.getClassLoader());
@@ -29,6 +34,15 @@ public class LaunchClassLoader extends URLClassLoader {
         this.game = game;
     }
 
+    /**
+     * Public in LaunchWrapper (it overrides {@code URLClassLoader}'s protected method): libraries call it directly to add jars
+     * they unpack or download (dependency loaders shaded into mods), which needs the public override to link.
+     */
+    @Override
+    public void addURL(java.net.URL url) {
+        super.addURL(url);
+    }
+
     /** Target of rewritten {@code (LaunchClassLoader) x} casts: any other class loader becomes {@link Launch#classLoader}. */
     public static LaunchClassLoader mcc$cast(Object o) {
         return o == null || o instanceof LaunchClassLoader ? (LaunchClassLoader) o : Launch.classLoader;
@@ -36,11 +50,14 @@ public class LaunchClassLoader extends URLClassLoader {
 
     @Override
     public Class<?> findClass(String name) throws ClassNotFoundException {
+        Class<?> cached = cachedClasses.get(name);
+        if (cached != null) return cached;
         try {
             return Class.forName(name, false, game);
         } catch (ClassNotFoundException e) {
             String relocated = relocate(name);
             if (relocated != null) return Class.forName(relocated, false, game);
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(name);
             throw e;
         }
     }
@@ -96,12 +113,6 @@ public class LaunchClassLoader extends URLClassLoader {
 
     public void addClassLoaderExclusion(String prefix) {
         classLoaderExceptions.add(prefix);
-    }
-
-    /** LaunchWrapper's loader made {@code URLClassLoader.addURL} public (IC2's Libraries adds its downloaded library jars through it); a call through this type must link. */
-    @Override
-    public void addURL(URL url) {
-        super.addURL(url);
     }
 
     public void clearNegativeEntries(Set<String> entries) {

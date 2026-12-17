@@ -61,6 +61,24 @@ public final class McMembers1201 {
         return p;
     }
 
+    private static SoftReference<Set<String>[]> names = new SoftReference<>(null);
+
+    /** Every method name ([0]) and field name ([1]) any Minecraft or NeoForge 1.21.1 class declares (the offline audit asks whether a name exists anywhere). */
+    @SuppressWarnings("unchecked")
+    public static synchronized Set<String>[] allNames() {
+        Set<String>[] n = names.get();
+        if (n != null) return n;
+        Set<String> methods = new HashSet<>(), fields = new HashSet<>();
+        for (String line : lines().values()) {
+            String[] f = line.split("\t", -1);
+            if (f.length > 1) for (String m : f[1].split(" ")) if (!m.isEmpty()) methods.add(m.substring(0, m.indexOf('(') < 0 ? m.length() : m.indexOf('(')));
+            if (f.length > 2) for (String m : f[2].split(" ")) if (!m.isEmpty()) fields.add(m.substring(0, m.indexOf(':') < 0 ? m.length() : m.indexOf(':')));
+        }
+        n = new Set[] {methods, fields};
+        names = new SoftReference<>(n);
+        return n;
+    }
+
     public static boolean hasClass(String owner) {
         return get(owner) != null;
     }

@@ -27,6 +27,14 @@ public final class NetworkRegistry {
         Network164.registerChannel(handler, channelName, side);
     }
 
+    /**
+     * Whether {@code channelName} is open towards {@code player}: FML checked the channels the player's side announced. Both sides of a connection
+     * here run the same legacy mods, so a channel some mod registered is open to every player.
+     */
+    public boolean isChannelActive(String channelName, legacyconnector.v1_7_10.cpw.mods.fml.common.network.Player player) {
+        return Network164.isChannelRegistered(channelName);
+    }
+
     public void registerConnectionHandler(IConnectionHandler handler) {
         Network164.registerConnectionHandler(handler);
     }

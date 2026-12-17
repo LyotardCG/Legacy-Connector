@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 
 /** 1.12.2's flower pot tile entity: the item planted and its metadata (mods' pots extend it). */
-public class TileEntityFlowerPot extends TileEntity {
+public class TileEntityFlowerPot extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private Item flowerPotItem;
     private int flowerPotData;
 
@@ -38,6 +38,25 @@ public class TileEntityFlowerPot extends TileEntity {
     @Override
     public NBTTagCompound getUpdateTag() {
         return writeToNBT(new NBTTagCompound());
+    }
+
+    /** A view of a game flower pot (the plant is the pot block itself: potted_poppy): the plant is read from there. */
+    @Override
+    public void mcc$refresh() {
+        // through the accessor: during generation that is the generation region (a worker must never read the real level)
+        var level = world == null ? null : world.mcc$access();
+        if (level == null || pos == null) return;
+        var block = level.getBlockState(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ())).getBlock();
+        if (!(block instanceof net.minecraft.world.level.block.FlowerPotBlock pot)) return;
+        var plant = pot.getPotted();
+        if (plant == null || plant == net.minecraft.world.level.block.Blocks.AIR) {
+            flowerPotItem = null;
+            flowerPotData = 0;
+            return;
+        }
+        ItemStack legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(plant));
+        flowerPotItem = legacy.isEmpty() ? null : legacy.getItem();
+        flowerPotData = legacy.isEmpty() ? 0 : legacy.getMetadata();
     }
 
     public void setItemStack(ItemStack stack) {

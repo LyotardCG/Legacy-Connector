@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The libraries Minecraft 1.7.10 / 1.12.2 shipped that legacy mods use directly (Scala 2.11, trove, vecmath, typesafe config, akka,
- * javax.activation). They are NOT jar-in-jar entries of the runtime: a jar-in-jar library always enters the game module layer, and
+ * javax.activation, commons-codec where the game lacks it). They are NOT jar-in-jar entries of the runtime: a jar-in-jar library always enters the game module layer, and
  * a modern mod bundling the same packages (ScalableCatsForce ships Scala 2.13) then breaks the whole launch with a
  * {@code ResolutionException: Modules X and Y export package ... to module Z}. Instead their files are plain resources of the loader
  * jar ({@code META-INF/legacyconnector/libs/<library>/}, see {@link EmbeddedJar}); this class hands each library group to FML only when
@@ -63,9 +63,10 @@ final class BundledLibraries {
             new Group("vecmath", "vecmath", List.of("vecmath-"), List.of("javax/vecmath/"), true, true),
             new Group("activation", "javax.activation", List.of("jakarta.activation-"), List.of("javax/activation/"), false, true),
             new Group("lzma", "lzma (LZMA.LzmaInputStream, a Forge 1.7.10 library)", List.of("lzma-"), List.of("LZMA/"), false, true),
-            // Forge 1.20.1 builds: the runtime's mixins use MixinExtras, which NeoForge ships and Forge does not; another mod's copy serves too.
-            new Group("mixinextras", "MixinExtras (Forge)", List.of("mixinextras-forge-"), List.of("com/llamalad7/mixinextras/"), true, true),
-            new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true));
+            new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true),
+            // The 1.7.10 / 1.12.2 dedicated servers had commons-codec as well as the clients; the 1.21.1 client still does, its dedicated
+            // server does not: a legacy mod's Base64 / DigestUtils failed with NoClassDefFoundError only there. Loaded where the game lacks it.
+            new Group("codec", "commons-codec", List.of("commons-codec-"), List.of("org/apache/commons/codec/"), false, true));
 
     /** What was decided, for the log and the report. */
     record Result(Map<LegacyJar, String> unsupported, List<String> notes) {
@@ -130,22 +131,35 @@ final class BundledLibraries {
             Map<LegacyJar, Set<String>> usage = new LinkedHashMap<>();
             Properties cache = loadUsageCache(cacheDir);
             boolean cacheChanged = false;
+            // the jars not in the usage cache are scanned in parallel first (each reads its own jar)
+            Map<LegacyJar, String> keys = new java.util.HashMap<>();
             for (LegacyJar jar : legacy) {
                 Path p = jar.existing();
-                String key = p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size();
+                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size());
+            }
+            Map<LegacyJar, Set<String>> scanned = new java.util.concurrent.ConcurrentHashMap<>();
+            legacy.parallelStream().filter(jar -> cache.getProperty(keys.get(jar)) == null).forEach(jar -> scanned.put(jar, scanUsage(jar.existing())));
+            for (LegacyJar jar : legacy) {
+                String key = keys.get(jar);
                 String cached = cache.getProperty(key);
                 Set<String> used;
                 if (cached != null) {
                     used = new TreeSet<>();
                     for (String s : cached.split(",")) if (!s.isBlank()) used.add(s);
                 } else {
-                    used = scanUsage(p);
+                    used = scanned.getOrDefault(jar, Set.of());
                     cache.setProperty(key, String.join(",", used));
                     cacheChanged = true;
                 }
                 // 1.6.4 / 1.5.2 jars link against Scala 2.10
                 used = new TreeSet<>(used);
                 if (jar.version.numericIds() && used.remove("scala")) used.add("scala210");
+                // a 1.20.1 Scala mod (modLoader kotori_scala) gets its Scala from the pack's language provider (Scalable Cats Force, Scala 2.13/3 on both
+                // versions), never from these 1.7.10/1.12.2 libraries: it neither needs nor conflicts with them
+                if (jar.version == LegacyVersion.V1_20_1) {
+                    used.remove("scala");
+                    used.remove("scala210");
+                }
                 usage.put(jar, used);
             }
             if (cacheChanged) saveUsageCache(cacheDir, cache, legacy);
@@ -185,11 +199,12 @@ final class BundledLibraries {
                     for (var e : usage.entrySet()) if (e.getValue().contains(g.id)) unsupported.put(e.getKey(), reason);
                     continue;
                 }
-                // packages of all files of the group, and who else provides them
+                // packages of all files of the group, and who else provides them (the game itself first: its libraries are in its layers)
                 Map<String, Set<String>> clash = new LinkedHashMap<>(); // provider -> packages
+                Set<String> host = g.compatibleWithOthers ? SplitPackageResolver.hostPackages() : Set.of();
                 for (String f : byGroup.get(g)) {
                     for (String pkg : packages(read(f))) {
-                        String other = providers.get(pkg);
+                        String other = host.contains(pkg) ? "the game" : providers.get(pkg);
                         if (other != null) clash.computeIfAbsent(other, k -> new TreeSet<>()).add(pkg.replace('/', '.'));
                     }
                 }

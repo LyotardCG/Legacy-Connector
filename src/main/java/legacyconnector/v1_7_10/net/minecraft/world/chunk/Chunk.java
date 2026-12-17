@@ -347,6 +347,41 @@ public class Chunk {
         return worldObj.setBlockMetadataWithNotify(wx(x), y, wz(z), meta, 2);
     }
 
+    /**
+     * A write straight into this chunk's storage ({@code ExtendedBlockStorage}): {@code block} null keeps the block, {@code meta} below zero keeps the
+     * metadata. 1.7.10 changed the section array only; see {@link org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites}. Falls back to an
+     * ordinary block change without neighbour updates where that shortcut does not apply.
+     */
+    public void mcc$rawStorageWrite(int x, int y, int z, Block block, int meta) {
+        if (mcc$blocks != null) {
+            if (y < 0 || y >= mcc$height) return;
+            int i = index(x, y, z);
+            if (block != null) mcc$blocks[i] = block;
+            if (meta >= 0) mcc$meta[i] = (byte) meta;
+            return;
+        }
+        var loaded = mcc$liveChunk();
+        if (loaded != null && loaded.getLevel() instanceof net.minecraft.server.level.ServerLevel sl && sl.getServer().isSameThread()) {
+            // the loaded chunk's own state: no world lookup to read the half of the block the write keeps
+            var p = new net.minecraft.core.BlockPos(wx(x), y, wz(z));
+            if (!sl.isOutsideBuildHeight(p)) {
+                var old = loaded.getBlockState(p);
+                Block b = block != null ? block : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(old);
+                int m = meta >= 0 ? meta : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(old);
+                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites.write(sl, loaded, p, old,
+                        org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(b, m))) return;
+            }
+        }
+        Block b = block != null ? block : getBlock(x, y, z);
+        int m = meta >= 0 ? meta : getBlockMetadata(x, y, z);
+        if (worldObj.mcc$level() instanceof net.minecraft.world.level.Level live) {
+            var p = new net.minecraft.core.BlockPos(wx(x), y, wz(z));
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites.write(live,
+                    p, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(b, m))) return;
+        }
+        worldObj.setBlock(wx(x), y, wz(z), b, m, 2);
+    }
+
     public boolean func_150807_a(int x, int y, int z, Block block, int meta) {
         if (mcc$blocks != null) {
             if (y < 0 || y >= mcc$height) return false;
@@ -629,7 +664,25 @@ public class Chunk {
             mcc$storage = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[16];
             for (int i = 0; i < 16; i++) mcc$storage[i] = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4);
         }
+        // an index outside 0..15 (a block below y=0 of the modern world) is answered with a view of this chunk at that height
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.ChunkSections.remember(mcc$storage, i -> new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4));
         return mcc$storage;
+    }
+
+    /** Views onto the sections outside legacy heights 0-255 (index = y >> 4), made on first use. */
+    private legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[] mcc$outside;
+
+    /** The section at {@code index} (y >> 4) outside 0-15 where this chunk's world has blocks there, else null. */
+    public legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage mcc$sectionOutside(int index) {
+        if (mcc$blocks != null || modern == null) return null;
+        int y = index << 4;
+        int min = modern.getMinSection();
+        if (y < modern.getMinBuildHeight() || y >= modern.getMaxBuildHeight()) return null;
+        if (mcc$outside == null) mcc$outside = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[modern.getSectionsCount()];
+        int i = index - min;
+        var s = mcc$outside[i];
+        if (s == null) mcc$outside[i] = s = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, y);
+        return s;
     }
 
     public void setStorageArrays(legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[] storage) {
@@ -642,9 +695,10 @@ public class Chunk {
         return new ChunkCoordIntPair(xPosition, zPosition);
     }
 
+    /** 1.7.10's slime chunk random, int overflow included (the products are int arithmetic there, as in the modern slime chunk check). */
     public Random getRandomWithSeed(long seed) {
-        return new Random(worldObj.getSeed() + (long) xPosition * xPosition * 4987142 + xPosition * 5947611L
-                + (long) zPosition * zPosition * 4392871L + zPosition * 389711L ^ seed);
+        int x = xPosition, z = zPosition;
+        return new Random(worldObj.getSeed() + (long) (x * x * 4987142) + (long) (x * 5947611) + (long) (z * z) * 4392871L + (long) (z * 389711) ^ seed);
     }
 
     public boolean getAreLevelsEmpty(int minY, int maxY) {

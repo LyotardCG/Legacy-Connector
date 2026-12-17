@@ -63,6 +63,13 @@ public class ShapelessRecipeHandler extends TemplateRecipeHandler {
         }
     }
 
+    /** NEI's: a shapeless ore recipe; null when one of its ore slots has no stacks. */
+    public CachedShapelessRecipe forgeShapelessRecipe(legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapelessOreRecipe recipe) {
+        ArrayList<Object> items = recipe.getInput();
+        for (Object item : items) if (item instanceof List<?> list && list.isEmpty()) return null;
+        return new CachedShapelessRecipe(items, recipe.getRecipeOutput());
+    }
+
     @Override
     public String getRecipeName() {
         return "Shapeless Crafting";

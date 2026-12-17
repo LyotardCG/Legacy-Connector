@@ -1,11 +1,14 @@
 modLoader="javafml"
 loaderVersion="[4,)"
-license="See TC6's original API license and Legacy Connector's license"
+license="MIT (Legacy Connector). Contains no Thaumcraft code: the Thaumcraft 6 classes add-ons need are taken from your own Thaumcraft 6 jar at launch."
 [[mods]]
 modId="thaumcraft"
 version="6.1.BETA26"
 displayName="Thaumcraft 6 Addon API for Thaumaturge"
-description="Private compatibility provider for 1.12.2 addon jars running on Legacy Connector."
+description="Thaumcraft 6 API for 1.12.2 add-ons running on Legacy Connector, answered by Thaumaturge."
+[modproperties.thaumcraft]
+# Legacy Connector keeps this provider out when the pack holds the real legacy Thaumcraft: add-ons then run on that one
+legacyconnector-legacy-api-for = "thaumcraft"
 [[dependencies.thaumcraft]]
 modId="thaumaturge"
 type="required"

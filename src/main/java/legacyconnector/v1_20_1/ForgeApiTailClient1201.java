@@ -35,6 +35,84 @@ public final class ForgeApiTailClient1201 {
         return tracker.getGameTimeDeltaPartialTick(false);
     }
 
+    /**
+     * {@code RegisterRenderers.registerEntityRenderer} of 1.20.1 code: Minecraft builds every entity renderer in one resource reload listener, and one
+     * that throws (a renderer needing a 1.20.1 class 1.21.1 lacks) fails the whole reload, which Minecraft then rolls back and repeats. The provider is
+     * guarded: a failure is logged once per entity type and the entity gets an empty renderer.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerEntityRenderer(EntityRenderersEvent.RegisterRenderers event, EntityType type,
+            net.minecraft.client.renderer.entity.EntityRendererProvider provider) {
+        if (copyFactory(provider, "entity renderer")) return;
+        event.registerEntityRenderer(type, context -> {
+            try {
+                return provider.create(context);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Renderer of legacy entity {} could not be built, it renders nothing: {}",
+                        EntityType.getKey(type), e.toString());
+                return new net.minecraft.client.renderer.entity.NoopRenderer<>(context);
+            }
+        });
+    }
+
+    private static final java.util.Set<String> COPY_FACTORIES_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A client factory (renderer, particle provider, menu screen) registered by a side-by-side copy whose native build is installed. The copy registers none
+     * of its own content: its registry holders resolve to the native build's entries, so its factory would replace the native build's for the same type, and
+     * the native build's objects would then reach the copy's code, which casts them to its own classes (a native particle's options cast to the copy's
+     * relocated options class). Such registrations are left out; the native build's factories stay.
+     */
+    public static boolean copyFactory(Object factory, String what) {
+        if (factory == null) return false;
+        String unit = ForgeApi1201.copyBesideNative(factory.getClass());
+        if (unit == null) return false;
+        if (COPY_FACTORIES_LOGGED.add(unit + "/" + what)) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/SideBySide").info("Client {} registrations of {} left out: the native build's stay", what, unit);
+        }
+        return true;
+    }
+
+    /** {@code RegisterParticleProvidersEvent.registerSpriteSet}: left out for a side-by-side copy ({@link #copyFactory}). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerSpriteSet(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleEngine.SpriteParticleRegistration registration) {
+        if (copyFactory(registration, "particle provider")) return;
+        event.registerSpriteSet(type, registration);
+    }
+
+    /** {@code RegisterParticleProvidersEvent.registerSprite}: left out for a side-by-side copy. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerSprite(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleProvider.Sprite sprite) {
+        if (copyFactory(sprite, "particle provider")) return;
+        event.registerSprite(type, sprite);
+    }
+
+    /** {@code RegisterParticleProvidersEvent.registerSpecial}: left out for a side-by-side copy. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerSpecial(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event, net.minecraft.core.particles.ParticleType type,
+            net.minecraft.client.particle.ParticleProvider provider) {
+        if (copyFactory(provider, "particle provider")) return;
+        event.registerSpecial(type, provider);
+    }
+
+    /** {@code RegisterRenderers.registerBlockEntityRenderer} of 1.20.1 code, guarded the same way (a failed renderer draws nothing). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerBlockEntityRenderer(EntityRenderersEvent.RegisterRenderers event, net.minecraft.world.level.block.entity.BlockEntityType type,
+            net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider provider) {
+        if (copyFactory(provider, "block entity renderer")) return;
+        event.registerBlockEntityRenderer(type, context -> {
+            try {
+                return provider.create(context);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Renderer of legacy block entity {} could not be built, it renders nothing: {}",
+                        net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type), e.toString());
+                return (be, partialTick, poseStack, buffers, light, overlay) -> { };
+            }
+        });
+    }
+
     public static float guiPartialTick(RenderGuiEvent event) {
         return partial(event.getPartialTick());
     }

@@ -82,6 +82,26 @@ class MismatchedEarlyTomlTest {
         assertNull(LegacyJarInspector.inspect(jar("modern-api.jar", "1.13.2", "[1.12.2]", "1.12.2", "example", "", cw.toByteArray())));
     }
 
+    @Test void staleOlderForgeTomlOnA112ModIsLegacy() throws Exception {
+        // a 1.14-era template (loader below 47, a range not made for 1.20) next to a 1.12 @Mod of the same id
+        var result = LegacyJarInspector.inspect(jar("stale.jar", "1.14.4", "[1.12.2]", "1.12.2", "example"));
+        assertNotNull(result);
+        assertEquals(LegacyVersion.V1_12_2, result.version);
+    }
+
+    @Test void unfilledBuildPlaceholdersCountAsAbsent() throws Exception {
+        // mcmod.info's "${mcversion}" and an @Mod range left as "${mcversion}" name no version: the 1.12 @Mod still decides
+        var result = LegacyJarInspector.inspect(jar("placeholder.jar", "1.14.4", "${mcversion}", "${mcversion}", "example"));
+        assertNotNull(result);
+        assertEquals(LegacyVersion.V1_12_2, result.version);
+    }
+
+    @Test void staleOlderForgeTomlNeedsCorroboration() throws Exception {
+        assertNull(LegacyJarInspector.inspect(jar("stale-info.jar", "1.14.4", "[1.12.2]", "1.14.4", "example")));
+        assertNull(LegacyJarInspector.inspect(jar("stale-annotation.jar", "1.14.4", "[1.14.4]", "1.12.2", "example")));
+        assertNull(LegacyJarInspector.inspect(jar("stale-id.jar", "1.14.4", "[1.12.2]", "1.12.2", "other")));
+    }
+
     @Test void rejectsMultipleModIdsAndCrossOwnedMinecraftDependency() throws Exception {
         String secondMod = "[[mods]]\nmodId=\"other\"\nversion=\"1\"\n";
         assertNull(LegacyJarInspector.inspect(jar("multimod.jar", "1.13.2", "[1.12.2]", "1.12.2", "example", secondMod, null)));

@@ -121,7 +121,9 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
 
     @Override
     public boolean isSpectator() {
-        return mcc$serverPlayer().isSpectator();
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$serverPlayer(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
+            return mcc$serverPlayer().isSpectator();
+        }
     }
 
     @Override
@@ -348,7 +350,11 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     /** Takes over everything of the player this one replaces (a respawn or a return from the End); the inventory only when it is the same life. */
     public void copyFrom(EntityPlayerMP old, boolean keepEverything) {
         var sp = mcc$serverPlayer();
-        if (sp != null && old != null && old.mcc$serverPlayer() != null) sp.restoreFrom(old.mcc$serverPlayer(), keepEverything);
+        if (sp != null && old != null && old.mcc$serverPlayer() != null && sp != old.mcc$serverPlayer()) {
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(sp, org.kylepitcock.legacyconnector.core.swap.SwapSlot.CLONE)) {
+                sp.restoreFrom(old.mcc$serverPlayer(), keepEverything);
+            }
+        }
     }
 
     /** Where the player entered the Nether (the portal link of the way back), or null. */

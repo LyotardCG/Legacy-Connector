@@ -10,7 +10,6 @@ public class EntityItem extends Entity {
     public int delayBeforeCanPickup;
     @Deprecated
     public int age;
-    /** Phantom: how many ticks the item lies before it despawns. */
     @Deprecated
     public int lifespan;
     /** Phantom: render bobbing phase. */
@@ -131,13 +130,16 @@ public class EntityItem extends Entity {
     }
 
     public static void mcc$set$age(EntityItem e, int v) {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(e.mcc$item(), v);
+        // mods age an item to keep it (age = -32768) or to expire it; the modern age is private
+        if (e.mcc$entity instanceof ItemEntity ie) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(ie, v);
     }
 
+    /** The modern item entity's own (NeoForge) lifespan: the despawn age the tick compares against. */
     public static int mcc$get$lifespan(EntityItem e) {
         return e.mcc$item().lifespan;
     }
 
+    /** Mods set custom lifespans on their item entities (Item.getEntityLifespan or a direct write); the modern tick reads this field. */
     public static void mcc$set$lifespan(EntityItem e, int v) {
         e.mcc$item().lifespan = v;
     }

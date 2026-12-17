@@ -197,6 +197,17 @@ public class LaunchClassLoader extends URLClassLoader {
         }
     }
 
+    /**
+     * LaunchWrapper's private {@code runTransformers}: coremods look it up by reflection to put class bytes they read through the registered
+     * transformers (hook libraries reading the deobfuscated form of a class). The legacy classes here already carry their deobfuscated names.
+     */
+    private byte[] runTransformers(String name, String transformedName, byte[] basicClass) {
+        List<IClassTransformer> current;
+        synchronized (transformers) { current = new ArrayList<>(transformers); }
+        for (IClassTransformer transformer : current) basicClass = transformer.transform(name, transformedName, basicClass);
+        return basicClass;
+    }
+
     @Override
     public Class<?> findClass(String name) throws ClassNotFoundException {
         Class<?> cached = mcc$cache().get(name);

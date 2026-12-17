@@ -95,7 +95,11 @@ public class VillagerRegistry {
         EntityVillager.func_146089_b(list, item, random, chance);
     }
 
+    /** Forge: every creation handler's weight for a village being laid out (legacy code building its own piece list asks for this). */
     public static void addExtraVillageComponents(ArrayList components, Random random, int size) {
+        for (IVillageCreationHandler handler : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+            components.add(handler.getVillagePieceWeight(random, size));
+        }
     }
 
     public static void manageVillagerTrades(MerchantRecipeList list, EntityVillager villager, int villagerType, Random random) {

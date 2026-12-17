@@ -62,7 +62,15 @@ public final class LegacyProblems {
         NO_BLOCK_MODEL("no_block_model", "block without a model"),
         NO_LANG_NAME("no_lang_name", "no display name"),
         DROPPED_RECIPE("dropped_recipe", "recipe dropped"),
-        NBT_FAILURE("nbt_failure", "NBT save failed (last good data kept)");
+        NBT_FAILURE("nbt_failure", "NBT save failed (last good data kept)"),
+        DROPPED_DATA("dropped_data", "data pack entry left out (Minecraft 1.21.1 cannot load it)"),
+        SHADER_FALLBACK("shader_fallback", "shader replaced so that the resource reload completes"),
+        LOAD_FAILURE("load_failure", "error while loading attributed to the mod (left out on the next launch; remove it or install what it needs)"),
+        RUNTIME_ERROR("runtime_error", "exception thrown in the mod's code (the mod is kept; report it if it repeats)"),
+        MIXIN_DROPPED("mixin_dropped", "mixin injection or class dropped at translation (its 1.21.1 target is gone or changed shape; that part of the mod does nothing)"),
+        STAND_IN("stand_in", "registry entry kept only as a plain stand-in (its block, item or effect does nothing in game)"),
+        LATE_REGISTRATION("late_registration", "registered after the registries closed (its postInit ran after native mods' common setup) and left out"),
+        WORKAROUND("workaround", "done another way than the original (works, but not exactly as the mod did it)");
 
         public final String key;
         public final String label;
@@ -111,6 +119,7 @@ public final class LegacyProblems {
             if (FMLEnvironment.dist.isDedicatedServer()) finish("server started");
         });
         ProblemsCommand.register();
+        org.kylepitcock.legacyconnector.core.report.ProbeCommand.register();
         org.kylepitcock.legacyconnector.core.report.BugReport.register();
         synchronized (LegacyProblems.class) {
             if (!hookInstalled) {
@@ -326,14 +335,40 @@ public final class LegacyProblems {
             if (!Files.isRegularFile(report)) return; // the loader writes the file first; nothing to extend without it
             String text = Files.readString(report, StandardCharsets.UTF_8);
             text = stripSection(text);
+            text = stripLedgerSection(text);
             StringBuilder sb = new StringBuilder(text);
             if (!text.endsWith("\n")) sb.append('\n');
             sb.append('\n');
+            // the runtime diagnostics ledgers (the full list with stacks is logs/legacyconnector-degraded.txt); before the problems section,
+            // which stays last in the file (tools/compat/from_client.py reads it to the end)
+            org.kylepitcock.legacyconnector.core.degraded.Degraded.flushForReport();
+            var ledgers = org.kylepitcock.legacyconnector.core.degraded.Degraded.summaryLines(8, true);
+            sb.append(LEDGER_SECTION).append(NL);
+            if (ledgers.isEmpty()) sb.append("none noted").append(NL);
+            int shown = 0;
+            for (String line : ledgers) {
+                if (shown++ >= 700) {
+                    sb.append("... (cut; the full list is logs/legacyconnector-degraded.txt)").append(NL);
+                    break;
+                }
+                sb.append(line).append(NL);
+            }
+            sb.append(NL);
             for (String line : reportLines()) sb.append(line).append('\n');
             Files.writeString(report, sb.toString(), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
             LOG.debug("could not write the problems section: {}", e.toString());
         }
+    }
+
+    static final String LEDGER_SECTION = "Runtime diagnostics ledgers (swallowed failures, stub and miss census, world generation, render audit; per mod, with the first stack)";
+
+    /** The report text without an earlier ledgers section (it runs to the end, as the problems section is stripped first). */
+    static String stripLedgerSection(String text) {
+        int i = text.startsWith(LEDGER_SECTION) ? 0 : text.indexOf(NL + LEDGER_SECTION);
+        if (i < 0) return text;
+        String head = text.substring(0, i).stripTrailing();
+        return head.isEmpty() ? "" : head + NL;
     }
 
     /** The report text without an earlier problems section (it starts at a line beginning with the marker and runs to the end). */

@@ -32,15 +32,6 @@ public final class LegacyResourceConverter {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("Legacy Connector");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /** Legacy texture folders that must be added to the modern atlases. */
-    private static final String BLOCK_ATLAS = """
-            {
-              "sources": [
-                { "type": "directory", "source": "blocks", "prefix": "blocks/" },
-                { "type": "directory", "source": "items", "prefix": "items/" }
-              ]
-            }
-            """;
 
     private final Map<String, byte[]> output = new LinkedHashMap<>();
     private final Map<String, Map<String, String>> langs = new LinkedHashMap<>();
@@ -52,6 +43,14 @@ public final class LegacyResourceConverter {
     /** namespace -> sound event -> the files (without extension) under assets/<ns>/sounds/, used only if no sounds.json was shipped. */
     private final Map<String, Map<String, java.util.List<String>>> fallbackSounds = new LinkedHashMap<>();
     private final CtmBridge ctm = new CtmBridge();
+    /** 1.9 and later: a sounds.json entry without a namespace names a vanilla (minecraft:) sound; before, the mod's own domain. */
+    private boolean bareSoundsAreVanilla;
+
+    /** Set for jars of 1.12.2 and later ({@link #convertSounds}). */
+    public LegacyResourceConverter bareSoundsAreVanilla(boolean vanilla) {
+        this.bareSoundsAreVanilla = vanilla;
+        return this;
+    }
 
     /**
      * @return true if the entry was consumed (written to the output, possibly renamed, or dropped on purpose).
@@ -74,6 +73,13 @@ public final class LegacyResourceConverter {
             // NativeImage only reads PNG ("Bad PNG Signature"). Re-encoded as PNG under the same name, so code binding the old path still finds it.
             byte[] png = toPng(data);
             if (png != null) data = png;
+            // 1.7.10/1.12.2 drew held items with an alpha test of 0.1 and one strip per pixel along each edge, so a nearly transparent pixel was
+            // invisible and the neighbouring colour showed through its strip; the modern item model generator only treats alpha 0 as empty, builds
+            // no wall next to a pixel that is merely faint, and the cutout then leaves a hole (Ultimate Sword tip, alpha 8 and 15)
+            if (path.contains("/textures/items/") && modern.endsWith(".png")) {
+                byte[] cleaned = clearFaintPixels(data);
+                if (cleaned != null) data = cleaned;
+            }
         }
 
         if (modern.endsWith(".lang")) {
@@ -88,6 +94,9 @@ public final class LegacyResourceConverter {
             // CoFH's mods keep their language files in assets/<ns>/language/ and read them themselves (BaseMod.LangManager through the resource
             // manager): the original stays where the mod looks for it
             if (!modern.contains("/lang/")) output.putIfAbsent(path, data);
+            // mods also read their own lang files as class path resources (getResourceAsStream("/assets/<ns>/lang/en_us.lang")) to fill
+            // their own tables: a copy stays under the normalized name, which the resource lookups fall back to (the modern game reads .json only)
+            else output.putIfAbsent(modern, data);
             return true;
         }
         if (modern.matches("assets/[^/]+/recipes/.+\\.json")) {
@@ -117,7 +126,7 @@ public final class LegacyResourceConverter {
             recordSound(fallbackSounds, modernSound.group(1), modernSound.group(2));
         }
         if (modern.matches("assets/[^/]+/sounds\\.json")) {
-            data = convertSounds(data, modern.substring("assets/".length(), modern.indexOf('/', "assets/".length())));
+            data = convertSounds(data, bareSoundsAreVanilla ? "minecraft" : modern.substring("assets/".length(), modern.indexOf('/', "assets/".length())));
         } else if (modern.matches("assets/[^/]+/shaders/program/[^/]+\\.(vsh|fsh)")) {
             // GLSL 1.20 post-processing programs in the subset the core profile accepts become #version 150 (else PostShaders1122 skips their chain)
             data = LegacyShaderConverter.toCoreProfile(modern, data);
@@ -127,6 +136,9 @@ public final class LegacyResourceConverter {
             // a mod's own data format under models/ (Lycanites Mobs' mob parts: a top-level array): the modern model loader reads every
             // models/**.json as a model and logs an error per file. Staged outside the pack; the legacy resource manager finds it at its original path.
             output.putIfAbsent(RAW_ROOT + modern, data);
+            return true;
+        } else if (modern.endsWith(".json") && modern.contains("/blockstates/") && new String(data, java.nio.charset.StandardCharsets.UTF_8).isBlank()) {
+            // an empty placeholder file (an unused blockstate a mod left empty): the modern model manager logs a JsonNull error per file
             return true;
         } else if (modern.endsWith(".json") && (modern.contains("/models/") || modern.contains("/blockstates/"))) {
             data = lowercaseResourceRefs(data);
@@ -268,6 +280,37 @@ public final class LegacyResourceConverter {
         return p.endsWith(".png") || p.endsWith(".jpg") || p.endsWith(".jpeg") || p.endsWith(".gif") || p.endsWith(".bmp");
     }
 
+    /** The PNG with every pixel below the legacy alpha test (alpha under 26 of 255, 0.1) made fully transparent, or null when it has none (or is unreadable). */
+    static byte[] clearFaintPixels(byte[] png) {
+        if (png.length < 24 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return null;
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+            if (img == null || !img.getColorModel().hasAlpha()) return null;
+            java.awt.image.BufferedImage argb = null;
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int rgb = img.getRGB(x, y);
+                    int a = rgb >>> 24;
+                    if (a == 0 || a >= 26) continue;
+                    if (argb == null) {
+                        argb = new java.awt.image.BufferedImage(img.getWidth(), img.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                        java.awt.Graphics2D g = argb.createGraphics();
+                        g.setComposite(java.awt.AlphaComposite.Src);
+                        g.drawImage(img, 0, 0, null);
+                        g.dispose();
+                    }
+                    argb.setRGB(x, y, 0);
+                }
+            }
+            if (argb == null) return null;
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            if (!javax.imageio.ImageIO.write(argb, "png", out)) return null;
+            return out.toByteArray();
+        } catch (java.io.IOException | RuntimeException ex) {
+            return null;
+        }
+    }
+
     /** A non-PNG image (JPEG, GIF, BMP: anything ImageIO reads) re-encoded as PNG, or null when it already is a PNG or cannot be read. */
     static byte[] toPng(byte[] data) {
         if (data.length >= 4 && (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') return null;
@@ -351,9 +394,8 @@ public final class LegacyResourceConverter {
         breakOverrideCycles(output);
         cropAnimationStrips(output);
         ctm.apply(output);
-        if (sawTextures) {
-            output.putIfAbsent("assets/minecraft/atlases/blocks.json", BLOCK_ATLAS.getBytes(StandardCharsets.UTF_8));
-        }
+        // the legacy texture folders join the block atlas once, through the runtime's generated pack (GeneratedPack.addLegacyAtlasFolders):
+        // an atlas file in every translated jar made the atlas list every pack once per jar
         return output;
     }
 
@@ -619,7 +661,8 @@ public final class LegacyResourceConverter {
     }
 
     /**
-     * 1.7.10 sounds.json: sound paths without a namespace meant the mod's own domain (1.21 assumes minecraft), names
+     * 1.7.10 sounds.json: sound paths without a namespace meant the mod's own domain (1.21 assumes minecraft, as 1.9 to 1.12 did: those jars
+     * pass "minecraft" here, so Electroblob's Wizardry's "mob/evocation_illager/prepare_summon" stays the evoker's sound), names
      * could contain upper case, and "category" is gone (the volume slider is chosen when a sound is played): it is kept as
      * "legacy_category", which the modern parser ignores and the sound bridge reads to pick the slider. Event keys are
      * sanitized like every other resource path.
@@ -795,6 +838,15 @@ public final class LegacyResourceConverter {
             for (var e : obj.entrySet()) {
                 if (e.getValue() instanceof JsonPrimitive p && p.isString() && isRefKey(e.getKey(), key)) {
                     String fixed = normalizeRef(p.getAsString());
+                    // "mod:oakbranch#thick": the part after '#' tells the mod's own model loaders that the model is theirs (they test the end of
+                    // the name), so it stays; the runtime takes it off again where no loader claims the model
+                    // and so does a name with a second ':' ("loader_domain:kind:othermod:block/x.obj"), which only a loader can read
+                    if (e.getKey().equals("model")) {
+                        String raw = p.getAsString().toLowerCase(Locale.ROOT);
+                        int suffix = raw.indexOf('#');
+                        if (raw.indexOf(':') != raw.lastIndexOf(':')) fixed = raw;
+                        else if (suffix > 0) fixed = normalizeRef(raw.substring(0, suffix)) + raw.substring(suffix);
+                    }
                     // a parent that is no valid id names a model of the mod's own model loader (The Betweenlands'
                     // "item/internal/x$from_item(mod:x)"): the original name is kept for the runtime, which asks the loaders for it
                     if (e.getKey().equals("parent") && !fixed.equals(p.getAsString().toLowerCase(Locale.ROOT))) legacyParent = p.getAsString();

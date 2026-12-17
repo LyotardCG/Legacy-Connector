@@ -2,7 +2,10 @@
 name: unfinished-2026-12-03
 description: "PICK UP HERE: leftovers after the four workers were stopped on 2026-12-05 (WIP branches, leads, owed verification, replies posted)"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 6eab9e1c-6211-4309-a19f-86b548c600bf
+  modified: 2026-12-05T21:35:29.601Z
 ---
 
 2026-12-05 run (queue `tools/dev/agent-tasks/issue-queue-2026-12-05.md`): the user stopped all four workers about 16:35 local; all finished commits and PR #406 are on master (5297e4b58), issues with fixes were replied to.

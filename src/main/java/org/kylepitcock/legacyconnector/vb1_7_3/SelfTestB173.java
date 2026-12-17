@@ -9,8 +9,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +34,7 @@ public final class SelfTestB173 {
      */
     private static void behaviour(ServerLevel level, List<LegacyB173Block> blocks, BlockPos base) {
         int before = LegacyB173Block.CALLBACK_FAILURES.get();
-        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         var random = level.getRandom();
         int n = 0, used = 0, powering = 0, thrown = 0;
         for (LegacyB173Block b : blocks) {
@@ -135,7 +135,7 @@ public final class SelfTestB173 {
         org.kylepitcock.legacyconnector.compat.b173.BlockFamiliesSelfTest.run(level, player, base);
         org.kylepitcock.legacyconnector.compat.b173.AnimationSelfTest.run();
         // single player: the client's and the server's player share an entity id (Entity.equals compares ids); each needs its own view
-        var twin = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var twin = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
         int twinId = twin.getId();
         twin.setId(player.getId());
         boolean ownViews = PlayerViewB173.of(twin) != PlayerViewB173.of(player) && PlayerViewB173.of(player).mcc$modern == player;

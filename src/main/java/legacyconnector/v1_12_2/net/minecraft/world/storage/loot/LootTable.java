@@ -38,8 +38,13 @@ public class LootTable {
             for (var pool : nativePools) {
                 String name = sourceNames == null ? pool.getName() : sourceNames.get(position);
                 position++;
-                // Forge 1.12 supplies names to unnamed vanilla pools in their encounter order.
-                if (name == null) name = unnamed++ == 0 ? "main" : "pool" + (unnamed - 1);
+                // Forge 1.12 supplies names to unnamed vanilla pools in their encounter order. A name an earlier pool already holds is
+                // skipped: NeoForge names a single-pool table's pool "main" itself, and a pool another mod appends without a name must not
+                // take "main" a second time (that made the whole table unreachable to 1.12 mods). A later pool that collides is still refused.
+                if (name == null) {
+                    do name = unnamed++ == 0 ? "main" : "pool" + (unnamed - 1);
+                    while (usedNames.contains(name));
+                }
                 if (!usedNames.add(name)) { pools.clear(); return; }
                 var snapshot = LootPool.mcc$snapshot(pool, name, staged, vanilla);
                 if (snapshot.isEmpty()) {

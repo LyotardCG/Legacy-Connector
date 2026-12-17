@@ -44,6 +44,29 @@ public final class StackHolders {
         return changed;
     }
 
+    /**
+     * The stack to encode for the provider's registry set: the stack itself, or (when it carries enchantment holders of another set) a copy
+     * whose holders were looked up again by key. The stack itself is not changed: it may belong to another thread.
+     */
+    public static ItemStack forEncoding(ItemStack stack, HolderLookup.Provider provider) {
+        if (stack == null || stack.isEmpty() || provider == null) return stack;
+        if (!foreign(stack, DataComponents.ENCHANTMENTS, provider) && !foreign(stack, DataComponents.STORED_ENCHANTMENTS, provider)) return stack;
+        ItemStack copy = stack.copy();
+        repair(copy, provider);
+        return copy;
+    }
+
+    private static boolean foreign(ItemStack stack, DataComponentType<ItemEnchantments> type, HolderLookup.Provider provider) {
+        ItemEnchantments enchants = stack.get(type);
+        if (enchants == null || enchants.isEmpty()) return false;
+        var owner = provider.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE).owner(Registries.ENCHANTMENT).orElse(null);
+        if (owner == null) return false;
+        for (var e : enchants.entrySet()) {
+            if (e.getKey() instanceof Holder.Reference<Enchantment> r && !r.canSerializeIn(owner)) return true;
+        }
+        return false;
+    }
+
     private static boolean repair(ItemStack stack, DataComponentType<ItemEnchantments> type, HolderLookup.Provider provider, boolean force) {
         ItemEnchantments enchants = stack.get(type);
         if (enchants == null || enchants.isEmpty()) return false;

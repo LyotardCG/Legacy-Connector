@@ -92,6 +92,63 @@ public abstract class FluidRegistry {
     }
 
     /** The registered name of the fluid in Forge's default-fluid table: "modid:name" (the mod that registered it). */
+    /** Phantom: every fluid by its "modid:name" (Forge's master table). */
+    @Deprecated private static com.google.common.collect.BiMap<String, Fluid> masterFluidReference;
+    /** Phantom: the default fluid of each plain name, by "modid:name". */
+    @Deprecated private static com.google.common.collect.BiMap<String, String> defaultFluidName;
+
+    private static synchronized com.google.common.collect.BiMap<String, Fluid> mcc$masterTable() {
+        com.google.common.collect.BiMap<String, Fluid> out = com.google.common.collect.HashBiMap.create();
+        for (Fluid f : FLUIDS.values()) if (!out.containsValue(f)) out.forcePut(getDefaultFluidName(f), f);
+        return out;
+    }
+
+    private static synchronized com.google.common.collect.BiMap<String, String> mcc$defaultTable() {
+        com.google.common.collect.BiMap<String, String> out = com.google.common.collect.HashBiMap.create();
+        for (Fluid f : FLUIDS.values()) out.forcePut(f.getName(), getDefaultFluidName(f));
+        return out;
+    }
+
+    /** "modid:name" to its parts; a plain name belongs to minecraft. */
+    private static String[] mcc$split(String uniqueName) {
+        int at = uniqueName == null ? -1 : uniqueName.indexOf(':');
+        return at < 0 ? new String[] {"minecraft", uniqueName} : new String[] {uniqueName.substring(0, at), uniqueName.substring(at + 1)};
+    }
+
+    // Live views: putting "modid:name" -> fluid registers the fluid and makes that mod its default; putting name -> "modid:name" makes that
+    // mod's fluid the default; removing takes the fluid out of the tables (Forge's own tables, which mods edit by reflection)
+    public static com.google.common.collect.BiMap<String, Fluid> mcc$get$masterFluidReference() {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$masterTable, (unique, fluid) -> {
+            if (unique == null || fluid == null) return;
+            String[] parts = mcc$split(unique);
+            synchronized (FluidRegistry.class) {
+                FLUIDS.putIfAbsent(fluid.getName(), fluid);
+                OWNERS.put(fluid.getName(), parts[0]);
+            }
+        }, unique -> {
+            String[] parts = mcc$split(unique);
+            synchronized (FluidRegistry.class) {
+                if (parts[0].equals(OWNERS.getOrDefault(parts[1], "minecraft"))) {
+                    FLUIDS.remove(parts[1]);
+                    OWNERS.remove(parts[1]);
+                }
+            }
+        });
+    }
+
+    public static com.google.common.collect.BiMap<String, String> mcc$get$defaultFluidName() {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$defaultTable, (name, unique) -> {
+            if (name == null || unique == null) return;
+            synchronized (FluidRegistry.class) {
+                if (FLUIDS.containsKey(name)) OWNERS.put(name, mcc$split(unique)[0]);
+            }
+        }, name -> {
+            synchronized (FluidRegistry.class) {
+                OWNERS.remove(name);
+            }
+        });
+    }
+
     public static synchronized String getDefaultFluidName(Fluid fluid) {
         if (fluid == null) return null;
         String owner = OWNERS.get(fluid.getName());

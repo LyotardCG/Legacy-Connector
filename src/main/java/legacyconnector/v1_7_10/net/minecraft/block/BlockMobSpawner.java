@@ -41,11 +41,6 @@ public class BlockMobSpawner extends BlockContainer {
     }
 
     @Override
-    public boolean renderAsNormalBlock() {
-        return false;
-    }
-
-    @Override
     public Item getItem(World world, int x, int y, int z) {
         return null;
     }

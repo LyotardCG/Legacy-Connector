@@ -206,6 +206,7 @@ public final class LegacyB173Animal extends PathfinderMob implements B173LivingH
             legacy.tick();
             if(!isRemoved()&&RendererBlockEffectsB173.hasBlockEffects(this))RendererBlockEffectsB173.render(this);
         });}catch(RuntimeException|LinkageError error){
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("b1.7.3 mob tick", legacy, error);
             var log=org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3/Animals");
             if(TICK_FAILURES.add(legacy.getClass()))log.error("b1.7.3 mob {} threw while ticking; that tick is skipped (further failures of this class are not logged)",legacy.getClass().getName(),error);
         }}

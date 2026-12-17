@@ -13,6 +13,7 @@ public final class RenderErrors1122 {
     private RenderErrors1122() {}
 
     public static void report(String what, Throwable t) {
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 rendering: " + what, null, t);
         String key = what + "|" + t.getClass().getName() + "|" + (t.getStackTrace().length > 0 ? t.getStackTrace()[0] : "");
         int n = SEEN.merge(key, 1, Integer::sum);
         if (n == 1) LOG.warn("Legacy rendering failed while {} (further failures of this kind are not logged)", what, t);

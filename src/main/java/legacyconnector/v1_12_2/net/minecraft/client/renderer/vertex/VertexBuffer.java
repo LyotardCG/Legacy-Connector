@@ -31,6 +31,7 @@ public class VertexBuffer {
     }
 
     public void drawArrays(int mode) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("VB.drawArrays", vertexFormat, data, count, mode);
         if (data == null || count == 0) return;
         LegacyVertices.Snapshot draw = WorldVertexBufferUploader.decode(new LegacyVertices(), data, vertexFormat, count, mode, false);
         if (!DisplayLists.recording() || !DisplayLists.record(() -> LegacyVertices.emit(draw))) LegacyVertices.emit(draw);

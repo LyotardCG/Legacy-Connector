@@ -88,7 +88,7 @@ public abstract class EntityAgeable extends EntityCreature {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (mcc$hosted() && !isClientWorld()) {
+        if (mcc$hosted() && isClientWorld()) {
             int age = getGrowingAge();
             if (age < 0) setGrowingAge(age + 1);
             else if (age > 0) setGrowingAge(age - 1);

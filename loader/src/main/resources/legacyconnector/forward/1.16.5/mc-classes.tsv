@@ -1,0 +1,50 @@
+# Class renames and moves (old TAB new TAB provenance). Provenance: gen = emitted by tools/dev/version_index.py emit (replaced on every run),
+# hand = curated; a hand row for the same old name wins over a generated one.
+# 1.17 dropped ITickableTileEntity (block entities tick through the ticker their block supplies): a legacy interface the ticker of LevelChunk asks for
+net/minecraft/world/level/block/entity/TickableBlockEntity	org/kylepitcock/legacyconnector/v1_16_5/migrate/TickableBlockEntity1165	hand
+# 1.17 dropped the fixed-function state shards (alpha test, shade model, diffuse lighting, fog): shards that do nothing stand in (RenderTypes1165)
+net/minecraft/client/renderer/RenderStateShard$AlphaStateShard	org/kylepitcock/legacyconnector/v1_16_5/migrate/AlphaStateShard1165	hand
+net/minecraft/client/renderer/RenderStateShard$ShadeModelStateShard	org/kylepitcock/legacyconnector/v1_16_5/migrate/ShadeModelStateShard1165	hand
+net/minecraft/client/renderer/RenderStateShard$DiffuseLightingStateShard	org/kylepitcock/legacyconnector/v1_16_5/migrate/DiffuseLightingStateShard1165	hand
+net/minecraft/client/renderer/RenderStateShard$FogStateShard	org/kylepitcock/legacyconnector/v1_16_5/migrate/FogStateShard1165	hand
+com/mojang/blaze3d/vertex/BufferBuilder$State	com/mojang/blaze3d/vertex/BufferBuilder$SortState	gen
+net/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList$ItemComparator	net/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList$ItemRowComparator	gen
+net/minecraft/client/gui/screens/worldselection/EditGameRulesScreen$BooleanRuleEntry$1	net/minecraft/client/gui/screens/worldselection/EditGameRulesScreen$CategoryRuleEntry$1	gen
+net/minecraft/client/multiplayer/ServerAddress	net/minecraft/client/multiplayer/resolver/ServerAddress	gen
+net/minecraft/client/particle/DustParticle$1	net/minecraft/client/particle/DustParticleBase	gen
+net/minecraft/server/network/TextFilterClient$1	net/minecraft/server/network/TextFilter$1	gen
+net/minecraft/util/IntRange	net/minecraft/world/level/storage/loot/IntRange	gen
+net/minecraft/util/UniformInt	net/minecraft/util/valueproviders/UniformInt	gen
+net/minecraft/util/datafix/fixes/SwimStatsRenameFix	net/minecraft/util/datafix/fixes/StatsRenameFix	gen
+net/minecraft/world/entity/AgableMob	net/minecraft/world/entity/AgeableMob	gen
+net/minecraft/world/entity/AgableMob$AgableMobGroupData	net/minecraft/world/entity/AgeableMob$AgeableMobGroupData	gen
+net/minecraft/world/level/block/EndRodBlock$1	net/minecraft/world/level/block/RodBlock$1	gen
+net/minecraft/world/level/block/TallSeagrass	net/minecraft/world/level/block/TallSeagrassBlock	gen
+net/minecraft/world/level/block/TwistingVines	net/minecraft/world/level/block/TwistingVinesBlock	gen
+net/minecraft/world/level/block/TwistingVinesPlant	net/minecraft/world/level/block/TwistingVinesPlantBlock	gen
+net/minecraft/world/level/block/WeepingVines	net/minecraft/world/level/block/WeepingVinesBlock	gen
+net/minecraft/world/level/block/WeepingVinesPlant	net/minecraft/world/level/block/WeepingVinesPlantBlock	gen
+net/minecraft/world/level/storage/loot/BinomialDistributionGenerator	net/minecraft/world/level/storage/loot/providers/number/BinomialDistributionGenerator	gen
+net/minecraft/world/level/storage/loot/BinomialDistributionGenerator$Serializer	net/minecraft/world/level/storage/loot/providers/number/BinomialDistributionGenerator$Serializer	gen
+net/minecraft/world/level/storage/loot/GsonAdapterFactory$DefaultSerializer	net/minecraft/world/level/storage/loot/GsonAdapterFactory$InlineSerializer	gen
+# 1.17 made loot numbers providers (NumberProvider): the 1.16 range types are their constant, uniform and binomial kinds (Misc1165 draws them)
+net/minecraft/world/level/storage/loot/RandomIntGenerator	net/minecraft/world/level/storage/loot/providers/number/NumberProvider	hand
+net/minecraft/world/level/storage/loot/RandomValueBounds	net/minecraft/world/level/storage/loot/providers/number/UniformGenerator	hand
+net/minecraft/world/level/storage/loot/ConstantIntValue	net/minecraft/world/level/storage/loot/providers/number/ConstantValue	hand
+net/minecraft/world/level/storage/loot/RandomIntGenerators	net/minecraft/world/level/storage/loot/providers/number/NumberProviders	hand
+# batch 8: 1.16 weighted picks (1.17: WeightedRandom with Optional results); classes 1.17 renamed
+net/minecraft/util/WeighedRandom	org/kylepitcock/legacyconnector/v1_16_5/migrate/WeighedRandom1165	hand
+net/minecraft/util/WeighedRandom$WeighedRandomItem	org/kylepitcock/legacyconnector/v1_16_5/migrate/WeighedRandom1165$WeighedRandomItem	hand
+net/minecraft/advancements/critereon/PlacedBlockTrigger	net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger	hand
+net/minecraft/world/level/block/Lantern	net/minecraft/world/level/block/LanternBlock	hand
+net/minecraft/world/level/block/GrassPathBlock	net/minecraft/world/level/block/DirtPathBlock	hand
+# 1.16 ServerResources (Forge: DataPackRegistries), the server's reloadable data
+net/minecraft/server/ServerResources	org/kylepitcock/legacyconnector/v1_16_5/migrate/ServerResources1165	hand
+# batch 11: 1.16 DEPTH_AVERAGE's configuration (Mojang's spelling), placed as a triangle by FeatureDecorator1171
+net/minecraft/world/level/levelgen/placement/DepthAverageConfigation	org/kylepitcock/legacyconnector/v1_16_5/migrate/DepthAverageConfiguration1165	hand
+# 1.16 surface builders (1.18 made the surface a rule of the dimension): ConfiguredSurfaceBuilder1165
+net/minecraft/world/level/levelgen/surfacebuilders/ConfiguredSurfaceBuilder	org/kylepitcock/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilder	org/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/DefaultSurfaceBuilder	org/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilderBaseConfiguration	org/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfig1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilderConfiguration	org/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfiguration1165	hand

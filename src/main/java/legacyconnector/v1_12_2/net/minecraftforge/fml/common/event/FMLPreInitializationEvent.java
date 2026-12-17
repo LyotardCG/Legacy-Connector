@@ -41,7 +41,8 @@ public class FMLPreInitializationEvent extends FMLStateEvent {
     }
 
     public File getModConfigurationDirectory() {
-        return mcc$configDir != null ? mcc$configDir : Loader.instance().getConfigDir();
+        if (mcc$configDir != null) return mcc$configDir;
+        return mcc$mod == null ? Loader.instance().getConfigDir() : mcc$mod.configDir(Loader.instance().getConfigDir());
     }
 
     /** Legacy convention: config/&lt;modid&gt;.cfg (the legacy id, case preserved). */

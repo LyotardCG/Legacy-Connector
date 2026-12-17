@@ -118,6 +118,9 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
                     top = overlay != null ? textureOf(overlay) : defaultTexture(armor, slot, "_overlay");
                     if (!top.equals(texture)) RenderContext.color((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
                 }
+                // the armor takes the wearer's modern pose: animation mods, modern crouching, slim arms (LegacyArmorPose)
+                org.kylepitcock.legacyconnector.client.LegacyArmorPose.begin(entity, org.kylepitcock.legacyconnector.client.LegacyArmorPose.modelOf(entity), model.bipedHead, model.bipedBody, model.bipedRightArm,
+                        model.bipedLeftArm, model.bipedRightLeg, model.bipedLeftLeg);
                 model.render(legacyEntity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, 0.0625F);
                 if (top != null && !top.equals(texture) && exists(top)) {
                     RenderContext.bindTexture(top);
@@ -127,6 +130,7 @@ public class LegacyArmorLayer<T extends LivingEntity, M extends HumanoidModel<T>
             } catch (RuntimeException | LinkageError e) {
                 if (failures++ < 3) LoggerFactory.getLogger("LegacyConnector/Render").error("Legacy armor {} failed to render", armor.getClass().getName(), e);
             } finally {
+                org.kylepitcock.legacyconnector.client.LegacyArmorPose.end();
                 RenderContext.setArmorLayering(false);
                 RenderContext.end();
             }

@@ -8,11 +8,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.attachment.IAttachmentHolder;
-import net.neoforged.neoforge.attachment.IAttachmentSerializer;
+import net.minecraftforge.attachment.AttachmentType;
+import net.minecraftforge.attachment.IAttachmentHolder;
+import net.minecraftforge.attachment.IAttachmentSerializer;
 import net.minecraftforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraftforge.registries.NeoForgeRegistries;
 
 /** Native player save/load and tick ownership for registered Beta PlayerAPI extensions. */
 public final class PlayerApiLifecycleB173 {
@@ -46,7 +46,7 @@ public final class PlayerApiLifecycleB173 {
         PlayerAbilitiesB173.install();
         PlayerHealthCapacityB173.install();
         PlayerClassOverridesB173.install();
-        var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        var bus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.PlayerTickEvent.Post event)->{
             if(!(event.getEntity() instanceof ServerPlayer player)||!PlayerApiB173.hasRegistered())return;
             Data data=player.getData(DATA);if(data.dead||data.lastTick==player.tickCount)return;data.lastTick=player.tickCount;

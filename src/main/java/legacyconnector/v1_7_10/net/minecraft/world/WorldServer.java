@@ -56,6 +56,31 @@ public class WorldServer extends World {
     }
 
     private legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker mcc$tracker;
+    // 1.7.10's scheduled-tick queues (mods read them by reflection): live views of the modern level's block ticks; adding schedules a tick,
+    // removing unschedules it
+    @Deprecated private java.util.Set<NextTickListEntry> pendingTickListEntriesHashSet;
+    @Deprecated private java.util.TreeSet<NextTickListEntry> pendingTickListEntriesTreeSet;
+    @Deprecated private java.util.List<NextTickListEntry> pendingTickListEntriesThisTick;
+    private org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet mcc$tickSet;
+    private org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList mcc$dueList;
+
+    private net.minecraft.server.level.ServerLevel mcc$tickLevel() {
+        return mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level ? level : null;
+    }
+
+    public static java.util.TreeSet<NextTickListEntry> mcc$get$pendingTickListEntriesTreeSet(WorldServer w) {
+        if (w.mcc$tickSet == null) w.mcc$tickSet = new org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet(w::mcc$tickLevel);
+        return w.mcc$tickSet;
+    }
+
+    public static java.util.Set<NextTickListEntry> mcc$get$pendingTickListEntriesHashSet(WorldServer w) {
+        return mcc$get$pendingTickListEntriesTreeSet(w);
+    }
+
+    public static java.util.List<NextTickListEntry> mcc$get$pendingTickListEntriesThisTick(WorldServer w) {
+        if (w.mcc$dueList == null) w.mcc$dueList = new org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList(w::mcc$tickLevel);
+        return w.mcc$dueList;
+    }
 
     public legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker getEntityTracker() {
         if (mcc$tracker == null) mcc$tracker = new legacyconnector.v1_7_10.net.minecraft.entity.EntityTracker(this);
@@ -66,8 +91,14 @@ public class WorldServer extends World {
         return getSaveHandler().getWorldDirectory();
     }
 
+    /**
+     * 1.7.10: true only when the world has players and every one is fully asleep (slept 100 ticks). An empty world is not asleep: a mod
+     * that skips the night when this holds (CandyCraft sets every world to the next morning) did it on every tick of every world nobody was
+     * in, so the time jumped each tick, /time set did nothing and the sun flickered.
+     */
     public boolean areAllPlayersAsleep() {
-        return mcc$fullLevel() instanceof ServerLevel s && s.players().stream().allMatch(net.minecraft.world.entity.player.Player::isSleeping);
+        return mcc$fullLevel() instanceof ServerLevel s && !s.players().isEmpty()
+                && s.players().stream().allMatch(net.minecraft.world.entity.player.Player::isSleepingLongEnough);
     }
 
     public void resetUpdateEntityTick() {
@@ -139,7 +170,7 @@ public class WorldServer extends World {
         }
         if (!(mcc$fullLevel() instanceof ServerLevel level)) return null;
         var p = new net.minecraft.core.BlockPos(x, y, z);
-        if (!level.hasChunkAt(p)) return null;
+        if (!mcc$chunkReady(level, x >> 4, z >> 4)) return null; // a chunk still generating would make the read wait
         var mobs = level.getBiome(p).value().getMobSettings().getMobs(type.mcc$modern());
         var picked = mobs.getRandom(level.random);
         if (picked.isEmpty()) return null;

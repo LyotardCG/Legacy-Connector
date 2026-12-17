@@ -54,6 +54,11 @@ public class Loader {
 
     /** Lifecycle buses of coremod containers that registered handlers (Binnie Patcher registers ore dictionary entries this way). */
     private static final List<com.google.common.eventbus.EventBus> MCC$CORE_BUSES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    static {
+        MCC$CORE_BUSES.add(LoadController.mcc$master());
+    }
+    /** FML's load controller (mods reach the lifecycle bus through it by reflection). */
+    private final LoadController modController = new LoadController();
 
     public static void mcc$registerCoreModBus(ModContainer container) {
         try {
@@ -111,12 +116,17 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) if (modname.equals(c.getModId())) return true;
         String lower = modname.toLowerCase(Locale.ROOT);
         if (lower.equals("forge") || lower.equals("fml") || lower.equals("mcp") || lower.equals("minecraft")) return true;
-        // a mod of the same name for another legacy version is not this one (its integration would crash on it)
-        if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return false;
-        if (LegacyMods.byLegacyId(modname) != null) return true;
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty() && present.equalsIgnoreCase(modname)) return true;
+        // a mod of the same name for another legacy version is not this one (its integration would crash on it), unless its API is the same there:
+        // then every call links through the cross-version bridge
+        if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return LegacyMods.crossVersionLinkable(modname, "1.7.10");
+        var record = LegacyMods.byLegacyId(modname);
+        if (record != null) {
+            // a mod that crashed while constructing or in preInit is disabled and its content hidden: other mods' integration must skip it, as
+            // it would for an absent mod (its blocks and items are null); one that stopped later is partly loaded and still counts
+            return !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                    || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
         }
+        if (LegacyMods.presentOnDisk(modname, "1.7.10")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
         for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
@@ -168,7 +178,10 @@ public class Loader {
                 case "FML" -> "7.10.99.99";
                 case "mcp" -> "9.05";
                 case "Minecraft" -> "1.7.10";
-                default -> "1.0.0";
+                default -> {
+                    var record = LegacyMods.byLegacyId(k);
+                    yield record == null || record.modVersion() == null || record.modVersion().isBlank() ? "1.0.0" : record.modVersion();
+                }
             };
             DummyModContainer c = new DummyModContainer(md);
             c.mcc$source = new java.io.File(k.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
@@ -191,8 +204,24 @@ public class Loader {
         return map;
     }
 
+    /** The indexed mod list: every id {@link #isModLoaded} says yes to has a container (any case; mods of another legacy version whose API links too). */
+    private static final class IdMap extends LinkedHashMap<String, ModContainer> {
+        @Override
+        public ModContainer get(Object key) {
+            ModContainer c = super.get(key);
+            if (c != null || !(key instanceof String s)) return c;
+            for (var e : entrySet()) if (e.getKey().equalsIgnoreCase(s)) return e.getValue();
+            return isModLoaded(s) ? pseudo(s) : null;
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return get(key) != null;
+        }
+    }
+
     public Map<String, ModContainer> getIndexedModList() {
-        Map<String, ModContainer> out = new LinkedHashMap<>();
+        Map<String, ModContainer> out = new IdMap();
         for (LegacyModRecord r : LegacyMods.ordered()) {
             if (r.platformData instanceof LegacyModContainer1710 c) out.put(r.legacyId, c);
         }
@@ -204,9 +233,7 @@ public class Loader {
         }
         // While the coremods run (before any mod container exists) isModLoaded already answers true for the legacy mods found on disk:
         // the index must hold an entry for each, or code that tests isModLoaded and then reads the container dereferences null.
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty()) out.computeIfAbsent(present, Loader::pseudo);
-        }
+        for (String present : LegacyMods.presentIdsOnDisk("1.7.10")) out.computeIfAbsent(present, Loader::pseudo);
         ModMetadata.mcc$linkFamilies(out);
         return out;
     }

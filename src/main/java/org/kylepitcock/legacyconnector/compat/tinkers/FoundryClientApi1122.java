@@ -14,6 +14,8 @@ public final class FoundryClientApi1122 {
     public static void initialize() {
         if (!FMLEnvironment.dist.isClient()) return;
         String nativeId = NativeTinkers.id();
+        // Tinkers' Construct 1.7.10 standing in for 1.12.2 (Tinkers1122On1710): the same API-only client setup
+        if (nativeId == null && net.minecraftforge.fml.ModList.get().isLoaded("tconstruct")) nativeId = "tconstruct";
         if (nativeId == null) return;
         initialize(nativeId, true, Thread.currentThread().getContextClassLoader(), CLIENT_PROXY);
     }
@@ -28,7 +30,7 @@ public final class FoundryClientApi1122 {
             Object materials = proxy.getField("RenderMaterials").get(null);
             if (materials != null) return false;
             proxy.getMethod("initRenderMaterials").invoke(null);
-            LOG.info("Initialized original TConstruct client API for Modern Foundry addons");
+            LOG.info("Initialized original TConstruct client API for add-ons ({} provides the content)", nativeId);
             return true;
         } catch (ClassNotFoundException absent) {
             // no 1.12.2 Tinkers' Construct in the mod set (a 1.7.10 pack with Modern Foundry): nothing to initialize

@@ -16,6 +16,13 @@ public class MessageContext {
         this.netHandler = side == Side.SERVER && serverHandler != null ? serverHandler : NetHandlerPlayClient.INSTANCE;
     }
 
+    /** FML's own constructor (package-private there; mods' network wrappers reach it by reflection: Spice of Life's). */
+    public MessageContext(legacyconnector.v1_7_10.net.minecraft.network.INetHandler netHandler, Side side) {
+        this.side = side;
+        this.serverHandler = netHandler instanceof NetHandlerPlayServer server ? server : null;
+        this.netHandler = netHandler != null ? netHandler : side == Side.SERVER ? null : NetHandlerPlayClient.INSTANCE;
+    }
+
     public NetHandlerPlayServer getServerHandler() {
         return serverHandler;
     }

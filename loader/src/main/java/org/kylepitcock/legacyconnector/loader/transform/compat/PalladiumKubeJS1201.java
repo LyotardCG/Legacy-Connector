@@ -27,6 +27,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * KubeJS 7 while keeping optional KubeJS linkage behind the runtime bridge.
  */
 public final class PalladiumKubeJS1201 {
+    private static final String PALLADIUM_PACKAGE = "net/threetag/palladium/";
     public static final String PLUGIN = "net/threetag/palladium/compat/kubejs/PalladiumKubeJSPlugin";
     public static final String SCRIPT_MANAGER_MIXIN = "net/threetag/palladium/mixin/ScriptManagerMixin";
     public static final String SCRIPT_FILE_INFO_MIXIN = "net/threetag/palladium/mixin/ScriptFileInfoMixin";
@@ -73,6 +74,9 @@ public final class PalladiumKubeJS1201 {
             "Ldev/latvian/mods/kubejs/registry/RegistryInfo;";
 
     public static int apply(ClassNode node) {
+        // Palladium's own classes only: this runs over every 1.20.1 jar, and KubeJS 6 itself (with its add-ons) also uses EventJS. Rewritten to the
+        // KubeJS 7 interfaces, a translated KubeJS 6 failed to load ("KubeLevelEvent can not implement KubeEvent, because it is not an interface")
+        if (node.name == null || !node.name.startsWith(PALLADIUM_PACKAGE)) return 0;
         int builderApiChanges = rewriteLegacyBuilderApi(node);
         int eventApiChanges = rewriteLegacyEventApi(node);
         if (PLUGIN.equals(node.name)) {
@@ -157,7 +161,7 @@ public final class PalladiumKubeJS1201 {
         // invocation opcodes as well as constructor calls to Object.<init>().
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
-            for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+            for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
                 if (!(instruction instanceof MethodInsnNode call)) continue;
                 boolean kubeEventOwner = call.owner.equals(KUBEJS7_EVENT);
                 boolean kubeLevelEventOwner = call.owner.equals(KUBEJS7_LEVEL_EVENT);
@@ -256,7 +260,7 @@ public final class PalladiumKubeJS1201 {
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
             FieldInsnNode currentHandler = null;
-            for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+            for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
                 if (instruction instanceof FieldInsnNode field
                         && field.getOpcode() == Opcodes.GETSTATIC
                         && field.desc.equals("L" + KUBEJS7_EVENT_HANDLER + ";")) {
@@ -339,7 +343,7 @@ public final class PalladiumKubeJS1201 {
         }
 
         boolean superCallRewritten = false;
-        for (var instruction = constructor.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = constructor.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
             if (instruction instanceof MethodInsnNode call
                     && call.getOpcode() == Opcodes.INVOKESPECIAL
                     && call.owner.equals(KUBEJS6_PLUGIN)
@@ -391,7 +395,7 @@ public final class PalladiumKubeJS1201 {
 
     private static void rewritePluginInitializer(MethodNode init) {
         InvokeDynamicInsnNode eventConsumer = null;
-        for (var instruction = init.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = init.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
             if (instruction instanceof InvokeDynamicInsnNode dynamic
                     && dynamic.name.equals("accept")
                     && dynamic.desc.equals("()Ljava/util/function/Consumer;")) {
@@ -402,8 +406,8 @@ public final class PalladiumKubeJS1201 {
         if (eventConsumer == null) {
             throw new IllegalStateException("PalladiumKubeJSPlugin.init no longer contains the CustomProjectile event-listener lambda");
         }
-        while (init.instructions.getFirst() != eventConsumer) {
-            init.instructions.remove(init.instructions.getFirst());
+        while (init.instructions.get(0) != eventConsumer) {
+            init.instructions.remove(init.instructions.get(0));
         }
         init.maxStack = Math.max(init.maxStack, 2);
         init.maxLocals = Math.max(init.maxLocals, 1);
@@ -603,7 +607,7 @@ public final class PalladiumKubeJS1201 {
      * adapter preserves the exact pack namespace rather than guessing a suffix.
      */
     private static String[] namespaceConcatParts(MethodNode method) {
-        for (var instruction = method.instructions.getFirst(); instruction != null; instruction = instruction.getNext()) {
+        for (var instruction = method.instructions.get(0); instruction != null; instruction = instruction.getNext()) {
             if (!(instruction instanceof InvokeDynamicInsnNode dynamic)
                     || !dynamic.name.equals("makeConcatWithConstants")
                     || !dynamic.bsm.getOwner().equals("java/lang/invoke/StringConcatFactory")

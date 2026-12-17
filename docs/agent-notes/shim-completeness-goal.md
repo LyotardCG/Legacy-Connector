@@ -2,7 +2,10 @@
 name: shim-completeness-goal
 description: "Goal set by the user - make as many legacy shims as possible fully work (no missing classes/members, no empty stubs); the probe's gap list is the worklist"
 metadata:
+  node_type: memory
   type: project
+  originSessionId: 687fea1a-f6a6-4718-8c9e-195f9710cf57
+  modified: 2026-11-03T21:36:25.688Z
 ---
 
 The user wants the legacy shims (1.7.10 and 1.12.2 first) to become COMPLETE wherever possible: every class and member a real mod references should exist and really work, not be absent (the mod throws) or an auto-generated empty stub (links, does nothing). The link probe (`tools/compat/probe.py`, `missing_report.py`) is how progress is measured; the current worklist is [[shim-gaps-from-probe]].

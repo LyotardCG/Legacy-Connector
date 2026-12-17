@@ -107,7 +107,9 @@ public class Keyboard {
                 76, "NUMPAD5", 77, "NUMPAD6", 78, "ADD", 79, "NUMPAD1", 80, "NUMPAD2", 81, "NUMPAD3", 82, "NUMPAD0", 83, "DECIMAL",
                 87, "F11", 88, "F12", 156, "NUMPADENTER", 157, "RCONTROL", 181, "DIVIDE", 183, "SYSRQ", 184, "RMENU", 197, "PAUSE",
                 199, "HOME", 200, "UP", 201, "PRIOR", 203, "LEFT", 205, "RIGHT", 207, "END", 208, "DOWN", 209, "NEXT", 210, "INSERT",
-                211, "DELETE", 219, "LMETA", 220, "RMETA"};
+                211, "DELETE", 219, "LMETA", 220, "RMETA", 100, "F13", 101, "F14", 102, "F15", 103, "F16", 104, "F17", 105, "F18",
+                113, "F19", 114, "F20", 115, "F21", 116, "F22", 117, "F23", 118, "F24", 119, "F25", 141, "NUMPADEQUALS", 221, "APPS",
+                86, "WORLD1", 240, "WORLD2"};
         for (int i = 0; i < names.length; i += 2) KEY_NAMES.put((Integer) names[i], (String) names[i + 1]);
     }
 

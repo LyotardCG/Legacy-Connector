@@ -52,4 +52,61 @@ class ModConfigSubclass1201Test {
         for (AbstractInsnNode in : m.instructions) if (in instanceof MethodInsnNode mi) calls.add(mi.owner + "." + mi.name);
         assertEquals(List.of(LEGACY + ".wrapperOf", LEGACY + ".addTo"), calls);
     }
+
+    @Test
+    void configEventFactoriesTakeAnyConfigObject() {
+        String event = "legacyconnector/v1_20_1/net/minecraftforge/fml/config/IConfigEvent";
+        ClassNode user = new ClassNode();
+        user.version = Opcodes.V17;
+        user.name = "mod/PreLoad";
+        user.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "fire", "(Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, event, "loading", "(L" + MOD_CONFIG + ";)L" + event + ";", true));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        user.methods.add(m);
+        assertEquals(0, ModConfigSubclass1201.apply(new ArrayList<>(List.of(user))));
+        assertEquals("(Ljava/lang/Object;)L" + event + ";", ((MethodInsnNode) m.instructions.get(1)).desc);
+    }
+
+    /** ResourcefulConfig: a lambda hands the mod's own config object to the jar's static copy of Forge's {@code setupConfigFile(ModConfig, Path, ConfigFormat)}. */
+    @Test
+    void ownStaticMethodsWithAConfigParameterTakeTheMovedSubclass() {
+        ClassNode cfg = new ClassNode();
+        cfg.version = Opcodes.V17;
+        cfg.name = "mod/Loader$ModCfg";
+        cfg.superName = MOD_CONFIG;
+        String oldDesc = "(L" + MOD_CONFIG + ";Ljava/nio/file/Path;)Z";
+        ClassNode loader = new ClassNode();
+        loader.version = Opcodes.V17;
+        loader.name = "mod/Loader";
+        loader.superName = "java/lang/Object";
+        MethodNode setup = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "setupConfigFile", oldDesc, null, null);
+        setup.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        setup.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, MOD_CONFIG, "getFileName", "()Ljava/lang/String;", false));
+        setup.instructions.add(new InsnNode(Opcodes.POP));
+        setup.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        setup.instructions.add(new InsnNode(Opcodes.IRETURN));
+        loader.methods.add(setup);
+        MethodNode lambda = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, "lambda$forceLoad$0", "(Lmod/Loader$ModCfg;Ljava/nio/file/Path;)Z", null, null);
+        lambda.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        lambda.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, "mod/Loader", "setupConfigFile", oldDesc, false);
+        lambda.instructions.add(call);
+        lambda.instructions.add(new InsnNode(Opcodes.IRETURN));
+        loader.methods.add(lambda);
+        // a public instance method may override another class's: it keeps its descriptor
+        MethodNode open = new MethodNode(Opcodes.ACC_PUBLIC, "onLoad", "(L" + MOD_CONFIG + ";)V", null, null);
+        open.instructions.add(new InsnNode(Opcodes.RETURN));
+        loader.methods.add(open);
+
+        assertEquals(1, ModConfigSubclass1201.apply(new ArrayList<>(List.of(cfg, loader))));
+        String newDesc = "(Ljava/lang/Object;Ljava/nio/file/Path;)Z";
+        assertEquals(newDesc, setup.desc);
+        assertEquals(newDesc, call.desc);
+        MethodInsnNode convert = (MethodInsnNode) setup.instructions.get(1);
+        assertEquals(LEGACY + ".modConfigOf(Ljava/lang/Object;)L" + MOD_CONFIG + ";", convert.owner + "." + convert.name + convert.desc);
+        assertEquals(Opcodes.ASTORE, setup.instructions.get(2).getOpcode());
+        assertEquals("(L" + MOD_CONFIG + ";)V", open.desc);
+    }
 }

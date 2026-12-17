@@ -1,30 +1,61 @@
 # Modrinth lookups: is there a NeoForge 1.21.1 build? key = jar sha1 or id:<mod id>; written by tools/compat/native_lookup.py (probe.py --refresh-native renews it)
 # key	project_id	slug	native	version	checked
+007f228d2d728ec0ec79ab405d09b05a4ee7bed6	rqIsPf9F	automobility	yes	0.5.0.h	2026-12-12
 00c822d90dfe38359fd80b17c9cec0023c0ca160	qlc8dxM6	sgjourney	yes	0.6.55	2026-11-23
+00e2cd3bf7508695b151d963afe2e14906f83f54	x9UbUYtK	horror-element-mod	no		2026-12-12
+00ee596546f6a975bde19976f5da58260e6ea95b	pI0D4Hrs	tarot-cards	no		2026-12-12
+0128e9d020762ca7b051d8b56add739cbadc556b	qRwFcI3W	better-totem-of-undying	no		2026-12-12
+01492298f5d84bceaf5e7de9605999dd72f36c45	3Y0p3nM2	keerdms-binoculars	no		2026-12-12
 01e3275d3eb586c953ac786b1afee6e473eef947	MI1LWe93	creeper-overhaul	yes	4.0.6	2026-11-23
+021090246a21e03510f27dd5f64f714b36fca3be	MdwFAVRL	cobblemon	yes	1.8.4NF	2026-12-12
+02529521620a87824a447b7377c36c0a1905c70a	guhQmZQI	the-one-who-watches	no		2026-12-12
 02ad842fb5b81e124db59bded01cf22952ddc10c	aecUorJQ	super-factory-manager	yes	4.34.0	2026-11-23
+0320991b7db36e841e1351551238f447c557cb4b	fgmhI8kH	ct-overhaul-village	yes	3.6.4	2026-12-12
+033ac0a328a4bac1463da1b259900d4f81724b86	dxNvj4GU	enigmatic-addons	no		2026-12-12
 037b801a55ca30952b98c427a77ac206cb1248c3	EuTS81Z3	modular-routers	yes	13.2.7	2026-11-23
 04f4c46e58317dca0e5665cee65a7fba730112ad	gKNwt7xu	tempad	yes	3.0.4	2026-11-23
 052a7a94e46dbad7955a316f496a187764ae46f0	cO40ZIg3	functional-storage	yes	1.21-1.5.7	2026-11-23
+056118ab84f5463429af75b962c342c5be02bd5a	n1EbSfq3	just-enough-guns	no		2026-12-12
 05f569ba82d0707fb2e92ed06b63976e9e8d89a1	49ZofO4f	enderio	yes	v8.2.14-beta	2026-11-23
 06866f4005d3f6ba63ac01f715b352842d809bbd	jJfV67b1	citadel	yes	2.7.1	2026-11-23
+068a86c87a6bd04334fc7916699b165a6e715775	nhSHTGyl	weather-changer	no		2026-12-12
 069396e689ae887d065c8d61b7945e685fbcc65b	qQyHxfxd	no-chat-reports	yes	NeoForge-1.21.1-v2.9.1	2026-11-23
 069634a9df2fb4c941f02040ec55b8a9d9a633f8	rxYaglEe	advancedae	yes	1.6.12-1.21.1	2026-11-23
+069b346e61ec478dcbe7265ab224016f18478ac8	4I1XuqiY	entity-model-features	yes	3.3.16-neoforge-1.21	2026-12-12
 06b43ce0ad41b86ff904b6684cdb2331cec21123	w4an97C2	macaws-lights-and-lamps	yes	1.1.5	2026-11-23
+06c0faa06e76cd118f7560244234ee83613f5516	4ZVIxU8x	goety	yes	3.2.3	2026-12-12
 06fbad254100a7c9fcf829e1e33c5348d9799a87	JWGBpFUP	create-enchantment-industry	yes	2.5.4b	2026-11-23
+072677d8205e108b69074baa032f62668ad6edb6	cE5SLYbv	curious-lanterns	no		2026-12-12
 075d763daff4c8d0522e9bc673760daf9eb7abb4	UbFnAd4l	create-jetpack	yes	5.2.1	2026-11-23
+0791f47bdd1269b9915729a62bd17545f68e9777	Hcpu2FXm	jojo-eyes-of-ender	no		2026-12-12
 0866c840609d8872e84a4d52bbb2542699e88755	IJI3QuK8	ars-energistique	yes	2.1.1-beta	2026-11-23
+0877ef5a84bcadd2145fc72aa485ddbec7e3be4e	3FJ8AhW0	medieval-origins-revival	no		2026-12-12
+09fe3aa080842b19e4831d73efc6ac9858ed3ce3	Q0XHpuQz	dashboard	no		2026-12-12
 0aab43f4baba08f36a2705fd2d9fefda65474306	60kmgb0W	refined-wireless-upgrades	yes	1.21.1-2.1.3	2026-11-23
 0b3c8556983895fea980247bb4d437ca535e7259	z9Ve58Ih	yungs-better-jungle-temples	yes	1.21.1-NeoForge-3.1.2	2026-11-23
 0b536c6238a1708a6b98cbc84df0f01845036a36	U6BUTZ7K	botany-pots	yes	21.1.44	2026-11-23
 0b782d12b4ac3b03a94c28f32e9b2d5587d1dd50	fALzjamp	chunky	yes	1.4.23	2026-11-23
+0b7aee55e8fd499950185ef263115228fc200c5e	84MLqQxZ	the-conjurer	no		2026-12-12
+0bd53592434bbd9b0d12db0274b870bc9563cbe0	lQqKCDhg	jcm	no		2026-12-12
+0df9a99982e36f86dc1b6fd5b4c753af3c84e5ae	l9fldtN4	ctov-create-structures	no		2026-12-12
 0e8c0d7d311b9216b5f4a71c0fed13c50d883021	Z6clHfIZ	jumpy-boats	yes	1.21.0-1.0.5	2026-11-23
+0fad563c9d66e421b0b0d4541b33d18516446c58	JiEhJ3WG	more-mob-variants	no		2026-12-12
+10263d3e99807662ff065edce0e470fe62e84b30	t6BIRVZn	decorative-blocks	no		2026-12-12
 117f78ad17ef779220b4bc028b130824034ec045	gu7yAYhd	cc-tweaked	yes	1.122.0	2026-11-23
 11ad483d1fd1f7ebd84b4940b1dc0926b3e9daa8	DSVgwcji	ai-improvements	yes	0.5.3	2026-11-23
+122deb73346968f7a78cbe1e86e17759110c5cc6	bKQclmIt	gamemenuremovegfarb	no		2026-12-12
+12405de298c0d6c8ba53effdc5c8f28edee3aadc	twkfQtEc	moonlight	yes	1.21.1-3.9.5	2026-12-12
 12f95fa85c62123140d1962702a97a3bb746bbf5	fnAffV0n	deeperdarker	yes	1.4.1-neoforge-1.21.1	2026-11-23
 1378ba5f84267c18f945c52d787ac86e40d6c241	iFDWVIFV	brandons-core	yes	3.2.1.309	2026-11-23
+13a9e41740aa17a31f81beba233055bc84152eb0	PIJSp01k	global-gamerules	no		2026-12-12
 14057b5970e04af3dfa07690b3fc85b628f2184d	oX7uP2kS	shetiphiancore	yes	1.21.1-1.1	2026-11-23
 16808f94a41d45d8e986b4e4ea6b02ba57fa058a	gedNE4y2	playeranimator	yes	2.0.4+1.21.1-forge	2026-11-23
+17e0cab4160e86f434cd137a60faeb2594ae4e15	pfjLUfGv	botania	no		2026-12-12
+17e3237b908df7fdace03d873f59d5e0fd26cd6a	r9DlSEOy	exquisito	no		2026-12-12
+18495da41285e8450d1b5fcd066816f6cf55f3a7	GGDBwjOg	majruszs-progressive-difficulty	no		2026-12-12
+184dc6f77da9382f0d70e89c4d47364230fb63c7	gzevkJbM	photon-editor	yes	mc1.21.1-2.2.12-neoforge	2026-12-12
+187977cf09972df5773c92b8af5fd342a9d726cb	icU5P2Mk	spartan-weaponry	no		2026-12-12
+18a8163d7b9128959091d9cc95d9a14bd1db25bf	3IAJcJXa	dungeons-enhanced	no		2026-12-12
 1973b5142aedca44aefa66d2406643e7d00205c7	5beJoehw	thermal-cultivation	no		2026-11-23
 1997e5fe2db3a0575ca79bfe4720019f01fd2b8c	nvQzSEkH	jade	yes	15.10.6+neoforge	2026-11-23
 1a02f62110e1ad1636cc518fc31a9309a075e811	Mn8ziD0c	create-high-pressure	no		2026-12-06
@@ -33,262 +64,520 @@
 1ba6b53ea2ef7f5c8f5b4b90219565ed67101ed4	E6867niZ	rechiseled-create	yes	1.1.1-neoforge-mc1.21	2026-11-23
 1c6742e3ac2662844c720a42728a10bb9648d13b	IiATswDj	applied-mekanistics	yes	1.6.3	2026-11-23
 1c7a54e1727f2ae4b1f18e1d7feb94a38e87d00f	5IIKsxiL	extreme_sound_muffler	yes	3.57-1.21.1	2026-11-23
+1d299e397ed40737e2e427d1d6410d5e8bb958df	2wx7BDuo	better-chat	no		2026-12-12
 1dc0744d17f0861fe6b067798d39abce9d8e0e86	DGaH8Rh0	apothic-attributes	yes	1.21.1-2.11.0	2026-11-23
+1e0b3462ff81b012fb7914110e68a386aca3a316	2ocGk7mG	celestisynth	no		2026-12-12
+1e1f0284d44dda59caa65ba8d775f67fcd5bf304	c5dOxpD8	global-server-config	no		2026-12-12
 1e49a2fca02e1059bf6c94f6292463ed6e4f6122	UxYNfnfx	more-red	no		2026-11-23
 1e54364d63245a51e66e414ca73efbac9e05f11d	gc8OEnCC	betterend	no		2026-11-23
+1e85017167d6d2bef711f9d367cad87658176821	mPND0Adp	lets-do-candlelight	no		2026-12-12
 1e87aae038570b8f5864bcdd6ae6dabb30162f2d	MVARlG2f	zeta	yes	1.1-40	2026-11-23
 1fd8acfd75a2be2dc3cdcc7e816482b2e427d6e5	ordsPcFz	kotlin-for-forge	yes	5.13.0	2026-11-23
 2019d821bed9071daabed43979433a5473ceee49	J81TRJWm	konkrete	yes	1.9.9-1.21-neoforge	2026-11-23
+214ef8ad5eda3856320c005b292518b1387d0fa3	MBLj38R0	suggestion-tweaker	no		2026-12-12
 215d11414c4f9c425efd46b01c4dd1ff8698c217	g8NOG5OR	oh-the-trees-youll-grow	yes	1.21.1-5.3.6-NeoForge	2026-11-23
+21eaa382cea74c4a48defc354a1dae4ab7e1f11c	iYcNKH7W	odyssey-roles	no		2026-12-12
 22a9af9896b7a8d0ed0caef84ca2d4d6f5875ffa	uOVMgoil	theurgy	yes	1.21.1-neoforge-1.80.0	2026-11-23
 231fb325368c0660954f47bfb03493f5246fa4d1	l6YH9Als	spark	yes	1.10.124-neoforge	2026-11-23
 233106b2b15b2bbb27df6c78cc8369c0f89d4df7	F8BQNPWX	naturalist	yes	2.0.7+1.21.1-neoforge	2026-11-23
+2370709e45a0c5c69b5920d4fd0e2e45cf513b1c	HZGv2FlJ	archaeology-banners	no		2026-12-12
 237fa20a9cd9f4751a9a2cc51d0475e3ea6c5578	ZzjhlDgM	create-steam-n-rails	no		2026-12-06
 24e6611df470afd957eafd16c43890b7214e3da9	E6BFl96N	merequester	yes	1.21.1-1.5.1+neoforge	2026-11-23
 253f16ac0ed2222be5fcd06703d57e890881fd4d	jH6iiqkd	productivebees	yes	1.21.1-13.13.0	2026-11-23
+255fb665925141c18bde4e1b44d0afa49bd9f812	zFCKsjVY	dynamic-trim	no		2026-12-12
 259748978663388d087ae59ce017f57bb9c611db	XxWD5pD3	ae2	yes	19.2.20	2026-11-23
 25d84c486a817ba54362ea1f4b82b6d3802cc074	46KJle7n	l_enders-cataclysm	yes	3.33	2026-11-23
 25ee2a0846059d8f21d28b94b7e0229b60cb5499	BAscRYKm	chipped	yes	4.0.2	2026-11-23
+265ba0989c2371d2e63d0357d31f8334c64991e1	o1tyE5vJ	custom-crosshair-mod	no		2026-12-12
 26a38721914bc23d3757e31892a9e16753b522c6	fzSKSXVK	simple-backups	yes	1.21-4.0.30	2026-11-23
+26f615fd35f652021f5b0f1cba68afa7d578fe15	R2OftAxM	farmers-delight	yes	1.21.1-1.3.4	2026-12-12
+279a68afc8d815e957cabc689e925cdaf7578109	T7XZLHGD	vintage-delight	no		2026-12-12
 28154aba31d9165b801aa7800aa758263a23e48f	zr0QMQMo	scalable-cats-force	yes	3.7.1-build-11	2026-11-23
 285c22b2567b9fdf98ef9808eceb5557de9611d3	Aqlf1Shp	forgified-fabric-api	yes	0.116.15+2.3.6+1.21.1	2026-11-23
 2885041c28bc1cba74ad73d9846b53b26539232a	2xZPITh8	pig-pen-cipher	yes	21.1.5	2026-11-23
+292bca520a28ca84ebd4cf892555683126cdd0d4	Q5UvqqQd	nimble	no		2026-12-12
+29a233bbe5b156f16bfe67e402681a490c843062	HWHl8Evb	mutil	yes	7.0.0	2026-12-12
+29e7518684c1ef7c2a573a0c57a5e942c6e2c725	jIVvzR1C	vs-tournament	no		2026-12-12
 2a587b1ad0d3799ce42cad1a165aa183815b06b3	dtHW7aaA	jellyfishing	no		2026-11-23
+2a8a3d7678573fed1bf3296f42e9cadd36e6178d	XoHTb2Ap	calcmod	no		2026-12-12
 2acee24454af859988a691f0506271a465f68f7b	b1ZV3DIJ	athena-ctm	yes	4.0.6	2026-11-23
+2ad4ffa0fb087e4467c6f7496d456fc1ac949ebf	P1Kv5EAO	necronomicon	yes	1.6.0+1.21	2026-12-12
 2afdc7f42b47384062012e54439c4aab90fb7063	b5GyyYkp	charm-of-undying	yes	9.1.0+1.21.1	2026-11-23
 2b02beb2bd177aa695dc6fc030fc3bb230ca96b1	B8jaH3P1	macaws-roofs	yes	2.3.2	2026-11-23
+2b5380bcfebcd475c3389c73cc45e0000692a76a	PbNc6qBY	blood-magic	no		2026-12-12
 2b5b4e5e366c38f961e931f12b66d328b560e66f	q6eiiQ07	voidtotem	yes	4.0.0	2026-11-23
+2c0557c05ea7cd4e92dc1613cf0d3c03913334d8	dzrjiUho	silents-delight	no		2026-12-12
+2d177af9b322eb78586e8761f2fdb128d908670e	Dw7M6XKW	icarus	yes	4.8.1+NeoForge	2026-12-12
+2d1c99c2a5c6116ed17be0ac3cb223a2f46636e8	W5rjEyqs	spartan-shields	no		2026-12-12
 2f2e367688fe20a313535e6cbb5e384997be0168	Nw1znDUQ	fuelgoeshere	yes	1.21.1-1.2.0	2026-11-23
 2f65edcf4faed33979d5dec81597b472abf17325	DghO0R02	connected-glass	yes	1.1.14-neoforge-mc1.21	2026-11-23
 2f927d118474ee88753a9def7a5d371932f84c07	aq9qUUQG	create-stuff-additions	yes	2.1.5.a	2026-12-06
+2fbb5816449fa3762d9e0f47801f6e147201d257	MPCX6s5C	not-enough-animations	yes	1.12.8	2026-12-12
+2fcc79a165f88621bd6aa27827422ea36f07b3cc	fWANN5B2	vminus	no		2026-12-12
+304092dc67064e9b67e603a538523a0ad64e2d5a	Wq7Uh1TY	xiaoxiang-cultivation-world	no		2026-12-12
 30b4520e4fab40a6bb6153a2c72e34bcb721f0a5	8DfbfASn	when-dungeons-arise	yes	2.1.68	2026-11-23
+3161d9dfbf0911d7896dd63b736befbc14767553	YP9DjOvN	tetra	no		2026-12-08
 31ae930cdbb34e8e05e1954cfb2fee3a3813e850	fPetb5Kh	natures-compass	yes	1.21.1-3.4.0-neoforge	2026-11-23
 31b386b2dbaa4933e0a10ccdfb25f56da16931a6	XNlO7sBv	yungs-better-desert-temples	yes	1.21.1-NeoForge-4.1.5	2026-11-23
+31bf95aa119e284e211b3242e92e01dfc72875e0	derP0ten	mutant-monsters	yes	v21.1.1-1.21.1-NeoForge	2026-12-12
 32af985453bde77bfa56d59cdfb11cab5662c8e1	DGiq4ZSW	oceans-delight	yes	1.0.4	2026-11-23
+348235665899919c096dae21cbe99fcc11d7d6fa	BRzYzJex	the-silence	no		2026-12-12
+34a5014ba0f734214c808159f722f6a875a58963	VayV26Pa	goety-revelation	no		2026-12-12
 34be724165bfe1207542f26551b10925d099eee1	BgNRHReB	bclib	no		2026-11-23
+360a748d33bc23674399781992489e10e613e5ea	TZo2wHFe	paucal	yes	0.7.0	2026-12-12
+36397cb9e939df868c5748a19762cbe16424a2ed	8EwpjZay	sanity-descent-into-madness	no		2026-12-12
 3730238c56edca4bb5b2238e1314aec572ced385	kidLKymU	yungs-better-strongholds	yes	1.21.1-NeoForge-5.1.3	2026-11-23
 37366658f7e22f061f9adae8675f518512d15858	dSxaHfLO	rs-requestify	no		2026-11-23
+375aaea26495c3fcafc488769a64b029c5c7f6b1	ZF0coYok	enhanced-mob-spawners	no		2026-12-12
+3762a91ae7894f9c54bbc992cf3de6460e660320	DH83K7CS	miscellaneous-metals	no		2026-12-12
+392a73eff60f874bd3f29f1d977eafaa1eeee434	Kpxhlt9n	riding-partnersreforged	no		2026-12-12
 395a9f21a36dc8466d67c2af67a904e7013460d1	8BmcQJ2H	geckolib	yes	4.9.4	2026-11-23
+3a3bd40a41cbabe8ae2b124ba6d53f54e42e330e	vWxaCnwP	lesraisins-weapon	no		2026-12-12
+3b553ec9ceefa63a47e79fa70bd16c33676b1203	kawJN2LZ	ctov-friends-and-foes-compat	no		2026-12-12
 3b8cc4657cf9f0e321834b1726e358b58a1ea3c4	P4Xi5huA	runelic	yes	21.1.5	2026-11-23
+3c4bdbd18e6c5336e0b12c7a63a56f28681a1187	nmVEZj6t	smooth-swapping-forge-updated	no		2026-12-12
 3c7a62527958c199fb30a08b37f1a634dfb6a715	zIlxygxr	project-red-core	yes	4.23.0	2026-11-23
+3cb84f3056d2adf5ddc3e8feb5f5e2aa108bb5e9	N8MNCv66	eeeab-s-mobs	no		2026-12-12
 3cda3669d41388cd5cd84a5f8c5f722b7af462cd	codAaoxh	midnightlib	yes	1.10.0+1.21.1-neoforge	2026-11-23
+3cdd83d437c6893b05097b90300980fbf12c91f8	OSDpLd82	building-but-better	no		2026-12-12
+3cf2ee853488af126255cbee9462f9cff77acdfb	LI0BrUQA	passengersportalfix	no		2026-12-12
+3d2447e5f26f964099d6094aa1ae3fb9f5ed205e	pNalfbjI	paintable	no		2026-12-12
+3d3f230be1925ac0ac963a5eb32aad976479571b	v84HYuYv	medieval-deco	no		2026-12-12
+3d53ede56f587bf6b0f292829944ef6686cf03e6	ejfWbrWj	paper_kite_manor	no		2026-12-12
+3dc776e5c0cbfcde8d783a49053437bc27cd1552	iOP2oL1Y	conquesthearthfire	no		2026-12-12
+3deeceeb614f221df61c7584f5c1484f9e131982	on1Y0osD	verity-je-official	no		2026-12-12
 40372c87461962d36f637c5da7fe25e32442e528	6uw892ih	absent-by-design	yes	1.21.1-1.9.2	2026-11-23
+4123040047a6ce1dda13dc02cf3e4295b3bc99aa	pvcsfne4	chefs-delight	yes	1.0.6-neoforge-1.21.1	2026-12-12
+412650ce355803e91d54ad8c44cdcf8857c09e2a	d47NdDkH	geophilic-reforged	no		2026-12-12
 417fb6ce8f52abf40bd9d0390371790f9576f8ba	uXXizFIs	ferrite-core	yes	7.0.3-neoforge	2026-11-23
 41b0751ec3f1410f1bee668f4e68e4c5c43f8fac	P0Mu4wcQ	artifacts	yes	13.2.5	2026-11-23
 42f206a50434324695d23a574765dcb3c6f183df	ThvCqQMh	tiny-redstone	yes	1.21.1-6.1.6	2026-11-23
+441b240d920e97f3ad5bca5bfc20f1f17291db7a	9qIVVBj8	tense-ambience	no		2026-12-12
+445c1f8c3cc3dc56a6b03bb4e4dab2dfc76e5320	2W2FL5UY	no-tree-punching	no		2026-12-12
 452175b95ad3db6ff58bb8968f6bf7a9d1e0f480	vvuO3ImH	curios	yes	9.6.0+1.21.1	2026-11-23
+458e00fcd2afb2fabf634edc118f8d651c8857f5	FXDpZRJG	trackwork	no		2026-12-12
 45bb2cd2be580c0a85d3da719d6d2b850fa1c6b3	GmwLse2I	macaws-fences-and-walls	yes	1.2.1	2026-11-23
+45c91eb33f09e6545d3db815052fc3f5aaa603dc	GHiEjPkT	pale-hound	no		2026-12-12
 4617a4de40edda9a480ea0c33ba03e97d4a3ae1a	VS1a14jA	polymorphic-energistics	no		2026-11-23
 46687106ee5753ff3a92580ce514c6abc6216045	FTeXqI9v	create-new-age	yes	1.2.0+mc1.21.1	2026-11-23
 4672c64a8019e81a4a6c8239f20661d5edbd5da1	1Ro7m06l	titanium	yes	1.21-4.0.56	2026-11-23
+469b2a7ca65c52b1f7692e8f02885430d1107420	Eeb4VkF6	grass-overhaul	no		2026-12-12
 46c2762720a82045c3f412dfd231e32d4445f4a3	lFGQ4Hnk	dark-paintings	yes	21.1.7	2026-11-23
+4703df8bb0ef567350a865d94b902f5e3cbb12c5	IJY7IqPP	fossils-and-archeology-revival	no		2026-12-12
 47455c48ff84c0ba42936a95a1bb3709689e24cf	okE6QVAY	macaws-paintings	yes	1.1.0	2026-11-23
+4770eeb199c1947642456bc6ed4a0a9f54c953d6	kLoMCc4b	illage-and-spillage-respillaged	no		2026-12-12
 497e922cadb9650a5edab4dc26694bedbd830bf2	v8jzRtAt	security-craft	yes	v1.10.2.1	2026-11-23
+49e881dda7813f522d426d1a2f4faded0158c66f	nm57myYP	textrues-rubidium-options	no		2026-12-12
+4a02fcc1bd19140570fbaae56112d554e0a7b26b	DuUMFIfX	mastercutter	no		2026-12-12
 4a37aab161d61aa8cd34d6058357b1e93c8d77ce	jhxX1zVW	additional-enchanted-miner	yes	21.1.170	2026-11-23
 4a65ac74a41617d99b16b84a3d841da8fcfe0ab3	rO6kKst6	railcraft-reborn	yes	1.2.18	2026-11-23
+4ae4bc07709012b14dc88e7be0fb6fd2a4ce9f77	RVtIOlYX	sitting-plus	no		2026-12-12
 4b08e5f8f2580842eacd5388458a0b52411a9fb2	ziOp6EO8	corgilib	yes	1.21.1-5.0.0.10-NeoForge	2026-11-23
 4b2e632353a95c16a080c2e64c426480a139fbd6	ZYgyPyfq	yungs-extras	yes	1.21.1-NeoForge-5.1.1	2026-11-23
 4b75dfe17ebcc3c7e169d9d070cfedfdcf621a16	qO4lsa4Y	extended-cogwheels	no		2026-12-06
+4b89becec69f8d4a4fc742f3ae15edd6da1c7290	HbXXzLHU	x-to-xray	no		2026-12-12
+4bc816efdd8e5e2a97423313674401351710e403	t5W7Jfwy	pehkui	yes	3.8.3+1.21-neoforge	2026-12-12
 4bc991b861a981921d06b731368239ce6ea571d3	4QrnfueM	trash-cans	yes	1.1.2-neoforge-mc1.21	2026-11-23
 4c10eb7caf380ffaf7ab1317d9783bf4340ac964	Tsw8vbks	ars-ocultas	yes	1.21.1-2.6.2	2026-11-23
 4c327f26a44ab8d80d73961ff12700d120c4610c	RV1qfVQ8	explorers-compass	yes	1.21.1-3.4.0-neoforge	2026-11-23
 4c342731e62027d66b5aaa8ed3bc70e074e91f19	HrsF061q	create-deco-additions	no		2026-12-06
 4ccbf26609bb5ee30a1d83c8db0f53897a73b875	5eeNuTVB	create-copies-cats	no		2026-12-06
 4d09435848635991f971b1fb62b32c2c87b04357	7zlUOZvb	azurelib	yes	3.2.8	2026-11-23
+4d91418334a9b11ef6e7ed20e557abf195d1454c	cF1BYe6H	dumplings-delight-reload	no		2026-12-12
+4e1ff124a284a4f0bd7fcc95eb1f70d050762c7d	NU7qMnLN	players-drop-heads	no		2026-12-12
 4e4357c878d6675a49f73b0f2d5eefba70a6cbb2	8lnmIJH7	dimstorage	yes	9.1.1	2026-11-23
 4e7bf109981593061b8100bc8bf23e1c9bbcbb76	2BwBOmBQ	yungs-better-end-island	yes	1.21.1-NeoForge-3.1.2	2026-11-23
+4efd0fe24508af77312f7e14d9ab81af76983308	IiuFShHs	deepslatecutting	no		2026-12-12
+4f1165cb39521292e826b471b4808bb89f0f4f3f	46KJle7n	l_enders-cataclysm	yes	3.33	2026-12-12
+4fff88037d3535158e0ab19525887768e9fc647a	JtSnhtNJ	delightful	no		2026-12-12
+504c3e778a15ce902c4ba2e7b4db8700e872b25f	oX6SohLj	mariums-soulslike-weaponry	no		2026-12-12
+50e5181e734dcfc599aa0eaac376ff4e312f63c2	cV5LQXKx	lets-do-brewery	no		2026-12-12
+51868017571c35ecc6cc55d47d3685b153aee349	J0yAPKIU	gd656frontvoice	no		2026-12-12
 51d8387240b7c2ebca45937126cdaa0c3d682e17	NwazYrVH	rebornstorage	no		2026-11-23
 51f3fcd4f8e340bb3ee773f8bb50f42a1d58f248	Tlo2tahX	extra-disks	yes	1.21.1-4.0.15	2026-11-23
 51fdf94686fc847515e6de8a6c9fd4dab3466ea5	esqWA0aQ	paragliders	yes	21.1.5	2026-11-23
+5209416ccc9105d6175f4a0498d5eb6e0db714a8	XKPAmI6u	minecraft-transit-railway	yes	NEOFORGE-4.1.0-beta.2+1.21.1	2026-12-12
+523215456ef153d701327fad49221b4b589c785b	Zm2dJJTM	rainbow-reef	no		2026-12-12
 524ecf0f93f28be2f5db21d87dd81bdbc1a450e1	cl223EMc	cristel-lib	yes	neoforge-1.21.1-3.1.7	2026-11-23
 5256ac40da01a65cd9275bf65a48fdf219b7a4ec	bRfPwYyB	hyperbox	no		2026-11-23
+525b3ebccece23ed6bf4945a1c054c21599fc083	AtT9wm5O	radiant-gear	no		2026-12-12
+52a1bba94f9bf32ebcdf244da7f8676b4dc0bc2b	XH09j5fH	biome_particle_weather	no		2026-12-12
 52d698d2b3d7e70927e1aa448528fd9d90725518	a1llHwl4	backport-copper-age	yes	1.21.1-0.1.5.1-pre	2026-11-23
 52da57f8704a2e6b3f761066748192d6f069d5f9	ZzjhlDgM	create-steam-n-rails	no		2026-11-23
+530b5b581e66b724088e9f5b0e6c190852ee6047	IXZPFrP2	wonderland-jar	no		2026-12-12
 533df827277276d6c6172643722a4fc955ecbd78	84USeAvk	create-clockwork	no		2026-12-06
 535c442625be4bd26ee637cdf7055c30b79a0b65	yHN0njMr	ends-delight	yes	2.6.1+neoforge.1.21.1	2026-11-23
 537ac3e358a97efd7b03648a9bfd7b11f1ae7ff7	3ufwT9JF	ad-astra	yes	1.16.26	2026-11-23
 54c8ad5686b846310bca9e69982a455e668dede3	sMvUb4Rb	create-deco	yes	2.1.3	2026-12-06
+54cc1706b7d591ced432081420f2b3fcea344e3d	EdXRAo60	ambientadditions	no		2026-12-12
 5531e149477b9e540684a296fb196238bf1d85e8	Tg5fXO1x	crafting-on-a-stick	yes	1.21.0.6	2026-11-23
+556cad5829b16424c4569bd5033dafd9ae86ec5f	iSupMfXz	lesraisins-armor	no		2026-12-12
+562f34155f3849463449aeb1ab54cc7064e4bc86	o4Wx4DUB	blur-forge	no		2026-12-12
+56c0ad4c94bc499850e501ed6da3dc0cbb7a5652	eRX1rJbZ	anytag	no		2026-12-12
+57f94d1fb5ec020439b5f814d7f21ceb37953941	AqaIIO6D	ranged-weapon-api	yes	3.0.0+1.21.1-neoforge	2026-12-12
+584ed872789341ab42058a6c1fd49e2840aeacd2	FCr31KmZ	auudio	no		2026-12-12
 58c4a332663ca10818d2b72af107062eeecdcc4b	9Qdvz1OV	minecells	no		2026-11-23
 597d40920dcc935f963842c817dcc4901862ab14	M1953qlQ	resourceful-config	yes	3.0.11	2026-11-23
+599c02021d99b77d78eec5d97ee8b801d149880d	NmDRyAF4	verdantvibes	no		2026-12-12
+59e5ef296ff50bd1f0feaccc1ab7262a65b5429f	wdcuURhS	tacz-gucci-vuitton-attachments	no		2026-12-12
+59fbd9a156ba6668a6422d4111efdc1af9e1246e	cOxyGM7N	galospheric-delight	no		2026-12-12
 5a28ec56457cf1bf154e993cf73dba0428a7921b	DjLobEOy	towns-and-towers	yes	1.13.11	2026-11-23
+5abe64f0e912c3efcf9a8f93703b48a8c29de3f1	TToG3iVN	infinity-with-mending	no		2026-12-12
+5acf68567264ff517fbf8a0ce96d555e2d2465d8	xDvYGZrH	smelting-plus	no		2026-12-12
 5ae2fd1e7b88bc38d81a6b180701153ada5a6aa1	A82glthi	pylons	yes	5.4.2	2026-11-23
+5b84a5387300910aef9c07c33308ce33110be515	k23mNPhZ	aquamirae	yes	7.2.13	2026-12-12
+5bcb375466cf5d3444dd38889f759735c70dc4c7	P59fUQow	seasonals	no		2026-12-12
 5bdda0781bf9dfb5f992a7aa2bee64d5d3fe0b84	QdG47OkI	modelfix	yes	1.21-1.10	2026-11-23
+5c5dbc3bf2f8ba2d86f2ba35c03869cc28c7298d	Wl8l4Sim	bed-benefits	no		2026-12-12
 5c6881416ff4fb116d05f4a48acf12b30f10af82	MNgLmnvM	thermal-innovation	no		2026-11-23
+5c7fae895d8de470b709c2332b4f82be3d712607	jUlR3XZM	create-questing	no		2026-12-12
+5ce53c726965c223c3a0d082ba029b33701f919f	4k0QM1rC	panorama-screens	no		2026-12-12
+5d80cda6be87a51cab49c53b1fb741eb6b726458	CkMS2Yh3	more-bows-restrung	no		2026-12-12
+5dae69780a53faa6d6fb266cbad6071f0b868207	mWdDy9A0	phantom-loader	no		2026-12-12
 5e74e87f61cf05c18457f09dfa1cb70332b6b777	xuDOzCLy	jade-addons-forge	yes	6.1.2+neoforge	2026-11-23
 5e88feef805d15ffbe3c0918f53d6ed213a7dc6a	HsdNFinx	valhelsia-core	yes	1.1.4	2026-11-23
+5edd02797337895a7c0dbe78f72640bbcc0d9ed1	XjSJMp3X	alexs-mediumcore	no		2026-12-12
 5f19b5765ca9ede4f0a5d9bf0218bd469d0b2b7b	C7I0BCni	macaws-windows	yes	2.4.2	2026-11-23
+5f8d78375b88569acccd6d5682cba626edf5b7ac	QSzy55SB	no_fog	no		2026-12-12
+602bcad5fcb9f7a49c57f897cf4abe28bc8261d7	Cg6Uc79H	mantle	yes	1.12.35	2026-12-12
+6046753a29d6963ad2a9c557b557bd7a2d793354	HFlxNpln	moremcmeta	no		2026-12-12
 60ac3dc98958d11043f15a877b03094835149f25	FS7yzdnX	create-sweets-and-treats	no		2026-12-06
+60eff24cdd0f167643e75f14062845c584245e80	PRHeWeBs	create-utilities	no		2026-12-12
+610aa09a1d83253db6bf32f6b12c84d446fa99b6	n2de3t2z	ironchests	no		2026-12-12
+6121998a194a0f423ba3bf199110d98f95dfb2fd	6PJbKvJH	ctov-chefs-delight-compat	no		2026-12-12
+615384e2086b556093d28e1bd119a460a5ab533b	jCikwMS7	animationoverhaul	no		2026-12-12
+62099a5e5b02e394f6ef1a627fb32d6865a3887f	dJYaD0al	kelvin-vs	yes	1.21.1-0.5.2-neoforge	2026-12-12
+629bae80c8c6e29c3c9d51b168966313b0bd9ac0	MmALiFwH	what-are-you-voting-for-2023	no		2026-12-12
 636a2b20a5973fcb80016370865cb4251e029b6a	Lq6ojcWv	enderman-overhaul	yes	2.0.3	2026-11-23
 637e1d7ac69d89f17aea813e0b43f2ee806e3b14	pfjLUfGv	botania	no		2026-11-23
+6475d3d9eed8ede0a2e9356aacc6a81bf713de2a	uS725fXT	ram-compat	no		2026-12-12
 64f6342985f5dfc7810f5d717707174eef0a32dd	7qOxePw2	create-oppenheimered	no		2026-12-06
+65a3308d96b69f082a9d70d1d061af446f345da8	aXleiZbk	better-brightness-slider	no		2026-12-12
+65e14fdfdd00a0772dced2f57617accb83ec39dd	O1qboAbB	oceanic-delight	no		2026-12-12
+666c4005f17e28c24015d4dcf11a2cbc81e28169	E9sX1ncV	ibe-editor	no		2026-12-12
+667ff615d69b89659316b7326b1b4a118857bad3	tHzidtq0	goety-dargui	no		2026-12-12
+6715c1d3758a3805589d82c41dc581537fe185cd	NcUtCpym	xaeros-world-map	yes	neoforge-1.21.1-1.47.0	2026-12-12
 67a9e1c2ff126ab54cea8e0709d178915243039e	o1C1Dkj5	yungs-better-dungeons	yes	1.21.1-NeoForge-5.1.4	2026-11-23
+67ac8c78d44130dc2203ad53383ba7db85250d45	laatdxjH	cornucopia-reborn	no		2026-12-12
 67f423ba5164267e2c8033bddc17fec69f50e9f8	blEO0qto	generatorgalore	yes	1.21.1-1.3.4	2026-11-23
 68296d5aec31299bebfba7f8572409447b9a5fe7	kpMfA312	universal-grid	yes	1.21.1-0.3.3	2026-11-23
+6863c957daae5a4d99f849a6f4f59e63a64e6168	tRMFaqDk	cataclysmic-crab-spawn	no		2026-12-12
 687eb7776b582f7c388fe9ee69545f06d814fa4a	VepYPOdy	custom-portal-api-reforged	yes	1.2.2	2026-11-23
 68b8301c8124dd00ea70c216066b1fe207e25345	wbgfS34j	framedblocks	yes	10.6.3	2026-11-23
+68ed3fa9524bef601064f49f60a30423db2f8fdc	1DWmBJVA	lets-do-vinery	yes	1.5.6	2026-12-12
 690f2134241544b3f6c38ff895d8e5a2aa77aa4d	BFbX9xcm	mowzies-mobs	yes	1.8.2	2026-11-23
 69843dfb42bf9420ff94586cdb4cf4b488efd08f	o1qh5qIF	integrated-villages	yes	1.3.3+1.21.1-neoforge	2026-11-23
+6b18edd438c0ec10d47f6c2d66026948d39e2bda	InYMuiQt	neapolitan	yes	6.0.1	2026-12-12
+6b555cbb2582c2580a9ac646abd5da2b4449837c	cPle5Z8G	endergetic	no		2026-12-12
+6b595ae47f5a47cdd8fa24164d949cc80496d8b4	sbFqb1PD	jellyfishing-delight	no		2026-12-12
 6bd0a029f7ae4e400b55f8355f73e69dc31bd1a8	IAnP4np7	create-structures	no		2026-12-06
 6c23a97d771ea7ad43bee9bd71d2f2a1f2084170	TKB6INcv	ars-nouveau	yes	5.13.5	2026-11-23
+6cb812d282be790ebb9314a5b6e6c610ce19d44a	vZoqTqwv	dungeon-now-loading	no		2026-12-12
 6d9fa1433d509be242d1d74282d02a0fbebde110	TObQ0HxZ	mcef	yes	2.1.6-1.21.1	2026-11-23
+6df80983483698e392179d4eab3e75e4afdc22b7	4TTDxtOx	lets-do-nethervinery	no		2026-12-12
 6eb69343eb21d38f95d1b1d00e6bc777bdb336fa	lOOpEntO	attributefix	yes	21.1.3	2026-11-23
+6eda804daf729e897c18d74e655dda504456f263	U5x7Xtxw	ctov-jellyfishing-compat	no		2026-12-12
 6efbc3c950cb649b52bb7633996d36e5d0554404	MMMWYsjm	utilitix	yes	21.1.7	2026-11-23
 6efdaf5d213f779e51aa84631a5f06a306351e75	HaaH232J	yeetus-experimentus	yes	87.0.0	2026-11-23
+6f1e3a25c4a0258c2592fefb837f95a24eb3bfa0	oZiSDGCi	fullstack-watchdog	no		2026-12-12
 6f7c0056fece31bf393df450d79482810ed444af	OWSRM4vD	cofh-core	no		2026-11-23
 6fc590a7c56a720fec57e290cbb0a106efbb3ffa	G1hIVOrD	resourceful-lib	yes	3.0.12	2026-11-23
+6fe41b74058063fb3ae0df7d79fb226aec0c12aa	VtMfe1Va	s-lib	yes	4.1.0+1.21.1-neoforge	2026-12-12
+700e692bb12e8abc60b0a9e6a921417a0b9caaca	ufGufJXn	re-ftbqkeys	no		2026-12-12
 704711f8abebf051945dca2ae2a1eba9c3405c57	RG50cUrX	twigs	yes	1.21.1-3.1.2	2026-11-23
 70a4d8acaedc4dfb066974726d21916b78edd7af	T0OUgf8P	get-it-together-drops	yes	v1.4	2026-11-23
+71a8848197eab2b580d1f4749df362182105d0f1	Fq4tBIiz	serious-player-animations	no		2026-12-12
+71af2b5fa4d2905ab71ca7c488a508dba277f109	jl3m2lR9	origins-forge	no		2026-12-12
 71fee574f920c6b05004f100ba07e9b8d5844169	t5FRdP87	yungs-better-witch-huts	yes	1.21.1-NeoForge-4.1.1	2026-11-23
 7247c4b3f319f828205fc9f195261c46a24280ec	MpzVLzy5	betternether	no		2026-11-23
 72939caf824d582106b6e06e12efb7bcf35bcd64	4fCwcdXD	mystical-agriculture-tiered-crystals	yes	1.7.1	2026-11-23
 731069f0a9c1377da0681415b6523e71439ae014	kNxa8z3e	macaws-doors	yes	1.1.5	2026-11-23
+738fc938bdb31746a6c7ce7580ce32ebfe7f5317	yoJJjRRE	cleardespawn	no		2026-12-12
+73f5b4a049d2132a2daf522451a15793b20100cc	nTW3yKrm	hex-casting	no		2026-12-12
 74cc057cc01fdb0186504d71623b5811bbe705f9	rxIIYO6c	tinkers-construct	no		2026-11-23
+7502bced9378cbc0e57e1cf34766fe387a263a4a	3JYl8URa	morecosmeticsmod	no		2026-12-12
 7529fbf938787ed13a251cbf40936f8c29ec4b6c	Es5v4eyq	sodium-options-api	yes	neoforge-1.21.1-1.0.10	2026-11-23
 75bbbac8e9d394a30f6751570ed3506a6dfbb846	7UsJsd1y	mowzies-cataclysm	yes	1.2.2	2026-11-23
+76d6b2d0f2a3c9842587ad20666ba419cd8c1efa	lOOpEntO	attributefix	yes	21.1.3	2026-12-12
+76f3f2f9a39016a607c80d91e33db882028b3310	npBe7UbS	origins-plus-plus	no		2026-12-12
+77750debc1c73910747e872b2bb899c9a0ca49f8	Bgz35D5U	braziliandelight	no		2026-12-12
+78d5ce605ee1c19396fa59c45f541b99e1086768	VsM5EDoI	blueprint	yes	8.2.2	2026-12-12
 78ebe8b68bd7c97e6634f273e1376a0ac277b1ec	kDFtUgr8	liquid-burner	no		2026-12-06
 79c0b51a760a0b4d83aeb86438feea25cc08ca3e	gzevkJbM	photon-editor	yes	mc1.21.1-2.2.11.a-neoforge	2026-11-23
 79e1409b8db4ce86df9d6d6730f09c4bd8860a30	8oi3bsk5	terralith	yes	2.6.2	2026-11-23
+79ebc5e66a5ee3ce92afb340e693d506e97361a0	c7m1mi73	packet-fixer	yes	3.3.1	2026-12-12
 7a0f9807a148ae1a433149ef88c5c6dd4ed93d5a	S27aYArf	create-vintage-improvements	no		2026-12-06
 7a686d07aeab7d89c876a9e6f90f53514f43a107	H1x2EwLg	xnet-gases	yes	6.0.2	2026-11-23
 7a94bff9e9c2408c6c36e64d5c911e5759cddc10	GURcjz8O	macaws-bridges	yes	3.1.2	2026-11-23
 7a9b3691dfca81e52d3e34738c6bc0a98b58bf93	t8bmWGI2	thermal-dynamics	no		2026-11-23
 7aaab6216e7fc72e1606b1e35f1f56a18f01153f	OfKzpbRU	baguettelib	yes	2.0.7	2026-11-23
+7b2fedf13d3d6393e8a5320092f15c861a03ce71	9eGKb6K1	simple-voice-chat	yes	neoforge-1.21.1-2.6.28	2026-12-12
+7b3eacef89638c2a4900f8baa67d4cae80c8ce2f	B73HVoud	peculiars	no		2026-12-12
 7b46df9e34d81bb678e9547a662cca15a04855e5	rEuzehyH	findme	yes	1.21-3.3.5	2026-11-23
+7c1bd13fc42a5c81e53c58c873a394a33b46acd0	nVwQ2GKC	cobblemon-fight-or-flight	no		2026-12-12
 7c1fbd79c9bda7478560faa886eaadf0dd8d181f	Xvg6q5Wp	thermal-foundation	no		2026-11-23
 7c4d3b7f341554e5a09c4fa289519a5d9b090b62	a8Jk9kpK	edivadlib	yes	3.0.0	2026-11-23
 7c5a1417b5d65cf53ecdb9fab6a1cdbf3eb8943b	mvs7RoIW	botany-trees	yes	21.1.7	2026-11-23
 7cae606158a0ddcecd0c68c1d82a29ad89da6ce2	OCJRPujW	relics-mod	yes	0.12.11	2026-11-23
 7d774bd9d03b31d582d3c333af93adebee718313	B1CBVXHX	ldlib	yes	mc1.21.1-2.2.46.a-neoforge	2026-11-23
+7ddf40d66494e6089dba830acdffc6740adf0f41	tA7mQv7R	ultris	no		2026-12-12
 7e828cbb046ca3d622e92c68f956bd1c0155dc6f	LVnvHVBp	ice-and-fire-dragons	no		2026-11-23
+7e86902f4ed1ca18b47c7d686ce5bebfe7aa87d6	rIp1shBK	the-anomaly-rephased	no		2026-12-12
+7e9d4ad20cd534c15e60ab78fe76eead01f8b084	vLUPqRLH	villager-transportation	no		2026-12-12
 7eb4d3f7b9dc4b65cffd848f2949eb5d468dfc32	LmvnWWSV	cb-multipart	yes	3.5.0.155	2026-11-23
 7f7a9030f14b7c21d11696b5e373fb48351bbe7c	vFiP6C1Y	villager-tools	yes	1.21.1-1.0.4	2026-11-23
+7fbbf880b31df649ddeda60140c489f6dc0a8c8e	bTT7G261	bogismokkebab	no		2026-12-12
+8033b3054b6d4e49e3d49b2277cf6e7c047835f1	JV5T8uGT	farmers-delight-compat	no		2026-12-12
+805bfa2440af5efd09bdb5396da3002f780a5e52	49C5QgTK	fragmentum	yes	5.6.0	2026-12-12
 8077ba5e1981cb135c967ed25c0825c003b9e1fc	pl0jGXIx	mystical-agradditions	yes	8.0.15	2026-11-23
+8093790297cc1c567184708aac6c8b98b5c8430c	jG8Q2YwT	biome-makeover	no		2026-12-12
 80bd5223cd8984dc1038cb9f2d1cb6b97f31998a	bV2crgLh	construction-wand	no		2026-11-23
+80ffbacb343161273e7021180e490ae557fa9930	BiEgQKpJ	mischief-illagers	no		2026-12-12
+81068f93fa0a38ff339751ecfc8680e896d020fc	oqKSI6b9	variant-tools-and-weaponry-more-weapons	no		2026-12-12
 8138ec72d019ccf4e706d8466d2b1c78164ec937	lr2r2Dpz	aether-lost-content	no		2026-11-23
 81919356f84eab14258db98924b66c3c38e372b1	EsAfCjCV	appleskin	yes	3.0.9+mc1.21	2026-11-23
 821e5f406afa53a5c1d3346a20efb0ec7be97997	VRLhWB91	macaws-paths-and-pavings	yes	1.1.1	2026-11-23
 830539d5ad0e3814d7418f44191076713b52e6a3	ntMyNH8c	mmlib	yes	1.3.16-1.21.1	2026-11-23
+83cccb66e679d72345a5194e4ca520f647bc97e6	GkIc6rRo	cerbons-api	yes	1.3.0	2026-12-12
 83da147d635e3adbbcd59a24e4c4de9bbdf9830e	UsLNxQgK	cable-tiers	yes	0.0.0	2026-11-23
+83f77bebf41aa736e0da90c028b6f0876050b732	Cq0m2EIu	decorative-blocks-fork	no		2026-12-12
 840036c824edfe6e155f4488337e5f5aec26a17f	wQfMUdZT	colorful-hearts	yes	10.5.9	2026-11-23
+841ae48f45988e0927be5d6470e080cd01337365	qS1ot7R2	vmod	no		2026-12-12
 8496291a5b7d0eecfb2b68f8c10c2bf7ae9c7bf7	lNK9A4rh	mystical-customization	yes	6.0.2	2026-11-23
 84e0678cdad2c007ee56fa3fef1403a612d07feb	s4OWxYQQ	irons-spells-n-spellbooks	yes	1.21.1-3.16.4	2026-11-23
+85017dc6c3b6b0792be6f078f5d3a71d1667b93a	G3EPcczP	dragon-mounts-legacy	no		2026-12-12
+8508868b645b4c8bcdfef1437f0278173eaadbbb	p1WH6sHr	from-the-fog	no		2026-12-12
 85fa58f6443605d9be588bd410dd832f954c781d	rlloIFEV	travelersbackpack	yes	1.21.1-10.1.41	2026-11-23
 8605ad00f483bb6d6ac0afc5b1c7b07a5cd5c476	QDNS5oAT	repurposed-structures-forge	yes	7.5.22+1.21.1-neoforge	2026-11-23
 8757a9f1d47f48463765d1d202cdadc41c84f6b0	3WjjSM5O	configuration	yes	3.1.1	2026-11-23
 87612feace11044eb257e4dedb443ce66b57b4d5	JWGBpFUP	create-enchantment-industry	yes	2.5.4b	2026-12-06
+87c5ded19cbcb561d85222611604542f07e9c509	f9kXyjJX	block-swap	no		2026-12-12
 889cd16a93764d1d6af2e2dda5bbc286a2683e7a	Z2mXHnxP	yungs-better-nether-fortresses	yes	1.21.1-NeoForge-3.1.5	2026-11-23
 889fa4f0aa90d3541e45ab59d41a249af3c9dd20	pNabrMMw	applied-energistics-2-wireless-terminals	yes	19.5.1	2026-11-23
+88ed61bf468908fb878eb731df3e66aa05f56c6f	h9XxzZxe	camps_castles_carriages	no		2026-12-12
+894f27d2ff3016f8c778174c04cb79a785b2d0d5	C909jS7n	swampier-swamps	no		2026-12-12
 896ac25f3cd3317662017a4a3f49e51eb86cf688	uxLAKWU8	corn-delight	yes	1.2.10-1.21.1	2026-11-23
 8973852066055991cc72a154673ae7c19aaad7b5	TVQMH6pX	project-red-exploration	yes	4.23.0	2026-11-23
 898ef261a7d05e844dc879f38b2f37333765704a	RHN9OPTT	terramity	no		2026-11-23
+8a92d49ebb38c53eb463a1662997e33e886c7d01	SzzJttH8	timeless-and-classics-zero	yes	1.2.0-hotfix2	2026-12-12
+8a9a09e625ee106cf8befa953c372af4e955116c	rxIIYO6c	tinkers-construct	no		2026-12-12
+8aa671114aee6d8ec1e3aac5c13dab84224bf2bb	IpUWAlqM	enigmatic-legacy	no		2026-12-12
 8abd0ee849f9654ec91d3ecbd115e2c296f08c73	nBqivi8H	draconic-evolution	yes	3.1.4.633	2026-11-23
+8b0cc9797d4ed00fd2d1002d58960af8b32012ae	umyGl7zF	kubejs	yes	2101.7.2-build.381	2026-12-12
 8b1467c7327287981a6cd803b6a9298f501d3bfe	uY7EYHum	destroy	no		2026-12-06
 8bbcdfb61e9f0f738af0efff12c93b8f9daf2fb0	iAiqcykM	just-zoom	yes	3.1.0-1.21.1-neoforge	2026-11-23
+8c28505124423307736cc0a3585034ceb3a8a452	OSlNyqiW	monster-expansion	no		2026-12-12
 8d008954747ad6633b85f3ccfa0523807a400e8b	KfkTLdPl	redstone-arsenal	no		2026-11-23
 8d6ecb5e6c8b7dc0a95eeaba012c6bcd1b75e77d	Ro7yiyD4	thermal-integration	no		2026-11-23
 8dba04d7e727fd58d83b9361fa4c2e12a767dc57	fn5zBLFv	project-red-expansion	yes	4.23.0	2026-11-23
 8e2025ffdf106131f0ec644d39df59eb677c6b02	mVt3sz2a	lethality-a-terramity-addon	no		2026-11-23
 8e4553fe59b686239eddd25e1f77b9596ca1b1d9	BTmup08e	productivetrees	yes	1.21.1-0.7.0	2026-11-23
+8eb826b57a575538d4e2b1925d4ba31c8c1bcefa	xGZQ2Gvn	the-anomaly	no		2026-12-12
+8f28b1a715e10995bd241d94381d050f54d960e2	NCPLOWlF	withering-heights	no		2026-12-12
+8f5cd619b02eaccd936cc6a3e1e47fe558a728b7	FDGHOWuC	deltaboxlib	no		2026-12-12
 8f786fcf31036d5af2f4a1caad5802da450c0185	MbejSZ2E	energymeter	yes	1.21.1-0.6.0+neoforge	2026-11-23
 8fa73fd4c5ae58636e159e54321651adf555ac44	fgmhI8kH	ct-overhaul-village	yes	3.6.4	2026-11-23
 8feae4ba8a3ffb117fa7b3b4291a520e2497fa1e	h5JyLdjM	domestication-innovation	no		2026-11-23
+90280f2b18a2130c331ca23988157d96a2cc2889	D9r5EYDa	meet-your-fight	no		2026-12-12
+905ffdbbbcae950618110a2cda1e8fcb70e7dd62	GBB5TIXx	marbleds-arsenal	no		2026-12-12
 908bb8c851a38e2ad4f3e5965b1b9a6668070d66	sdaSaQEz	almostunified	yes	1.21.1-1.4.2+neoforge	2026-11-23
 90f0a118263a91661e58b2c56acccbbcf8afdc1c	h7QgiH72	create-crystal-clear	no		2026-12-06
 9117fbb20ce0b3b9abd25e19b3d5987a53be30c9	hi2dSXTu	elevatormod	yes	neoforge-1.21.1-1.11.4	2026-11-23
+9131c2f2a48e13f0452b6dcaeca99f5e32029f05	gwCtyRjo	shots-fired	no		2026-12-12
+920aedab499019c0258eeaeca81ac7d90f526338	rpuC10sK	lucky-tnt-lib	no		2026-12-12
+927099a770f06594f57750460755e86579583911	OHP5u2V4	more-backpack-upgrades	no		2026-12-12
+9334836931b49a392609677a2bbe1d9a5b88182f	pnsUKrap	allthetrims	no		2026-12-12
 9336db4e6ce458bccf7724c039f0371e822397ae	FYpiwiBR	connector-extras	yes	1.12.1+1.21.1	2026-11-23
 93fcf0eacc5dc08a4f719eaaed1dc93f0dc80f66	umyGl7zF	kubejs	yes	2101.7.2-build.381	2026-11-23
+940358d190780a9a59a69dd7e75a5e7cf07e4209	OCJRPujW	relics-mod	yes	0.12.13	2026-12-12
+94d586cee6753a95424da97c069a28492433127a	J7gEKVYW	book-wyrms	no		2026-12-12
 94da0b23ffc8b7627cce05d0d3400d97a71be143	k3lrwGqk	dark-mode-everywhere	yes	1.21-1.4.0a	2026-11-23
 964aba479a6a9f03dd53dd57ee753a2237910064	5fNJnSba	dungeons-plus	no		2026-11-23
+968f96b4c1c841901167011fc37fc63aee1706f4	YqkxTQEh	server-redirect	no		2026-12-12
+97cc1fea3492a95e65292244ee5cc2878777a063	2mBYHHZ5	wirelessredstone	no		2026-12-12
+98067c700d31f1b716cfbd6ddbeefd772bbba5bb	WtfpyicL	world-preview	no		2026-12-12
 984f774e71790deaec674c7587bd24e0711871b2	GchcoXML	oculus	no		2026-11-23
+98e6a2a4c312f2aae0eb674ea5a923037378c7da	1eaq94ok	aeroblender	yes	1.0.0	2026-12-12
 98ecd24137c7a22e644c33483a41997d74b0a583	QejnMYJo	thermal-extra	no		2026-11-23
+9924fb91244564c40e886acdac644eb3053603a4	saijw3MD	goatman	no		2026-12-12
+9926bb85531bc5db1e7621de135896e4b928f3e5	sRzS8pFG	hamsters	no		2026-12-12
 997ff389bebed728e1e8094ba5438e7beb059ef3	dtWC90iB	macaws-furniture	yes	3.4.1	2026-11-23
+9a1b227bc588284a2eabb4fd421feea9a8e34cc8	6KGqgmI7	lucky-tnt-mod	no		2026-12-12
+9a655ae0953d0205c10315560466779228c08b18	U9sJOFmJ	atmospheric	yes	7.0.1	2026-12-12
 9a7f4ffdfe0dfe0a8071ac6501e52b1b4e208758	Tl8ESrhX	torchmaster	yes	21.1.13-release	2026-11-23
 9b0fb82995622a0070c00827c698c43b49d9d14b	qnQsVE2z	quark	yes	4.1-488	2026-11-23
 9b210b8931cc2303dc14a3d3ccd57dac8e26b601	tqQpq1lt	mekanism-tools	yes	10.7.19.85	2026-11-23
+9b7494151519256774e893ca7ac5bffaa17f05b9	VZWuyRVr	nekos-enchanted-books	no		2026-12-12
+9c532360e08cca8c8dd2d94827c24fc7eaac8b4b	4ZqxOvjD	rubidium	no		2026-12-12
 9d28c33486b3847da965836f5cd6e243336567cf	BaiPFaoT	ae-additions	yes	6.0.2	2026-11-23
+9d3b4ae00877b5445b451a7602c0815a9acaec8e	6hrc1oyt	sdmbox	no		2026-12-12
 9d55f629c8a9b0ea1912051fe04b16400c640944	692GClaE	modonomicon	yes	1.21.1-1.123.1	2026-11-23
 9d86230565f9262e845da2065f138e470eaed44c	DOSy3C4M	blue-skies	no		2026-11-23
+9dccfe9d5bc5079c3b7c3dff6467364460af43c7	OhduvhIc	veinminer	yes	2.14.1	2026-12-12
+9df4908f606c6dc62a358b3e04e3fdedba59a12c	uy4Cnpcm	bookshelf-lib	yes	21.1.81	2026-12-12
+9df9c9bb790d1ce578bc09265375fe65a86ca3c0	IupkwRPf	builtin-servers	no		2026-12-12
 9eab28baff36942e1c924489e34753df10f40208	RH2KUdKJ	shatterbyte-lib	yes	0.6.3.2+1.21	2026-11-23
+9f1e8ac48f0a3ca109756e059e7f788951e1950d	obLxUQbm	the-midnight-lurker	no		2026-12-12
+9f22a14c86f021d193bdf07804c9fa138f23a93f	WpWgHZgq	riautomobility	no		2026-12-12
 9f7109809b71754dff91b16e5b43d4a0c308de88	MyfCcqiE	interactive	no		2026-12-06
+a024cb6dc81f14dcfe1c02b67f61857916d4da5f	GmuH0lCA	new-mutant-more	no		2026-12-12
 a02780676072eb965def5d45f7b19f1dd1e685e2	73MCa9Po	everythingcopper	yes	1.21.1-2.4.2	2026-11-23
 a0291477907c8a8ac90cf884d5dff2962c44afc8	nCk7Sfz8	wireless-chargers	yes	1.0.9a-neoforge-mc1.21	2026-11-23
+a0dea1efe9d3c967b18e7e518834241516192fa7	FTaA4pRW	friendly-fire	no		2026-12-12
 a109f9d34f39af38a394a58fc506583eb078704d	EltpO5cN	lootr	yes	1.21.1-1.11.38.127	2026-11-23
 a1818c65f001d2dd7bfb16fab3c8c94c9abb0fbb	9a4Zqq1k	project-red-illumination	yes	4.23.0	2026-11-23
+a19906e4f4a7b0029f34974ba3ced7231343235a	rYE70b69	combat-sense	no		2026-12-12
+a1a977865244ebedeb61beea8a273be39dacab36	yasXoQpR	backported-wolves	no		2026-12-12
 a1e5c7b7c7eadda4c8e954acbcbaf75a7b500d53	U6GY0xp0	alexs-caves	no		2026-11-23
 a21f71df63bee7561a7e364654f8f4871a337142	OOUmRYso	tinkers-levelling-addon	no		2026-11-23
+a2369cb99555ab4e5fac52cd5f66a5697fc98a90	6NmqryJl	aether-bedrock-mobs	no		2026-12-12
+a261043a45097d861a13a63ebdbb0ca350e06a63	4XJZeZbM	do-api	no		2026-12-12
+a2c411308080ab61da211380321da8490b376285	xP7vOoRA	mythic-mounts	no		2026-12-12
+a4acca70186d09a5a7a359022beb26c6f751b3be	pFgXNvCD	audio-extension-for-fancymenu	no		2026-12-12
 a52918a500ff421180a1cbd1a0cabee712134ec4	lhGA9TYQ	architectury-api	yes	13.0.12+neoforge	2026-11-23
+a53abcabc6c3531667049be249b3fb165aad5468	13qq15Cg	my-server-is-compatible	no		2026-12-12
+a63e8e355a866b285269e8bc654f854b488278c8	5xDsLBRb	retro-damage-indicators	no		2026-12-12
 a6928cb03b7c5f81900d3d3c8e8c8f6a89a51a5b	2u6LRnMa	botarium	no		2026-11-23
+a6f5b667e10bc5ac24230b541f1f356dae1a42b1	hIZHlLOF	the-man-from-the-fog	no		2026-12-12
 a72c3f8828a2c922c11676a9908e609a75b35b6e	rylMOguI	entangled	yes	1.3.21-neoforge-mc1.21	2026-11-23
+a82792943ddb3e764ed3bc27db72099e295daea8	EuloLapn	animated-doors	no		2026-12-12
 a87808cb03f05e4759d060190f2d8edb26e16d53	MIxwm5GN	create-armory	no		2026-12-06
 a8b887188190f19932bb845ea546169822704c9d	ncAcdgk7	pneumaticcraft-repressurized	yes	8.2.24	2026-11-23
 a969ed0007ddee5bd9c93c66eb735849cf8e5224	Ce6I4WUE	mekanism	yes	10.7.19.85	2026-11-23
 a9fc844cc096dbd9180e2f98f9f86545a0daeb28	n2fvCDlM	macaws-trapdoors	yes	1.1.5	2026-11-23
+ab318879312d428eda430006efd14911a15ddd44	MCnBYP0b	true-ending	no		2026-12-12
+ab8bbfc5bb7a00284984af02c0c6bb67320de737	Wq5SjeWM	fancymenu	yes	3.11.2-1.21.1-neoforge	2026-12-12
 abd15442389827d9196c2dc703a62cbe0a2f1090	G9WbcGQ2	sushigocrafting	yes	1.21-0.6.7	2026-11-23
+ac6ab271df98a19561430b58b4af4382dee74664	wJXFReaO	tacz-tes-compat	no		2026-12-12
 ac6cec9a006afcd39165394537e6c28319a296b7	ZtdULK5c	eccentric-tome	no		2026-11-23
+ade466d86105965cd06ca7caf5189cb326e7922c	mzNYT2LK	great-scrollable-tooltips	no		2026-12-12
 ae50255ad8f3eb44951ee4ab1749f4b2cfa1dbe8	u58R1TMW	connector	yes	2.0.0-beta.17+1.21.1	2026-11-23
+af2422495a8e5e271f4b2b729c0eb1e85b5bda49	fEWKxVzh	odyssey-claims	no		2026-12-12
 af584b690f5646c6032002b58abc4591beed3833	Ua7DFN59	yungs-api	yes	1.21.1-NeoForge-5.1.9	2026-11-23
+afebe3773bd8b3f902ef54c3c98864bfb0d1e00e	eTiYU57B	firstaid	no		2026-12-12
+b06b6b1ea7549c043bf5c1b2834ec12081862843	ZLu8WiYO	cobblemonrider1.5	no		2026-12-12
 b121710c6e85138b5f094568b273da6cae4d1ef3	BzHgFoGz	colorwheel	yes	1.3.2+mc1.21.1	2026-11-23
+b13d912b9247a38d66d11598c121442585a1c1e9	LNytGWDc	create	yes	6.0.10+mc1.21.1	2026-12-12
 b144b8599acd3fac3f8f9d31fa217a4a5b942f61	9X0318ev	fastfurnace	yes	1.21.1-9.0.1	2026-11-23
+b1f7f35208168d7a24f1c08c66ae358a6c2a231b	vuGFx44e	tool-stats	no		2026-12-12
 b1fdcfdd48ac4519ea95cb3b8dbaacc5cf819b20	DWIEOniQ	iron-jetpacks	yes	8.0.11	2026-11-23
+b2ea2b30d21ce869f4896f5e5f1881e0ce9b7139	pe7FN3d6	it-takes-a-pillage	no		2026-12-12
+b39636807ac9feb5000d1feda1805931e5db2fe9	Vj70oKlA	horse-stonks	no		2026-12-12
+b410287b852c235c7ef2735f7c683df8db84de3a	CdRC4fyI	ctov-farmers-delight-compat	no		2026-12-12
+b481336be553e762e1d00caa6d6db9fbcb6899d5	iFRF5kc2	enchanted-arsenal	no		2026-12-12
 b58c02289abe24eed27211b069e243a9af025192	Tanquv9C	macaws-biomes-o-plenty	yes	1.21.1-1.6	2026-11-23
 b616c118d611459a0711931c51c9c4d41408abb4	7tl2Pt3c	mythicbotany	no		2026-11-23
 b65cba59e87dc6c6d1aa9c47f09b9996b4e5075d	8shC1gFX	betterf3	yes	11.0.3	2026-11-23
+b695c707dd6333f0f4a4b811ae7f30e9fcb76b40	L2OEQEMK	the-cosmic-spokespersons	no		2026-12-12
 b6b007c9a8f66927a1add7386e2a8b171c4418df	R6YQjhwo	industrial-foregoing-souls	yes	1.21-1.10.7	2026-11-23
+b6cc597248257d1814ebc120d806f9304c0781d2	ePCzRQkj	hearth-and-home	no		2026-12-12
 b6e403e0e5be1802268be366ad1a7791f07fb793	tIm2nV03	immersiveengineering	yes	12.4.2-194	2026-11-23
+b77b6c44a7e836d3837aa0ab5d485f666b7648d3	rjcsjwEU	saints-dragons	no		2026-12-12
+b7f12ae710888b01746507a0aa8cb375f5897158	Ce6I4WUE	mekanism	yes	10.7.19.85	2026-12-12
 b8150764c16fe4674f6b5b50dd37b76cbed8b1b3	TFFWPTSD	aiot-botania	no		2026-11-23
+b8201794c97213644177b3eaa2cc4a4275c5d50c	iunZDj0l	ctov-beautify-compat	no		2026-12-12
 b8de9c7ad72fdd0c0181f7f3c578214147939e4e	sbJh4AZw	occultism	yes	1.21.1-neoforge-1.227.0	2026-11-23
 ba16d2207ec440e2f66fcbd2ad07b83bb163ce98	CkqTAIaP	dark-utilities	yes	21.1.1	2026-11-23
 ba1f5826f8f5d0772c9adf46fbe93befcdd5796a	T34cBZKl	extrastorage	yes	5.1.0	2026-11-23
+ba2f185a28fcbb8887b6b13609e438626bda1637	jFW6Fg1K	habitat	no		2026-12-12
+bb29b531651c05d5050a07d20db460357ffe6e1c	OW6NgXk1	modrinth-logo-mod	no		2026-12-12
 bb2fa8f3e493af16af9160d049f96c614a1faf2f	sk9rgfiA	embeddium	yes	1.0.15+mc1.21.1	2026-11-23
 bb88528b286ccd4aae1fe06654f4d8eb0879c8a8	lWxpUd04	industrial-foregoing	yes	1.21-3.6.39	2026-11-23
+bc1c47cbcb7ad9cf1192ff4a24348036ff1c83d4	qSvzu3X3	qraftys-jungle-villages	no		2026-12-12
 bc63dee3a93b15f5e8c9036f7c16ea4b1c477d1a	ResbpANg	create-ore-excavation	yes	1.21.1-1.6.8	2026-11-23
 bcb1679d28123ad6c1847d79d009047c1b1af017	xIF7nCgD	platforms	yes	1.21.1-1.0	2026-11-23
+bd3478fcd43d4168950dfa7e77188d7bb12fd43e	V5ujR2yw	valkyrien-skies	no		2026-12-12
 bd6e8152f01d7278fbafd41941592e42faf3f69b	fFEIiSDQ	supplementaries	yes	1.21.1-4.1.4	2026-11-23
 bdd6d2be506b584f115996159fe48cc0a7894d6f	GmjmRQ0A	slice-and-dice	yes	4.3.4	2026-11-23
+be0e1b5808206abcc2ff6a369ce0c2ba53968c55	PYQD8noM	majrusz-library	no		2026-12-12
 be88938ca5df78271e64bc9f85c3575754f33e2a	ccKDOlHs	owo-lib	yes	0.12.15.6-beta.1+1.21	2026-11-23
+bf4ae5bf81026f405bef1934504c69e52ac3648d	tFH21o8r	mutant-skeleton-armor-tweaks	no		2026-12-12
 bf9dc6fc028bfbfd0658659591329073f157aac6	gxSiDoVF	enderchests	yes	1.21.1-1.0	2026-11-23
+c0e4b8e62c67f0256aa7843a8e22b1f24c4b86e2	IxxES3Kk	rings-of-ascension	no		2026-12-12
 c0f6e2421088f06abf5c1be2f49f39639552b1d0	4cJkN3aF	natures-aura	yes	41.10	2026-11-23
+c18fba965e5dab309de5adf9e8fd7ee3253be7e9	jawg7zT1	cave-dust	no		2026-12-12
+c1c1ebe5622469adfb29614570008b3fb6c94c04	vtZ8yw74	auto-mod	no		2026-12-12
 c30053984d1d0e329ae92db99bd6c1b0ee60d6e5	jXNvTKds	additional-lanterns	yes	1.1.2-neoforge-mc1.21	2026-11-23
 c318ed189e2e39a7770c61618a2f221ceef99359	2uEhdGKt	enders-delight	yes	1.3.1	2026-11-23
+c3601e3f8b6ed783ff3fdce362f04d197f3f9556	IeUK0wXW	creeperrebalance	no		2026-12-12
+c42aaab43cd524c45c4065996cc06b9b48c5682a	vuNeeDyl	alekiships	no		2026-12-12
+c42b0b99c221aa08f6a5292f6a51ed67445f63c4	70eF0Jga	latiao-craft-2	no		2026-12-12
 c460ca3e95e40894c78fd327c5ba73c7da83f6d3	mo64mR1W	morejs	yes	1.21.1-0.16.0+neoforge	2026-11-23
 c46db36e9fc40865d54590c1a59ea71915e341a6	UEtTD3gP	ding	yes	1.5.0	2026-11-23
+c4e288fe487d15404be1584b5922e16bcec1d169	zV5r3pPn	3dskinlayers	yes	1.12.0	2026-12-12
 c53d9eb5ce9e8ef0f2ea9b11e478d84ce958c3e5	uy4Cnpcm	bookshelf-lib	yes	21.1.81	2026-11-23
 c5407cfd0b38d8db6d6f1c0088397f4c5616c7ae	KJhXPbHQ	better-compatibility-checker	yes	21.1.8	2026-11-23
+c5b919fcd5fff1ef5aa9e83d0a8824c24332a81a	BVzZfTc1	entitytexturefeatures	yes	7.2.9-neoforge-1.21	2026-12-12
+c5cd44088089fca03f3291b851dcb0d00018fecb	WFwYiVoG	lets-do-bakery	no		2026-12-12
 c5eb5efad7a4776d558b44b28891f2e33eef03e4	LNytGWDc	create	yes	6.0.10+mc1.21.1	2026-11-23
+c5f5d5980803259931dfa62236e888fb08ecf70a	SsIkH9rZ	diet	no		2026-12-12
+c5f60064157143d327c773da5969ced72f70746f	td0qLuyC	goety-awaken	no		2026-12-12
 c65d07748acc57ceb45d53b3964368b84f34d54f	9s6osm5g	cloth-config	yes	15.0.140+neoforge	2026-11-23
 c6da9c681bf2ec1d7b3e96db739c2b1113f6b838	Vv0RM7WN	nethers-delight	no		2026-11-23
+c70d34329b94155effe41b3e3f6a890025a430b3	NIDdwWhd	ydms-fennec-fox	no		2026-12-12
 c747ebbb7654b67c2b62b669605bcda041970ca4	Q2OqKxDG	better-advancements	yes	0.4.3.21	2026-11-23
+c75060ce1eaa42e044f409717b771b59fe63adb1	Kn7xyQ1v	galosphere	yes	1.21.1-1.5.5	2026-12-12
 c7534db3248adfcf39a6158b423dfc9bfc99a378	UhW5uCKw	glodium	yes	1.21-2.2-neoforge	2026-11-23
 c79fe5b922653d109cdcee45f4bca24c86daf6c0	hmD6rrUJ	thermal-expansion	no		2026-11-23
+c7b58fb159a8af93a0d584caa9b3ef3743dd3f4e	wdAah5q7	moremobility	no		2026-12-12
+c7e017780273e1ced5a029db66cc10abe82521f4	Nt0wLqt5	the-box-of-horrors	no		2026-12-12
 c83c9b719a6bab33fbd2b3f2f680eb3adbfc1aa1	sk9knFPE	rhino	yes	2101.2.8-build.91+Rhino-1.21	2026-11-23
 c85179368a33508306553757349e3bdcdcb22d7d	X6XpwjH5	integrated-simply-swords	yes	1.4.0+1.21.1-neoforge	2026-11-23
 c8a0ae25512d0cedef478df411c87e43703ae237	VYRu7qmG	observable	yes	5.4.4+neoforge	2026-11-23
+c8a241bbbe58ddd4b1875ec0330e8c1adf01aa35	6n6toXVb	iglee-library	yes	1.2.7	2026-12-12
+c8bb7b933cb174c40c9226cb77d957a00aeb5f63	gcH4oguI	addurdisc	no		2026-12-12
+c95a7e3b0040d74f53dd7ee986e16ed2e955d4d6	TqCKvqjC	load-my-resources	no		2026-12-12
+ca68c29d37e658d25e4281194b2b94d980268d89	8BmcQJ2H	geckolib	yes	4.9.6	2026-12-12
 ca74a2ad65f149e7465e849b479abec863a82bf1	gu7yAYhd	cc-tweaked	yes	1.122.0	2026-11-23
 ca9417c369e75d38dacdac59937223e5f6adcc18	R2OftAxM	farmers-delight	yes	1.21.1-1.3.4	2026-11-23
 cac7145a61d29eed0bad5d303b52cb0a19092318	ix1qq8Ux	crash-assistant	yes	1.11.12	2026-11-23
 cacec8ace7987d33e76873bf574704aea7564a4e	B0g2vT6l	rechiseled	yes	1.2.6-neoforge-mc1.21	2026-11-23
+cad5b5b7b569ab55059aba71adadbb5aefc6c77f	SwolYSb8	enlightend	no		2026-12-12
+cafab7d7dee28a52a31c2f7ffcbf63be599125af	YtIVfPne	conquestarchitects	no		2026-12-12
 cb05a6adb2089d9e63f52ea7e98c12eaf28d564c	odpTfrvd	utilitarian	yes	1.21.1-0.13.15	2026-11-23
+cbfff88d2a1beef5b106e6fcce41b86403a1c766	DneL9xAa	creepy-decorations	no		2026-12-12
 ce28ca1679c9c353b8e4391b45499f16b19b6648	yPlaLxD1	iron-furnaces	yes	4.3.2	2026-11-23
+ce2a7075b4a522d802fba224d6f3581832818492	fdtm99de	better-nether-map	no		2026-12-12
+ce522d05c41697a4106769c09ea881d099b1c2f5	p7P0HjJw	ctov-savage-and-ravage-compat	no		2026-12-12
 ce565f1dca2cb257b5ff089fc59755c714762424	XQDxCBVw	ad-astra-giselle-addon	yes	8.1	2026-11-23
 cea96c84a359f202f89622626a7625c41572804a	i6fiqm5y	platform	yes	1.4.2	2026-11-23
+ced8ae0775e0bb079bae13b761c0e7ad33090f33	wtk2r10e	ydms-mobhealthbar	no		2026-12-12
+cf8287e912aee1f00dd4a975f67d1023b4f8f73c	4A86JsDZ	tslatentitystatus	yes	1.8.6	2026-12-12
 d0092ae1bb847ef7baef59bfa0d6bba22d264b99	ONbfwGTw	integrated-catalcysm	yes	1.0.6+1.21.1-neoforge	2026-11-23
+d01c60fa55b9bc0700c23b04afc1fb43d579ccc1	11hKNQb2	emienchants	no		2026-12-12
 d05e4298569fac7ac9337c8889bcaef3f708feae	Dfu00ggU	yungs-better-caves	yes	1.21.1-NeoForge-3.1.6	2026-11-23
 d08b26bb219c2eeff5d3dfd30b38dbbc682c0348	twkfQtEc	moonlight	yes	1.21.1-3.8.5	2026-11-23
 d1a755de84ee5d8910ff1e65e815473056e93ece	XaDC71GB	lithostitched	yes	1.8.1-neoforge-21.1	2026-11-23
 d27524e85bed0f0af83c03be46f9ca3eb02a1be9	PxQSWIcD	sodium-dynamic-lights	yes	neoforge-1.21.1-1.0.10	2026-11-23
 d29b7226d10005a649ec089e626efa534ee88598	80j65Nbw	bdlib	no		2026-11-23
 d2c593846975f8e39eca54e443c04b4850979df0	kc9FSsYx	glassential-renewed	yes	3.4.7	2026-11-23
+d2c9a35695e778916be32c3c69c24def5d21117c	gM34U4xh	bulk-villager-trading	no		2026-12-12
 d356430ff9fe588998f4b85eb3a6b5b0e57e2b85	p19vrgc2	fusion-connected-textures	yes	1.3.16-neoforge-mc1.21.1	2026-11-23
 d37e1148b512c67cee704635b4f07d1f9ea8c31c	rOUBggPv	supermartijn642s-core-lib	yes	1.1.26b-neoforge-mc1.21	2026-11-23
 d41938569195b8b6a971a24f950f7999dfeba852	7tG215v7	gregtechceu-modern	yes	mc1.21.1-7.0.2	2026-11-23
+d4224e54e2aecced47423106cf6c390a7a3f93d7	gWO6Zqey	vanilla-refresh	no		2026-12-12
+d4614507d6e4c7cb464bba5eca891978272062ef	nU0bVIaL	patchouli	yes	1.21.1-93-neoforge	2026-12-12
 d4aba356b0bc53757973146ec163b8d6410af852	qG2blzpo	advanced-generators	no		2026-11-23
+d4b780795cc111b11c84bbf4cfb05a72f36904e1	5Z2YdwIT	contingameime	no		2026-12-12
 d5c042d0a56ec0a4c0e238215cbdf13ef6903f80	5ZuwMbpk	create-molten-metals	no		2026-12-06
+d5c6f11d5f86ffa604de3564173d6ee658a0b39d	Ha7rd4Gj	cave-delight	no		2026-12-12
+d5c91ae0cfade2672bf00628721da661a59930c5	TbriQCWD	geckoanimfix	no		2026-12-12
+d64226d008c10562e27b4b4b3d85f76146311563	xvAim1vw	armorpoints	no		2026-12-12
+d673eb0bc72c4e229657f9bafcb3777e8bcbcecc	uAAuyU4M	biomancy	no		2026-12-12
+d70294302315d94c71b245f88d3e46b6ecab1c83	AiwNM9O0	lr-tactical	yes	0.4.4	2026-12-12
 d7089e5621f8c5ee050402700aa2a3ccd195eaa7	zZwEA08D	endertanks	yes	1.21.1-1.0	2026-11-23
+d72dc411c4e35869044840e4b551e8734788bc51	JE0fgMUp	lucent	no		2026-12-12
 d751153e722a4e014691c83f39f5b07c6ec5333c	aC3cM3Vq	mouse-tweaks	yes	1.21-2.26.1-neoforge	2026-11-23
 d75610b0c34626cea8b1155a47d28333cc1f58a2	qEH6GYul	libx	yes	1.21.1-6.0.15	2026-11-23
+d80502ca23195814f245bb8a4bffcb778ea4c02a	X8CISwXp	eating-animations	no		2026-12-12
 d823f6da5ea81ee09df8038dc5645986b184a451	Ejfl5qDL	the-undergarden	yes	0.9.6	2026-11-23
+d89ad3793ffb97df27f415ac6cc07c61460dd9f3	jkskOO9i	immersive-weathering	no		2026-12-12
+d8b97895d15fb79335965bf7b59c1380963e8471	vWIaVOTE	brb	no		2026-12-12
 d8e74ed19903752a97ed0e1d2b1a8bf378bc252f	3dT9sgt4	yungs-better-ocean-monuments	yes	1.21.1-NeoForge-4.1.2	2026-11-23
+d92cda1c7ee1d4dae0dc3d7e3d43ef5177c77069	ZAfRfkTo	quality-sounds	no		2026-12-12
+d9ea324cc1503d769d07e23742dbfeab01fda7ea	khv3WzAS	the-aether-redux	no		2026-12-12
+da49b50013deee55861e81664096818357d563ac	BCLngNKp	stalwart-dungeons	no		2026-12-12
+da7d934ff35f03279bee6597362f30d2aea7462f	ra7o6Sl7	lets-do-meadow	yes	1.4.11	2026-12-12
 daeccb1fbe1d67d426fcc8135cfff463ff0f7e1d	nmDcB62a	modernfix	yes	5.27.27+mc1.21.1	2026-11-23
 dafa61e94f9a97507223f3fe46e1c95ab22f02aa	YyNQVpOu	simple-magnets	yes	1.1.12c-neoforge-mc1.21	2026-11-23
 db1ab527fcc48852775e01f9504c7a3ec3083743	Cg6Uc79H	mantle	yes	1.12.35	2026-11-23
@@ -296,67 +585,123 @@ dbc71f3d820ac117c17b56e9ad57e3290d17a8ee	545hUrw9	applied-botanics	yes	1.6.0-alp
 dbd9b1208cb14287d32e2d53fe05459e597ead58	CETpiisl	rats	no		2026-11-23
 dbf93d2f1da19e16739e91e8ea0fc6f4bc2f228f	2cMuAZAp	alexs-mobs	no		2026-11-23
 ddc5738ccf252c7bc29841439b0a6ced9bdf5a1c	cpRkny9R	bamboo-everything	yes	21.1.2	2026-11-23
+dec60b76d2cfb70402048e87274699c724eea602	iRZ6t3qQ	more-critters	no		2026-12-12
 df540136f2ddb27c046ff71a1058716152f3065f	dXmH4rEw	project-red-transmission	yes	4.23.0	2026-11-23
 df617fca36358b26b2dd3531ceac365b0311d3a8	OFVYKsAk	mekanism-generators	yes	10.7.19.85	2026-11-23
 df7f28d82e572f8fd5e5bf61a9920e7390a03b68	Sjzdj2cy	rsinfinitybooster	yes	2.0.0+neoforge-1.21.1	2026-11-23
 df8cbd8e49e001696a3d3e2c8352c3bb310e8c6f	qelfSMnn	ae2-import-export-card	yes	1.21.1-1.9.1	2026-11-23
+dfcc1df058fbf8535f5e34ebf5f01810db60addc	EO8aSHxh	eureka	no		2026-12-12
 e07b58008aeae90d61c5324c740cbbd66bbb34e3	c7m1mi73	packet-fixer	yes	3.3.1	2026-11-23
+e0942d396a70c09038e6c2e5e1da6505178249b8	CVT4pFB2	melody	yes	1.0.10-1.21-neoforge	2026-12-12
 e0a018f61c2302c377b26ef3f7c5bd6e8a7303b8	ImlP9deQ	ensorcellation	no		2026-11-23
+e0ea12d9abd933b50f24432d5eac4920b979764c	6PUleEM8	taxcavereader	no		2026-12-12
+e11d7055d8bfab6ea477e1f61b7252fa8ef04b68	U1jdQuSf	the-graveyard-forge	no		2026-12-12
 e17ebc9be0b3f0646f2de10563b72827442cc866	q0rRg4lH	dungeoncrawl	yes	2.3.17	2026-11-23
 e21fee36e0facf98c00da27da63928cca45dcddf	y9vDr4Th	item-collectors	yes	1.1.10-neoforge-mc1.21	2026-11-23
 e2ad1faa1f9764cf444851d6e4b700d1cc5f6ead	smUP7V3r	durability-tooltip	yes	1.2.0-neoforge-mc1.21	2026-11-23
 e2cbc574807a994bb9610184eb4bbfe29a6c0774	HjmxVlSr	yungs-better-mineshafts	yes	1.21.1-NeoForge-5.1.1	2026-11-23
 e3c00b7591fd5ea99cfbb853b9369fb999d68ed0	nbg22QFg	crash-utilities	no		2026-11-23
+e4528aa13a2d0e975bf941795b0ba5fb9e207aea	aNPQU8kd	kurolib	no		2026-12-12
+e4558b803086f3e0196769ed76f6a983092676de	QD61WOGN	cosmopolitan	no		2026-12-12
 e474f9de02552d2361f15e1422316950b1172bf8	JtSnhtNJ	delightful	no		2026-11-23
+e484d2f2556bb638c4c3da5e5542eae70035f98a	bRAPbNyF	vein-mining	no		2026-12-12
 e4afd6f512cc06311320357ed974cee586e031c3	tagwiZkJ	polymorph	yes	1.2.0+1.21.1	2026-11-23
 e508c4724a24f0c80836818fcdd3df6424b1fc40	rqFWfVlz	apotheosis	yes	1.21.1-8.9.0	2026-11-23
+e533d50da7602e03dd8979f0ced4b9dca2cb6601	L5PDxO3G	better-cave-dweller	no		2026-12-12
+e58730ba8e1858dfd8db5853e05c16d7803514cf	KxOh9voD	savage-and-ravage	no		2026-12-12
 e5c31395e10d9e858ca1fde42d35113945bfb658	RtE3n4Jo	wither-skeleton-tweaks	yes	1.21.1-10.1.1	2026-11-23
+e5ff2f088cc2b8a257bd6cb496ce577bfe3634db	DhOXUfnP	villagerstradingplus	yes	1.1.1+mc1.21.1-neoforge	2026-12-12
+e61d0b93ecfb809fe0afce09e4181e201c35b981	AXXLr36C	collectors-reap	no		2026-12-12
+e628b555ed05a71dc92ec6e24056661188f89cfa	6hCfRrRD	just-outdoor-stuffs	no		2026-12-12
 e7432bafcc087045939858597680ee11d84d7bd4	8T53F0sy	slashblade-resharped	yes	2.2.1-1.21.1	2026-11-23
 e7b9fe89566bb1ee013e33745f22f309f679536e	SaCpeal4	comforts	yes	9.0.5+1.21.1	2026-11-23
 e85f53de2e582a79ce25ff1df1e7b5b5fc08440f	tCkE8p2N	placebo	yes	1.21.1-9.9.4	2026-11-23
+e871b8087dfb7c287d0dc9baafb695941d73d809	264clomZ	libertyvillagers	no		2026-12-12
+e911fc67a5a6a4721af034871c036818bdd13057	cCXV545X	aquamirae-delight	no		2026-12-12
+e91743f0e4a1b8d2e1b795f3ccd4bd4190f5d4c3	XOhqdyTf	waterdripsound	no		2026-12-12
 e91d2e2f251375d647d592b670ea6f310c2554eb	nU0bVIaL	patchouli	yes	1.21.1-93-neoforge	2026-11-23
+e963794076d2799db02eb91c4d61278ae8d4f179	RH2KUdKJ	shatterbyte-lib	yes	0.6.3.3+1.21	2026-12-12
 e9ef48672f01b076ea3b8c7c5e6a139c2491a67c	CnOG2wlS	toast-control	yes	1.21.1-9.0.1	2026-11-23
+ea320200878e4a49196760234a22da763671520a	fRiHVvU7	emi	yes	1.1.24+1.21.1+neoforge	2026-12-12
+ea45f32fd3047301e2041eb76715cfe54568b796	dGtrU8l3	spider-caves	no		2026-12-12
 ea5a4971998855d093ae719ed26a722fb830890e	fmudhH0S	create-propulsion	no		2026-12-06
+ea86eceb04978bc366fe022bbab5dd5ea0bd3ab4	j2HhbEE7	emitrades	no		2026-12-12
+eaeebbe7d407af7e90827172db1c68ad9594fcec	6hI5AK5F	omni-mobs	no		2026-12-12
+eaef2dc0b5a21cc5449dbb614f6393f25b1ee628	AM3NyLOZ	station-decoration	no		2026-12-12
+eaf03399d0bec6cfccc141614df7e4f100f0f08b	wdHQKBmL	ctov-incubation-compat	no		2026-12-12
+eba2e862529bc5069e4d88424e34bc7ca579a3de	U0NtGuWQ	smidgeon-o-bliss	no		2026-12-12
 ebb8d9033c29538824281b3ac651c49135aba78e	u6dRKJwZ	jei	yes	19.76.1.481	2026-11-23
 ec0c77124e7e29c6d642410e3b7b3652a866aff5	6bLUlbZn	hostile-neural-networks	yes	1.21.1-6.6.0	2026-11-23
 ec15dfd15a8b9f3ebb05038038f92c79ff5ceb02	PbNc6qBY	blood-magic	no		2026-11-23
 ec8c59d2a69eca3249a8da673f572b40b6d59895	T8TGycIQ	structure-gel-api	no		2026-11-23
 ed2158bade0615c90d50474e2cbf0b32b5eeee61	8OIeAukW	gateways-to-eternity	yes	1.21.1-5.1.0	2026-11-23
 ed6fd5eb0c782529be03f199d66d9a7c9eb2a518	jjuIRIVr	mega	yes	4.11.0	2026-11-23
+edbdd3ecfacb8bec82cb42878e3999582c3bd53d	xejiztgi	redeco	no		2026-12-12
+ee186982038f6e050f877e8d904e55c82e1ffc53	aru7gAyl	screencopy	no		2026-12-12
+ee73886f2f5f27bf28cffa7cc8f2b9b4540df2aa	1bokaNcj	xaeros-minimap	yes	neoforge-1.21.1-26.6.0	2026-12-12
 eefcb28a80c6a8e42d452b2caf232a49a40f7b3c	MdlnLS7Q	forbidden-arcanus	yes	2.6.1	2026-11-23
+eefde2b0a35ae4380c131ac083116b8f797afe56	B0xSlae0	butchers-delight	no		2026-12-12
 ef268ca6183561fefb76db04be5d2ab9dc1a12d0	NNAgCjsB	entityculling	yes	1.12.2	2026-11-23
 ef2783acc8efb4f820ec9915f2f67711dfa0d2e8	zFiY2Go0	blockus	no		2026-11-23
+ef7fd6abfa8c2d774624c046f8b314ecb93a0a74	2PaVx3ow	lets-do-addon-structures	no		2026-12-12
+ef8b754d1a7306bf20167e9888cfa82f0b604529	qeChSM8z	blazingbamboo	no		2026-12-12
 f05566e3b898de8542fa7fa79aebd2cff69b89e6	bRa1UAVZ	webdisplays	no		2026-11-23
+f0e914b117049cfb545e39c58df890252ef2e72d	2raGoXFz	infinitybuttons	no		2026-12-12
 f11443ef3371fa790eb33cba1a517638a3afcb07	mSQF1NpT	elytra-slot	yes	9.0.2+1.21.1	2026-11-23
 f14fb093062f193d758cd90acffae0ce1c461dc2	jzaTHh0C	shrink	yes	2.0.2.53	2026-11-23
+f1884dfbb50194950b39fc13387b7e34d5a340b5	jrAXj11W	the-tube	no		2026-12-12
+f19ae88f41256a74eed7b08b434d5c4695aaa6dd	fin1PX4m	inline	yes	1.21.1-1.2.2-neoforge	2026-12-12
 f1b9a009529134c736c59d6d192d53a4a25e5e5f	pJmCFF0p	handcrafted	yes	4.0.3	2026-11-23
+f1c87328f5bc6a40d724b5ef6b367983cd8c59d2	iSN6eXzl	purediscstrailstales	no		2026-12-12
+f1c9f05bcc424348efe11e7d95c0a6875ba9684f	7tKn1fLd	mob-captains	no		2026-12-12
 f1dada3ff6978a46ce6ba5b6738218cc237786aa	4H6sumDB	euphoria-patches	yes	1.11.2-r5.10-neoforge	2026-11-23
+f1ff67cf781da9769a1e0260f8925e6889b751b7	JkSi2Fzx	xaeros-minimap-fair	no		2026-12-12
 f2be323d589b953eaa303f8b74913831a5a9b77b	M1ZKbfkJ	journeymap-integration	yes	1.21.1-1.9.1+neoforge	2026-11-23
+f31b3c6d403cae4823090f351bcbe6ee97a5a99f	iAqn9vit	mo-zombies-wave	no		2026-12-12
+f35d0566e43cde0c4ffba9ecf893209b2b96b0c8	S1tndFDa	textrues-embeddium-options	no		2026-12-12
 f376bdf46bce7d9d8cf275b05899e1abaed98c3b	Rw1NrDzF	cucumber	yes	8.0.16	2026-11-23
+f37f505fbb57634a98672ba3efbd1949f3eee309	OK421ZCh	bushier-flowers	no		2026-12-12
 f39c3b75c4a34bc838c1abcc1ba88a8e724b11ec	L3eFR8i3	thermal-locomotion	no		2026-11-23
+f40859a5dbf2d98ebc3b5628678aa15a5bb8518a	jJthQvHv	majruszs-enchantments	no		2026-12-12
+f5d3c4c3f910933b8513ac1d96d340c16eeec581	vOm0vWW8	sullysmod	no		2026-12-12
 f622f585fb6421897b0f7c5859731188f7239a01	fZ324GMc	ars-creo	yes	5.4.0	2026-11-23
 f6dca27edc5de2e33de36969622c0ce3060ccd72	KZO4S4DO	powah	yes	6.2.10-neoforge	2026-11-23
 f80f9eed728966adcfbcc848633e789645057281	LN9BxssP	supermartijn642s-config-lib	yes	1.1.8-neoforge-mc1.21	2026-11-23
+f847ee8d9e06be19158da2e01c3699bb1e81c210	TsEhjL6r	damagevignette	no		2026-12-12
+f885d6ef2a6f5ce646401f7250474c019307c1fc	yJR377od	aquatic-torches	no		2026-12-12
 f8c84d824c433e7e6e9f44ae6d4885925a08087f	BOCJKD49	friends-and-foes-forge	yes	neoforge-5.0.5+mc1.21.1	2026-11-23
+f93d0ef3859d4be686c4950582331dadce9f0800	aPB3puM4	goetic-legacy	no		2026-12-12
 f9b90ff58442b5967366fd90d24980a34540518d	2gq0ALnz	codechicken-lib	yes	4.6.1.529	2026-11-23
+fa80e26610c8ce5b731224845d5518bd6bc94558	jkb861Ih	duckling	no		2026-12-12
+fb0b1fa96ce28e4be77b38ad95d83c3da7ec8316	jJfV67b1	citadel	yes	2.7.1	2026-12-12
 fb22bf4c7293cd1791f172918ae81863ed1e81dd	lL2MtE37	bad-wither-no-cookie	yes	3.20.4	2026-11-23
 fb2324f7de5b84d18d90a47fac17c9afc650fa85	5A34Stj8	ponder-kjs	yes	1.21.1-2.4.0+neoforge	2026-11-23
 fb45df310579991d8fab2db1b3c6fb5326940bef	pOeA0exL	psi	yes	1.21.1-110-neoforge	2026-11-23
+fb46ea23c722b46f2e698fdab239606ba9282016	KLNkjT7v	endofherobrine	no		2026-12-12
 fbec8b7d7e5bf0bf7ef7d3e3d1d7519e5d46fe71	pyFjCT3F	backported-animal-variants	yes	0.2-1.21.1	2026-11-23
 fc66445539dbd7cd7d763297ea73af5e34c642db	Ck4E7v7R	guideme	yes	21.1.22	2026-11-23
 fc9de622fa0eaa5acf2846c4fa6b01e0dcbb4a6f	NTi7d3Xc	oh-the-biomes-weve-gone	yes	2.6.3-NeoForge	2026-11-23
 fd242367e58ddd84558e97e4ff0a7c48bb817059	C95ReXie	mystical-agriculture	yes	8.0.29	2026-11-23
+fd66a11fce780e0f970b0b9f170e7570eb51b128	mWovtWTo	hide-key-binding	no		2026-12-12
 fdf9cb568546e80485ea4402a39656ed9acfa991	VsM5EDoI	blueprint	yes	8.2.0	2026-11-23
 fe4c1ec5ca037e884832a98f48362f7089a5de63	73mSSnCf	silent-gear	yes	4.2.1.1	2026-11-23
+ff5a5aee5cf073cb66f565f314e5d71fe4418d2f	M185nxi6	ships	no		2026-12-12
 ff69fd8513b7eed4f20eb270838ce684add2706c	NEipHNYm	no-villager-death-messages	yes	6.0.0	2026-11-23
 ff801e939da0f9afc2d96cce4375d8c4bb368533	bK3Ubu9p	simply-swords	yes	1.70.2-1.21.1	2026-11-23
+ff888ba646a5f77f2742d6289f8d53220dce8855	gyYFlOg3	cant-breathe	no		2026-12-12
 ffcf6207d71ba069a8baf18f6ac4ee8668376490	KSyWOxT5	flickerfix	yes	6.0.0	2026-11-23
+id:abnormals_delight	ts3qjo5t	abnormals-delight	yes	6.0.3	2026-12-12
 id:additional_lights			no		2026-11-23
+id:additionaladditions	bsCgIl3S	additionaladditions	no		2026-12-12
 id:addonslib	cl5ec0Qm	addonslib	yes	1.21.1-1.14	2026-11-23
 id:advancedperipherals	SOw6jD6x	advancedperipherals	yes	1.21.1-0.8.2a	2026-11-23
+id:ae2	XxWD5pD3	ae2	yes	19.2.20	2026-12-12
 id:ae2things	veunMwU3	ae2things	no		2026-11-23
 id:aeinfinitybooster	VQhDBNs8	aeinfinitybooster	yes	2.1.2+neoforge-1.21.1	2026-11-23
 id:aether	YhmgMVyu	aether	yes	1.21.1-1.5.10-neoforge	2026-11-23
+id:aether_genesis			no		2026-12-12
+id:aether_protect_your_moa	6KeEgbxe	aether-protect-your-moa	yes	1.21.1-1.0.0-neoforge	2026-12-12
+id:aether_treasure_reforging	4qIW8vBb	aether-treasure-reforging	yes	1.21.1-1.0.1-neoforge	2026-12-12
 id:alchemistry			no		2026-11-23
 id:alchemylib			no		2026-11-23
 id:alexsdelight			no		2026-11-23
@@ -368,66 +713,130 @@ id:alltheores			no		2026-11-23
 id:allthetweaks			no		2026-11-23
 id:allthewizardgear			no		2026-11-23
 id:amendments	6iTJugQR	amendments	yes	1.21-2.3.0	2026-11-23
+id:ancient_aether	6mVXdiOT	ancient-aether	no		2026-12-12
 id:angelring			no		2026-11-23
+id:apexcore	xl3myxch	apexcore	no		2026-12-12
+id:apoli			no		2026-12-12
 id:appflux	oMgZ004U	appflux	yes	1.21-2.1.5-neoforge	2026-11-23
 id:aquaculture	Vl1uNAuy	aquaculture	yes	2.7.22	2026-11-23
+id:argentinas_delight	ICfxIYjs	argentinas-delight	yes	0.0.23	2026-12-12
 id:ars_elemental			no		2026-11-23
+id:ars_nouveau	TKB6INcv	ars-nouveau	yes	5.14.0	2026-12-12
+id:arsdelight	BwbT0OZE	arsdelight	yes	2.2.6	2026-12-12
+id:autumnity	cRh6MJ6n	autumnity	yes	6.1.0	2026-12-12
+id:azurelib	7zlUOZvb	azurelib	yes	3.2.11	2026-12-12
 id:balm	MBAkmtvl	balm	yes	21.0.67+neoforge-1.21.1	2026-11-23
+id:bettercombat			no		2026-12-12
 id:betterp2p	9DDxOvTJ	betterp2p	yes	1.5.2	2026-11-23
+id:beyonddimensions	6zGxpbt7	beyonddimensions	yes	0.7.30-1.21.1-neoforge	2026-12-12
 id:bhc			no		2026-11-23
 id:bigreactors			no		2026-11-23
 id:biomesoplenty			no		2026-11-23
+id:biomeswevegone			no		2026-12-12
 id:blockui			no		2026-11-23
 id:blueflame	8k7QiW7U	blueflame	yes	1.21.1-1.1.1	2026-11-23
+id:boatload	hevpK888	boatload	yes	6.1.2	2026-12-12
 id:born_in_chaos_v1			no		2026-11-23
+id:botanypots			no		2026-12-12
+id:brewinandchewin			no		2026-12-12
+id:brewincompatdelight			no		2026-12-12
 id:buildinggadgets2			no		2026-11-23
+id:buzzier_bees	b7vOFSIp	buzzier-bees	yes	7.0.1	2026-12-12
 id:caelus	40FYwb4z	caelus	yes	7.0.1+1.21.1	2026-11-23
+id:caelusapi			no		2026-12-12
+id:calio			no		2026-12-12
+id:carryon	FmZ1BXbK	carryon	no		2026-12-12
 id:casinocraft	kDlnENV6	casinocraft	no		2026-11-23
+id:casualness_delight	zYuGPZIx	casualness-delight	no		2026-12-12
 id:caupona	EFoYZIZL	caupona	yes	1.21.1-0.5.6	2026-11-23
+id:caverns_and_chasms	tfjmPSbI	caverns-and-chasms	yes	3.0.1	2026-12-12
 id:cfm			no		2026-11-23
 id:charginggadgets			no		2026-11-23
 id:chemlib			no		2026-11-23
 id:chimes	mjGOuygR	chimes	yes	2.1.1	2026-11-23
 id:chiselsandbits			no		2026-11-23
+id:clayworks	1iicrEO3	clayworks	yes	4.0.3	2026-12-12
 id:cleanswing			no		2026-11-23
 id:clickadv			no		2026-11-23
+id:cloth-config	9s6osm5g	cloth-config	yes	15.0.140+neoforge	2026-12-12
 id:clumps	Wnxd13zP	clumps	yes	19.0.0.1	2026-11-23
+id:commonality			no		2026-12-12
 id:commoncapabilities			no		2026-11-23
+id:computercraft	r7tyeVvQ	computercraft	no		2026-12-12
 id:connectivity			no		2026-11-23
+id:controllable			no		2026-12-12
 id:controlling	xv94TkTM	controlling	yes	19.0.5	2026-11-23
+id:cookielicious	4lajSdF7	cookielicious	yes	1.21.1-5.0.0	2026-12-12
 id:cookingforblockheads			no		2026-11-23
 id:corail_woodcutter			no		2026-11-23
+id:corn_delight	uxLAKWU8	corn-delight	yes	1.2.10-1.21.1	2026-12-12
 id:cosmeticarmorreworked			no		2026-11-23
+id:crabbersdelight			no		2026-12-12
+id:crackerslib			no		2026-12-12
 id:craftingtweaks	y4LuSXgJ	craftingtweaks	no		2026-11-23
+id:crafttweaker	Xg35A4rS	crafttweaker	yes	21.0.38	2026-12-12
+id:create_central_kitchen	btq68HMO	create-central-kitchen	yes	2.6.2b	2026-12-12
 id:createaddition	kU1G12Nn	createaddition	yes	neoforge-1.21.1-1.7.2	2026-11-23
 id:createbb			no		2026-11-23
 id:croptopia			no		2026-11-23
 id:crystalix	tnxhDX6A	crystalix	yes	3.0.0	2026-11-23
+id:culturaldelights			no		2026-12-12
 id:cupboard			no		2026-11-23
+id:curios_api			no		2026-12-12
+id:customtooltips			no		2026-12-12
 id:cyclic	UcVTWyCI	cyclic	yes	1.21.1-1.14.2	2026-11-23
 id:cyclopscore			no		2026-11-23
 id:dankstorage			no		2026-11-23
+id:deep_aether	gcHIih5B	deep-aether	yes	1.21.1-1.1.5.1	2026-12-12
+id:deeperdarker	fnAffV0n	deeperdarker	yes	1.4.1-neoforge-1.21.1	2026-12-12
 id:deepresonance			no		2026-11-23
 id:defaultsettings			no		2026-11-23
+id:delight			no		2026-12-12
 id:despawntimers			no		2026-11-23
 id:domum_ornamentum			no		2026-11-23
 id:doom			no		2026-11-23
+id:drippyloadingscreen			no		2026-12-12
+id:dropthemeat	Qgn68FJf	dropthemeat	yes	1.7.2	2026-12-12
+id:dungeonsdelight			no		2026-12-12
 id:dyenamics			no		2026-11-23
 id:dyenamicsandfriends	5SMDy8RU	dyenamicsandfriends	no		2026-11-23
+id:ears	mfzaZK3Z	ears	yes	2.2.1-c+buzz-neo	2026-12-12
 id:easy_villagers	Kaov2qgi	easy-villagers	yes	neoforge-1.21.1-1.1.49	2026-11-23
+id:ecologics	NCKpPR0Z	ecologics	yes	2.3.12-NeoForge	2026-12-12
 id:eidolon	nnHVetGk	eidolon	no		2026-11-23
+id:enderio	49ZofO4f	enderio	yes	v8.2.14-beta	2026-12-12
+id:ends_delight	yHN0njMr	ends-delight	yes	2.6.1+neoforge.1.21.1	2026-12-12
+id:environmental	OqtiAZcV	environmental	yes	5.0.1	2026-12-12
 id:epherolib	DIIgdJzf	epherolib	yes	1.2.0	2026-11-23
+id:epicfight			no		2026-12-12
+id:everycomp			no		2026-12-12
 id:evilcraft	3ANq2btA	evilcraft	yes	1.21.1-1.2.103	2026-11-23
 id:exchangers			no		2026-11-23
 id:expatternprovider			no		2026-11-23
+id:extra_compat			no		2026-12-12
 id:fairylights	wKhMANDF	fairylights	yes	1.3.1	2026-11-23
+id:fancymenu_video			no		2026-12-12
+id:farmers-delight	R2OftAxM	farmers-delight	yes	1.21.1-1.3.4	2026-12-12
+id:farmers_delight	R2OftAxM	farmers-delight	yes	1.21.1-1.3.4	2026-12-12
+id:farmersrespite			no		2026-12-12
 id:farmingforblockheads			no		2026-11-23
 id:farsight_view			no		2026-11-23
 id:fastleafdecay	FnE6S0Zk	fastleafdecay	yes	2.0.0	2026-11-23
 id:fastsuite	roccmqou	fastsuite	yes	1.21.1-6.0.7	2026-11-23
+id:festive_delight	AsUUCoXX	festive-delight	yes	2.0.0	2026-12-12
+id:findme	rEuzehyH	findme	yes	1.21-3.3.5	2026-12-12
+id:finsandtails			no		2026-12-12
 id:flib	FAUSd09K	flib	yes	1.21.1-0.2.9	2026-11-23
 id:fluxnetworks			no		2026-11-23
+id:flywheel	5lpsZoRi	flywheel	no		2026-12-12
+id:fmextension_video			no		2026-12-12
+id:foragersinsight			no		2026-12-12
+id:forestry	MHni9gjy	forestry	no		2026-12-12
+id:forgeconfigscreens			no		2026-12-12
 id:framework			no		2026-11-23
+id:frightsdelight			no		2026-12-12
+id:fruitsdelight			no		2026-12-12
+id:frycooks_delight	Kbl6BTg5	frycooks-delight	no		2026-12-12
 id:ftbchunks			no		2026-11-23
 id:ftbessentials			no		2026-11-23
 id:ftblibrary			no		2026-11-23
@@ -436,11 +845,21 @@ id:ftbranks			no		2026-11-23
 id:ftbteams			no		2026-11-23
 id:ftbultimine			no		2026-11-23
 id:ftbxmodcompat			no		2026-11-23
+id:gamemenumodoption	7V0nY9Tu	gamemenumodoption	no		2026-12-12
+id:gardenofglass	u9tsjkut	gardenofglass	no		2026-12-12
+id:gfbs_gltf			no		2026-12-12
 id:glitchcore	s3dmwKy5	glitchcore	yes	2.1.0.2	2026-11-23
+id:gml	zg2tT2Vu	gml	no		2026-12-12
+id:goated	L7dBwZPX	goated	yes	1.21-1.4.4	2026-12-12
+id:goodall	koiNUJ8V	goodall	no		2026-12-12
 id:gravitationalmodulatingunittweaks			no		2026-11-23
 id:gunpowderlib			no		2026-11-23
 id:harvestwithease			no		2026-11-23
+id:hauntedharvest			no		2026-12-12
+id:hearthandharvest			no		2026-12-12
 id:idas	Z8OZShAU	idas	yes	1.13.7+1.21.1-neoforge	2026-11-23
+id:immersiveengineering	tIm2nV03	immersiveengineering	yes	12.4.2-194	2026-12-12
+id:incubation	A4Xrv60A	incubation	yes	5.0.2	2026-12-12
 id:integrated_stronghold	KUJdfPQz	integrated-stronghold	yes	1.1.4+1.21.1-neoforge	2026-11-23
 id:integratedcrafting			no		2026-11-23
 id:integrateddynamics			no		2026-11-23
@@ -449,38 +868,67 @@ id:integratedtunnels			no		2026-11-23
 id:inventoryessentials			no		2026-11-23
 id:invtweaks	xWacFE2z	invtweaks	no		2026-11-23
 id:itemfilters			no		2026-11-23
+id:jade	nvQzSEkH	jade	yes	15.11.0+neoforge	2026-12-12
 id:jearchaeology			no		2026-11-23
+id:jeed			no		2026-12-12
+id:jei	u6dRKJwZ	jei	yes	19.76.1.484	2026-12-12
 id:jei_mekanism_multiblocks			no		2026-11-23
 id:jeresources			no		2026-11-23
 id:journeymap	lfHFW1mp	journeymap	yes	1.21.1-6.0.10+neoforge	2026-11-23
+id:jsconf	LIhJdOPR	jsconf	no		2026-12-12
+id:jsonthings			no		2026-12-12
 id:justenoughprofessions			no		2026-11-23
+id:kotlinforforge			no		2026-12-12
 id:laserio			no		2026-11-23
+id:letfishlove			no		2026-12-12
+id:letmorefishlove	OCsSq3x6	letmorefishlove	no		2026-12-12
 id:lionfishapi			no		2026-11-23
 id:littlelogistics			no		2026-11-23
 id:logprot			no		2026-11-23
+id:lootr	EltpO5cN	lootr	yes	1.21.1-1.11.38.127	2026-12-12
 id:lostcities			no		2026-11-23
 id:lucky77			no		2026-11-23
 id:mahoutsukai			no		2026-11-23
 id:maidensmerrymaking			no		2026-11-23
+id:malum	jgzwYsAN	malum	yes	1.8.2	2026-12-12
 id:mcjtylib	1Zu0uTEE	mcjtylib	yes	1.21-9.0.23	2026-11-23
+id:mdf			no		2026-12-12
 id:measurements	wLINU2AB	measurements	yes	3.0.3	2026-11-23
 id:memorysettings			no		2026-11-23
 id:minecolonies	sSr0QEGx	minecolonies	no		2026-11-23
+id:miners_delight	qMxbM4BQ	miners-delight	yes	1.4.5	2026-12-12
 id:mininggadgets			no		2026-11-23
 id:mob_grinding_utils			no		2026-11-23
+id:moredelight			no		2026-12-12
 id:moredragoneggs			no		2026-11-23
+id:morehitboxes			no		2026-12-12
 id:moreoverlays			no		2026-11-23
 id:multipiston			no		2026-11-23
+id:mynethersdelight			no		2026-12-12
+id:mypersonaldelight			no		2026-12-12
+id:naturalist	F8BQNPWX	naturalist	yes	2.0.7+1.21.1-neoforge	2026-12-12
 id:netherportalfix	nPZr02ET	netherportalfix	yes	21.1.1+neoforge-1.21.1	2026-11-23
+id:nethers_exoticism	3e4LaIlU	nethers-exoticism	yes	1.3.1	2026-12-12
+id:nirvana	E1QyJnXz	nirvana	yes	Fabric-1.21.1-21.0	2026-12-12
 id:noflyzone	LNSVGQqy	noflyzone	no		2026-11-23
 id:notrample	ODeoPWT6	notrample	no		2026-11-23
 id:nuclearcraft	eZvzLNgK	nuclearcraft	no		2026-11-23
+id:oceansdelight			no		2026-12-12
 id:oculus	GchcoXML	oculus	no		2026-11-23
+id:openpartiesandclaims			no		2026-12-12
+id:oreganized	2FJutzEL	oreganized	yes	5.7.0	2026-12-12
 id:packingtape			no		2026-11-23
 id:packmenu			no		2026-11-23
+id:phantasm			no		2026-12-12
 id:pipez	iRmWy6ga	pipez	yes	neoforge-1.21.1-1.2.31	2026-11-23
+id:playerrevive	ABIMzABM	playerrevive	yes	2.1.3	2026-12-12
+id:pointblank			no		2026-12-12
+id:ponder			no		2026-12-12
 id:potionblender			no		2026-11-23
 id:potionsmaster			no		2026-11-23
+id:puzzleslib			no		2026-12-12
+id:quad	7jzrCiK0	quad	yes	1.2.9+1.21.1-Neo	2026-12-12
+id:quark	qnQsVE2z	quark	yes	4.1-490	2026-12-12
 id:rangedpumps			no		2026-11-23
 id:refinedpolymorph			no		2026-11-23
 id:refinedstorage			no		2026-11-23
@@ -493,34 +941,73 @@ id:rftoolscontrol			no		2026-11-23
 id:rftoolspower			no		2026-11-23
 id:rftoolsstorage			no		2026-11-23
 id:rftoolsutility			no		2026-11-23
+id:rhino	sk9knFPE	rhino	yes	2101.2.8-build.91+Rhino-1.21	2026-12-12
+id:rinku	bQhBuv7x	rinku	yes	3.0.4-1.21.1-neoforge	2026-12-12
+id:rootsclassic			no		2026-12-12
+id:roughlyenoughitems			no		2026-12-12
+id:rrls	ZP7xHXtw	rrls	yes	5.0.11+mc1.21.1-forge	2026-12-12
+id:rusticdelight			no		2026-12-12
+id:ryoamiclights	reCfnRvJ	ryoamiclights	yes	0.2.11+mc1.21.1-neoforge	2026-12-12
+id:satin			no		2026-12-12
+id:savageandravage			no		2026-12-12
+id:sdmshop			no		2026-12-12
 id:searchables	fuuu3xnx	searchables	yes	1.0.2	2026-11-23
+id:seeddelight			no		2026-12-12
+id:sellingbin			no		2026-12-12
+id:shouldersurfing			no		2026-12-12
 id:silentlib			no		2026-11-23
 id:simplylight	GDyUrJQW	simplylight	no		2026-11-23
 id:smartbrainlib	PuyPazRT	smartbrainlib	yes	1.16.11	2026-11-23
 id:smoothchunk			no		2026-11-23
+id:snowyspirit			no		2026-12-12
 id:solcarrot			no		2026-11-23
+id:some_assembly_required	jZi8ogTA	some-assembly-required	yes	5.2.8	2026-12-12
 id:sophisticatedbackpacks			no		2026-11-23
 id:sophisticatedcore			no		2026-11-23
 id:sophisticatedstorage			no		2026-11-23
+id:soulfired			no		2026-12-12
 id:sparsestructuresreforged			no		2026-11-23
+id:spawn	Pw3KRjwE	spawn	no		2026-12-12
 id:structory	aKCwCJlY	structory	yes	1.3.17	2026-11-23
 id:structurecompass			no		2026-11-23
 id:structurize			no		2026-11-23
 id:stylecolonies			no		2026-11-23
+id:sunflowerdelight			no		2026-12-12
+id:supplementaries	fFEIiSDQ	supplementaries	yes	1.21.1-4.1.6	2026-12-12
 id:terrablender	kkmrDlKT	terrablender	yes	4.1.0.8	2026-11-23
+id:thermal			no		2026-12-12
 id:tiab			no		2026-11-23
+id:tide	die1AF7i	tide	yes	2.1.1	2026-12-12
 id:tombstone			no		2026-11-23
 id:toolbelt			no		2026-11-23
 id:totw_modded	54eqfZSC	totw-modded	yes	1.0.9	2026-11-23
+id:touhou_little_maid	R0bDWFAW	touhou-little-maid	yes	1.5.4-neoforge+mc1.21.1	2026-12-12
 id:towntalk			no		2026-11-23
 id:trashslot	vRYk0bv7	trashslot	yes	21.1.11+neoforge-1.21.1	2026-11-23
 id:trials			no		2026-11-23
+id:twigs	RG50cUrX	twigs	yes	1.21.1-3.1.2	2026-12-12
 id:twilightdelight	rXSy9m41	twilightdelight	no		2026-11-23
 id:twilightforest			no		2026-11-23
+id:undergarden			no		2026-12-12
+id:undergardendelight			no		2026-12-12
+id:untameddelight			no		2026-12-12
+id:unusualend			no		2026-12-12
+id:upgrade_aquatic	gTuTFFyz	upgrade-aquatic	yes	7.0.2	2026-12-12
+id:vampiresdelight			no		2026-12-12
+id:vampirism	jVZ0F1wn	vampirism	yes	1.21-1.10.13	2026-12-12
+id:veggiesdelight			no		2026-12-12
 id:voidscape	cRFhlVgs	voidscape	yes	1.0	2026-11-23
+id:watermedia	G922NeHS	watermedia	yes	3.0.4	2026-12-12
 id:waystones	LOpKHB2A	waystones	yes	21.1.47+neoforge-1.21.1	2026-11-23
+id:windswept	l0h5MtkA	windswept	yes	4.0.4	2026-12-12
+id:windswept_delights	IXcelib9	windswept-delights	yes	2.0.2	2026-12-12
+id:woodworks	rv1sovni	woodworks	yes	4.0.2	2026-12-12
+id:wthit	6AQIaxuO	wthit	yes	neo-12.11.0	2026-12-12
+id:xaerobetterpvp			no		2026-12-12
+id:xaerolib	ZaQIxZKn	xaerolib	no		2026-12-12
 id:xnet	iu1jkWqa	xnet	yes	1.21-7.0.8	2026-11-23
 id:xycraft_core			no		2026-11-23
 id:xycraft_machines			no		2026-11-23
 id:xycraft_world			no		2026-11-23
+id:yet_another_config_lib_v3			no		2026-12-12
 id:zerocore	rHpb85Mf	zerocore	yes	1.21.1-2.4.9	2026-11-23

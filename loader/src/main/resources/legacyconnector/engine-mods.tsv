@@ -13,6 +13,8 @@ angelica	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	Angelica	Sodium / Embeddium (+ Ir
 mcpatcherforge	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	MCPatcherForge	built into the layer (connected textures)	1.7.10 MCPatcher port patching the old renderer (bundled in Angelica); the layer converts connected textures itself
 beddium	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	Beddium	Sodium / Embeddium	1.7.10 renderer replacement (Sodium port); use a modern renderer mod (e.g. Sodium/Embeddium)
 falsetweaks	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	FalseTweaks	Sodium / Embeddium	1.7.10 renderer performance patches; not applicable to 1.21.1
+rple	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	Right Proper Lighting Engine	a modern colored lighting mod	colored lighting engine replacing 1.7.10's light storage and renderer; 1.21.1 has its own light engine
+lumi	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	Lumi		1.7.10 light engine replacement (library of Right Proper Lighting Engine); 1.21.1 has its own light engine
 infiview	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	InfiView		1.7.10 render distance patch; 1.21.1 has no such limit
 angellib	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	AngelLib		library of the 1.7.10 renderer replacement Angelica; not applicable to 1.21.1
 euphoriacompanion	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5,1.12.2	Euphoria Companion	Iris	companion of the 1.7.10 shader renderer Angelica; use a modern shader mod (Iris)
@@ -46,6 +48,7 @@ vanillafix	1.12.2	VanillaFix		1.12.2 bug-fix patches; not applicable to 1.21.1
 randompatches	1.12.2	RandomPatches		1.12.2 bug-fix patches; not applicable to 1.21.1
 aireducer	1.12.2			1.12.2 AI performance patch; not applicable to 1.21.1
 mixinbooter	1.12.2	MixinBooter		1.12.2 mixin loader; NeoForge 1.21.1 ships its own Mixin
+mixincompat	1.12.2	Mixin Compatibility		1.12.2 mixin loader shim bundling its own Mixin; NeoForge 1.21.1 ships its own Mixin
 loliasm	1.12.2	LoliASM		1.12.2 performance patches; not applicable to 1.21.1
 ifpatcher	1.12.2			1.12.2 class patcher; not applicable to 1.21.1
 oldjavawarning	1.12.2	Old Java Warning		warns about old Java versions; not applicable
@@ -58,6 +61,7 @@ laggoggles	1.12.2	LagGoggles	Spark	1.12.2 profiler; use Spark
 optifine	1.7.10,1.6.4,1.5.2,1.4.7,1.12.2,1.2.5,b1.7.3,1.20.1	OptiFine|OptiFine HD	Sodium + Iris (shaders)	OptiFine patches the renderer of its own Minecraft version; use a modern renderer (Sodium or Embeddium, Iris for shaders)
 mcpatcher	1.7.10,1.6.4,1.5.2,1.4.7,1.2.5	MCPatcher|mod_MCPatcher	built into the layer (connected textures)	MCPatcher patches the old renderer; the layer converts connected textures and custom colours itself
 rightpropermcpatcher	1.7.10	Right Proper MCPatcher	built into the layer (connected textures)	1.7.10 MCPatcher port patching the old renderer; the layer converts connected textures itself
+dragonfixes	1.7.10	DragonFixes		1.7.10 mixin fixes for DragonAPI, ChromatiCraft, RotaryCraft and ReactorCraft (GTNH Mixins); its mixins cannot apply on 1.21.1. The layer's own port fixes cover the DragonAPI, RotaryCraft and ReactorCraft ones
 entityculling	1.7.10,1.12.2,1.20.1	EntityCulling|Entity Culling Unofficial|Entity Culling	Entity Culling (native 1.21.1)	entity culling renderer optimisation; the game renders through a modern renderer on 1.21.1
 leafculling	1.7.10	Leaf Culling	Sodium / Embeddium	1.7.10 leaf rendering optimisation; not applicable to 1.21.1
 particleculling	1.12.2	Particle Culling	Sodium / Embeddium	1.12.2 particle rendering optimisation; not applicable to 1.21.1
@@ -68,6 +72,8 @@ phosphorcrashfix	1.12.2	Phosphor Crash Fix	built into Minecraft 1.21.1	crash fix
 sparkunforged	1.12.2	Spark Unforged|spark	Spark	1.12.2 profiler; use Spark
 patcher	1.12.2	Patcher	ModernFix + Sodium	1.12.2 performance and bug-fix patches; not applicable to 1.21.1
 embeddium	1.20.1	Embeddium	Embeddium / Sodium	Sodium port for Forge 1.20.1; install the native 1.21.1 renderer
+sodiumoptionsapi	1.20.1	Sodium Options API	Sodium (its options screen API)	Embeddium add-on (options pages of the Embeddium video screen); needs Embeddium, which the layer does not host
+sodiumdynamiclights	1.20.1	Sodium Dynamic Lights	Sodium Dynamic Lights / LambDynamicLights	Embeddium add-on (dynamic lights through Embeddium); needs Embeddium, which the layer does not host; install the native 1.21.1 build
 rubidium	1.20.1	Rubidium	Sodium / Embeddium	Sodium port for Forge 1.20.1; install the native 1.21.1 renderer
 rubidium_extra	1.20.1	Rubidium Extra|Embeddium Extra	Sodium Extra	Sodium add-on for Forge 1.20.1; use the native 1.21.1 version
 embeddiumplus	1.20.1	Embeddium Plus|Embeddium++	Sodium Extra	Sodium add-on for Forge 1.20.1; use the native 1.21.1 version
@@ -92,10 +98,29 @@ fastsuite	1.20.1	Fast Suite	Fast Suite	recipe lookup performance patch; install 
 fastfurnace	1.20.1	FastFurnace	FastFurnace	recipe lookup performance patch; install the native 1.21.1 version
 fastbench	1.12.2,1.20.1	FastWorkbench|Fast Workbench	FastWorkbench	recipe lookup performance patch; install the native 1.21.1 version
 memoryleakfix	1.20.1	Memory Leak Fix	Memory Leak Fix	memory patch; install the native 1.21.1 version
+alltheleaks	1.20.1	All The Leaks	All The Leaks	memory patch for the 1.20.1 engine and its mods' internals (mixins into Ingredient, recipe categories); install the native 1.21.1 version
 noisium	1.20.1	Noisium	Noisium	world generation performance patch; install the native 1.21.1 version
 lazydfu	1.20.1	LazyDFU	ModernFix	startup performance patch; not applicable to 1.21.1
 saturn	1.20.1	Saturn	ModernFix + FerriteCore	memory patch; not applicable to 1.21.1
 connectivity	1.20.1	Connectivity	Connectivity	network disconnect fixes; install the native 1.21.1 version
 spark	1.20.1	spark	Spark	profiler; install the native 1.21.1 version
 betterfpsrender	1.20.1	Better FPS Render	Sodium / Embeddium	rendering performance patch; install a modern renderer
+jeid	1.12.2	JustEnoughIDs|RoughlyEnoughIDs		1.12 block/item/biome ID limit extender (rewrites ChunkPrimer and chunk storage); 1.21.1 has no ID limits
+foamfix	1.12.2	FoamFix	ModernFix + FerriteCore	1.12 memory/performance patches to the 1.12 engine; not applicable to 1.21.1
+loliasm	1.12.2	LoliASM	ModernFix + FerriteCore	1.12 memory/performance patches to the 1.12 engine; not applicable to 1.21.1
+normalasm	1.12.2	NormalASM|FermiumASM	ModernFix + FerriteCore	1.12 memory/performance patches to the 1.12 engine (LoliASM fork); not applicable to 1.21.1
+vintagefix	1.12.2	VintageFix	ModernFix + FerriteCore	1.12 loading/memory patches to the 1.12 engine; not applicable to 1.21.1
 maxpotidext	1.12.2	Max Potion ID Extender		potion ID limit extender (patches the 1.12 potion registry); 1.21.1 has no ID limits
+sledgehammer	1.12.2	Sledgehammer		1.12.2 bug-fix and tweak patches (mixins into the 1.12 engine, booted from LaunchWrapper's Mixin state); not applicable to 1.21.1
+universaltweaks	1.12.2	Universal Tweaks	ModernFix + FerriteCore	1.12 bug-fix/performance patches to the 1.12 engine; not applicable to 1.21.1
+alfheim	1.12.2	Alfheim	built into 1.21.1	1.12 lighting engine replacement; 1.21.1 has its own lighting engine
+surge	1.12.2	Surge	ModernFix	1.12 performance patches to the 1.12 engine; not applicable to 1.21.1
+texfix	1.12.2	TexFix	FerriteCore	1.12 texture memory patches; not applicable to 1.21.1
+attributefix	1.12.2	AttributeFix		raises 1.12's attribute caps; not applicable to 1.21.1
+nothirium	1.12.2	Nothirium	Sodium	1.12 chunk renderer replacement; use a modern renderer mod
+vintagium	1.12.2	Vintagium	Sodium	1.12 renderer replacement (Sodium port); use a modern renderer mod
+celeritas	1.12.2	Celeritas	Sodium	1.12 renderer replacement (Sodium port); use a modern renderer mod
+fixeroo	1.12.2	Fixeroo		1.12 bug-fix/performance patches; not applicable to 1.21.1
+stellar_core	1.12.2	Stellar Core	ModernFix	1.12 performance patches to the 1.12 engine; not applicable to 1.21.1
+observable	1.18.2	Observable	Spark	profiler (mixins into the world's entity and block entity ticking); use Spark
+irisflw	1.18.2	Oculus Flywheel Compat	Iris Flywheel Compat	shader-pack add-on for Oculus and Flywheel's renderer; install the native 1.21.1 version

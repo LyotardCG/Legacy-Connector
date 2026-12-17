@@ -114,7 +114,8 @@ public class EntityVillager extends EntityAgeable implements legacyconnector.v1_
 
     public MerchantRecipeList getRecipes(EntityPlayer player) {
         var v = villager();
-        return v == null ? new MerchantRecipeList() : VillagerBridge.recipesOf(v);
+        MerchantRecipeList list = v == null ? new MerchantRecipeList() : VillagerBridge.recipesOf(v);
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.tradeList(list, player); // 1.7.10 coremods filtered the list per player
     }
 
     public EntityPlayer getCustomer() {

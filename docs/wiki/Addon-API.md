@@ -26,7 +26,11 @@ jar. Addons are ordinary NeoForge mods that compile against the API and the NeoF
   `LegacySupportTest` fails when the support matrix below differs from the one in the code. Additions only: API 0.3 added to 0.2 and changed nothing
   (`LegacyVersion.VB1_7_3`, `LegacyApi.versionOf` / `versionOfNamespace` / `failedMods`, `LegacyMod.missingDependencies` / `failedPhase` (default methods),
   `LegacyAddon.onLegacyModFailed` (default method), `LegacyModFailedEvent`, `LegacyFluids`, `LegacyTabs`, `LegacySupport`,
-  `LegacyCapabilities.INVENTORY_ITEMS_B173`, Beta support in the conversions and numeric id lookups).
+  `LegacyCapabilities.INVENTORY_ITEMS_B173`, Beta support in the conversions and numeric id lookups). API 0.4 adds the read-only ore dictionary view
+  (`LegacyOreDictionary`), the tool material data (`LegacyToolMaterials`) and inter-mod messages (`LegacyAddon.onLegacyInterMod`, `LegacyImc`,
+  `LegacyInterModEvent`, the new phase `LegacyPhase.INTER_MOD`, which sits between `DISCOVERED` and `REGISTERED`: an addon that switches over all phases
+  must handle it). API 0.5 adds changes to the translated legacy recipes (`LegacyRecipes.sameThing`, `resultAs`) and block states that legacy code
+  reads as another state (`LegacyBlocks.readAs`).
 
 ## Getting the API
 
@@ -75,7 +79,10 @@ Exceptions in a callback are logged and do not stop the game or other addons.
         |  last RegisterEvent
         v
  DISCOVERED        all legacy mods known, none constructed       onLegacyModsDiscovered / LegacyModsDiscoveredEvent
-        |  legacy construction, preInit, [1.12.2 registry events], init, IMC, postInit, deferred registrations
+        |  legacy construction, preInit, [1.12.2 registry events], init
+        v
+ INTER_MOD (0.4)   before the legacy IMC delivery                onLegacyInterMod(LegacyImc) / LegacyInterModEvent
+        |  IMC delivery, postInit, deferred registrations
         v
  REGISTERED        legacy content registered, registries open    onLegacyRegistered / LegacyRegistrationFinishedEvent
         |  RegisterCapabilitiesEvent                             registerCapabilities(LegacyCapabilities)
@@ -90,11 +97,11 @@ works for mods that are not addons), then runs actions queued with `LegacyApi.ru
 ### The lifecycle per platform
 
 Every platform goes through the same three phase boundaries: `LegacyLifecycle` calls `AddonHost.enter(phase)` once per game launch for all
-legacy mods together (a pack with mods of several versions still gets one `DISCOVERED`, one `REGISTERED` and one `LOAD_COMPLETE`).
+legacy mods together (a pack with mods of several versions still gets one `DISCOVERED`, one `INTER_MOD`, one `REGISTERED` and one `LOAD_COMPLETE`).
 
 | Platform | `DISCOVERED` | Between `DISCOVERED` and `REGISTERED` | `REGISTERED` | `LOAD_COMPLETE` |
 | --- | --- | --- | --- | --- |
-| 1.7.10, 1.6.4, 1.5.2, 1.4.7 (one platform, the 1.7.10 one) | before any constructor | construction, preInit, init, IMC, postInit | after the deferred registrations (block items, recipes, fluids, creative tabs) | after the legacy `loadComplete`, in `FMLCommonSetupEvent` work |
+| 1.7.10, 1.6.4, 1.5.2, 1.4.7 (one platform, the 1.7.10 one) | before any constructor | construction, preInit, init, then `INTER_MOD` (0.4), IMC, postInit | after the deferred registrations (block items, recipes, fluids, creative tabs) | after the legacy `loadComplete`, in `FMLCommonSetupEvent` work |
 | 1.12.2 (`Platform1122`) | same | also posts FML's `RegistryEvent.Register<T>` events after preInit | same | same |
 | Beta 1.7.3 (`PlatformB173`) | same | the `BaseMod` constructors (they register content), then `ModsLoaded()` runs as the postInit step; Beta has no preInit or init step | same | same |
 | Forge 1.20.1 (in place) | right after the last registry event, only the ids of the mods are known | none: the mods are NeoForge mods and registered through their own events already | immediately after `DISCOVERED` | same |
@@ -118,21 +125,25 @@ Use REGISTERED only when the legacy mod must see your data before its own loadCo
 
 | Class | Purpose |
 | --- | --- |
-| `LegacyApi` | `mods()`, `mods(version)`, `failedMods()`, `mod(id)`, `isLoaded(id)`, `hasLegacyMods()`, `phase()`, `runWhen(phase, action)`, `classOf(modId, className)`, `versionOf(object)`, `versionOfNamespace(ns)`, `API_VERSION` ("0.3") |
+| `LegacyApi` | `mods()`, `mods(version)`, `failedMods()`, `mod(id)`, `isLoaded(id)`, `hasLegacyMods()`, `phase()`, `runWhen(phase, action)`, `classOf(modId, className)`, `versionOf(object)`, `versionOfNamespace(ns)`, `API_VERSION` ("0.5") |
 | `LegacyMod` | `id()`, `legacyId()`, `name()`, `version()`, `minecraftVersion()`, `failed()`, `failureMessage()`, `classLoader()`, `classOf(name)`, `instance()`, `file()`, `missingDependencies()`, `failedPhase()` |
-| `LegacyVersion` | `V1_4_7`, `V1_5_2`, `V1_6_4`, `V1_7_10`, `V1_12_2`, `VB1_7_3` (id `b1.7.3`), `V1_20_1`, `V1_2_5` (alpha, on by default; declared last); `id()`, `family()` (1.2.5 and 1.4.7 to 1.6.4 share the 1.7.10 shim), `usesNumericIds()`, `isInPlace()` (1.20.1), `isBeta()` |
-| `LegacyPhase` | `NOT_STARTED`, `DISCOVERED`, `REGISTERED`, `LOAD_COMPLETE` |
-| `LegacyAddon` | the entry point (see above): `priority`, `requiredLegacyMods`, `onLegacyModsDiscovered`, `onLegacyRegistered`, `onLegacyLoadComplete`, `onLegacyModFailed`, `registerCapabilities` |
+| `LegacyVersion` | `V1_4_7`, `V1_5_2`, `V1_6_4`, `V1_7_10`, `V1_12_2`, `VB1_7_3` (id `b1.7.3`), `V1_20_1`, `V1_2_5` (alpha, on by default), `V1_7_2` (alpha, on by default; declared last); `id()`, `family()` (1.2.5, 1.4.7 to 1.6.4 and 1.7.2 share the 1.7.10 shim), `usesNumericIds()`, `isInPlace()` (1.20.1), `isBeta()` |
+| `LegacyPhase` | `NOT_STARTED`, `DISCOVERED`, `INTER_MOD` (0.4), `REGISTERED`, `LOAD_COMPLETE` |
+| `LegacyAddon` | the entry point (see above): `priority`, `requiredLegacyMods`, `onLegacyModsDiscovered`, `onLegacyRegistered`, `onLegacyLoadComplete`, `onLegacyModFailed`, `onLegacyInterMod` (0.4), `registerCapabilities` |
 | `LegacyAccess` | reflection on legacy objects: `invokeStatic`, `invoke`, `newInstance`, `getStatic`, `getField`, `setField`, `setStatic`, `isInstance`, `hasMethod` |
-| `LegacyItems` | `toLegacy(ItemStack, version)`, `fromLegacy(Object)` |
+| `LegacyItems` | `toLegacy(ItemStack, version)`, `fromLegacy(Object)`, `oreName(TagKey<Item>)` (the ore dictionary name of a common tag: `c:nuggets/copper` -> `nuggetCopper`), `legacyItemOf(version, name, Item...)` (a legacy item whose stacks are modern items per damage value; 1.7.10 and the shim versions), `setBlockItem(version, legacyBlock, legacyItem)` |
 | `LegacyBlocks` | `legacyBlock`, `legacyMeta`, `legacyState` (1.12.2), `fromLegacy`, `fromLegacyState`, `legacyTile(BlockEntity)`, `legacyTile(Level, BlockPos)`, `tileVersion`, `versionOf` |
-| `LegacyWorlds` | `toLegacy(Level, version)` |
+| `LegacyWorlds` | `toLegacy(Level, version)`, `fromLegacy(legacyWorld)` |
 | `LegacyContentHooks` | `itemKey(id or stack, version)` -> `LegacyItemKey(version, legacyName, damage, legacyItem)`, `legacyStack(id, count, version)`, `legacyBlockStack(id, count, version)`, `modernItemId(legacyStack)`, `numericBlockId` / `numericItemId` / `legacyBlockById` / `legacyItemById` (numeric-id versions and Beta 1.7.3) |
 | `LegacyCapabilities` | `forTile(modId, className, capability, adapter)`, `forAnyTile(capability, adapter)`, adapter constants |
 | `LegacyFluids` | `modernFluid(legacyFluid)`, `legacyFluid(modern, version)`, `fromLegacy(legacyFluidStack)`, `toLegacy(FluidStack, version)`, `bucketOf(legacyFluid)` (added in 0.3) |
 | `LegacyTabs` | `modernTab(legacyTab)` -> creative tab id, `modernTabs(mod)` (added in 0.3) |
+| `LegacyOreDictionary` | read-only ore dictionary view (0.4): `names(version)`, `stacks(oreName, version)`, `namesOf(ItemStack)`, `iconOf(ItemStack)` |
+| `LegacyToolMaterials` | `of(version)` -> `Material(name, harvestLevel, uses, efficiency, damage, enchantability, repairItem)` (0.4) |
+| `LegacyImc` | `send(targetLegacyModId, key, String | CompoundTag | ItemStack)` -> boolean (0.4); handed to `onLegacyInterMod` |
+| `LegacyRecipes` | `sameThing(tag, items)`, `resultAs(from, to)`: changes to the translated legacy recipes of the generated data pack (0.5) |
 | `LegacySupport` | the support matrix as data: `of(Feature, LegacyVersion)` -> `Support(level, note)` with `Level` `WORKS` / `LIMITED` / `NO_OP` / `NOT_APPLICABLE` (added in 0.3) |
-| `event.*` | `LegacyModsDiscoveredEvent`, `LegacyRegistrationFinishedEvent`, `LegacyLoadCompleteEvent`, `LegacyModFailedEvent` (mod, phase, message, missing dependencies) |
+| `event.*` | `LegacyModsDiscoveredEvent`, `LegacyRegistrationFinishedEvent`, `LegacyLoadCompleteEvent`, `LegacyModFailedEvent` (mod, phase, message, missing dependencies), `LegacyInterModEvent` (0.4, `imc()`) |
 
 ### Calling a legacy mod: `LegacyAccess`
 
@@ -179,6 +190,51 @@ is whatever the mod registered with `FluidContainerRegistry`; a 1.12.2 fluid wit
 registered when legacy loading ends (the lookups return empty before). Beta 1.7.3 has no fluids and no tab objects: `LegacyFluids` answers empty
 and `LegacyTabs.modernTabs(mod)` returns the one tab made for the mod. `versionOf` tells 1.4.7, 1.5.2 and 1.6.4 apart from 1.7.10 by the mod that
 owns a registry id or class loader; for a plain shim object it can only answer the shim's family (1.7.10).
+
+### Ore dictionary, tool materials, inter-mod messages (API 0.4)
+
+```java
+// ore dictionary: modern stacks of what legacy mods registered (valid from REGISTERED on)
+List<ItemStack> ingots = LegacyOreDictionary.stacks("ingotCopper", LegacyVersion.V1_7_10);
+List<String> names = LegacyOreDictionary.namesOf(someStack);          // [] for vanilla and modern items
+Optional<ResourceLocation> icon = LegacyOreDictionary.iconOf(someStack); // "ic2:itemIngotCopper" (1.4.7 to 1.7.10 only)
+
+// tool materials of the version, vanilla first, incl. EnumHelper additions
+for (LegacyToolMaterials.Material m : LegacyToolMaterials.of(LegacyVersion.V1_7_10)) { ... }
+
+// messages to legacy mods, as FMLInterModComms.sendMessage would
+@Override public void onLegacyInterMod(LegacyImc imc) {
+    imc.send("ThermalExpansion", "ThermalExpansion:CrucibleRecipe", tag);   // CompoundTag becomes the NBTTagCompound
+}
+```
+
+- `LegacyOreDictionary`: 1.4.7 to 1.7.10 (and 1.2.5) share the 1.7.10 shim's one dictionary, so each of those versions gives the same answer; 1.12.2 has its own;
+  1.20.1 (tags) and Beta answer empty. A wildcard-metadata registration resolves to damage 0 (each metadata variant is its own modern item); the
+  dictionary includes the entries the layer adds for vanilla and modern ore blocks, exactly what the mods see. `iconOf` reads the name a mod gave
+  with `setTextureName`; 1.12.2 names textures in model files, so it answers empty there.
+- `LegacyToolMaterials.of`: the enum constants in order (`WOOD`, `STONE`, `IRON`, `EMERALD`/`DIAMOND`, `GOLD`, then mods' additions). `repairItem` is `ItemStack.EMPTY`
+  when the material names none. `damage` is the attack bonus (in 1.12.2 `getAttackDamage`).
+- `onLegacyInterMod` runs in the new phase `INTER_MOD` after the legacy mods' init (their own messages are already queued, so an addon's come after theirs) and
+  before the delivery, which happens per mod right after (the mod's `IMCEvent`, after every mod's init and before any postInit, as in FML). The message sender
+  is `"legacyconnector"`. Targets are legacy mod ids as declared or their NeoForge ids; a Forge 1.20.1 mod gets a NeoForge `InterModComms` message. `send` answers false for
+  an unknown or failed target, for Beta (no IMC), and after the phase ended; `LegacyImc` is only valid during the phase. Without legacy mods the phase
+  is not entered (like the others).
+
+### Translated recipes and block read-as (API 0.5)
+
+```java
+// items that stand for one another in translated legacy recipes: an ingredient naming one of them by item takes the tag (written with all of them)
+LegacyRecipes.sameThing(ResourceLocation.parse("myaddon:same/sapling/rubber"), List.of(legacySapling, otherModSapling));
+// translated legacy recipes that make `from` make `to` instead (count kept, components dropped)
+LegacyRecipes.resultAs(olderItem, newerItem);
+// legacy code of the 1.7.10 platform reads the world's `from` state as `to` (writes and modern code are unchanged)
+LegacyBlocks.readAs(otherVersionBlock.defaultBlockState(), ownBlock.defaultBlockState(), LegacyVersion.V1_7_10);
+```
+
+The recipe changes apply only to the recipes the layer translated from legacy mods (its bottom data pack), never to modern mods', vanilla's or the
+legacy mods' own machine recipes. Declare them up to `LOAD_COMPLETE`; they are applied each time the pack is written (world load, `/reload`).
+`readAs` is read on every legacy block read: pair states before the world loads. It covers the 1.7.10 platform (1.2.5 to 1.7.10, as block and
+metadata) and the 1.12.2 platform (as `IBlockState`); Beta 1.7.3 and Forge 1.20.1 read the modern state directly.
 
 ### Capabilities
 
@@ -235,6 +291,58 @@ chest: legacy code asks `getTileEntity(...) instanceof IInventory`, which needs 
 batteries (only the 6.x `PowerHandler` API), extracting from BuildCraft engines, 1.12.2 fluid textures for the modern fluid types,
 `FIRESTARTER_LIGHT` and attribute modifiers for legacy items. An addon can supply these with `forTile` + `LegacyAccess`.
 
+### Entities, heights, particles, effects (API 0.5)
+
+Helpers for addon code that runs inside legacy mods' code paths (hooks called from a class patch, below) and needs what the layer knows:
+
+- `LegacyEntities.toLegacy(entity, version)` / `existing(entity, version)` / `fromLegacy(legacyEntity)`: the legacy view of a modern entity
+  (the same object while the entity lives; `existing` creates none) and back.
+- `LegacyWorlds.bottomY(legacyWorld)` / `topY(legacyWorld)`: the build range of a legacy world, chunk cache or generation region, which
+  the layer extends below 0 and above 256 where the modern world does.
+- `LegacyWorlds.particle(legacyName, version, vx, vy, vz)`: the modern particle for a legacy `spawnParticle` name.
+- `LegacyWorlds.shownPosition(level, point)`: where a point shows when a moving-structure mod keeps blocks in a far plot.
+- `LegacyWorlds.fromLegacy(legacyWorld)`: the modern level behind a legacy world (client levels too, and the dimension's full level behind a
+  world-generation region's view); null for anything else.
+- `LegacyEntities.aiTask(legacyLiving, mutexBits, mob -> goal)`: a legacy AI task that runs a modern goal, for a legacy mob's `tasks` list.
+- `LegacyEffects.byLegacyId(id, version)`: the modern effect behind a legacy potion id.
+- `LegacyItems.breakingTool(player)`: the tool the current block break started with (the hand is empty when the break used it up).
+- `LegacyItems.attackSpeed(legacyItem)`: the attack speed the layer gives a legacy weapon, NaN for none.
+- `LegacyBlocks.onLegacyPlace(block, version, placement)`: what 1.7.10 code's `World.setBlock` places instead of a block (another state,
+  or nothing when the handler did what the block stood for). Only that call; modern placement is untouched.
+- `LegacyApi.minecraftClass(version, name)`: a legacy Minecraft or Forge class as the layer hosts it (`net.minecraft.init.Blocks`, ...), for use
+  with `LegacyAccess`, so an addon never needs the layer's own classes.
+- `LegacyTranslations.get(lang, key)` / `put(lang, key, value)`: the translations the layer serves for legacy mods (registered from code,
+  then the jars' bundled lang files), and adding one to them.
+- `LegacyRecipes.whileListingHandlers(scope)`: code around the one-time listing of legacy recipe handlers into JEI/EMI, for handlers that
+  hide recipes the player has not unlocked yet.
+
+## Class patches (loader API)
+
+Some changes cannot be made once a legacy mod runs: a fix inside one method of the mod's own class. For those an addon can hand the
+loader a **class patcher**, `org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher` (loader API 1.0, in the loader jar, not in
+the addon API jar). Use it only for what the addon API above cannot express.
+
+- **How it is found.** Name the implementation in `META-INF/services/org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher` of a
+  jar directly in the `mods` folder (not a version subfolder). The loader runs before any mod, so it reads that jar on its own: the
+  patcher classes get a class loader whose parent is the loader's and may use only `org.kylepitcock.legacyconnector.api.loader`, ASM and the JDK (not Minecraft,
+  NeoForge or the addon's other classes). The jar is still loaded as an ordinary mod afterwards.
+- **What it does.** `configure(gameDirectory)` is called once per launch (read the addon's own config there). `targets(minecraftVersion)` names the classes (internal names) it changes in that version's legacy jars (the jar's own version: a 1.11.2 jar
+  hosted on the 1.12.2 platform is asked for as `1.11.2`, a 1.2.5 jar as `1.2.5`);
+  `patch(node, minecraftVersion)` gets each such class as an ASM `ClassNode`, after the jar was remapped to the layer's names (Minecraft and
+  Forge classes are the shim's, `legacyconnector/v1_7_10/net/minecraft/...`, with MCP member names; the mod's own classes keep theirs) and
+  before any of the layer's own rewrites, which then apply to what the patch inserted as to the rest; members it adds count as present when
+  the jar is linked. A class the translation moves (a default-package class goes to `legacyconnector_extra/<mod>/root/`) is matched by its
+  translated name or its name in the jar. It returns one report line per change.
+  A patch must check the whole shape it changes and leave the class untouched when it is not there, so another version of the mod is
+  never half patched; an exception skips that patcher for that class and restores the class.
+- **Calling the addon.** Code a patch inserts may call classes of the patcher's jar: the linker counts them as present, so such calls are
+  not turned into "mod not installed" stubs. They run as the addon's ordinary (game layer) classes.
+- **Cache.** The patcher jar's content and the targets it names are part of the translation cache key of each legacy jar that holds one of
+  its targets; an addon update, or a config change that moves a patch to another class of a jar, re-translates only those jars. A config
+  change that turns a patch on or off should change its targets (name none when it is off).
+- **Switches** (`config/legacyconnector.properties`): `addons.classPatches=false` turns every patcher off, `addons.classPatches.<id>=false`
+  one patcher (`id()`).
+
 ## Support per legacy version
 
 `LegacyMod.minecraftVersion()` tells the version of every mod. The legacy objects behind the `Object`s of the API depend on it:
@@ -245,6 +353,7 @@ batteries (only the 6.x `PowerHandler` API), extracting from BuildCraft engines,
 - **1.12.2** has its own shim (`IBlockState`, metadata through the block's own `getStateFromMeta`; an item with subtypes is one modern item per subtype, a
   fluid is a real modern fluid with a bucket).
 - **1.2.5** (alpha, `versions.minecraft125`) is translated to the 1.4.7 layer, so its objects, ids and conversions behave exactly as 1.4.7's; `LegacyMod.minecraftVersion()` and `versionOf` still answer `V1_2_5` for such a mod (the loader records the source version in the mod's metadata), and its column in the table below mirrors 1.4.7.
+- **1.7.2** (alpha, `versions.minecraft172`) runs on the 1.7.10 shim as it is, so its objects and conversions behave exactly as 1.7.10's; `LegacyMod.minecraftVersion()` and `versionOf` answer `V1_7_2` for a jar that declares Minecraft 1.7.2 (the loader records `sourceVersion`), and its column in the table below mirrors 1.7.10.
 - **Beta 1.7.3** has its own shim and platform (`legacyconnector.vb1_7_3`): numeric ids (blocks 0-255, items 256 and up) that the mods claim themselves,
   no capabilities, fluids or energy in the old game, so those rows say "n.a.".
 - **1.20.1** mods are remapped in place, so "legacy" blocks, items, stacks, block entities and levels **are** the modern objects: the conversions return them
@@ -258,30 +367,49 @@ to rewrite this block).
 
 <!-- support-matrix:begin (generated from LegacySupport; run the test with API_DOCS_UPDATE=1 to rewrite) -->
 
-| API feature | 1.4.7 | 1.5.2 | 1.6.4 | 1.7.10 | 1.12.2 | b1.7.3 | 1.20.1 | 1.2.5 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `LegacyApi.mods()` / `mod(id)` / `isLoaded` / `mods(version)` | yes | yes | yes | yes | yes | yes | limited (mods are plain NeoForge mods: `failed()` is false, `instance()` is empty) | yes |
-| Phases, addon callbacks, mod bus events, `runWhen` | yes | yes | yes | yes | yes | yes | limited (DISCOVERED and REGISTERED run back to back after the last registry event) | yes |
-| `onLegacyModFailed` / `LegacyModFailedEvent` / `failedPhase()` / `missingDependencies()` | yes | yes | yes | yes | yes | yes | n.a. (FML loads these mods; its own error screen reports them) | yes |
-| `LegacyApi.versionOf(object)` / `versionOfNamespace` | yes | yes | yes | yes | yes | yes | yes | yes |
-| `LegacyAccess` on mod objects | yes | yes | yes | yes | yes | yes | yes | yes |
-| `LegacyItems.toLegacy` / `fromLegacy` | yes (live view, null for empty) | yes (live view, null for empty) | yes (live view, null for empty) | yes (live view, null for empty) | yes (copy, EMPTY for empty) | yes (null for empty; a modern item Beta lacks rides one reserved item) | yes (the modern stack itself) | yes (live view, null for empty) |
-| `LegacyContentHooks.itemKey` / `legacyStack` / `legacyBlockStack` / `modernItemId` | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in item for modern content) | yes (name = modern id) | yes (key = registry id) | yes (stand-in for modern content) |
-| `LegacyBlocks.legacyBlock` / `legacyMeta` / `fromLegacy(block, meta)` / `versionOf` | yes | yes | yes | yes | yes | yes | limited (the block is the modern block; no metadata) | yes |
-| `LegacyBlocks.legacyState` / `fromLegacyState` | n.a. | n.a. | n.a. | n.a. | yes (`IBlockState`) | n.a. | yes (the state itself) | n.a. |
-| `LegacyBlocks.legacyTile` / `tileVersion` | yes | yes | yes | yes | yes | yes | yes (the block entity itself) | yes |
-| `LegacyWorlds.toLegacy` | yes | yes | yes | yes | yes | yes | yes (the level itself) | yes |
-| `numericBlockId` / `numericItemId` / `legacyBlockById` / `legacyItemById` | yes | yes | yes | n.a. | n.a. | yes (ids 0-255 / items 256+) | n.a. | yes |
-| `LegacyCapabilities.forTile` / `forAnyTile` (addon rules) | yes | yes | yes | yes | yes | yes | limited (only the block entity types of the 1.20.1 mods) | yes |
-| Built-in item handler capability of tiles | yes | yes | yes | yes | yes | yes (`IInventory`, no sides) | yes (native (Forge capability bridged)) | yes |
-| Built-in fluid handler capability of tiles | yes (ITankContainer) | yes (ITankContainer) | yes (ITankContainer) | yes (IFluidHandler / IFluidTank) | yes (Forge fluid handler) | n.a. (Beta has no fluids API) | yes (native (Forge capability bridged)) | yes (ITankContainer) |
-| Built-in energy capability: RF / Forge Energy | limited (only mods that use the RF API) | limited (only mods that use the RF API) | limited (only mods that use the RF API) | yes (1 RF = 1 FE) | yes (Forge Energy and Redstone Flux) | n.a. (Beta has no energy API) | yes (native (Forge capability bridged)) | limited (only mods that use the RF API) |
-| Built-in energy capability: IC2 EU | no-op (not built in) | no-op (not built in) | no-op (not built in) | yes (`energy.fePerEu`) | no-op (not built in) | n.a. (Beta has no energy API) | no-op (the mods' own capabilities) | no-op (not built in) |
-| Built-in energy capability: BuildCraft MJ | no-op (not built in) | no-op (not built in) | no-op (not built in) | yes (receive only; `energy.fePerMj`) | no-op (not built in) | n.a. (Beta has no energy API) | no-op (the mods' own capabilities) | no-op (not built in) |
-| Built-in item/fluid/energy capabilities of items | limited (RF items, fluid containers) | limited (RF items, fluid containers) | limited (RF items, fluid containers) | yes (RF, IC2 EU, fluid containers) | yes (`initCapabilities`) | n.a. (no capability system) | yes (native (Forge capability bridged)) | limited (RF items, fluid containers) |
-| `LegacyFluids.modernFluid` / `legacyFluid` / `fromLegacy` / `toLegacy` | yes | yes | yes | yes | yes | n.a. (Beta has no fluid registry) | yes (the fluid is modern already) | yes |
-| `LegacyFluids.bucketOf` | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | yes (also generated buckets) | n.a. (Beta has no fluid registry) | yes (the fluid's bucket item) | limited (buckets registered with the container registry) |
-| `LegacyTabs.modernTab` / `modernTabs` | yes | yes | yes | yes | yes | limited (one tab per mod, no tab objects) | yes (the tab itself) | yes |
+| API feature | 1.4.7 | 1.5.2 | 1.6.4 | 1.7.10 | 1.12.2 | b1.7.3 | 1.20.1 | 1.2.5 | 1.7.2 | 1.11.2 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `LegacyApi.mods()` / `mod(id)` / `isLoaded` / `mods(version)` | yes | yes | yes | yes | yes | yes | limited (mods are plain NeoForge mods: `failed()` is false, `instance()` is empty) | yes | yes | yes |
+| Phases, addon callbacks, mod bus events, `runWhen` | yes | yes | yes | yes | yes | yes | limited (DISCOVERED and REGISTERED run back to back after the last registry event) | yes | yes | yes |
+| `onLegacyModFailed` / `LegacyModFailedEvent` / `failedPhase()` / `missingDependencies()` | yes | yes | yes | yes | yes | yes | n.a. (FML loads these mods; its own error screen reports them) | yes | yes | yes |
+| `LegacyApi.versionOf(object)` / `versionOfNamespace` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `LegacyAccess` on mod objects | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `LegacyItems.toLegacy` / `fromLegacy` | yes (live view, null for empty) | yes (live view, null for empty) | yes (live view, null for empty) | yes (live view, null for empty) | yes (copy, EMPTY for empty) | yes (null for empty; a modern item Beta lacks rides one reserved item) | yes (the modern stack itself) | yes (live view, null for empty) | yes (live view, null for empty) | yes (copy, EMPTY for empty) |
+| `LegacyContentHooks.itemKey` / `legacyStack` / `legacyBlockStack` / `modernItemId` | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in item for modern content) | yes (name = modern id) | yes (key = registry id) | yes (stand-in for modern content) | yes (stand-in for modern content) | yes (stand-in item for modern content) |
+| `LegacyBlocks.legacyBlock` / `legacyMeta` / `fromLegacy(block, meta)` / `versionOf` | yes | yes | yes | yes | yes | yes | limited (the block is the modern block; no metadata) | yes | yes | yes |
+| `LegacyBlocks.legacyState` / `fromLegacyState` | n.a. | n.a. | n.a. | n.a. | yes (`IBlockState`) | n.a. | yes (the state itself) | n.a. | n.a. | yes (`IBlockState`) |
+| `LegacyBlocks.legacyTile` / `tileVersion` | yes | yes | yes | yes | yes | yes | yes (the block entity itself) | yes | yes | yes |
+| `LegacyWorlds.toLegacy` | yes | yes | yes | yes | yes | yes | yes (the level itself) | yes | yes | yes |
+| `numericBlockId` / `numericItemId` / `legacyBlockById` / `legacyItemById` | yes | yes | yes | n.a. | n.a. | yes (ids 0-255 / items 256+) | n.a. | yes | n.a. | n.a. |
+| `LegacyCapabilities.forTile` / `forAnyTile` (addon rules) | yes | yes | yes | yes | yes | yes | limited (only the block entity types of the 1.20.1 mods) | yes | yes | yes |
+| Built-in item handler capability of tiles | yes | yes | yes | yes | yes | yes (`IInventory`, no sides) | yes (native (Forge capability bridged)) | yes | yes | yes |
+| Built-in fluid handler capability of tiles | yes (ITankContainer) | yes (ITankContainer) | yes (ITankContainer) | yes (IFluidHandler / IFluidTank) | yes (Forge fluid handler) | n.a. (Beta has no fluids API) | yes (native (Forge capability bridged)) | yes (ITankContainer) | yes (IFluidHandler / IFluidTank) | yes (Forge fluid handler) |
+| Built-in energy capability: RF / Forge Energy | limited (only mods that use the RF API) | limited (only mods that use the RF API) | limited (only mods that use the RF API) | yes (1 RF = 1 FE) | yes (Forge Energy and Redstone Flux) | n.a. (Beta has no energy API) | yes (native (Forge capability bridged)) | limited (only mods that use the RF API) | yes (1 RF = 1 FE) | yes (Forge Energy and Redstone Flux) |
+| Built-in energy capability: IC2 EU | no-op (not built in) | no-op (not built in) | no-op (not built in) | yes (`energy.fePerEu`) | no-op (not built in) | n.a. (Beta has no energy API) | no-op (the mods' own capabilities) | no-op (not built in) | yes (`energy.fePerEu`) | no-op (not built in) |
+| Built-in energy capability: BuildCraft MJ | no-op (not built in) | no-op (not built in) | no-op (not built in) | yes (receive only; `energy.fePerMj`) | no-op (not built in) | n.a. (Beta has no energy API) | no-op (the mods' own capabilities) | no-op (not built in) | yes (receive only; `energy.fePerMj`) | no-op (not built in) |
+| Built-in item/fluid/energy capabilities of items | limited (RF items, fluid containers) | limited (RF items, fluid containers) | limited (RF items, fluid containers) | yes (RF, IC2 EU, fluid containers) | yes (`initCapabilities`) | n.a. (no capability system) | yes (native (Forge capability bridged)) | limited (RF items, fluid containers) | yes (RF, IC2 EU, fluid containers) | yes (`initCapabilities`) |
+| `LegacyFluids.modernFluid` / `legacyFluid` / `fromLegacy` / `toLegacy` | yes | yes | yes | yes | yes | n.a. (Beta has no fluid registry) | yes (the fluid is modern already) | yes | yes | yes |
+| `LegacyFluids.bucketOf` | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | yes (also generated buckets) | n.a. (Beta has no fluid registry) | yes (the fluid's bucket item) | limited (buckets registered with the container registry) | limited (buckets registered with the container registry) | yes (also generated buckets) |
+| `LegacyTabs.modernTab` / `modernTabs` | yes | yes | yes | yes | yes | limited (one tab per mod, no tab objects) | yes (the tab itself) | yes | yes | yes |
+| `LegacyOreDictionary.names` / `stacks` / `namesOf` (API 0.4) | yes (the 1.7.10 dictionary) | yes (the 1.7.10 dictionary) | yes (the 1.7.10 dictionary) | yes | yes | n.a. (Beta has no ore dictionary) | n.a. (item tags, no ore dictionary) | yes (the 1.7.10 dictionary) | yes | yes |
+| `LegacyOreDictionary.iconOf` (API 0.4) | yes (`setTextureName`) | yes (`setTextureName`) | yes (`setTextureName`) | yes (`setTextureName`) | no-op (textures are named in model files) | n.a. (Beta has no ore dictionary) | n.a. (item tags, no ore dictionary) | yes (`setTextureName`) | yes (`setTextureName`) | no-op (textures are named in model files) |
+| `LegacyToolMaterials.of` (API 0.4) | yes (the 1.7.10 enum) | yes (the 1.7.10 enum) | yes (the 1.7.10 enum) | yes (incl. `EnumHelper` additions) | yes (incl. additions) | n.a. (a fixed vanilla enum) | n.a. (native `Tier`) | yes (the 1.7.10 enum) | yes (incl. `EnumHelper` additions) | yes (incl. additions) |
+| `LegacyAddon.onLegacyInterMod` / `LegacyImc` / `LegacyPhase.INTER_MOD` (API 0.4) | yes | yes | yes | yes | yes | n.a. (Beta has no inter-mod messages) | limited (sent through NeoForge `InterModComms`) | yes | yes | yes |
+| `LegacyRecipes.sameThing` / `resultAs` (API 0.5) | yes | yes | yes | yes | yes | yes | n.a. (the mods' own data packs are not rewritten) | yes | yes | yes |
+| `LegacyBlocks.readAs` (API 0.5) | yes (block and metadata) | yes (block and metadata) | yes (block and metadata) | yes (block and metadata) | yes (`IBlockState`) | n.a. (Beta reads the modern state through its numeric ids) | n.a. (the mods read the modern state itself) | yes (block and metadata) | yes (block and metadata) | yes (`IBlockState`) |
+| `LegacyEntities.toLegacy` / `existing` / `fromLegacy` (API 0.5) | yes | yes | yes | yes | yes | limited (`existing` answers null) | yes (the entity itself) | yes | yes | yes |
+| `LegacyWorlds.bottomY` / `topY` (API 0.5) | yes | yes | yes | yes | limited (a modern `Level` only) | limited (a modern `Level` only) | yes (the level itself) | yes | yes | limited (a modern `Level` only) |
+| `LegacyWorlds.particle` (API 0.5) | yes | yes | yes | yes | no-op (null) | no-op (null) | n.a. (modern particles) | yes | yes | no-op (null) |
+| `LegacyWorlds.shownPosition` (API 0.5) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `LegacyWorlds.fromLegacy` (API 0.5) | yes | yes | yes | yes | yes | yes | yes (the level itself) | yes | yes | yes |
+| `LegacyEntities.aiTask` (API 0.5) | yes | yes | yes | yes | yes | n.a. (Beta mobs have no task lists) | n.a. (modern goals: add them directly) | yes | yes | yes |
+| `LegacyEffects.byLegacyId` (API 0.5) | yes | yes | yes | yes | no-op (null) | no-op (null) | n.a. (modern effects) | yes | yes | no-op (null) |
+| `LegacyItems.breakingTool` (API 0.5) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `LegacyItems.attackSpeed` (API 0.5) | yes | yes | yes | yes | no-op (NaN) | no-op (NaN) | n.a. (modern items) | yes | yes | no-op (NaN) |
+| `LegacyBlocks.onLegacyPlace` (API 0.5) | yes (`World.setBlock`) | yes (`World.setBlock`) | yes (`World.setBlock`) | yes (`World.setBlock`) | no-op (false) | no-op (false) | n.a. (modern placement) | yes (`World.setBlock`) | yes (`World.setBlock`) | no-op (false) |
+| `LegacyTranslations.get` / `put` (API 0.5) | yes | yes | yes | yes | yes | yes | n.a. (the mods' own lang files) | yes | yes | yes |
+| `LegacyRecipes.whileListingHandlers` (API 0.5) | yes (NEI handlers) | yes (NEI handlers) | yes (NEI handlers) | yes (NEI handlers) | yes (NEI/JEI handlers bridged) | n.a. (no NEI) | n.a. (native JEI/EMI plugins) | yes (NEI handlers) | yes (NEI handlers) | yes (NEI/JEI handlers bridged) |
+| `LegacyApi.minecraftClass` (API 0.5) | yes (1.6.4 layer, then 1.7.10 names) | yes (1.6.4 layer, then 1.7.10 names) | yes (1.6.4 layer, then 1.7.10 names) | yes | yes | yes | yes (Forge facades, else the modern class) | yes (1.6.4 layer, then 1.7.10 names) | yes | yes |
 
 <!-- support-matrix:end -->
 
@@ -349,7 +477,7 @@ Object legacyStack = LegacyContentHooks.legacyStack(ResourceLocation.parse("mine
 LegacyAccess.invokeStatic(LegacyApi.classOf("examplemod", "examplemod.api.MachineApi").orElseThrow(), "registerFuel", legacyStack, 1600);
 ```
 
-A 1.12.2 block with metadata is one modern block with a `meta` property; an item with subtypes is one modern item per subtype (`mod:name`, `mod:name_1`, ...), and
+A 1.12.2 block with metadata is one modern block with a `meta` property; an item with subtypes is one modern item per subtype (`mod:name`, then each subtype named after itself, see Bridges "Subtype ids"), and
 `LegacyContentHooks.itemKey` returns the subtype's legacy name and damage. A 1.12.2 fluid is a real modern fluid with a bucket
 (`LegacyFluids.bucketOf`), so modern pipes and tanks handle it.
 

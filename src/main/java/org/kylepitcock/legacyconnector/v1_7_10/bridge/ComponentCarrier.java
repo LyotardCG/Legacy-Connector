@@ -42,6 +42,9 @@ public final class ComponentCarrier {
 
     private ComponentCarrier() {}
 
+    /** Whether a component type outside {@link #VANILLA} is another mod's (built-in registry: the answer never changes). */
+    private static final Map<DataComponentType<?>, Boolean> FOREIGN = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** The components of {@code stack} that its legacy damage and tag cannot express, or null when there are none. */
     public static DataComponentPatch extra(ItemStack stack) {
         DataComponentPatch patch = stack.getComponentsPatch();
@@ -58,8 +61,12 @@ public final class ComponentCarrier {
     private static boolean carried(ItemStack stack, DataComponentType<?> type, Object value) {
         if (type.isTransient()) return false;
         if (!VANILLA.contains(type)) {
+            Boolean known = FOREIGN.get(type);
+            if (known != null) return known;
             ResourceLocation id = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type);
-            return id != null && !id.getNamespace().equals("minecraft") && !id.getNamespace().equals("legacyconnector");
+            boolean foreign = id != null && !id.getNamespace().equals("minecraft") && !id.getNamespace().equals("legacyconnector");
+            if (id != null) FOREIGN.put(type, foreign); // a type not registered yet is asked again
+            return foreign;
         }
         // what the legacy tag itself holds stays the legacy tag's: mirrored enchantments, a written book's pages
         if (type == DataComponents.ENCHANTMENTS) return !hasKey(stack, "ench");

@@ -90,6 +90,19 @@ public final class ApiCompat {
         return NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap());
     }
 
+    /** {@code NbtIo.parseCompressed(file, visitor)} (and the 1.20.1 form with an accounter): 1.21.1 takes a path and an accounter. */
+    public static void parseCompressed(File file, net.minecraft.nbt.StreamTagVisitor visitor) throws IOException {
+        NbtIo.parseCompressed(file.toPath(), visitor, NbtAccounter.unlimitedHeap());
+    }
+
+    public static void parseCompressed(File file, net.minecraft.nbt.StreamTagVisitor visitor, NbtAccounter accounter) throws IOException {
+        NbtIo.parseCompressed(file.toPath(), visitor, accounter);
+    }
+
+    public static void parseCompressed(InputStream in, net.minecraft.nbt.StreamTagVisitor visitor) throws IOException {
+        NbtIo.parseCompressed(in, visitor, NbtAccounter.unlimitedHeap());
+    }
+
     public static void writeCompressed(CompoundTag tag, File file) throws IOException {
         NbtIo.writeCompressed(tag, file.toPath());
     }
@@ -109,13 +122,18 @@ public final class ApiCompat {
         return MiscCompat.writeItem(buf, stack);
     }
 
+    /**
+     * {@code FriendlyByteBuf.writeFluidStack(stack)}: the one wire form of the layer, NeoForge's optional fluid stack stream codec ({@link Round4Compat}).
+     * The same call reached through {@code IFriendlyByteBufExtension} (a method reference {@code buf::writeFluidStack}) goes there too; a mod that wrote one
+     * way and read the other (Create's fluid tag ingredients) read an NBT tag out of codec bytes and the client could not decode the recipe list.
+     */
     public static void writeFluidStack(FriendlyByteBuf buf, FluidStack stack) {
-        buf.writeNbt((Tag) stack.saveOptional(MigrateContext.provider()));
+        Round4Compat.writeFluidStack(buf, stack);
     }
 
+    /** {@code FriendlyByteBuf.readFluidStack()}: see {@link #writeFluidStack}. */
     public static FluidStack readFluidStack(FriendlyByteBuf buf) {
-        CompoundTag tag = buf.readNbt();
-        return tag == null ? FluidStack.EMPTY : FluidStack.parseOptional(MigrateContext.provider(), tag);
+        return Round4Compat.readFluidStack(buf);
     }
 
     /** {@code new FluidStack(FluidStack, int)}. */
@@ -123,9 +141,27 @@ public final class ApiCompat {
         return stack.copyWithAmount(amount);
     }
 
+    private static boolean warnedNullFluid;
+
+    /**
+     * {@code new FluidStack(Fluid, int)}: Forge took a null fluid, logged "Null fluid supplied to fluidstack" and made an empty stack; NeoForge throws.
+     * Same here (logged once).
+     */
+    public static FluidStack newFluidStack(Fluid fluid, int amount) {
+        if (fluid == null) {
+            if (!warnedNullFluid) {
+                warnedNullFluid = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Forge1201").error("Null fluid supplied to fluidstack (a 1.20.1 mod's unregistered fluid); an empty stack is used",
+                        new IllegalStateException("null fluid"));
+            }
+            return FluidStack.EMPTY;
+        }
+        return new FluidStack(fluid, amount);
+    }
+
     /** {@code new FluidStack(Fluid, int, CompoundTag)}: the tag becomes the custom data component. */
     public static FluidStack fluidWithTag(Fluid fluid, int amount, CompoundTag tag) {
-        FluidStack stack = new FluidStack(fluid, amount);
+        FluidStack stack = newFluidStack(fluid, amount);
         if (tag != null && !stack.isEmpty()) stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag.copy()));
         return stack;
     }
@@ -166,9 +202,43 @@ public final class ApiCompat {
      * The field is read as it is, so that branch still runs: CoFH's counted ingredient writes its count into the freshly filled stacks (without it every Thermal
      * machine recipe showed single inputs). A Forge custom ingredient on the layer's stand-in never fills the field: it answers with {@code getItems()}.
      */
+    private static final java.util.Set<net.minecraft.world.item.crafting.Ingredient> UNFILLED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** Ingredients whose getItems() this thread is running on behalf of {@link #ingredientStacks}. */
+    private static final ThreadLocal<java.util.Set<Object>> IN_GET_ITEMS = ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
     public static ItemStack[] ingredientStacks(net.minecraft.world.item.crafting.Ingredient ingredient) {
-        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.AbstractIngredient) return ingredient.getItems();
-        return ingredient.itemStacks;
+        // a subclass (the layer's AbstractIngredient, a mod's or library's own ingredient) answers getItems() itself and may never fill the cache field: 1.20.1
+        // code that reads the field after calling getItems() (a counted ingredient wrapper) would get null
+        if (ingredient == null) return null;
+        if (ingredient.getClass() != net.minecraft.world.item.crafting.Ingredient.class) {
+            // a filled field is what 1.20.1 read
+            ItemStack[] own = ingredient.itemStacks;
+            if (own != null) return own;
+            // an empty field read by the ingredient's own getItems() ("if null, fill it, return the field": Draconic Evolution's IngredientStack, KubeJS's
+            // ingredients) is the field too: answering it with getItems() again recursed until the stack overflowed (recipe sync of the ATM9 pack run)
+            java.util.Set<Object> busy = IN_GET_ITEMS.get();
+            if (busy.contains(ingredient)) return null;
+            busy.add(ingredient);
+            try {
+                return ingredient.getItems();
+            } finally {
+                busy.remove(ingredient);
+            }
+        }
+        ItemStack[] cached = ingredient.itemStacks;
+        if (cached != null) return cached;
+        // "read null, call getItems(), read again": when getItems() leaves the field empty (a native optimisation mixin answers from its own cache), the
+        // second read takes getItems()'s array and keeps it in the field, so the mod's writes into it (counts) stick
+        synchronized (UNFILLED) {
+            if (UNFILLED.remove(ingredient)) {
+                ItemStack[] items = ingredient.getItems();
+                if (ingredient.itemStacks == null) ingredient.itemStacks = items;
+                return ingredient.itemStacks;
+            }
+            UNFILLED.add(ingredient);
+        }
+        return null;
     }
 
     public static int getBurnTime(ItemStack stack, RecipeType<?> type) {
@@ -318,12 +388,23 @@ public final class ApiCompat {
         return true;
     }
 
-    /** {@code Entity.changeDimension(level, teleporter)}: the teleporter may reposition; the default moves the entity to the same position in the other level. */
+    /**
+     * {@code Entity.changeDimension(level, teleporter)}: as Forge 1.20.1 ran it, the teleporter is first asked for the arrival ({@code getPortalInfo}: a mod's
+     * portal forcer finds or builds its portal there and answers the position in it), then {@code placeEntity} moves the entity. The default teleporter arrives at
+     * the same position in the other level.
+     */
     public static Entity changeDimension(Entity entity, net.minecraft.server.level.ServerLevel level, legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter teleporter) {
-        net.minecraft.world.level.portal.DimensionTransition transition = new net.minecraft.world.level.portal.DimensionTransition(level, entity.position(), entity.getDeltaMovement(),
-                entity.getYRot(), entity.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
-        if (teleporter == null || !(entity.level() instanceof net.minecraft.server.level.ServerLevel current)) return entity.changeDimension(transition);
+        LegacyPortalInfo same = new LegacyPortalInfo(entity.position(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot());
+        if (teleporter == null || !(entity.level() instanceof net.minecraft.server.level.ServerLevel current)) return entity.changeDimension(transition(level, same));
+        LegacyPortalInfo info = teleporter.getPortalInfo(entity, level, destination -> same);
+        if (info == null) info = same;
+        net.minecraft.world.level.portal.DimensionTransition transition = transition(level, info);
         return teleporter.placeEntity(entity, current, level, entity.getYRot(), repositioned -> entity.changeDimension(transition));
+    }
+
+    private static net.minecraft.world.level.portal.DimensionTransition transition(net.minecraft.server.level.ServerLevel level, LegacyPortalInfo info) {
+        return new net.minecraft.world.level.portal.DimensionTransition(level, info.pos, info.speed, info.yRot, info.xRot,
+                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
     }
 
     // ------------------------------------------------------------------ parameters that came or went

@@ -1,6 +1,8 @@
 package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +13,8 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -36,6 +40,39 @@ class RecipeCompatTest {
     }
 
     @Test
+    void legacyBaseDurabilityDoesNotReenterTheStackDamageHook() throws ReflectiveOperationException {
+        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        // The vanilla item registry is frozen by bootstrap; this fixture needs no registry entry.
+        var item = (DynamicDurabilityItem) ((sun.misc.Unsafe) field.get(null)).allocateInstance(DynamicDurabilityItem.class);
+        assertEquals(Items.IRON_PICKAXE.getDefaultInstance().getMaxDamage(), MiscCompat.getMaxDamage(item));
+        assertTrue(MiddleCompat.canBeDepleted(item));
+        assertEquals(777, item.getMaxDamage(ItemStack.EMPTY));
+        assertFalse(MiddleCompat.canBeDepleted(Items.STICK));
+    }
+
+    private static final class DynamicDurabilityItem extends Item {
+        private DynamicDurabilityItem() {
+            super(new Item.Properties());
+        }
+
+        @Override
+        public net.minecraft.core.component.DataComponentMap components() {
+            return Items.IRON_PICKAXE.components();
+        }
+
+        @Override
+        public ItemStack getDefaultInstance() {
+            throw new AssertionError("Base durability must not create a stack or enter its damage hook");
+        }
+
+        @Override
+        public int getMaxDamage(ItemStack stack) {
+            return MiddleCompat.canBeDepleted(this) ? 777 : 0;
+        }
+    }
+
+    @Test
     void legacyRecipeFilteringPreservesHolderAndId() {
         var manager = new RecipeManager(RegistryAccess.EMPTY);
         var first = new RecipeHolder<>(ResourceLocation.parse("test:first"), recipe());
@@ -52,5 +89,38 @@ class RecipeCompatTest {
 
     private static ShapelessRecipe recipe() {
         return new ShapelessRecipe("", CraftingBookCategory.MISC, ItemStack.EMPTY, NonNullList.of(Ingredient.EMPTY));
+    }
+
+    @Test
+    void legacyIngredientInvalidationCallsTheSubclassHookAndClearsTheHostCache() {
+        class CachedIngredient extends legacyconnector.v1_20_1.net.minecraftforge.common.crafting.AbstractIngredient {
+            int invalidations;
+
+            @Override
+            public legacyconnector.v1_20_1.net.minecraftforge.common.crafting.IIngredientSerializer<Ingredient> getSerializer() {
+                throw new AssertionError("This test does not register a serializer");
+            }
+
+            @Override
+            public void invalidate() {
+                invalidations++;
+            }
+
+            void acknowledge() {
+                markValid();
+            }
+        }
+        var ingredient = new CachedIngredient();
+        ingredient.acknowledge();
+        ingredient.itemStacks = new ItemStack[] {ItemStack.EMPTY};
+        assertFalse(ingredient.checkInvalidation());
+
+        MiddleCompat.invalidateAll();
+
+        assertTrue(ingredient.checkInvalidation());
+        assertEquals(1, ingredient.invalidations);
+        assertNull(ingredient.itemStacks);
+        ingredient.acknowledge();
+        assertFalse(ingredient.checkInvalidation());
     }
 }

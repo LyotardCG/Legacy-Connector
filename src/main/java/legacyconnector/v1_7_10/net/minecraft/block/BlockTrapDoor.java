@@ -52,6 +52,8 @@ public class BlockTrapDoor extends Block {
 
     @Override
     public int getRenderType() {
+        // coremod place (CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE): the constant 0 a hook answers in its stead
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE.listed()) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE, this, 0);
         return 0;
     }
 

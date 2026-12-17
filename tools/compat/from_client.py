@@ -35,12 +35,14 @@ for line in report.read_text(encoding="utf-8", errors="replace").splitlines():
     m = re.match(r"^(\S.*\.(?:jar|zip))\s+\[(\d[\d.]*)?", line)
     if m:
         # a 1.2.5 jar is hosted as 1.4.7 and the report line says so ("[1.4.7, Minecraft 1.2.5, ...")
-        jar_ok = m.group(2) in (None, mc) or (mc == "1.2.5" and m.group(2) == "1.4.7" and "Minecraft 1.2.5" in line)
+        jar_ok = m.group(2) in (None, mc) or (mc == "1.2.5" and m.group(2) == "1.4.7" and "Minecraft 1.2.5" in line) or (mc == "1.7.2" and m.group(2) == "1.7.10" and "Minecraft 1.7.2" in line)
         continue
     m = re.match(r"^  mod (.+?) -> (\S+)\s+\((.*)\)\s*$", line)
     if m and jar_ok:
         v = re.match(r"^(.*?)\s+(\d[^ ]*(?: .*)?)$", m.group(3))
         name, version = (v.group(1), v.group(2)) if v else (m.group(3), "")
+        # Minecraft formatting codes in a mod's display name ("§aGeochests"; a Latin-1 mcmod.info read as UTF-8 leaves U+FFFD for the §)
+        name = re.sub("[§�][0-9a-fk-or]", "", name, flags=re.IGNORECASE)
         mods[m.group(2)] = (m.group(1), name.strip() or m.group(1), version.strip())
 
 text = log.read_text(encoding="utf-8", errors="replace")
@@ -51,6 +53,28 @@ for m in re.finditer(r"Legacy mod (\S+) \([^)]*\) failed during (\w+): (.*)", te
 content = {}
 for m in re.finditer(r"(?m)^  (\S+)\s+(\d+) items\s+(\d+) blocks\s+(\d+) entities", text):
     content[m.group(1)] = tuple(int(x) for x in m.group(2, 3, 4))
+
+if mc == "1.20.1":
+    # 1.20.1 is no shim: the runtime prints its own summary at load complete (Forge1201Runtime.onLoadComplete), one line per translated mod
+    #   1.20.1 content registered: ... in N mod(s)
+    #     <modid>: B blocks, I items, E entities, T block entity types
+    i = text.rfind("1.20.1 content registered:")
+    if i < 0:
+        sys.exit("no '1.20.1 content registered' summary in the log: the start did not reach load complete, so nothing can be rated from it")
+    hosted = set()
+    for line in text[i:].splitlines()[1:]:
+        m = re.match(r"^  (\S+): (\d+) blocks, (\d+) items, (\d+) entities", line)
+        if not m:
+            break
+        hosted.add(m.group(1))
+        content[m.group(1)] = (int(m.group(3)), int(m.group(2)), int(m.group(4)))
+    for m in re.finditer(r"Mod (\S+) threw in its (\w+) handler", text):
+        failed.setdefault(norm(m.group(1)), f"{m.group(2)} (a handler threw; contained, the mod is incomplete)")
+    m = re.search(r"Legacy 1\.20\.1 mods whose load-phase handlers threw [^:]*: \[(.*?)\]", text)
+    for mid in (m.group(1).split(", ") if m else []):
+        failed.setdefault(norm(mid), "loading (a load-phase handler threw; contained, the mod is incomplete)")
+    # a jar whose mod was not hosted in this start (left out, or loaded natively instead) is not rated from it
+    mods = {k: v for k, v in mods.items() if k in hosted}
 
 
 def problems(header):

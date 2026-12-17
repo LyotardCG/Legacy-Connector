@@ -101,7 +101,7 @@ public class BlockSnow extends Block {
 
     @Override
     public int quantityDropped(Random random) {
-        return 1;
+        return 0; // 1.7.10: the layers drop through Forge's quantityDropped(meta, fortune, random)
     }
 
     /** Forge: one snowball per layer. */

@@ -71,10 +71,12 @@ net/minecraft/server/packs/repository/Pack$ResourcesSupplier	org/kylepitcock/leg
 net/minecraft/world/item/BowlFoodItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBowlFoodItem
 # Command functions moved into the functions subpackage in 1.21.1.
 net/minecraft/commands/CommandFunction	net/minecraft/commands/functions/CommandFunction
+net/minecraft/commands/CommandFunction$CacheableFunction	net/minecraft/commands/CacheableFunction
 net/minecraft/commands/CommandRuntimeException	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCommandRuntimeException
 net/minecraft/world/level/storage/loot/entries/LootTableReference	net/minecraft/world/level/storage/loot/entries/NestedLootTable
 net/minecraft/world/level/block/grower/AbstractMegaTreeGrower	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMegaTreeGrower
 net/minecraft/world/level/block/SandBlock	net/minecraft/world/level/block/ColoredFallingBlock
+net/minecraft/world/level/block/GravelBlock	net/minecraft/world/level/block/ColoredFallingBlock
 net/minecraft/world/item/enchantment/ProtectionEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment
 net/minecraft/world/item/enchantment/ProtectionEnchantment$Type	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment$Type
 net/minecraft/world/item/enchantment/DamageEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDamageEnchantment
@@ -127,7 +129,9 @@ net/minecraft/client/resources/model/ModelResourceLocation	org/kylepitcock/legac
 net/minecraft/client/renderer/ChunkBufferBuilderPack	net/minecraft/client/renderer/SectionBufferBuilderPack
 net/minecraft/world/effect/MobEffectInstance$FactorData	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFactorData
 net/minecraft/server/packs/repository/Pack$Info	net/minecraft/server/packs/repository/Pack$Metadata
-net/minecraft/client/gui/screens/inventory/BookViewScreen$WrittenBookAccess	net/minecraft/client/gui/screens/inventory/BookViewScreen$BookAccess
+net/minecraft/client/gui/screens/inventory/BookViewScreen$BookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+net/minecraft/client/gui/screens/inventory/BookViewScreen$WrittenBookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+net/minecraft/client/gui/screens/inventory/BookViewScreen$WritableBookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
 net/minecraft/world/item/enchantment/DigDurabilityEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDigDurabilityEnchantment
 net/minecraft/world/item/enchantment/ArrowPiercingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowPiercingEnchantment
 net/minecraft/world/level/block/MelonBlock	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMelonBlock
@@ -158,8 +162,54 @@ com/mojang/blaze3d/vertex/BufferBuilder$SortState	org/kylepitcock/legacyconnecto
 # 2026-11-24 table audit (tools/dev/audit_1201_tables.py, loader Mc1201TablesAuditTest): classes the version index moved or renamed that ATM 9 jars name
 net/minecraft/client/resources/model/ModelBakery$BlockStateDefinitionException	net/minecraft/client/resources/model/BlockStateModelLoader$BlockStateDefinitionException
 net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk	net/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection
+# LevelRenderer.RenderChunkInfo (an entry of renderChunksInFrustum) is gone: a stand-in holding the visible section (its field chunk)
+net/minecraft/client/renderer/LevelRenderer$RenderChunkInfo	org/kylepitcock/legacyconnector/v1_20_1/migrate/ClientRenderChunkInfo1201
 # the unused marker parameter of ResourceLocation's old unchecked constructor
 net/minecraft/resources/ResourceLocation$Dummy	org/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy
 # DataFixerUpper 8: what DataResult.error() holds is DataResult.Error now; message() is unchanged
 com/mojang/serialization/DataResult$PartialResult	com/mojang/serialization/DataResult$Error
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$FormulaDeserializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/Round11Compat$LegacyFormulaDeserializer
+# client search trees (1.21 moved them to the connection's SessionSearchTrees): SearchRegistry stand-in, RefreshableSearchTree is a plain SearchTree
+net/minecraft/client/searchtree/SearchRegistry	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry
+net/minecraft/client/searchtree/SearchRegistry$Key	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$Key
+net/minecraft/client/searchtree/SearchRegistry$TreeBuilderSupplier	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$TreeBuilderSupplier
+net/minecraft/client/searchtree/RefreshableSearchTree	net/minecraft/client/searchtree/SearchTree
+net/minecraft/world/item/enchantment/ArrowDamageEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowDamageEnchantment
+net/minecraft/world/item/enchantment/ArrowFireEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowFireEnchantment
+net/minecraft/world/item/enchantment/ArrowInfiniteEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowInfiniteEnchantment
+net/minecraft/world/item/enchantment/ArrowKnockbackEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowKnockbackEnchantment
+net/minecraft/world/item/enchantment/BindingCurseEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBindingCurseEnchantment
+net/minecraft/world/item/enchantment/DiggingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDiggingEnchantment
+net/minecraft/world/item/enchantment/FishingSpeedEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFishingSpeedEnchantment
+net/minecraft/world/item/enchantment/LootBonusEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootBonusEnchantment
+net/minecraft/world/item/enchantment/MendingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMendingEnchantment
+net/minecraft/world/item/enchantment/MultiShotEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMultiShotEnchantment
+net/minecraft/world/item/enchantment/OxygenEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyOxygenEnchantment
+net/minecraft/world/item/enchantment/QuickChargeEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyQuickChargeEnchantment
+net/minecraft/world/item/enchantment/SoulSpeedEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySoulSpeedEnchantment
+net/minecraft/world/item/enchantment/SweepingEdgeEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySweepingEdgeEnchantment
+net/minecraft/world/item/enchantment/SwiftSneakEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySwiftSneakEnchantment
+net/minecraft/world/item/enchantment/TridentChannelingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentChannelingEnchantment
+net/minecraft/world/item/enchantment/TridentImpalerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentImpalerEnchantment
+net/minecraft/world/item/enchantment/TridentRiptideEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentRiptideEnchantment
+net/minecraft/world/item/enchantment/UntouchingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyUntouchingEnchantment
+net/minecraft/world/item/enchantment/VanishingCurseEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyVanishingCurseEnchantment
+net/minecraft/world/item/enchantment/WaterWalkerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWaterWalkerEnchantment
+net/minecraft/world/item/enchantment/WaterWorkerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWaterWorkerEnchantment
+net/minecraft/world/effect/AttackDamageMobEffect	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyAttackDamageMobEffect
+net/minecraft/util/ExtraCodecs$EitherCodec	com/mojang/serialization/codecs/EitherCodec
+net/minecraft/util/ExtraCodecs$XorCodec	com/mojang/serialization/codecs/XorCodec
+# MinMaxBounds is an interface in 1.21.1; a mod subclass extends LegacyMinMaxBounds, whose factories keep the 1.20.1 nullable arguments
+net/minecraft/advancements/critereon/MinMaxBounds$BoundsFactory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFactory
+net/minecraft/advancements/critereon/MinMaxBounds$BoundsFromReaderFactory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFromReaderFactory
+net/neoforged/neoforge/event/entity/ProjectileImpactEvent$ImpactResult	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyImpactResult
+net/minecraft/world/effect/HealthBoostMobEffect	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyHealthBoostMobEffect
+# 1.20.2 dropped LootDataManager.CompositePredicate (a predicate file holding a list); a list of conditions decodes to AllOfCondition since
+net/minecraft/world/level/storage/loot/LootDataManager$CompositePredicate	net/minecraft/world/level/storage/loot/predicates/AllOfCondition
+# --- 2026-12-15 (atm9 runtime errors) ---
+# 1.20.6 merged the enchanting table and nautilus particles into FlyTowardsPositionParticle (same constructors; the providers kept their SpriteSet constructor)
+net/minecraft/client/particle/EnchantmentTableParticle	net/minecraft/client/particle/FlyTowardsPositionParticle
+net/minecraft/client/particle/EnchantmentTableParticle$Provider	net/minecraft/client/particle/FlyTowardsPositionParticle$EnchantProvider
+net/minecraft/client/particle/EnchantmentTableParticle$NautilusProvider	net/minecraft/client/particle/FlyTowardsPositionParticle$NautilusProvider
+# 1.20.1's atlas source list (load(manager, atlas), list(manager)) is SpriteSourceList in 1.21.1, which reuses the old name for the sprite loader interface
+net/minecraft/client/renderer/texture/atlas/SpriteResourceLoader	net/minecraft/client/renderer/texture/atlas/SpriteSourceList

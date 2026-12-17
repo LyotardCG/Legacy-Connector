@@ -2,9 +2,6 @@ package org.kylepitcock.legacyconnector.compat.tinkers;
 
 import com.google.gson.JsonObject;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -13,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid;
@@ -21,7 +17,6 @@ import legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
-import net.neoforged.fml.ModList;
 import org.kylepitcock.legacyconnector.core.LegacyConfig;
 import org.kylepitcock.legacyconnector.core.pack.GeneratedPack;
 import org.slf4j.Logger;
@@ -44,6 +39,59 @@ public final class FoundryTinkers1710 {
 
     public static void register() {
         GeneratedPack.addRecipeContributor(FoundryTinkers1710::contribute);
+        GeneratedPack.addContributor(FoundryTinkers1710::client);
+    }
+
+    /**
+     * Client resources of the exported materials: the translation ({@code material.<ns>.<path>}, the key Modern Foundry shows) and the
+     * render info (colour) its part and tool models are tinted with. Without them a part shows no name and the default grey.
+     */
+    static void client(PackType type, Map<String, Supplier<byte[]>> out) {
+        if (type != PackType.CLIENT_RESOURCES || !LegacyConfig.bridgeEnabled("tconstruct1710")) return;
+        String nativeId = NativeTinkers.id();
+        if (nativeId == null) return;
+        FoundryData1710.NS = nativeId;
+        try {
+            Class<?> registry = Class.forName(LIB + "TConstructRegistry", true, Thread.currentThread().getContextClassLoader());
+            Set<String> nativeMaterials = FoundryOut.nativeNames("tinkering/materials/definition");
+            Map<?, ?> tool = (Map<?, ?>) registry.getField("toolMaterials").get(null);
+            JsonObject lang = new JsonObject();
+            int count = 0;
+            for (Object m : tool.values()) {
+                String name = (String) get(m, "materialName");
+                String snake = FoundryData1710.snake(name);
+                if (snake.isEmpty() || nativeMaterials.contains(snake)) continue;
+                int color = FoundryData1710.color((Integer) get(m, "primaryColor"), (String) get(m, "tipStyle"));
+                byte[] info = FoundryData1710.renderInfo(color, snake).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                out.put("assets/" + FoundryData1710.MATERIAL_NS + "/tinkering/materials/" + snake + ".json", () -> info);
+                lang.addProperty("material." + FoundryData1710.MATERIAL_NS + "." + snake, displayName(m, snake));
+                count++;
+            }
+            if (count > 0) {
+                byte[] bytes = lang.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                out.put("assets/legacyconnector_tinkers/lang/en_us.json", () -> bytes);
+                LOG.info("Legacy Tinkers' Construct materials exported to {} client resources: {} names and render infos", NativeTinkers.displayName(nativeId), count);
+            }
+        } catch (ClassNotFoundException ignored) {
+            // no legacy Tinkers' Construct library loaded
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOG.warn("Could not read the legacy Tinkers' Construct material names", e);
+        }
+    }
+
+    /** The material's name as the original shows it: its translation, the {@code displayName} it cached, else the capitalised id. */
+    private static String displayName(Object m, String snake) {
+        try {
+            String key = (String) get(m, "localizationString");
+            String translated = key == null ? null : org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.get("en_us", key);
+            if (FoundryData1710.isName(translated, key)) return translated;
+            Object localized = m.getClass().getMethod("localizedName").invoke(m);
+            if (localized instanceof String s && FoundryData1710.isName(s, key)) return s;
+            if (get(m, "displayName") instanceof String s && FoundryData1710.isName(s, key)) return s;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            // the translation is not available here
+        }
+        return FoundryData1710.title(snake);
     }
 
     static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
@@ -51,12 +99,13 @@ public final class FoundryTinkers1710 {
         String nativeId = NativeTinkers.id();
         if (nativeId == null) return;
         FoundryData1710.NS = nativeId;
+        nativeAlloys = null;
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         try {
             Class<?> registry = Class.forName(LIB + "TConstructRegistry", true, loader);
-            Writer w = new Writer(out);
-            Set<String> nativeMaterials = nativeNames("tinkering/materials/definition");
-            Set<String> nativeModifiers = nativeNames("tinkering/modifiers");
+            FoundryOut w = new FoundryOut(out, "foundry");
+            Set<String> nativeMaterials = FoundryOut.nativeNames("tinkering/materials/definition");
+            Set<String> nativeModifiers = FoundryOut.nativeModifiers();
             Map<String, String> materialIds = materials(registry, w, nativeMaterials);
             materialItems(loader, w, materialIds);
             smeltery(loader, registry, w);
@@ -69,32 +118,10 @@ public final class FoundryTinkers1710 {
         }
     }
 
-    /** Counts what was written and skipped, and the files. */
-    private static final class Writer {
-        final Map<String, Supplier<byte[]>> out;
-        final Map<String, int[]> counts = new LinkedHashMap<>(); // kind -> {written, skipped}
-        Writer(Map<String, Supplier<byte[]>> out) { this.out = out; }
-
-        void written(String kind) { counts.computeIfAbsent(kind, k -> new int[2])[0]++; }
-        void skipped(String kind) { counts.computeIfAbsent(kind, k -> new int[2])[1]++; }
-
-        int next(String kind) { return counts.computeIfAbsent(kind, k -> new int[2])[0]; }
-
-        void put(String path, JsonObject json, String kind) {
-            byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-            out.put(path, () -> bytes);
-            written(kind);
-        }
-
-        void recipe(String kind, JsonObject json) {
-            put("data/legacyconnector/recipe/foundry/" + kind + "_" + next(kind) + ".json", json, kind);
-        }
-    }
-
     // ---- materials ---------------------------------------------------------------------------------------------------------------
 
     /** Writes the materials Modern Foundry lacks; returns the legacy material name (snake_case) to native material id for all of them. */
-    private static Map<String, String> materials(Class<?> registry, Writer w, Set<String> nativeMaterials) throws ReflectiveOperationException {
+    private static Map<String, String> materials(Class<?> registry, FoundryOut w, Set<String> nativeMaterials) throws ReflectiveOperationException {
         Map<?, ?> tool = (Map<?, ?>) registry.getField("toolMaterials").get(null);
         Map<?, ?> bows = (Map<?, ?>) registry.getField("bowMaterials").get(null);
         Map<String, String> ids = new LinkedHashMap<>(); // legacy material id (as string) -> native id
@@ -127,7 +154,7 @@ public final class FoundryTinkers1710 {
     }
 
     /** {@code PatternBuilder.registerMaterial / registerFullMaterial}: items that make parts of a material, and what they melt to. */
-    private static void materialItems(ClassLoader loader, Writer w, Map<String, String> materialIds) throws ReflectiveOperationException {
+    private static void materialItems(ClassLoader loader, FoundryOut w, Map<String, String> materialIds) throws ReflectiveOperationException {
         Class<?> builderClass = Class.forName(LIB + "crafting.PatternBuilder", true, loader);
         Object builder = builderClass.getField("instance").get(null);
         List<?> keys = (List<?>) builderClass.getField("materials").get(builder);
@@ -143,7 +170,7 @@ public final class FoundryTinkers1710 {
             int value = (Integer) get(key, "value");
             String itemId = item == null ? null : itemId(new ItemStack(item, 1, damage));
             if (materialId == null || itemId == null) {
-                w.skipped("material items");
+                w.skipped("material items", setKey + (itemId == null ? " item" : " material"));
                 continue;
             }
             if (!seen.add(itemId + ">" + materialId)) continue;
@@ -164,7 +191,7 @@ public final class FoundryTinkers1710 {
 
     // ---- smeltery ----------------------------------------------------------------------------------------------------------------
 
-    private static void smeltery(ClassLoader loader, Class<?> registry, Writer w) throws ReflectiveOperationException {
+    private static void smeltery(ClassLoader loader, Class<?> registry, FoundryOut w) throws ReflectiveOperationException {
         Class<?> smeltery = Class.forName(LIB + "crafting.Smeltery", true, loader);
         Map<?, ?> melting = (Map<?, ?>) smeltery.getMethod("getSmeltingList").invoke(null);
         Map<?, ?> temperatures = (Map<?, ?>) smeltery.getMethod("getTemperatureList").invoke(null);
@@ -180,7 +207,7 @@ public final class FoundryTinkers1710 {
                 continue;
             }
             if (itemId == null || fluid == null || temperature == null) {
-                w.skipped("melting");
+                w.skipped("melting", itemId + " > " + result.getFluid().getName());
                 continue;
             }
             w.recipe("melting", FoundryData1710.melting("legacyconnector:foundry/melting_" + w.next("melting"), itemId, fluid, result.amount, temperature));
@@ -200,7 +227,7 @@ public final class FoundryTinkers1710 {
                     continue;
                 }
                 if (fluid == null || outputId == null || cast != null && castId == null) {
-                    w.skipped("casting");
+                    w.skipped("casting", outputId);
                     continue;
                 }
                 String kind = basin ? "casting_basin" : "casting_table";
@@ -213,16 +240,19 @@ public final class FoundryTinkers1710 {
             List<String> inputs = new ArrayList<>();
             List<Integer> amounts = new ArrayList<>();
             boolean ok = fluidId(result) != null;
+            String missing = ok ? null : result.getFluid().getName();
             for (Object mixer : (List<?>) get(alloy, "mixers")) {
                 String id = fluidId((FluidStack) mixer);
-                if (id == null) ok = false;
-                else {
+                if (id == null) {
+                    ok = false;
+                    if (missing == null) missing = ((FluidStack) mixer).getFluid().getName();
+                } else {
                     inputs.add(id);
                     amounts.add(((FluidStack) mixer).amount);
                 }
             }
             if (!ok || inputs.size() < 2) {
-                w.skipped("alloys");
+                w.skipped("alloys", missing);
                 continue;
             }
             String resultId = fluidId(result);
@@ -249,13 +279,31 @@ public final class FoundryTinkers1710 {
     // ---- modifiers ---------------------------------------------------------------------------------------------------------------
 
     /** Items an add-on's own 1.7.10 modifier takes become an extra input of the native modifier of the same name. */
-    private static void modifiers(Class<?> registry, Writer w, Set<String> nativeModifiers) throws ReflectiveOperationException {
+    private static void modifiers(Class<?> registry, FoundryOut w, Set<String> nativeModifiers) throws ReflectiveOperationException {
         Class<?> builder = Class.forName(LIB + "crafting.ModifyBuilder", true, Thread.currentThread().getContextClassLoader());
         List<?> modifiers = (List<?>) builder.getField("itemModifiers").get(builder.getField("instance").get(null));
+        boolean standIn = NativeTinkers.standIn(NativeTinkers.STANDIN_1710);
+        Set<String> written = new HashSet<>();
         for (Object modifier : modifiers) {
             if (modifier.getClass().getName().startsWith("tconstruct.")) continue; // the original ones: native has them
-            String key = FoundryData1710.snake((String) get(modifier, "key"));
-            if (!nativeModifiers.contains(key)) {
+            String legacyKey = (String) get(modifier, "key");
+            String key = FoundryData1710.snake(legacyKey);
+            String result;
+            if (nativeModifiers.contains(key)) {
+                result = FoundryData1710.NS + ":" + key;
+            } else if (standIn && !key.isEmpty()) {
+                // the stand-in's modifier runs the add-on's own code (its ActiveToolMod hooks) for the legacy key
+                result = NativeTinkers.STANDIN_1710 + ":" + key;
+                if (written.add(key)) {
+                    w.put("data/" + NativeTinkers.STANDIN_1710 + "/tinkering/modifiers/" + key + ".json",
+                            FoundryData1710.standInModifier(NativeTinkers.STANDIN_1710 + ":legacy_modifier", "key", legacyKey), "modifiers (stand-in)");
+                    // tool tooltips name the modifier: the add-on's key, spaced (the generated lang file serves it)
+                    String name = "modifier." + NativeTinkers.STANDIN_1710 + "." + key;
+                    org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", name, legacyKey.replaceAll("([a-z])([A-Z])", "$1 $2"));
+                    org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.put("en_us", name + ".description",
+                            "Runs the 1.7.10 modifier's own effect.");
+                }
+            } else {
                 w.skipped("modifiers (no native modifier of that name)");
                 continue;
             }
@@ -268,15 +316,15 @@ public final class FoundryTinkers1710 {
                 w.skipped("modifiers");
                 continue;
             }
-            w.recipe("modifier", FoundryData1710.modifier("legacyconnector:foundry/modifier_" + w.next("modifier"), FoundryData1710.NS + ":" + key, inputs));
+            if (inputs.size() > 5) inputs = inputs.subList(0, 5); // a tinker station takes five
+            w.recipe("modifier", FoundryData1710.modifier(w.recipeId("modifier"), result, inputs));
         }
     }
 
     // ---- report ------------------------------------------------------------------------------------------------------------------
 
-    private static void report(ClassLoader loader, Class<?> registry, Writer w) throws ReflectiveOperationException {
-        StringBuilder sb = new StringBuilder();
-        w.counts.forEach((k, v) -> sb.append("\n  ").append(k).append(": ").append(v[0]).append(" written").append(v[1] > 0 ? ", " + v[1] + " skipped" : ""));
+    private static void report(ClassLoader loader, Class<?> registry, FoundryOut w) throws ReflectiveOperationException {
+        String sb = w.summary();
         int tools = ((Collection<?>) registry.getField("tools").get(null)).size();
         int drying = 0;
         try {
@@ -285,7 +333,8 @@ public final class FoundryTinkers1710 {
             // older library
         }
         LOG.info("Legacy Tinkers' Construct registrations exported to {}:{}\n  not mapped (no equivalent there, kept in the "
-                + "legacy library): {} tool types, {} drying rack recipes, tool part and tool item classes, custom modifier code", NativeTinkers.displayName(FoundryData1710.NS), sb, tools, drying);
+                + "legacy library): {} tool types, {} drying rack recipes, tool part and tool item classes{}", NativeTinkers.displayName(FoundryData1710.NS), sb, tools, drying,
+                NativeTinkers.standIn(NativeTinkers.STANDIN_1710) ? "" : ", custom modifier code (the optional " + NativeTinkers.STANDIN_1710 + " stand-in runs it)");
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------------------------
@@ -310,24 +359,11 @@ public final class FoundryTinkers1710 {
         return FoundryData1710.nativeFluid(fluid.getName(), id -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.parse(id)));
     }
 
-    /** Modern Foundry already ships an alloy that makes {@code fluidId}: the packaged recipe documents list the output fluids. */
-    private static boolean alreadyNative(String fluidId) {
-        return fluidId != null && nativeNames("recipe/smeltery/alloys").contains(fluidId.substring(fluidId.indexOf(':') + 1));
-    }
+    private static Set<String> nativeAlloys;
 
-    /** File names (without extension) of a data folder of the Modern Foundry jar. */
-    private static Set<String> nativeNames(String folder) {
-        Set<String> names = new HashSet<>();
-        try {
-            Path dir = ModList.get().getModFileById(FoundryData1710.NS).getFile().findResource("data/" + FoundryData1710.NS + "/" + folder);
-            if (dir == null || !Files.isDirectory(dir)) return names;
-            try (Stream<Path> files = Files.walk(dir, 1)) {
-                files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".json"))
-                        .forEach(n -> names.add(n.substring(0, n.length() - 5)));
-            }
-        } catch (java.io.IOException | RuntimeException e) {
-            LOG.warn("Could not list native Tinkers data {}", folder, e);
-        }
-        return names;
+    /** The native mod already ships an alloy that makes {@code fluidId}: the packaged recipe documents are named after the output fluid. */
+    private static boolean alreadyNative(String fluidId) {
+        if (nativeAlloys == null) nativeAlloys = FoundryOut.nativeNames("recipe/smeltery/alloys");
+        return FoundryOut.nativeAlloy(fluidId, nativeAlloys);
     }
 }

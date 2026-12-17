@@ -238,6 +238,28 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return cb().startBreak && cb().blockStartBreak(stack, pos, player);
     }
 
+    /** Elytra flight for a chest item a legacy library's interface says glides ({@link org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122}). */
+    @Override
+    public boolean canElytraFly(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
+        return glides(stack, entity, false);
+    }
+
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, int flightTicks) {
+        return glides(stack, entity, false);
+    }
+
+    private boolean glides(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, boolean stopping) {
+        if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122.any()) return false;
+        try {
+            Boolean r = org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122.flying(legacy,
+                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack), ItemCallbacks1122.living(entity), stopping);
+            return r != null && r;
+        } finally {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.flushViews();
+        }
+    }
+
     /** Forge's Item.onEntitySwing: NeoForge's swing hook calls it with the swinging entity; true cancels the swing. */
     @Override
     public boolean onEntitySwing(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) { net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;
@@ -374,5 +396,45 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
             net.minecraft.world.entity.player.Player player) {
         if (cb().creativeDestroy && player.isCreative() && !cb().creativeDestroy(player.getMainHandItem(), level, pos, player)) return false;
         return super.canAttackBlock(state, level, pos, player);
+    }
+
+    /** Furnace fuel: the item's own getItemBurnTime when it gives one (0 = not fuel), else the usual rules (fuel data maps, fuel handlers). */
+    @Override
+    public int getBurnTime(ItemStack stack, net.minecraft.world.item.crafting.RecipeType<?> recipeType) {
+        if (cb().burn) {
+            int t = cb().burnTime(stack);
+            if (t >= 0) return t;
+        }
+        return super.getBurnTime(stack, recipeType);
+    }
+
+    @Override
+    public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
+        return cb().bookEnchant ? cb().bookEnchantable(stack, book) : super.isBookEnchantable(stack, book);
+    }
+
+    @Override
+    public boolean isValidRepairItem(ItemStack stack, ItemStack repairCandidate) {
+        return cb().repair ? cb().repairable(stack, repairCandidate) : super.isValidRepairItem(stack, repairCandidate);
+    }
+
+    @Override
+    public boolean onLeftClickEntity(ItemStack stack, net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity entity) {
+        return cb().leftClick ? cb().leftClickEntity(stack, player, entity) : super.onLeftClickEntity(stack, player, entity);
+    }
+
+    @Override
+    public boolean onDroppedByPlayer(ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        return cb().dropped ? cb().droppedByPlayer(stack, player) : super.onDroppedByPlayer(stack, player);
+    }
+
+    /** The enchanting table offers an enchantment as the item's canApplyAtEnchantingTable says, when the mod answers it itself. */
+    @Override
+    public boolean isPrimaryItemFor(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        if (cb().enchantTable) {
+            Boolean r = cb().enchantingTable(stack, enchantment);
+            if (r != null) return r;
+        }
+        return super.isPrimaryItemFor(stack, enchantment);
     }
 }

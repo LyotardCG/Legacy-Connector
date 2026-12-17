@@ -1,6 +1,7 @@
 package legacyconnector.v1_20_1.net.minecraftforge.client;
 
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.fml.IExtensionPoint;
@@ -14,6 +15,11 @@ public class ConfigScreenHandler$ConfigScreenFactory implements IExtensionPoint 
 
     public ConfigScreenHandler$ConfigScreenFactory(BiFunction<Minecraft, Screen, Screen> screenFunction) {
         this.screenFunction = screenFunction;
+    }
+
+    /** The short form: the factory only gets the parent screen. */
+    public ConfigScreenHandler$ConfigScreenFactory(Function<Screen, Screen> screenFunction) {
+        this((minecraft, parent) -> screenFunction.apply(parent));
     }
 
     public BiFunction<Minecraft, Screen, Screen> screenFunction() {

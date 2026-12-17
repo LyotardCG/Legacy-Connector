@@ -34,6 +34,32 @@ public class EntityArrow extends Entity implements IProjectile {
     private double damage = 2.0D;
     private int knockbackStrength;
 
+    /**
+     * View of a real modern arrow: a vanilla (or modern mod's) arrow handed to legacy code, so it is an {@code EntityArrow} there as in 1.7.10.
+     * An exact {@code EntityArrow} a mod constructs is such a view too (VanillaEntities): the game flies, hits, renders and saves it as a
+     * vanilla arrow, with every modern rule (shields, impact events, other mods' hit checks) in effect. A mod's subclass keeps this class's
+     * 1.7.10 flight.
+     */
+    public EntityArrow(net.minecraft.world.entity.projectile.AbstractArrow modern) {
+        super(modern);
+    }
+
+    /** The modern arrow this object is a view of, or null for a legacy arrow with a host of its own. */
+    private net.minecraft.world.entity.projectile.AbstractArrow mcc$vanilla() {
+        return mcc$entity instanceof net.minecraft.world.entity.projectile.AbstractArrow a ? a : null;
+    }
+
+    /** Before the view's modern arrow joins the level: the shooter and pickup rule the mod set as plain fields. */
+    public void mcc$beforeSpawn() {
+        var a = mcc$vanilla();
+        if (a == null) return;
+        if (shootingEntity != null && shootingEntity.mcc$entity != null) a.setOwner(shootingEntity.mcc$entity);
+        a.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.byOrdinal(Math.max(0, Math.min(2, canBePickedUp)));
+        // a bow that just used up a tipped, spectral or modern mod's arrow shoots that arrow (1.7.10 had only the plain one)
+        var special = org.kylepitcock.legacyconnector.v1_7_10.entity.ArrowAmmo1710.special(a, a.getOwner());
+        if (special != null) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, special);
+    }
+
     public EntityArrow(World world) {
         super(world);
         renderDistanceWeight = 10.0D;
@@ -86,6 +112,75 @@ public class EntityArrow extends Entity implements IProjectile {
         mcc$set$motionZ(this, MathHelper.cos(mcc$get$rotationYaw(this) / 180.0F * (float) Math.PI) * MathHelper.cos(mcc$get$rotationPitch(this) / 180.0F * (float) Math.PI));
         mcc$set$motionY(this, -MathHelper.sin(mcc$get$rotationPitch(this) / 180.0F * (float) Math.PI));
         setThrowableHeading(mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this), velocity * 1.5F, 1.0F);
+    }
+
+    /** The arrow's hit (1.7.10's onUpdate, unchanged): an entity hit hurts it or bounces off, a block hit sticks the arrow in. */
+    private void mcc$hit(MovingObjectPosition hit) {
+        if (hit.entityHit != null) {
+            float speed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionY(this) * mcc$get$motionY(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
+            int amount = MathHelper.ceiling_double_int(speed * damage);
+            if (getIsCritical()) amount += rand.nextInt(amount / 2 + 2);
+            DamageSource source = shootingEntity == null ? DamageSource.causeArrowDamage(this, this) : DamageSource.causeArrowDamage(this, shootingEntity);
+            if (isBurning() && !isEnderman(hit.entityHit)) hit.entityHit.setFire(5);
+            if (hit.entityHit.attackEntityFrom(source, amount)) {
+                if (hit.entityHit instanceof EntityLivingBase living) {
+                    if (!mcc$get$worldObj(this).isRemote) living.setArrowCountInEntity(living.getArrowCountInEntity() + 1);
+                    if (knockbackStrength > 0) {
+                        float horizontalSpeed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
+                        if (horizontalSpeed > 0.0F) {
+                            hit.entityHit.addVelocity(mcc$get$motionX(this) * knockbackStrength * 0.6000000238418579D / horizontalSpeed, 0.1D,
+                                    mcc$get$motionZ(this) * knockbackStrength * 0.6000000238418579D / horizontalSpeed);
+                        }
+                    }
+                }
+                playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+                if (!isEnderman(hit.entityHit)) setDead();
+            } else {
+                mcc$set$motionX(this, mcc$get$motionX(this) * (-0.10000000149011612D));
+                mcc$set$motionY(this, mcc$get$motionY(this) * (-0.10000000149011612D));
+                mcc$set$motionZ(this, mcc$get$motionZ(this) * (-0.10000000149011612D));
+                mcc$set$rotationYaw(this, mcc$get$rotationYaw(this) + (180.0F));
+                mcc$set$prevRotationYaw(this, mcc$get$prevRotationYaw(this) + (180.0F));
+                ticksInAir = 0;
+            }
+        } else {
+            xTile = hit.blockX;
+            yTile = hit.blockY;
+            zTile = hit.blockZ;
+            inTile = mcc$get$worldObj(this).getBlock(xTile, yTile, zTile);
+            inData = mcc$get$worldObj(this).getBlockMetadata(xTile, yTile, zTile);
+            mcc$set$motionX(this, (float) (hit.hitVec.xCoord - mcc$get$posX(this)));
+            mcc$set$motionY(this, (float) (hit.hitVec.yCoord - mcc$get$posY(this)));
+            mcc$set$motionZ(this, (float) (hit.hitVec.zCoord - mcc$get$posZ(this)));
+            float speed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionY(this) * mcc$get$motionY(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
+            mcc$set$posX(this, mcc$get$posX(this) - (mcc$get$motionX(this) / speed * 0.05000000074505806D));
+            mcc$set$posY(this, mcc$get$posY(this) - (mcc$get$motionY(this) / speed * 0.05000000074505806D));
+            mcc$set$posZ(this, mcc$get$posZ(this) - (mcc$get$motionZ(this) / speed * 0.05000000074505806D));
+            playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+            inGround = true;
+            arrowShake = 7;
+            setIsCritical(false);
+            if (inTile.getMaterial() != Material.air) inTile.onEntityCollidedWithBlock(mcc$get$worldObj(this), xTile, yTile, zTile, this);
+        }
+    }
+
+    @Override
+    public boolean mcc$impact(MovingObjectPosition hit) {
+        if (inGround) return true;
+        if (hit.entityHit == null) {
+            // A block hit a modern caller reports (a shield's wall) may have no block in the world behind it: the arrow stops at the hit point
+            // instead of sticking in, as a modern arrow the caller then unsticks. The caller decides what follows (a shield sends it back
+            // out); a real block catches the arrow on its next update.
+            setPosition(hit.hitVec.xCoord, hit.hitVec.yCoord, hit.hitVec.zCoord);
+            mcc$set$motionX(this, 0.0D);
+            mcc$set$motionY(this, 0.0D);
+            mcc$set$motionZ(this, 0.0D);
+            ticksInAir = 0;
+            playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
+            return true;
+        }
+        mcc$hit(hit);
+        return true;
     }
 
     @Override
@@ -200,54 +295,7 @@ public class EntityArrow extends Entity implements IProjectile {
             if (hit != null && hit.entityHit instanceof EntityPlayer player) {
                 if (legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities.mcc$get$disableDamage(player.capabilities) || shootingEntity instanceof EntityPlayer && !((EntityPlayer) shootingEntity).canAttackPlayer(player)) hit = null;
             }
-            if (hit != null) {
-                if (hit.entityHit != null) {
-                    float speed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionY(this) * mcc$get$motionY(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
-                    int amount = MathHelper.ceiling_double_int(speed * damage);
-                    if (getIsCritical()) amount += rand.nextInt(amount / 2 + 2);
-                    DamageSource source = shootingEntity == null ? DamageSource.causeArrowDamage(this, this) : DamageSource.causeArrowDamage(this, shootingEntity);
-                    if (isBurning() && !isEnderman(hit.entityHit)) hit.entityHit.setFire(5);
-                    if (hit.entityHit.attackEntityFrom(source, amount)) {
-                        if (hit.entityHit instanceof EntityLivingBase living) {
-                            if (!mcc$get$worldObj(this).isRemote) living.setArrowCountInEntity(living.getArrowCountInEntity() + 1);
-                            if (knockbackStrength > 0) {
-                                float horizontalSpeed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
-                                if (horizontalSpeed > 0.0F) {
-                                    hit.entityHit.addVelocity(mcc$get$motionX(this) * knockbackStrength * 0.6000000238418579D / horizontalSpeed, 0.1D,
-                                            mcc$get$motionZ(this) * knockbackStrength * 0.6000000238418579D / horizontalSpeed);
-                                }
-                            }
-                        }
-                        playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
-                        if (!isEnderman(hit.entityHit)) setDead();
-                    } else {
-                        mcc$set$motionX(this, mcc$get$motionX(this) * (-0.10000000149011612D));
-                        mcc$set$motionY(this, mcc$get$motionY(this) * (-0.10000000149011612D));
-                        mcc$set$motionZ(this, mcc$get$motionZ(this) * (-0.10000000149011612D));
-                        mcc$set$rotationYaw(this, mcc$get$rotationYaw(this) + (180.0F));
-                        mcc$set$prevRotationYaw(this, mcc$get$prevRotationYaw(this) + (180.0F));
-                        ticksInAir = 0;
-                    }
-                } else {
-                    xTile = hit.blockX;
-                    yTile = hit.blockY;
-                    zTile = hit.blockZ;
-                    inTile = mcc$get$worldObj(this).getBlock(xTile, yTile, zTile);
-                    inData = mcc$get$worldObj(this).getBlockMetadata(xTile, yTile, zTile);
-                    mcc$set$motionX(this, (float) (hit.hitVec.xCoord - mcc$get$posX(this)));
-                    mcc$set$motionY(this, (float) (hit.hitVec.yCoord - mcc$get$posY(this)));
-                    mcc$set$motionZ(this, (float) (hit.hitVec.zCoord - mcc$get$posZ(this)));
-                    float speed = MathHelper.sqrt_double(mcc$get$motionX(this) * mcc$get$motionX(this) + mcc$get$motionY(this) * mcc$get$motionY(this) + mcc$get$motionZ(this) * mcc$get$motionZ(this));
-                    mcc$set$posX(this, mcc$get$posX(this) - (mcc$get$motionX(this) / speed * 0.05000000074505806D));
-                    mcc$set$posY(this, mcc$get$posY(this) - (mcc$get$motionY(this) / speed * 0.05000000074505806D));
-                    mcc$set$posZ(this, mcc$get$posZ(this) - (mcc$get$motionZ(this) / speed * 0.05000000074505806D));
-                    playSound("random.bowhit", 1.0F, 1.2F / (rand.nextFloat() * 0.2F + 0.9F));
-                    inGround = true;
-                    arrowShake = 7;
-                    setIsCritical(false);
-                    if (inTile.getMaterial() != Material.air) inTile.onEntityCollidedWithBlock(mcc$get$worldObj(this), xTile, yTile, zTile, this);
-                }
-            }
+            if (hit != null) mcc$hit(hit);
             mcc$set$posX(this, mcc$get$posX(this) + (mcc$get$motionX(this)));
             mcc$set$posY(this, mcc$get$posY(this) + (mcc$get$motionY(this)));
             mcc$set$posZ(this, mcc$get$posZ(this) + (mcc$get$motionZ(this)));
@@ -339,15 +387,24 @@ public class EntityArrow extends Entity implements IProjectile {
 
     public void setDamage(double damage) {
         this.damage = damage;
+        var a = mcc$vanilla();
+        if (a != null) a.setBaseDamage(damage);
     }
 
     public double getDamage() {
-        return damage;
+        var a = mcc$vanilla();
+        return a != null ? a.getBaseDamage() : damage;
     }
 
+    /** Modern arrows take knockback only from the bow's enchantments: a view keeps it on the arrow (applied by VanillaArrows1710). */
     public void setKnockbackStrength(int strength) {
         knockbackStrength = strength;
+        var a = mcc$vanilla();
+        if (a != null) a.getPersistentData().putInt(mcc$KNOCKBACK, strength);
     }
+
+    /** Persistent-data key of a view's legacy knockback strength. */
+    public static final String mcc$KNOCKBACK = "legacyconnector:knockback";
 
     @Override
     public boolean canAttackWithItem() {
@@ -355,11 +412,18 @@ public class EntityArrow extends Entity implements IProjectile {
     }
 
     public void setIsCritical(boolean critical) {
+        var a = mcc$vanilla();
+        if (a != null) {
+            a.setCritArrow(critical);
+            return;
+        }
         byte flags = dataWatcher.getWatchableObjectByte(16);
         dataWatcher.updateObject(16, (byte) (critical ? flags | 1 : flags & -2));
     }
 
     public boolean getIsCritical() {
+        var a = mcc$vanilla();
+        if (a != null) return a.isCritArrow();
         return (dataWatcher.getWatchableObjectByte(16) & 1) != 0;
     }
 

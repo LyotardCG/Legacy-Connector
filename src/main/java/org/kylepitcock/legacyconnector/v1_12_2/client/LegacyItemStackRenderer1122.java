@@ -22,7 +22,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
  * the mod gave {@code ForgeHooksClient.registerTESRItemStack}, drawing no tile entity at the origin (a fresh one for fast renderers).
  */
 public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRenderer {
-    private final java.util.Map<Class<?>, TileEntity> tiles = new java.util.HashMap<>();
+    private static final java.util.Map<Class<?>, TileEntity> TILES = new java.util.HashMap<>();
 
     public LegacyItemStackRenderer1122() {
         super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
@@ -96,16 +96,25 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             // 1.12 asked the item for the stack's metadata when it looked the model up, just before drawing it; mods use that call to hand
             // the stack to their renderer (Lycanites' parts keep it in a static there)
             item.getMetadata(view);
+            // the item's own renderer, else the global one: mods replace TileEntityItemStackRenderer.instance with a wrapper that draws their
+            // items and forwards the rest to the renderer it replaced (several mods chain that way), down to the base renderer, which draws the
+            // tile entity of ForgeHooksClient.registerTESRItemStack (drawRegisteredTile), as Forge's own base renderer did
             TileEntityItemStackRenderer teisr = item.getTileEntityItemStackRenderer();
-            if (teisr != null && teisr == TileEntityItemStackRenderer.instance && teisr != TileEntityItemStackRenderer.mcc$default) {
-                // a mod replaced the global renderer by a wrapper (Botania's pylon items draw through it); it draws only the items it knows,
-                // so the tile entity renderer path below still runs for the others
-                teisr.renderByItem(view);
-            } else if (teisr != null && teisr != TileEntityItemStackRenderer.instance) {
-                teisr.renderByItem(view); // 1.12 called the one-argument form (it forwards to the two-argument one): Mekanism overrides only that, so its generators, energy cubes and jetpacks drew nothing
-                return;
-            }
-            Class<?> cls = legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.mcc$tesrItem(item, view.getMetadata());
+            if (teisr == null) teisr = TileEntityItemStackRenderer.instance;
+            if (teisr != null) teisr.renderByItem(view); // 1.12 called the one-argument form (it forwards to the two-argument one): Mekanism overrides only that, so its generators, energy cubes and jetpacks drew nothing
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            RenderErrors1122.report("drawing a built-in item model", e);
+        } finally {
+            Tessellator.mcc$reset();
+            RenderContext.end();
+        }
+    }
+
+    /** The tile entity renderer of the class the mod gave ForgeHooksClient.registerTESRItemStack for this item and metadata, if any. */
+    public static void drawRegisteredTile(ItemStack view) {
+        if (view == null || view.isEmpty()) return;
+        try {
+            Class<?> cls = legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.mcc$tesrItem(view.getItem(), view.getMetadata());
             if (cls == null) return;
             TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
             if (dispatcher.renderEngine == null) dispatcher.renderEngine = TextureManager.mcc$instance();
@@ -118,19 +127,19 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
                 renderer.render(null, 0.0D, 0.0D, 0.0D, 0.0F, -1, 1.0F);
                 return;
             }
-            TileEntity te = tiles.get(cls);
-            if (te == null) {
-                var ctor = cls.getDeclaredConstructor();
-                ctor.setAccessible(true);
-                te = (TileEntity) ctor.newInstance();
-                tiles.put(cls, te);
+            TileEntity te;
+            synchronized (TILES) {
+                te = TILES.get(cls);
+                if (te == null) {
+                    var ctor = cls.getDeclaredConstructor();
+                    ctor.setAccessible(true);
+                    te = (TileEntity) ctor.newInstance();
+                    TILES.put(cls, te);
+                }
             }
             dispatcher.render(te, 0.0D, 0.0D, 0.0D, 0.0F, -1, 1.0F);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            RenderErrors1122.report("drawing a built-in item model", e);
-        } finally {
-            Tessellator.mcc$reset();
-            RenderContext.end();
+            RenderErrors1122.report("drawing a registered item tile entity", e);
         }
     }
 }

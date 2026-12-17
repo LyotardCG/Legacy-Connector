@@ -22,7 +22,7 @@ public interface IForgeRegistryEntry<V> {
         private com.google.common.reflect.TypeToken<V> makeToken() {
             try {
                 return new com.google.common.reflect.TypeToken<V>(getClass()) {};
-            } catch (TypeNotPresentException | LinkageError | java.lang.reflect.MalformedParameterizedTypeException e) {
+            } catch (TypeNotPresentException | LinkageError | java.lang.reflect.MalformedParameterizedTypeException | IllegalArgumentException e) {
                 return null;
             }
         }

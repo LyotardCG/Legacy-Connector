@@ -30,7 +30,7 @@ public class ForgeChunkManager {
         net.minecraft.server.level.ServerLevel owner;
 
         @Override
-        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
             net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
             for (Ticket t : liveTickets()) {
                 if (owner == null || t.ticketType != Type.NORMAL || serverLevel(t.world) != owner) continue; // an entity ticket is bound again by its entity
@@ -56,11 +56,11 @@ public class ForgeChunkManager {
 
     private static Store store(net.minecraft.server.level.ServerLevel level) {
         return STORES.computeIfAbsent(level, l -> {
-            Store st = l.getDataStorage().computeIfAbsent(tag -> {
+            Store st = l.getDataStorage().computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<Store>(Store::new, (tag, reg) -> {
                 Store loaded = new Store();
                 loaded.loaded = tag.getList("tickets", 10);
                 return loaded;
-            }, Store::new, STORE_NAME);
+            }, null), STORE_NAME);
             st.owner = l;
             return st;
         });

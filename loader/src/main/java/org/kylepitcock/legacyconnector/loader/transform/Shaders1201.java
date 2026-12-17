@@ -14,6 +14,9 @@ import java.util.regex.Pattern;
  *
  * <p>The old overload is added behind the import, guarded so that a source and its own include files can both carry it. The {@code IViewRotMat} uniform
  * such shaders declare is no longer set by the game and keeps its identity default, which is right: 1.21.1 hands positions over without the view rotation.
+ *
+ * <p>A core shader's {@code "blend"} entry: 1.20.1 applied it every time the shader was bound ({@code ShaderInstance.apply}); 1.21.1 no longer reads
+ * it. It is copied to {@link #BLEND_KEY}, which the runtime applies on bind ({@code Blend1201}); a native mod's stale {@code "blend"} stays unread.
  */
 final class Shaders1201 {
     private Shaders1201() {}
@@ -21,6 +24,9 @@ final class Shaders1201 {
     private static final Pattern SHADER_SOURCE = Pattern.compile("assets/[^/]+/shaders/.+\\.(vsh|fsh|glsl)");
     private static final Pattern FOG_IMPORT = Pattern.compile("(?m)^[ \\t]*#moj_import[ \\t]*<(?:minecraft:)?fog\\.glsl>[ \\t]*\\r?$");
     private static final Pattern OLD_FOG_CALL = Pattern.compile("\\bfog_distance\\s*\\(");
+    private static final Pattern CORE_DEFINITION = Pattern.compile("assets/[^/]+/shaders/core/.+\\.json");
+    /** The key a 1.20.1 core shader's blend entry is copied to (read by the runtime's Blend1201). */
+    static final String BLEND_KEY = "legacyconnector:blend_1201";
 
     /** 1.20.1's function, word for word. */
     static final String FOG_DISTANCE_1201 = """
@@ -43,6 +49,14 @@ final class Shaders1201 {
     static Map<String, byte[]> convertAll(Map<String, byte[]> resources, int[] changed) {
         Map<String, byte[]> out = null;
         for (Map.Entry<String, byte[]> e : resources.entrySet()) {
+            if (CORE_DEFINITION.matcher(e.getKey()).matches()) {
+                byte[] withBlend = keepBlend(e.getValue());
+                if (withBlend == null) continue;
+                if (out == null) out = new LinkedHashMap<>(resources);
+                out.put(e.getKey(), withBlend);
+                changed[0]++;
+                continue;
+            }
             if (!SHADER_SOURCE.matcher(e.getKey()).matches()) continue;
             String converted = convert(new String(e.getValue(), StandardCharsets.UTF_8));
             if (converted == null) continue;
@@ -51,6 +65,20 @@ final class Shaders1201 {
             changed[0]++;
         }
         return out == null ? resources : out;
+    }
+
+    /** The definition with its {@code "blend"} object also under {@link #BLEND_KEY}, or null when it has none (or is not a JSON object). */
+    static byte[] keepBlend(byte[] definition) {
+        try {
+            com.google.gson.JsonElement root = com.google.gson.JsonParser.parseString(new String(definition, StandardCharsets.UTF_8));
+            if (!root.isJsonObject()) return null;
+            com.google.gson.JsonObject o = root.getAsJsonObject();
+            if (!o.has("blend") || !o.get("blend").isJsonObject() || o.has(BLEND_KEY)) return null;
+            o.add(BLEND_KEY, o.get("blend").deepCopy());
+            return new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(o).getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** The source with the old overload behind its fog.glsl import, or null when it needs none. */

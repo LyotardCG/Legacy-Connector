@@ -173,6 +173,13 @@ public class GuiIngame extends Gui {
         return net.minecraft.client.Minecraft.getInstance().gui;
     }
 
+    /** Phantom: the chat (1.12's field name, misspelled as there). */
+    @Deprecated private GuiNewChat persistantChatGUI;
+
+    public static GuiNewChat mcc$get$persistantChatGUI(GuiIngame gui) {
+        return gui.getChatGUI();
+    }
+
     public GuiNewChat getChatGUI() {
         return GuiNewChat.mcc$INSTANCE;
     }

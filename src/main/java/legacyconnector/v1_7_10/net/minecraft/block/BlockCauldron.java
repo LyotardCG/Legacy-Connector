@@ -41,7 +41,7 @@ public class BlockCauldron extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (iconTop == null && mcc$vanilla != null) return super.getIcon(side, meta);
+        if (mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         return side == 1 ? iconTop : side == 0 ? iconBottom : blockIcon;
     }
 
@@ -90,6 +90,8 @@ public class BlockCauldron extends Block {
 
     @Override
     public int getRenderType() {
+        // coremod place (CoremodSitesBlockRender.CAULDRON_RENDER_TYPE): the constant 24 a hook answers in its stead
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE.listed()) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE, this, 24);
         return 24;
     }
 

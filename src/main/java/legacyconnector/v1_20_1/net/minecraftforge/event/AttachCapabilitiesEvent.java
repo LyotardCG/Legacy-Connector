@@ -5,13 +5,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ICapabilityProvider;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.eventbus.api.Event;
 
 /**
  * Forge 1.20.1's event for attaching capability providers to block entities, entities, stacks and levels. The runtime fires it once per object
- * ({@code Caps1201.attach}); the providers it collects answer the object's {@code getCapability} calls.
+ * ({@code Caps1201.attach}); the providers it collects answer the object's {@code getCapability} calls. A {@code GenericEvent}, as on Forge: a mod's
+ * generic listener whose handler takes {@code GenericEvent} (a method reference the bus cannot read the type of) gets it cast to that. Its generic type
+ * is the object's own class, so the bus filters it by {@code isInstance} of the listener's type, not by the type ({@code ForgeApi1201}).
  */
-public class AttachCapabilitiesEvent<T> extends Event {
+public class AttachCapabilitiesEvent<T> extends legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.GenericEvent<T> {
     private final T object;
     private final Map<ResourceLocation, ICapabilityProvider> caps = new LinkedHashMap<>();
 
@@ -44,7 +45,14 @@ public class AttachCapabilitiesEvent<T> extends Event {
         return Collections.unmodifiableMap(caps);
     }
 
+    private final java.util.List<Runnable> listeners = new java.util.ArrayList<>();
+
+    /** Forge 1.20.1: an invalidation listener; a mod building its own CapabilityDispatcher passes {@link #getListeners()} on. */
     public void addListener(Runnable listener) {
-        // invalidation listeners are not supported: providers live as long as their object
+        listeners.add(listener);
+    }
+
+    public java.util.List<Runnable> getListeners() {
+        return Collections.unmodifiableList(listeners);
     }
 }

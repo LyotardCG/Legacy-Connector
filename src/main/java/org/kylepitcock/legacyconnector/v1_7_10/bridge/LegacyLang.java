@@ -19,10 +19,17 @@ public final class LegacyLang {
         if (key == null) return null;
         String registered = GeneratedTranslations.get("en_US", key);
         if (registered != null) return registered;
+        String tag = OreDictBridge.tagTranslation(key);
+        if (tag != null) return tag;
+        // the accessory slot tags the Baubles bridge fills (curios:ring, ...): named as the accessory mod names the slot
+        if (key.startsWith("tag.item.curios.") && key.indexOf('.', "tag.item.curios.".length()) < 0) {
+            String slot = "curios.identifier." + key.substring("tag.item.curios.".length());
+            if (lang.has(slot)) return lang.getOrDefault(slot, key);
+        }
         String generic = VanillaNames.genericName(key);
         if (generic != null) return generic;
         String modern = legacyconnector.v1_7_10.net.minecraft.util.StatCollector.mcc$modernKey(key);
-        if (modern == null || modern.equals(key) || !lang.has(modern)) return null;
+        if (modern == null || modern.equals(key) || !lang.has(modern)) return org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(lang, key);
         return lang.getOrDefault(modern, key);
     }
 }

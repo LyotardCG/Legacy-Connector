@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.client.particle;
 
+import legacyconnector.v1_7_10.net.minecraft.client.renderer.ActiveRenderInfo;
 import org.kylepitcock.legacyconnector.core.flags.Flags;
 import java.util.ArrayList;
 import java.util.List;
@@ -157,14 +158,56 @@ public class EffectRenderer {
      */
     public void mcc$render(float partialTicks, float rx, float rxz, float rz, float ryz, float rxy, net.minecraft.client.renderer.culling.Frustum frustum,
             boolean cullBuiltIn, boolean cullMods) {
+        mcc$renderLayers(0, fxLayers.length - 1, partialTicks, rx, rxz, rz, ryz, rxy, frustum, cullBuiltIn, cullMods);
+    }
+
+    /** The culling of the frame being drawn, for renderParticles / renderLitParticles (set by the layer's particle pass). */
+    private static net.minecraft.client.renderer.culling.Frustum mcc$frameFrustum;
+    private static boolean mcc$frameCullBuiltIn, mcc$frameCullMods;
+
+    public static void mcc$beginFrame(net.minecraft.client.renderer.culling.Frustum frustum, boolean cullBuiltIn, boolean cullMods) {
+        mcc$frameFrustum = frustum;
+        mcc$frameCullBuiltIn = cullBuiltIn;
+        mcc$frameCullMods = cullMods;
+    }
+
+    public static void mcc$endFrame() {
+        mcc$frameFrustum = null;
+    }
+
+    /**
+     * Whether a renderer class replaces renderParticles / renderLitParticles (a mod's own EffectRenderer put into
+     * Minecraft.effectRenderer, such as DragonAPI's ThrottleableEffectRenderer, which draws its own lists and those of the
+     * particle engines it delegates to): its particles are not in this renderer's layers, so the frame must call its methods.
+     */
+    private static final ClassValue<Boolean> mcc$OWN_RENDER = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("renderParticles", Entity.class, float.class).getDeclaringClass() != EffectRenderer.class
+                        || type.getMethod("renderLitParticles", Entity.class, float.class).getDeclaringClass() != EffectRenderer.class;
+            } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /** Whether this renderer draws through its own renderParticles / renderLitParticles. */
+    public boolean mcc$ownRender() {
+        return mcc$OWN_RENDER.get(getClass());
+    }
+
+    private void mcc$renderLayers(int from, int to, float partialTicks, float rx, float rxz, float rz, float ryz, float rxy,
+            net.minecraft.client.renderer.culling.Frustum frustum, boolean cullBuiltIn, boolean cullMods) {
         if (frustum == null) cullBuiltIn = cullMods = false;
         boolean cull = cullBuiltIn || cullMods;
         Tessellator t = Tessellator.mcc$get$instance();
-        for (int layer = 0; layer < fxLayers.length; layer++) {
+        for (int layer = from; layer <= to; layer++) {
             List<EntityFX> list = fxLayers[layer];
             if (list.isEmpty()) continue;
             if (layer == 0) RenderContext.bindTexture(TextureLocations.modern(particleTextures.getResourceDomain(), particleTextures.getResourcePath()));
             if (layer == 1 || layer == 2) RenderContext.bindTexture(TextureLocations.modern(BLOCKS.getResourceDomain(), BLOCKS.getResourcePath()));
+            if (layer <= 2) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F); // renderParticles reset the colour per layer: a particle's glColor tinted the next layers
             List<EntityFX> snapshot = mcc$snapshot;
             snapshot.clear();
             for (int i = 0, n = list.size(); i < n; i++) snapshot.add(list.get(i)); // (addAll copies through a new array)
@@ -192,10 +235,16 @@ public class EffectRenderer {
         }
     }
 
+    /** 1.7.10: draws the unlit layers (0 to 2) facing the camera basis of ActiveRenderInfo. */
     public void renderParticles(Entity viewer, float partialTicks) {
+        mcc$renderLayers(0, 2, partialTicks, ActiveRenderInfo.rotationX, ActiveRenderInfo.rotationXZ, ActiveRenderInfo.rotationZ,
+                ActiveRenderInfo.rotationYZ, ActiveRenderInfo.rotationXY, mcc$frameFrustum, mcc$frameCullBuiltIn, mcc$frameCullMods);
     }
 
+    /** 1.7.10: draws the lit layer (3), whose particles bind their own textures. */
     public void renderLitParticles(Entity viewer, float partialTicks) {
+        mcc$renderLayers(3, 3, partialTicks, ActiveRenderInfo.rotationX, ActiveRenderInfo.rotationXZ, ActiveRenderInfo.rotationZ,
+                ActiveRenderInfo.rotationYZ, ActiveRenderInfo.rotationXY, mcc$frameFrustum, mcc$frameCullBuiltIn, mcc$frameCullMods);
     }
 
     public void clearEffects(World world) {

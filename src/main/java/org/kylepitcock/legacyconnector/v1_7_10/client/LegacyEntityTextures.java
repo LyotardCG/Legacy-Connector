@@ -54,6 +54,52 @@ public final class LegacyEntityTextures {
         return location;
     }
 
+    /** The composed 1.7.10 painting sheet (256x256 at 16 px per block; 1.14 split it into one file per painting). */
+    public static final ResourceLocation PAINTINGS_LEGACY = ResourceLocation.withDefaultNamespace("textures/painting/legacy/paintings_kristoffer_zetterstrand.png");
+    private static boolean donePaintings;
+
+    /**
+     * 1.7.10's {@code textures/painting/paintings_kristoffer_zetterstrand.png}: every painting at the offset of its {@code EnumArt} and the
+     * back at (192, 0). Mods draw paintings from that sheet themselves (Gany's Surface's painting items: a tessellated quad with UVs of
+     * {@code offsetX/256}...); the modern game has only {@code textures/painting/<name>.png}, so the sheet is composed once from those.
+     */
+    public static ResourceLocation paintings() {
+        if (donePaintings || !RenderSystem.isOnRenderThread()) return PAINTINGS_LEGACY;
+        donePaintings = true;
+        var rm = Minecraft.getInstance().getResourceManager();
+        int s = 1;
+        try {
+            var back = rm.getResource(ResourceLocation.withDefaultNamespace("textures/painting/back.png"));
+            if (back.isPresent()) try (InputStream in = back.get().open(); NativeImage b = NativeImage.read(in)) {
+                s = Math.max(1, b.getWidth() / 16);
+            }
+            NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256 * s, 256 * s, true);
+            place(rm, "back", sheet, 192, 0, 16, 16, s);
+            for (var art : legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting.EnumArt.values()) {
+                place(rm, art.mcc$id().getPath(), sheet, art.offsetX, art.offsetY, art.sizeX, art.sizeY, s);
+            }
+            Minecraft.getInstance().getTextureManager().register(PAINTINGS_LEGACY, new DynamicTexture(sheet));
+        } catch (java.io.IOException | RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy painting sheet: {}", e.toString());
+        }
+        return PAINTINGS_LEGACY;
+    }
+
+    /** Draws a modern painting file, resampled (nearest) into a w x h rectangle of the legacy sheet at (x, y) (legacy pixels, s = pixels per legacy pixel). */
+    private static void place(net.minecraft.server.packs.resources.ResourceManager rm, String name, NativeImage to, int x, int y, int w, int h, int s) throws java.io.IOException {
+        var res = rm.getResource(ResourceLocation.withDefaultNamespace("textures/painting/" + name + ".png"));
+        if (res.isEmpty()) return;
+        try (InputStream in = res.get().open(); NativeImage from = NativeImage.read(in)) {
+            int tw = w * s, th = h * s;
+            for (int dy = 0; dy < th; dy++) {
+                for (int dx = 0; dx < tw; dx++) {
+                    int sx = dx * from.getWidth() / tw, sy = dy * from.getHeight() / th, px = x * s + dx, py = y * s + dy;
+                    if (px < to.getWidth() && py < to.getHeight()) to.setPixelRGBA(px, py, from.getPixelRGBA(sx, sy));
+                }
+            }
+        }
+    }
+
     private static final ResourceLocation BAT = ResourceLocation.withDefaultNamespace("textures/entity/bat.png");
     /** The composed legacy bat sheet (64x64, the layout of 1.7.10's and 1.12's ModelBat). */
     public static final ResourceLocation BAT_LEGACY = ResourceLocation.withDefaultNamespace("textures/entity/legacy/bat_64.png");

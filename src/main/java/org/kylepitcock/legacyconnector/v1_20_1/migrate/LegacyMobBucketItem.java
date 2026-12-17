@@ -53,6 +53,11 @@ public class LegacyMobBucketItem extends MobBucketItem {
         return new LegacyMobBucketItem(entityType, fluid, emptySound, properties);
     }
 
+    /** Forge's protected {@code MobBucketItem.getFishType()}: the entity type the mod's supplier names (the base class only holds a placeholder). */
+    public EntityType<?> getFishType() {
+        return entityType.get();
+    }
+
     @Override
     protected void playEmptySound(Player player, LevelAccessor level, BlockPos pos) {
         SoundEvent sound = emptySound.get();

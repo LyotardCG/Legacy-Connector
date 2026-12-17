@@ -1,0 +1,12 @@
+# STARTUP SMOKE (a): 1.7.10 mods whose coremods touch global state while the jars are translated (log filters, class loader hooks, transformers).
+# The 0.5.7 regression (a coremod's log filter stopped the launch of FTB Infinity Evolved) would end this suite without "Done" / the self test.
+1.7.10 INpureCore-[1.7.10]1.0.0B9-62
+1.7.10 CodeChickenCore-1.7.10-1.0.7.48
+1.7.10 CodeChickenLib-1.7.10-1.1.3.138
+1.7.10 CoFHCore-[1.7.10]3.1.4-329
+1.7.10 CoFHLib-[1.7.10]1.2.1-185
+1.7.10 NotEnoughItems-1.7.10-1.0.5.120
+1.7.10 ForgeMultipart-1.7.10-1.2.0.345
+1.7.10 Baubles-1.7.10
+1.7.10 appliedenergistics2-rv3-beta-6
+1.7.10 Waila-1.5.10

@@ -43,7 +43,7 @@ public final class PlayerInventoryNetworkB173 {
         if(installed)return;installed=true;
         LegacyNetwork.registerReceiver(FAMILY,PlayerInventoryNetworkB173::receive);
         PlayerApiLifecycleB173.installSnapshotSink(PlayerInventoryNetworkB173::synchronize);
-        var bus=net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        var bus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event)->SESSIONS.remove(event.getEntity().getUUID()));
         bus.addListener((net.minecraftforge.event.server.ServerStoppedEvent event)->SESSIONS.clear());
     }

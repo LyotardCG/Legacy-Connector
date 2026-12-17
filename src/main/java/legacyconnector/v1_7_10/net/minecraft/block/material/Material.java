@@ -38,7 +38,13 @@ public class Material {
     public static final Material dragonEgg = new Material(MapColor.foliageColor).setNoPushMobility();
     public static final Material portal = new MaterialPortal(MapColor.airColor).setImmovableMobility();
     public static final Material cake = new Material(MapColor.airColor).setNoPushMobility();
-    public static final Material web = new Material(MapColor.clothColor).setRequiresTool().setNoPushMobility();
+    /** 1.7.10's MaterialWeb: entities pass through cobwebs (slowed), so it does not block movement. */
+    public static final Material web = new Material(MapColor.clothColor) {
+        @Override
+        public boolean blocksMovement() {
+            return false;
+        }
+    }.setRequiresTool().setNoPushMobility();
     public static final Material piston = new Material(MapColor.stoneColor).setImmovableMobility();
 
     private boolean canBurn;

@@ -51,8 +51,8 @@ public class EntityItemFrame extends EntityHanging {
         if (frame != null) {
             // village pieces (Immersive Engineering's house) fill frames on a worldgen thread, where the neighbour update
             // would wait on the server thread for the chunk being generated
-            boolean serverThread = frame.level().getServer() == null || frame.level().getServer().isSameThread();
-            frame.setItem(ItemStack.mcc$toModern(one), serverThread);
+            boolean update = frame.isAddedToLevel() && (frame.level().getServer() == null || frame.level().getServer().isSameThread());
+            frame.setItem(ItemStack.mcc$toModern(one), update);
             return;
         }
         this.displayed = one;

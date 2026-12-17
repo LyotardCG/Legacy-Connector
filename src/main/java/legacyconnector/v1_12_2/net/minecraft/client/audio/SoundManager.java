@@ -8,6 +8,15 @@ public class SoundManager {
     public static final SoundManager mcc$INSTANCE = new SoundManager(SoundHandler.mcc$INSTANCE, null);
 
     public final SoundHandler sndHandler;
+
+    /** Restarts the sound engine (mods call it after adding sounds); the modern sound manager reloads its engine. */
+    public void reloadSoundSystem() {
+        try {
+            net.minecraft.client.Minecraft.getInstance().getSoundManager().reload();
+        } catch (RuntimeException | LinkageError e) {
+            // no client sound engine
+        }
+    }
     /** The paulscode sound system as mods reach it by reflection (named sources). */
     public final SoundSystemStarterThread sndSystem = new SoundSystemStarterThread();
 

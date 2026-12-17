@@ -130,6 +130,10 @@ public class TileEntity {
     }
 
     public double getDistanceFrom(double x, double y, double z) {
+        // both where they show in the world: a tile entity on a ship measures from the ship (see WorldPositions)
+        if (org.kylepitcock.legacyconnector.core.WorldPositions.active() && worldObj != null) {
+            return org.kylepitcock.legacyconnector.core.WorldPositions.distanceSq(worldObj.mcc$levelObject(), xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, x, y, z);
+        }
         double dx = xCoord + 0.5D - x, dy = yCoord + 0.5D - y, dz = zCoord + 0.5D - z;
         return dx * dx + dy * dy + dz * dz;
     }

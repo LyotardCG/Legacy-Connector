@@ -1,0 +1,135 @@
+# Class renames and moves (old TAB new TAB provenance). Provenance: gen = emitted by tools/dev/version_index.py emit (replaced on every run),
+# hand = curated; a hand row for the same old name wins over a generated one.
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureManager	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager	hand
+net/minecraft/world/level/StructureFeatureManager	net/minecraft/world/level/StructureManager	hand
+net/minecraft/core/SerializableUUID	net/minecraft/core/UUIDUtil	hand
+net/minecraft/tags/ConfiguredStructureTags	net/minecraft/tags/StructureTags	hand
+net/minecraft/world/level/biome/BiomeSource$StepFeatureData	net/minecraft/world/level/biome/FeatureSorter$StepFeatureData	hand
+net/minecraft/client/renderer/item/ItemProperties$CompassWobble	net/minecraft/client/renderer/item/CompassItemPropertyFunction$CompassWobble	hand
+net/minecraft/world/level/levelgen/feature/IcePatchFeature	net/minecraft/world/level/levelgen/feature/IcePatchFeature	hand
+# Tag.Builder held a tag's entries with their source; 1.19 kept that as TagLoader's List<EntryWithSource> (TagBuilder1182 is that list, the
+# loader creates its lists as TagBuilder1182: TagLoaderLegacyBuilderMixin); 1.21.1's TagBuilder is only the data-generation builder
+net/minecraft/tags/Tag$Builder	org/kylepitcock/legacyconnector/v1_18_2/migrate/TagBuilder1182	hand
+net/minecraft/tags/Tag$BuilderEntry	net/minecraft/tags/TagLoader$EntryWithSource	hand
+# Tag (a tag's resolved values) is gone from 1.19 on; mods still meet it as the tag lookup of their own Tag.Entry kinds (LegacyTagEntry1182). The
+# same stand-in as stage A2's row (1.17.1 jars arrive here already renamed)
+net/minecraft/tags/Tag	org/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171	hand
+net/minecraft/network/syncher/EntityDataSerializers$10	net/minecraft/network/syncher/EntityDataSerializers$10	hand
+net/minecraft/client/gui/chat/ChatListener	net/minecraft/client/gui/chat/ChatListener	hand
+net/minecraft/client/gui/screens/worldselection/WorldPreset	net/minecraft/client/gui/screens/worldselection/WorldPreset	hand
+net/minecraft/network/protocol/game/ClientboundBlockBreakAckPacket	net/minecraft/network/protocol/game/ClientboundBlockBreakAckPacket	hand
+net/minecraft/advancements/critereon/ItemPickedUpByEntityTrigger$TriggerInstance	net/minecraft/advancements/critereon/PickedUpItemTrigger$TriggerInstance	gen
+net/minecraft/advancements/critereon/LocationTrigger$TriggerInstance	net/minecraft/advancements/critereon/PlayerTrigger$TriggerInstance	gen
+net/minecraft/data/tags/ConfiguredStructureTagsProvider	net/minecraft/data/tags/StructureTagsProvider	gen
+net/minecraft/network/chat/TranslatableFormatException	net/minecraft/network/chat/contents/TranslatableFormatException	gen
+net/minecraft/server/WorldStem$InitConfig	net/minecraft/server/WorldLoader$InitConfig	gen
+net/minecraft/server/WorldStem$WorldDataSupplier	net/minecraft/server/WorldLoader$WorldDataSupplier	gen
+net/minecraft/tags/Tag$Entry	net/minecraft/tags/TagEntry	gen
+net/minecraft/util/datafix/fixes/PoiTypeRename	net/minecraft/util/datafix/fixes/PoiTypeRenameFix	gen
+net/minecraft/world/level/levelgen/RandomSource	net/minecraft/util/RandomSource	gen
+net/minecraft/world/level/levelgen/feature/BaseDiskFeature	net/minecraft/world/level/levelgen/feature/DiskFeature	gen
+net/minecraft/world/level/levelgen/structure/BuriedTreasurePieces	net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces	gen
+net/minecraft/world/level/levelgen/structure/BuriedTreasurePieces$BuriedTreasurePiece	net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece	gen
+net/minecraft/world/level/levelgen/structure/DesertPyramidPiece	net/minecraft/world/level/levelgen/structure/structures/DesertPyramidPiece	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$1	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$1	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$2	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$2	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$3	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$3	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$4	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$4	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$EndCityPiece	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece	gen
+net/minecraft/world/level/levelgen/structure/EndCityPieces$SectionGenerator	net/minecraft/world/level/levelgen/structure/structures/EndCityPieces$SectionGenerator	gen
+net/minecraft/world/level/levelgen/structure/IglooPieces	net/minecraft/world/level/levelgen/structure/structures/IglooPieces	gen
+net/minecraft/world/level/levelgen/structure/IglooPieces$IglooPiece	net/minecraft/world/level/levelgen/structure/structures/IglooPieces$IglooPiece	gen
+net/minecraft/world/level/levelgen/structure/NetherFossilPieces	net/minecraft/world/level/levelgen/structure/structures/NetherFossilPieces	gen
+net/minecraft/world/level/levelgen/structure/NetherFossilPieces$NetherFossilPiece	net/minecraft/world/level/levelgen/structure/structures/NetherFossilPieces$NetherFossilPiece	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$1	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$1	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitDoubleXRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitDoubleXRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitDoubleXYRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitDoubleXYRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitDoubleYRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitDoubleYRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitDoubleYZRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitDoubleYZRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitDoubleZRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitDoubleZRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitSimpleRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitSimpleRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$FitSimpleTopRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$FitSimpleTopRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$MonumentBuilding	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$MonumentBuilding	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$MonumentRoomFitter	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$MonumentRoomFitter	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentCoreRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentCoreRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentDoubleXRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentDoubleXRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentDoubleXYRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentDoubleXYRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentDoubleYRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentDoubleYRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentDoubleYZRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentDoubleYZRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentDoubleZRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentDoubleZRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentEntryRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentEntryRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentPenthouse	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPenthouse	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentPiece	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPiece	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentSimpleRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentSimpleRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentSimpleTopRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentSimpleTopRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$OceanMonumentWingRoom	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentWingRoom	gen
+net/minecraft/world/level/levelgen/structure/OceanMonumentPieces$RoomDefinition	net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$RoomDefinition	gen
+net/minecraft/world/level/levelgen/structure/OceanRuinPieces	net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces	gen
+net/minecraft/world/level/levelgen/structure/OceanRuinPieces$1	net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces$1	gen
+net/minecraft/world/level/levelgen/structure/OceanRuinPieces$OceanRuinPiece	net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces$OceanRuinPiece	gen
+net/minecraft/world/level/levelgen/structure/RuinedPortalPiece	net/minecraft/world/level/levelgen/structure/structures/RuinedPortalPiece	gen
+net/minecraft/world/level/levelgen/structure/RuinedPortalPiece$Properties	net/minecraft/world/level/levelgen/structure/structures/RuinedPortalPiece$Properties	gen
+net/minecraft/world/level/levelgen/structure/RuinedPortalPiece$VerticalPlacement	net/minecraft/world/level/levelgen/structure/structures/RuinedPortalPiece$VerticalPlacement	gen
+net/minecraft/world/level/levelgen/structure/ShipwreckPieces	net/minecraft/world/level/levelgen/structure/structures/ShipwreckPieces	gen
+net/minecraft/world/level/levelgen/structure/ShipwreckPieces$ShipwreckPiece	net/minecraft/world/level/levelgen/structure/structures/ShipwreckPieces$ShipwreckPiece	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$1	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$1	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$2	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$2	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$3	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$3	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$ChestCorridor	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$ChestCorridor	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$FillerCorridor	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$FillerCorridor	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$FiveCrossing	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$FiveCrossing	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$LeftTurn	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$LeftTurn	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$Library	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$Library	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$PieceWeight	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$PieceWeight	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$PortalRoom	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$PortalRoom	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$PrisonHall	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$PrisonHall	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$RightTurn	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$RightTurn	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$RoomCrossing	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$RoomCrossing	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$SmoothStoneSelector	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$SmoothStoneSelector	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$StairsDown	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$StairsDown	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$StartPiece	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$StartPiece	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$Straight	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$Straight	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$StraightStairsDown	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$StraightStairsDown	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$StrongholdPiece	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$StrongholdPiece	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$StrongholdPiece$SmallDoorType	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$StrongholdPiece$SmallDoorType	gen
+net/minecraft/world/level/levelgen/structure/StrongholdPieces$Turn	net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$Turn	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$FirstFloorRoomCollection	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$FloorRoomCollection	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FloorRoomCollection	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$MansionGrid	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$MansionGrid	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$MansionPiecePlacer	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$MansionPiecePlacer	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$PlacementData	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$PlacementData	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$SecondFloorRoomCollection	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$SecondFloorRoomCollection	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$SimpleGrid	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$SimpleGrid	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$ThirdFloorRoomCollection	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$ThirdFloorRoomCollection	gen
+net/minecraft/world/level/levelgen/structure/WoodlandMansionPieces$WoodlandMansionPiece	net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$WoodlandMansionPiece	gen
+# 1.19 replaced the text component classes with MutableComponent + ComponentContents: stand-ins that are real 1.21.1 components (Legacy*Component1182)
+net/minecraft/network/chat/BaseComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182	hand
+net/minecraft/network/chat/TextComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyTextComponent1182	hand
+net/minecraft/network/chat/TranslatableComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyTranslatableComponent1182	hand
+net/minecraft/network/chat/KeybindComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyKeybindComponent1182	hand
+# the ChatType enum became registry entries in 1.19 (Chat1182 maps the calls that took one)
+net/minecraft/network/chat/ChatType	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyChatType1182	hand
+net/minecraft/server/network/TextFilter$FilteredText	org/kylepitcock/legacyconnector/v1_18_2/migrate/FilteredText1182	hand
+# 1.19 removed biome categories (biome tags say what a biome is)
+net/minecraft/world/level/biome/Biome$BiomeCategory	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeCategory1182	hand
+# 1.19 renamed the painting motive to painting variant (stage D takes it from there: the (II) constructor, the registry), and dropped OreBlock for
+# DropExperienceBlock (same constructors; the UniformInt one is a row of mc-calls)
+net/minecraft/world/entity/decoration/Motive	net/minecraft/world/entity/decoration/PaintingVariant	hand
+net/minecraft/world/level/block/OreBlock	net/minecraft/world/level/block/DropExperienceBlock	hand
+net/minecraft/commands/synchronization/ArgumentSerializer	org/kylepitcock/legacyconnector/v1_18_2/migrate/ArgumentSerializer1182	hand
+net/minecraft/commands/synchronization/EmptyArgumentSerializer	org/kylepitcock/legacyconnector/v1_18_2/migrate/EmptyArgumentSerializer1182	hand
+# the 1.19 structure rework: 1.18.2 structure features, configured structure features and piece generators are stand-ins over 1.21.1 structures
+net/minecraft/world/level/levelgen/feature/StructureFeature	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureFeature1182	hand
+net/minecraft/world/level/levelgen/feature/ConfiguredStructureFeature	org/kylepitcock/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182	hand
+net/minecraft/world/level/levelgen/structure/pieces/PieceGeneratorSupplier	org/kylepitcock/legacyconnector/v1_18_2/world/structure/PieceGeneratorSupplier1182	hand
+net/minecraft/world/level/levelgen/structure/pieces/PieceGeneratorSupplier$Context	org/kylepitcock/legacyconnector/v1_18_2/world/structure/PieceGeneratorSupplier1182$Context	hand
+net/minecraft/world/level/levelgen/structure/pieces/PieceGenerator	org/kylepitcock/legacyconnector/v1_18_2/world/structure/PieceGenerator1182	hand
+net/minecraft/world/level/levelgen/structure/pieces/PieceGenerator$Context	org/kylepitcock/legacyconnector/v1_18_2/world/structure/PieceGenerator1182$Context	hand
+net/minecraft/world/level/levelgen/structure/PostPlacementProcessor	org/kylepitcock/legacyconnector/v1_18_2/world/structure/PostPlacementProcessor1182	hand
+net/minecraft/world/level/levelgen/feature/configurations/JigsawConfiguration	org/kylepitcock/legacyconnector/v1_18_2/world/structure/JigsawConfiguration1182	hand
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$PieceFactory	org/kylepitcock/legacyconnector/v1_18_2/world/structure/JigsawPlacement1182$PieceFactory	hand
+net/minecraft/world/level/chunk/FeatureAccess	net/minecraft/world/level/chunk/StructureAccess	hand

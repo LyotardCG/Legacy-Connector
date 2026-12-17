@@ -95,7 +95,8 @@ public final class Animations147 {
         }
         uploadToImage(mc, e);
         if (e.sprite == null) return;
-        TextureAtlas atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+        TextureAtlas atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
+        if (atlas == null) return;
         TextureAtlasSprite sprite = atlas.getSprite(e.sprite);
         if (sprite == null || sprite.contents().name().getPath().equals("missingno")) {
             if (e.frames == 0 && e.errors++ == 0) LOG.log(System.Logger.Level.INFO, "Texture animation " + fx.getClass().getName() + ": tile " + fx.iconIndex + " of " + e.sheet + " has no sprite (" + e.sprite + ")");

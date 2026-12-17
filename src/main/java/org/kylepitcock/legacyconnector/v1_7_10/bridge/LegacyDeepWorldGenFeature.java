@@ -25,15 +25,22 @@ public final class LegacyDeepWorldGenFeature extends Feature<LegacyDeepWorldGenF
 
     @Override
     public boolean place(FeaturePlaceContext<Config> ctx) {
+        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
         try {
-            return DeepLayer1710.place(ctx.level(), ctx.config().generator(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4, ctx.origin().getY());
-        } catch (RuntimeException | LinkageError e) {
-            // world generation must never throw (a generator's own failures are logged by DeepLayer1710)
-            int n = FAILURES.incrementAndGet();
-            if (n <= 3 || n % 200 == 0) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").error("Deep layer feature {} failed ({} failures so far)", ctx.config().generator(), n, e);
+            if (org.kylepitcock.legacyconnector.core.worldgen.LegacyWorldGenFeature.legacyGeneratorsOff()) return false;
+            org.kylepitcock.legacyconnector.core.SafeLog.repair();
+            try {
+                return DeepLayer1710.place(ctx.level(), ctx.config().generator(), ctx.origin().getX() >> 4, ctx.origin().getZ() >> 4, ctx.origin().getY());
+            } catch (RuntimeException | LinkageError e) {
+                // world generation must never throw (a generator's own failures are logged by DeepLayer1710)
+                int n = FAILURES.incrementAndGet();
+                if (n <= 3 || n % 200 == 0) {
+                    org.kylepitcock.legacyconnector.core.SafeLog.error(org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen"), "Deep layer feature {} failed ({} failures so far)", ctx.config().generator(), n, e);
+                }
+                return false;
             }
-            return false;
+        } finally {
+            org.kylepitcock.legacyconnector.core.ServerWork.exit();
         }
     }
 }

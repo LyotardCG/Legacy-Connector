@@ -51,7 +51,7 @@ public final class SheetCutter {
                 int seen = 0;
                 // the paths of the last png-holding static field read, when that read is more recent than the last png literal
                 Set<String> lastField = null;
-                for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
                     if (insn instanceof LdcInsnNode ldc && ldc.cst instanceof String s) {
                         if (s.toLowerCase(Locale.ROOT).endsWith(".png")) {
                             // a literal stored into an array element (TE's Proxy fills String[] with its renderers' textures, then preloads and passes them on)
@@ -119,7 +119,7 @@ public final class SheetCutter {
         for (ClassNode node : nodes) {
             for (MethodNode method : node.methods) {
                 if (method.instructions == null) continue;
-                for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
                     if (!(insn instanceof FieldInsnNode put) || put.getOpcode() != Opcodes.PUTSTATIC || !put.desc.equals("Ljava/lang/String;")) continue;
                     AbstractInsnNode prev = put.getPrevious();
                     while (prev != null && prev.getOpcode() < 0) prev = prev.getPrevious();

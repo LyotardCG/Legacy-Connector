@@ -26,6 +26,17 @@ public class ItemMultiTexture extends ItemBlock {
         setHasSubtypes(true);
     }
 
+    /** The item of a vanilla block that 1.7.10 gave an ItemMultiTexture (sapling, flowers, logs...): its subtype names, the modern item behind it. */
+    public ItemMultiTexture(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
+        super(info, block);
+        this.field_150945_b = block;
+        this.field_150942_c = names;
+        this.field_150946_c = stack -> {
+            int meta = stack == null ? 0 : stack.getItemDamage();
+            return names.length == 0 ? "" : names[Math.max(0, Math.min(meta, names.length - 1))];
+        };
+    }
+
     public ItemMultiTexture(Block block, Block iconBlock, String[] names) {
         this(block, iconBlock, stack -> {
             int meta = stack.getItemDamage();

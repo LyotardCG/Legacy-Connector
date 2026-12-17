@@ -242,6 +242,10 @@ public class Configuration {
                 prop = new Property(prop.getName(), prop.getString(), type);
                 cat.put(key, prop);
             }
+            if (!isChild && type == Property.Type.BOOLEAN) { // a toggle the player never changed follows the mod's current default (core.ConfigDefaults)
+                String follow = org.kylepitcock.legacyconnector.core.ConfigDefaults.follow(file, category, key, prop.getString(), defaultValue);
+                if (follow != null) prop.set(follow);
+            }
             prop.setDefaultValue(defaultValue);
             prop.comment = comment;
             return prop;
@@ -250,6 +254,7 @@ public class Configuration {
             prop.setValue(defaultValue);
             prop.comment = comment;
             cat.put(key, prop);
+            if (!isChild && type == Property.Type.BOOLEAN) org.kylepitcock.legacyconnector.core.ConfigDefaults.created(file, category, key, defaultValue);
             return prop;
         }
         return null;
@@ -627,6 +632,7 @@ public class Configuration {
                 }
             }
             resetChangedState();
+            org.kylepitcock.legacyconnector.core.ConfigDefaults.saved(file);
         } catch (IOException e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Config").error("Error while saving config {}", fileName, e);
         }
@@ -678,5 +684,73 @@ public class Configuration {
     }
 
     public static void enableGlobalConfig() {
+    }
+
+    /**
+     * Forge's reader for config files: it reads the byte-order mark (UTF-8, UTF-16 BE/LE, UTF-32 BE/LE) and decodes the rest with that
+     * encoding, or with the given default when there is none. Mods read their own JSON and text configs through it.
+     */
+    public static class UnicodeInputStreamReader extends java.io.Reader {
+        private final java.io.InputStreamReader input;
+
+        public UnicodeInputStreamReader(java.io.InputStream source, String encoding) throws IOException {
+            java.io.PushbackInputStream in = new java.io.PushbackInputStream(source, 4);
+            byte[] bom = new byte[4];
+            int read = in.read(bom, 0, 4);
+            int skip = 0;
+            String enc = encoding;
+            if (read >= 4 && bom[0] == 0 && bom[1] == 0 && (bom[2] & 0xFF) == 0xFE && (bom[3] & 0xFF) == 0xFF) {
+                enc = "UTF-32BE";
+                skip = 4;
+            } else if (read >= 4 && (bom[0] & 0xFF) == 0xFF && (bom[1] & 0xFF) == 0xFE && bom[2] == 0 && bom[3] == 0) {
+                enc = "UTF-32LE";
+                skip = 4;
+            } else if (read >= 3 && (bom[0] & 0xFF) == 0xEF && (bom[1] & 0xFF) == 0xBB && (bom[2] & 0xFF) == 0xBF) {
+                enc = "UTF-8";
+                skip = 3;
+            } else if (read >= 2 && (bom[0] & 0xFF) == 0xFE && (bom[1] & 0xFF) == 0xFF) {
+                enc = "UTF-16BE";
+                skip = 2;
+            } else if (read >= 2 && (bom[0] & 0xFF) == 0xFF && (bom[1] & 0xFF) == 0xFE) {
+                enc = "UTF-16LE";
+                skip = 2;
+            }
+            if (read > skip) in.unread(bom, skip, read - skip);
+            input = enc == null ? new java.io.InputStreamReader(in, StandardCharsets.UTF_8) : new java.io.InputStreamReader(in, enc);
+        }
+
+        public String getEncoding() {
+            return input.getEncoding();
+        }
+
+        @Override
+        public int read(char[] cbuf, int off, int len) throws IOException {
+            return input.read(cbuf, off, len);
+        }
+
+        @Override
+        public void close() throws IOException {
+            input.close();
+        }
+    }
+
+    /** The characters a name may hold without quotes. */
+    public static final com.google.common.base.CharMatcher allowedProperties =
+            com.google.common.base.CharMatcher.forPredicate(Character::isLetterOrDigit).or(com.google.common.base.CharMatcher.anyOf(ALLOWED_CHARS));
+
+    /** The config screen's entry class of a category. */
+    public Configuration setCategoryConfigEntryClass(String category, Class<?> clazz) {
+        getCategory(category).setConfigEntryClass(clazz);
+        return this;
+    }
+
+    /** Takes over the properties both files have in the given categories (null: all of this file's). */
+    public void copyCategoryProps(Configuration fromConfig, String[] ctgys) {
+        if (ctgys == null) ctgys = getCategoryNames().toArray(new String[0]);
+        for (String ctgy : ctgys) {
+            if (!fromConfig.hasCategory(ctgy) || !hasCategory(ctgy)) continue;
+            ConfigCategory mine = getCategory(ctgy);
+            for (String key : new ArrayList<>(mine.keySet())) if (fromConfig.hasKey(ctgy, key)) mine.put(key, fromConfig.getCategory(ctgy).get(key));
+        }
     }
 }

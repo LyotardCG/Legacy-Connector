@@ -54,6 +54,22 @@ class TinkersApiBootstrap1122Test {
         assertTrue(hasInt(preInit, Opcodes.ICONST_1));
     }
 
+    @Test void recordsOreDictionaryMeltingInsteadOfBuildingIt() {
+        ClassNode node = new ClassNode(Opcodes.ASM9);
+        node.name = "slimeknights/tconstruct/smeltery/TinkerSmeltery";
+        MethodNode method = new MethodNode(Opcodes.ASM9, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "registerOredictMeltingCasting",
+                "(Lnet/minecraftforge/fluids/Fluid;Ljava/lang/String;)V", null, null);
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "slimeknights/mantle/util/RecipeMatch", "ofNBT", "(Ljava/lang/Object;)V", false));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        node.methods.add(method);
+
+        TinkersApiBootstrap1122.isolate("tconstruct", node);
+
+        assertFalse(hasCall(method, "slimeknights/mantle/util/RecipeMatch", "ofNBT"), "the original body (cast item stacks) is gone");
+        assertTrue(hasCall(method, "org/kylepitcock/legacyconnector/compat/tinkers/OredictCasting1122", "record"), "the fluid and ore suffix are recorded");
+        assertEquals(4, method.instructions.size(), "ALOAD 0, ALOAD 1, the record call, RETURN");
+    }
+
     @Test void leavesOtherNativeReplacementsAlone() {
         ClassNode node = new ClassNode(Opcodes.ASM9);
         node.name = TCONSTRUCT;

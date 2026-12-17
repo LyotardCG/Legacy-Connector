@@ -42,7 +42,7 @@ class CallRewrites1201Test {
     private static final String ADD_LAYERS_EVENT =
             "net/neoforged/neoforge/client/event/EntityRenderersEvent$AddLayers";
     private static final String PROJECTILE_IMPACT_EVENT = "net/neoforged/neoforge/event/entity/ProjectileImpactEvent";
-    private static final String PROJECTILE_IMPACT_RESULT = PROJECTILE_IMPACT_EVENT + "$ImpactResult";
+    private static final String PROJECTILE_IMPACT_RESULT = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyImpactResult";
     private static final String ADD_LAYERS_GET_RENDERER_1201_DESC =
             "(Lnet/minecraft/world/entity/EntityType;)Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;";
     private static final String ADD_LAYERS_GET_RENDERER_1211_DESC =

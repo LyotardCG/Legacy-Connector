@@ -43,7 +43,11 @@ public class RenderManager {
             // 1.7.10's map held RenderPlayer for EntityPlayer; OpenBlocks swaps it for its own renderer at init
             if (cls == legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class) return RenderManager.instance.mcc$playerRenderer();
             java.util.function.Supplier<Render> factory = VANILLA.get(cls);
-            return factory == null ? null : vanilla.computeIfAbsent(cls, c -> factory.get());
+            return factory == null ? null : vanilla.computeIfAbsent(cls, c -> {
+                Render made = factory.get();
+                made.setRenderManager(RenderManager.instance);
+                return made;
+            });
         }
     }
 
@@ -73,7 +77,55 @@ public class RenderManager {
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityBat.class, RenderBat::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.boss.EntityWither.class, RenderWither::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityBoat.class, RenderBoat::new),
-            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart.class, RenderMinecart::new));
+            // a mod item drawing an ender crystal reads the renderer from here (the crystal item of a magic mod)
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal.class, () -> {
+                return new legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderEnderCrystal();
+            }),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart.class, RenderMinecart::new),
+            // the rest of 1.7.10's table, so no vanilla class reads back null
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityCaveSpider.class, RenderCaveSpider::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityPigZombie.class, RenderZombie::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySkeleton.class, RenderSkeleton::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityEnderman.class, RenderEnderman::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityBlaze.class, RenderBlaze::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityGhast.class, RenderGhast::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityWitch.class, RenderWitch::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityIronGolem.class, RenderIronGolem::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySnowman.class, RenderSnowMan::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityMagmaCube.class, RenderMagmaCube::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityGiantZombie.class,
+                    () -> new RenderGiantZombie(new legacyconnector.v1_7_10.net.minecraft.client.model.ModelZombie(), 0.5F, 6.0F)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.boss.EntityDragon.class, RenderDragon::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntitySquid.class,
+                    () -> new RenderSquid(new legacyconnector.v1_7_10.net.minecraft.client.model.ModelSquid(), 0.7F)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityMooshroom.class,
+                    () -> new RenderMooshroom(new legacyconnector.v1_7_10.net.minecraft.client.model.ModelCow(), 0.7F)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb.class, RenderXPOrb::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting.class, RenderPainting::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItemFrame.class, RenderItemFrame::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.EntityLeashKnot.class, RenderLeashKnot::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityTNTPrimed.class, RenderTNTPrimed::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock.class, RenderFallingBlock::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.effect.EntityLightningBolt.class, RenderLightningBolt::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFishHook.class, RenderFish::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class, RenderArrow::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityWitherSkull.class, RenderWitherSkull::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityLargeFireball.class, () -> new RenderFireball(2.0F)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySmallFireball.class, () -> new RenderFireball(0.5F)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySnowball.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.snowball)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityEgg.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.egg)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityPotion.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.potionitem, 16384)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderPearl.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.ender_pearl)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderEye.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.ender_eye)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityExpBottle.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.experience_bottle)),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFireworkRocket.class,
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.fireworks)));
 
     public FontRenderer getFontRenderer() {
         return fontRenderer;

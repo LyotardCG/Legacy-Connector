@@ -53,11 +53,13 @@ final class LegacyJade1122 {
     static void registerClient(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new Blocks(), net.minecraft.world.level.block.Block.class);
         registration.registerEntityComponent(new Entities(), net.minecraft.world.entity.Entity.class);
+        LegacyJadeTop1122.registerClient(registration);
     }
 
     static void registerCommon(IWailaCommonRegistration registration) {
         registration.registerBlockDataProvider(new BlockData(), net.minecraft.world.level.block.entity.BlockEntity.class);
         registration.registerEntityDataProvider(new EntityData(), net.minecraft.world.entity.Entity.class);
+        LegacyJadeTop1122.registerCommon(registration);
     }
 
     private static void addLines(ITooltip tooltip, List<String> lines, String skipFirst) {

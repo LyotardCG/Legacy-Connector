@@ -1,7 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.phys.Vec3;
 
@@ -14,7 +13,8 @@ public final class Round10Compat {
     // ---- AbstractHurtingProjectile.xPower / yPower / zPower -----------------------------------------------------------------------------------
 
     /** The acceleration vector a mod wrote last, per projectile (a field of three doubles in 1.20.1; the object is gone in 1.21.1). */
-    private static final Map<AbstractHurtingProjectile, double[]> POWER = new WeakHashMap<>();
+    // identity keys: Entity.equals compares ids, and the singleplayer client and server copies share one
+    private static final Map<AbstractHurtingProjectile, double[]> POWER = new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     private static synchronized double[] power(AbstractHurtingProjectile p) {
         return POWER.computeIfAbsent(p, k -> {
@@ -103,6 +103,61 @@ public final class Round10Compat {
         return new net.minecraft.commands.arguments.selector.EntitySelectorParser(reader, true);
     }
 
+    /**
+     * {@code new EntitySelector(..., Predicate<Entity> predicate, ...)}: 1.21.1 takes the context-free predicates as a list (and checks the context-bound
+     * ones itself); the one predicate of 1.20.1 is that list's only entry, none when null.
+     */
+    public static net.minecraft.commands.arguments.selector.EntitySelector newEntitySelector(int maxResults, boolean includesEntities, boolean worldLimited,
+            java.util.function.Predicate<net.minecraft.world.entity.Entity> predicate, net.minecraft.advancements.critereon.MinMaxBounds.Doubles range,
+            java.util.function.Function<net.minecraft.world.phys.Vec3, net.minecraft.world.phys.Vec3> position, net.minecraft.world.phys.AABB aabb,
+            java.util.function.BiConsumer<net.minecraft.world.phys.Vec3, java.util.List<? extends net.minecraft.world.entity.Entity>> order, boolean currentEntity,
+            String playerName, java.util.UUID entityUUID, net.minecraft.world.entity.EntityType<?> type, boolean usesSelector) {
+        return new net.minecraft.commands.arguments.selector.EntitySelector(maxResults, includesEntities, worldLimited,
+                predicate == null ? java.util.List.of() : java.util.List.of(predicate), range, position, aabb, order, currentEntity, playerName, entityUUID,
+                type, usesSelector);
+    }
+
+    /**
+     * {@code ModFileScanData.getTargets()} (Forge 1.20.1: the file's mod ids to their language loaders): 1.21.1 has no such map. Callers ask whether a
+     * file holds a mod ({@code getTargets().get(modId) != null}, Titanium's annotation scan), so the answer maps each mod id of the file to its mod info.
+     */
+    public static java.util.Map<String, Object> scanTargets(net.neoforged.neoforgespi.language.ModFileScanData data) {
+        java.util.Map<String, Object> targets = new java.util.LinkedHashMap<>();
+        if (data == null) return targets;
+        for (net.neoforged.neoforgespi.language.IModFileInfo file : data.getIModInfoData())
+            for (net.neoforged.neoforgespi.language.IModInfo mod : file.getMods()) targets.put(mod.getModId(), mod);
+        return targets;
+    }
+
+    /** {@code FriendlyByteBuf.writeGameProfile(profile)}: 1.21.1 writes a profile through {@code ByteBufCodecs.GAME_PROFILE}, the same wire form. */
+    public static void writeGameProfile(net.minecraft.network.FriendlyByteBuf buf, com.mojang.authlib.GameProfile profile) {
+        net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE.encode(buf, profile);
+    }
+
+    /** {@code FriendlyByteBuf.readGameProfile()}: read through {@code ByteBufCodecs.GAME_PROFILE}. */
+    public static com.mojang.authlib.GameProfile readGameProfile(net.minecraft.network.FriendlyByteBuf buf) {
+        return net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE.decode(buf);
+    }
+
+    /** {@code FriendlyByteBuf.writeGameProfileProperties(properties)}: through {@code ByteBufCodecs.GAME_PROFILE_PROPERTIES}. */
+    public static void writeGameProfileProperties(net.minecraft.network.FriendlyByteBuf buf, com.mojang.authlib.properties.PropertyMap properties) {
+        net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE_PROPERTIES.encode(buf, properties);
+    }
+
+    /** {@code FriendlyByteBuf.readGameProfileProperties()}: through {@code ByteBufCodecs.GAME_PROFILE_PROPERTIES}. */
+    public static com.mojang.authlib.properties.PropertyMap readGameProfileProperties(net.minecraft.network.FriendlyByteBuf buf) {
+        return net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE_PROPERTIES.decode(buf);
+    }
+
+    /** {@code ExtraCodecs.strictOptionalField(codec, name)} (1.19.3 to 1.20.4): DFU 7's {@code optionalFieldOf} is the strict one now. */
+    public static <A> com.mojang.serialization.MapCodec<java.util.Optional<A>> strictOptionalField(com.mojang.serialization.Codec<A> codec, String name) {
+        return codec.optionalFieldOf(name);
+    }
+
+    /** {@code ExtraCodecs.strictOptionalField(codec, name, fallback)}. */
+    public static <A> com.mojang.serialization.MapCodec<A> strictOptionalField(com.mojang.serialization.Codec<A> codec, String name, A fallback) {
+        return codec.optionalFieldOf(name, fallback);
+    }
     /** {@code new FilePackResources(id, file, isBuiltin)}: 1.21.1 describes the pack with a {@code PackLocationInfo} and reads the zip through a shared access. */
     public static net.minecraft.server.packs.FilePackResources newFilePack(String id, java.io.File file, boolean builtin) {
         net.minecraft.server.packs.PackLocationInfo info = new net.minecraft.server.packs.PackLocationInfo(id, net.minecraft.network.chat.Component.literal(id),

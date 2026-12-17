@@ -50,9 +50,19 @@ public final class MixinSelfCheck {
 
     private MixinSelfCheck() {}
 
-    record TargetRecord(Set<String> mixins, Map<String, Integer> handlerRefs) {}
+    /** {@code methods} and {@code owners}: the target's method names and every class its code references (null when unknown). */
+    record TargetRecord(Set<String> mixins, Map<String, Integer> handlerRefs, Set<String> methods, Set<String> owners) {
+        TargetRecord(Set<String> mixins, Map<String, Integer> handlerRefs) {
+            this(mixins, handlerRefs, null, null);
+        }
+    }
 
-    record Injector(String handler, String kind, List<String> methods) {}
+    /** {@code optional}: {@code require = 0}; {@code atOwners}: the classes its {@code @At} targets name. */
+    record Injector(String handler, String kind, List<String> methods, boolean optional, Set<String> atOwners) {
+        Injector(String handler, String kind, List<String> methods) {
+            this(handler, kind, methods, false, Set.of());
+        }
+    }
 
     record MixinDesc(String name, List<String> targets, List<Injector> injectors, boolean hook, boolean clientOnly, boolean serverOnly) {}
 
@@ -60,7 +70,7 @@ public final class MixinSelfCheck {
         String summary() {
             return "Legacy Connector mixins: " + applied + " injectors applied, " + featureNotApplied + " not applied"
                     + (hookNotApplied > 0 ? " (plus " + hookNotApplied + " optional coremod hook injectors not applied, by design)" : "")
-                    + (pending > 0 ? ", " + pending + " not checked yet (target class not loaded)" : "");
+                    + (pending > 0 ? ", " + pending + " not checked (target class not loaded, or an optional guard with nothing to hook)" : "");
         }
     }
 
@@ -70,7 +80,7 @@ public final class MixinSelfCheck {
     static void record(ClassNode target, Collection<String> ours) {
         try {
             if (ours.isEmpty()) return;
-            RECORDS.put(target.name, new TargetRecord(Set.copyOf(ours), handlerRefs(target)));
+            RECORDS.put(target.name, new TargetRecord(Set.copyOf(ours), handlerRefs(target), methodNames(target), referencedOwners(target)));
         } catch (Throwable t) {
             LOG.debug("mixin self check: could not record {}", target == null ? null : target.name, t);
         }
@@ -96,6 +106,49 @@ public final class MixinSelfCheck {
             }
         }
         return refs;
+    }
+
+    static Set<String> methodNames(ClassNode node) {
+        Set<String> names = new java.util.HashSet<>();
+        for (MethodNode m : node.methods) if (!HANDLER.matcher(m.name).matches()) names.add(m.name);
+        return names;
+    }
+
+    /** Classes the target's own code calls or reads (method and field owners), without the merged handlers' code. */
+    static Set<String> referencedOwners(ClassNode node) {
+        Set<String> owners = new java.util.HashSet<>();
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null || HANDLER.matcher(m.name).matches()) continue;
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof MethodInsnNode mi) owners.add(mi.owner);
+                else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode fi) owners.add(fi.owner);
+            }
+        }
+        return owners;
+    }
+
+    /**
+     * An optional injector ({@code require = 0}) that has nothing to hook in this build of its target: no method of the names it targets (a method
+     * another mod adds, absent here), or code that never touches the class its {@code @At} names (the same class name from another version of a mod).
+     * It is a guard for code that is not present, not a feature that failed.
+     */
+    static boolean notApplicable(Injector inj, TargetRecord rec) {
+        if (!inj.optional() || rec.methods() == null) return false;
+        if (!inj.methods().isEmpty()) {
+            boolean any = false;
+            for (String m : inj.methods()) {
+                int paren = m.indexOf('(');
+                String name = paren < 0 ? m : m.substring(0, paren);
+                if (rec.methods().contains(name)) any = true;
+            }
+            if (!any) return true;
+        }
+        if (!inj.atOwners().isEmpty() && rec.owners() != null) {
+            boolean any = false;
+            for (String o : inj.atOwners()) if (rec.owners().contains(o)) any = true;
+            return !any;
+        }
+        return false;
     }
 
     // ---- the declared side (what the mixin classes ask for) ----
@@ -125,16 +178,36 @@ public final class MixinSelfCheck {
                 String kind = injectorKind(a.desc);
                 if (kind == null) continue;
                 List<String> methods = new ArrayList<>();
+                boolean optional = false;
+                Set<String> atOwners = new java.util.HashSet<>();
                 if (a.values != null) {
                     for (int i = 0; i + 1 < a.values.size(); i += 2) {
-                        if ("method".equals(a.values.get(i)) && a.values.get(i + 1) instanceof List<?> l) for (Object o : l) methods.add(String.valueOf(o));
+                        Object key = a.values.get(i), val = a.values.get(i + 1);
+                        if ("method".equals(key) && val instanceof List<?> l) for (Object o : l) methods.add(String.valueOf(o));
+                        if ("require".equals(key) && val instanceof Integer r && r == 0) optional = true;
+                        if ("at".equals(key)) atOwners(val, atOwners);
                     }
                 }
-                injectors.add(new Injector(m.name, kind, methods));
+                injectors.add(new Injector(m.name, kind, methods, optional, Set.copyOf(atOwners)));
                 break;
             }
         }
         return new MixinDesc(mixin.name, targets, injectors, hook, clientOnly, serverOnly);
+    }
+
+    /** The owner classes of the {@code target} strings ({@code Lowner;name(desc)}) of {@code @At} annotations (one or a list). */
+    private static void atOwners(Object at, Set<String> out) {
+        if (at instanceof List<?> list) {
+            for (Object o : list) atOwners(o, out);
+            return;
+        }
+        if (!(at instanceof AnnotationNode an) || an.values == null) return;
+        for (int i = 0; i + 1 < an.values.size(); i += 2) {
+            if ("target".equals(an.values.get(i)) && an.values.get(i + 1) instanceof String t && t.startsWith("L")) {
+                int semi = t.indexOf(';');
+                if (semi > 1) out.add(t.substring(1, semi));
+            }
+        }
     }
 
     private static List<AnnotationNode> annotations(ClassNode c) {
@@ -167,12 +240,16 @@ public final class MixinSelfCheck {
                     continue;
                 }
                 boolean ok = false;
+                boolean inapplicable = true;
                 for (String t : loaded) {
                     TargetRecord rec = records.get(t);
                     if (rec.mixins.contains(mixin.name) && refs(rec, inj.handler) > 0) ok = true;
+                    if (!notApplicable(inj, rec)) inapplicable = false;
                 }
                 if (ok) {
                     applied++;
+                } else if (inapplicable) {
+                    pending++; // nothing for it to hook in this game: a guard for code that is not loaded
                 } else if (mixin.hook) {
                     hookMissing++;
                 } else {

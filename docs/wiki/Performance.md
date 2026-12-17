@@ -19,6 +19,15 @@ measurements is part of Legacy Connector, so "no legacy mods" means Legacy Conne
 not a NeoForge install without it. Translation costs about 0.4 to 0.7 s per large jar (AgriCraft, Applied Energistics 2,
 Botania) on first launch.
 
+
+## Legacy coremod transformers during translation
+
+Every class of every jar runs through the mod set's legacy coremod class transformers (40 in a large 1.7.10 pack), one class at a
+time, since they were written for one thread. A jar is read twice (the hierarchy scan, then the translation), so each result is
+remembered, unchanged ones included, and the second read is a lookup that needs no lock. The remembered results are dropped once
+every jar is translated. After a translating launch the log names the slowest transformers:
+`legacy coremod transformers (1.7.10 API) this launch: N classes, T ms in 40 transformer(s); slowest: ...`.
+
 ## 2026-11-18 1.12.2 bridge allocation pass
 
 Contributed by Paojiao134 (paojiao-connector fork). This pass keeps the 1.12.2 behavior but removes two repeated bridge allocations. `Entity.getEntityData()` now reuses the legacy view while the modern persistent `CompoundTag` is the same object, and replaces it when the backing tag changes. `EntityAITasks` reuses per-thread, bounded snapshot arrays and calls the task methods directly instead of allocating a collection copy and a method-reference adapter on every hosted-mob tick. Re-entrant callbacks still get an independent snapshot; registration changes made during a pass are not visited until the next pass.
@@ -70,6 +79,77 @@ mods'. Heap histograms (`/spark heapsummary`) are what attributes the rest.
   already loaded go through `Level.setBlock` (in ATM10 Sable's per-block hook made that path about 3% of the server tick).
 - The legacy `previousEquipment` copy that follows every `LivingUpdateEvent` wraps only equipment slots whose modern stack
   changed.
+- On a server level, a 1.7.10 existence check (`blockExists`, `chunkExists`, `checkChunksExist`, `activeChunkSet`, the
+  `isSideSolid`/freeze/snow guards) is true only for a chunk that is fully loaded now (`World.mcc$chunkReady`). The game's
+  `hasChunk` is also true for a chunk that is still generating, and the legacy read that followed then waited on the server thread
+  for its whole generation: Gany's Surface's snow tick, which reads the height of every active chunk, held ticks of up to 25 s next to
+  a moving player. The height of a chunk that is not ready reads as sea level, without waiting, except inside one explicit action
+  (`World.mcc$loadingReads`): a server-bound legacy packet handler (SimpleNetworkWrapper and FML channels: a map click, a GUI
+  button), a legacy command's `processCommand` and a teleporter's `placeInPortal`. There a read loads the chunk, as 1.7.10 did, so
+  the player lands on the real ground (LOTR's map teleport, which reads `getTopSolidOrLiquidBlock` before it runs `/tp`; check:
+  `tools/dev/server-scripts/scenarios/lotr-map-tp.js`). Tick code never gets the scope.
+
+## Chunk generation
+
+`tools/dev/chunkgen-bench.sh <run dir> [levels] [radius]` measures it on a headless server (no window): for each level (default: the
+overworld and every legacy mod dimension) a fresh square of (2r+1)^2 chunks is loaded with a ticket far from spawn, and one line
+reports chunks per second, the server thread's tick times meanwhile and the biomes the square got:
+`CHUNKBENCH <level> chunks= secs= cps= ticks= meanMspt= p99Mspt= maxMspt= over50= biomes=`. `WALK=<seconds>` adds a player who is
+teleported into fresh land (`teleportSecs`: how long that held the server thread, NeoForge loads an entity's chunk synchronously) and
+then flies on at up to `WALK_SPEED` blocks per second, moving like a client only onto chunks the server has loaded:
+`CHUNKWALK ... teleportSecs= blocks= ticks= meanMspt= maxMspt=`. `JFR=<file>` records the run; `java tools/dev/perf/JfrWindow.java
+<file> <from> <to> [worker|server|all]` gives the CPU samples of one phase (times as in the log).
+
+Things to know when reading a profile:
+- The game runs the feature step of all chunks (`applyBiomeDecoration`: legacy populate, IWorldGenerators, the deep layer) on one
+  task queue at a time (vanilla's "worldgen" mailbox; C2ME spreads it). The cost of legacy features is the overworld's generation
+  rate, whatever the worker count.
+- Every server-side call into a mod's chunk manager or chunk provider holds that mod's generation monitor (`LegacyGeneration.monitor`,
+  one per mod jar: mods keep layer state in statics shared by all their dimensions). Different mods' dimensions generate in parallel;
+  they all queued on one global monitor before. Biome lookups take it once per 8x8 quarts (`LegacyBiomeSource`); the server thread
+  reads looked-up biomes without it.
+- Mod dimensions leave out the game's stronghold rings: their placement searched biomes around 128 ring positions per
+  dimension, under that lock, in every mod dimension at once when the server started.
+
+### Threading model (plain NeoForge and C2ME)
+
+1.7.10 ran all generation on the server thread; modern generation runs on workers: noise on the background pool, the feature step on
+one queue per level in vanilla, on many workers with C2ME. Legacy code is not thread-safe, so the layer decides per kind of state who
+may run at the same time. It behaves the same with and without C2ME (one log line, `Legacy generation: ...`, says which feature step
+ran and notes ScalableLux, whose lighting runs no legacy code):
+
+| State | Shared by | Isolation |
+| --- | --- | --- |
+| A mod's chunk provider and chunk manager (noise arrays, layer caches, LOTR's `IntCache` copy, static randoms) | all dimensions of that mod | `LegacyGeneration.monitor(owner)`: one monitor per mod jar, held for every terrain, biome and populate call into that mod. Different mods' dimensions run in parallel. Locks are always taken in one order: the provider's jar monitor, the provider, the chunk manager's jar monitor (the shim's, for a mod using the shim `WorldChunkManager`), the chunk manager. A populate that reads a biome and a terrain fill that reads the chunk manager took the last two in opposite orders and deadlocked every worker (CandyCraft). Workers waiting at a monitor (or a mod's generator lock, or the terrain-event lock) take their turn nearest a player first (`GenerationTurns`): the legacy code still runs one call at a time, but an arriving player's chunks no longer queue behind the whole view distance (a fresh Alfheim arrival stood the server still for 5-10 s). The turn only orders callers; one that sees no progress for a second goes straight to the monitor |
+| A mod's IWorldGenerators (fields, caches: CustomOreGen's buffers, CoFH's feature lists) | all chunks and levels | `LegacyModLocks`: one lock per mod, held per generator call; the same lock serializes that mod's packet handlers and commands on the server thread. A worker never waits forever behind a server thread that holds it while it waits (it runs unlocked after 4 x 50 ms) |
+| A biome's decorator (`BiomeDecorator`: current world and chunk fields) | every dimension the biome generates in | `decorateChunk` is synchronized on the decorator: another thread waits instead of "Already decorating!!" |
+| The vanilla `IntCache` | everything | none needed: the shim hands out fresh arrays |
+| The World a generator sees | per thread | a generation region is bound to the World view per thread (`World.REGION`), block reads go through that region (the near chunks) or `GenerationFarReads` (farther chunks: the proto chunk at >= NOISE, else a shared base-column table; a noise generator's column height is found first and reads above it are air without the full column: Natura's clouds read the End's sky), never through the real level |
+| Looked-up biomes of a mod dimension | all threads | `LegacyBiomeSource`'s lock-free tile table; the server thread only ever reads it |
+
+The server thread never waits on generation: legacy chunk reads there (`getChunkFromChunkCoords`, `provideChunk`, `blockExists`,
+`activeChunkSet`, biome lookups) answer from loaded chunks or the empty chunk, never from a chunk a worker is still generating, and a chunk nobody has loaded reads
+as not loaded without waiting. Only one explicit action loads and waits, as 1.7.10 did (`World.mcc$mayLoadChunks`: a player's packet,
+a command, a teleporter placing an entity); the same rule covers Forge's `originalLoadChunk` and `AnvilChunkLoader.loadChunk`. Event
+handlers are not such an action: LOTR's chunk-unwatch handler, which reads the chunk a flying player leaves behind, stood the server
+still until the watchdog killed it when that read waited for the chunk. With C2ME
+the feature step of different chunks runs in parallel; the per-mod locks keep one mod's generators on one chunk at a time, so a pack's
+throughput grows with the number of mods that generate, not with one mod's cost.
+
+Results (2026-12-07, a 40-mod 1.7.10 pack with LOTR, CandyCraft, Alfheim, AbyssalCraft, ChromatiCraft, Thaumcraft, CoFH/Artifice,
+Gany's Surface; headless server, other servers running on the machine, so a rough guide):
+
+| Measurement | Before | After, no C2ME | After, C2ME |
+| --- | --- | --- | --- |
+| Server start, translation cache rebuilt (`Done`) | 54-57 s | 31 s | |
+| Server start, cache kept | | 11.5 s | 9.6 s |
+| Overworld flight, 10 b/s, 90 s: ticks / worst tick | 31 ticks in 96 s / 25.1 s | 1800 ticks in 90 s / 2.0 s | |
+| Fast flight 30 b/s + 1000-block teleport every 10 s, 45 s: ticks / worst tick while flying | | 809 / 254 ms | 801 / 270 ms |
+| Same: teleport (synchronous chunk load) mean / max | 5.9 s (one teleport) | 2.7 / 3.3 s | 3.6 / 4.3 s |
+| Mod dimension generation (13x13 chunks each), worst tick | | about 50 ms | |
+
+A teleport into fresh land still holds the server thread while NeoForge loads the destination chunk (`Entity.setPosRaw`), as 1.7.10
+did; the legacy layer no longer makes the server thread wait for anything else a worker is generating.
 
 ## Server tick switches
 
@@ -174,6 +254,24 @@ AbyssalCraft, Atum, The Midnight, LLibrary, Forgelin) and removed without a swit
   answers are kept in `.legacyconnector/vanilla-items-<data version>.txt`. Thaumcraft's pre-initialization 4.3-5.2 s -> 0.3 s once the file exists.
 - 1.12.2 asset translation: existence checks of mod resources and parsed model JSON are cached by path for the translation run (each check walks the
   class loader's modules, which grows with the pack's mod count). 5.4 s -> 1.2 s in the test set.
+- Loading screen after "Legacy mods loaded" (client, 2026-12-08). Two causes, both general:
+  - Stitch handlers of every icon pass: mods create objects in `registerBlockIcons` that subscribe themselves to `TextureStitchEvent`
+    (connected-texture submaps). The layer runs icon registration more than once (subtype discovery into detached maps, the stitches of
+    the pack build), and every pass's objects stayed subscribed, so each stitch event ran all of them (19,616 handlers in the test pack).
+    `ReflectiveEventBus.IconPass` records the stitch-only instance subscribers of each pass. An atlas pass unsubscribes the earlier
+    passes' subscribers of the classes it subscribed again; a detached pass unsubscribes at once those of a class an earlier pass
+    already subscribed. Objects subscribed only once (guarded singletons) stay.
+  - Atlas lookups during the stitch: `ModelManager.getAtlas` throws until the first reload has finished, while 1.7.10's
+    `TextureStitchEvent.Post` (and other layers' stitch-time code) asks for UVs inside that reload: one exception per lookup, and no UVs.
+    `core/client/StitchedAtlases` keeps each atlas from `TextureAtlasStitchedEvent` and is the lookup every layer uses.
+  Test pack (LOTR, ChromatiCraft, Botania, Artifice, Mariculture and others): "mods loaded" to the last atlas 151 s -> 16 s.
+- Ore dictionary lookups (2026-12-09). `OreDictionary.getOres(name)` looked up the modern items of the name's tag anew on every call (tag name built
+  with a regex, every tagged item wrapped twice) and removed duplicates pair by pair; Forge's ore recipes resolved all their ore slots once per grid
+  offset and mirror (up to 18 times per `matches`), and `getOreIDs` scanned every registered stack. Now the tag of an ore name is computed once, the
+  modern items of a tag are remembered until tags are bound again (`TagsUpdatedEvent`), duplicates go through a set, recipes read their inputs once
+  per match, and `getOreIDs` reads the registrations by item and metadata (a list a mod changed directly is scanned, as before). Results are the same.
+  The registration lists themselves are never cached: mods change them directly. Test pack server, load complete 14.2 s -> 1.1 s (Thermal
+  Expansion's machine recipes 7.8 s -> 0.8 s; MineChem's own recipe search, a separate fix, 6.3 s -> 0.2 s), 13,930 recipes before and after.
 
 ## Measuring and baselines
 
@@ -225,3 +323,9 @@ Measured on a shared Windows machine (other workers' servers ran at the same tim
 | Flattened item names were saved only after a 1.7.10/1.12.2 mod loaded, so a 1.20.1-only pack re-ran the data fixers every launch; also saved at shutdown | `atm9-1201-stable` warm, loading threads 462 CPU samples | 334 samples |
 
 Found but not changed: `VillageAdditions` (worldgen, owned elsewhere) calls `ChunkGenerator.getFirstOccupiedHeight` several times per candidate building (about 5% of worker CPU in `mixed`, 2% in `tc4`); the coremod transformers' own ASM parsing under `LegacyCoreModTransformers.apply` (serialized, about 10% of cold translation CPU); `preventCollisions` parses every class twice (peer scan and translation, about 7%); the warm jar inspection (`LegacyJarInspector`) re-reads jars (about 0.5 s for 20 jars). The server tick in the self test is vanilla chunk save and noise (`PalettedContainer.pack`, surface rules), not the layer.
+
+Legacy mods' `Path.toRealPath` and `File.getCanonicalPath/File` calls go through `compat/jdk/FileCompat`, which remembers each answer for 10 s: Windows asks the file system once per folder, and ChromatiCraft's dungeon generator resolved its save folder for every chunk under its generation lock (an 18 s arrival stall in Alfheim).
+
+ChromatiCraft's End overhaul works out every tendril and island of the world seed the first time it decorates an End chunk (about 13-16 s under its generation lock), so the first End arrival of a session stalls for that long. That is the mod's own behaviour and the layer leaves it as it is.
+
+Pehkui (embedded for legacy entity sizes) reads every scanned entity's interaction box scales in each entity lookup. Compat mixins (`mixin/compat/Pehkui*`, `compat/pehkui`) return `ScaleData.getScale(1)` straight from its cache when Pehkui has filled it (Pehkui fills it only once its own checks pass, so the value is the same), and keep a per-entity copy of the two box scales that Pehkui's cache invalidation clears.

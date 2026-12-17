@@ -15,7 +15,8 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 /**
  * {@code legacyconnector:legacy_marker}: the one piece of a {@link LegacyGeneratorStructure} start. Its box is the area a legacy world
  * generator built in; placing it does nothing (the legacy generator itself built the structure, during decoration). It only makes the
- * build a modern structure start: {@code /locate}, structure-aware mods and saving see it.
+ * build a modern structure start: {@code /locate}, structure-aware mods and saving see it. Also the water tiles of a village with
+ * legacy buildings ({@code VillageAdditions.beard}): there only its box counts, for the noise step's terrain adaptation.
  */
 public final class LegacyMarkerPiece extends StructurePiece {
     /** Set when the piece type is registered (LegacyConnector). */

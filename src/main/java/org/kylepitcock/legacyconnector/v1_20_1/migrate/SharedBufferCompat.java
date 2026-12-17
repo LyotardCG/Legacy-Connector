@@ -32,38 +32,51 @@ public final class SharedBufferCompat {
         return shared;
     }
 
+    /** Whether {@code c} is the consumer a buffer source hands out for its shared render types (it writes straight to a 1.21.1 builder). */
+    public static boolean isShared(VertexConsumer c) {
+        return c instanceof Shared;
+    }
+
     /** The one consumer all shared render types of a buffer source hand out; writes go to the builder of the last requested type. */
     private static final class Shared implements VertexConsumer {
         volatile VertexConsumer target;
 
+        // each call answers this consumer, as 1.20.1's shared BufferBuilder answered itself: a chain such as vertex(..).endVertex() keeps reaching
+        // the object a default colour was set on (VertexCompat.defaultColor)
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
-            return target.addVertex(x, y, z);
+            target.addVertex(x, y, z);
+            return this;
         }
 
         @Override
         public VertexConsumer setColor(int r, int g, int b, int a) {
-            return target.setColor(r, g, b, a);
+            target.setColor(r, g, b, a);
+            return this;
         }
 
         @Override
         public VertexConsumer setUv(float u, float v) {
-            return target.setUv(u, v);
+            target.setUv(u, v);
+            return this;
         }
 
         @Override
         public VertexConsumer setUv1(int u, int v) {
-            return target.setUv1(u, v);
+            target.setUv1(u, v);
+            return this;
         }
 
         @Override
         public VertexConsumer setUv2(int u, int v) {
-            return target.setUv2(u, v);
+            target.setUv2(u, v);
+            return this;
         }
 
         @Override
         public VertexConsumer setNormal(float x, float y, float z) {
-            return target.setNormal(x, y, z);
+            target.setNormal(x, y, z);
+            return this;
         }
     }
 }

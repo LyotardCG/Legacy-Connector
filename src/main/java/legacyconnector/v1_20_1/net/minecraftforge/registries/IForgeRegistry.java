@@ -20,6 +20,14 @@ public interface IForgeRegistry<V> extends Iterable<V> {
 
     ResourceLocation getRegistryName();
 
+    /** Forge 1.18.2's {@code getRegistrySuperType()}: the class of the registry's entries (Object for a registry the layer has no class for). */
+    @SuppressWarnings("unchecked")
+    default Class<V> getRegistrySuperType() {
+        Class<?> type = org.kylepitcock.legacyconnector.v1_18_2.Registry1182.typeOf(getRegistryKey());
+        if (type == null) org.kylepitcock.legacyconnector.v1_18_2.Registry1182.untyped(getRegistryKey());
+        return (Class<V>) (type != null ? type : Object.class);
+    }
+
     boolean containsKey(ResourceLocation key);
 
     boolean containsValue(V value);
@@ -73,6 +81,22 @@ public interface IForgeRegistry<V> extends Iterable<V> {
     void register(ResourceLocation key, V value);
 
     void register(String key, V value);
+
+    /**
+     * Forge 1.18.2's {@code register(entry)}: the entry carried its name ({@code setRegistryName}); since Forge 41 the name is an argument. The 1.18.2
+     * signature ({@code IForgeRegistryEntry} erased to {@code Object} by forward stage B) lands here.
+     */
+    default void register(V value) {
+        ResourceLocation name = org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.getRegistryName(value);
+        if (name == null) throw new IllegalArgumentException("Can't use a null-name for the registry, object " + value);
+        register(name, value);
+    }
+
+    /** Forge 1.18.2's {@code registerAll(entries...)}. */
+    @SuppressWarnings("unchecked")
+    default void registerAll(V... values) {
+        for (V value : values) register(value);
+    }
 
     @FunctionalInterface
     interface AddCallback<V> {

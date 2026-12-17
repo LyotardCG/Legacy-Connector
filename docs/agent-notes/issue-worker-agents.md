@@ -2,7 +2,10 @@
 name: issue-worker-agents
 description: "Parallelize issue work with the issue-worker subagent (model opusplan), never general-purpose/opus/sonnet workers"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: 1b1056a4-a36b-4713-ac47-1ab71eb86c7a
+  modified: 2026-12-01T17:06:29.314Z
 ---
 
 Parallelize GitHub issue work with subagents of type `issue-worker` (definition `.claude/agents/issue-worker.md`, untracked, `model: opusplan`; source text in `tools/dev/agent-tasks/issue-worker.md`), one issue group per worker, `isolation: worktree`. Do not use general-purpose workers or an opus/sonnet model override for this.

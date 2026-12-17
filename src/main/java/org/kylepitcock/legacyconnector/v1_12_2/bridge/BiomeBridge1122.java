@@ -147,7 +147,12 @@ public final class BiomeBridge1122 {
         if (biome != null) {
             var name = biome.getRegistryName();
             // 1.12 registry names could hold anything (Galacticraft's "outer space"); a modern path is [a-z0-9/._-]
-            if (isModBiome(biome)) return ResourceLocation.fromNamespaceAndPath(name.getNamespace(), name.getPath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_"));
+            if (isModBiome(biome)) {
+                var derived = ResourceLocation.fromNamespaceAndPath(name.getNamespace(), name.getPath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_"));
+                // a mapping list may rename it (biomes.names, keyed by the numeric id or the registry path; the derived id stays an alias)
+                return org.kylepitcock.legacyconnector.core.NameMappings.mapped(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, derived,
+                        null, legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.getIdForBiome(biome), name.getPath());
+            }
             var modern = modernIds(biome);
             if (!modern.isEmpty()) return modern.get(0);
         }

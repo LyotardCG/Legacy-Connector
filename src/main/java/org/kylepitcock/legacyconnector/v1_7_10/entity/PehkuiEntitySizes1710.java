@@ -2,7 +2,6 @@ package org.kylepitcock.legacyconnector.v1_7_10.entity;
 
 import java.util.Collections;
 import java.util.Set;
-import java.util.WeakHashMap;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import virtuoel.pehkui.api.ScaleData;
@@ -12,7 +11,7 @@ import virtuoel.pehkui.api.ScaleTypes;
 /** Loaded reflectively by {@link EntitySizes1710} only when the optional Pehkui mod is present. */
 public final class PehkuiEntitySizes1710 {
     /** Entities whose eye height a legacy mod set explicitly (otherwise it follows the entity height). */
-    private static final Set<Entity> EXPLICIT_EYE = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+    private static final Set<Entity> EXPLICIT_EYE = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().<Entity, Boolean>makeMap()); // identity: client and server copies share an id
 
     private PehkuiEntitySizes1710() {}
 

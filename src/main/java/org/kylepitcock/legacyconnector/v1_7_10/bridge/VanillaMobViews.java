@@ -50,7 +50,7 @@ import net.minecraft.world.entity.monster.ZombifiedPiglin;
  * generic living view never matched. Mobs 1.7.10 had no class for (and modern mods' mobs) get the closest legacy base:
  * any animal is an EntityAnimal, any monster an EntityMob.
  */
-final class VanillaMobViews {
+public final class VanillaMobViews {
     private VanillaMobViews() {}
 
     static Entity create(LivingEntity modern) {
@@ -89,6 +89,41 @@ final class VanillaMobViews {
         if (modern instanceof Monster) return new MobView(modern);
         // any other Mob (a flying or water mob, a modded one): mods cast the living entity of spawn and AI events to EntityLiving
         if (modern instanceof net.minecraft.world.entity.Mob) return new GenericMobView(modern);
+        return null;
+    }
+
+    /**
+     * The 1.7.10 vanilla class {@link #create} would make a view of (a shim class of the typed chain below), or null for the generic bases: the class a
+     * coremod's class swap names for this entity. Same order as {@code create}.
+     */
+    static Class<?> legacyClass(LivingEntity modern) {
+        if (modern instanceof MushroomCow) return EntityMooshroom.class;
+        if (modern instanceof Cow) return EntityCow.class;
+        if (modern instanceof Pig) return EntityPig.class;
+        if (modern instanceof Sheep) return EntitySheep.class;
+        if (modern instanceof Chicken) return EntityChicken.class;
+        if (modern instanceof Wolf) return EntityWolf.class;
+        if (modern instanceof net.minecraft.world.entity.animal.Cat || modern instanceof net.minecraft.world.entity.animal.Ocelot) return legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityOcelot.class;
+        if (modern instanceof AbstractHorse) return EntityHorse.class;
+        if (modern instanceof Bat) return EntityBat.class;
+        if (modern instanceof ZombifiedPiglin) return EntityPigZombie.class;
+        if (modern instanceof Zombie) return EntityZombie.class;
+        if (modern instanceof AbstractSkeleton) return EntitySkeleton.class;
+        if (modern instanceof Creeper) return EntityCreeper.class;
+        if (modern instanceof CaveSpider) return EntityCaveSpider.class;
+        if (modern instanceof Spider) return EntitySpider.class;
+        if (modern instanceof EnderMan) return EntityEnderman.class;
+        if (modern instanceof MagmaCube) return EntityMagmaCube.class;
+        if (modern instanceof Slime) return EntitySlime.class;
+        if (modern instanceof Blaze) return EntityBlaze.class;
+        if (modern instanceof net.minecraft.world.entity.monster.Ghast) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityGhast.class;
+        if (modern instanceof net.minecraft.world.entity.monster.Silverfish) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySilverfish.class;
+        if (modern instanceof net.minecraft.world.entity.monster.Giant) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityGiantZombie.class;
+        if (modern instanceof net.minecraft.world.entity.monster.Witch) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityWitch.class;
+        if (modern instanceof net.minecraft.world.entity.boss.wither.WitherBoss) return legacyconnector.v1_7_10.net.minecraft.entity.boss.EntityWither.class;
+        if (modern instanceof net.minecraft.world.entity.animal.IronGolem) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityIronGolem.class;
+        if (modern instanceof net.minecraft.world.entity.animal.SnowGolem) return legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySnowman.class;
+        if (modern instanceof net.minecraft.world.entity.animal.Squid) return legacyconnector.v1_7_10.net.minecraft.entity.passive.EntitySquid.class;
         return null;
     }
 

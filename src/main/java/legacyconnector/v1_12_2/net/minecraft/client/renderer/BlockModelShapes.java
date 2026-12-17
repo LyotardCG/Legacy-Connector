@@ -32,7 +32,9 @@ public class BlockModelShapes {
             IBakedModel own = Models1122.stateModel(state);
             if (own != null) return own;
         }
-        var shaper = net.minecraft.client.Minecraft.getInstance().getBlockRenderer().getBlockModelShaper();
+        var renderer = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
+        if (renderer == null) return org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.unbaked();
+        var shaper = renderer.getBlockModelShaper();
         var modern = shaper.getBlockModel(StatesBridge1122.toModern(state));
         IBakedModel model = Models1122.legacy(modern == null ? shaper.getModelManager().getMissingModel() : modern);
         // without a model of its own such a state gets the whole block's model: without its item overrides (see Models1122.withoutOverrides)

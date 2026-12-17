@@ -119,7 +119,7 @@ public final class LegacyPartEntity extends PartEntity<Entity> {
     }
 
     @Override
-    protected void defineSynchedData() {
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
     }
 
     @Override

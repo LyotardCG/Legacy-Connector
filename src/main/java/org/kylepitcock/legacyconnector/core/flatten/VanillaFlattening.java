@@ -46,11 +46,13 @@ public final class VanillaFlattening {
     private static Map<String, Integer> blockIds;
     private static String[] blockNames;
     private static Map<BlockState, Integer> nearest;
-    private static final Map<Integer, Item> ITEMS = new HashMap<>();
+    /** Modern item per {@code <legacy name>|<canonical damage>} (see {@link #canonicalDamage}). */
+    private static final Map<String, Item> ITEMS = new HashMap<>();
     private static Map<String, Integer> itemIds;
 
     /** 1.7.10's head block. */
     private static final int SKULL_ID = 144;
+    private static final int FLOWER_POT_ID = 140;
 
     private VanillaFlattening() {}
 
@@ -116,12 +118,23 @@ public final class VanillaFlattening {
                 built[SKULL_ID << 4 | meta] = Blocks.SKELETON_WALL_SKULL.defaultBlockState()
                         .setValue(net.minecraft.world.level.block.WallSkullBlock.FACING, skullFacing(meta));
             }
+            // The flattening puts a cactus in every flower pot (id 140): the plant came from the pot's block entity, which the block state
+            // fixers never read (1.7.10's metadata was only the plant's damage, 1.12's an unused legacy_data). The legacy pot is the empty pot;
+            // its tile entity (TileEntityFlowerPot) swaps in the potted block of the plant.
+            for (int meta = 0; meta < 16; meta++) built[FLOWER_POT_ID << 4 | meta] = Blocks.FLOWER_POT.defaultBlockState();
             for (int key = 0; key < 4096; key++) {
                 BlockState s = built[key];
                 if (s == null) continue;
                 if (builtReverseStates.putIfAbsent(s, key) == null) {
                     builtReverseBlocks.putIfAbsent(s.getBlock(), key);
                     keysByBlock.computeIfAbsent(s.getBlock(), block -> new java.util.ArrayList<>()).add(key);
+                }
+            }
+            // Every potted plant reads as the flower pot (its plant through TileEntityFlowerPot), as a pot was one block in 1.7.10: LOTR
+            // compares world.getBlock(...) with Blocks.flower_pot to put its plants in a pot; as modern-only blocks nothing matched.
+            for (Block block : BuiltInRegistries.BLOCK) {
+                if (block instanceof net.minecraft.world.level.block.FlowerPotBlock pot && pot.getEmptyPot() == Blocks.FLOWER_POT) {
+                    builtReverseBlocks.putIfAbsent(block, FLOWER_POT_ID << 4);
                 }
             }
             // the canonical keys of each block, so nearestLegacyKey scans a block's own states instead of all 4096
@@ -272,7 +285,18 @@ public final class VanillaFlattening {
             for (int key : candidates) {
                 BlockState s = states[key];
                 int score = 0;
-                for (var p : state.getProperties()) if (s.getValue(p).equals(state.getValue(p))) score++;
+                // What the block is attached to (a lever's or button's face, a slab's half) outranks which way it faces, and an opposite
+                // facing is nearer than a crossed one: a turned floor lever or button (a facing the legacy floor state never had) reads as
+                // the floor one on the same axis, not as a wall one that happens to share the facing.
+                for (var p : state.getProperties()) {
+                    Object want = state.getValue(p), have = s.getValue(p);
+                    if (want instanceof net.minecraft.core.Direction d) {
+                        if (have.equals(d)) score += 2;
+                        else if (((net.minecraft.core.Direction) have).getAxis() == d.getAxis()) score += 1;
+                    } else if (have.equals(want)) {
+                        score += 100;
+                    }
+                }
                 if (score > bestScore) {
                     bestScore = score;
                     best = key;
@@ -389,15 +413,46 @@ public final class VanillaFlattening {
         }
     }
 
+    /** Number of times the data fixers ran for an item (tests: 40000 damage values of one item must not run them 40000 times). */
+    static int fixerRuns;
+
+    /** Per item name: 0 = damage never changes the upgraded item, 1 = the flattening table lists damages, 2 = spawn egg (damage is the entity id). */
+    private static final Map<String, Integer> DAMAGE_KIND = new HashMap<>();
+
+    /**
+     * The damage value that stands for {@code meta} when the 1.7.10 item is upgraded. The upgrade chain (from data version 1343) reads Damage in
+     * exactly these places that can change the item: {@code ItemStackTheFlatteningFix.updateItem} (ids in its table, damages 0..15 in 1.21.1; an
+     * unlisted damage answers like damage 0 there), {@code BedItemColorFix} (bed, damage 0), {@code ItemPotionFix} (only changes the id of a potion that already
+     * has a tag, which a bare 1.7.10 stack lacks) and {@code ItemSpawnEggFix} (spawn egg: the damage is the entity). Every other id ignores the damage, so a mod that builds
+     * a stack for every damage 0..32766 (Caveworld's SubItemHelper, per item without creative subtypes) costs one lookup per id, not one
+     * fixer run per value.
+     */
+    static synchronized int canonicalDamage(String name, int meta) {
+        if (meta <= 0) return 0;
+        int kind = DAMAGE_KIND.computeIfAbsent(name, n -> {
+            if (n.equals("minecraft:spawn_egg")) return 2;
+            for (int d = 0; d < 2; d++) if (net.minecraft.util.datafix.fixes.ItemStackTheFlatteningFix.updateItem(n, d) != null) return 1;
+            return 0;
+        });
+        return switch (kind) {
+            case 0 -> 0;
+            case 1 -> Math.min(meta, FLATTENING_DAMAGES); // damages above the table's largest (15) all answer like an unlisted one
+            default -> meta & 255; // the spawn egg: ItemSpawnEggFix reads damage & 255 as the entity id
+        };
+    }
+
+    /** One above the largest damage of the game's flattening table; checked against the table by the unit test. */
+    static final int FLATTENING_DAMAGES = 64;
+
     /** Modern item for a legacy vanilla item (or block-item) name and metadata/damage. */
     public static synchronized Item item(String legacyName, int meta) {
         String name = modernised(legacyName);
-        int key = (name.hashCode() * 31) ^ meta;
-        Item cached = ITEMS.get(key);
+        meta = canonicalDamage(name, meta);
+        String fixedKey = name + "|" + meta;
+        Item cached = ITEMS.get(fixedKey);
         if (cached != null) return cached;
         Item result = Items.AIR;
         loadFixed();
-        String fixedKey = name + "|" + meta;
         String id = FIXED_IDS.get(fixedKey);
         try {
             if (id == null) {
@@ -405,6 +460,7 @@ public final class VanillaFlattening {
                 stack.putString("id", name);
                 stack.putByte("Count", (byte) 1);
                 stack.putShort("Damage", (short) meta);
+                fixerRuns++;
                 Dynamic<Tag> out = DataFixers.getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, stack), LEGACY_ITEM_VERSION, dataVersion());
                 id = out.get("id").asString("minecraft:air");
                 FIXED_IDS.put(fixedKey, id);
@@ -420,7 +476,7 @@ public final class VanillaFlattening {
         } catch (RuntimeException e) {
             LOG.debug("Could not upgrade legacy item {}:{}", name, meta, e);
         }
-        ITEMS.put(key, result);
+        ITEMS.put(fixedKey, result);
         return result;
     }
 

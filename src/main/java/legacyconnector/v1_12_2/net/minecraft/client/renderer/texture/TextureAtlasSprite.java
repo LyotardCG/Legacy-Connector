@@ -192,6 +192,7 @@ public class TextureAtlasSprite {
     }
 
     public void generateMipmaps(int level) {
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS, this); // coremod hook site (no-op unless listed)
         List<int[][]> list = Lists.newArrayList();
         for (int i = 0; i < framesTextureData.size(); ++i) {
             int[][] frame = framesTextureData.get(i);

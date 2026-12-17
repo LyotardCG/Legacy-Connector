@@ -43,7 +43,7 @@ public class PathFinder {
         if (entity == null) return null;
         World world = worldMap instanceof World w ? w : Entity.mcc$get$worldObj(entity);
         if (world == null) return null;
-        return world.getEntityPathToXYZ(entity, x, y, z, range, isWoddenDoorAllowed, isMovementBlockAllowed, isPathingInWater, canEntityDrown);
+        return world.mcc$pathToXYZ(entity, x, y, z, range, isWoddenDoorAllowed, isMovementBlockAllowed, isPathingInWater, canEntityDrown);
     }
 
     /**

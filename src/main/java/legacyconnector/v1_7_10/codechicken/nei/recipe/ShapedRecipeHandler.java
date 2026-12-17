@@ -53,6 +53,16 @@ public class ShapedRecipeHandler extends TemplateRecipeHandler {
         }
     }
 
+    /**
+     * NEI's: a shaped ore recipe laid out in its grid; null when one of its ore slots has no stacks (a name nothing registered). Thermal
+     * Expansion's upgrade handler skips a null, so with the method missing none of its recipes was listed.
+     */
+    public CachedShapedRecipe forgeShapedRecipe(legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapedOreRecipe recipe) {
+        Object[] items = recipe.getInput();
+        for (Object item : items) if (item instanceof List<?> list && list.isEmpty()) return null;
+        return new CachedShapedRecipe(recipe.mcc$width(), recipe.mcc$height(), items, recipe.getRecipeOutput());
+    }
+
     @Override
     public String getRecipeName() {
         return "Shaped Crafting";

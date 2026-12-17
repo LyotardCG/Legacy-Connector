@@ -32,9 +32,12 @@ public class RenderZombie extends RenderBiped {
     }
 
     private static final ResourceLocation ZOMBIE_VILLAGER = new ResourceLocation("textures/entity/zombie/zombie_villager.png");
+    /** 1.7.10's zombie pigman sheet is gone; the zombified piglin's is the closest (its head is wider). */
+    private static final ResourceLocation ZOMBIE_PIGMAN = new ResourceLocation("textures/entity/piglin/zombified_piglin.png");
 
     /** 1.7.10's typed overload: mods' zombie renderers (Thaumcraft's brainy zombies) override this one, not the EntityLiving bridge. */
     protected ResourceLocation getEntityTexture(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityZombie zombie) {
+        if (zombie instanceof legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityPigZombie) return ZOMBIE_PIGMAN;
         return zombie.isVillager() ? ZOMBIE_VILLAGER : ZOMBIE;
     }
 

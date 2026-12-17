@@ -36,15 +36,23 @@ public class GenLayerBiome extends GenLayer {
                 k &= -3841;
                 if (isBiomeOceanic(k)) out[j + i * w] = k;
                 else if (k == BiomeGenBase.mushroomIsland.biomeID) out[j + i * w] = k;
-                else if (k == 1) out[j + i * w] = special > 0 ? (nextInt(3) == 0 ? BiomeGenBase.mesaPlateau.biomeID : BiomeGenBase.mesaPlateau_F.biomeID)
-                        : getWeightedBiomeEntry(BiomeManager.BiomeType.DESERT).biome.biomeID;
-                else if (k == 2) out[j + i * w] = special > 0 ? BiomeGenBase.jungle.biomeID : getWeightedBiomeEntry(BiomeManager.BiomeType.WARM).biome.biomeID;
-                else if (k == 3) out[j + i * w] = special > 0 ? BiomeGenBase.megaTaiga.biomeID : getWeightedBiomeEntry(BiomeManager.BiomeType.COOL).biome.biomeID;
+                // the special variants (and the fallback) are coremod places: a hook answers the biome id in their stead (CoremodSitesGen.SPECIAL_BIOME)
+                else if (k == 1) out[j + i * w] = special > 0 ? (nextInt(3) == 0 ? specialBiome(0, BiomeGenBase.mesaPlateau.biomeID, special)
+                        : specialBiome(1, BiomeGenBase.mesaPlateau_F.biomeID, special)) : getWeightedBiomeEntry(BiomeManager.BiomeType.DESERT).biome.biomeID;
+                else if (k == 2) out[j + i * w] = special > 0 ? specialBiome(2, BiomeGenBase.jungle.biomeID, special)
+                        : getWeightedBiomeEntry(BiomeManager.BiomeType.WARM).biome.biomeID;
+                else if (k == 3) out[j + i * w] = special > 0 ? specialBiome(3, BiomeGenBase.megaTaiga.biomeID, special)
+                        : getWeightedBiomeEntry(BiomeManager.BiomeType.COOL).biome.biomeID;
                 else if (k == 4) out[j + i * w] = getWeightedBiomeEntry(BiomeManager.BiomeType.ICY).biome.biomeID;
-                else out[j + i * w] = BiomeGenBase.mushroomIsland.biomeID;
+                else out[j + i * w] = specialBiome(4, BiomeGenBase.mushroomIsland.biomeID, special);
             }
         }
         return out;
+    }
+
+    /** 1.7.10 read these biome ids where coremods put their own choice of biome: the hook's id, or {@code vanilla} without one. */
+    private static int specialBiome(int place, int vanilla, int special) {
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.specialBiome(place, vanilla, special);
     }
 
     protected BiomeManager.BiomeEntry getWeightedBiomeEntry(BiomeManager.BiomeType type) {

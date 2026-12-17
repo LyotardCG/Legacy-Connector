@@ -74,6 +74,7 @@ public class RenderBoat extends Render<EntityBoat> {
         setupRotation(entityIn, entityYaw, partialTicks);
         bindEntityTexture(entityIn);
         ((IMultipassModel) modelBoat).renderMultipass(entityIn, partialTicks, 0.0F, -0.1F, 0.0F, 0.0F, 0.0625F);
+        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS, entityIn, partialTicks); // coremod hook site (no-op unless listed)
         GlStateManager.popMatrix();
     }
 }

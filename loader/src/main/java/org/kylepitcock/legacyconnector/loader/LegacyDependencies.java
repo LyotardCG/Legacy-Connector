@@ -1,11 +1,16 @@
 package org.kylepitcock.legacyconnector.loader;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
+import org.apache.maven.artifact.versioning.InvalidVersionSpecificationException;
+import org.apache.maven.artifact.versioning.VersionRange;
 
 /**
  * The dependencies a legacy mod declares ({@code @Mod(dependencies = "...")}, or the lists of its mcmod.info), checked against what the pack
@@ -90,7 +95,11 @@ public final class LegacyDependencies {
      */
     public static List<Problem> check(List<LegacyJar> jars, Set<String> present, List<LibraryBridges.Bridge> active, boolean client) {
         Map<String, String> versions = new LinkedHashMap<>();
-        for (LegacyJar j : jars) for (LegacyModDecl m : j.mods) versions.putIfAbsent(m.legacyId.toLowerCase(Locale.ROOT), m.version);
+        // per legacy version: a mod id two versions share (EnderCore 1.7.10 and 1.12.2) is checked against the copy of the dependent's own version
+        for (LegacyJar j : jars) for (LegacyModDecl m : j.mods) {
+            versions.putIfAbsent(family(j) + ":" + m.legacyId.toLowerCase(Locale.ROOT), m.version);
+            versions.putIfAbsent(m.legacyId.toLowerCase(Locale.ROOT), m.version);
+        }
         List<Problem> out = new ArrayList<>();
         for (LegacyJar jar : jars) {
             for (LegacyModDecl mod : jar.mods) {
@@ -99,7 +108,9 @@ public final class LegacyDependencies {
                     if (dep.kind().endsWith("client") && !client || dep.kind().endsWith("server") && client) continue;
                     String id = dep.id().toLowerCase(Locale.ROOT);
                     if (BUILTIN.contains(id) || present.contains(id) || present.contains(LibraryBridges.alias(dep.id()).toLowerCase(Locale.ROOT))) {
-                        String have = versions.get(id);
+                        // only a copy of the dependent's own legacy version is compared: a 1.12.2 add-on whose dependency a native mod
+                        // provides was checked against the 1.7.10 copy of the same id ("wants endercore 1.12.2-... but 1.7.10-... is installed")
+                        String have = jar.version == null ? versions.get(id) : versions.get(family(jar) + ":" + id);
                         if (have != null && tooOld(have, dep.range())) {
                             out.add(new Problem(mod, dep, displayName(mod) + " wants " + dep.id() + " " + dep.range() + " but " + have + " is installed", false));
                         }
@@ -110,6 +121,11 @@ public final class LegacyDependencies {
             }
         }
         return out;
+    }
+
+    /** The legacy version family of a jar, or "?" for a jar whose version is not known (it then shares one table with other such jars). */
+    private static String family(LegacyJar jar) {
+        return jar.version == null ? "?" : jar.version.family().toString();
     }
 
     /** Everything that counts as installed for {@link #check}, as lower-case ids. */
@@ -135,6 +151,9 @@ public final class LegacyDependencies {
      * shown as is, with the arguments filled in. No apostrophes or braces other than the placeholders.
      */
     public static String issueKey(Problem p) {
+        if (p.modernMod() == null && nativeLibrary(p) != null) {
+            return "{0} ({1}) requires {2}{3}, which is not installed: install the NeoForge 1.21.1 build of {4}. {0} may fail to load or miss features without it.";
+        }
         return p.modernMod() == null
                 ? "{0} ({1}) requires {2}{3}, which is not installed. Put its jar for Minecraft {1} into mods/{1}/. {0} may fail to load or miss features without it."
                 : "{0} ({1}) requires {2}{3} (provided on 1.21.1 by {4}): install {4}. {0} may fail to load or miss features without it.";
@@ -142,8 +161,65 @@ public final class LegacyDependencies {
 
     /** Arguments of {@link #issueKey}: mod name, Minecraft version, dependency, " <version range>" or empty, modern mod. */
     public static Object[] issueArgs(Problem p, String minecraftVersion) {
+        NativeLibraries1201.Library lib = p.modernMod() == null ? nativeLibrary(p) : null;
         return new Object[] {displayName(p.mod()), minecraftVersion, p.dep().id(), p.dep().range().isEmpty() ? "" : " " + p.dep().range(),
-                p.modernMod() == null ? "" : p.modernMod()};
+                p.modernMod() != null ? p.modernMod() : lib != null ? lib.name() : ""};
+    }
+
+    /**
+     * Standard NeoForge missing-dependency error ({@code fml.modloadingissue.missingdependency}), so missing dependencies of legacy mods open
+     * the same Forge missing-dependency screen as any modern mod.
+     */
+    static LoadingIssue missingDependencyIssue(Problem p, LegacyJar owner) {
+        String mc = owner != null && owner.version != null ? owner.version.id() : "";
+        String hint;
+        if (p.modernMod() != null) {
+            hint = "Provided on 1.20.1 by " + p.modernMod() + " (install " + p.modernMod() + ")";
+        } else if (nativeLibrary(p) != null) {
+            hint = "Install the Forge 1.20.1 build of " + nativeLibrary(p).name();
+        } else if (!mc.isEmpty()) {
+            hint = "Put its jar for Minecraft " + mc + " into mods/" + mc + "/";
+        } else {
+            hint = "";
+        }
+        return missingDependencyIssue(p.dep().id(), displayName(p.mod()), p.dep().range(), hint, owner != null ? owner.path : null);
+    }
+
+    /**
+     * Builds NeoForge's standard {@code fml.modloadingissue.missingdependency} issue as a {@code WARNING}:
+     * {@code Mod {1} requires {0} {2,vr} / Currently, {0} is not installed / Reason for the dependency: {4}}.
+     *
+     * <p>Severity is {@code WARNING} rather than {@code ERROR}: NeoForge still opens {@code LoadingErrorScreen} with every missing
+     * dependency listed (plus a Proceed button for the rest of the pack), whereas {@code ERROR} skips mod setup and causes client mods
+     * whose {@code buildInitialScreens} hooks expect setup to have run to crash before {@code LoadingErrorScreen} can even open.
+     */
+    static LoadingIssue missingDependencyIssue(String depId, String ownerMod, String rangeSpec, String reason, Path affectedPath) {
+        // Forge 1.20.1 has no missing-dependency issue a locator can raise: the same facts as a loading warning.
+        String range = rangeSpec == null || rangeSpec.isBlank() || "*".equals(rangeSpec.trim()) ? "" : " " + rangeSpec.trim();
+        LoadingIssue issue = LoadingIssue.warning("Mod {1} requires {0}{2}, which is not installed.{3}", depId, ownerMod, range,
+                reason == null || reason.isBlank() ? "" : " " + reason);
+        return affectedPath != null ? issue.withAffectedPath(affectedPath) : issue;
+    }
+
+    /** Parses a Maven version range for NeoForge's {@code {2,vr}} formatter, falling back to unbounded ({@code any}). */
+    static VersionRange parseVersionRange(String spec) {
+        if (spec != null && !spec.isBlank() && !"*".equals(spec.trim())) {
+            try {
+                return VersionRange.createFromVersionSpec(spec.trim());
+            } catch (InvalidVersionSpecificationException ignored) {
+                // fall through to unbounded
+            }
+        }
+        try {
+            return VersionRange.createFromVersionSpec("");
+        } catch (InvalidVersionSpecificationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The 1.20.1 library (with a NeoForge 1.21.1 build) a missing dependency is, or null. */
+    static NativeLibraries1201.Library nativeLibrary(Problem p) {
+        return NativeLibraries1201.table().get(p.dep().id().toLowerCase(Locale.ROOT));
     }
 
     private static String displayName(LegacyModDecl mod) {

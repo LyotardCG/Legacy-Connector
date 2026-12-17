@@ -28,12 +28,12 @@ public final class MobsB173 {
         modBus.addListener((net.minecraftforge.event.entity.EntityAttributeCreationEvent e)->{
             for(var info:BY_TYPE.values())e.put(info.type(),net.minecraft.world.entity.animal.Cow.createAttributes().build());
         });
-        modBus.addListener((net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent event)->{
+        modBus.addListener((net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent event)->{
             // Only registered hosted cows enter the Beta candidate walk; native cows keep their own placement predicate.
             for(var info:BY_TYPE.values())event.register(info.type(),net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (type,level,reason,pos,random)->true,
-                    net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                    net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
         });
         org.kylepitcock.legacyconnector.core.pack.GeneratedPack.addContributor((type,out)->{
             if(type!=net.minecraft.server.packs.PackType.SERVER_DATA)return;

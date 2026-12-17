@@ -19,8 +19,30 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 public final class AdvancementCompat {
     private AdvancementCompat() {}
 
+    /**
+     * 1.20.1's {@code new Advancement(id, parent, display, rewards, criteria, requirements, sendsTelemetry)}: the record with the
+     * parent's id and the requirement lists, in the holder that gives it its id. Mods build client-side stand-ins this way (an advancement
+     * query's answers made one for every reply, and each failed on the client thread).
+     */
+    public static AdvancementHolder newAdvancement(ResourceLocation id, @Nullable AdvancementHolder parent, @Nullable DisplayInfo display,
+            @Nullable net.minecraft.advancements.AdvancementRewards rewards, @Nullable Map<String, Criterion<?>> criteria,
+            @Nullable String[][] requirements, boolean sendsTelemetry) {
+        java.util.List<java.util.List<String>> lists = new java.util.ArrayList<>();
+        if (requirements != null) {
+            for (String[] any : requirements) if (any != null) lists.add(java.util.List.of(any));
+        }
+        Advancement advancement = new Advancement(java.util.Optional.ofNullable(parent).map(AdvancementHolder::id),
+                java.util.Optional.ofNullable(display), rewards == null ? net.minecraft.advancements.AdvancementRewards.EMPTY : rewards,
+                criteria == null ? Map.of() : criteria, new net.minecraft.advancements.AdvancementRequirements(lists), sendsTelemetry);
+        return new AdvancementHolder(id, advancement);
+    }
+
     public static LegacyAdvancementList clientList(ClientAdvancements advancements) {
         return new LegacyAdvancementList(advancements.getTree());
+    }
+
+    public static AdvancementHolder nodeHolder(AdvancementNode node) {
+        return node.holder();
     }
 
     @Nullable
@@ -30,6 +52,55 @@ public final class AdvancementCompat {
 
     public static Map<String, Criterion<?>> getCriteria(AdvancementHolder holder) {
         return holder.value().criteria();
+    }
+
+    /** {@code Advancement.requirements} (field read, 1.20.1 and older: OR-groups of criterion names, all of which must hold): 1.21.1's lists as arrays. */
+    public static String[][] getRequirements(AdvancementHolder holder) {
+        java.util.List<java.util.List<String>> groups = holder.value().requirements().requirements();
+        String[][] out = new String[groups.size()][];
+        for (int i = 0; i < out.length; i++) out[i] = groups.get(i).toArray(new String[0]);
+        return out;
+    }
+
+    /**
+     * {@code Advancement.criteria = map} (field write, 1.20.1 and older; mods add a criterion to a loaded advancement). The record's criteria are
+     * replaced in place ({@link org.kylepitcock.legacyconnector.mixin.AdvancementFieldsAccess}), so the holder the manager, its tree and the players'
+     * progress share sees them, as the old in-place write was seen. Requirements naming a criterion the map lacks are left for the mod to write next.
+     */
+    @SuppressWarnings("unchecked")
+    public static void setCriteria(AdvancementHolder holder, Map<String, ?> criteria) {
+        Map<String, Criterion<?>> copy = new java.util.LinkedHashMap<>();
+        if (criteria != null) {
+            for (Map.Entry<String, ?> e : criteria.entrySet()) {
+                if (e.getValue() instanceof Criterion<?> c) copy.put(e.getKey(), c);
+                else throw new ClassCastException("advancement criterion " + e.getKey() + " of " + holder.id() + " is "
+                        + (e.getValue() == null ? "null" : e.getValue().getClass().getName()) + ", not a Criterion");
+            }
+        }
+        access(holder).legacyconnector$setCriteria(java.util.Collections.unmodifiableMap(copy));
+    }
+
+    /** {@code Advancement.requirements = arrays} (field write): OR-groups of criterion names, all of which must hold, as 1.21.1's requirement lists. */
+    public static void setRequirements(AdvancementHolder holder, String[][] requirements) {
+        access(holder).legacyconnector$setRequirements(new net.minecraft.advancements.AdvancementRequirements(requirementLists(requirements)));
+    }
+
+    /** The requirement arrays of 1.20.1 as 1.21.1's lists (null groups and null names are dropped, as the old codec never wrote them). */
+    static java.util.List<java.util.List<String>> requirementLists(String[][] requirements) {
+        java.util.List<java.util.List<String>> lists = new java.util.ArrayList<>();
+        if (requirements != null) {
+            for (String[] any : requirements) {
+                if (any == null) continue;
+                java.util.List<String> group = new java.util.ArrayList<>();
+                for (String name : any) if (name != null) group.add(name);
+                lists.add(java.util.List.copyOf(group));
+            }
+        }
+        return java.util.List.copyOf(lists);
+    }
+
+    private static org.kylepitcock.legacyconnector.mixin.AdvancementFieldsAccess access(AdvancementHolder holder) {
+        return (org.kylepitcock.legacyconnector.mixin.AdvancementFieldsAccess) (Object) holder.value();
     }
 
     public static Component getChatComponent(AdvancementHolder holder) {

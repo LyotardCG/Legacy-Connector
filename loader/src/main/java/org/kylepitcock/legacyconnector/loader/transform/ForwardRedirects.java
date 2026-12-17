@@ -58,7 +58,7 @@ public final class ForwardRedirects {
         if (rules.isEmpty()) return 0;
         int n = 0;
         for (MethodNode method : node.methods) {
-            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m)) continue;
                 int op = m.getOpcode();
                 if (op == Opcodes.INVOKESTATIC) {
@@ -68,9 +68,10 @@ public final class ForwardRedirects {
                     m.name = rule.targetMethod();
                     m.itf = false;
                     n++;
-                } else if (op == Opcodes.INVOKEVIRTUAL || op == Opcodes.INVOKEINTERFACE) {
+                } else if (op == Opcodes.INVOKEVIRTUAL || op == Opcodes.INVOKEINTERFACE || op == Opcodes.INVOKESPECIAL && !m.name.startsWith("<")) {
                     if (!m.owner.startsWith("legacyconnector/")) continue; // a mod's own method of that name is not ours to redirect
-                    Rule rule = rules.get("virtual " + m.name + m.desc);
+                    // kind "special": only a super call (invokespecial), whose target is the shim's own default; other calls dispatch to the mod's override
+                    Rule rule = rules.get((op == Opcodes.INVOKESPECIAL ? "special " : "virtual ") + m.name + m.desc);
                     if (rule == null) continue;
                     m.setOpcode(Opcodes.INVOKESTATIC);
                     m.owner = rule.targetClass();
@@ -97,11 +98,11 @@ public final class ForwardRedirects {
                         String[] f = line.strip().split("\t");
                         if (f.length < 6) throw new IllegalStateException("Corrupt redirect rule in " + resource + ": " + line);
                         boolean isStatic = f[0].equals("static");
-                        if (!isStatic && !f[0].equals("virtual")) throw new IllegalStateException("Unknown redirect kind in " + resource + ": " + line);
+                        if (!isStatic && !f[0].equals("virtual") && !f[0].equals("special")) throw new IllegalStateException("Unknown redirect kind in " + resource + ": " + line);
                         String desc = expand(f[3], v);
                         String key = isStatic
                                 ? "static " + v.linkPrefix() + org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.map(v, f[1]) + "." + f[2] + desc
-                                : "virtual " + f[2] + desc;
+                                : f[0] + " " + f[2] + desc;
                         out.put(key, new Rule(expand(f[4], v), f[5].strip(), isStatic));
                     }
                 } catch (IOException e) {

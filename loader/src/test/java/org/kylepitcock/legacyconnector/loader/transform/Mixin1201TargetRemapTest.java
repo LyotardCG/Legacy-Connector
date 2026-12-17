@@ -88,6 +88,20 @@ class Mixin1201TargetRemapTest implements Opcodes {
         return c;
     }
 
+    /** ATM7 run 95: YUNG's API fills its own data when 1.18.2's Beardifier constructor returns; 1.21.1 builds a Beardifier through a static factory. */
+    @Test
+    void anInjectIntoAMovedConstructorTargetsTheLayersMethod_beardifier() {
+        ClassNode n = mixin("m/BeardifierMixin", "net/minecraft/world/level/levelgen/Beardifier");
+        MethodNode h = handler(n, "onInit", "(Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;" + CI + ")V", "<init>");
+        Mixin1201.Stats st = run(n);
+        assertEquals(0, st.repair.dropped, "the inject stays");
+        AnnotationNode a = h.invisibleAnnotations.get(0);
+        assertEquals(INJECT, a.desc);
+        @SuppressWarnings("unchecked")
+        List<Object> method = (List<Object>) a.values.get(a.values.indexOf("method") + 1);
+        assertEquals("lc$constructed(Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;)V", method.get(0));
+    }
+
     @Test
     void helperDerivedParameters_gameRendererRender() {
         ClassNode n = mixin("m/RenderMixin", "net/minecraft/client/renderer/GameRenderer");
@@ -114,6 +128,34 @@ class Mixin1201TargetRemapTest implements Opcodes {
         assertEquals(1, calls(w, "colorGreen"));
         assertEquals(1, calls(w, "colorBlue"));
         assertEquals(1, calls(w, "colorAlpha"));
+    }
+
+    @Test
+    void modelRowAppliesToEverySubclass_renderToBuffer() {
+        // the row names Model; a mixin into a concrete model (it overrides renderToBuffer in both versions) is adapted the same way
+        for (String model : new String[] {"net/minecraft/client/model/HierarchicalModel", "net/minecraft/client/model/AgeableListModel",
+                "net/minecraft/client/renderer/entity/EnderDragonRenderer$DragonModel"}) {
+            ClassNode n = mixin("m/ModelMixin", model);
+            handler(n, "onRender", "(" + POSE + VC + "IIFFFF" + CI + ")V", "renderToBuffer(" + POSE + VC + "IIFFFF)V");
+            Mixin1201.Stats st = run(n);
+            MethodNode w = find(n, "onRender$mcc1201");
+            assertNotNull(w, model);
+            assertEquals("(" + POSE + VC + "III" + CI + ")V", w.desc);
+            assertEquals(1, calls(w, "colorAlpha"));
+            assertEquals(1, st.repair.repaired, model);
+        }
+    }
+
+    @Test
+    void droppedPredicateParameter_fluidPushing() {
+        ClassNode n = mixin("m/FluidMixin", "net/minecraft/world/entity/Entity");
+        handler(n, "onPush", "(Ljava/util/function/Predicate;" + CI + ")V", "updateFluidHeightAndDoFluidPushing(Ljava/util/function/Predicate;)V");
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onPush$mcc1201");
+        assertNotNull(w);
+        assertEquals("(" + CI + ")V", w.desc);
+        assertEquals(1, calls(w, "anyFluid"));
+        assertEquals(1, st.repair.repaired);
     }
 
     @Test
@@ -201,6 +243,85 @@ class Mixin1201TargetRemapTest implements Opcodes {
     }
 
     @Test
+    void subclassOfARemappedMethodFollowsTheRow_finalizeSpawnOfZombie() {
+        // the table names Mob/AbstractSkeleton/WitherSkeleton; a mixin into any other mob overriding finalizeSpawn changed with them
+        String lvl = "Lnet/minecraft/world/level/ServerLevelAccessor;";
+        String diff = "Lnet/minecraft/world/DifficultyInstance;";
+        String type = "Lnet/minecraft/world/entity/MobSpawnType;";
+        String grp = "Lnet/minecraft/world/entity/SpawnGroupData;";
+        String tag = "Lnet/minecraft/nbt/CompoundTag;";
+        ClassNode n = mixin("m/ZombieMixin", "net/minecraft/world/entity/monster/Zombie");
+        handler(n, "onSpawn", "(" + lvl + diff + type + grp + tag + CIR + ")V", "finalizeSpawn(" + lvl + diff + type + grp + tag + ")" + grp);
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onSpawn$mcc1201");
+        assertNotNull(w);
+        assertEquals("(" + lvl + diff + type + grp + CIR + ")V", w.desc);
+        assertEquals(1, calls(w, "nullTag"));
+        assertEquals(0, st.repair.dropped);
+    }
+
+    @Test
+    void holderParameterUnwrappedForTheOldHandler_itemStackEnchant() {
+        ClassNode n = mixin("m/EnchantMixin", "net/minecraft/world/item/ItemStack");
+        handler(n, "onEnchant", "(Lnet/minecraft/world/item/enchantment/Enchantment;I" + CI + ")V", "enchant(Lnet/minecraft/world/item/enchantment/Enchantment;I)V");
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onEnchant$mcc1201");
+        assertNotNull(w);
+        assertEquals("(Lnet/minecraft/core/Holder;I" + CI + ")V", w.desc);
+        assertEquals(1, calls(w, "enchantmentOf"));
+        assertEquals(0, st.repair.dropped);
+    }
+
+    private static final String MRV = "Lcom/llamalad7/mixinextras/injector/ModifyReturnValue;";
+    private static final String ATTACH = "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EntityDimensions;F)Lnet/minecraft/world/phys/Vec3;";
+
+    @Test
+    void pureRenameTakesTheNewName_fireBlockTryCatchFire() {
+        String d = "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;ILnet/minecraft/core/Direction;)V";
+        ClassNode n = mixin("m/FireMixin", "net/minecraft/world/level/block/FireBlock");
+        MethodNode h = handler(n, "onBurn", "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;ILnet/minecraft/core/Direction;" + CI + ")V", "tryCatchFire" + d);
+        Mixin1201.Stats st = run(n);
+        AnnotationNode a = h.invisibleAnnotations.get(0);
+        assertEquals(List.of("checkBurnOut" + d), a.values.get(1));
+        assertEquals(0, st.repair.dropped);
+    }
+
+    @Test
+    void injectIntoReturnTypeThatChangedIsWrapped_boatMountedHeight() {
+        ClassNode n = mixin("m/BoatMixin", "net/minecraft/world/entity/vehicle/Boat");
+        handler(n, "onHeight", "(" + CIR + ")V", "getMountedHeightOffset()D");
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onHeight$mcc1201");
+        assertNotNull(w);
+        assertEquals(ATTACH.substring(0, ATTACH.indexOf(')')) + CIR + ")V", w.desc);
+        assertEquals(1, calls(w, "attachmentToHeight"));
+        assertEquals(1, calls(w, "heightToAttachment"));
+        assertEquals(1, calls(w, "propagateValue"));
+        assertEquals(0, st.repair.dropped);
+    }
+
+    @Test
+    void modifyReturnValueOfReturnTypeThatChangedIsWrapped_boatMountedHeight() {
+        ClassNode n = mixin("m/BoatMrv", "net/minecraft/world/entity/vehicle/Boat");
+        MethodNode m = new MethodNode(ACC_PRIVATE, "scale", "(D)D", null, null);
+        m.instructions.add(new VarInsnNode(DLOAD, 1));
+        m.instructions.add(new InsnNode(DRETURN));
+        m.maxLocals = 3;
+        m.maxStack = 2;
+        AnnotationNode a = new AnnotationNode(MRV);
+        a.values = new ArrayList<>(List.of("method", new ArrayList<Object>(List.of("getMountedHeightOffset()D"))));
+        m.invisibleAnnotations = new ArrayList<>(List.of(a));
+        n.methods.add(m);
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "scale$mcc1201");
+        assertNotNull(w);
+        assertEquals("(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EntityDimensions;F)Lnet/minecraft/world/phys/Vec3;", w.desc);
+        assertEquals(1, calls(w, "scale"));
+        assertEquals(0, st.repair.dropped);
+        assertTrue(w.invisibleAnnotations.contains(a));
+    }
+
+    @Test
     void everyRowOfTheTableResolvesAgainstTheIndex() throws Exception {
         int rows = 0;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(
@@ -210,11 +331,25 @@ class Mixin1201TargetRemapTest implements Opcodes {
                 String[] f = line.split("\t", -1);
                 TargetRemap.Entry e = TargetRemap.method(f[1], f[2], f[3]);
                 assertNotNull(e, line);
-                assertTrue(McMembers1201.get(f[1]).methods().contains(f[2] + e.newDesc()), "1.21.1 has " + f[1] + "." + f[2] + e.newDesc());
+                String name = TargetRemap.renamed(f[1], f[2]); // R rows: the 1.21.1 name of a renamed method
+                assertTrue(McMembers1201.get(f[1]).methods().contains(name + e.newDesc()), "1.21.1 has " + f[1] + "." + name + e.newDesc());
                 assertEquals(Type.getArgumentTypes(f[3]).length, e.argMap().size(), "one source per old parameter: " + line);
                 rows++;
             }
         }
         assertTrue(rows >= 15, "rows read: " + rows);
+    }
+
+    /** ATM9: Balm bakes its mods' models at the return of ModelBakery.bakeModels, whose sprite function became a TextureGetter. */
+    @Test
+    void spriteFunctionFromTheTextureGetter_modelBakeryBakeModels() {
+        ClassNode n = mixin("m/ModelBakeryMixin", "net/minecraft/client/resources/model/ModelBakery");
+        handler(n, "onBake", "(Ljava/util/function/BiFunction;" + CI + ")V", "bakeModels(Ljava/util/function/BiFunction;)V");
+        Mixin1201.Stats st = run(n);
+        MethodNode w = find(n, "onBake$mcc1201");
+        assertNotNull(w);
+        assertEquals("(Lnet/minecraft/client/resources/model/ModelBakery$TextureGetter;" + CI + ")V", w.desc);
+        assertEquals(1, calls(w, "spriteFunction"));
+        assertEquals(0, st.repair.dropped);
     }
 }

@@ -132,6 +132,7 @@ public class LegacyB173BlockEntity extends net.minecraft.world.level.block.entit
             syncToClients(te);
         } catch (RuntimeException | LinkageError e) {
             tickFailed = true;
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("b1.7.3 tile entity tick", te, e);
             LOG.error("b1.7.3 tile entity {} at {} failed while ticking; it stops ticking", te.getClass().getName(), worldPosition, e);
         } finally {
             minecraft.world=previousWorld;

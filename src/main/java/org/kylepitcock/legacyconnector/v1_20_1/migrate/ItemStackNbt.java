@@ -31,9 +31,11 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
  * {@code Enchantments}/{@code StoredEnchantments} and {@code BlockEntityTag}. Components with no 1.20.1 key stay in the stack and survive
  * {@link #save} through the component form that {@link #of} reads back.</p>
  *
- * <p>Limits (lossy at the edges, on purpose): {@link #getOrCreateTag} returns only the custom data (a live tag that writes through), {@link #getTag} the custom
- * data plus the converted keys (a copy as soon as there are converted keys, so a write to it is lost: mods write through {@code getOrCreateTag} or
- * {@code setTag}). Component values are immutable and shared between stack copies, so a stack gets a private copy of its custom data the first time a tag is
+ * <p>Limits (lossy at the edges, on purpose): {@link #getOrCreateTag} returns the custom data (a live tag that writes through) with the number keys
+ * {@code Damage}, {@code RepairCost}, {@code Unbreakable} and {@code CustomModelData} read from and written to their components ({@link LiveItemTag}),
+ * {@link #getTag} the same live tag, with the compound or list keys that are components now ({@code display}, enchantments, block entity data) shown
+ * in it: putting or removing one of those keys writes its component, but a write into the nested tag it hands out is not seen (a stack with such keys
+ * and no custom data gets a detached copy, so asking for a tag does not add an empty custom data to it). Component values are immutable and shared between stack copies, so a stack gets a private copy of its custom data the first time a tag is
  * handed out; that copy stays the stack's live tag (1.20.1 code writes {@code stack.getOrCreateTag().putInt(k, stack.getOrCreateTag().getInt(k) + 1)} and
  * expects both calls to give the same object), and {@link #unshareCopy} gives a copied stack its own.</p>
  */
@@ -66,12 +68,52 @@ public final class ItemStackNbt {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (extra == null) {
             // an explicitly empty custom data is an empty tag, as in 1.20.1 (`if (!hasTag()) setTag(new CompoundTag()); getTag().put(...)` is a common pattern)
-            if (data == null) return null;
-            return detach(stack, data); // live: a mod that mutates what hasTag/getTag handed out keeps working
+            if (data == null) {
+                // a damageable item: 1.20.1's constructor gave every such stack a tag ({Damage:0}), so getTag never answered null for one (a flask's
+                // effect list read from it). The view writes no data until the mod puts a key of its own (LiveItemTag.pending)
+                return stack.isDamageableItem() ? LiveItemTag.pending(stack, null) : null;
+            }
+            return new LiveItemTag(stack, detach(stack, data)); // live: a mod that mutates what hasTag/getTag handed out keeps working
         }
-        CompoundTag merged = data == null ? new CompoundTag() : data.copyTag();
-        merged.merge(extra);
-        return merged;
+        // the number keys read through to their components; the compound keys (a named or enchanted stack) are shown, and a mod's own keys still write
+        // through, as they did into the 1.20.1 tag (weapon experience, settings saved by a menu packet)
+        if (data != null) return new LiveItemTag(stack, detach(stack, data), compoundKeys(extra));
+        // no custom data yet (a damaged or named stack): the same live view, which takes custom data only when the mod writes a key of its own (a write
+        // into the former detached copy was lost, unlike the 1.20.1 tag)
+        return LiveItemTag.pending(stack, compoundKeys(extra));
+    }
+
+    private static final java.lang.reflect.Constructor<CustomData> SHARING = sharingConstructor();
+
+    private static java.lang.reflect.Constructor<CustomData> sharingConstructor() {
+        try {
+            java.lang.reflect.Constructor<CustomData> c = CustomData.class.getDeclaredConstructor(CompoundTag.class);
+            org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(c, true);
+            return c;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * A pending view's first write: the stack's custom data becomes a tag sharing the view's map (later writes through the view land in the stack, as
+     * into the 1.20.1 tag). If the stack got custom data meanwhile, the view's keys are merged into it instead.
+     */
+    static void attachShared(ItemStack stack, CompoundTag view) {
+        CustomData current = stack.get(DataComponents.CUSTOM_DATA);
+        CompoundTag plain = LiveItemTag.sharing(view);
+        if (current != null || SHARING == null) {
+            CompoundTag live = detach(stack, current == null ? CustomData.EMPTY : current);
+            for (String key : plain.getAllKeys()) live.put(key, plain.get(key));
+            return;
+        }
+        try {
+            CustomData shared = SHARING.newInstance(plain);
+            stack.set(DataComponents.CUSTOM_DATA, shared);
+            LIVE.put(shared, new java.lang.ref.WeakReference<>(stack));
+        } catch (ReflectiveOperationException e) {
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(plain));
+        }
     }
 
     /**
@@ -149,11 +191,34 @@ public final class ItemStackNbt {
         return getTag(stack) != null;
     }
 
-    /** A private custom data tag that writes through to the stack. */
+    /** A private custom data tag that writes through to the stack; the number keys that are components now go to them ({@link LiveItemTag}). */
     public static CompoundTag getOrCreateTag(ItemStack stack) {
         if (stack.isEmpty()) return new CompoundTag();
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return detach(stack, data == null ? CustomData.EMPTY : data);
+        LiveItemTag tag = new LiveItemTag(stack, detach(stack, data == null ? CustomData.EMPTY : data));
+        tag.absorb(); // asking for a tag to write into: number keys left in the custom data move to their components now (getTag only reads)
+        return tag;
+    }
+
+    /** The converted keys that are compounds or lists ({@code display}, enchantments, block entity data); null when there are none. */
+    private static CompoundTag compoundKeys(CompoundTag extra) {
+        CompoundTag out = null;
+        for (String key : extra.getAllKeys()) {
+            if (LiveItemTag.isRoutedKey(key)) continue;
+            if (out == null) out = new CompoundTag();
+            out.put(key, extra.get(key));
+        }
+        return out;
+    }
+
+    /** Writes the compound keys a live tag shows back to their components (the number components are left as they are). */
+    static void writeCompoundKeys(ItemStack stack, CompoundTag shown) {
+        stack.remove(DataComponents.CUSTOM_NAME);
+        stack.remove(DataComponents.LORE);
+        stack.remove(DataComponents.ENCHANTMENTS);
+        stack.remove(DataComponents.STORED_ENCHANTMENTS);
+        stack.remove(DataComponents.BLOCK_ENTITY_DATA);
+        applyCompoundKeys(stack, shown.copy());
     }
 
     /** Custom data instances made live for one stack (weak keys compare by identity). */
@@ -367,6 +432,11 @@ public final class ItemStackNbt {
             stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(tag.getInt("CustomModelData")));
             tag.remove("CustomModelData");
         }
+        applyCompoundKeys(stack, tag);
+    }
+
+    /** Moves {@code display}, the enchantment lists and {@code BlockEntityTag} out of {@code tag} into their components. */
+    private static void applyCompoundKeys(ItemStack stack, CompoundTag tag) {
         if (tag.contains("display", Tag.TAG_COMPOUND)) {
             CompoundTag display = tag.getCompound("display");
             HolderLookup.Provider provider = MigrateContext.provider();

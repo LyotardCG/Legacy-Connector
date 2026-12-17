@@ -244,6 +244,16 @@ public abstract class CommandBase implements ICommand {
         return theAdmin;
     }
 
+    /** Minecraft 1.7.2 {@code notifyAdmins(sender, message, args)}: 1.7.6 added the command parameter ({@link #func_152373_a}). */
+    public static void notifyAdmins(ICommandSender sender, String message, Object... args) {
+        notifyOperators(sender, null, 0, message, args);
+    }
+
+    /** Minecraft 1.7.2 {@code notifyAdmins(sender, flags, message, args)}. */
+    public static void notifyAdmins(ICommandSender sender, int flags, String message, Object... args) {
+        notifyOperators(sender, null, flags, message, args);
+    }
+
     public static void func_152373_a(ICommandSender sender, ICommand command, String message, Object... args) {
         notifyOperators(sender, command, 0, message, args);
     }

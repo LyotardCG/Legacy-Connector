@@ -55,6 +55,11 @@ class Subscribers1201Test implements Opcodes {
         int calls = 0;
         for (AbstractInsnNode in : init.instructions) if (in instanceof MethodInsnNode mi && mi.name.equals("subscribeStatics")) calls++;
         assertEquals(2, calls);
+        // Forge subscribed the classes after building the mod object: the calls come last, after what the constructor sets (an instance field)
+        AbstractInsnNode last = init.instructions.getLast();
+        assertEquals(RETURN, last.getOpcode());
+        assertTrue(last.getPrevious() instanceof MethodInsnNode mi && mi.name.equals("subscribeStatics"));
+        assertTrue(init.instructions.get(1) instanceof MethodInsnNode mi && mi.name.equals("<init>"), "super() stays first");
     }
 
     @Test

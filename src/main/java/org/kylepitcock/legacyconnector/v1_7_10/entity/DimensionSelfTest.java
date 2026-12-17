@@ -26,8 +26,8 @@ public final class DimensionSelfTest {
     private DimensionSelfTest() {}
 
     public static void register() {
-        if (!Flags.ENTITY_SELF_TEST.on()) return;
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> run(e.getServer()));
+        if (!org.kylepitcock.legacyconnector.core.flags.SelfTests.on("dimensions")) return;
+        MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> run(e.getServer()));
     }
 
     private static void run(MinecraftServer server) {

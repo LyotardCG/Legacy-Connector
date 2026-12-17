@@ -40,7 +40,9 @@ public final class McpMappings {
     public static synchronized McpMappings forVersion(LegacyVersion version) {
         return CACHE.computeIfAbsent(version, v -> {
             // 1.4.7's export names fewer members than the versions after it; an id it lacks takes the name of the next version that has one (SRG ids are stable from 1.4 on)
-            String[] chain = v == LegacyVersion.V1_4_7 ? new String[] {"1.7.10", "1.6.4", "1.5.2", v.id()} : new String[] {v.id()};
+            String[] chain = v == LegacyVersion.V1_4_7 ? new String[] {"1.7.10", "1.6.4", "1.5.2", v.id()}
+                    // 1.11.2: the SRG ids of 1.11.2 and 1.12.2 are the same ids; the 1.12.2 name (the shim's) wins, ids only 1.11.2 has keep their 1.11.2 name
+                    : v == LegacyVersion.V1_11_2 ? new String[] {"1.11.2", "1.12.2"} : new String[] {v.id()};
             Map<String, String> methods = new HashMap<>();
             Map<String, String> fields = new HashMap<>();
             for (String id : chain) {
@@ -67,6 +69,11 @@ public final class McpMappings {
         if (value.startsWith("func_") && SRG_METHOD.matcher(value).matches()) return method(value);
         if (value.startsWith("field_") && SRG_FIELD.matcher(value).matches()) return field(value);
         return value;
+    }
+
+    /** Every MCP method name of this version (private methods included): the names vanilla's methods had. */
+    public java.util.Set<String> methodNames() {
+        return new java.util.HashSet<>(methods.values());
     }
 
     public int size() {

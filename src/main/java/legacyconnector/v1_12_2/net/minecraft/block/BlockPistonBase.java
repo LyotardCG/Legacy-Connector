@@ -93,7 +93,9 @@ public class BlockPistonBase extends BlockDirectional {
         EnumFacing facing = state.getValue(FACING);
         boolean powered = shouldBeExtended(worldIn, pos, facing);
         if (powered && !state.getValue(EXTENDED)) {
-            if (new BlockPistonStructureHelper(worldIn, pos, facing, true).canMove() && doMove(worldIn, pos, facing, true)) {
+            // coremod hook site (no-op unless listed)
+            BlockPistonStructureHelper planner = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPushPlanner(new BlockPistonStructureHelper(worldIn, pos, facing, true), worldIn, pos, facing, true);
+            if (planner.canMove() && doMove(worldIn, pos, facing, true)) {
                 worldIn.setBlockState(pos, state.withProperty(EXTENDED, true), 2);
                 worldIn.setBlockState(pos.offset(facing), legacyconnector.v1_12_2.net.minecraft.init.Blocks.PISTON_HEAD.getDefaultState()
                         .withProperty(BlockPistonExtension.FACING, facing)
@@ -156,8 +158,12 @@ public class BlockPistonBase extends BlockDirectional {
     /** Moves (extending) or pulls (retracting) the blocks in front one block; false when they cannot move. */
     protected boolean doMove(World worldIn, BlockPos pos, EnumFacing direction, boolean extending) {
         if (!extending) worldIn.setBlockToAir(pos.offset(direction));
-        BlockPistonStructureHelper helper = new BlockPistonStructureHelper(worldIn, pos, direction, extending);
+        // coremod hook site (no-op unless listed)
+        BlockPistonStructureHelper helper = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPushPlanner(new BlockPistonStructureHelper(worldIn, pos, direction, extending), worldIn, pos, direction,
+                extending);
         if (!helper.canMove()) return false;
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPushPlanned(helper, worldIn, direction, extending);
         List<BlockPos> move = helper.getBlocksToMove();
         List<IBlockState> states = new ArrayList<>();
         for (BlockPos p : move) states.add(worldIn.getBlockState(p).getActualState(worldIn, p));
@@ -168,7 +174,10 @@ public class BlockPistonBase extends BlockDirectional {
         }
         EnumFacing step = extending ? direction : direction.getOpposite();
         for (int i = move.size() - 1; i >= 0; --i) worldIn.setBlockState(move.get(i), legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState(), 2);
-        for (int i = move.size() - 1; i >= 0; --i) worldIn.setBlockState(move.get(i).offset(step), states.get(i), 3);
+        for (int i = move.size() - 1; i >= 0; --i) {
+            // the shim lands the blocks at once (no moving block in between): the landing of TileEntityPiston.update, a coremod hook site (no-op unless listed)
+            if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(worldIn, move.get(i).offset(step), states.get(i), 3)) worldIn.setBlockState(move.get(i).offset(step), states.get(i), 3);
+        }
         for (BlockPos p : move) worldIn.notifyNeighborsOfStateChange(p, states.get(move.indexOf(p)).getBlock(), false);
         return true;
     }

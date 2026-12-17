@@ -130,6 +130,8 @@ public final class MapGenStructures1710 {
     private static List<ResourceLocation> biomes(MapGenStructure g) {
         Set<BiomeGenBase> legacy = new LinkedHashSet<>();
         for (Class<?> c = g.getClass(); c != null && c != MapGenStructure.class && legacy.isEmpty(); c = c.getSuperclass()) {
+            // the village biomes of the game do not bind a subclass with a rule of its own
+            if (c == legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenVillage.class) break;
             for (Field f : c.getDeclaredFields()) {
                 if (!Collection.class.isAssignableFrom(f.getType()) && f.getType() != BiomeGenBase[].class) continue;
                 try {
@@ -251,8 +253,8 @@ public final class MapGenStructures1710 {
                     out[0] = generator.mcc$startAt(world, chunkX, chunkZ);
                 } catch (RuntimeException e) {
                     failure[0] = e;
-                } catch (LinkageError e) {
-                    failure[0] = new IllegalStateException(e);
+                } catch (Error e) { // LinkageError, Mixin's IllegalClassLoadError (a mod's unapplied accessor mixin): the start fails, not the chunk
+                    failure[0] = new IllegalStateException(LegacyStructureRegistry.contained(e));
                 }
             });
             if (failure[0] != null) {
@@ -275,21 +277,26 @@ public final class MapGenStructures1710 {
 
         @Override
         public boolean place(Object handle, WorldGenLevel level, BoundingBox box, long seed) {
-            World world = World.mcc$wrap(level);
-            StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
-            boolean[] keep = {true};
-            LegacyModLocks.generation(lock, () -> {
-                try {
-                    if (handle instanceof StructureComponent c) {
-                        if (c.getBoundingBox().intersectsWith(chunk) && !c.addComponentParts(world, new Random(seed), chunk)) keep[0] = false;
-                    } else if (handle instanceof StructureStart s) {
-                        s.generateStructure(world, new Random(seed), chunk);
+            org.kylepitcock.legacyconnector.core.ServerWork.enter(); // server work on a generation worker (see ServerWork)
+            try {
+                World world = World.mcc$wrap(level);
+                StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+                boolean[] keep = {true};
+                LegacyModLocks.generation(lock, () -> {
+                    try {
+                        if (handle instanceof StructureComponent c) {
+                            if (c.getBoundingBox().intersectsWith(chunk) && !c.addComponentParts(world, new Random(seed), chunk)) keep[0] = false;
+                        } else if (handle instanceof StructureStart s) {
+                            s.generateStructure(world, new Random(seed), chunk);
+                        }
+                    } catch (RuntimeException | Error e) {
+                        LegacyStructureRegistry.failed(key, "placing a piece", LegacyStructureRegistry.contained(e));
                     }
-                } catch (RuntimeException | LinkageError e) {
-                    LegacyStructureRegistry.failed(key, "placing a piece", e);
-                }
-            });
-            return keep[0];
+                });
+                return keep[0];
+            } finally {
+                org.kylepitcock.legacyconnector.core.ServerWork.exit();
+            }
         }
 
         @Override

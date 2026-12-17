@@ -34,10 +34,145 @@ public final class AbsentDependencyStubber {
     public static int apply(ClassNode node, Hierarchy hierarchy, LinkReport report) {
         int stubbed = 0;
         for (MethodNode m : node.methods) {
-            if (m.instructions.size() == 0 || guarded(m)) continue;
+            if (m.instructions.size() == 0 || guarded(m) || patternOnly(m)) continue;
+            String unverifiable = failsVerification(node.name, m, hierarchy);
+            if (unverifiable != null) {
+                failWhole(m, unverifiable);
+                if (report != null) report.absentRequiredLibClass(hierarchy, unverifiable.replace('.', '/'), node.name);
+                stubbed++;
+                continue;
+            }
             if (stubMethod(m, hierarchy, report, node.name)) stubbed++;
         }
         return stubbed;
+    }
+
+    /** Annotations of methods whose code is data: a library reads the instructions from the class file as a pattern and never runs them. */
+    private static final java.util.Set<String> PATTERN_ANNOTATIONS = java.util.Set.of(
+            // KASMLib's HookReplacer (ASJCore, Alfheim): startFROM ... startTO ... stop() markers around the code to find and its replacement;
+            // a stub would drop the stop() marker and the library's container parser throws, failing the whole coremod plugin
+            "Lcom/KAIIIAK/classManipulators/HookReplacer;");
+
+    private static boolean patternOnly(MethodNode m) {
+        for (var list : java.util.Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
+            if (list != null) for (var a : list) if (PATTERN_ANNOTATIONS.contains(a.desc)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The absent class the JVM's verifier would have to load to verify this method, or null. A value of an absent class type that is
+     * passed to a parameter (or receiver, field, return type) of another class type needs that class loaded for the assignability
+     * check, so on a real JVM the whole class fails to link and none of the method runs (IC2's BuildCraft submodule adds a canner
+     * recipe first and only then reaches the oil fluid list: with the stubbed class verifying, the recipe was added with an empty
+     * output). Types are tracked by a light data-flow pass; a value whose type is unknown (merged, loaded from a local of a loop) is
+     * never reported, so this only fires where the verifier certainly loads the class.
+     */
+    private static String failsVerification(String owner, MethodNode m, Hierarchy h) {
+        if (m.name.startsWith("<")) return null;
+        boolean any = false;
+        for (AbstractInsnNode n : m.instructions) {
+            if (missingIn(n, h) != null) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return null;
+        org.objectweb.asm.tree.analysis.Frame<org.objectweb.asm.tree.analysis.BasicValue>[] frames;
+        try {
+            frames = new org.objectweb.asm.tree.analysis.Analyzer<>(new TypedInterpreter()).analyze(owner, m);
+        } catch (org.objectweb.asm.tree.analysis.AnalyzerException | RuntimeException e) {
+            return null;
+        }
+        AbstractInsnNode[] insns = m.instructions.toArray();
+        for (int i = 0; i < insns.length; i++) {
+            var f = frames[i];
+            if (f == null) continue;
+            AbstractInsnNode insn = insns[i];
+            String bad = null;
+            if (insn instanceof MethodInsnNode mi) {
+                Type[] args = Type.getArgumentTypes(mi.desc);
+                int top = f.getStackSize();
+                for (int a = 0; a < args.length && bad == null; a++) {
+                    bad = loaded(h, f.getStack(top - args.length + a).getType(), args[a]);
+                }
+                if (bad == null && mi.getOpcode() != Opcodes.INVOKESTATIC && mi.getOpcode() != Opcodes.INVOKEINTERFACE) {
+                    bad = loaded(h, f.getStack(top - args.length - 1).getType(), Type.getObjectType(mi.owner));
+                }
+            } else if (insn instanceof FieldInsnNode fi && (fi.getOpcode() == Opcodes.PUTFIELD || fi.getOpcode() == Opcodes.PUTSTATIC)) {
+                int top = f.getStackSize();
+                bad = loaded(h, f.getStack(top - 1).getType(), Type.getType(fi.desc));
+            } else if (insn.getOpcode() == Opcodes.ARETURN) {
+                bad = loaded(h, f.getStack(f.getStackSize() - 1).getType(), Type.getReturnType(m.desc));
+            }
+            if (bad != null) return bad.replace('/', '.');
+        }
+        return null;
+    }
+
+    /** The absent class of {@code value} when assigning it to {@code target} makes the verifier load it, else null. */
+    private static String loaded(Hierarchy h, Type value, Type target) {
+        if (value == null || value.getSort() != Type.OBJECT || target.getSort() != Type.OBJECT) return null;
+        String v = value.getInternalName();
+        String t = target.getInternalName();
+        if (v.equals(t) || t.equals("java/lang/Object") || v.equals("null") || absent(h, v) == null) return null;
+        var info = h.find(t);
+        if (info != null && (info.access & Opcodes.ACC_INTERFACE) != 0) return null;
+        return v;
+    }
+
+    /** Light type tracking for reference values (ASM's BasicInterpreter forgets them). */
+    private static final class TypedInterpreter extends org.objectweb.asm.tree.analysis.BasicInterpreter {
+        TypedInterpreter() {
+            super(Opcodes.ASM9);
+        }
+
+        @Override
+        public org.objectweb.asm.tree.analysis.BasicValue newValue(Type type) {
+            if (type != null && (type.getSort() == Type.OBJECT || type.getSort() == Type.ARRAY)) {
+                return new org.objectweb.asm.tree.analysis.BasicValue(type);
+            }
+            return super.newValue(type);
+        }
+
+        @Override
+        public org.objectweb.asm.tree.analysis.BasicValue binaryOperation(AbstractInsnNode insn,
+                org.objectweb.asm.tree.analysis.BasicValue a, org.objectweb.asm.tree.analysis.BasicValue b)
+                throws org.objectweb.asm.tree.analysis.AnalyzerException {
+            if (insn.getOpcode() == Opcodes.AALOAD) {
+                Type arr = a.getType();
+                if (arr != null && arr.getSort() == Type.ARRAY) {
+                    return newValue(arr.getDimensions() > 1 ? Type.getType(arr.getDescriptor().substring(1)) : arr.getElementType());
+                }
+                return newValue(Type.getObjectType("java/lang/Object"));
+            }
+            return super.binaryOperation(insn, a, b);
+        }
+
+        @Override
+        public org.objectweb.asm.tree.analysis.BasicValue merge(org.objectweb.asm.tree.analysis.BasicValue a,
+                org.objectweb.asm.tree.analysis.BasicValue b) {
+            if (a.equals(b)) return a;
+            if (a.isReference() && b.isReference()) return org.objectweb.asm.tree.analysis.BasicValue.REFERENCE_VALUE;
+            return org.objectweb.asm.tree.analysis.BasicValue.UNINITIALIZED_VALUE;
+        }
+    }
+
+    /** The method body becomes the throw of the class the verifier would not have been able to load. */
+    private static void failWhole(MethodNode m, String missing) {
+        InsnList body = new InsnList();
+        body.add(new TypeInsnNode(Opcodes.NEW, "java/lang/NoClassDefFoundError"));
+        body.add(new InsnNode(Opcodes.DUP));
+        body.add(new LdcInsnNode(missing));
+        body.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, "java/lang/NoClassDefFoundError", "<init>", "(Ljava/lang/String;)V", false));
+        body.add(new InsnNode(Opcodes.ATHROW));
+        m.instructions.clear();
+        m.instructions.add(body);
+        m.tryCatchBlocks.clear();
+        m.localVariables = null;
+        m.visibleLocalVariableAnnotations = null;
+        m.invisibleLocalVariableAnnotations = null;
+        m.maxStack = Math.max(m.maxStack, 3);
     }
 
     /**
@@ -47,8 +182,20 @@ public final class AbsentDependencyStubber {
      */
     private static boolean stubMethod(MethodNode m, Hierarchy hierarchy, LinkReport report, String owner) {
         boolean changed = false;
-        AbstractInsnNode insn = m.instructions.getFirst();
+        java.util.Set<org.objectweb.asm.tree.LabelNode> targets = null;
+        AbstractInsnNode insn = m.instructions.get(0);
         while (insn != null) {
+            if (insn.getOpcode() == Opcodes.INSTANCEOF && !((TypeInsnNode) insn).desc.startsWith("[") && absent(hierarchy, ((TypeInsnNode) insn).desc) != null
+                    && hierarchy.requiredLibrary(((TypeInsnNode) insn).desc) == null) {
+                // Nothing is an instance of a class that exists nowhere: an optional-integration test ("is this tile one of the other
+                // mod's?") is false instead of throwing (RotaryCraft asked whether a tile was ChromatiCraft's NBTTile; BUGS.md #3272).
+                AbstractInsnNode next = insn.getNext();
+                m.instructions.insertBefore(insn, new InsnNode(Opcodes.POP));
+                m.instructions.insertBefore(insn, new InsnNode(Opcodes.ICONST_0));
+                m.instructions.remove(insn);
+                insn = next;
+                continue;
+            }
             String missing = insn.getOpcode() >= 0 && !untypedFieldUse(m, insn, hierarchy) ? missingIn(insn, hierarchy) : null;
             if (missing == null) missing = unverifiableReturn(m, insn, hierarchy);
             if (missing == null) {
@@ -66,8 +213,11 @@ public final class AbsentDependencyStubber {
             AbstractInsnNode next = insn.getNext();
             m.instructions.insert(insn, body);
             m.instructions.remove(insn);
-            // Dead tail: real instructions until a frame (labels and line numbers stay; try/catch ranges use them).
-            while (next != null && !(next instanceof FrameNode)) {
+            // Dead tail: real instructions until a branch target (labels and line numbers stay; try/catch ranges use them). Class files
+            // older than Java 6 carry no stack-map frames, so a target is also a label that a jump, switch or handler names: stopping only
+            // at frames cut the rest of such a method, and the branches into it then ran off the end of the code.
+            if (targets == null) targets = branchTargets(m);
+            while (next != null && !(next instanceof FrameNode) && !(next instanceof org.objectweb.asm.tree.LabelNode l && targets.contains(l))) {
                 AbstractInsnNode after = next.getNext();
                 if (next.getOpcode() >= 0) m.instructions.remove(next);
                 next = after;
@@ -100,7 +250,7 @@ public final class AbsentDependencyStubber {
             });
             // Remove line entries whose entire source span was deleted. Keeping the rest preserves
             // useful stack traces; a trailing line at code_length is invalid in a class file.
-            for (AbstractInsnNode n = m.instructions.getFirst(); n != null; ) {
+            for (AbstractInsnNode n = m.instructions.get(0); n != null; ) {
                 AbstractInsnNode after = n.getNext();
                 if (n instanceof org.objectweb.asm.tree.LineNumberNode) {
                     AbstractInsnNode code = after;
@@ -112,6 +262,23 @@ public final class AbsentDependencyStubber {
             }
         }
         return changed;
+    }
+
+    /** The labels control can reach other than by falling through: jump and switch targets, exception handlers. */
+    private static java.util.Set<org.objectweb.asm.tree.LabelNode> branchTargets(MethodNode m) {
+        java.util.Set<org.objectweb.asm.tree.LabelNode> out = new java.util.HashSet<>();
+        for (AbstractInsnNode n : m.instructions) {
+            if (n instanceof org.objectweb.asm.tree.JumpInsnNode j) out.add(j.label);
+            else if (n instanceof org.objectweb.asm.tree.TableSwitchInsnNode t) {
+                out.add(t.dflt);
+                out.addAll(t.labels);
+            } else if (n instanceof org.objectweb.asm.tree.LookupSwitchInsnNode t) {
+                out.add(t.dflt);
+                out.addAll(t.labels);
+            }
+        }
+        for (TryCatchBlockNode t : m.tryCatchBlocks) out.add(t.handler);
+        return out;
     }
 
     /** Compressed stack-map frames depend on all preceding frames, including ones pruned below. */
@@ -130,7 +297,7 @@ public final class AbsentDependencyStubber {
                 default -> type.getInternalName();
             });
         }
-        for (AbstractInsnNode n = method.instructions.getFirst(); n != null; n = n.getNext()) {
+        for (AbstractInsnNode n = method.instructions.get(0); n != null; n = n.getNext()) {
             if (!(n instanceof FrameNode frame)) continue;
             switch (frame.type) {
                 case Opcodes.F_NEW, Opcodes.F_FULL -> locals = new java.util.ArrayList<>(frame.local == null ? java.util.List.of() : frame.local);

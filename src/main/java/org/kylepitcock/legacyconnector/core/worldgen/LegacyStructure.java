@@ -44,8 +44,8 @@ public final class LegacyStructure extends Structure {
         List<LegacyStructureSource.Part> parts;
         try {
             parts = source.start(level, context.seed(), cx, cz);
-        } catch (RuntimeException | LinkageError e) {
-            LegacyStructureRegistry.failed(generator, "laying out a start", e);
+        } catch (RuntimeException | Error e) {
+            LegacyStructureRegistry.failed(generator, "laying out a start", LegacyStructureRegistry.contained(e));
             return Optional.empty();
         }
         if (parts == null || parts.isEmpty()) return Optional.empty();

@@ -17,9 +17,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.BaseCapability;
+import net.minecraftforge.capabilities.BaseCapability;
 import org.kylepitcock.legacyconnector.forge.compat.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.EntityCapability;
+import net.minecraftforge.capabilities.EntityCapability;
 import org.kylepitcock.legacyconnector.forge.compat.capabilities.ItemCapability;
 
 /**
@@ -75,13 +75,54 @@ public final class Caps1201 {
         return nativeGet(recv, cap, null, true);
     }
 
+    /**
+     * {@code getCapability(cap, side)} of a game object (entity, block entity, stack, chunk) that its class does not override: what is attached to it,
+     * then NeoForge's capabilities. Forge 1.20.1's game objects were providers themselves; the layer's mixins make them implement the facade again with
+     * this as the body, so a mod that hands one around as a provider keeps the object itself (a later cast back to the entity works).
+     */
+    public static <T> LazyOptional<T> objectGetCapability(Object recv, Capability<T> cap, Direction side) {
+        return nativeGet(recv, cap, side, true);
+    }
+
     /** {@code super.getCapability(cap, side)} of a legacy class whose parent is a Minecraft class: what the base object offers by itself. */
     public static <T> LazyOptional<T> superGetCapability(Object recv, Capability<T> cap, Direction side) {
-        return nativeGet(recv, cap, side, false);
+        LazyOptional<T> found = nativeGet(recv, cap, side, false);
+        if (!found.isPresent() && selfProvidingTemplate(recv)) return new HandlerProvider(recv).getCapability(cap, side);
+        return found;
+    }
+
+    /**
+     * Forge's fluid handler templates for item stacks ({@code FluidHandlerItemStack}, {@code ...Simple}, {@code FluidBucketWrapper}) were capability
+     * providers of themselves: {@code initCapabilities} returned such a handler and its {@code getCapability} answered {@code FLUID_HANDLER_ITEM} with it.
+     * NeoForge's templates are no providers, so a legacy subclass that passes other capabilities to {@code super.getCapability} still answers itself.
+     */
+    private static boolean selfProvidingTemplate(Object recv) {
+        return recv instanceof net.minecraftforge.fluids.capability.templates.FluidHandlerItemStack
+                || recv instanceof net.minecraftforge.fluids.capability.templates.FluidHandlerItemStackSimple
+                || recv instanceof net.minecraftforge.fluids.capability.wrappers.FluidBucketWrapper;
     }
 
     public static <T> LazyOptional<T> superGetCapability(Object recv, Capability<T> cap) {
         return superGetCapability(recv, cap, null);
+    }
+
+    /** Objects whose legacy capabilities a NeoForge provider of the layer is asking on this thread (see {@link #bridged}). */
+    private static final ThreadLocal<java.util.Set<Object>> BRIDGING = ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /**
+     * The NeoForge capability providers the layer registers for legacy block entities, entities and items ask the object's Forge {@code getCapability}.
+     * An object whose class does not override it answers with {@link #objectGetCapability}, which ends by asking NeoForge, which asks the same provider
+     * again: the server overflowed its stack ticking such an entity (a mob of a pack mod looked up an item handler). While a provider asks an object, the
+     * object's own body does not ask NeoForge again (its attached providers still answer), and a nested ask for the same object answers nothing.
+     */
+    public static <T> T bridged(Object object, java.util.function.Supplier<T> ask) {
+        java.util.Set<Object> busy = BRIDGING.get();
+        if (!busy.add(object)) return null;
+        try {
+            return ask.get();
+        } finally {
+            busy.remove(object);
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -89,11 +130,14 @@ public final class Caps1201 {
         List<ICapabilityProvider> attached = attached(recv);
         if (attached != null) {
             for (ICapabilityProvider p : attached) {
+                // a handler may attach the object itself (it is its own provider, as on Forge): asking it again would not end
+                if (p == recv) continue;
                 LazyOptional<T> lo = p.getCapability(cap, side);
                 if (lo.isPresent()) return lo;
             }
         }
-        if (!askNeoForge) return LazyOptional.empty();
+        // a capability field a mod never filled (Forge compared it by identity, so its providers answered nothing): no NeoForge capability to ask
+        if (!askNeoForge || cap == null || BRIDGING.get().contains(recv)) return LazyOptional.empty();
         Object instance = null;
         if (recv instanceof BlockEntity be && cap.mcc$block != null && be.getLevel() != null) {
             BlockCapability c = cap.mcc$block;
@@ -155,16 +199,6 @@ public final class Caps1201 {
         if (saved.hasWriters()) attached.saved = saved;
     }
 
-    /**
-     * What a mod handed over as a capability provider. Forge's handler templates ({@code FluidHandlerItemStack} and friends) were providers of themselves;
-     * the NeoForge classes they translate to are only the handler, so a mod that returns one (or a subclass) from {@code initCapabilities} hands over an
-     * object without the interface (Mana and Artifice's fluid jug crashed the game when drawn). Such a handler answers the capabilities of its type.
-     */
-    public static ICapabilityProvider asProvider(Object made) {
-        if (made == null || made instanceof ICapabilityProvider) return (ICapabilityProvider) made;
-        return new HandlerProvider(made);
-    }
-
     private record HandlerProvider(Object made) implements ICapabilityProvider {
         @Override
         @SuppressWarnings("unchecked")
@@ -184,6 +218,44 @@ public final class Caps1201 {
     }
 
     private static boolean warned;
+    private static final ThreadLocal<Boolean> DELEGATING = new ThreadLocal<>();
+
+    /**
+     * The object a mod handed over as a capability provider, as one. Forge 1.20.1's fluid container templates ({@code FluidHandlerItemStack},
+     * {@code FluidHandlerItemStackSimple}, {@code FluidBucketWrapper}) were providers themselves, answering {@code FLUID_HANDLER_ITEM} with
+     * the handler; the translator renames them to NeoForge's templates, which are only handlers, so a mod's {@code initCapabilities} returning
+     * one reached the layer as a non-provider (a ClassCastException when a stack was asked for a capability). Such a handler answers that
+     * capability again. Forge 1.20.1 also made the game objects providers (stacks, entities, block entities, levels, chunks): handed over
+     * as one, such an object answers through the layer's own lookup. Anything else answers nothing.
+     */
+    /** {@code o instanceof ICapabilityProvider} as Forge 1.20.1 answered it: a provider, or a game object Forge made one (see {@link #asProvider}). */
+    public static boolean isProvider(Object o) {
+        return o instanceof ICapabilityProvider || o instanceof ItemStack || o instanceof Entity || o instanceof BlockEntity
+                || o instanceof net.minecraft.world.level.Level || o instanceof net.minecraft.world.level.chunk.LevelChunk;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static ICapabilityProvider asProvider(Object o) {
+        if (o == null || o instanceof ICapabilityProvider) return (ICapabilityProvider) o;
+        if (o instanceof ItemStack || o instanceof Entity || o instanceof BlockEntity || o instanceof net.minecraft.world.level.Level
+                || o instanceof net.minecraft.world.level.chunk.LevelChunk) {
+            return new ICapabilityProvider() {
+                @Override
+                public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
+                    // a provider standing for the object it is attached to would ask itself again
+                    if (DELEGATING.get() == Boolean.TRUE) return LazyOptional.empty();
+                    DELEGATING.set(Boolean.TRUE);
+                    try {
+                        return Caps1201.getCapability(o, cap, side);
+                    } finally {
+                        DELEGATING.remove();
+                    }
+                }
+            };
+        }
+        // a handler the mod returned (Forge's handler templates were providers of themselves): it answers the capabilities of its type
+        return new HandlerProvider(o);
+    }
 
     /** Implemented (by the translator) by every item class that declares Forge's {@code initCapabilities(stack, nbt)}. */
     public interface InitCapabilities1201 {

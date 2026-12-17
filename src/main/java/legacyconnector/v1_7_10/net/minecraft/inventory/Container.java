@@ -223,7 +223,11 @@ public abstract class Container {
 
     public abstract boolean canInteractWith(EntityPlayer player);
 
-    /** Verbatim 1.7.10 shift-click merge: first into matching stacks, then into empty slots. */
+    /**
+     * 1.7.10's shift-click merge (first into matching stacks, then into empty slots) with 1.21's slot rules: a slot takes no more than its own limit
+     * ({@code getSlotStackLimit}), and an empty slot gets only as much as it holds, the rest going on to the next slot (1.7.10 put a whole stack into a
+     * one-item slot).
+     */
     protected boolean mergeItemStack(ItemStack stack, int start, int end, boolean reverse) {
         boolean flag = false;
         int k = reverse ? end - 1 : start;
@@ -235,15 +239,16 @@ public abstract class Container {
                 target = slot.getStack();
                 if (target != null && target.getItem() == stack.getItem() && (!stack.getHasSubtypes() || stack.getItemDamage() == target.getItemDamage())
                         && ItemStack.areItemStackTagsEqual(stack, target)) {
+                    int max = Math.min(stack.getMaxStackSize(), slot.getSlotStackLimit());
                     int l = target.mcc$count() + stack.mcc$count();
-                    if (l <= stack.getMaxStackSize()) {
+                    if (l <= max) {
                         stack.mcc$setCount(0);
                         target.mcc$setCount(l);
                         slot.onSlotChanged();
                         flag = true;
-                    } else if (target.mcc$count() < stack.getMaxStackSize()) {
-                        stack.mcc$setCount(stack.mcc$count() - (stack.getMaxStackSize() - target.mcc$count()));
-                        target.mcc$setCount(stack.getMaxStackSize());
+                    } else if (target.mcc$count() < max) {
+                        stack.mcc$setCount(stack.mcc$count() - (max - target.mcc$count()));
+                        target.mcc$setCount(max);
                         slot.onSlotChanged();
                         flag = true;
                     }
@@ -257,11 +262,15 @@ public abstract class Container {
                 slot = (Slot) inventorySlots.get(k);
                 target = slot.getStack();
                 if (target == null && slot.isItemValid(stack)) {
-                    slot.putStack(stack.copy());
+                    int max = Math.min(stack.getMaxStackSize(), slot.getSlotStackLimit());
+                    int moved = Math.min(stack.mcc$count(), Math.max(1, max));
+                    ItemStack put = stack.copy();
+                    put.mcc$setCount(moved);
+                    slot.putStack(put);
                     slot.onSlotChanged();
-                    stack.mcc$setCount(0);
+                    stack.mcc$setCount(stack.mcc$count() - moved);
                     flag = true;
-                    break;
+                    if (stack.mcc$count() <= 0) break;
                 }
                 k += reverse ? -1 : 1;
             }

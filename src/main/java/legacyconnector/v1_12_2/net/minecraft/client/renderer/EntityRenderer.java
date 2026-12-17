@@ -14,6 +14,12 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
  * The world itself is drawn by the modern game; {@link #updateCameraAndRender} and {@link #renderWorld} do nothing.
  */
 public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
+    // 1.12's fog and boss-sky state (mods read and set them by reflection; the modern renderer keeps its own)
+    private float bossColorModifier;
+    private float bossColorModifierPrev;
+    private boolean cloudFog;
+    private float fogColor1;
+    private float fogColor2;
     private static EntityRenderer instance;
     public static boolean anaglyphEnable;
     public static int anaglyphField;
@@ -67,9 +73,35 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     public void onResourceManagerReload(IResourceManager resourceManager) {
     }
 
+    /** The renderer's tick count (the game renderer's own, set before the world pass hooks run: they time view wobbles with it). */
+    public int rendererUpdateCount;
+
+    /**
+     * 1.12.2's view bobbing of a walking player, as GL calls on the current matrix (world pass hooks call it again with a stronger bob; the game's own bob is
+     * 1.21's). The camera pitch bob of 1.12.2 is gone in 1.21 and left out.
+     */
+    public void applyBobbing(float partialTicks) {
+        if (mc == null || !(mc.getRenderViewEntity() instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
+        float walked = legacyconnector.v1_12_2.net.minecraft.entity.Entity.mcc$get$distanceWalkedModified(player);
+        float step = walked - legacyconnector.v1_12_2.net.minecraft.entity.Entity.mcc$get$prevDistanceWalkedModified(player);
+        float f1 = -(walked + step * partialTicks);
+        float prevYaw = legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$prevCameraYaw(player);
+        float f2 = prevYaw + (legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$cameraYaw(player) - prevYaw) * partialTicks;
+        float angle = f1 * (float) Math.PI;
+        GlStateManager.translate(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(angle) * f2 * 0.5F,
+                -Math.abs(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(angle) * f2), 0.0F);
+        GlStateManager.rotate(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(angle) * f2 * 3.0F, 0.0F, 0.0F, 1.0F);
+        GlStateManager.rotate(Math.abs(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(angle - 0.2F) * f2) * 5.0F, 1.0F, 0.0F, 0.0F);
+    }
+
     private legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer mcc$mapItemRenderer;
 
     /** The map renderer (maps in item frames, held maps and map tooltips), drawing through the modern one. */
+    /** 1.12's (private) field of view in degrees, which mods call by reflection: the one the modern renderer projects the world with. */
+    public float getFOVModifier(float partialTicks, boolean useFOVSetting) {
+        return org.kylepitcock.legacyconnector.client.LegacyFov.degrees(partialTicks, useFOVSetting);
+    }
+
     public legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer getMapItemRenderer() {
         if (mcc$mapItemRenderer == null) mcc$mapItemRenderer = new legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer(mc == null ? null : mc.getTextureManager());
         return mcc$mapItemRenderer;

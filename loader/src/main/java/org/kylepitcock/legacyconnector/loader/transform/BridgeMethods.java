@@ -68,7 +68,7 @@ public final class BridgeMethods {
         int n = 0;
         for (MethodNode method : List.copyOf(node.methods)) {
             if (method.instructions == null || method.instructions.size() == 0) continue;
-            for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            for (AbstractInsnNode insn = method.instructions.get(0); insn != null; insn = insn.getNext()) {
                 if (!(insn instanceof MethodInsnNode m) || m.owner.startsWith("[")) continue;
                 List<Rule> candidates = byOld.get(m.name + m.desc);
                 if (candidates == null) continue;
@@ -104,7 +104,6 @@ public final class BridgeMethods {
     private static MethodNode bridge(ClassNode node, MethodNode old, Rule rule, Hierarchy h) {
         Type[] oldArgs = Type.getArgumentTypes(rule.oldDesc());
         Type[] newArgs = Type.getArgumentTypes(rule.newDesc());
-        if (newArgs.length < oldArgs.length) return null;
         InsnList il = new InsnList();
         il.add(new VarInsnNode(Opcodes.ALOAD, 0));
         int[] slots = new int[newArgs.length];
@@ -116,6 +115,20 @@ public final class BridgeMethods {
         int stack = 1;
         for (int i = 0; i < oldArgs.length; i++) {
             int src = rule.source(i);
+            if (src == THIS) {
+                il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                stack += 2;
+                continue;
+            }
+            if (src == BLOCK_ITEM || src == PLAYER) {
+                // helpers take and return Object so the table needs no shim types
+                if (src == BLOCK_ITEM) il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, src == BLOCK_ITEM ? "itemOfBlock" : "clientPlayer",
+                        src == BLOCK_ITEM ? "(Ljava/lang/Object;)Ljava/lang/Object;" : "()Ljava/lang/Object;", false));
+                il.add(new TypeInsnNode(Opcodes.CHECKCAST, oldArgs[i].getInternalName()));
+                stack += 2;
+                continue;
+            }
             if (src < 0 || src >= newArgs.length) return null;
             il.add(new VarInsnNode(newArgs[src].getOpcode(Opcodes.ILOAD), slots[src]));
             if (!convert(il, newArgs[src], oldArgs[i], h)) return null;
@@ -125,7 +138,14 @@ public final class BridgeMethods {
         il.add(new MethodInsnNode(priv ? Opcodes.INVOKESPECIAL : Opcodes.INVOKEVIRTUAL, node.name, rule.oldName(), rule.oldDesc(), false));
         Type oldRet = Type.getReturnType(rule.oldDesc());
         Type newRet = Type.getReturnType(rule.newDesc());
-        if (newRet.getSort() == Type.VOID) {
+        if (newRet.getSort() == Type.VOID && oldRet.getSort() == Type.OBJECT && oldRet.getInternalName().equals("java/util/List") && newArgs.length > 0
+                && newArgs[0].getSort() == Type.OBJECT && newArgs[0].getInternalName().equals(h.relocate("net/minecraft/util/NonNullList"))) {
+            // 1.11 Block.getDrops returned the list, 1.12's hook fills the one it is given (its first parameter)
+            il.add(new VarInsnNode(Opcodes.ALOAD, slots[0]));
+            il.add(new InsnNode(Opcodes.SWAP));
+            il.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, newArgs[0].getInternalName(), "addAll", "(Ljava/util/Collection;)Z", false));
+            il.add(new InsnNode(Opcodes.POP));
+        } else if (newRet.getSort() == Type.VOID) {
             if (oldRet.getSize() > 0) il.add(new InsnNode(oldRet.getSize() == 2 ? Opcodes.POP2 : Opcodes.POP));
         } else if (oldRet.getSort() == Type.VOID) {
             // an old void hook the engine now asks a result of (1.4.7 onBlockEventReceived/receiveClientEvent): "handled", true for a boolean, else the default
@@ -153,6 +173,16 @@ public final class BridgeMethods {
      */
     private static boolean convert(InsnList il, Type from, Type to, Hierarchy h) {
         if (from.equals(to)) return true;
+        if (from.getSort() == Type.OBJECT && to.getSort() == Type.OBJECT && from.getInternalName().equals(h.relocate("net/minecraft/item/Item"))
+                && to.getInternalName().equals(h.relocate("net/minecraft/item/ItemStack"))) {   // 1.11 CreativeTabs.getTabIconItem answered the Item
+            il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, "stackOf", "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+            il.add(new TypeInsnNode(Opcodes.CHECKCAST, to.getInternalName()));
+            return true;
+        }
+        if (from.getSort() == Type.OBJECT && to.getSort() == Type.BOOLEAN && from.getInternalName().equals(h.relocate("net/minecraft/client/util/ITooltipFlag"))) {   // 1.11 "advanced" flag
+            il.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, from.getInternalName(), "isAdvanced", "()Z", true));
+            return true;
+        }
         if (from.getSort() == Type.INT && to.getSort() == Type.FLOAT) {   // 1.5.2 health and damage were ints
             il.add(new InsnNode(Opcodes.I2F));
             return true;
@@ -310,16 +340,30 @@ public final class BridgeMethods {
         List<Rule> out = new ArrayList<>(raw.size());
         for (String[] f : raw) {
             int[] from = null;
-            boolean declarationsOnly = f.length >= 6 && f[5].strip().equals(DECLARATIONS_ONLY);
-            if (f.length >= 6 && !f[5].isBlank() && !declarationsOnly) {
+            boolean declarationsOnly = f.length >= 6 && f[5].strip().equals(DECLARATIONS_ONLY) || f.length >= 7 && f[6].strip().equals(DECLARATIONS_ONLY);
+            if (f.length >= 6 && !f[5].isBlank() && !f[5].strip().equals(DECLARATIONS_ONLY)) {
                 String[] parts = f[5].split(",");
                 from = new int[parts.length];
-                for (int i = 0; i < parts.length; i++) from[i] = Integer.parseInt(parts[i].strip());
+                for (int i = 0; i < parts.length; i++) from[i] = sourceToken(parts[i].strip());
             }
             out.add(new Rule(h.relocate(f[0]), f[1], relocateDesc(f[2], h), f[3], relocateDesc(f[4], h), from, declarationsOnly));
         }
         return out;
     }
+
+    /** Sixth-column tokens besides parameter indexes: the old parameter is {@code this}, the item of {@code this} block, or the client player. */
+    static final int THIS = -1, BLOCK_ITEM = -2, PLAYER = -3;
+
+    private static int sourceToken(String t) {
+        return switch (t) {
+            case "this" -> THIS;
+            case "blockItem" -> BLOCK_ITEM;
+            case "player" -> PLAYER;
+            default -> Integer.parseInt(t);
+        };
+    }
+
+    private static final String HELPERS = "org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112";
 
     private static List<String[]> load(LegacyVersion v) {
         List<String[]> out = new ArrayList<>();

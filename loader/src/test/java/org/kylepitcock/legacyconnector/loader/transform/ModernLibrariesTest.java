@@ -64,7 +64,11 @@ class ModernLibrariesTest {
         report.stubbed(version.synthPrefix() + removed, "other()V", "caller/Two");
         report.stubbed(version.synthPrefix() + "another/lib/Missing", "run()V", "caller/One");
         report.stubbed(version.shimPrefix() + "example/api/Manual", "run()V", "caller/One");
-        report.checkBridgedLibraries(hierarchy);
+        try {
+            report.checkBridgedLibraries(hierarchy);
+        } finally {
+            ModernLibraries.closeAll(); // the jar stays open otherwise and Windows cannot delete the temporary folder
+        }
         assertEquals(Map.of("library", 1), report.missingRequiredLibs());
         assertEquals(Map.of(removed, Set.of("caller/One", "caller/Two")), report.missingRequiredLibClasses);
     }

@@ -20,30 +20,92 @@ public class EntityRegistry {
         return INSTANCE;
     }
 
-    private static String activeModId() {
+    /**
+     * The mod registering: the one whose lifecycle runs now, else the mod the entity class comes from (a registration from a static initializer,
+     * another thread or a late callback), so the type is named after that mod and not the layer.
+     */
+    private static org.kylepitcock.legacyconnector.core.LegacyModRecord registering(Class<?> entityClass) {
         var c = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        return c == null ? "legacyconnector" : c.record().modernId;
+        return c != null ? c.record() : LegacyHosts.ownerOf(entityClass);
     }
 
-    private static String activeLegacyModId() {
-        var c = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        return c == null ? null : c.record().legacyId;
+    private static String activeModId(Class<?> entityClass) {
+        var r = registering(entityClass);
+        return r == null ? "legacyconnector" : r.modernId;
+    }
+
+    private static String activeLegacyModId(Class<?> entityClass) {
+        var r = registering(entityClass);
+        return r == null ? null : r.legacyId;
     }
 
     public static void registerModEntity(Class<?> entityClass, String entityName, int id, Object mod, int trackingRange,
             int updateFrequency, boolean sendsVelocityUpdates) {
-        String legacyMod = activeLegacyModId();
+        String legacyMod = activeLegacyModId(entityClass);
         // FML names mod entities "<legacy mod id>.<name>" (their translation key is entity.<that>.name).
         String legacyName = legacyMod == null ? entityName : legacyMod + "." + entityName;
-        LegacyHosts.register(entityClass, entityName, activeModId(), legacyName, trackingRange, updateFrequency, sendsVelocityUpdates);
-        // FML recorded mod entities in EntityList's name tables (not its id tables).
-        legacyconnector.v1_7_10.net.minecraft.entity.EntityList.stringToClassMapping.put(legacyName, entityClass);
-        legacyconnector.v1_7_10.net.minecraft.entity.EntityList.classToStringMapping.put(entityClass, legacyName);
+        LegacyHosts.register(entityClass, entityName, activeModId(entityClass), legacyName, trackingRange, updateFrequency, sendsVelocityUpdates);
+        // FML recorded mod entities in EntityList's name tables (not its id tables), but refused a class the tables already named
+        // (a vanilla class, or one registered before): renaming it left the vanilla name without its id, and code that maps
+        // getStringFromID back through stringToIDMapping got null (spawner lists sorted by entity id).
+        if (!legacyconnector.v1_7_10.net.minecraft.entity.EntityList.classToStringMapping.containsKey(entityClass)) {
+            legacyconnector.v1_7_10.net.minecraft.entity.EntityList.stringToClassMapping.put(legacyName, entityClass);
+            legacyconnector.v1_7_10.net.minecraft.entity.EntityList.classToStringMapping.put(entityClass, legacyName);
+        }
         legacyconnector.v1_7_10.net.minecraft.entity.EntityList.mcc$registered(entityClass);
         REGISTRATIONS.put(entityClass, new EntityRegistration(entityClass, entityName, id, mod, trackingRange, updateFrequency, sendsVelocityUpdates));
     }
 
     private static final java.util.Map<Class<?>, EntityRegistration> REGISTRATIONS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    // FML's registration tables, as phantom fields of the singleton (mods read and edit them by reflection): live views of REGISTRATIONS
+    @Deprecated private com.google.common.collect.BiMap<Class<?>, EntityRegistration> entityClassRegistrations;
+    @Deprecated private com.google.common.collect.ListMultimap<legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer, EntityRegistration> entityRegistrations;
+    @Deprecated private java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> entityNames;
+
+    /** Names reserved through the entityNames table without a registration (FML used the table to refuse duplicate names). */
+    private static final java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> MCC$RESERVED_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static com.google.common.collect.BiMap<Class<?>, EntityRegistration> mcc$get$entityClassRegistrations(EntityRegistry r) {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> com.google.common.collect.HashBiMap.create(REGISTRATIONS), (cls, reg) -> {
+            if (cls != null && reg != null) REGISTRATIONS.put(cls, reg);
+        }, REGISTRATIONS::remove);
+    }
+
+    public static com.google.common.collect.ListMultimap<legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer, EntityRegistration> mcc$get$entityRegistrations(EntityRegistry r) {
+        return new com.google.common.collect.ForwardingListMultimap<>() {
+            @Override
+            protected com.google.common.collect.ListMultimap<legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer, EntityRegistration> delegate() {
+                com.google.common.collect.ListMultimap<legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer, EntityRegistration> out = com.google.common.collect.ArrayListMultimap.create();
+                for (EntityRegistration reg : REGISTRATIONS.values()) if (reg.getContainer() != null) out.put(reg.getContainer(), reg);
+                return out;
+            }
+
+            @Override
+            public boolean put(legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer mod, EntityRegistration reg) {
+                if (reg == null || reg.getEntityClass() == null) return false;
+                return REGISTRATIONS.put(reg.getEntityClass(), reg) != reg;
+            }
+
+            @Override
+            public boolean remove(Object mod, Object reg) {
+                return reg instanceof EntityRegistration er && er.getEntityClass() != null && REGISTRATIONS.remove(er.getEntityClass(), er);
+            }
+        };
+    }
+
+    public static java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> mcc$get$entityNames(EntityRegistry r) {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.map(() -> {
+            java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> out = new java.util.HashMap<>(MCC$RESERVED_NAMES);
+            for (EntityRegistration reg : REGISTRATIONS.values()) if (reg.getEntityName() != null) out.put(reg.getEntityName(), reg.getContainer());
+            return out;
+        }, (name, mod) -> {
+            if (name != null && mod != null) MCC$RESERVED_NAMES.put(name, mod);
+        }, name -> {
+            MCC$RESERVED_NAMES.remove(name);
+            REGISTRATIONS.values().removeIf(reg -> name.equals(reg.getEntityName()));
+        });
+    }
 
     /** What a mod passed to {@link #registerModEntity}. */
     public static class EntityRegistration {
@@ -117,14 +179,14 @@ public class EntityRegistry {
 
     public static void registerGlobalEntityID(Class<?> entityClass, String entityName, int id) {
         boolean fresh = LegacyHosts.info(entityClass) == null;
-        LegacyHosts.register(entityClass, entityName, activeModId(), 80, 3, true);
+        LegacyHosts.register(entityClass, entityName, activeModId(entityClass), 80, 3, true);
         if (fresh) LegacyHosts.markDefaultTracking(entityClass);
         legacyconnector.v1_7_10.net.minecraft.entity.EntityList.addMapping(entityClass, entityName, id);
     }
 
     public static void registerGlobalEntityID(Class<?> entityClass, String entityName, int id, int backgroundEggColour, int foregroundEggColour) {
         boolean fresh = LegacyHosts.info(entityClass) == null;
-        LegacyHosts.register(entityClass, entityName, activeModId(), 80, 3, true);
+        LegacyHosts.register(entityClass, entityName, activeModId(entityClass), 80, 3, true);
         if (fresh) LegacyHosts.markDefaultTracking(entityClass);
         // The egg is created by EntityList when the egg info is recorded.
         legacyconnector.v1_7_10.net.minecraft.entity.EntityList.addMapping(entityClass, entityName, id, backgroundEggColour, foregroundEggColour);

@@ -18,14 +18,15 @@ final class InputEvents1122 {
     private InputEvents1122() {}
 
     static void register() {
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onKey);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onMouseButtonPre);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onMouseButtonPost);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onScroll);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onChatReceived);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onChatSent);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onFov);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onSound);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onKey);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onMouseButtonPre);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onMouseButtonPost);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onScroll);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onMouseMove);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onChatReceived);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onChatSent);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onFov);
+        MinecraftForge.EVENT_BUS.addListener(InputEvents1122::onSound);
     }
 
     /** 1.12 read keys and clicks into InputEvents only while playing, or under a screen that lets them through: handlers rely on a player (#393). */
@@ -106,8 +107,29 @@ final class InputEvents1122 {
         mouse(e.getButton(), e.getAction() != org.lwjgl.glfw.GLFW.GLFW_RELEASE, 0, () -> ScreenEvents1122.post(new InputEvent.MouseInputEvent()));
     }
 
+    private static double lastX = Double.NaN, lastY = Double.NaN;
+
+    /**
+     * Forge 1.12 posted MouseEvent for plain mouse movement too (button -1, dx/dy the movement since the last event, positive y up): Sync's
+     * radial menu sums them. The modern client has no such event, so the cursor travel since the last frame is posted while no screen is open.
+     */
+    private static void onMouseMove(net.minecraftforge.client.event.RenderFrameEvent.Pre e) {
+        var mc = Minecraft.getInstance();
+        var mh = mc.mouseHandler;
+        double x = mh.xpos(), y = mh.ypos();
+        double px = lastX, py = lastY;
+        lastX = x;
+        lastY = y;
+        if (mc.screen != null || mc.player == null || Double.isNaN(px) || !mh.isMouseGrabbed()) return;
+        int dx = (int) Math.round(x - px), dy = (int) Math.round(py - y);
+        if ((dx == 0 && dy == 0) || !ScreenEvents1122.wants(MouseEvent.class)) return;
+        int[] p = pixel();
+        MouseEvent legacy = new MouseEvent(p[0], p[1], dx, dy, 0, -1, false, System.nanoTime());
+        mouse(-1, false, 0, () -> ScreenEvents1122.post(legacy));
+    }
+
     private static void onScroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e) {
-        int wheel = (int) Math.round(e.getScrollDelta() * 120.0D);
+        int wheel = (int) Math.round(e.getScrollDeltaY() * 120.0D);
         if (wheel == 0) return;
         if (ScreenEvents1122.wants(MouseEvent.class)) {
             int[] p = pixel();
@@ -155,10 +177,20 @@ final class InputEvents1122 {
 
     private static void onSound(net.minecraftforge.client.event.sound.PlaySoundEvent e) {
         if (e.getSound() == null || !ScreenEvents1122.wants(PlaySoundEvent.class)) return;
-        var original = LegacySounds1122.legacy(e.getSound());
-        PlaySoundEvent legacy = new PlaySoundEvent(original);
-        ScreenEvents1122.post(legacy);
-        if (legacy.getResultSound() == null) e.setSound(null);
-        else if (legacy.getResultSound() != original) e.setSound(LegacySounds1122.instance(legacy.getResultSound()));
+        // the legacy view of a sound is built from legacy classes a broken mod can leave unusable (a failed static initialiser):
+        // the sound then plays as it is, it must never take the game down
+        try {
+            var original = LegacySounds1122.legacy(e.getSound());
+            PlaySoundEvent legacy = new PlaySoundEvent(original);
+            ScreenEvents1122.post(legacy);
+            if (legacy.getResultSound() == null) e.setSound(null);
+            else if (legacy.getResultSound() != original) e.setSound(LegacySounds1122.instance(legacy.getResultSound()));
+        } catch (VirtualMachineError vm) {
+            throw vm;
+        } catch (Throwable t) {
+            if (soundFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("1.12.2 PlaySoundEvent could not be posted for {}; the sound plays unchanged: {}", e.getName(), t.toString());
+        }
     }
+
+    private static int soundFailures;
 }

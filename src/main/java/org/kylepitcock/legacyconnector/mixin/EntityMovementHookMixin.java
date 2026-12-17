@@ -29,6 +29,7 @@ public abstract class EntityMovementHookMixin {
     @Inject(method = "move", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$coremodNoClipMove(MoverType type, Vec3 movement, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
-        if (self.noPhysics && CoremodSites.NOCLIP_MOVE.listed() && CoremodSites.noClipMove(self, movement)) ci.cancel();
+        // 1.7.10 had no spectator mode: legacy noClip hooks are for phasing/noclip mechanics, not spectator flight
+        if (self.noPhysics && !self.isSpectator() && CoremodSites.NOCLIP_MOVE.listed() && CoremodSites.noClipMove(self, movement)) ci.cancel();
     }
 }

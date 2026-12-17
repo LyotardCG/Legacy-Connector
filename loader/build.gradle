@@ -32,9 +32,11 @@ configurations {
     forge147
     mcp1710
     mcp1122
+    mcp1112
     mcpconfig1201
     mcpconfig1192
     mcpconfig1182
+    mcpconfig1171
     mcpconfig1165
     intermediary1201
     intermediary1211
@@ -56,7 +58,12 @@ dependencies {
     compileOnly("cpw.mods:securejarhandler:2.1.10") { transitive = false }
     compileOnly("cpw.mods:modlauncher:10.0.9") { transitive = false }
     compileOnly("org.apache.maven:maven-artifact:3.8.5") { transitive = false }
+    compileOnly("com.electronwill.night-config:core:3.6.4") { transitive = false } // shipped by Forge 1.20.1 (ModsToml reads mods.toml with it)
+    compileOnly("com.electronwill.night-config:toml:3.6.4") { transitive = false }
     compileOnly "org.slf4j:slf4j-api:2.0.9"
+    // the game ships log4j: CoremodLogQuiet shortens legacy coremods' diagnostic dumps
+    compileOnly "org.apache.logging.log4j:log4j-core:2.22.1"
+    compileOnly "org.apache.logging.log4j:log4j-api:2.22.1"
     compileOnly "com.google.code.gson:gson:2.10.1"
     compileOnly "org.jetbrains:annotations:24.1.0"
     // the game ships log4j (Forge 1.20.1: 2.19.0): LegacyLogParts takes legacy coremods' old log filters out
@@ -66,6 +73,8 @@ dependencies {
     api "org.ow2.asm:asm-commons:${asm_version}"
     api "org.ow2.asm:asm-tree:${asm_version}"
     api "org.ow2.asm:asm-analysis:${asm_version}"
+    // CompatTextifier (ASM 5's method text for coremods); the game's boot classpath has asm-util
+    compileOnly "org.ow2.asm:asm-util:${asm_version}"
 
     // 1.7.10: the names Forge itself shipped (setBlockName, registerBlockIcons, ...) are what mod authors
     // actually wrote against; MCP stable_12 fills ids Forge's table lacks.
@@ -78,13 +87,17 @@ dependencies {
     forge147 "net.minecraftforge:forge:${forge_1_4_7}:src@zip"
     mcp1710 "de.oceanlabs.mcp:mcp_stable:${mcp_1_7_10}@zip"
     mcp1122 "de.oceanlabs.mcp:mcp_stable:${mcp_1_12_2}@zip"
+    mcp1112 "de.oceanlabs.mcp:mcp_stable:${mcp_1_11_2}@zip"
     // Forge 1.20.1 mods are SRG-named; the SRG -> Mojang table is chained from MCPConfig and Mojang's mappings at build time (never committed)
     mcpconfig1201 "de.oceanlabs.mcp:mcp_config:1.20.1-20230612.114412@zip"
-    // EXPERIMENTAL (scoping of 1.19.2, docs/wiki/Legacy-1.19.2-Estimate.md): only declared with -Pexperimental.mc1192=true
-    if (project.findProperty('experimental.mc1192')) mcpconfig1192 "de.oceanlabs.mcp:mcp_config:1.19.2-20220805.130853@zip"
-    // EXPERIMENTAL (scoping of 1.18.2 and 1.16.5, docs/wiki/Legacy-1.18.2-Estimate.md, Legacy-1.16.5-Estimate.md): only declared with -Pexperimental.mc1182=true / -Pexperimental.mc1165=true
-    if (project.findProperty('experimental.mc1182')) mcpconfig1182 "de.oceanlabs.mcp:mcp_config:1.18.2-20220404.173914@zip"
-    if (project.findProperty('experimental.mc1165')) mcpconfig1165 "de.oceanlabs.mcp:mcp_config:1.16.5-20210115.111550@zip"
+    // Forge 1.19.2 mods (forward stage C, docs/wiki/Legacy-1.19.2.md): their SRG ids that 1.20.1 no longer has are named from the 1.19.2 table, built the same way
+    mcpconfig1192 "de.oceanlabs.mcp:mcp_config:1.19.2-20220805.130853@zip"
+    // Forge 1.18.2 mods (forward stage B, docs/wiki/Legacy-1.18.2.md): the 1.18.2 table goes under the 1.19.2 and 1.20.1 ones, built the same way
+    mcpconfig1182 "de.oceanlabs.mcp:mcp_config:1.18.2-20220404.173914@zip"
+    // Forge 1.17.1 mods (forward stage A2, docs/wiki/Legacy-1.17.1.md): the 1.17.1 table goes under the 1.18.2, 1.19.2 and 1.20.1 ones
+    mcpconfig1171 "de.oceanlabs.mcp:mcp_config:1.17.1-20210706.113038@zip"
+    // Forge 1.16.5 mods (forward stage A1, docs/wiki/Legacy-1.16.5.md): tsrg1 with MCP class names and func_/field_ ids; its table goes under the newer ones
+    mcpconfig1165 "de.oceanlabs.mcp:mcp_config:1.16.5-20210115.111550@zip"
     // Versioned Fabric Intermediary maps provide stable candidate class/member IDs across Minecraft releases.
     // The bridge audit consumes only the Tiny mappings locally; it does not emit or package runtime mappings.
     intermediary1201("net.fabricmc:intermediary:1.20.1") { transitive = false }
@@ -105,6 +118,8 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation "org.ow2.asm:asm-util:${asm_version}"
     testImplementation "com.google.code.gson:gson:2.10.1"
+    testImplementation "com.electronwill.night-config:toml:3.8.3"
+    testImplementation "com.electronwill.night-config:core:3.8.3"
     testImplementation "org.slf4j:slf4j-api:2.0.9"
     testRuntimeOnly "org.slf4j:slf4j-simple:2.0.9"
     // The opt-in original-coremod fixture runs with the logging and utility APIs provided by the real game.
@@ -158,7 +173,7 @@ repositories {
 // the shim API is written with readable MCP names, so the transformer renames members on the fly.
 def extractMappings = tasks.register('extractMappings', Sync) {
     into layout.buildDirectory.dir('generated/mappings')
-    [('1.7.10'): configurations.mcp1710, ('1.12.2'): configurations.mcp1122].each { ver, conf ->
+    [('1.7.10'): configurations.mcp1710, ('1.12.2'): configurations.mcp1122, ('1.11.2'): configurations.mcp1112].each { ver, conf ->
         from({ zipTree(conf.singleFile) }) {
             include 'methods.csv', 'fields.csv'
             into "legacyconnector/mappings/${ver}"
@@ -421,10 +436,10 @@ tasks.named('jar') { dependsOn genSrgMojang; from(srgMojangDir) }
 // offline tools (checkLegacyMod, gap1201) run from the class directories: give them the generated table too
 sourceSets.main.runtimeClasspath += files(srgMojangDir).builtBy(genSrgMojang)
 
-// EXPERIMENTAL, opt-in (-Pexperimental.mc1192=true): the SRG -> Mojang member table of Minecraft 1.19.2, the same chain as 1.20.1 above, parameterised by version.
-// Nothing is fetched or registered without the property; the table is build-local (build/generated/srg-mojang-1192) and is not added to the loader jar.
-// ./gradlew :loader:genSrgMojang1192 -Pexperimental.mc1192=true   (inputs: MCPConfig 1.19.2-20220805.130853, Mojang client.txt checked by SHA-1; SHA-256 fingerprints in build/reports/mappings/1.19.2/)
-def srgMojangTables = { String ver, String shortVer, org.gradle.api.artifacts.Configuration mcpConfiguration, String mojangUrl, String mojangSha1 ->
+// The SRG -> Mojang member table of other Minecraft versions, the same chain as 1.20.1 above, parameterised by version. 1.19.2 (forward stage C) is built by
+// default and goes into the loader jar like the 1.20.1 table (derived at build time, never committed); 1.18.2 and 1.16.5 are opt-in scoping tables.
+// ./gradlew :loader:genSrgMojang1192   (inputs: MCPConfig 1.19.2-20220805.130853, Mojang client.txt checked by SHA-1; SHA-256 fingerprints in build/reports/mappings/1.19.2/)
+def srgMojangTables = { String ver, String shortVer, org.gradle.api.artifacts.Configuration mcpConfiguration, String mojangUrl, String mojangSha1, List<String> between = [] ->
     def mojangFile = layout.buildDirectory.file("mojang-mappings/${ver}-client.txt")
     def joined = layout.buildDirectory.file("tmp/mcpconfig${shortVer}/joined.tsrg")
     def outDir = layout.buildDirectory.dir("generated/srg-mojang-${shortVer}")
@@ -485,24 +500,78 @@ def srgMojangTables = { String ver, String shortVer, org.gradle.api.artifacts.Co
             report.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(manifest)) + System.lineSeparator(), 'UTF-8')
         }
     }
+    // the ids MCPConfig handed to another member in 1.20.1: they keep this version's name (SrgMojangTable.loadChain, SrgIdentityChanges)
+    // 1.16.5's func_/field_ ids never occur in a later table (1.17 renumbered every id as m_/f_), so none can have been handed to another member: an empty list
+    if (ver == '1.16.5') {
+        def emptyList = outDir.map { it.file("legacyconnector/mappings/${ver}/srg-identity-changes.tsv") }
+        def none = tasks.register("genSrgIdentityChanges${shortVer}") {
+            outputs.file(emptyList)
+            doLast {
+                def f = emptyList.get().asFile
+                f.parentFile.mkdirs()
+                f.text = ''
+            }
+        }
+        gen.configure { finalizedBy none }
+        return gen
+    }
+    def identity = tasks.register("genSrgIdentityChanges${shortVer}", JavaExec) {
+        dependsOn verify, verifySrgMojangInputs1201, tasks.named('classes')
+        // versions between this one and 1.20.1 (1.18.2: 1.19.2): an id one of them handed to another member keeps this version's name too
+        between.each { dependsOn "verifySrgMojangInputs${it}" }
+        def betweenFiles = between.collectMany { [layout.buildDirectory.file("tmp/mcpconfig${it}/joined.tsrg"), layout.buildDirectory.file("mojang-mappings/${[ '1192': '1.19.2', '1182': '1.18.2' ][it] ?: it}-client.txt")] }
+        betweenFiles.each { inputs.file(it) }
+        inputs.file(joined)
+        inputs.file(mojangFile)
+        inputs.file(joinedTsrg1201)
+        inputs.file(mojang1201)
+        def out = outDir.map { it.file("legacyconnector/mappings/${ver}/srg-identity-changes.tsv") }
+        outputs.file(out)
+        classpath = sourceSets.main.output
+        mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.SrgIdentityChanges'
+        argumentProviders.add({ [joined.get().asFile.absolutePath, mojangFile.get().asFile.absolutePath, joinedTsrg1201.get().asFile.absolutePath,
+                                 mojang1201.get().asFile.absolutePath, out.get().asFile.absolutePath] + betweenFiles.collect { it.get().asFile.absolutePath } } as CommandLineArgumentProvider)
+    }
+    gen.configure { finalizedBy identity }
     return gen
 }
-if (project.findProperty('experimental.mc1192')) {
-    def gen1192 = srgMojangTables('1.19.2', '1192', configurations.mcpconfig1192,
-            'https://piston-data.mojang.com/v1/objects/8e8c9be5dc27802caba47053d4fdea328f7f89bd/client.txt', '8e8c9be5dc27802caba47053d4fdea328f7f89bd')
-    sourceSets.main.runtimeClasspath += files(layout.buildDirectory.dir('generated/srg-mojang-1192')).builtBy(gen1192)
+def gen1192 = srgMojangTables('1.19.2', '1192', configurations.mcpconfig1192,
+        'https://piston-data.mojang.com/v1/objects/8e8c9be5dc27802caba47053d4fdea328f7f89bd/client.txt', '8e8c9be5dc27802caba47053d4fdea328f7f89bd')
+def srgMojangDir1192 = layout.buildDirectory.dir('generated/srg-mojang-1192')
+// only the table goes into the jar (the generator also writes an empty class list next to it for tsrg2 versions: nothing else is packed)
+tasks.named('jar') {
+    dependsOn gen1192, 'genSrgIdentityChanges1192'
+    from(srgMojangDir1192) { include 'legacyconnector/mappings/1.19.2/srg-mojang.tsv', 'legacyconnector/mappings/1.19.2/srg-identity-changes.tsv' }
 }
-// EXPERIMENTAL scoping tables of 1.18.2 (Forge 40) and 1.16.5 (Forge 36), same opt-in rule:
-// ./gradlew :loader:genSrgMojang1182 -Pexperimental.mc1182=true ; ./gradlew :loader:genSrgMojang1165 -Pexperimental.mc1165=true
-// 1.16.5 has a tsrg1 joined file, func_/field_ ids and MCP class names: the MCP -> Mojang class rows also land in mc-classes.tsv next to the table.
-if (project.findProperty('experimental.mc1182')) {
-    srgMojangTables('1.18.2', '1182', configurations.mcpconfig1182,
-            'https://piston-data.mojang.com/v1/objects/a661c6a55a0600bd391bdbbd6827654c05b2109c/client.txt', 'a661c6a55a0600bd391bdbbd6827654c05b2109c')
+sourceSets.main.runtimeClasspath += files(srgMojangDir1192).builtBy(gen1192, 'genSrgIdentityChanges1192')
+// 1.18.2 (forward stage B; Forge 40): built and packed like 1.19.2. Its identity changes are checked against 1.19.2 as well as 1.20.1.
+def gen1182 = srgMojangTables('1.18.2', '1182', configurations.mcpconfig1182,
+        'https://piston-data.mojang.com/v1/objects/a661c6a55a0600bd391bdbbd6827654c05b2109c/client.txt', 'a661c6a55a0600bd391bdbbd6827654c05b2109c', ['1192'])
+def srgMojangDir1182 = layout.buildDirectory.dir('generated/srg-mojang-1182')
+tasks.named('jar') {
+    dependsOn gen1182, 'genSrgIdentityChanges1182'
+    from(srgMojangDir1182) { include 'legacyconnector/mappings/1.18.2/srg-mojang.tsv', 'legacyconnector/mappings/1.18.2/srg-identity-changes.tsv' }
 }
-if (project.findProperty('experimental.mc1165')) {
-    srgMojangTables('1.16.5', '1165', configurations.mcpconfig1165,
-            'https://piston-data.mojang.com/v1/objects/374c6b789574afbdc901371207155661e0509e17/client.txt', '374c6b789574afbdc901371207155661e0509e17')
+sourceSets.main.runtimeClasspath += files(srgMojangDir1182).builtBy(gen1182, 'genSrgIdentityChanges1182')
+// 1.17.1 (forward stage A2; Forge 37): built and packed like 1.18.2. Its identity changes are checked against 1.18.2 and 1.19.2 as well as 1.20.1.
+def gen1171 = srgMojangTables('1.17.1', '1171', configurations.mcpconfig1171,
+        'https://piston-data.mojang.com/v1/objects/e4d540e0cba05a6097e885dffdf363e621f87d3f/client.txt', 'e4d540e0cba05a6097e885dffdf363e621f87d3f', ['1182', '1192'])
+def srgMojangDir1171 = layout.buildDirectory.dir('generated/srg-mojang-1171')
+tasks.named('jar') {
+    dependsOn gen1171, 'genSrgIdentityChanges1171'
+    from(srgMojangDir1171) { include 'legacyconnector/mappings/1.17.1/srg-mojang.tsv', 'legacyconnector/mappings/1.17.1/srg-identity-changes.tsv' }
 }
+sourceSets.main.runtimeClasspath += files(srgMojangDir1171).builtBy(gen1171, 'genSrgIdentityChanges1171')
+// 1.16.5 (forward stage A1; Forge 36): a tsrg1 joined file, func_/field_ ids and MCP class names. The MCP -> Mojang class rows land in mc-classes.tsv next
+// to the table; both are packed (transform.Mcp1165Names renames a 1.16.5 jar to Mojang's 1.16.5 names with them before the stages run).
+def gen1165 = srgMojangTables('1.16.5', '1165', configurations.mcpconfig1165,
+        'https://piston-data.mojang.com/v1/objects/374c6b789574afbdc901371207155661e0509e17/client.txt', '374c6b789574afbdc901371207155661e0509e17')
+def srgMojangDir1165 = layout.buildDirectory.dir('generated/srg-mojang-1165')
+tasks.named('jar') {
+    dependsOn gen1165, 'genSrgIdentityChanges1165'
+    from(srgMojangDir1165) { include 'legacyconnector/mappings/1.16.5/srg-mojang.tsv', 'legacyconnector/mappings/1.16.5/mc-classes.tsv', 'legacyconnector/mappings/1.16.5/srg-identity-changes.tsv' }
+}
+sourceSets.main.runtimeClasspath += files(srgMojangDir1165).builtBy(gen1165, 'genSrgIdentityChanges1165')
 
 // Fabric Intermediary bridge audit for Minecraft 1.20.1 -> 1.21.1.
 // The input jars and extracted Tiny mappings stay in build/tmp and are never added to the loader jar.
@@ -932,8 +1001,10 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
-    dependsOn genBetaMappings, recordSrgMojangProvenance1201, auditIntermediaryBridge1201To1211, auditSrgObfuscatedBridge1201, auditSrgIntermediaryBridge1201To1211
-    classpath += files(betaMappingsDir, srgMojangDir)
+    dependsOn genBetaMappings, recordSrgMojangProvenance1201, auditIntermediaryBridge1201To1211, auditSrgObfuscatedBridge1201, auditSrgIntermediaryBridge1201To1211, gen1192, 'genSrgIdentityChanges1192', gen1182, 'genSrgIdentityChanges1182', gen1171, 'genSrgIdentityChanges1171', gen1165, 'genSrgIdentityChanges1165'
+    classpath += files(betaMappingsDir, srgMojangDir, srgMojangDir1192, srgMojangDir1182, srgMojangDir1171, srgMojangDir1165)
+    // Mc1201TablesAuditTest reads the runtime's compiled helper classes (../build/classes/java/main): in a build that also compiles them, test after
+    mustRunAfter ':compileJava'
 }
 
 jar {
@@ -950,7 +1021,9 @@ jar {
 def buildIdDir = layout.buildDirectory.dir('generated/buildId')
 def generateBuildId = tasks.register('generateBuildId') {
     def classesDir = sourceSets.main.java.classesDirectory
-    def hierarchy = fileTree('src/main/resources/legacyconnector/legacy')
+    // every translation table the loader ships (legacy/ hierarchies, forward/<version>/ call, class and library rows, ...): a changed row
+    // changes what translation produces, so it must re-translate as a changed class does
+    def hierarchy = fileTree('src/main/resources/legacyconnector')
     def mappings = fileTree(layout.buildDirectory.dir('generated/mappings'))
     dependsOn 'extractMappings'
     inputs.files(classesDir, hierarchy, mappings)

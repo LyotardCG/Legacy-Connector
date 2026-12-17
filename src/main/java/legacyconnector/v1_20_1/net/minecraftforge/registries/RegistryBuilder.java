@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.registries.callback.AddCallback;
-import net.neoforged.neoforge.registries.callback.BakeCallback;
-import net.neoforged.neoforge.registries.callback.ClearCallback;
+import net.minecraftforge.registries.callback.AddCallback;
+import net.minecraftforge.registries.callback.BakeCallback;
+import net.minecraftforge.registries.callback.ClearCallback;
 
 /**
  * Forge 1.20.1's {@code RegistryBuilder}. Collects the settings and applies them to NeoForge's builder
@@ -22,13 +22,31 @@ public class RegistryBuilder<T> {
     private final List<IForgeRegistry.ClearCallback<T>> clear = new ArrayList<>();
     private final List<IForgeRegistry.BakeCallback<T>> bake = new ArrayList<>();
 
+    /** {@code RegistryBuilder.of()}: a builder without a name yet (a {@code DeferredRegister.makeRegistry} supplies the key). */
+    public static <T> RegistryBuilder<T> of() {
+        return new RegistryBuilder<>();
+    }
+
+    /** {@code RegistryBuilder.of(name)}. */
+    public static <T> RegistryBuilder<T> of(ResourceLocation name) {
+        return new RegistryBuilder<T>().setName(name);
+    }
+
     public RegistryBuilder<T> setName(ResourceLocation name) {
         this.registryName = name;
         return this;
     }
 
     public RegistryBuilder<T> setType(Class<T> type) {
+        this.entryType = type;
         return this;
+    }
+
+    /** Forge 1.16-1.18's entry type ({@code setType}); 1.16 object holders without a registry name find the registry by it. */
+    private Class<?> entryType;
+
+    public Class<?> mcc$type() {
+        return entryType;
     }
 
     public RegistryBuilder<T> setIDRange(int min, int max) {
@@ -71,6 +89,14 @@ public class RegistryBuilder<T> {
         return this;
     }
 
+    /**
+     * Forge 36's {@code tagFolder(folder)}: tags of a mod's own registry read from {@code tags/<folder>}. A NeoForge registry has tags under its own
+     * name ({@code tags/<namespace>/<path>}), so the folder is not kept: such tags are not read unless the folder matches.
+     */
+    public RegistryBuilder<T> tagFolder(String folder) {
+        return this;
+    }
+
     public RegistryBuilder<T> add(IForgeRegistry.AddCallback<T> cb) {
         add.add(cb);
         return this;
@@ -94,17 +120,64 @@ public class RegistryBuilder<T> {
         return this;
     }
 
-    /** NeoForge has no missing-entry factory: accepted and ignored. */
+    // Forge's named forms of the callbacks (onAdd ... onBake; Moonlight)
+    public RegistryBuilder<T> onAdd(IForgeRegistry.AddCallback<T> cb) {
+        return add(cb);
+    }
+
+    public RegistryBuilder<T> onClear(IForgeRegistry.ClearCallback<T> cb) {
+        return add(cb);
+    }
+
+    public RegistryBuilder<T> onCreate(IForgeRegistry.CreateCallback<T> cb) {
+        return add(cb);
+    }
+
+    public RegistryBuilder<T> onValidate(IForgeRegistry.ValidateCallback<T> cb) {
+        return add(cb);
+    }
+
+    public RegistryBuilder<T> onBake(IForgeRegistry.BakeCallback<T> cb) {
+        return add(cb);
+    }
+
+    /** Forge 1.20.1: the factory of stand-ins for unknown ids (see {@link IForgeRegistry.MissingFactory}). */
     public RegistryBuilder<T> set(IForgeRegistry.MissingFactory<T> factory) {
         return this;
     }
 
     public RegistryBuilder<T> add(IForgeRegistry.MissingFactory<T> factory) {
-        return this;
+        return set(factory);
     }
 
     public RegistryBuilder<T> missing(IForgeRegistry.MissingFactory<T> factory) {
+        return set(factory);
+    }
+    private com.mojang.serialization.Codec<T> dataCodec;
+    private com.mojang.serialization.Codec<T> networkCodec;
+
+    /**
+     * Forge 1.19.2: the registry's entries come from data packs ({@code data/<ns>/<registry ns>/<registry path>/}), decoded with {@code codec}; Forge 1.20
+     * moved this to {@code DataPackRegistryEvent}. A builder marked so is declared as a NeoForge data pack registry ({@code ForgeApi1201.makeRegistry}).
+     */
+    public RegistryBuilder<T> dataPackRegistry(com.mojang.serialization.Codec<T> codec) {
+        return dataPackRegistry(codec, null);
+    }
+
+    /** As {@link #dataPackRegistry(com.mojang.serialization.Codec)}, synced to clients with {@code networkCodec} (none: not synced). */
+    public RegistryBuilder<T> dataPackRegistry(com.mojang.serialization.Codec<T> codec, com.mojang.serialization.Codec<T> networkCodec) {
+        this.dataCodec = codec;
+        this.networkCodec = networkCodec;
         return this;
+    }
+
+    /** The data pack codec, or null for a static registry. */
+    public com.mojang.serialization.Codec<T> mcc$dataCodec() {
+        return dataCodec;
+    }
+
+    public com.mojang.serialization.Codec<T> mcc$networkCodec() {
+        return networkCodec;
     }
 
     public ResourceLocation mcc$name() {

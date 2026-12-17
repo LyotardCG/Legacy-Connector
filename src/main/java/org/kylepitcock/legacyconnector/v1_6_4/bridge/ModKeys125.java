@@ -58,7 +58,8 @@ public final class ModKeys125 {
             return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
         }
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) {
-            return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, key.getValue());
+            // unbound (-1) or below the keyboard range: asking GLFW logs "Invalid key" every tick
+            return key.getValue() >= org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE && com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, key.getValue());
         }
         return false;
     }
