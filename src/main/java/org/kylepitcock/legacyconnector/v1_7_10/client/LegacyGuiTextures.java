@@ -107,6 +107,8 @@ public final class LegacyGuiTextures {
 
     /** 1.12's toast sheet, rebuilt from the modern toast sprites (also contributed by the 1.12.2 asset pack). */
     public static void toasts(Map<String, Supplier<byte[]>> out) {
+        // the host still ships the sheet (Minecraft before 1.20.2): rebuilding it from sprites it lacks would replace it with an empty one
+        if (net.minecraft.client.Minecraft.class.getResource("/assets/minecraft/textures/gui/toasts.png") != null) return;
         try {
             // 1.12's toast sheet (IToast.TEXTURE_TOASTS): backgrounds of 160x32 for advancement, recipe, system and tutorial toasts at
             // y 0, 32, 64 and 96, the tutorial icons (20x20) from (176, 0); every legacy toast, mods' own included, draws from it
