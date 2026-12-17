@@ -985,6 +985,10 @@ public abstract class Entity implements ICommandSender {
             live = e.mcc$bbLive = AxisAlignedBB.mcc$of(m.getBoundingBox());
         } else if (live.minX != seen[0] || live.minY != seen[1] || live.minZ != seen[2]
                 || live.maxX != seen[3] || live.maxY != seen[4] || live.maxZ != seen[5]) {
+            // 1.7.10's moveEntity moved the entity with its box (posY from boundingBox.minY): the TF hydra offsets its own box down
+            // to sink into the hole it digs; without the move the box alone sank further every check and the hydra dug forever
+            double dx = live.minX - seen[0], dy = live.minY - seen[1], dz = live.minZ - seen[2];
+            if (dx == live.maxX - seen[3] && dy == live.maxY - seen[4] && dz == live.maxZ - seen[5]) m.setPos(m.getX() + dx, m.getY() + dy, m.getZ() + dz);
             m.setBoundingBox(new net.minecraft.world.phys.AABB(live.minX, live.minY, live.minZ, live.maxX, live.maxY, live.maxZ));
         } else {
             var box = m.getBoundingBox();
