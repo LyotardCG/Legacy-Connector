@@ -11,16 +11,20 @@ public class TextureManager implements ITickable {
     public static final TextureManager INSTANCE = new TextureManager();
 
     public void bindTexture(ResourceLocation location) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", location);
         if (location == null) return; // legacy renderers with an unset texture keep the previous one
         mcc$flush();
         var modern = TextureLocations.modern(location);
         // a mod's own atlas: its sprites are in the modern block atlas
         if (mcc$modAtlases.contains(modern)) modern = net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS;
+        // 1.7.10 loaded an unknown location into its map here, so getTexture(location) answers after a bind (shader uniforms read its GL id)
+        if (!mapTextureObjects.containsKey(location)) mapTextureObjects.put(location, new org.kylepitcock.legacyconnector.v1_7_10.client.ModernTextureObject(modern));
         RenderContext.bindTexture(modern);
     }
 
     /** 1.4.7 and 1.5.2 (RenderEngine.bindTexture(int)): a texture by the OpenGL id {@link #getTexture} returned. */
     public void bindTexture(int glId) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", glId);
         glId = mcc$resolve(glId);
         String viaPath = mcc$handlePaths.get(glId);
         if (viaPath != null) mcc$lastPath = viaPath; // a TextureFX binds the id getTexture(path) gave it: Animations147 learns the sheet from the path
@@ -39,6 +43,7 @@ public class TextureManager implements ITickable {
 
     /** Forge 1.5.2 (RenderEngine): textures are string paths, resolved by Textures152. */
     public void bindTexture(String path) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", path);
         mcc$lastPath = path;
         // Forge 1.4.7 drew the vertices collected so far with the old texture before the new one was bound (a block renderer binds a
         // sheet per part while the chunk's Tessellator is drawing): the captured quads must keep the sheet they were added under

@@ -3,9 +3,7 @@ package org.kylepitcock.legacyconnector.v1_7_10.bridge;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.neoforged.neoforge.common.damagesource.DamageContainer;
 
 /**
  * Worn 1.7.10 armor keeps its own damage rule. Forge 1.7.10 took a flat 4% of the damage per armor point from each worn piece
@@ -26,39 +24,28 @@ public final class LegacyArmor1710 {
         return damage * (25 - Math.min(25, Math.max(0, points))) / 25.0F;
     }
 
-    /** The id prefix of the armor modifier a legacy armor item gives its wearer (ItemBridge). */
-    private static final String LEGACY_MODIFIER = "legacy_armor_";
-
     /**
-     * Replaces the armor reduction the game is about to compute: the same formula as the game's, with the armor points the legacy pieces
-     * bring left out (those were applied by the legacy rule already).
+     * Forge 1.20.1 has no damage container: the game applies the armor formula to the amount LivingHurtEvent leaves. Scale that amount so
+     * the formula's result matches the formula run with only the armor points the legacy pieces did not bring.
+     * shortcut: the formula is not linear in damage, so the scale factor is taken at {@code amount} (exact for toughness 0 sets below the
+     * cap), upgrade if Forge gets a pre-armor damage hook.
      */
-    static void excludeFromModernArmor(DamageContainer container, LivingEntity living) {
+    static float excludeFromModernArmor(float amount, LivingEntity living) {
         AttributeInstance armor = living.getAttribute(Attributes.ARMOR);
-        if (armor == null) return;
-        container.addModifier(DamageContainer.Reduction.ARMOR, (c, reduction) -> {
-            float damage = c.getNewDamage();
-            float points = modernPoints(armor);
-            float toughness = (float) living.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-            float left = CombatRules.getDamageAfterAbsorb(living, damage, c.getSource(), points, toughness);
-            return damage - left;
-        });
-    }
-
-    /** The armor attribute's value without the legacy pieces' modifiers, clamped as the attribute itself is. */
-    static float modernPoints(AttributeInstance armor) {
-        double base = armor.getBaseValue();
-        double add = base, mulBase = 0;
-        double mulTotal = 1;
-        for (AttributeModifier m : armor.getModifiers()) {
-            if (m.id().getNamespace().equals("legacyconnector") && m.id().getPath().startsWith(LEGACY_MODIFIER)) continue;
-            switch (m.operation()) {
-                case ADD_VALUE -> add += m.amount();
-                case ADD_MULTIPLIED_BASE -> mulBase += m.amount();
-                case ADD_MULTIPLIED_TOTAL -> mulTotal *= 1.0 + m.amount();
-            }
+        if (armor == null || amount <= 0.0F) return amount;
+        float full = (float) armor.getValue();
+        float legacy = 0.0F;
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD,
+                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+            var stack = living.getItemBySlot(slot);
+            if (stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter
+                    && stack.getItem() instanceof net.minecraft.world.item.ArmorItem piece) legacy += piece.getDefense();
         }
-        double value = (add + base * mulBase) * mulTotal;
-        return (float) Math.max(0.0, Math.min(30.0, value));
+        if (legacy <= 0.0F || full <= 0.0F) return amount;
+        float toughness = (float) living.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        float withAll = CombatRules.getDamageAfterAbsorb(amount, full, toughness);
+        if (withAll <= 0.0F) return amount;
+        float modernOnly = CombatRules.getDamageAfterAbsorb(amount, Math.max(0.0F, full - legacy), toughness);
+        return amount * modernOnly / withAll;
     }
 }

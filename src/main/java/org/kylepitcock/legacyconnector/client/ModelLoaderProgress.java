@@ -1,8 +1,8 @@
 package org.kylepitcock.legacyconnector.client;
 
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.loading.progress.ProgressMeter;
-import net.neoforged.fml.loading.progress.StartupNotificationManager;
+import net.minecraftforge.fml.loading.progress.ProgressMeter;
+import net.minecraftforge.fml.loading.progress.StartupNotificationManager;
 
 /**
  * Forge 1.12's "ModelLoader: blocks - minecraft:golden_rail 148/309" bars (here "ModelLoader: blocks 148/309 - minecraft:golden_rail", so the

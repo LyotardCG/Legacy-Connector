@@ -11,7 +11,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 /** Client only: the blocks whose light the resource packs of the current reload, or Colorful Lighting itself, already color. */
 final class LightPacks {

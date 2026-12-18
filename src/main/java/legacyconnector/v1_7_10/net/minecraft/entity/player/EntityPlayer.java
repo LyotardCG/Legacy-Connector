@@ -92,12 +92,14 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     private static Player mcc$fakeFor(World world, GameProfile profile) {
+        // a coremod's class swap constructs a mod subclass of the player class as the view of the game's own player
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof Player bound) return bound;
         if (world != null && world.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel s) {
-            return net.minecraftforge.common.util.FakePlayerFactory.get(s, profile);
+            return org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(s, profile);
         }
         // A client level has no fake players: use the integrated server's overworld when there is one.
         net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server != null) return net.minecraftforge.common.util.FakePlayerFactory.get(server.overworld(), profile);
+        if (server != null) return org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(server.overworld(), profile);
         throw new IllegalStateException("Cannot create a stand-in player without a server");
     }
 
@@ -583,15 +585,12 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         var list = data.getList(ACHIEVEMENTS_TAG, 8);
         list.add(net.minecraft.nbt.StringTag.valueOf(achievement.statId));
         data.put(ACHIEVEMENTS_TAG, list);
-        String name = achievement.getStatName().getFormattedText();
         if (mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-            // the advancement announces itself (toast and chat); one without an advancement (a vanilla step, a late registration) gets a notice
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.award(sp, achievement)) return;
-            if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && sp.getServer() != null && sp.getServer().isSingleplayer()
-                    || net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && org.kylepitcock.legacyconnector.v1_7_10.client.LegacyToasts.isLocal(sp.getUUID())) {
-                org.kylepitcock.legacyconnector.v1_7_10.client.LegacyToasts.achievement(name);
-            } else {
-                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("Achievement get! " + name));
+            // the generated advancement announces it (vanilla toast and chat line); vanilla's own achievements are the game's
+            // advancements already. Only an achievement without an advancement keeps 1.7.10's line, in chat.
+            if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.award(sp, achievement)
+                    && !org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.isVanilla(achievement)) {
+                sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("Achievement get! " + achievement.getStatName().getFormattedText()));
             }
         }
     }

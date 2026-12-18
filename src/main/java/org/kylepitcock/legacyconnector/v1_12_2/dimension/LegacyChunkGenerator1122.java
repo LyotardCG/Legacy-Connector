@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyChunkGenerator1122 extends ChunkGenerator {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
-    public static final MapCodec<LegacyChunkGenerator1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyChunkGenerator1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("dimension").forGetter(g -> g.dimension),
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource),
             Codec.STRING.optionalFieldOf("world_type", "").forGetter(g -> g.worldType)).apply(i, LegacyChunkGenerator1122::new));

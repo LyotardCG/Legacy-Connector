@@ -62,7 +62,7 @@ public final class DimensionWeather extends SavedData {
         if (!level.dimensionType().hasSkyLight() || !legacyDimension(level)) return;
         try {
             ServerLevelData overworld = level.getServer().getWorldData().overworldData();
-            DimensionWeather weather = level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(() -> {
+            DimensionWeather weather = level.getDataStorage().computeIfAbsent(tag -> load(tag, null), () -> {
                 DimensionWeather fresh = new DimensionWeather();
                 fresh.raining = overworld.isRaining();
                 fresh.thundering = overworld.isThundering();
@@ -71,7 +71,7 @@ public final class DimensionWeather extends SavedData {
                 fresh.clearWeatherTime = overworld.getClearWeatherTime();
                 fresh.setDirty();
                 return fresh;
-            }, DimensionWeather::load, null), NAME);
+            }, NAME);
             holder.legacyconnector$setOwnWeather(weather);
             level.setRainLevel(weather.raining ? 1.0F : 0.0F);
             level.setThunderLevel(weather.thundering ? 1.0F : 0.0F);
@@ -98,7 +98,7 @@ public final class DimensionWeather extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putBoolean("raining", raining);
         tag.putBoolean("thundering", thundering);
         tag.putInt("rainTime", rainTime);

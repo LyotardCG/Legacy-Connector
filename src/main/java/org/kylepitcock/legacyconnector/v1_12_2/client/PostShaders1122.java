@@ -43,7 +43,7 @@ public final class PostShaders1122 {
             if (!root.has("passes")) return true;
             for (JsonElement p : root.getAsJsonArray("passes")) {
                 String name = p.getAsJsonObject().get("name").getAsString();
-                ResourceLocation prog = ResourceLocation.parse(name);
+                ResourceLocation prog = new ResourceLocation(name);
                 if (prog.getNamespace().equals("minecraft")) continue;
                 String why = oldProgram(rm, prog);
                 if (why != null) {
@@ -58,7 +58,9 @@ public final class PostShaders1122 {
     }
 
     private static String oldProgram(ResourceManager rm, ResourceLocation prog) throws java.io.IOException {
-        var res = rm.getResource(ResourceLocation.fromNamespaceAndPath(prog.getNamespace(), "shaders/program/" + prog.getPath() + ".json"));
+        // the sources are translated to GLSL 1.50 as the game compiles them (ProgramLegacyGlslMixin, LegacyShaderSources)
+        if (org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled()) return null;
+        var res = rm.getResource(new ResourceLocation(prog.getNamespace(), "shaders/program/" + prog.getPath() + ".json"));
         if (res.isEmpty()) return null;
         JsonObject o;
         try (Reader r = new BufferedReader(res.get().openAsReader())) {
@@ -66,9 +68,9 @@ public final class PostShaders1122 {
         }
         for (String[] kind : new String[][] {{"vertex", "vsh"}, {"fragment", "fsh"}}) {
             if (!o.has(kind[0])) continue;
-            ResourceLocation src = ResourceLocation.parse(o.get(kind[0]).getAsString());
+            ResourceLocation src = new ResourceLocation(o.get(kind[0]).getAsString());
             if (src.getNamespace().equals("minecraft")) continue;
-            var s = rm.getResource(ResourceLocation.fromNamespaceAndPath(src.getNamespace(), "shaders/program/" + src.getPath() + "." + kind[1]));
+            var s = rm.getResource(new ResourceLocation(src.getNamespace(), "shaders/program/" + src.getPath() + "." + kind[1]));
             if (s.isEmpty()) continue;
             try (BufferedReader r = new BufferedReader(s.get().openAsReader())) {
                 String line;

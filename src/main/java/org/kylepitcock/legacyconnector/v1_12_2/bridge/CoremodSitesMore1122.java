@@ -558,10 +558,10 @@ public final class CoremodSitesMore1122 {
 
     /** Wiring of the places that are an event of the modern game (called from {@link CoremodSites1122#register}). */
     static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
-        if (ENTITY_UPDATE_START.listed()) gameBus.addListener((net.minecraftforge.event.tick.EntityTickEvent.Pre e) -> {
+        if (ENTITY_UPDATE_START.listed()) gameBus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Pre e) -> {
             if (updateCancelled(ENTITY_UPDATE_START, e.getEntity())) e.setCanceled(true);
         });
-        if (ENTITY_UPDATE_END.listed()) gameBus.addListener((net.minecraftforge.event.tick.EntityTickEvent.Post e) -> entityFires(ENTITY_UPDATE_END, e.getEntity()));
+        if (ENTITY_UPDATE_END.listed()) gameBus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Post e) -> entityFires(ENTITY_UPDATE_END, e.getEntity()));
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
             Client.touch();
             // the other client site classes of 1.12.2 (initialised here so the start report sees their keys)

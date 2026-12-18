@@ -4,7 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.minecraftforge.registries.RegisterEvent;
 import org.kylepitcock.legacyconnector.v1_20_1.SideBySideRegistry1201;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,7 +30,7 @@ public abstract class RegisterEventSideBySideMixin {
 
     private static boolean translatedModActive() {
         try {
-            net.neoforged.fml.ModContainer c = net.neoforged.fml.ModLoadingContext.get().getActiveContainer();
+            net.minecraftforge.fml.ModContainer c = net.minecraftforge.fml.ModLoadingContext.get().getActiveContainer();
             return c != null && org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.modIds().contains(c.getModId());
         } catch (RuntimeException e) {
             return false;

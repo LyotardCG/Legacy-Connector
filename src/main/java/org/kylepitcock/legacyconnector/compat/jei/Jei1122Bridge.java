@@ -63,7 +63,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
 
     @Override
     public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "jei1122_bridge");
+        return new ResourceLocation("legacyconnector", "jei1122_bridge");
     }
 
     private void loadPlugins() {
@@ -362,7 +362,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
             Component[] lines = new Component[info.keys.length];
             for (int i = 0; i < lines.length; i++) lines[i] = Component.translatable(info.keys[i]);
             List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
-            List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
+            List<net.minecraftforge.fluids.FluidStack> fluids = new ArrayList<>();
             for (Object o : info.ingredients) {
                 if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.add(Stacks1122.toModern(s));
                 else if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
@@ -379,7 +379,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
     /** The legacy form of what the modern JEI holds (items and fluids are the shim's, a mod's own types are the same objects). */
     private static Object legacyIngredient(Object modern) {
         if (modern instanceof net.minecraft.world.item.ItemStack s) return Stacks1122.fromModern(s);
-        if (modern instanceof net.neoforged.neoforge.fluids.FluidStack f) return FluidBridge1122.fromModern(f);
+        if (modern instanceof net.minecraftforge.fluids.FluidStack f) return FluidBridge1122.fromModern(f);
         return modern;
     }
 
@@ -629,7 +629,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         Helpers.runtime = runtime;
         List<net.minecraft.world.item.ItemStack> items = new ArrayList<>();
-        List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
+        List<net.minecraftforge.fluids.FluidStack> fluids = new ArrayList<>();
         for (Object o : Helpers.BLACKLIST) {
             if (o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.addAll(hiddenStacks(s));
             else if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
@@ -1262,7 +1262,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 int index = e.getKey();
                 var s = e.getValue();
                 IRecipeSlotBuilder slot = builder.addSlot(roleOf(s), s.x, s.y);
-                List<net.neoforged.neoforge.fluids.FluidStack> stacks = new ArrayList<>();
+                List<net.minecraftforge.fluids.FluidStack> stacks = new ArrayList<>();
                 for (Object o : s.stacks) {
                     var m = o instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack st ? FluidBridge1122.toModern(st) : null;
                     if (m != null && !m.isEmpty()) stacks.add(m);
@@ -1365,7 +1365,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
         @Override
         public void draw(legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc, int x, int y) {
             var g = RenderContext.gui();
-            if (g != null) g.blitSprite(ResourceLocation.withDefaultNamespace("container/slot"), x, y, 18, 18);
+            if (g != null) g.blitSprite(new ResourceLocation("container/slot"), x, y, 18, 18);
         }
 
         @Override
@@ -1466,7 +1466,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                 } else if (legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack.class.isAssignableFrom(cls)) {
                     for (var fluid : net.minecraft.core.registries.BuiltInRegistries.FLUID) {
                         if (fluid == net.minecraft.world.level.material.Fluids.EMPTY || !fluid.isSource(fluid.defaultFluidState())) continue;
-                        var legacy = FluidBridge1122.fromModern(new net.neoforged.neoforge.fluids.FluidStack(fluid, 1000));
+                        var legacy = FluidBridge1122.fromModern(new net.minecraftforge.fluids.FluidStack(fluid, 1000));
                         if (legacy != null) out.add(legacy);
                     }
                 }
@@ -1498,7 +1498,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                         for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.add(Stacks1122.toModern(s));
                         if (!items.isEmpty()) rt.getIngredientManager().addIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, items);
                     } else if (legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack.class.isAssignableFrom(cls)) {
-                        List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
+                        List<net.minecraftforge.fluids.FluidStack> fluids = new ArrayList<>();
                         for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
                         if (!fluids.isEmpty()) rt.getIngredientManager().addIngredientsAtRuntime(NeoForgeTypes.FLUID_STACK, fluids);
                     }
@@ -1517,7 +1517,7 @@ public final class Jei1122Bridge implements mezz.jei.api.IModPlugin {
                         for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s && !s.isEmpty()) items.addAll(hiddenStacks(s));
                         if (!items.isEmpty()) rt.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, items);
                     } else if (legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack.class.isAssignableFrom(cls)) {
-                        List<net.neoforged.neoforge.fluids.FluidStack> fluids = new ArrayList<>();
+                        List<net.minecraftforge.fluids.FluidStack> fluids = new ArrayList<>();
                         for (V v : list) if (v instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) fluids.add(FluidBridge1122.toModern(f));
                         if (!fluids.isEmpty()) rt.getIngredientManager().removeIngredientsAtRuntime(NeoForgeTypes.FLUID_STACK, fluids);
                     }

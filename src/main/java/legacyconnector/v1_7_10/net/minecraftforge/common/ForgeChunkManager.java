@@ -117,7 +117,10 @@ public class ForgeChunkManager {
                 synchronized (forced) {
                     forced.put(pair, t);
                 }
-                level.setChunkForced(pair.chunkXPos, pair.chunkZPos, true);
+                if (migrate) mcc$setForced(level, pair.chunkXPos, pair.chunkZPos, false); // an older layer kept it in the vanilla list
+                // Forge had the chunks of a saved ticket loaded when the mod's callback ran (its tile entity is read there)
+                level.getChunk(pair.chunkXPos, pair.chunkZPos);
+                org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, t.id, pair.chunkXPos, pair.chunkZPos, true);
             }
             byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>()).add(t);
         }
@@ -379,7 +382,7 @@ public class ForgeChunkManager {
         synchronized (forced) {
             forced.put(chunk, ticket);
         }
-        level.setChunkForced(chunk.chunkXPos, chunk.chunkZPos, true);
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, true);
         markDirty(level);
         // after the chunk is recorded: a handler may release it again
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ForceChunkEvent(ticket, chunk));
@@ -387,6 +390,21 @@ public class ForgeChunkManager {
         if (ticket.maxDepth > 0 && ticket.requestedChunks.size() > ticket.maxDepth) {
             unforceChunk(ticket, ticket.requestedChunks.iterator().next());
         }
+    }
+
+    /**
+     * {@link ServerLevel#setChunkForced} without its synchronous load: the chunk joins the level's forced chunks (saved, kept loaded by a
+     * forced ticket) and loads through the chunk system like any forced chunk. 1.7.10's forceChunk only recorded the chunk as well; the
+     * vanilla method loads (and generates) it on the server thread, so a mod forcing a run of fresh chunks from its tick handler (Alfheim's
+     * floating islands, when its dimension first generates) held the server for seconds and let the watchdog kill it.
+     */
+    public static void mcc$setForced(ServerLevel level, int x, int z, boolean add) {
+        var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData.factory(), "chunks");
+        var pos = new net.minecraft.world.level.ChunkPos(x, z);
+        boolean changed = add ? data.getChunks().add(pos.toLong()) : data.getChunks().remove(pos.toLong());
+        if (!changed) return;
+        data.setDirty(true);
+        level.getChunkSource().updateChunkForced(pos, add);
     }
 
     public static void reorderChunk(Ticket ticket, ChunkCoordIntPair chunk) {
@@ -398,14 +416,13 @@ public class ForgeChunkManager {
         if (ticket == null || chunk == null || !ticket.requestedChunks.remove(chunk)) return;
         if (!(ticket.world.mcc$fullLevel() instanceof ServerLevel level)) return;
         SetMultimap<ChunkCoordIntPair, Ticket> forced = FORCED.get(level);
-        boolean stillHeld = false; // another ticket keeps the chunk forced (Forge's per-ticket counting)
         if (forced != null) {
             synchronized (forced) {
                 forced.remove(chunk, ticket);
-                stillHeld = forced.containsKey(chunk);
             }
         }
-        if (!stillHeld) level.setChunkForced(chunk.chunkXPos, chunk.chunkZPos, false);
+        // the chunk stays loaded while another ticket holds it: each ticket is its own owner of the native forced chunk
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, false);
         markDirty(level);
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new UnforceChunkEvent(ticket, chunk));
     }

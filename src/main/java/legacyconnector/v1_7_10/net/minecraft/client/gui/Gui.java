@@ -147,7 +147,7 @@ public class Gui {
                 if (index < 256) {
                     IIcon icon = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, index, terrain);
                     if (icon != null) {
-                        var sprite = atlas.apply(net.minecraft.resources.ResourceLocation.parse(icon.mcc$modernName()));
+                        var sprite = atlas.apply(new net.minecraft.resources.ResourceLocation(icon.mcc$modernName()));
                         int sw = sprite.contents().width(), sh = sprite.contents().height();
                         float du = sprite.getU1() - sprite.getU0(), dv = sprite.getV1() - sprite.getV0();
                         if (du > 0 && dv > 0) {
@@ -178,7 +178,7 @@ public class Gui {
         }
         RenderContext.mcc$flushGui(gui);
         var sprite =net.minecraft.client.Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
-                .apply(net.minecraft.resources.ResourceLocation.parse(icon.mcc$modernName()));
+                .apply(new net.minecraft.resources.ResourceLocation(icon.mcc$modernName()));
         gui.blit(x, y, 0, width, height, sprite);
     }
 
@@ -190,7 +190,7 @@ public class Gui {
     }
 
     /** 1.7.10's options background (the dirt tile); {@code textures/gui/options_background.png} is gone, the block texture is the same image. */
-    public static final net.minecraft.resources.ResourceLocation MCC_OPTIONS_BACKGROUND = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/block/dirt.png");
+    public static final net.minecraft.resources.ResourceLocation MCC_OPTIONS_BACKGROUND = new net.minecraft.resources.ResourceLocation("textures/block/dirt.png");
 
     /**
      * Tiles the options background over a rectangle as 1.7.10's lists did with the Tessellator: 32 screen pixels per tile, the texture

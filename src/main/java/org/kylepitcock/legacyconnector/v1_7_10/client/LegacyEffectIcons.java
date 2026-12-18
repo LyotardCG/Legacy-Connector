@@ -46,7 +46,7 @@ public final class LegacyEffectIcons {
 
     /** Forge 1.7.10's InventoryEffectRenderer called the potion's {@code renderInventoryEffect} for each row, at the row's corner (mods draw their icon there). */
     private static void renderInventoryEffect(MobEffectInstance instance, GuiGraphics graphics, int x, int y) {
-        Potion potion = PotionBridge.legacyOf(instance.getEffect());
+        Potion potion = PotionBridge.legacyOf(instance.getEffect().value());
         if (potion == null || !OWN_ROW.get(potion.getClass())) return;
         ResourceLocation previous = RenderContext.texture();
         RenderContext.beginGui(graphics);

@@ -19,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -86,15 +85,6 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
         builder.add(LegacyRails.SHAPE, net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
     }
 
-    private static final com.mojang.serialization.MapCodec<BaseRailBlock> CODEC = com.mojang.serialization.MapCodec.unit(() -> {
-        throw new UnsupportedOperationException("a legacy track is built by its mod, not decoded");
-    });
-
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BaseRailBlock> codec() {
-        return CODEC;
-    }
-
     @Override
     public net.minecraft.world.level.block.state.properties.Property<RailShape> getShapeProperty() {
         return LegacyRails.SHAPE;
@@ -150,7 +140,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
      * water flowing, as a vanilla rail does. Bucket and flowing-water handling are BaseRailBlock's (SimpleWaterloggedBlock).
      */
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
             level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         }
@@ -158,13 +148,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.minecraft.world.level.pathfinder.PathType getBlockPathType(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob) {
+    public net.minecraft.world.level.pathfinder.BlockPathTypes getBlockPathType(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob) {
         LegacyBlockCore c = core;
         return c == null ? super.getBlockPathType(state, level, pos, mob) : c.getBlockPathType(state, level, pos, mob);
     }
 
     @Override
-    protected boolean skipRendering(BlockState state, BlockState adjacent, Direction direction) {
+    public boolean skipRendering(BlockState state, BlockState adjacent, Direction direction) {
         LegacyBlockCore c = core;
         return c == null ? super.skipRendering(state, adjacent, direction) : c.skipRendering(state, adjacent, direction);
     }
@@ -176,7 +166,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+    public net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
         LegacyBlockCore c = core;
         if (c == null) {
             return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED) ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : net.minecraft.world.level.material.Fluids.EMPTY.defaultFluidState();
@@ -197,26 +187,20 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         LegacyBlockCore c = core;
-        return c == null ? super.useItemOn(stack, state, level, pos, player, hand, hit) : c.useItemOn(stack, state, level, pos, player, hand, hit);
+        return c == null ? super.use(state, level, pos, player, hand, hit) : c.use(state, level, pos, player, hand, hit);
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        LegacyBlockCore c = core;
-        return c == null ? super.useWithoutItem(state, level, pos, player, hit) : c.useWithoutItem(state, level, pos, player, hit);
-    }
-
-    @Override
-    protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
+    public void attack(BlockState state, Level level, BlockPos pos, Player player) {
         LegacyBlockCore c = core;
         if (c == null) super.attack(state, level, pos, player);
         else c.attack(state, level, pos, player);
     }
 
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
         if (LegacyRails.syncMetaToShape(this, state, level, pos, oldState)) return;
         LegacyBlockCore c = core;
         if (c == null) return;
@@ -224,7 +208,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         LegacyBlockCore c = core;
         if (c == null) {
             if (state.hasBlockEntity() && !state.is(newState.getBlock())) level.removeBlockEntity(pos);
@@ -234,7 +218,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         LegacyBlockCore c = core;
         if (c == null) {
             net.minecraft.network.protocol.game.DebugPackets.sendNeighborsUpdatePacket(level, pos);
@@ -244,14 +228,14 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         LegacyBlockCore c = core;
         if (c == null) super.tick(state, level, pos, random);
         else c.tick(state, level, pos, random);
     }
 
     @Override
-    protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         LegacyBlockCore c = core;
         if (c == null) super.randomTick(state, level, pos, random);
         else c.randomTick(state, level, pos, random);
@@ -272,9 +256,10 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         LegacyBlockCore c = core;
-        return c == null ? super.playerWillDestroy(level, pos, state, player) : c.playerWillDestroy(level, pos, state, player);
+        if (c == null) super.playerWillDestroy(level, pos, state, player);
+        else c.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
@@ -285,13 +270,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+    public boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
         LegacyBlockCore c = core;
         return c == null ? super.triggerEvent(state, level, pos, id, param) : c.triggerEvent(state, level, pos, id, param);
     }
 
     @Override
-    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         LegacyBlockCore c = core;
         if (c == null) {
             return true;
@@ -300,13 +285,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected boolean isRandomlyTicking(BlockState state) {
+    public boolean isRandomlyTicking(BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.isRandomlyTicking(state) : c.isRandomlyTicking(state);
     }
 
     @Override
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+    public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         LegacyBlockCore c = core;
         if (c == null) super.entityInside(state, level, pos, entity);
         else c.entityInside(state, level, pos, entity);
@@ -327,43 +312,43 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected float getDestroyProgress(BlockState state, Player player, BlockGetter getter, BlockPos pos) {
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter getter, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.getDestroyProgress(state, player, getter, pos) : c.getDestroyProgress(state, player, getter, pos);
     }
 
     @Override
-    protected boolean isSignalSource(BlockState state) {
+    public boolean isSignalSource(BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.isSignalSource(state) : c.isSignalSource(state);
     }
 
     @Override
-    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         LegacyBlockCore c = core;
         return c == null ? super.getSignal(state, level, pos, direction) : c.getSignal(state, level, pos, direction);
     }
 
     @Override
-    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    public int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         LegacyBlockCore c = core;
         return c == null ? super.getDirectSignal(state, level, pos, direction) : c.getDirectSignal(state, level, pos, direction);
     }
 
     @Override
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.hasAnalogOutputSignal(state) : c.hasAnalogOutputSignal(state);
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.getAnalogOutputSignal(state, level, pos) : c.getAnalogOutputSignal(state, level, pos);
     }
 
     @Override
-    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+    public int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.getLightBlock(state, level, pos) : c.getLightBlock(state, level, pos);
     }
@@ -375,43 +360,37 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public boolean hasDynamicLightEmission(BlockState state) {
-        LegacyBlockCore c = core;
-        return c == null ? super.hasDynamicLightEmission(state) : c.hasDynamicLightEmission(state);
-    }
-
-    @Override
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.propagatesSkylightDown(state, level, pos) : c.propagatesSkylightDown(state, level, pos);
     }
 
     @Override
-    protected boolean useShapeForLightOcclusion(BlockState state) {
+    public boolean useShapeForLightOcclusion(BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.useShapeForLightOcclusion(state) : c.useShapeForLightOcclusion(state);
     }
 
     @Override
-    protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+    public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.getOcclusionShape(state, level, pos) : c.getOcclusionShape(state, level, pos);
     }
 
     @Override
-    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+    public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         LegacyBlockCore c = core;
         return c == null ? super.getShadeBrightness(state, level, pos) : c.getShadeBrightness(state, level, pos);
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.getRenderShape(state) : c.getRenderShape(state);
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         LegacyBlockCore c = core;
         if (c == null) {
             return net.minecraft.world.phys.shapes.Shapes.block();
@@ -420,28 +399,15 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
         LegacyBlockCore c = core;
         return c == null ? super.getCollisionShape(state, getter, pos, context) : c.getCollisionShape(state, getter, pos, context);
-    }
-
-    @Override
-    public void handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation) {
-        LegacyBlockCore c = core;
-        if (c == null) super.handlePrecipitation(state, level, pos, precipitation);
-        else c.handlePrecipitation(state, level, pos, precipitation);
     }
 
     @Override
     public float getFriction(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
         LegacyBlockCore c = core;
         return c == null ? super.getFriction(state, level, pos, entity) : c.getFriction(state, level, pos, entity);
-    }
-
-    @Override
-    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
-        LegacyBlockCore c = core;
-        return c == null ? super.getExplosionResistance(state, level, pos, explosion) : c.getExplosionResistance(state, level, pos, explosion);
     }
 
     @Override
@@ -475,9 +441,9 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.neoforged.neoforge.common.util.TriState canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing, BlockState plant) {
+    public boolean canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing, net.minecraftforge.common.IPlantable modernPlant) {
         LegacyBlockCore c = core;
-        return c == null ? super.canSustainPlant(state, level, pos, facing, plant) : c.canSustainPlant(state, level, pos, facing, plant);
+        return c == null ? super.canSustainPlant(state, level, pos, facing, modernPlant) : c.canSustainPlant(state, level, pos, facing, modernPlant);
     }
 
     @Override
@@ -488,15 +454,21 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        LegacyBlockCore c = core;
+        return c == null ? super.getExplosionResistance(state, level, pos, explosion) : c.getExplosionResistance(state, level, pos, explosion);
+    }
+
+    @Override
     public boolean canDropFromExplosion(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
         LegacyBlockCore c = core;
         return c == null ? super.canDropFromExplosion(state, level, pos, explosion) : c.canDropFromExplosion(state, level, pos, explosion);
     }
 
     @Override
-    public int getExpDrop(BlockState state, LevelAccessor level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.level.block.entity.BlockEntity blockEntity, @javax.annotation.Nullable Entity breaker, net.minecraft.world.item.ItemStack tool) {
+    public int getExpDrop(BlockState state, net.minecraft.world.level.LevelReader level, RandomSource random, BlockPos pos, int fortune, int silkTouch) {
         LegacyBlockCore c = core;
-        return c == null ? super.getExpDrop(state, level, pos, blockEntity, breaker, tool) : c.getExpDrop(state, level, pos, blockEntity, breaker, tool);
+        return c == null ? super.getExpDrop(state, level, random, pos, fortune, silkTouch) : c.getExpDrop(state, level, random, pos, fortune, silkTouch);
     }
 
     @Override
@@ -509,6 +481,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     public BlockState rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation) {
         LegacyBlockCore c = core;
         return c == null ? super.rotate(state, level, pos, rotation) : c.rotate(state, level, pos, rotation);
+    }
+
+    @Override
+    public void handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation) {
+        LegacyBlockCore c = core;
+        if (c == null) super.handlePrecipitation(state, level, pos, precipitation);
+        else c.handlePrecipitation(state, level, pos, precipitation);
     }
 
     @Override
@@ -531,13 +510,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    protected List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         LegacyBlockCore c = core;
         return c == null ? super.getDrops(state, params) : c.getDrops(state, params);
     }
 
     @Override
-    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos, Player player) {
+    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.BlockGetter level, BlockPos pos, Player player) {
         LegacyBlockCore c = core;
         return c == null ? super.getCloneItemStack(state, target, level, pos, player) : c.getCloneItemStack(state, target, level, pos, player);
     }
@@ -555,13 +534,13 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.minecraft.world.item.ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.getCloneItemStack(level, pos, state) : c.getCloneItemStack(level, pos, state);
     }
 
     @Override
-    public net.minecraft.world.level.pathfinder.PathType mcc$super$getBlockPathType(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob) {
+    public net.minecraft.world.level.pathfinder.BlockPathTypes mcc$super$getBlockPathType(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob) {
         return super.getBlockPathType(state, level, pos, mob);
     }
 
@@ -591,13 +570,8 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public ItemInteractionResult mcc$super$useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
-    }
-
-    @Override
-    public InteractionResult mcc$super$useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        return super.useWithoutItem(state, level, pos, player, hit);
+    public InteractionResult mcc$super$use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return super.use(state, level, pos, player, hand, hit);
     }
 
     @Override
@@ -641,8 +615,8 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public BlockState mcc$super$playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        return super.playerWillDestroy(level, pos, state, player);
+    public void mcc$super$playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override
@@ -721,11 +695,6 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public boolean mcc$super$hasDynamicLightEmission(BlockState state) {
-        return super.hasDynamicLightEmission(state);
-    }
-
-    @Override
     public boolean mcc$super$propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return super.propagatesSkylightDown(state, level, pos);
     }
@@ -761,18 +730,8 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation) {
-        super.handlePrecipitation(state, level, pos, precipitation);
-    }
-
-    @Override
     public float mcc$super$getFriction(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
         return super.getFriction(state, level, pos, entity);
-    }
-
-    @Override
-    public float mcc$super$getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
-        return super.getExplosionResistance(state, level, pos, explosion);
     }
 
     @Override
@@ -801,8 +760,8 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.neoforged.neoforge.common.util.TriState mcc$super$canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing, BlockState plant) {
-        return super.canSustainPlant(state, level, pos, facing, plant);
+    public boolean mcc$super$canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing, net.minecraftforge.common.IPlantable modernPlant) {
+        return super.canSustainPlant(state, level, pos, facing, modernPlant);
     }
 
     @Override
@@ -811,13 +770,18 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
+    public float mcc$super$getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        return super.getExplosionResistance(state, level, pos, explosion);
+    }
+
+    @Override
     public boolean mcc$super$canDropFromExplosion(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
         return super.canDropFromExplosion(state, level, pos, explosion);
     }
 
     @Override
-    public int mcc$super$getExpDrop(BlockState state, LevelAccessor level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.level.block.entity.BlockEntity blockEntity, @javax.annotation.Nullable Entity breaker, net.minecraft.world.item.ItemStack tool) {
-        return super.getExpDrop(state, level, pos, blockEntity, breaker, tool);
+    public int mcc$super$getExpDrop(BlockState state, net.minecraft.world.level.LevelReader level, RandomSource random, BlockPos pos, int fortune, int silkTouch) {
+        return super.getExpDrop(state, level, random, pos, fortune, silkTouch);
     }
 
     @Override
@@ -828,6 +792,11 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     @Override
     public BlockState mcc$super$rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation) {
         return super.rotate(state, level, pos, rotation);
+    }
+
+    @Override
+    public void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation) {
+        super.handlePrecipitation(state, level, pos, precipitation);
     }
 
     @Override
@@ -851,7 +820,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos, Player player) {
+    public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.BlockGetter level, BlockPos pos, Player player) {
         return super.getCloneItemStack(state, target, level, pos, player);
     }
 
@@ -866,7 +835,7 @@ public class LegacyRailBlockAdapter extends BaseRailBlock implements LegacyBlock
     }
 
     @Override
-    public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         return super.getCloneItemStack(level, pos, state);
     }
 }

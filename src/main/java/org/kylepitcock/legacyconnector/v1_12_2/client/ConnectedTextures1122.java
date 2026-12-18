@@ -30,9 +30,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
+import net.minecraftforge.client.model.BakedModelWrapper;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelProperty;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122;
 
@@ -48,7 +48,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122;
 final class ConnectedTextures1122 {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Models");
     private static final String FOLDER = "optifine/ctm/legacyconnector";
-    static final ResourceLocation SOURCE = ResourceLocation.fromNamespaceAndPath("legacyconnector", "connected_textures");
+    static final ResourceLocation SOURCE = new ResourceLocation("legacyconnector", "connected_textures");
     private static final ModelProperty<Where> WHERE = new ModelProperty<>();
 
     private record Where(BlockAndTintGetter level, BlockPos pos, BlockState state) {}
@@ -63,10 +63,10 @@ final class ConnectedTextures1122 {
     private ConnectedTextures1122() {}
 
     /** Announces the atlas source; the generated atlas file names it only after this ran ({@link #sourceRegistered}). */
-    static void register(net.neoforged.bus.api.IEventBus modBus) {
+    static void register(net.minecraftforge.eventbus.api.IEventBus modBus) {
         if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("continuity")) return;
         listening = true;
-        modBus.addListener((net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(SOURCE, Tiles.TYPE));
+        modBus.addListener((net.minecraftforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(SOURCE, Tiles.TYPE));
     }
 
     static boolean sourceRegistered() {
@@ -124,7 +124,7 @@ final class ConnectedTextures1122 {
             try (Reader in = file.getValue().openAsReader()) {
                 Properties p = new Properties();
                 p.load(in);
-                ResourceLocation match = ResourceLocation.parse(p.getProperty("matchTiles", "").trim());
+                ResourceLocation match = new ResourceLocation(p.getProperty("matchTiles", "").trim());
                 TextureAtlasSprite sprite = sprite(sprites, match);
                 Rule rule = rule(p, file.getKey(), sprites);
                 if (sprite == null || rule == null) bad++;

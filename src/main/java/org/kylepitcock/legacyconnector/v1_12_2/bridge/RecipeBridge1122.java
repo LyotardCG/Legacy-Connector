@@ -134,7 +134,7 @@ public final class RecipeBridge1122 {
                 String path = base;
                 for (int k = 2; !used.add(path); k++) path = base + "_" + k;
                 out.put("data/legacyconnector/recipe/" + path + ".json", () -> bytes);
-                ids.put(s[0], net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", path));
+                ids.put(s[0], new net.minecraft.resources.ResourceLocation("legacyconnector", path));
             } catch (RuntimeException e) {
                 org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 furnace recipe conversion", null, e);
                 LOG.warn("Could not translate a legacy furnace recipe: {}", e.toString());
@@ -268,7 +268,7 @@ public final class RecipeBridge1122 {
         ids.remove("minecraft:air");
         // a mod ore's deepslate variant is that ore: recipes take it and it is in the ore's tags
         for (String id : new java.util.ArrayList<>(ids)) {
-            var twin = TwinOres1122.deepslateForm(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
+            var twin = TwinOres1122.deepslateForm(BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(id)));
             if (twin != null) ids.add(BuiltInRegistries.ITEM.getKey(twin).toString());
         }
         if (ids.isEmpty()) return null;

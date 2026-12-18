@@ -112,7 +112,25 @@ public final class CommandBridge1122 {
         if (root != null && root.getChild(name) == null) root.addChild(literal(name, command).build());
     }
 
+    /** The native permission node of a command ({@code <modid>.command.<name>}; default: the command's own {@code checkPermission}). */
+    static String nodeOf(ICommand command) {
+        String name;
+        try {
+            name = command.getName();
+        } catch (RuntimeException | LinkageError e) {
+            name = command.getClass().getSimpleName();
+        }
+        var owner = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.ownerOf(command.getClass());
+        return org.kylepitcock.legacyconnector.core.permission.NativePermissions.nodeName(owner == null ? "legacyconnector" : owner.legacyId, "command." + name);
+    }
+
     private static LiteralArgumentBuilder<CommandSourceStack> literal(String name, ICommand command) {
+        try {
+            org.kylepitcock.legacyconnector.core.permission.NativePermissions.declare(nodeOf(command), "Use the legacy command /" + name,
+                    player -> command.checkPermission(MinecraftServer.mcc$instance(), sender(player.createCommandSourceStack())));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("No permission node for /{}", name, e);
+        }
         return Commands.literal(name)
                 .requires(src -> allowed(src, command))
                 .executes(ctx -> run(ctx, command, new String[0]))
@@ -135,6 +153,10 @@ public final class CommandBridge1122 {
 
     private static boolean allowed(CommandSourceStack src, ICommand command) {
         try {
+            if (src.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                Boolean native_ = org.kylepitcock.legacyconnector.core.permission.NativePermissions.query(player, nodeOf(command));
+                if (native_ != null) return native_;
+            }
             return command.checkPermission(MinecraftServer.mcc$instance(), sender(src));
         } catch (RuntimeException | LinkageError e) {
             return src.hasPermission(4);

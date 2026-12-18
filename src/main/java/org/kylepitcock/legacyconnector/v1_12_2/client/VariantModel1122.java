@@ -31,7 +31,7 @@ public record VariantModel1122(ResourceLocation model, int x, int y, boolean uvl
      */
     static volatile Function<Material, TextureAtlasSprite> bakingSprites;
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("legacyconnector", "variant1122");
+    public static final ResourceLocation ID = new ResourceLocation("legacyconnector", "variant1122");
 
     @Override
     public BakedModel bake(IGeometryBakingContext context, ModelBaker baker, Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState,
@@ -56,7 +56,7 @@ public record VariantModel1122(ResourceLocation model, int x, int y, boolean uvl
         @Override
         public VariantModel1122 read(JsonObject json, JsonDeserializationContext context) throws JsonParseException {
             if (!json.has("model")) throw new JsonParseException("variant1122 model without a \"model\"");
-            ResourceLocation model = ResourceLocation.parse(json.get("model").getAsString());
+            ResourceLocation model = new ResourceLocation(json.get("model").getAsString());
             int x = json.has("x") ? json.get("x").getAsInt() : 0;
             int y = json.has("y") ? json.get("y").getAsInt() : 0;
             boolean uvlock = json.has("uvlock") && json.get("uvlock").getAsBoolean();

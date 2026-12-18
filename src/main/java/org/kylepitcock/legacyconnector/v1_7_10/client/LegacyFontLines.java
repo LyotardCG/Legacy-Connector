@@ -8,10 +8,10 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.minecraftforge.client.event.RenderTooltipEvent;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyText;
 
 /**
@@ -29,7 +29,7 @@ public final class LegacyFontLines {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((RegisterClientTooltipComponentFactoriesEvent e) -> e.register(Line.class, ClientLine::new));
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(EventPriority.LOW, LegacyFontLines::onGather);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, LegacyFontLines::onGather);
     }
 
     private static legacyconnector.v1_7_10.net.minecraft.client.gui.FontRenderer legacyFont() {

@@ -30,7 +30,7 @@ public final class Effects1122 {
         var name = potion.getRegistryName();
         if ("minecraft".equals(name.getNamespace())) return;
         try {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()).replace('/', '_'));
+            ResourceLocation id = new ResourceLocation(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()).replace('/', '_'));
             LegacyEffect effect = new LegacyEffect(potion);
             for (var e : potion.getAttributeModifierMap().entrySet()) {
                 var attribute = e.getKey().mcc$modern();

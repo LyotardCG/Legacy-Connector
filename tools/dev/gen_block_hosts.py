@@ -12,6 +12,9 @@ mcc$super$ bridges. For each version this script writes:
   1.7.10: LegacyBlockCore     -> LegacyBlockHostBase, LegacyPlainBlockAdapter, LegacyRailBlockAdapter (shared type LegacyBlockAdapter)
   1.12.2: Legacy1122BlockCore -> Legacy1122BlockHostBase, Legacy1122PlainBlock, Legacy1122RailBlock (shared type Legacy1122Block)
 
+Forge 1.20.1 port: Block's methods are public there and blocks have no codec(), so the rail defaults are public and the rail host has no
+codec; the cores' @HostOverride signatures are Forge 1.20.1's.
+
 Run after adding, removing or changing a @HostOverride method of a core (LegacyBlockHostsTest / Legacy1122BlockHostsTest fail until then):
 
   py -3 tools/dev/gen_block_hosts.py            (--check: only report hosts that are out of date)
@@ -43,14 +46,14 @@ RAIL_BLOCK_DEFAULTS = {
 # The signatures of those methods (visibility, return type, parameters), for a core that does not forward one: the rail host then overrides
 # it with Block's behaviour itself, so BaseRailBlock's rail logic never applies.
 RAIL_BLOCK_SIGNATURES = {
-    'getShape': ('protected', 'net.minecraft.world.phys.shapes.VoxelShape', 'BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, '
+    'getShape': ('public', 'net.minecraft.world.phys.shapes.VoxelShape', 'BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, '
                  'net.minecraft.world.phys.shapes.CollisionContext context'),
-    'canSurvive': ('protected', 'boolean', 'BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos'),
-    'onPlace': ('protected', 'void', 'BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving'),
-    'neighborChanged': ('protected', 'void', 'BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighborBlock, BlockPos from, '
+    'canSurvive': ('public', 'boolean', 'BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos'),
+    'onPlace': ('public', 'void', 'BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving'),
+    'neighborChanged': ('public', 'void', 'BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighborBlock, BlockPos from, '
                         'boolean moving'),
-    'onRemove': ('protected', 'void', 'BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving'),
-    'getFluidState': ('protected', 'net.minecraft.world.level.material.FluidState', 'BlockState state'),
+    'onRemove': ('public', 'void', 'BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving'),
+    'getFluidState': ('public', 'net.minecraft.world.level.material.FluidState', 'BlockState state'),
 }
 
 
@@ -254,15 +257,6 @@ RAIL_IMPORTS = ['net.minecraft.core.BlockPos', 'net.minecraft.core.Direction', '
                 'net.minecraft.world.level.LevelAccessor', 'net.minecraft.world.level.block.state.BlockState']
 
 RAIL_EXTRAS = '''
-    private static final com.mojang.serialization.MapCodec<BaseRailBlock> CODEC = com.mojang.serialization.MapCodec.unit(() -> {
-        throw new UnsupportedOperationException("a legacy track is built by its mod, not decoded");
-    });
-
-    @Override
-    protected com.mojang.serialization.MapCodec<? extends BaseRailBlock> codec() {
-        return CODEC;
-    }
-
     @Override
     public net.minecraft.world.level.block.state.properties.Property<RailShape> getShapeProperty() {
         return LegacyRails.SHAPE;
@@ -318,7 +312,7 @@ RAIL_EXTRAS = '''
      * water flowing, as a vanilla rail does. Bucket and flowing-water handling are BaseRailBlock's (SimpleWaterloggedBlock).
      */
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED)) {
             level.scheduleTick(pos, net.minecraft.world.level.material.Fluids.WATER, net.minecraft.world.level.material.Fluids.WATER.getTickDelay(level));
         }

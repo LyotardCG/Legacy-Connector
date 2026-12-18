@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_7_10.dimension;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
@@ -30,7 +31,7 @@ import net.minecraft.world.level.levelgen.blending.Blender;
  * mods run everywhere.
  */
 public class LegacyEndChunkGenerator extends NoiseBasedChunkGenerator {
-    public static final MapCodec<LegacyEndChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyEndChunkGenerator> CODEC = RecordCodecBuilder.create(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource),
             NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(NoiseBasedChunkGenerator::generatorSettings))
             .apply(i, LegacyEndChunkGenerator::new));

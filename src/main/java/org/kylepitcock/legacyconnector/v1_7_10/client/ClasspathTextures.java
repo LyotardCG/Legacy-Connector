@@ -57,7 +57,7 @@ public final class ClasspathTextures {
             parts.addLast(part);
         }
         String joined = String.join("/", parts);
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "classpath/" + (joined.isEmpty() ? "unnamed" : joined));
+        return new ResourceLocation("legacyconnector", "classpath/" + (joined.isEmpty() ? "unnamed" : joined));
     }
 
     private static void ensure(ResourceLocation rl, String path) {
@@ -105,7 +105,7 @@ public final class ClasspathTextures {
         String key = domain + ":" + path;
         ResourceLocation rl = LOCATIONS.computeIfAbsent(key, k -> {
             ResourceLocation named = name("/" + Ids.namespace(domain) + "/" + path);
-            return ResourceLocation.fromNamespaceAndPath("legacyconnector", "domain/" + named.getPath().substring("classpath/".length()));
+            return new ResourceLocation("legacyconnector", "domain/" + named.getPath().substring("classpath/".length()));
         });
         ensure(rl, key, () -> own.getResource(new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(domain, path)).getInputStream());
         return rl;

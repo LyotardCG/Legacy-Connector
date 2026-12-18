@@ -53,7 +53,7 @@ public final class LegacyWorldPresetPack {
 
     /** Id of the preset of a mod's world type: {@code <mod>:<name>}, the name made a valid path. */
     public static ResourceLocation presetId(@Nullable String owner, String typeName) {
-        return ResourceLocation.fromNamespaceAndPath(owner == null ? "legacyconnector" : owner, Ids.normalizePath(typeName).replace('/', '_'));
+        return new ResourceLocation(owner == null ? "legacyconnector" : owner, Ids.normalizePath(typeName).replace('/', '_'));
     }
 
     public static void contribute(Map<String, Supplier<byte[]>> out, List<Preset> presets) {

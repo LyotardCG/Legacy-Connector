@@ -35,7 +35,7 @@ public class ShaderGroup {
             return;
         }
         try {
-            var modern = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+            var modern = new net.minecraft.resources.ResourceLocation(
                     org.kylepitcock.legacyconnector.core.Ids.namespace(location.getResourceDomain()),
                     org.kylepitcock.legacyconnector.core.Ids.normalizePath(location.getResourcePath()));
             mcc$chain = new PostChain(mc.getTextureManager(), mc.getResourceManager(), target, modern);

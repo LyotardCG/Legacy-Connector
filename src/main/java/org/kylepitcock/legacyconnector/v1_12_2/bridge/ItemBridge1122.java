@@ -200,10 +200,8 @@ public final class ItemBridge1122 {
             Map<Integer, net.minecraft.world.item.Item> v = new LinkedHashMap<>();
             List<Integer> metas = hasSubtypes(item) ? metas(item) : List.of(0);
             for (int meta : metas) {
-                var variant = new Legacy1122BlockItem(item, meta, block, properties(item));
-                ResourceLocation id = v.isEmpty() ? itemId : ResourceLocation.fromNamespaceAndPath(itemId.getNamespace(), itemId.getPath() + "_" + meta);
-                LegacyRegistrar.register(BuiltInRegistries.ITEM, id, variant);
-                v.put(meta, variant);
+                ResourceLocation id = v.isEmpty() ? itemId : subtypeId(item, itemId, meta);
+                v.put(meta, registerVariant(id, new Legacy1122BlockItem(item, meta, block, properties(item))));
             }
             var modern = v.values().iterator().next();
             // the block's own item is its first subtype (the last one registered won Item.byBlock)
@@ -216,15 +214,15 @@ public final class ItemBridge1122 {
         }
         Map<Integer, net.minecraft.world.item.Item> variants = new LinkedHashMap<>();
         for (int meta : metas(item)) {
-            var modern = new Legacy1122Item(item, meta, properties(item));
-            ResourceLocation id = meta == 0 ? base : ResourceLocation.fromNamespaceAndPath(base.getNamespace(), base.getPath() + "_" + meta);
-            LegacyRegistrar.register(BuiltInRegistries.ITEM, id, modern);
-            variants.put(meta, modern);
+            ResourceLocation id = meta == 0 ? base : subtypeId(item, base, meta);
+            variants.put(meta, registerVariant(id, new Legacy1122Item(item, meta, properties(item))));
         }
         item.mcc$modern = variants.values().iterator().next();
         VARIANTS.put(item, variants);
         MOD_ITEMS.add(item);
         Dispensers1122.onItemRegistered(item);
+        // a plain item of later vanilla (a mod's own copper ingot) stands for the vanilla item in stack conversions
+        LaterVanilla1122.consider(item);
     }
 
     /**
@@ -233,6 +231,46 @@ public final class ItemBridge1122 {
      * then. After postInit (when mods have filled their registries) the subtypes are listed again and the missing variants registered.
      * Also retry failed or empty listings, even for an item that did not set the subtype flag; some mods still list metadata variants.
      */
+    /**
+     * The id of an item subtype: its own name (English name, else name key; core/NameMappings), {@code <base>_<meta>} only for a subtype with
+     * no name of its own. The numbered id stays an alias, so worlds that hold it keep their items.
+     */
+    /**
+     * Registers a variant; when the id is taken (a mod registered two items under one name, which FML warned about and kept the first of), the
+     * stacks of the dropped one resolve to the item registered there. Keeping the unregistered copy left items with an unbound registry holder,
+     * which vanilla code that reads it (advancement inventory triggers, tags) fails on.
+     */
+    private static net.minecraft.world.item.Item registerVariant(ResourceLocation id, net.minecraft.world.item.Item variant) {
+        net.minecraft.world.item.Item kept = LegacyRegistrar.register(BuiltInRegistries.ITEM, id, variant);
+        return kept != null ? kept : variant;
+    }
+
+    private static ResourceLocation subtypeId(Item item, ResourceLocation base, int meta) {
+        java.util.function.Supplier<String> key = () -> {
+            try {
+                return item.getUnlocalizedName(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, 1, meta));
+            } catch (RuntimeException | LinkageError e) {
+                return null;
+            }
+        };
+        ResourceLocation id = org.kylepitcock.legacyconnector.core.NameMappings.subtype(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BLOCK_ITEM,
+                base, meta, null, () -> {
+                    String k = key.get();
+                    if (k == null) return null;
+                    String english = org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.get("en_US", k + ".name");
+                    String path = org.kylepitcock.legacyconnector.core.NameMappings.ownPath(english);
+                    return path != null ? path : k;
+                }, key, c -> BuiltInRegistries.ITEM.containsKey(c) || BuiltInRegistries.BLOCK.containsKey(c));
+        ResourceLocation numbered = new ResourceLocation(base.getNamespace(), base.getPath() + "_" + meta);
+        if (!numbered.equals(id) && !BuiltInRegistries.ITEM.containsKey(numbered) && !BuiltInRegistries.BLOCK.containsKey(numbered)) {
+            try {
+                BuiltInRegistries.ITEM.addAlias(numbered, id);
+            } catch (IllegalArgumentException e) {
+                LOG.debug("Could not alias {} to {}: {}", numbered, id, e.getMessage());
+            }
+        }
+        return id;
+    }
     private static boolean completingSubtypes;
 
     public static synchronized void completeSubtypes() {
@@ -261,13 +299,12 @@ public final class ItemBridge1122 {
                     if (!(first instanceof Legacy1122BlockItem firstItem)) continue;
                     ResourceLocation firstId = BuiltInRegistries.ITEM.getKey(first);
                     modern = new Legacy1122BlockItem(item, meta, firstItem.getBlock(), properties(item));
-                    id = ResourceLocation.fromNamespaceAndPath(firstId.getNamespace(), firstId.getPath() + "_" + meta);
+                    id = subtypeId(item, firstId, meta);
                 } else {
                     modern = new Legacy1122Item(item, meta, properties(item));
-                    id = meta == 0 ? base : ResourceLocation.fromNamespaceAndPath(base.getNamespace(), base.getPath() + "_" + meta);
+                    id = meta == 0 ? base : subtypeId(item, base, meta);
                 }
-                LegacyRegistrar.register(BuiltInRegistries.ITEM, id, modern);
-                variants.put(meta, modern);
+                variants.put(meta, registerVariant(id, modern));
                 added++;
             }
         }

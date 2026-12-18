@@ -195,6 +195,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         mcc$changed();
         var b = mcc$backing;
         if (b != null && b.isDamageableItem()) b.setDamageValue(Math.max(0, damage));
+        else if (b != null && !b.isEmpty() && item != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
     }
 
     public int getMaxStackSize() {

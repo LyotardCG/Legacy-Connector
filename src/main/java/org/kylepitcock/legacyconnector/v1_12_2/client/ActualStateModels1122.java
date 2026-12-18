@@ -63,8 +63,8 @@ final class ActualStateModels1122 {
                 BakedModel[] byMeta = new BakedModel[16];
                 boolean custom = false;
                 for (int meta = 0; meta < 16; meta++) {
-                    BakedModel m = models.get(BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, meta))));
-                    if (m instanceof Models1122.ModernView || m instanceof View || m instanceof CustomModels1122.JsonAndLoaderModel) custom = true; // a mod model: it is asked with the actual state itself
+                    BakedModel m = models.get(BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.stateForMeta(meta))));
+                    if (m instanceof Models1122.ModernView || m instanceof View) custom = true; // a mod model: it is asked with the actual state itself
                     byMeta[meta] = m;
                 }
                 boolean putStates = false;
@@ -103,7 +103,7 @@ final class ActualStateModels1122 {
                 if (!differs) continue;
                 for (int meta = 0; meta < 16; meta++) {
                     if (byMeta[meta] == null) continue;
-                    ModelResourceLocation location = BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.defaultBlockState().setValue(Legacy1122Block.META, meta)));
+                    ModelResourceLocation location = BlockModelShaper.stateToModelLocation(org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.stateForMeta(meta)));
                     models.put(location, new View(byMeta[meta], block, byState));
                     wrapped++;
                 }

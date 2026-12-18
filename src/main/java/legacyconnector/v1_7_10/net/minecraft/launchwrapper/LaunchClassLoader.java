@@ -50,11 +50,14 @@ public class LaunchClassLoader extends URLClassLoader {
 
     @Override
     public Class<?> findClass(String name) throws ClassNotFoundException {
+        Class<?> cached = cachedClasses.get(name);
+        if (cached != null) return cached;
         try {
             return Class.forName(name, false, game);
         } catch (ClassNotFoundException e) {
             String relocated = relocate(name);
             if (relocated != null) return Class.forName(relocated, false, game);
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(name);
             throw e;
         }
     }

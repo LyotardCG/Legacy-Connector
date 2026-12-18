@@ -222,7 +222,7 @@ public final class LegacySprites {
 
         static byte[] readModern(String ns, String path) {
             try {
-                var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ns, path);
+                var id = new net.minecraft.resources.ResourceLocation(ns, path);
                 var mc = net.minecraft.client.Minecraft.getInstance();
                 // The vanilla pack is readable from the start of mod loading; the resource manager only after the first reload.
                 var vanilla = mc.getVanillaPackResources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id);

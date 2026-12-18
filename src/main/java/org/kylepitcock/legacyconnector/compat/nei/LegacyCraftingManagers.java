@@ -21,7 +21,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.crafting.ShapedRecipes;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.ShapelessRecipes;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapedOreRecipe;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapelessOreRecipe;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.FieldVisitor;

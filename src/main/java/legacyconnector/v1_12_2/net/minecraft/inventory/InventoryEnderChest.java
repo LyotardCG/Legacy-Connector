@@ -18,8 +18,13 @@ public class InventoryEnderChest extends InventoryBasic {
     }
 
     public InventoryEnderChest(net.minecraft.world.inventory.PlayerEnderChestContainer modern) {
-        super("container.enderchest", false, 27);
+        super("container.enderchest", false, mcc$size(modern));
         this.mcc$modern = modern;
+    }
+
+    /** The size: the modern ender chest's (its own hook site applies there), else 27 after the hooks. */
+    private static int mcc$size(net.minecraft.world.inventory.PlayerEnderChestContainer modern) {
+        return modern != null ? modern.getContainerSize() : org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.enderChestSize(27); // coremod hook site (no-op unless listed)
     }
 
     public net.minecraft.world.inventory.PlayerEnderChestContainer mcc$modern() {

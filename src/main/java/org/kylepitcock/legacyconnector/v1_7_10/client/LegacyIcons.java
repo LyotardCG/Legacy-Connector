@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
  * it is composed once from the modern sprites at the old positions and registered under the old name.
  */
 public final class LegacyIcons {
-    public static final ResourceLocation LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/icons.png");
+    public static final ResourceLocation LOCATION = new ResourceLocation("textures/gui/icons.png");
     private static boolean done;
     /** Sprites found by the build under way. */
     private static int found;
@@ -90,7 +90,7 @@ public final class LegacyIcons {
     }
 
     private static void put(NativeImage sheet, String hudSprite, int x, int y) {
-        ResourceLocation file = ResourceLocation.withDefaultNamespace("textures/gui/sprites/hud/" + hudSprite + ".png");
+        ResourceLocation file = new ResourceLocation("textures/gui/sprites/hud/" + hudSprite + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;
         try (InputStream in = resource.get().open(); NativeImage sprite = NativeImage.read(in)) {

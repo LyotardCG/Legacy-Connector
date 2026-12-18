@@ -20,13 +20,13 @@ public final class PlayerSwaps1122 extends AbstractPlayerSwaps {
     private PlayerSwaps1122() {}
 
     /** Called when the 1.12.2 bridges start: forwards a swapped class's overrides, reports the swaps once the server starts. */
-    public static void register(net.neoforged.bus.api.IEventBus gameBus) {
+    public static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
         if (!ClassSwaps.ACTIVE) return;
         PlayerSwapRuntime.register(INSTANCE);
-        gameBus.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> INSTANCE.report());
+        gameBus.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> INSTANCE.report());
         if (ClassSwaps.NON_PLAYER) {
             // a swapped entity class needs its view before the first dispatch: make it when the entity joins (the view is the mod subclass)
-            gameBus.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) -> {
+            gameBus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent e) -> {
                 if (!(e.getEntity() instanceof Player) && INSTANCE.hasSwap(e.getEntity())) EntityBridge1122.wrap(e.getEntity());
             });
         }

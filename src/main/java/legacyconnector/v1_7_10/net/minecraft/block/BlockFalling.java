@@ -53,7 +53,19 @@ public class BlockFalling extends Block {
             var pos = VanillaOps.pos(x, y, z);
             var state = level.getBlockState(pos);
             if (org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(state.getBlock(), org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this))) {
-                net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, state);
+                // 1.7.10 let the block's onStartFalling copy its tile entity into the falling block (removed only on the entity's first
+                // tick); the modern fall() removes it at once, so its data is carried here and lands with the block
+                var be = level.getBlockEntity(pos);
+                var data = be != null ? be.saveWithoutMetadata(level.registryAccess()) : null;
+                var falling = net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, state);
+                if (data != null && falling.blockData == null) falling.blockData = data;
+                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(falling) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock legacy) {
+                    try {
+                        onStartFalling(legacy);
+                    } catch (RuntimeException | LinkageError e) {
+                        org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("onStartFalling", this, e, null);
+                    }
+                }
             }
             return;
         }

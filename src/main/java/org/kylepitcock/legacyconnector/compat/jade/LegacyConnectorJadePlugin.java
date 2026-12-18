@@ -39,8 +39,8 @@ import snownee.jade.api.config.IPluginConfig;
  */
 @WailaPlugin
 public final class LegacyConnectorJadePlugin implements IWailaPlugin {
-    private static final ResourceLocation BLOCKS = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_blocks");
-    private static final ResourceLocation ENTITIES = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_entities");
+    private static final ResourceLocation BLOCKS = new ResourceLocation("legacyconnector", "legacy_waila_blocks");
+    private static final ResourceLocation ENTITIES = new ResourceLocation("legacyconnector", "legacy_waila_entities");
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
@@ -98,7 +98,7 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
         Vec3 eye = mc.player.getEyePosition(1.0F);
-        double reach = mc.player.blockInteractionRange() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
+        double reach = mc.player.getBlockReach() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
         Vec3 end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
         BlockHitResult block = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE,
                 net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
@@ -116,7 +116,7 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
         Vec3 eye = mc.player.getEyePosition(1.0F);
-        double reach = mc.player.blockInteractionRange() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
+        double reach = mc.player.getBlockReach() + snownee.jade.api.config.IWailaConfig.get().getGeneral().getExtendedReach();
         double limit = reach * reach;
         if (current != null && current.getHitResult() != null) limit = Math.min(limit, current.getHitResult().getLocation().distanceToSqr(eye));
         Vec3 end = eye.add(mc.player.getViewVector(1.0F).scale(reach));
@@ -142,7 +142,7 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
     }
 
     private static final String DATA_KEY = "mcc_waila_1710";
-    private static final ResourceLocation BLOCK_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_block_data");
+    private static final ResourceLocation BLOCK_DATA = new ResourceLocation("legacyconnector", "legacy_waila_block_data");
 
     /** Waila's synced tile data: the legacy NBT providers (machine progress, owner, ...) run on the server. */
     private static final class BlockData implements snownee.jade.api.IServerDataProvider<BlockAccessor> {
@@ -193,7 +193,7 @@ public final class LegacyConnectorJadePlugin implements IWailaPlugin {
     static List<String> withoutShownTanks(List<String> lines, BlockAccessor accessor, IPluginConfig config) {
         try {
             if (lines.isEmpty() || !config.get(snownee.jade.api.JadeIds.UNIVERSAL_FLUID_STORAGE) || accessor.getLevel() == null) return lines;
-            var handler = accessor.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, accessor.getPosition(), null);
+            var handler = accessor.getLevel().getCapability(net.minecraftforge.capabilities.Capabilities.FluidHandler.BLOCK, accessor.getPosition(), null);
             if (handler == null) return lines;
             List<String> names = new ArrayList<>();
             List<String> amounts = new ArrayList<>();

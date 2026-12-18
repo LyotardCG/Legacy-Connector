@@ -250,14 +250,14 @@ public final class OrphanVariants1122 {
 
     /** The modern model location of a legacy variant's model name, or null for the ones code draws. */
     private static ResourceLocation parentOf(String ns, String model) {
-        if (model.equals("builtin/generated") || model.equals("minecraft:builtin/generated") || model.equals("item/generated")) return ResourceLocation.withDefaultNamespace("item/generated");
+        if (model.equals("builtin/generated") || model.equals("minecraft:builtin/generated") || model.equals("item/generated")) return new ResourceLocation("item/generated");
         if (model.contains("builtin/")) return null;
         int colon = model.indexOf(':');
         String modelNs = colon < 0 ? ns : model.substring(0, colon);
         String name = colon < 0 ? model : model.substring(colon + 1);
         var resources = Minecraft.getInstance().getResourceManager();
         for (String candidate : new String[] {"block/" + name, name, "item/" + name}) {
-            var id = ResourceLocation.fromNamespaceAndPath(modelNs, candidate);
+            var id = new ResourceLocation(modelNs, candidate);
             if (resources.getResource(id.withPrefix("models/").withSuffix(".json")).isPresent()) return id;
         }
         return null;

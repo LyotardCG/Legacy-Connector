@@ -82,7 +82,7 @@ public final class JsonBake1122 {
             Map<ResourceLocation, BlockModel> cache = new HashMap<>();
             BlockModel model = BlockModel.fromStream(new java.io.StringReader(json));
             var rotation = BlockModelRotation.by(Math.floorMod(x, 360), Math.floorMod(y, 360));
-            return bake(ResourceLocation.parse("legacyconnector:variant"), model, cache, legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter(), rotation);
+            return bake(new ResourceLocation("legacyconnector:variant"), model, cache, legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter(), rotation);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("baking a blockstate variant model", e);
             return null;
@@ -151,7 +151,7 @@ public final class JsonBake1122 {
                 // and the models 1.13 renamed (block/half_slab is block/slab), the table the blockstate translation uses
                 String renamed = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.renamedVanillaModel(path);
                 if (renamed != null) path = renamed;
-                if (!path.equals(id.getPath())) resource = Minecraft.getInstance().getResourceManager().getResource(ResourceLocation.withDefaultNamespace(path).withPrefix("models/").withSuffix(".json"));
+                if (!path.equals(id.getPath())) resource = Minecraft.getInstance().getResourceManager().getResource(new ResourceLocation(path).withPrefix("models/").withSuffix(".json"));
             }
             if (resource.isEmpty()) return null;
             try (Reader reader = resource.get().openAsReader()) {

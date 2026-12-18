@@ -82,6 +82,12 @@ public abstract class EntityFireball extends Entity {
 
     protected abstract void onImpact(MovingObjectPosition position);
 
+    @Override
+    public boolean mcc$impact(MovingObjectPosition hit) {
+        onImpact(hit);
+        return true;
+    }
+
     protected float getMotionFactor() {
         return 0.95F;
     }

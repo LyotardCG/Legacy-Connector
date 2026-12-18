@@ -36,17 +36,17 @@ public final class Achievements1710 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Achievements1710");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final String CRITERION = "unlocked";
-    private static final ResourceLocation OTHER_ROOT = ResourceLocation.fromNamespaceAndPath("legacyconnector", "achievements/legacy");
+    private static final ResourceLocation OTHER_ROOT = new ResourceLocation("legacyconnector", "achievements/legacy");
 
     private Achievements1710() {}
 
     /** The advancement of a mod achievement. */
     public static ResourceLocation idOf(Achievement a) {
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "achievements/" + Ids.normalizePath(a.statId));
+        return new ResourceLocation("legacyconnector", "achievements/" + Ids.normalizePath(a.statId));
     }
 
     private static ResourceLocation pageRoot(AchievementPage page) {
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "achievements/page_" + Ids.normalizePath(page.getName()).replace('/', '_'));
+        return new ResourceLocation("legacyconnector", "achievements/page_" + Ids.normalizePath(page.getName()).replace('/', '_'));
     }
 
     private static Set<Achievement> vanilla() {
@@ -185,7 +185,7 @@ public final class Achievements1710 {
     }
 
     private static boolean done(ServerPlayer sp, String modern) {
-        var advancement = sp.getServer().getAdvancements().getAdvancement(ResourceLocation.withDefaultNamespace(modern));
+        var advancement = sp.getServer().getAdvancements().getAdvancement(new ResourceLocation(modern));
         // a pack that removed the vanilla advancement does not lock the mod's
         return advancement == null || sp.getAdvancements().getOrStartProgress(advancement).isDone();
     }
@@ -206,14 +206,17 @@ public final class Achievements1710 {
         try {
             var server = sp.getServer();
             if (server == null) return false;
-            var holder = server.getAdvancements().getAdvancement(idOf(a));
+            var holder = server.getAdvancements().get(idOf(a));
             return holder != null && !sp.getAdvancements().getOrStartProgress(holder).isDone();
         } catch (RuntimeException e) {
             return false;
         }
     }
 
-    /** The player earned the achievement in legacy code: the advancement of it is awarded too. */
+    /**
+     * The player earned the achievement in legacy code: the advancement of it is awarded too (its toast and chat line are the
+     * announcement). False when the achievement has no advancement to award.
+     */
     public static boolean award(ServerPlayer sp, Achievement a) {
         try {
             var server = sp.getServer();
@@ -226,5 +229,27 @@ public final class Achievements1710 {
             LOG.debug("Cannot award the advancement of {}: {}", a.statId, e.toString());
             return false;
         }
+    }
+
+    /** Whether an advancement is one generated from a legacy achievement (not a tab root). */
+    public static boolean isAchievement(ResourceLocation id) {
+        return id.getNamespace().equals("legacyconnector") && id.getPath().startsWith("achievements/") && !id.getPath().startsWith("achievements/page_")
+                && !id.equals(OTHER_ROOT);
+    }
+
+    /** 1.7.10's toast title (achievement.get), for the toast of such an advancement. */
+    public static net.minecraft.network.chat.Component toastTitle() {
+        return net.minecraft.network.chat.Component.translatableWithFallback("legacyconnector.achievement.get", "Achievement get!");
+    }
+
+    /** 1.7.10's chat line (chat.type.achievement); the fallback text reaches clients without the layer's language file. */
+    public static net.minecraft.network.chat.MutableComponent announcement(net.minecraft.advancements.Advancement advancement, ServerPlayer player) {
+        return net.minecraft.network.chat.Component.translatableWithFallback("legacyconnector.chat.achievement", "%s has just earned the achievement %s",
+                player.getDisplayName(), advancement.getChatComponent());
+    }
+
+    /** Whether the achievement is one of vanilla's (modern advancements of the game itself stand for those). */
+    public static boolean isVanilla(Achievement a) {
+        return vanilla().contains(a);
     }
 }

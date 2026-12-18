@@ -98,7 +98,8 @@ public abstract class GuiContainer extends GuiScreen {
         var settings = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(mc);
         if (settings == null) return false;
         for (int j = 0; j < 9; j++) {
-            if (key == settings.keyBindsHotbar[j].getKeyCode()) {
+            if (key == settings.keyBindsHotbar[j].getKeyCode()
+                    && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClient.hotbarKeyAllowed(this, slot, j, key)) { // coremod place HOTBAR_KEY
                 handleMouseClick(slot, slot.slotNumber, j, 2);
                 return true;
             }

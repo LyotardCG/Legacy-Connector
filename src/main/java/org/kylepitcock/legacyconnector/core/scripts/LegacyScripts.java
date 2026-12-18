@@ -303,7 +303,7 @@ public final class LegacyScripts {
                 }
                 case "removeByRecipeName", "removeByName" -> {
                     if (args.isEmpty() || !(args.get(0) instanceof Str s) || ResourceLocation.tryParse(s.text()) == null) return false;
-                    r.removedIds().add(ResourceLocation.parse(s.text()));
+                    r.removedIds().add(new ResourceLocation(s.text()));
                     counter.removals++;
                     return true;
                 }

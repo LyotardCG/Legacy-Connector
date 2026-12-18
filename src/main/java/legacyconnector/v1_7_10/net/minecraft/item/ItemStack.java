@@ -427,9 +427,11 @@ public final class ItemStack {
             mcc$looseTag = tag;
             return;
         }
-        tag.mcc$setChangeListener(() -> mcc$writeTag(tag));
+        // a tag assigned whole replaces the stack's data (base null); its later edits merge like a view's
+        CustomData[] base = {null};
+        tag.mcc$setChangeListener(() -> mcc$writeTag(tag, base));
         mcc$tagView = tag;
-        mcc$writeTag(tag);
+        mcc$writeTag(tag, base);
     }
 
     private void mcc$writeTag(NBTTagCompound tag) {

@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar;
 import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter;
+import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -149,9 +149,9 @@ public final class TileEntityBridge {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerType(List<LegacyBlockAdapter> adapters) {
         if (type != null) return;
-        var blocks = adapters.stream().filter(a -> a instanceof LegacyEntityBlockAdapter).toArray(net.minecraft.world.level.block.Block[]::new);
+        var blocks = adapters.stream().filter(a -> a instanceof LegacyEntityHost).toArray(net.minecraft.world.level.block.Block[]::new);
         BlockEntityType<LegacyBlockEntity> built = BlockEntityType.Builder.of(LegacyBlockEntity::new, blocks).build(null);
-        LegacyRegistrar.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_tile_1_7_10"),
+        LegacyRegistrar.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, new ResourceLocation("legacyconnector", "legacy_tile_1_7_10"),
                 (BlockEntityType<?>) built);
         type = built;
     }
@@ -203,9 +203,23 @@ public final class TileEntityBridge {
             // 1.7.10's Chunk.func_150806_e creates the tile entity of a block that has one on the first request: a block's onBlockAdded asks for it
             // (ReactorCraft's steam line, many pipes) before the modern chunk has made the block entity
             var state = live.getBlockState(pos);
-            if (state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter a && state.hasBlockEntity()) {
+            if (state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost a && state.hasBlockEntity()) {
                 be = a.newBlockEntity(pos, state);
                 if (be != null) live.setBlockEntity(be);
+            }
+        } else if (be == null && world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region && region.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            // the same during generation: a populator that places a block and asks for its tile entity right away (ChromatiCraft's pylons
+            // colour theirs); the generation chunk would only warn "accessed before it was created" and answer null
+            var state = region.getBlockState(pos);
+            if (state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost a && state.hasBlockEntity()) {
+                be = a.newBlockEntity(pos, state);
+                if (be != null) region.getChunk(pos).setBlockEntity(be);
+            } else {
+                // a write the in-place structure guard refused (inside a modern structure): a detached tile entity, never placed
+                var refused = org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.refusedAt(region, pos);
+                if (refused != null && refused.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost a && refused.hasBlockEntity()) {
+                    be = a.newBlockEntity(pos.immutable(), refused);
+                }
             }
         }
         if (be == null) return stateView(world, pos);
@@ -232,6 +246,7 @@ public final class TileEntityBridge {
                 linkDoubleChest(world, pos, chest);
             } else if (view instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntitySign sign) {
                 sign.mcc$refresh();
+                if (world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion || World.mcc$inRegion()) sign.mcc$generated();
             } else if (view instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityFurnace furnace) {
                 furnace.mcc$refresh();
             }

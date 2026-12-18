@@ -74,10 +74,10 @@ public final class LegacyStructureRegistry {
         registered = true;
         try {
             StructureType<LegacyStructure> type = () -> LegacyStructure.CODEC.codec();
-            LegacyRegistrar.register(BuiltInRegistries.STRUCTURE_TYPE, ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_structure"), type);
+            LegacyRegistrar.register(BuiltInRegistries.STRUCTURE_TYPE, new ResourceLocation("legacyconnector", "legacy_structure"), type);
             LegacyStructure.TYPE = type;
             StructurePieceType.ContextlessType piece = LegacyStructurePiece::new;
-            LegacyRegistrar.register(BuiltInRegistries.STRUCTURE_PIECE, ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_piece"), piece);
+            LegacyRegistrar.register(BuiltInRegistries.STRUCTURE_PIECE, new ResourceLocation("legacyconnector", "legacy_piece"), piece);
             LegacyStructurePiece.TYPE = piece;
         } catch (RuntimeException e) {
             LOG.warn("Could not register the legacy structure types; legacy structures keep their 1.7.10 placement: {}", e.toString());

@@ -83,7 +83,7 @@ public final class TextureLocations {
                 String name = p.substring(p.indexOf('/', "textures/".length()) + 1, p.length() - 4);
                 String modern = org.kylepitcock.legacyconnector.v1_7_10.Assets1710.texture((block ? "blocks/" : "items/") + name, block);
                 int colon = modern.indexOf(':');
-                if (colon > 0) return ResourceLocation.fromNamespaceAndPath(modern.substring(0, colon), "textures/" + modern.substring(colon + 1) + ".png");
+                if (colon > 0) return new ResourceLocation(modern.substring(0, colon), "textures/" + modern.substring(colon + 1) + ".png");
             }
         }
         // 1.7.10's default player skins are 64x32; modern 64x64 sheets make ModelBiped V-coordinates sample the torso/overlay
@@ -93,16 +93,16 @@ public final class TextureLocations {
         if (ns.equals("minecraft") && p.equals("textures/entity/zombie_pigman.png")) return LegacyEntityTextures.pigman(32);
         // the bat's 64x64 sheet of 1.7.10 and 1.12 (1.20.5 drew a new, 32x32 bat), composed from the modern one
         if (ns.equals("minecraft") && p.equals("textures/entity/bat.png")) return LegacyEntityTextures.bat();
+        // 1.7.10's single painting sheet (mods' painting item renderers draw from it), composed from the per-painting files
+        if (ns.equals("minecraft") && p.equals("textures/painting/paintings_kristoffer_zetterstrand.png")) return LegacyEntityTextures.paintings();
         if (ns.equals("minecraft") && p.equals("textures/gui/icons.png")) LegacyIcons.ensure();
         if (ns.equals("minecraft") && p.equals("textures/gui/widgets.png")) LegacyWidgets.ensure();
-        if (ns.equals("minecraft") && p.equals("textures/gui/container/creative_inventory/tabs.png")) {
-            ResourceLocation legacyTabs = LegacyCreativeTabs.ensure();
-            if (legacyTabs != null) return legacyTabs;
-        }
-        if (ns.equals("minecraft") && (p.startsWith("textures/particle/") || p.equals("textures/entity/explosion.png"))) {
+        if (ns.equals("minecraft") && p.equals("textures/gui/toasts.png")) LegacyToastSheet.ensure();
+        if (ns.equals("minecraft") && p.equals("textures/gui/container/creative_inventory/tabs.png")) LegacyCreativeTabs.ensure();
+        if (ns.equals("minecraft") && (p.startsWith("textures/particle/") || p.equals("textures/entity/explosion.png") || p.equals("textures/entity/sweep.png"))) {
             ResourceLocation sheet = LegacyParticleSheets.forPath(p);
             if (sheet != null) return sheet;
         }
-        return ResourceLocation.fromNamespaceAndPath(ns, p);
+        return new ResourceLocation(ns, p);
     }
 }

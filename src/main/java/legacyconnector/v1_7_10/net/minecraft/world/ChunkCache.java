@@ -89,6 +89,16 @@ public class ChunkCache implements IBlockAccess {
     }
 
     @Override
+    public net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
+        return mcc$chunk(x, y, z) == null ? null : worldObj.mcc$modernState(x, y, z);
+    }
+
+    @Override
+    public net.minecraft.world.level.BlockGetter mcc$blockGetter() {
+        return worldObj == null ? null : worldObj.mcc$blockGetter();
+    }
+
+    @Override
     public int isBlockProvidingPowerTo(int x, int y, int z, int side) {
         return mcc$chunk(x, y, z) == null ? 0 : worldObj.isBlockProvidingPowerTo(x, y, z, side);
     }

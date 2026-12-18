@@ -52,13 +52,13 @@ final class VanillaRecipes {
                 if (name != null) {
                     String ns = name.getResourceDomain().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
                     String path = name.getResourcePath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_./-]", "_");
-                    return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "jei1122/" + kind + "/" + ns + "/" + path);
+                    return net.minecraft.resources.new ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + ns + "/" + path);
                 }
             } catch (RuntimeException | LinkageError e) {
                 // numbered below
             }
         }
-        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "jei1122/" + kind + "/" + n);
+        return net.minecraft.resources.new ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + n);
     }
 
     /** A plugin's recipe in the vanilla crafting category as the modern crafting recipe JEI shows (shaped when the wrapper says so). */

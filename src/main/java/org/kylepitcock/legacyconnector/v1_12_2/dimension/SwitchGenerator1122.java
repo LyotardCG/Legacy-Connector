@@ -36,7 +36,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldTypes");
 
-    public static final MapCodec<SwitchGenerator1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<SwitchGenerator1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource),
             NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(NoiseBasedChunkGenerator::generatorSettings),
             Codec.STRING.optionalFieldOf("world_type", "").forGetter(g -> g.worldType)).apply(i, SwitchGenerator1122::new));

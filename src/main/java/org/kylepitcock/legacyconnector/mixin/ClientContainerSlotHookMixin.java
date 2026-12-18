@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @CoremodHook
 @Mixin(AbstractContainerScreen.class)
 public abstract class ClientContainerSlotHookMixin {
-    private static final String CONTENTS = "renderSlotContents(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Ljava/lang/String;)V";
+    private static final String CONTENTS = "renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V"; // 1.20.1 draws the contents inside renderSlot
 
     @Shadow
     protected Slot hoveredSlot;

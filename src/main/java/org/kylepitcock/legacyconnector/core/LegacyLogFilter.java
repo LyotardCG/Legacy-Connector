@@ -41,7 +41,7 @@ public final class LegacyLogFilter extends AbstractFilter {
         ResourceLocation id = ResourceLocation.tryParse(text.substring(FAILED.length(), end));
         if (id == null) return Filter.Result.NEUTRAL;
         var block = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, id);
-        return block instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter
-                || block instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityBlock ? Filter.Result.DENY : Filter.Result.NEUTRAL;
+        return block instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost
+                || block instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityHost ? Filter.Result.DENY : Filter.Result.NEUTRAL;
     }
 }

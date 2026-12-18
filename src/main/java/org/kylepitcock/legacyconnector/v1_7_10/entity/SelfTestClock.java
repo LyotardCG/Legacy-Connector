@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.tick.ServerTickEvent;
+import org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

@@ -430,9 +430,19 @@ public final class Platform1122 implements LegacyPlatform {
         Loader.mcc$distributeState(LoaderState.PREINITIALIZATION, legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get(), Loader.instance().getConfigDir());
     }
 
+    private static boolean fillsInstalled;
+
+    /** What add-ons of this version need of a mod whose older version serves them, before the first mod's preInit. */
+    private static synchronized void installFills() {
+        if (fillsInstalled) return;
+        fillsInstalled = true;
+        org.kylepitcock.legacyconnector.core.crossversion.CrossFills.install("1.12.2");
+    }
+
     @Override
     public void preInit(LegacyModRecord mod) throws Exception {
         legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
+        installFills();
         var event = new FMLPreInitializationEvent(mod);
         java.io.File own = new java.io.File(new java.io.File(Loader.instance().getConfigDir(), "1.12.2"), mod.legacyId);
         // a mod that once found the shared file unreadable keeps its own folder, so its settings are never overwritten or lost
@@ -640,6 +650,8 @@ public final class Platform1122 implements LegacyPlatform {
                 }
             }
         }
+        // API libraries (an original jar beside its native successor): their holders name the native mod's content
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.ApiLibraryHolders1122.inject();
     }
 
     /** The registry whose entry type the field type is or extends (a holder may be typed by the entry's own class), quietly null if none. */
@@ -707,10 +719,15 @@ public final class Platform1122 implements LegacyPlatform {
         // multiblocks the mods made in preInit (before their blocks were modern blocks) go to the modern Patchouli now
         if (org.kylepitcock.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) org.kylepitcock.legacyconnector.compat.patchouli.PatchouliApi1122.flush();
         PlacementSelfTest1122.register();
+        org.kylepitcock.legacyconnector.compat.top.TopSelfTest1122.register();
+        OracleSelfTest1122.register();
+        org.kylepitcock.legacyconnector.compat.Compat1122.beforeFluids();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.register();
+        org.kylepitcock.legacyconnector.compat.Compat1122.afterFluids();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerType();
         if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("curios")) org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122.registerItems();
         org.kylepitcock.legacyconnector.compat.waila.Waila1122.processPlugins();
+        org.kylepitcock.legacyconnector.compat.top.TopBridge1122.processRegistrations();
         java.util.Map<String, int[]> perMod = new java.util.TreeMap<>();
         for (var item : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
             var name = item.getRegistryName();

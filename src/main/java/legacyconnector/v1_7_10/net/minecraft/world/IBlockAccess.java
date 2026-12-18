@@ -39,13 +39,21 @@ public interface IBlockAccess {
         return 0;
     }
 
+    /**
+     * The modern block state at a loaded position, and the modern view to ask it about it (its shapes): null where the view has none or the
+     * chunk is not loaded. Vanilla blocks answer legacy queries (collision boxes, bounds, passability) from it.
+     */
+    default net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
+        return null;
+    }
+
+    default net.minecraft.world.level.BlockGetter mcc$blockGetter() {
+        return null;
+    }
+
     /** The biome-blended tint of the modern world at a position: kind 0 grass, 1 foliage; white where unknown. */
     default int mcc$blockTint(int x, int y, int z, int kind) {
         return 0xFFFFFF;
     }
 
-    /** The modern block state at a loaded position: null where the view has none or the chunk is not loaded. */
-    default net.minecraft.world.level.block.state.BlockState mcc$modernState(int x, int y, int z) {
-        return null;
-    }
 }

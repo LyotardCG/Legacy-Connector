@@ -109,10 +109,12 @@ public final class LegacyGeneratorStructures {
         synchronized (STRUCTURES) {
             for (ResourceLocation feature : features) {
                 ResourceLocation id = STRUCTURES.computeIfAbsent(feature, LegacyGeneratorStructures::newId);
-                write(id, feature, on, out);
+                write(id, feature.toString(), on, out);
                 ids.add(id.toString());
             }
         }
+        // the structure classes inside the generators, each a structure of its own (LegacyStructureClasses)
+        LegacyStructureClasses.contribute(LegacyGeneratorStructures::taken, (id, generator) -> write(id, generator, on, out));
         if (on && !ids.isEmpty() && !announced) {
             announced = true;
             LOG.info("{} legacy world generator(s) are locatable structures (recorded where they build): {}", ids.size(), String.join(", ", ids));
@@ -134,7 +136,7 @@ public final class LegacyGeneratorStructures {
         if (name.isEmpty() || name.equals(ns) || name.equals("world") || name.equals("gen") || name.equals("generator")) name = "structures";
         String path = "legacy/" + name + suffix;
         ResourceLocation id = ResourceLocation.tryBuild(ns, path);
-        if (id == null) id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy/generator");
+        if (id == null) id = new ResourceLocation("legacyconnector", "legacy/generator");
         String p = id.getPath();
         for (int n = 2; taken(id); n++) id = id.withPath(p + "_" + n);
         return id;
@@ -147,13 +149,13 @@ public final class LegacyGeneratorStructures {
         return false;
     }
 
-    private static void write(ResourceLocation id, ResourceLocation feature, boolean on, Map<String, Supplier<byte[]>> out) {
+    private static void write(ResourceLocation id, String generator, boolean on, Map<String, Supplier<byte[]>> out) {
         String ns = id.getNamespace(), path = id.getPath();
         String tag = ns + ":has_structure/" + path;
 
         JsonObject structure = new JsonObject();
         structure.addProperty("type", "legacyconnector:legacy_generator_structure");
-        structure.addProperty("generator", feature.toString());
+        structure.addProperty("generator", generator);
         structure.addProperty("biomes", "#" + tag);
         structure.add("spawn_overrides", new JsonObject());
         structure.addProperty("step", "top_layer_modification");
@@ -233,7 +235,13 @@ public final class LegacyGeneratorStructures {
             if (!InPlaceStructureGuard.isBuild(prev, next)) return;
             builds++;
             if (!next.isAir() && next.getFluidState().isEmpty()) solid++;
-            if (next.hasBlockEntity() || !next.isAir() && !natural(next)) made++;
+            if (next.hasBlockEntity() || !next.isAir() && !natural(next)) {
+                made++;
+                if (!subChecked) {
+                    subChecked = true;
+                    sub = LegacyStructureClasses.attribute();
+                }
+            }
             int x = p.getX(), y = p.getY(), z = p.getZ();
             if (x < minX) minX = x;
             if (y < minY) minY = y;

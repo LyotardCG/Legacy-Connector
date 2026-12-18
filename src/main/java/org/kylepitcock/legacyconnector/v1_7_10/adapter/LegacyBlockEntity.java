@@ -49,7 +49,11 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
         if (legacy == null && !createFailed) {
             try {
                 if (pending != null) {
-                    legacy = TileEntityBridge.createAndLoad(new NBTTagCompound(pending));
+                    // the object a generator set up before this chunk was written mid-generation (GenerationTiles), else from the saved data
+                    net.minecraft.world.level.Level in = level != null ? level
+                            : fallback != null && fallback.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion r ? r.getLevel() : null;
+                    TileEntity kept = in == null ? null : GenerationTiles.take(in, worldPosition, pending.getString("id"));
+                    legacy = kept != null ? kept : TileEntityBridge.createAndLoad(new NBTTagCompound(pending));
                     pending = null;
                 }
                 if (legacy == null && (level != null || fallback != null)) {
@@ -185,7 +189,10 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
-        if (legacy != null) legacy.setWorldObj(World.mcc$wrap(level));
+        if (legacy != null) {
+            GenerationTiles.forget(level, worldPosition, legacy);
+            legacy.setWorldObj(World.mcc$wrap(level));
+        }
         if (level instanceof net.minecraft.server.level.ServerLevel) {
             LIVE.add(this);
             listenForSaves();
@@ -441,6 +448,8 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             }, te, net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(getType()), getBlockPos().toShortString());
             if (fresh != null) lastGood = fresh;
             if (lastGood != null) tag.put("legacy", lastGood);
+            // saved from a chunk still generating (no level yet): the object keeps what its NBT does not carry (GenerationTiles)
+            if (level == null) GenerationTiles.keep(worldPosition, te);
         } else if (pending != null) {
             tag.put("legacy", pending);
         }
@@ -582,7 +591,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
     }
 
     private void deliver(CompoundTag tag) {
-        if ((tag.contains("mcc$fml") || tag.contains("mcc$wire")) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
+        if (ownPacket(tag) && level != null && level.isClientSide && level.getBlockEntity(worldPosition) != this) {
             // An executor task can run after newer custom-channel updates and overwrite them with this older chunk snapshot.
             pendingDescription = tag.copy();
             listenForDescriptions();
@@ -592,7 +601,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
         // packet says (Railcraft's tracks: a stand-in made with the default constructor has no track and the handler fails on it), so the packet goes
         // to the handler first; only when that left the block without a tile entity is one made and the packet delivered again.
         if (tag.contains("mcc$tileId") && legacy() == null) {
-            boolean ownHandler = tag.contains("mcc$fml") || tag.contains("mcc$wire");
+            boolean ownHandler = ownPacket(tag);
             if (ownHandler) {
                 deliverPayload(tag);
                 if (isRemoved() || legacy() != null) return;
@@ -604,7 +613,19 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
         deliverPayload(tag);
     }
 
+    /** A description that is a mod's own packet (custom channel, channel message or legacy wire), handled by the mod's code, not readFromNBT. */
+    private static boolean ownPacket(CompoundTag tag) {
+        return tag.contains("mcc$fml") || tag.contains("mcc$wire") || tag.contains("mcc$msg");
+    }
+
     private void deliverPayload(CompoundTag tag) {
+        if (tag.contains("mcc$msg")) {
+            if (org.kylepitcock.legacyconnector.core.VirtualLevels.isVirtual(level)) return;
+            legacy(); // the message's handler finds the tile by coordinates
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.NetworkBridge.deliverToClient(tag.getString("mcc$channel"), tag.getInt("mcc$msgId"), tag.getByteArray("mcc$msg"));
+            remeshAfterDescription();
+            return;
+        }
         if (tag.contains("mcc$fml")) {
             // The mod's handler finds its tile entity in the client's world by coordinates: for a copy of this block in a moving
             // contraption's render world they are contraption-local and would hit an unrelated block of the real world.

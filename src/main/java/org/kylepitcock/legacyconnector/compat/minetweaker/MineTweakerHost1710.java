@@ -19,10 +19,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
 import org.apache.logging.log4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -129,7 +129,7 @@ public final class MineTweakerHost1710 {
     private static synchronized void ensureListener() {
         if (listening) return;
         listening = true;
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RegisterCommandsEvent.class,
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, RegisterCommandsEvent.class,
                 event -> COMMANDS.keySet().forEach(name -> attach(event.getDispatcher(), name)));
     }
 

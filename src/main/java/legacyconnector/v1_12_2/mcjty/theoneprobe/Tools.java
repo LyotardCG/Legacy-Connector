@@ -23,7 +23,7 @@ public class Tools {
 
     private static String modName(String id) {
         try {
-            return net.neoforged.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo().getDisplayName()).orElse(id);
+            return net.minecraftforge.fml.ModList.get().getModContainerById(id).map(c -> c.getModInfo().getDisplayName()).orElse(id);
         } catch (RuntimeException | LinkageError e) {
             return id;
         }

@@ -27,14 +27,6 @@ public final class ModernAccess1122 {
         }
     }
 
-    /** Whether the applied modifier is saved with the entity (items' modifiers are not). */
-    public static boolean isPermanent(net.minecraft.world.entity.ai.attributes.AttributeInstance attribute, java.util.UUID id) {
-        // shortcut: Forge 1.20.1 keeps permanentModifiers private under an SRG name, so the saved list is read back; fine for per-attack reads, cache it if it shows in a profile
-        var list = attribute.save().getList("Modifiers", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) if (id.equals(list.getCompound(i).getUUID("UUID"))) return true;
-        return false;
-    }
-
     private static final Field JUMPING = find(LivingEntity.class, "jumping");
     private static final Field LAST_HURT_BY_PLAYER_TIME = find(LivingEntity.class, "lastHurtByPlayerTime");
 

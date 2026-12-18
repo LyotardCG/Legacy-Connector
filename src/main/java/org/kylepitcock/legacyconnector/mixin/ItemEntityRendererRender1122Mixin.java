@@ -26,9 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererRender1122Mixin {
     private static final String RENDER = "render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
-    private static final String COPIES = "renderMultipleFromCount(Lnet/minecraft/client/renderer/entity/ItemRenderer;Lcom/mojang/blaze3d/vertex/PoseStack;"
-            + "Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/resources/model/BakedModel;Z"
-            + "Lnet/minecraft/util/RandomSource;)V";
+    private static final String COPIES = RENDER; // 1.20.1 spaces the copies inside render
 
     @Inject(method = RENDER, at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$coremodRender1122ItemEntity(ItemEntity entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light,
@@ -48,17 +46,19 @@ public abstract class ItemEntityRendererRender1122Mixin {
     }
 
     @ModifyConstant(method = COPIES, constant = @Constant(floatValue = -0.09375F), require = 0)
-    private static float legacyconnector$coremodRender1122SpreadStart(float value, @Local(argsOnly = true) ItemStack stack) {
+    private float legacyconnector$coremodRender1122SpreadStart(float value, @Local(argsOnly = true) ItemEntity entity) {
+        ItemStack stack = entity.getItem();
         return CoremodSitesRender1122.ITEM_ENTITY_SPREAD_START.listed() ? CoremodSitesRender1122.itemEntitySpread(value, stack, true) : value;
     }
 
     @ModifyConstant(method = COPIES, constant = @Constant(floatValue = 0.09375F), require = 0)
-    private static float legacyconnector$coremodRender1122Spread(float value, @Local(argsOnly = true) ItemStack stack) {
+    private float legacyconnector$coremodRender1122Spread(float value, @Local(argsOnly = true) ItemEntity entity) {
+        ItemStack stack = entity.getItem();
         return CoremodSitesRender1122.ITEM_ENTITY_SPREAD.listed() ? CoremodSitesRender1122.itemEntitySpread(value, stack, false) : value;
     }
 
     @WrapOperation(method = COPIES, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getCount()I", ordinal = 0), require = 0)
-    private static int legacyconnector$coremodRender1122Count(ItemStack stack, Operation<Integer> original) {
+    private int legacyconnector$coremodRender1122Count(ItemStack stack, Operation<Integer> original) {
         int count = original.call(stack);
         return CoremodSitesRender1122.ITEM_ENTITY_COUNT.listed() ? CoremodSitesRender1122.itemEntityCount(stack, count) : count;
     }

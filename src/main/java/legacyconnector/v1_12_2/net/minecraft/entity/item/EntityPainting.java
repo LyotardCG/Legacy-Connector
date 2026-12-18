@@ -64,7 +64,7 @@ public class EntityPainting extends EntityHanging {
         e.mcc$art = v;
         var p = e.mcc$painting();
         if (p != null) {
-            var id = net.minecraft.resources.ResourceLocation.withDefaultNamespace(v.name().toLowerCase(java.util.Locale.ROOT));
+            var id = new net.minecraft.resources.ResourceLocation(v.name().toLowerCase(java.util.Locale.ROOT));
             p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT).getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PAINTING_VARIANT, id)).ifPresent(h -> {
                 var tag = new net.minecraft.nbt.CompoundTag();
                 p.saveWithoutId(tag);

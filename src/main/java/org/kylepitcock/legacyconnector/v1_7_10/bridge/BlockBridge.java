@@ -235,11 +235,20 @@ public final class BlockBridge {
             if (id >= 0) {
                 BY_ID.putIfAbsent(id, block);
                 IDS.put(block, id);
+                block.mcc$registeredIdPlusOne = id + 1;
             }
+            IdCache.invalidate();
             return block;
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot create vanilla wrapper " + type + " for " + legacyName, e);
         }
+    }
+
+    /** What every vanilla slot holds now: the vanilla wrapper, or the mod block that took the slot over. */
+    public static synchronized java.util.List<Block> vanillaSlots() {
+        java.util.List<Block> out = new ArrayList<>();
+        for (Block b : BY_NAME.values()) if (b.mcc$vanilla != null) out.add(b);
+        return out;
     }
 
     /** A mod-made block that replaced a vanilla singleton takes over the vanilla block's identity. */
@@ -251,7 +260,9 @@ public final class BlockBridge {
         if (info.legacyId() >= 0) {
             BY_ID.put(info.legacyId(), replacement);
             IDS.put(replacement, info.legacyId());
+            replacement.mcc$registeredIdPlusOne = info.legacyId() + 1;
         }
+        IdCache.invalidate();
         // the world keeps the vanilla block; reading it back answers the replacement, as 1.7.10's id table did after the swap
         // (LOTR's structures compare world.getBlock(...) with Blocks.fence, which now holds its LOTRBlockFenceVanilla)
         MODERN_WRAPPERS.replaceAll((modern, legacy) -> legacy == original ? replacement : legacy);
@@ -311,14 +322,10 @@ public final class BlockBridge {
                 || block instanceof net.minecraft.world.level.block.TorchBlock) {
             return Material.circuits;
         }
-        // Forge 1.20.1 fills blocksMotion() from the state cache only after registration, so it was false for every block here
-        // (stone, ores: plants, not solid; the TF hydra dug forever); the collision shape is computed without the cache
-        boolean motion = block != net.minecraft.world.level.block.Blocks.COBWEB
-                && !s.getCollisionShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO).isEmpty();
         var sound = s.getSoundType();
         if (block instanceof net.minecraft.world.level.block.LeavesBlock) return Material.leaves;
         if (block instanceof net.minecraft.world.level.block.SpreadingSnowyDirtBlock) return Material.grass;
-        if (block instanceof net.minecraft.world.level.block.SandBlock || path.endsWith("sand") && !path.contains("stone")) return Material.sand;
+        if (block instanceof net.minecraft.world.level.block.ColoredFallingBlock || path.endsWith("sand") && !path.contains("stone")) return Material.sand;
         if (sound == net.minecraft.world.level.block.SoundType.WOOL) return Material.cloth;
         if (path.equals("dirt") || path.equals("coarse_dirt") || path.equals("podzol") || path.equals("farmland") || path.equals("dirt_path")
                 || path.equals("rooted_dirt")) {
@@ -326,9 +333,9 @@ public final class BlockBridge {
         }
         if (path.equals("clay")) return Material.clay;
         if (path.equals("gravel")) return Material.sand;
-        if (sound == net.minecraft.world.level.block.SoundType.WOOD && motion) return Material.wood;
-        if (s.canBeReplaced() && !motion) return Material.vine;
-        if (!motion) return Material.plants;
+        if (sound == net.minecraft.world.level.block.SoundType.WOOD && block.defaultBlockState().blocksMotion()) return Material.wood;
+        if (s.canBeReplaced() && !s.blocksMotion()) return Material.vine;
+        if (!s.blocksMotion()) return Material.plants;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.GLASS) return Material.glass;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.METAL) return Material.iron;
         if (s.getSoundType() == net.minecraft.world.level.block.SoundType.WOOD) return Material.wood;
@@ -356,6 +363,60 @@ public final class BlockBridge {
         return name + "." + (legacyId >= 0 ? legacyId : nextId);
     }
 
+    /**
+     * The own name of legacy content with the given name key ({@code tile.x}, {@code item.x}) for a numbered id (core/NameMappings): its English
+     * name (the jar's en_US lang file, or a name registered in code before the content), else the key itself; NameMappings makes the path.
+     */
+    public static String ownName(String unlocalized) {
+        if (unlocalized == null) return null;
+        String english = org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.get("en_US", unlocalized + ".name");
+        String path = org.kylepitcock.legacyconnector.core.NameMappings.ownPath(english);
+        return path != null ? path : unlocalized;
+    }
+
+    /**
+     * The own name of an item's damage value for its id: its English name when that tells it apart from damage 0; else its display name
+     * (a mod that names its subtypes in {@code getItemStackDisplayName}, a colour or tier in front of one shared name key) when that does;
+     * else the shared English name (the subtype then keeps a number: nothing names it).
+     */
+    public static String subtypeOwnName(legacyconnector.v1_7_10.net.minecraft.item.Item item, int meta) {
+        String own = ownName(unlocalized(item, meta));
+        if (own != null && !own.equals(ownName(unlocalized(item, 0)))) return own;
+        String display = displayPath(item, meta);
+        if (display != null && !display.equals(displayPath(item, 0))) return display;
+        return own;
+    }
+
+    /** The name key of an item's damage value when it differs from damage 0's (null when every subtype shares one). */
+    public static String subtypeKey(legacyconnector.v1_7_10.net.minecraft.item.Item item, int meta) {
+        String key = unlocalized(item, meta);
+        return key != null && !key.equals(unlocalized(item, 0)) ? key : null;
+    }
+
+    private static String unlocalized(legacyconnector.v1_7_10.net.minecraft.item.Item item, int meta) {
+        try {
+            return item.getUnlocalizedName(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, meta));
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** The id path of an item stack's display name (formatting codes dropped), null when the mod cannot name it yet. */
+    private static String displayPath(legacyconnector.v1_7_10.net.minecraft.item.Item item, int meta) {
+        try {
+            String name = item.getItemStackDisplayName(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, meta));
+            if (name == null) return null;
+            return org.kylepitcock.legacyconnector.core.NameMappings.ownPath(name.replaceAll("§.", ""));
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** An id a block or an item already has. */
+    public static boolean idTaken(ResourceLocation id) {
+        return BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.ITEM.containsKey(id);
+    }
+
     public static synchronized void register(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
         if (NAMES.containsKey(block)) {
             LOG.warn("Legacy block {} registered twice (as {})", block, name);
@@ -373,12 +434,21 @@ public final class BlockBridge {
         // block's class owns it (otherwise RedLogic's gates would be minecraft:redlogic.gates).
         org.kylepitcock.legacyconnector.core.LegacyModRecord byPackage = owner == null && modId == null ? ownerByPackage(block.getClass()) : null;
         String legacyDomain = modId != null ? modId : owner != null ? owner.getModId() : byPackage != null ? byPackage.legacyId : "minecraft";
-        String namespace = owner != null && modId == null ? owner.record().modernId : byPackage != null ? byPackage.modernId : Ids.modernModId(legacyDomain);
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace, Ids.normalizePath(name).replace('/', '_'));
+        // a mod passing its own id gets its own namespace too (a copy next to another version's copy has its own, LegacyModRecord.modernId)
+        String namespace = owner != null && (modId == null || modId.equalsIgnoreCase(owner.record().legacyId)) ? owner.record().modernId
+                : byPackage != null ? byPackage.modernId : Ids.modernModId(legacyDomain);
+        ResourceLocation derivedId = new ResourceLocation(namespace, Ids.normalizePath(name).replace('/', '_'));
+        // a mapping list may give an unreadable name a readable one (blocks.names, core/NameMappings); the derived id stays an alias
+        ResourceLocation id = org.kylepitcock.legacyconnector.core.NameMappings.mappedOrOwnName(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BLOCK_ITEM,
+                derivedId, legacyDomain, () -> ownName(block.getUnlocalizedName()), BlockBridge::idTaken, derivedId.getPath(), name);
         String legacyName = legacyDomain + ":" + name;
 
         LegacyBlockAdapter adapter = (LegacyBlockAdapter) LegacyRegistrar.register(BuiltInRegistries.BLOCK, id, (net.minecraft.world.level.block.Block) LegacyBlockAdapter.create(block));
-        block.mcc$modern = adapter;
+        if (!id.equals(derivedId)) {
+            aliasRenamed(BuiltInRegistries.BLOCK, derivedId, id);
+            aliasRenamed(BuiltInRegistries.ITEM, derivedId, id); // its item block keeps the block's id
+        }
+        block.mcc$modern = adapter.block();
         BY_NAME.put(legacyName, block);
         NAMES.put(block, legacyName);
         int numeric = nextId++;
@@ -388,6 +458,8 @@ public final class BlockBridge {
         }
         BY_ID.put(numeric, block);
         IDS.put(block, numeric);
+        block.mcc$registeredIdPlusOne = numeric + 1;
+        IdCache.invalidate();
         MOD_BLOCKS.add(block);
         VanillaEquivalents.consider(block, legacyName);
         registerDeepVariant(block, adapter, id);
@@ -396,6 +468,20 @@ public final class BlockBridge {
         if (itemClass != null) {
             ItemBlock item = instantiateItemBlock(itemClass, block, itemArgs);
             if (item != null) ItemBridge.registerBlockItem(item, block, id, legacyName);
+        }
+    }
+
+    /** Old id -> renamed id in a registry (a renamed legacy block or item, core/NameMappings): existing worlds and recipes resolve. */
+    static void aliasRenamed(net.minecraft.core.Registry<?> registry, ResourceLocation old, ResourceLocation now) {
+        if (!aliasable(old, now, registry::containsKey, registry::resolve)) return;
+        // a block of that id gets its own item under it later: an alias would hand that item's id to this one (core/NameMappings moves a
+        // subtype aside when its numbered id is another block's)
+        if (registry == BuiltInRegistries.ITEM && BuiltInRegistries.BLOCK.containsKey(old)) return;
+        try {
+            registry.addAlias(old, now);
+        } catch (RuntimeException e) {
+            // never fail a registration over an alias (NeoForge 21.1.222 throws IllegalStateException for a loop)
+            LOG.warn("Could not alias {} to {}: {}", old, now, e.getMessage());
         }
     }
 
@@ -453,6 +539,34 @@ public final class BlockBridge {
         if (count > 0) LOG.info("Registered {} legacy block(s) that their mods never registered (the numeric id table had them)", count);
         return count;
     }
+
+
+
+
+
+
+    // ------------------------------------------------------------------ vanilla wrappers
+
+
+
+
+
+
+
+
+
+
+
+
+    // ------------------------------------------------------------------ mod registration
+
+
+
+
+
+
+
+
 
     /** Set once the end-of-loading sweep ran: registries are frozen after it, so nothing registers on demand any more. */
     private static boolean implicitSweepDone;
@@ -582,14 +696,66 @@ public final class BlockBridge {
      * deepslate. The twin is the same legacy block (drops, hardness, behaviour), without an item of its own.
      */
     private static void registerDeepVariant(Block block, LegacyBlockAdapter adapter, ResourceLocation id) {
-        if (!isOre(block, id.getPath()) || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
-        registerDeepVariantUnchecked(block, adapter, id);
+        if (!isOre(block, id.getPath()) || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost) return;
+        // a twin only for stone ores: the registry name and the block's unlocalized name may say another ground (nether_, end_, sand...)
+        if (groundByName(block, id.getPath()) != null) {
+            NON_STONE.add(block);
+            skippedTwin(id);
+            return;
+        }
+        // decided after postInit, when the mod's generators have said what they replace (a nether ore the name does not betray)
+        NAMED_CANDIDATES.add(new Object[] {block, adapter, id});
+    }
+
+    /** Ores a world generator puts into rock other than stone (or whose names say so): no deepslate twin unless a generator also uses stone. */
+    private static final java.util.Set<Block> NON_STONE = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** Ores a generator puts into stone. */
+    private static final java.util.Set<Block> STONE_GENERATED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final List<Object[]> NAMED_CANDIDATES = new ArrayList<>();
+
+    /** Whether the ore's host rock is known not to be stone (names or generator target). */
+    public static boolean nonStoneHost(Block block) {
+        return NON_STONE.contains(block) && !STONE_GENERATED.contains(block);
+    }
+
+    /** The ground the block's names say ({@link org.kylepitcock.legacyconnector.v1_12_2.bridge.OreHost#of}), or null for stone. */
+    static String groundByName(Block block, String path) {
+        List<String> texts = new ArrayList<>();
+        texts.add(path);
+        try {
+            String n = block.getUnlocalizedName();
+            if (n != null) texts.add(n);
+        } catch (RuntimeException | LinkageError e) {
+            // the registry name alone
+        }
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.OreHost.of(texts, null);
+    }
+
+    /** A block that gets no twin keeps saved worlds readable: a twin id of an earlier build reads as the plain ore. */
+    private static void skippedTwin(ResourceLocation id) {
+        aliasRenamed(BuiltInRegistries.BLOCK, new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"), id);
+    }
+
+    /** After postInit, before the subtype blocks are made: the twins of the name-detected ores whose generators did not say another rock. */
+    public static synchronized void registerNamedTwins() {
+        List<Object[]> todo = new ArrayList<>(NAMED_CANDIDATES);
+        NAMED_CANDIDATES.clear();
+        for (Object[] c : todo) {
+            Block block = (Block) c[0];
+            ResourceLocation id = (ResourceLocation) c[2];
+            if (nonStoneHost(block)) {
+                skippedTwin(id);
+                continue;
+            }
+            if (((LegacyBlockAdapter) c[1]).deepVariant() != null) continue;
+            registerDeepVariantUnchecked(block, (LegacyBlockAdapter) c[1], id);
+        }
     }
 
     private static void registerDeepVariantUnchecked(Block block, LegacyBlockAdapter adapter, ResourceLocation id) {
         try {
             LegacyBlockAdapter twin = LegacyBlockAdapter.create(block);
-            LegacyRegistrar.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"),
+            LegacyRegistrar.register(BuiltInRegistries.BLOCK, new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"),
                     (net.minecraft.world.level.block.Block) twin);
             adapter.linkDeepVariant(twin);
             DEEP_VARIANTS.add(block);
@@ -604,12 +770,17 @@ public final class BlockBridge {
      * built (preInit/init/postInit, while the registries are open); a twin that cannot be registered any more is skipped.
      */
     public static synchronized void oreGeneratedInStone(Block ore, Block target) {
-        if (ore == null || target == null || target != legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone) return;
+        if (ore == null || target == null) return;
+        if (target != legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone) {
+            NON_STONE.add(ore); // netherrack, end stone, sand, gravel, another mod's rock: the generator says where this ore sits
+            return;
+        }
+        STONE_GENERATED.add(ore);
         if (!(ore.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
-                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
+                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost) return;
         if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
-        if (id == null || BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter.block());
+        if (id == null || BuiltInRegistries.BLOCK.containsKey(new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         registerDeepVariantUnchecked(ore, adapter, id);
     }
 
@@ -618,12 +789,19 @@ public final class BlockBridge {
      * "ore"). The ore can be one metadata value of a block that also holds machines, so the block may be a {@code BlockContainer} with a
      * renderer of its own as long as the registered value is a full opaque cube without a tile entity (Applied Energistics' Certus ore, #359).
      */
-    public static synchronized void oreRegisteredInOreDict(ItemBlock item, int damage) {
+    public static synchronized void oreRegisteredInOreDict(ItemBlock item, int damage, String oreName) {
         Block block = item.mcc$block();
-        if (block == null || !(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()) return;
+        if (block != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.OreHost.of(List.of(oreName), null) != null) {
+            NON_STONE.add(block); // oreNetherCopper, oreEndTin, oreSand...: not a stone ore
+            return;
+        }
+        if (block == null) return;
+        // a shared multi-metadata ore block with both stone and non-stone subtypes still hosts stone ores
+        STONE_GENERATED.add(block);
+        if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()) return;
         if (!org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen()) return;
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
-        if (id == null || BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter.block());
+        if (id == null || BuiltInRegistries.BLOCK.containsKey(new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         try {
             int meta = damage == legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE ? 0 : item.getMetadata(damage) & 15;
             if (block.getMaterial() != Material.rock && block.getMaterial() != Material.iron) return;
@@ -676,9 +854,10 @@ public final class BlockBridge {
 
     private static void considerHiddenOre(Block block, String ns) {
         if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
-                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityBlockAdapter) return;
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter);
+                || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost) return;
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(adapter.block());
         if (id == null || !id.getNamespace().equals(ns)) return;
+        if (nonStoneHost(block) || groundByName(block, id.getPath()) != null) return;
         try {
             if (block.hasTileEntity() || block.getMaterial() != Material.rock || block.getRenderType() != 0) return;
             float hardness = block.getHardness(0);
@@ -686,7 +865,7 @@ public final class BlockBridge {
         } catch (RuntimeException | LinkageError e) {
             return;
         }
-        if (BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_deepslate"))) return;
+        if (BuiltInRegistries.BLOCK.containsKey(new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         registerDeepVariantUnchecked(block, adapter, id);
     }
 
@@ -803,6 +982,25 @@ public final class BlockBridge {
                 return null;
             }
         }
+        // FML 1.6.4's registerBlock(block, itemClass, name) tried the item's (int) constructor and then (int, Block): an ItemBlock subclass that
+        // needs its block declares (int id, Block block, extra args...).
+        for (Constructor<?> c : cls.getDeclaredConstructors()) {
+            Class<?>[] p = c.getParameterTypes();
+            if (p.length != full.length + 1 || p[0] != int.class || !box(p[1]).isInstance(block)) continue;
+            Object[] withId = new Object[p.length];
+            withId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
+            System.arraycopy(full, 0, withId, 1, full.length);
+            boolean fits = true;
+            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : box(p[i]).isInstance(withId[i]);
+            if (!fits) continue;
+            try {
+                c.setAccessible(true);
+                return (ItemBlock) c.newInstance(withId);
+            } catch (ReflectiveOperationException e) {
+                LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
+                return null;
+            }
+        }
         LOG.error("No matching constructor on {} for (Block{} extra args)", cls.getName(), args == null ? "" : ", " + args.length);
         return null;
     }
@@ -854,22 +1052,26 @@ public final class BlockBridge {
     }
 
     public static int idOf(Block block) {
-        Integer id;
-        synchronized (BlockBridge.class) {
-            id = IDS.get(block);
-        }
-        if (id != null) return id;
-        if (block != null && block.mcc$vanilla == null && RegistryNamespaced.replacedBy(block) instanceof Block original && original != block) return idOf(original);
+        if (block == null) return -1;
+        // registered ids live on the block too (written with IDS, never removed): no lock for the common case
+        int registered = block.mcc$registeredIdPlusOne;
+        if (registered != 0) return registered - 1;
+        if (block.mcc$vanilla == null && RegistryNamespaced.replacedBy(block) instanceof Block original && original != block) return idOf(original);
         // A modern-only block (beehive, bee nest, other modern mods' blocks) gets an id that byId resolves back (its item's
         // where possible, as 1.7.10 ItemBlocks shared their block's id); -1 made Thaumcraft's scans look up a null item.
-        // Looked up outside this class's lock (it takes ItemBridge's).
-        return block != null && block.mcc$vanilla != null && block.mcc$vanilla.legacyId() < 0 ? ItemBridge.modernOnlyBlockId(block) : -1;
+        // Looked up outside this class's lock (it takes ItemBridge's); remembered until ids or registries change (IdCache).
+        if (block.mcc$vanilla == null || block.mcc$vanilla.legacyId() >= 0) return -1;
+        int gen = IdCache.generation();
+        int cached = IdCache.read(block.mcc$modernIdCache, gen);
+        if (cached != Integer.MIN_VALUE) return cached;
+        int id = ItemBridge.modernOnlyBlockId(block);
+        block.mcc$modernIdCache = IdCache.pack(gen, id);
+        return id;
     }
 
     /** The legacy id registered for a block, or -1 (no modern-only id: ItemBridge.idOf uses it and must not recurse). */
-    static synchronized int registeredIdOf(Block block) {
-        Integer id = IDS.get(block);
-        return id == null ? -1 : id;
+    static int registeredIdOf(Block block) {
+        return block == null ? -1 : block.mcc$registeredIdPlusOne - 1;
     }
 
     /** The block registered under a numeric id, without resolving item ids (ItemBridge.byId uses it: the two must not call each other). */
@@ -1083,6 +1285,17 @@ public final class BlockBridge {
                 if (to != null && to != state.getValue(facing) && facing.getPossibleValues().contains(to)) turned = state.setValue(facing, to);
                 break;
             }
+        }
+        if (turned == null && state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS)
+                && axis != legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UP
+                && axis != legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.DOWN) {
+            // a log turned about a horizontal axis: upright becomes lying across that axis's perpendicular, lying across it becomes upright
+            var current = state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS);
+            var about = axis.mcc$modern().getAxis();
+            net.minecraft.core.Direction.Axis next = current == about ? null
+                    : current == net.minecraft.core.Direction.Axis.Y ? (about == net.minecraft.core.Direction.Axis.X ? net.minecraft.core.Direction.Axis.Z
+                            : net.minecraft.core.Direction.Axis.X) : net.minecraft.core.Direction.Axis.Y;
+            if (next != null) turned = state.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, next);
         }
         if (turned == null && (axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.UP
                 || axis == legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.DOWN)) {

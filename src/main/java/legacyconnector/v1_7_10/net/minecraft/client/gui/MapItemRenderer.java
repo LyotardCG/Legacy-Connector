@@ -69,7 +69,7 @@ public class MapItemRenderer {
             if (texture == null) {
                 texture = new net.minecraft.client.renderer.texture.DynamicTexture(128, 128, true);
                 String name = data.mapName == null ? "map" : data.mapName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
-                location = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_map/" + name + "_" + counter++);
+                location = new net.minecraft.resources.ResourceLocation("legacyconnector", "legacy_map/" + name + "_" + counter++);
                 net.minecraft.client.Minecraft.getInstance().getTextureManager().register(location, texture);
             }
             var pixels = texture.getPixels();
@@ -103,7 +103,7 @@ public class MapItemRenderer {
                 if (noOverlay && coord.iconSize != 1) continue;
                 int type = coord.iconSize & 255;
                 if (type >= DECORATIONS.length) type = 0;
-                RenderContext.bindTexture(net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/map/decorations/" + DECORATIONS[type] + ".png"));
+                RenderContext.bindTexture(new net.minecraft.resources.ResourceLocation("textures/map/decorations/" + DECORATIONS[type] + ".png"));
                 GL11.glPushMatrix();
                 GL11.glTranslatef(coord.centerX / 2.0F + 64.0F, coord.centerZ / 2.0F + 64.0F, -0.02F);
                 GL11.glRotatef(coord.iconRotation * 360 / 16.0F, 0.0F, 0.0F, 1.0F);

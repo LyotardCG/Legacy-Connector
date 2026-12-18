@@ -52,25 +52,35 @@ public class GenLayerHills extends GenLayer {
                 int c = in[j + 1 + (i + 1) * pw];
                 int r = river[j + 1 + (i + 1) * pw];
                 boolean noise = (r - 2) % 29 == 0;
-                if (c == BiomeGenBase.plains.biomeID && nextInt(3) == 0) {
-                    out[j + i * w] = nextInt(3) == 0 ? BiomeGenBase.forestHills.biomeID : BiomeGenBase.forest.biomeID;
-                } else if (nextInt(3) == 0 || noise) {
-                    int hill = hills(c);
-                    if (hill != c) {
+                if (c != 0 && r >= 2 && (r - 2) % 29 == 1 && c < 128) {
+                    out[j + i * w] = mutated(x, z, j, i, c, c);
+                } else if (nextInt(3) != 0 && !noise) {
+                    out[j + i * w] = c;
+                } else {
+                    int hill = c == BiomeGenBase.plains.biomeID ? (nextInt(3) == 0 ? BiomeGenBase.forestHills.biomeID : BiomeGenBase.forest.biomeID)
+                            : c == BiomeGenBase.deepOcean.biomeID && nextInt(3) == 0 ? (nextInt(2) == 0 ? BiomeGenBase.plains.biomeID : BiomeGenBase.forest.biomeID)
+                            : hills(c);
+                    if (noise && hill != c) hill = mutated(x, z, j, i, hill, c);
+                    if (hill == c) {
+                        out[j + i * w] = c;
+                    } else {
                         int same = 0;
                         if (compareBiomesById(in[j + 1 + i * pw], c)) same++;
                         if (compareBiomesById(in[j + 2 + (i + 1) * pw], c)) same++;
                         if (compareBiomesById(in[j + (i + 1) * pw], c)) same++;
                         if (compareBiomesById(in[j + 1 + (i + 2) * pw], c)) same++;
                         out[j + i * w] = same >= 3 ? hill : c;
-                    } else {
-                        out[j + i * w] = c;
                     }
-                } else {
-                    out[j + i * w] = c;
                 }
             }
         }
         return out;
+    }
+
+    /** The mutated id of {@code biome} where it may mutate (1.7.10: when a biome is registered at id + 128), else {@code otherwise}. */
+    private int mutated(int x, int z, int column, int row, int biome, int otherwise) {
+        boolean vanilla = biome + 128 < 256 && BiomeGenBase.getBiome(biome + 128) != null;
+        if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.mutationAllowed(this, x, z, column, row, biome, vanilla)) return otherwise;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.mutatedId(this, x, z, column, row, biome);
     }
 }

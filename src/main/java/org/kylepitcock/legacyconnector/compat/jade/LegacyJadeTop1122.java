@@ -30,10 +30,10 @@ import snownee.jade.api.ui.IElementHelper;
  * classes, item icons, progress bars. TOP shows extended information while the player sneaks; so does the server side here.
  */
 final class LegacyJadeTop1122 {
-    private static final ResourceLocation BLOCKS = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_top_blocks_1122");
-    private static final ResourceLocation ENTITIES = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_top_entities_1122");
-    private static final ResourceLocation BLOCK_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_top_block_data_1122");
-    private static final ResourceLocation ENTITY_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_top_entity_data_1122");
+    private static final ResourceLocation BLOCKS = new ResourceLocation("legacyconnector", "legacy_top_blocks_1122");
+    private static final ResourceLocation ENTITIES = new ResourceLocation("legacyconnector", "legacy_top_entities_1122");
+    private static final ResourceLocation BLOCK_DATA = new ResourceLocation("legacyconnector", "legacy_top_block_data_1122");
+    private static final ResourceLocation ENTITY_DATA = new ResourceLocation("legacyconnector", "legacy_top_entity_data_1122");
 
     private LegacyJadeTop1122() {}
 

@@ -140,6 +140,29 @@ public final class Degraded {
         for (int i = 0; i < BY_CATEGORY.length; i++) BY_CATEGORY[i] = new ConcurrentHashMap<>();
     }
 
+    private static final java.util.List<Runnable> FLUSH_HOOKS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Runs the flush hooks and charges the sampled counts (before a summary is read). */
+    public static void flushForReport() {
+        runFlushHooks();
+        Ledgers.flush();
+    }
+
+    /** Registers work to do just before the summary or the file is produced (an audit adding its "registered but never ran" entries). */
+    public static void addFlushHook(Runnable hook) {
+        FLUSH_HOOKS.add(hook);
+    }
+
+    private static void runFlushHooks() {
+        for (Runnable r : FLUSH_HOOKS) {
+            try {
+                r.run();
+            } catch (RuntimeException ignored) {
+                // an audit's hook never breaks the report
+            }
+        }
+    }
+
     private static volatile Path fileOverride;
     private static volatile boolean quiet;
 
@@ -166,8 +189,17 @@ public final class Degraded {
     }
 
     private static void record(Category category, String owner, String key, Supplier<String> message, boolean warn) {
+        record(category, owner, key, message, warn, 1, null);
+    }
+
+    /**
+     * The one write path. {@code weight} occurrences are added; {@code thrown} (may be null) gives the first-occurrence stack, otherwise a
+     * ledger category captures the caller's stack (first occurrence only).
+     */
+    private static void record(Category category, String owner, String key, Supplier<String> message, boolean warn, long weight, Throwable thrown) {
         try {
             if (category == null || key == null) return;
+            if (category.ledger != null && !LedgerSwitches.enabled(category.ledger)) return;
             if (owner == null) owner = OTHER;
             ConcurrentHashMap<String, Cell> owners = BY_CATEGORY[category.ordinal()];
             Cell cell = owners.get(owner);
@@ -177,29 +209,111 @@ public final class Degraded {
             }
             Entry e = cell.entries.get(key);
             if (e != null) {
-                e.count.incrementAndGet();
+                e.count.addAndGet(weight);
                 return;
             }
             if (cell.entries.size() >= MAX_KEYS_PER_OWNER) {
-                cell.overflow.incrementAndGet();
+                cell.overflow.addAndGet(weight);
                 return;
             }
             String text = message == null ? "" : message.get();
             Entry fresh = new Entry(key, text == null ? "" : text);
+            if (category.stack || thrown != null) fresh.detail = thrown != null ? stackOf(thrown) : callerStack();
             Entry prior = cell.entries.putIfAbsent(key, fresh);
             if (prior != null) {
-                prior.count.incrementAndGet();
+                prior.count.addAndGet(weight);
                 return;
             }
-            fresh.count.incrementAndGet();
-            if (!quiet) {
+            fresh.count.addAndGet(weight);
+            if (!quiet && category.logLimit > 0 && (category.ledger == null || category.logged.incrementAndGet() <= category.logLimit)) {
                 String tag = category.name().toLowerCase(java.util.Locale.ROOT);
-                if (warn) LOG.warn("[{}] {}: {} ({})", tag, owner, fresh.message, key);
-                else LOG.info("[{}] {}: {} ({})", tag, owner, fresh.message, key);
+                String more = category.ledger != null && category.logged.get() == category.logLimit ? " [further " + tag + " entries only in " + FILE + "]" : "";
+                String shown = fresh.message.isEmpty() ? key : fresh.message + " (" + key + ")";
+                if (warn) LOG.warn("[{}] {}: {}{}", tag, owner, shown, more);
+                else LOG.info("[{}] {}: {}{}", tag, owner, shown, more);
             }
         } catch (RuntimeException ignored) {
             // the reporting channel must never break the caller
         }
+    }
+
+    /** Frames kept of the first occurrence's stack. */
+    static final int STACK_FRAMES = 8;
+
+    static String stackOf(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(t.toString());
+        StackTraceElement[] st = t.getStackTrace();
+        for (int i = 0; i < st.length && i < STACK_FRAMES; i++) sb.append("\n  at ").append(shortFrame(st[i]));
+        if (st.length > STACK_FRAMES) sb.append("\n  ... ").append(st.length - STACK_FRAMES).append(" more");
+        Throwable c = t.getCause();
+        if (c != null && c != t) {
+            sb.append("\n  caused by ").append(c);
+            StackTraceElement[] cs = c.getStackTrace();
+            if (cs.length > 0) sb.append("\n  at ").append(shortFrame(cs[0]));
+        }
+        return sb.toString();
+    }
+
+    /** A frame without the module loader prefix ({@code TRANSFORMER/<module>@<version>/}) that makes every line 70 characters longer. */
+    static String shortFrame(StackTraceElement f) {
+        return f.toString().replaceFirst("^TRANSFORMER/[^/]*/", "").replaceFirst("^java\\.base/", "");
+    }
+
+    /** The first frames of the current stack that are not this package's (first occurrence of a key only). */
+    static String callerStack() {
+        StackTraceElement[] st = Thread.currentThread().getStackTrace();
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (StackTraceElement f : st) {
+            String c = f.getClassName();
+            if (c.startsWith("java.lang.Thread") || c.startsWith("org.kylepitcock.legacyconnector.core.degraded.")) continue;
+            sb.append(n == 0 ? "  at " : "\n  at ").append(shortFrame(f));
+            if (++n >= STACK_FRAMES) break;
+        }
+        return sb.toString();
+    }
+
+    /**
+     * A swallowed or reported exception: counted per (category, owner, key); the first occurrence keeps the exception and its short
+     * stack. Never throws; the message is the exception's.
+     */
+    public static void thrown(Category category, String owner, String key, Throwable t) {
+        record(category, owner, key, t == null ? () -> "" : t::toString, true, 1, t);
+    }
+
+    /** Sets an entry's count to exactly {@code n} (derived facts that are recomputed at each write), or removes it when {@code n} is 0. */
+    public static void set(Category category, String owner, String key, long n, Supplier<String> message) {
+        try {
+            if (owner == null) owner = OTHER;
+            if (n <= 0) {
+                Cell cell = BY_CATEGORY[category.ordinal()].get(owner);
+                if (cell != null) cell.entries.remove(key);
+                return;
+            }
+            record(category, owner, key, message, false, 0, null);
+            Cell cell = BY_CATEGORY[category.ordinal()].get(owner);
+            Entry e = cell == null ? null : cell.entries.get(key);
+            if (e != null) e.count.set(n);
+        } catch (RuntimeException ignored) {
+            // never breaks the caller
+        }
+    }
+
+    /** Adds {@code n} occurrences (counters of the audits); the message is built on the first occurrence only. */
+    public static void add(Category category, String owner, String key, long n, Supplier<String> message) {
+        record(category, owner, key, message, false, n, null);
+    }
+
+    /** Every entry's count, keyed {@code category | owner | key} (the probe's rolling window compares two of these). */
+    public static Map<String, Long> snapshotCounts() {
+        Map<String, Long> out = new java.util.HashMap<>();
+        for (Category c : Category.values()) {
+            for (Map.Entry<String, Cell> o : BY_CATEGORY[c.ordinal()].entrySet()) {
+                for (Entry e : o.getValue().entries.values()) out.put(c.name() + " | " + o.getKey() + " | " + e.key, e.count());
+            }
+        }
+        return out;
     }
 
     /** True when this exact event was noted before (cheap check to skip building an expensive message). */
@@ -251,6 +365,8 @@ public final class Degraded {
     /** Clears everything and restores logging (tests). */
     public static void reset() {
         for (var owners : BY_CATEGORY) owners.clear();
+        Ledgers.reset();
+        for (Category c : Category.values()) c.logged.set(0);
         fileOverride = null;
         quiet = false;
     }
@@ -343,9 +459,11 @@ public final class Degraded {
     /** Rewrites the file with the full summary. Never throws. */
     public static synchronized void writeFile(String phase) {
         try {
+            runFlushHooks();
+            Ledgers.flush();
             Path p = file();
             if (p == null) return;
-            List<String> lines = summaryLines(Integer.MAX_VALUE / 2);
+            List<String> lines = summaryLines(Integer.MAX_VALUE / 2, true);
             if (lines.isEmpty()) lines = List.of("Degraded behaviour: none noted (" + phase + ")");
             if (p.getParent() != null) Files.createDirectories(p.getParent());
             Files.write(p, lines, StandardCharsets.UTF_8);

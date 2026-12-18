@@ -16,7 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.phys.Vec3;
@@ -84,13 +84,13 @@ public final class CoremodSitesR8B1122 {
     /** The camera position of the section renderer (any thread), or null before a level is drawn. */
     public static Vec3 camera() {
         var renderer = Minecraft.getInstance().levelRenderer;
-        SectionRenderDispatcher dispatcher = renderer == null ? null : renderer.getSectionRenderDispatcher();
+        ChunkRenderDispatcher dispatcher = renderer == null ? null : renderer.getSectionRenderDispatcher();
         return dispatcher == null ? null : dispatcher.getCameraPosition();
     }
 
     // ---- drawing (render thread): LevelRenderer.renderSectionLayer
 
-    private static SectionRenderDispatcher.RenderSection drawing;
+    private static ChunkRenderDispatcher.RenderChunk drawing;
     private static boolean viewChanged;
     private static final PoseStack POSE = new PoseStack();
     private static final float[] OFFSET = new float[3];
@@ -98,7 +98,7 @@ public final class CoremodSitesR8B1122 {
     private static final float EPSILON = 1.0E-6F;
 
     /** renderSectionLayer reads the origin of the section it is about to draw. */
-    public static void drawing(SectionRenderDispatcher.RenderSection section) {
+    public static void drawing(ChunkRenderDispatcher.RenderChunk section) {
         drawing = section;
     }
 
@@ -107,7 +107,7 @@ public final class CoremodSitesR8B1122 {
      * model-view matrix of the pass. The returned array is reused: read it at once.
      */
     public static float[] sectionOffset(float x, float y, float z, Matrix4f modelView) {
-        SectionRenderDispatcher.RenderSection section = drawing;
+        ChunkRenderDispatcher.RenderChunk section = drawing;
         drawing = null;
         float[] out = OFFSET;
         out[0] = x;
@@ -163,7 +163,7 @@ public final class CoremodSitesR8B1122 {
     }
 
     /** Runs the hooks for a section in a legacy render context; the legacy model-view matrix they left, or null when they did not move it. */
-    private static Matrix4f preRender(SectionRenderDispatcher.RenderSection section) {
+    private static Matrix4f preRender(ChunkRenderDispatcher.RenderChunk section) {
         RenderChunk view = RenderChunk.mcc$view(section);
         while (!POSE.clear()) POSE.popPose();
         POSE.setIdentity();
@@ -195,7 +195,7 @@ public final class CoremodSitesR8B1122 {
     // ---- moving (render thread): RenderSection.setOrigin
 
     /** A section is placed at a new origin (it still has the old one). */
-    public static void sectionMoved(SectionRenderDispatcher.RenderSection section, int x, int y, int z) {
+    public static void sectionMoved(ChunkRenderDispatcher.RenderChunk section, int x, int y, int z) {
         if (!SECTION_MOVED.active()) return;
         try {
             SECTION_MOVED.fire(RenderChunk.mcc$view(section), x, y, z);
@@ -208,13 +208,13 @@ public final class CoremodSitesR8B1122 {
 
     /** The section a thread compiles, and the legacy compiled chunk its layers fill. */
     static final class Compile {
-        final SectionRenderDispatcher.RenderSection section;
+        final ChunkRenderDispatcher.RenderChunk section;
         final RenderChunk view;
         CompiledChunk compiled;
         /** The render type of the layer the compile builds next. */
         RenderType type;
 
-        Compile(SectionRenderDispatcher.RenderSection section) {
+        Compile(ChunkRenderDispatcher.RenderChunk section) {
             this.section = section;
             this.view = RenderChunk.mcc$view(section);
         }
@@ -225,7 +225,7 @@ public final class CoremodSitesR8B1122 {
     private static final ThreadLocal<BufferBuilder> LAYER_BUFFER = ThreadLocal.withInitial(() -> new BufferBuilder(2048));
 
     /** A rebuild task is about to compile this section on this thread. */
-    public static void compileStarts(SectionRenderDispatcher.RenderSection section) {
+    public static void compileStarts(ChunkRenderDispatcher.RenderChunk section) {
         if (!COMPILE || section == null) return;
         COMPILING.set(new Compile(section));
     }
@@ -421,7 +421,7 @@ public final class CoremodSitesR8B1122 {
     private static final ThreadLocal<RegionRenderCacheBuilder> RESORT_BUFFERS = ThreadLocal.withInitial(RegionRenderCacheBuilder::mcc$small);
 
     /** The 1.21 resort task of a section is about to sort its translucent layer (it has translucent geometry and a sort state). */
-    public static void resorted(SectionRenderDispatcher.RenderSection section) {
+    public static void resorted(ChunkRenderDispatcher.RenderChunk section) {
         if (section == null || !RESORT.active()) return;
         RegionRenderCacheBuilder buffers = RESORT_BUFFERS.get();
         BufferBuilder translucent = buffers.getWorldRendererByLayer(BlockRenderLayer.TRANSLUCENT);

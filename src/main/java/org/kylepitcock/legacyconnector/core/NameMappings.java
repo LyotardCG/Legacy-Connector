@@ -232,7 +232,7 @@ public final class NameMappings {
             if (kind != Kind.BLOCK_ITEM) record(kind, derived.getNamespace(), first, derived, name == null ? "derived" : source(kind, legacyModId, derived.getNamespace(), legacyKeys));
             return derived;
         }
-        ResourceLocation now = ResourceLocation.fromNamespaceAndPath(derived.getNamespace(), name);
+        ResourceLocation now = new ResourceLocation(derived.getNamespace(), name);
         synchronized (ALIASES) {
             ALIASES.computeIfAbsent(kind, k -> new LinkedHashMap<>()).putIfAbsent(derived, now);
         }
@@ -317,8 +317,8 @@ public final class NameMappings {
 
     /** {@code ns:path}, or with {@code _2}, {@code _3}... when taken (registration order decides, the same on client and server). */
     private static ResourceLocation unique(String namespace, String path, java.util.function.Predicate<ResourceLocation> taken) {
-        ResourceLocation c = ResourceLocation.fromNamespaceAndPath(namespace, path);
-        for (int n = 2; OWN_IDS.contains(c) || taken != null && taken.test(c); n++) c = ResourceLocation.fromNamespaceAndPath(namespace, path + "_" + n);
+        ResourceLocation c = new ResourceLocation(namespace, path);
+        for (int n = 2; OWN_IDS.contains(c) || taken != null && taken.test(c); n++) c = new ResourceLocation(namespace, path + "_" + n);
         return c;
     }
 
@@ -394,12 +394,12 @@ public final class NameMappings {
             ResourceLocation known = SUBTYPES.get(memo);
             if (known != null) return known;
             ResourceLocation from = derived(kind, base);
-            ResourceLocation derivedSub = ResourceLocation.fromNamespaceAndPath(from.getNamespace(), from.getPath() + "_" + sub);
+            ResourceLocation derivedSub = new ResourceLocation(from.getNamespace(), from.getPath() + "_" + sub);
             String name = name(kind, legacyModId, base.getNamespace(), derivedSub.getPath());
             ResourceLocation now = null;
             String source = null;
             if (name != null) {
-                now = ResourceLocation.fromNamespaceAndPath(base.getNamespace(), name);
+                now = new ResourceLocation(base.getNamespace(), name);
                 source = source(kind, legacyModId, base.getNamespace(), derivedSub.getPath());
             } else if (ownNamesOn(kind) && cached(base, derivedSub, taken) != null) {
                 // the name this subtype had on an earlier start (its own, or learned once its mod could name it): ids stay the same
@@ -419,7 +419,7 @@ public final class NameMappings {
                 if (own != null && !own.startsWith(base.getPath())) candidates.add(base.getPath() + "_" + own);
                 for (String c : candidates) {
                     if (c.equals(base.getPath())) continue;
-                    ResourceLocation id = ResourceLocation.fromNamespaceAndPath(base.getNamespace(), c);
+                    ResourceLocation id = new ResourceLocation(base.getNamespace(), c);
                     if (OWN_IDS.contains(id) || taken != null && taken.test(id)) continue;
                     now = id;
                     break;
@@ -436,7 +436,7 @@ public final class NameMappings {
             }
             boolean collided = false;
             if (now == null) {
-                now = ResourceLocation.fromNamespaceAndPath(base.getNamespace(), base.getPath() + "_" + sub);
+                now = new ResourceLocation(base.getNamespace(), base.getPath() + "_" + sub);
                 source = OWN_BASES.contains(from) ? "name" : source(kind, legacyModId, base.getNamespace(), from.getPath()); // follows its base
                 if (taken != null && taken.test(now)) {
                     // other content already has this id (a mod's block "leaves_3" beside subtype 3 of its block "leaves"): registering the
@@ -462,7 +462,7 @@ public final class NameMappings {
     private static ResourceLocation cached(ResourceLocation base, ResourceLocation derivedSub, java.util.function.Predicate<ResourceLocation> taken) {
         String c = LearnedNames.get(base.getNamespace(), derivedSub.getPath());
         if (c == null || c.equals(base.getPath())) return null;
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(base.getNamespace(), c);
+        ResourceLocation id = new ResourceLocation(base.getNamespace(), c);
         return OWN_IDS.contains(id) || taken != null && taken.test(id) ? null : id;
     }
 

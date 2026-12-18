@@ -174,7 +174,7 @@ public class EntityPainting extends EntityHanging {
                 if (Character.isUpperCase(c) && i > 0) b.append('_');
                 b.append(Character.toLowerCase(c));
             }
-            return ResourceLocation.withDefaultNamespace(b.toString().toLowerCase(Locale.ROOT));
+            return new ResourceLocation(b.toString().toLowerCase(Locale.ROOT));
         }
 
         static EnumArt mcc$byId(ResourceLocation id) {

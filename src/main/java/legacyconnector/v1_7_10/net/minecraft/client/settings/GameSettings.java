@@ -136,8 +136,48 @@ public class GameSettings {
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
-    public boolean hideGUI = false;
-    public boolean showDebugInfo = false;
+    /** Phantom: the F1 switch. */
+    @Deprecated
+    public boolean hideGUI;
+
+    public static boolean mcc$get$hideGUI(GameSettings s) {
+        return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null && modern().hideGui;
+    }
+
+    public static void mcc$set$hideGUI(GameSettings s, boolean v) {
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().hideGui = v;
+    }
+
+    /** Phantom: whether the F3 overlay is on. */
+    @Deprecated
+    public boolean showDebugInfo;
+
+    public static boolean mcc$get$showDebugInfo(GameSettings s) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return false;
+        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
+        return overlay != null && overlay.showDebugScreen();
+    }
+
+    public static void mcc$set$showDebugInfo(GameSettings s, boolean v) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
+        if (overlay != null && overlay.showDebugScreen() != v) overlay.toggleOverlay();
+    }
+
+    /** Phantom: view bobbing. */
+    @Deprecated
+    public boolean viewBobbing;
+
+    public static boolean mcc$get$viewBobbing(GameSettings s) {
+        return !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || modern() == null || modern().bobView().get();
+    }
+
+    public static void mcc$set$viewBobbing(GameSettings s, boolean v) {
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && modern() != null) modern().bobView().set(v);
+    }
+
+    /** 1.7.10's cloud switch (with renderDistanceChunks >= 4 it decided shouldRenderClouds); copied from the modern options by the coremod place of that method. */
+    public boolean clouds = true;
     public String language = "en_US";
     public boolean advancedItemTooltips = false;
     public int guiScale = 0;

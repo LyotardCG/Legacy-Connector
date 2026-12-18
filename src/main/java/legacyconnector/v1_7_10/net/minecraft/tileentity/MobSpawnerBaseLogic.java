@@ -220,7 +220,7 @@ public class MobSpawnerBaseLogic {
         // never BuiltInRegistries.ENTITY_TYPE.get(id): the registry is defaulted and answers a pig for any id it does not know
         String vanilla = VANILLA.get(name);
         if (vanilla != null) {
-            var found = BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.withDefaultNamespace(vanilla));
+            var found = BuiltInRegistries.ENTITY_TYPE.getOptional(new ResourceLocation(vanilla));
             if (found.isPresent()) return found.get();
         }
         Class<?> cls = EntityList.stringToClassMapping.get(name);
@@ -235,7 +235,7 @@ public class MobSpawnerBaseLogic {
             if (found.isPresent()) return found.get();
         }
         for (var e : VANILLA.entrySet()) {
-            if (e.getKey().equalsIgnoreCase(name)) return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.withDefaultNamespace(e.getValue())).orElse(null);
+            if (e.getKey().equalsIgnoreCase(name)) return BuiltInRegistries.ENTITY_TYPE.getOptional(new ResourceLocation(e.getValue())).orElse(null);
         }
         for (var e : EntityList.stringToClassMapping.entrySet()) {
             if (e.getKey().equalsIgnoreCase(name)) {

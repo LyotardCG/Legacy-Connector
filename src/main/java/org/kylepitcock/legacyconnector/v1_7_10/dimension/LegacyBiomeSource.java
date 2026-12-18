@@ -21,7 +21,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns;
 
 /** Biomes of a mod dimension: its provider's legacy chunk manager, mapped to the modern biomes of the legacy ones. */
 public class LegacyBiomeSource extends BiomeSource {
-    public static final MapCodec<LegacyBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyBiomeSource> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("dimension").forGetter(s -> s.dimension),
             Biome.LIST_CODEC.fieldOf("biomes").forGetter(s -> s.biomes)).apply(i, LegacyBiomeSource::new));
 

@@ -4,7 +4,6 @@ import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /**
  * The chunk of a server level that is fully loaded right now, read without waiting and from any thread. Legacy world views read blocks
@@ -27,7 +26,7 @@ public final class ReadyChunks {
 
     public static LevelChunk now(ServerLevel level, int cx, int cz) {
         var holder = holder(level, cx, cz);
-        if (holder != null && holder.getChunkIfPresent(ChunkStatus.FULL) instanceof LevelChunk chunk) return chunk;
+        if (holder != null && holder.getFullChunk() instanceof LevelChunk chunk) return chunk;
         try {
             return level.getChunkSource().getChunkNow(cx, cz);
         } catch (RuntimeException e) {

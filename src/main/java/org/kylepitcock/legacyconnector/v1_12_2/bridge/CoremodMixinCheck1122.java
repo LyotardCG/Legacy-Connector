@@ -120,9 +120,9 @@ public final class CoremodMixinCheck1122 {
         "net.minecraft.client.renderer.blockentity.PistonHeadRenderer=legacyconnector$coremodModernPistonDrawn",
         "net.minecraft.client.KeyboardHandler=legacyconnector$coremodR8cKeyPress,legacyconnector$coremodR8cNarratorKey",
         "net.minecraft.client.gui.screens.worldselection.SelectWorldScreen=legacyconnector$coremodR8cWorldListDrawn",
-        "net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection$RebuildTask=legacyconnector$coremodR8CompileSection,legacyconnector$coremodR8Compile",
-        "net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection=legacyconnector$coremodR8SectionMoved",
-        "net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection$ResortTransparencyTask=legacyconnector$coremodR8Resort",
+        "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderSection$RebuildTask=legacyconnector$coremodR8CompileSection,legacyconnector$coremodR8Compile",
+        "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderSection=legacyconnector$coremodR8SectionMoved",
+        "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderSection$ResortTransparencyTask=legacyconnector$coremodR8Resort",
         "net.minecraft.client.renderer.chunk.SectionCompiler=legacyconnector$coremodR8LayerType,legacyconnector$coremodR8LayerBuilt",
     };
 

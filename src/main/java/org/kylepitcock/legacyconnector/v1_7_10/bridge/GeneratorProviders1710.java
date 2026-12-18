@@ -48,6 +48,63 @@ final class GeneratorProviders1710 {
         return fallback;
     }
 
+    /**
+     * The generator of a server world of a modern-generated dimension ({@code ChunkProviderServer.currentChunkProvider}): an instance of
+     * the class 1.7.10 had there, answering with the level's own terrain ({@link VanillaChunkProvider1710}); a plain provider in a dimension
+     * 1.7.10 had no generator class of.
+     */
+    static IChunkProvider backed(World world, VanillaChunkProvider1710 terrain) {
+        try {
+            if (world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level) {
+                var key = level.dimension();
+                if (key == Level.NETHER) return withTerrain(make(Hell.class), terrain);
+                if (key == Level.END) return withTerrain(make(End.class), terrain);
+                if (key == Level.OVERWORLD) {
+                    return withTerrain(level.getChunkSource().getGenerator() instanceof FlatLevelSource ? make(Flat.class) : make(Overworld.class), terrain);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // no stand-in class: the plain provider
+        }
+        return new Plain(terrain);
+    }
+
+    private static IChunkProvider withTerrain(IChunkProvider provider, VanillaChunkProvider1710 terrain) {
+        if (provider instanceof Hell p) p.terrain = terrain;
+        else if (provider instanceof End p) p.terrain = terrain;
+        else if (provider instanceof Overworld p) p.terrain = terrain;
+        else if (provider instanceof Flat p) p.terrain = terrain;
+        return provider;
+    }
+
+    /** The level's terrain as a chunk provider of no vanilla class (a modern mod's dimension). */
+    private record Plain(VanillaChunkProvider1710 terrain) implements IChunkProvider {
+        @Override
+        public boolean chunkExists(int x, int z) {
+            return true;
+        }
+
+        @Override
+        public String makeString() {
+            return "ModernLevelSource";
+        }
+
+        @Override
+        public int getLoadedChunkCount() {
+            return 0;
+        }
+
+        @Override
+        public Chunk provideChunk(int cx, int cz) {
+            return terrain.provide(cx, cz);
+        }
+
+        @Override
+        public void populate(IChunkProvider provider, int cx, int cz) {
+            terrain.populate(cx, cz);
+        }
+    }
+
     private static IChunkProvider make(Class<? extends IChunkProvider> type) throws ReflectiveOperationException {
         var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
@@ -57,22 +114,26 @@ final class GeneratorProviders1710 {
     // The stand-ins. The constructors are never run (allocateInstance); they only let the classes compile.
 
     static final class Hell extends ChunkProviderHell {
+        /** The level's terrain this generator answers with (null: the shared stand-in, which generates nothing). */
+        VanillaChunkProvider1710 terrain;
+
         private Hell() {
             super(null, 0L);
         }
 
         @Override
         public Chunk provideChunk(int cx, int cz) {
-            return null;
+            return terrain == null ? null : terrain.provide(cx, cz);
         }
 
         @Override
         public Chunk loadChunk(int cx, int cz) {
-            return null;
+            return provideChunk(cx, cz);
         }
 
         @Override
         public void populate(IChunkProvider provider, int cx, int cz) {
+            if (terrain != null) terrain.populate(cx, cz);
         }
 
         @Override
@@ -101,22 +162,26 @@ final class GeneratorProviders1710 {
     }
 
     static final class End extends ChunkProviderEnd {
+        /** The level's terrain this generator answers with (null: the shared stand-in, which generates nothing). */
+        VanillaChunkProvider1710 terrain;
+
         private End() {
             super(null, 0L);
         }
 
         @Override
         public Chunk provideChunk(int cx, int cz) {
-            return null;
+            return terrain == null ? null : terrain.provide(cx, cz);
         }
 
         @Override
         public Chunk loadChunk(int cx, int cz) {
-            return null;
+            return provideChunk(cx, cz);
         }
 
         @Override
         public void populate(IChunkProvider provider, int cx, int cz) {
+            if (terrain != null) terrain.populate(cx, cz);
         }
 
         @Override
@@ -140,17 +205,21 @@ final class GeneratorProviders1710 {
     }
 
     static final class Overworld extends ChunkProviderGenerate {
+        /** The level's terrain this generator answers with (null: the shared stand-in, which generates nothing). */
+        VanillaChunkProvider1710 terrain;
+
         private Overworld() {
             super(null, 0L, false);
         }
 
         @Override
         public Chunk provideChunk(int cx, int cz) {
-            return null;
+            return terrain == null ? null : terrain.provide(cx, cz);
         }
 
         @Override
         public void populate(IChunkProvider provider, int cx, int cz) {
+            if (terrain != null) terrain.populate(cx, cz);
         }
 
         @Override
@@ -160,22 +229,26 @@ final class GeneratorProviders1710 {
     }
 
     static final class Flat extends ChunkProviderFlat {
+        /** The level's terrain this generator answers with (null: the shared stand-in, which generates nothing). */
+        VanillaChunkProvider1710 terrain;
+
         private Flat() {
             super(null, 0L, false, null);
         }
 
         @Override
         public Chunk provideChunk(int cx, int cz) {
-            return null;
+            return terrain == null ? null : terrain.provide(cx, cz);
         }
 
         @Override
         public Chunk loadChunk(int cx, int cz) {
-            return null;
+            return provideChunk(cx, cz);
         }
 
         @Override
         public void populate(IChunkProvider provider, int cx, int cz) {
+            if (terrain != null) terrain.populate(cx, cz);
         }
 
         @Override

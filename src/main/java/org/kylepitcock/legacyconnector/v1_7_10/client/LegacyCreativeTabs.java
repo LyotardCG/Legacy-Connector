@@ -15,13 +15,13 @@ import org.slf4j.LoggerFactory;
  * composed once from the modern sprites at the old positions and registered under the old name.
  */
 public final class LegacyCreativeTabs {
-    public static final ResourceLocation LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/container/creative_inventory/tabs.png");
+    public static final ResourceLocation LOCATION = new ResourceLocation("textures/gui/container/creative_inventory/tabs.png");
     private static boolean done;
 
     private LegacyCreativeTabs() {}
 
     /** The sheet in legacy layout, registered under its own name: vanilla 1.20.1's creative screen keeps reading the real file. */
-    public static final ResourceLocation LEGACY = ResourceLocation.fromNamespaceAndPath("legacyconnector", "textures/gui/legacy_creative_tabs.png");
+    public static final ResourceLocation LEGACY = new ResourceLocation("legacyconnector", "textures/gui/legacy_creative_tabs.png");
 
     /** Registers the legacy-layout sheet the first time legacy code binds the tabs (render thread); null keeps the real file. */
     public static ResourceLocation ensure() {
@@ -54,7 +54,7 @@ public final class LegacyCreativeTabs {
     }
 
     private static void put(NativeImage sheet, String sprite, int x, int y) {
-        ResourceLocation file = ResourceLocation.withDefaultNamespace("textures/gui/sprites/" + sprite + ".png");
+        ResourceLocation file = new ResourceLocation("textures/gui/sprites/" + sprite + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {

@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyLayeredBiomeSource extends MultiNoiseBiomeSource {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Biomes");
-    public static final MapCodec<LegacyLayeredBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyLayeredBiomeSource> CODEC = RecordCodecBuilder.create(i -> i.group(
             MultiNoiseBiomeSourceParameterList.CODEC.fieldOf("preset").forGetter(s -> s.preset),
             Codec.STRING.fieldOf("world_type").forGetter(s -> s.worldType),
             RegistryOps.retrieveGetter(Registries.BIOME)).apply(i, LegacyLayeredBiomeSource::new));

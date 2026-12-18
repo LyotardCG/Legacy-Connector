@@ -28,10 +28,23 @@ public class ItemBoat extends Item {
     @Override
     public ActionResult<ItemStack> onItemRightClick(World worldIn, EntityPlayer playerIn, EnumHand handIn) {
         ItemStack itemstack = playerIn.getHeldItem(handIn);
-        RayTraceResult hit = rayTrace(worldIn, playerIn, true);
-        if (hit == null) return new ActionResult<>(EnumActionResult.PASS, itemstack);
         Vec3d look = playerIn.getLook(1.0F);
         Vec3d eyes = playerIn.getPositionEyes(1.0F);
+        RayTraceResult hit;
+        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.BOAT_RAY_TRACE; // coremod hook site (no-op unless listed)
+        Object[] hooked = site.listed() && site.active() ? site.answer(worldIn, eyes, eyes.add(look.scale(5.0D)), true) : null;
+        if (hooked != null) {
+            hit = hooked[0] instanceof RayTraceResult r ? r : null;
+        } else {
+            // 1.12's boat traced on its own, not through Item.rayTrace (whose hooks are for other items)
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(true);
+            try {
+                hit = rayTrace(worldIn, playerIn, true);
+            } finally {
+                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(false);
+            }
+        }
+        if (hit == null) return new ActionResult<>(EnumActionResult.PASS, itemstack);
         boolean inside = false;
         for (Object o : worldIn.getEntitiesWithinAABBExcludingEntity(playerIn, playerIn.getEntityBoundingBox().expand(look.x * 5.0D, look.y * 5.0D, look.z * 5.0D).grow(1.0D))) {
             Entity entity = (Entity) o;

@@ -170,7 +170,7 @@ public class WorldServer extends World {
         }
         if (!(mcc$fullLevel() instanceof ServerLevel level)) return null;
         var p = new net.minecraft.core.BlockPos(x, y, z);
-        if (!level.hasChunkAt(p)) return null;
+        if (!mcc$chunkReady(level, x >> 4, z >> 4)) return null; // a chunk still generating would make the read wait
         var mobs = level.getBiome(p).value().getMobSettings().getMobs(type.mcc$modern());
         var picked = mobs.getRandom(level.random);
         if (picked.isEmpty()) return null;

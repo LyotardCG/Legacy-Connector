@@ -10,7 +10,7 @@ import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.registries.DeferredHolder;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.registries.DeferredRegister;
 import org.kylepitcock.legacyconnector.core.LegacyLifecycle;
 import org.kylepitcock.legacyconnector.core.LegacyMods;
@@ -384,7 +384,7 @@ public final class LegacyConnector {
                 // a later test that freezes the world again gets its ticks at the normal pace
                 org.kylepitcock.legacyconnector.v1_7_10.entity.SelfTestClock.whenFrozen(server -> server.tickRateManager().stopSprinting());
             }
-            game.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
+            game.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent.Post e) -> {
                 if (++ticks[0] != stopTicks) return;
                 org.kylepitcock.legacyconnector.v1_6_4.bridge.SelfTest164.report();
                 LOGGER.info("Test autostop after {} ticks: saving and stopping", stopTicks);

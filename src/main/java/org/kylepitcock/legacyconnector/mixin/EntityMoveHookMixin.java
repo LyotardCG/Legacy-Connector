@@ -42,4 +42,14 @@ public abstract class EntityMoveHookMixin {
         CoremodSites1122.moveDone(self, self.getX() - legacyconnector$moveX, self.getY() - legacyconnector$moveY, self.getZ() - legacyconnector$moveZ,
                 movement.x, movement.y, movement.z);
     }
+
+    @Inject(method = "collide", at = @At("HEAD"), require = 0)
+    private void legacyconnector$collisionScopeStart(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
+        CoremodSites.movement(true);
+    }
+
+    @Inject(method = "collide", at = @At("RETURN"), require = 0)
+    private void legacyconnector$collisionScopeEnd(Vec3 movement, CallbackInfoReturnable<Vec3> cir) {
+        CoremodSites.movement(false);
+    }
 }

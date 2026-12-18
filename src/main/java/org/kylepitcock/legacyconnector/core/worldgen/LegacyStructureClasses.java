@@ -119,7 +119,7 @@ public final class LegacyStructureClasses {
         Map<String, String> parents = new HashMap<>();
         Map<String, String> namespaceOf = new HashMap<>();
         Map<String, Family> familyOf = new HashMap<>();
-        Map<String, net.neoforged.neoforgespi.locating.IModFile> fileOf = new HashMap<>();
+        Map<String, net.minecraftforge.forgespi.locating.IModFile> fileOf = new HashMap<>();
         java.util.Set<Object> seenFiles = new java.util.HashSet<>();
         for (LegacyModRecord mod : LegacyMods.all()) {
             Family family = null;
@@ -177,7 +177,7 @@ public final class LegacyStructureClasses {
      * names loot (chest contents), or writes blocks from many places in its code (a hand-built structure; a plant, ore or tree generator
      * loops over a few writes).
      */
-    private static boolean buildsStructure(net.neoforged.neoforgespi.locating.IModFile file, String name) {
+    private static boolean buildsStructure(net.minecraftforge.forgespi.locating.IModFile file, String name) {
         byte[] bytes;
         try {
             java.nio.file.Path p = file.findResource(name + ".class");

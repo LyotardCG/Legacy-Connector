@@ -116,12 +116,17 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) if (modname.equals(c.getModId())) return true;
         String lower = modname.toLowerCase(Locale.ROOT);
         if (lower.equals("forge") || lower.equals("fml") || lower.equals("mcp") || lower.equals("minecraft")) return true;
-        // a mod of the same name for another legacy version is not this one (its integration would crash on it)
-        if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return false;
-        if (LegacyMods.byLegacyId(modname) != null) return true;
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty() && present.equalsIgnoreCase(modname)) return true;
+        // a mod of the same name for another legacy version is not this one (its integration would crash on it), unless its API is the same there:
+        // then every call links through the cross-version bridge
+        if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return LegacyMods.crossVersionLinkable(modname, "1.7.10");
+        var record = LegacyMods.byLegacyId(modname);
+        if (record != null) {
+            // a mod that crashed while constructing or in preInit is disabled and its content hidden: other mods' integration must skip it, as
+            // it would for an absent mod (its blocks and items are null); one that stopped later is partly loaded and still counts
+            return !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                    || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
         }
+        if (LegacyMods.presentOnDisk(modname, "1.7.10")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
         for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
@@ -228,9 +233,7 @@ public class Loader {
         }
         // While the coremods run (before any mod container exists) isModLoaded already answers true for the legacy mods found on disk:
         // the index must hold an entry for each, or code that tests isModLoaded and then reads the container dereferences null.
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty()) out.computeIfAbsent(present, Loader::pseudo);
-        }
+        for (String present : LegacyMods.presentIdsOnDisk("1.7.10")) out.computeIfAbsent(present, Loader::pseudo);
         ModMetadata.mcc$linkFamilies(out);
         return out;
     }

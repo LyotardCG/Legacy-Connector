@@ -487,20 +487,19 @@ public final class CoremodSitesWorld {
     }
 
     /** {@link #LOOTING} or {@link #FORTUNE} for a modern level query of that enchantment. */
-    public static int enchantLevel(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment, @javax.annotation.Nullable net.minecraft.world.entity.Entity entity, int level) {
+    public static int enchantLevel(net.minecraft.world.item.enchantment.Enchantment enchantment, @javax.annotation.Nullable net.minecraft.world.entity.Entity entity, int level) {
         if (!(entity instanceof LivingEntity living)) return level;
-        if (NO_LOOTING.get() && enchantment.is(net.minecraft.world.item.enchantment.Enchantments.LOOTING)) return 0;
-        if (enchantment.is(net.minecraft.world.item.enchantment.Enchantments.LOOTING)) return enchantLevel(LOOTING, living, level);
-        if (enchantment.is(net.minecraft.world.item.enchantment.Enchantments.FORTUNE)) return enchantLevel(FORTUNE, living, level);
+        if (NO_LOOTING.get() && enchantment == net.minecraft.world.item.enchantment.Enchantments.MOB_LOOTING) return 0;
+        if (enchantment == net.minecraft.world.item.enchantment.Enchantments.MOB_LOOTING) return enchantLevel(LOOTING, living, level);
+        if (enchantment == net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE) return enchantLevel(FORTUNE, living, level);
         return level;
     }
 
     /** {@link #FIRE_ASPECT} after a melee hit landed: more fire sets the target burning longer, less cuts the burning the hit gave. */
-    private static void fireAspect(net.minecraftforge.event.entity.living.LivingDamageEvent.Post e) {
+    private static void fireAspect(net.minecraftforge.event.entity.living.LivingDamageEvent e) {
         var source = e.getSource();
         if (!(source.getEntity() instanceof LivingEntity attacker) || source.getDirectEntity() != attacker || !(attacker.level() instanceof ServerLevel sl)) return;
-        var holder = sl.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .get(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT).orElse(null);
+        var holder = net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT;
         if (holder == null) return;
         int level = attacker.getMainHandItem().getEnchantmentLevel(holder);
         int hooked = enchantLevel(FIRE_ASPECT, attacker, level);
@@ -513,8 +512,7 @@ public final class CoremodSitesWorld {
     /** {@link #SPARES_DAMAGE}: the damage left after the hooks spared points of it, or -1 to leave it to the game (no hook answered). */
     public static int sparedDamage(ServerLevel level, net.minecraft.world.item.ItemStack stack, int damage) {
         if (!SPARES_DAMAGE.active() || !ownThread(level) || damage <= 0) return -1;
-        var holder = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .get(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING).orElse(null);
+        var holder = net.minecraft.world.item.enchantment.Enchantments.UNBREAKING;
         int unbreaking = holder == null ? 0 : stack.getEnchantmentLevel(holder);
         // 1.7.10 asked only while the level was above zero; and never more points than can still matter (huge hits ran this billions of times)
         if (unbreaking <= 0) return -1;
@@ -609,8 +607,7 @@ public final class CoremodSitesWorld {
     public static net.minecraft.world.item.ItemStack silkTool(ServerLevel level, @javax.annotation.Nullable net.minecraft.world.entity.Entity entity,
             net.minecraft.world.item.ItemStack tool) {
         if (!SILK_TOUCH.active() || !(entity instanceof LivingEntity living) || tool == null || !ownThread(level)) return tool;
-        var silk = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .get(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH).orElse(null);
+        var silk = net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH;
         Object legacy = EntityBridge.wrap(living);
         if (silk == null || legacy == null) return tool;
         boolean has = tool.getEnchantmentLevel(silk) > 0;
@@ -623,8 +620,7 @@ public final class CoremodSitesWorld {
     /** {@link #FIRE_PROTECTION}: the burning-time factor of an entity (1.7.10 took 15% per level off). */
     public static double burningFactor(LivingEntity entity, double factor) {
         if (!FIRE_PROTECTION.active() || !(entity.level() instanceof ServerLevel sl) || !ownThread(sl)) return factor;
-        var fp = sl.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .get(net.minecraft.world.item.enchantment.Enchantments.FIRE_PROTECTION).orElse(null);
+        var fp = net.minecraft.world.item.enchantment.Enchantments.FIRE_PROTECTION;
         Object legacy = EntityBridge.wrap(entity);
         if (fp == null || legacy == null) return factor;
         int level = 0;
@@ -727,7 +723,7 @@ public final class CoremodSitesWorld {
     }
 
     /** {@link #ENTITY_UPDATE}: the hook's event posted on the legacy bus before an entity ticks; canceled, the tick is left out. */
-    private static void entityUpdate(net.minecraftforge.event.tick.EntityTickEvent.Pre e) {
+    private static void entityUpdate(org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Pre e) {
         var entity = e.getEntity();
         if (!ENTITY_UPDATE.active() || !sameThread(entity.level())) return;
         Object legacy = EntityBridge.wrap(entity);

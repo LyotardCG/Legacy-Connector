@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.client.event.TextureAtlasStitchedEvent;
+import net.minecraftforge.client.event.TextureStitchEvent;
 
 /**
  * The texture atlases as they were last stitched, for every legacy layer.
@@ -27,7 +27,7 @@ public final class StitchedAtlases {
     private StitchedAtlases() {}
 
     public static void register(IEventBus modBus) {
-        modBus.addListener(EventPriority.HIGHEST, (TextureAtlasStitchedEvent e) -> {
+        modBus.addListener(EventPriority.HIGHEST, (TextureStitchEvent.Post e) -> {
             STITCHED.put(e.getAtlas().location(), e.getAtlas());
             tooEarly = false;
         });

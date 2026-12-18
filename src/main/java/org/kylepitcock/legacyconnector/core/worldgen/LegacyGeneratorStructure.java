@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
  * stays exactly the legacy one and only built structures are found.
  */
 public final class LegacyGeneratorStructure extends Structure {
-    public static final MapCodec<LegacyGeneratorStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyGeneratorStructure> CODEC = RecordCodecBuilder.create(i -> i.group(
             settingsCodec(i),
             Codec.STRING.fieldOf("generator").forGetter(s -> s.generator)).apply(i, LegacyGeneratorStructure::new));
 
@@ -41,8 +41,17 @@ public final class LegacyGeneratorStructure extends Structure {
      */
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        return Optional.empty();
+        // /place structure for a structure class (LegacyStructureClasses): built where the command stands. A generator's own id is
+        // not placeable (running the whole generator again would also add its ores and plants to that chunk).
+        net.minecraft.core.BlockPos at = LegacyPlace.at();
+        if (at == null || !generator.startsWith(CLASS_PREFIX)) return Optional.empty();
+        String type = generator.substring(CLASS_PREFIX.length());
+        long seed = context.random().nextLong();
+        return Optional.of(new GenerationStub(at, builder -> builder.addPiece(new LegacyPlacedPiece(type, at, seed))));
     }
+
+    /** The prefix of {@link #generator()} for a structure class (its binary name follows). */
+    public static final String CLASS_PREFIX = "class:";
 
     @Override
     public StructureType<?> type() {

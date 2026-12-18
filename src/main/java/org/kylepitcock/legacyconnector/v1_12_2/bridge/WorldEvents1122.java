@@ -65,9 +65,6 @@ public final class WorldEvents1122 {
     /** Chunks whose legacy ChunkEvent.Load went out before the modern one (per level, packed chunk positions). */
     private static final java.util.Map<Level, java.util.Set<Long>> EARLY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    /** {@code -Dlegacyconnector.earlyChunkLoad=false} turns the early load off (for comparing against the old order). */
-    private static final boolean EARLY_LOAD = !"false".equals(System.getProperty("legacyconnector.earlyChunkLoad"));
-
     private static boolean consumeEarly(Level level, long pos) {
         java.util.Set<Long> set = EARLY.get(level);
         return set != null && set.remove(pos);
@@ -81,7 +78,7 @@ public final class WorldEvents1122 {
      * thread and only hands the handlers views of the region's chunks (the handlers read blocks through the region).
      */
     public static void earlyLoad(net.minecraft.world.level.WorldGenLevel region, int cx, int cz) {
-        if (!EARLY_LOAD || !(listens(ChunkEvent.Load.class) || ChunkCapabilities1122.listened())) return;
+        if ("false".equals(org.kylepitcock.legacyconnector.core.flags.Flags.EARLY_CHUNK_LOAD.get()) || !(listens(ChunkEvent.Load.class) || ChunkCapabilities1122.listened())) return;
         Level level = region.getLevel();
         java.util.Set<Long> set = EARLY.computeIfAbsent(level, k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
         for (int dx = -1; dx <= 1; dx++) {

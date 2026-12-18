@@ -7,7 +7,7 @@ import java.io.IOException;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 import org.kylepitcock.legacyconnector.compat.IrisState;
 import org.kylepitcock.legacyconnector.core.flags.Flags;
 
@@ -71,7 +71,7 @@ final class LegacyFixedFunction {
             int program = i;
             SHADERS[program] = null; // a resource reload closes the previous programs
             try {
-                event.registerShader(new ShaderInstance(event.getResourceProvider(), ResourceLocation.fromNamespaceAndPath("legacyconnector", NAMES[program]),
+                event.registerShader(new ShaderInstance(event.getResourceProvider(), new ResourceLocation("legacyconnector", NAMES[program]),
                         FORMATS[program]), loaded -> SHADERS[program] = loaded);
             } catch (IOException | RuntimeException error) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Could not load the fixed-function shader {}", NAMES[program], error);

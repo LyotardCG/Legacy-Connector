@@ -82,15 +82,15 @@ public final class VanillaChunkProvider1710 {
         ProtoChunk proto = new ProtoChunk(new ChunkPos(cx, cz), UpgradeData.EMPTY, level, biomes, null);
         // each step marks the chunk as the chunk system would (reading its biomes needs BIOMES)
         generator.createBiomes(random, Blender.empty(), structures, proto).join();
-        proto.setPersistedStatus(net.minecraft.world.level.chunk.status.ChunkStatus.BIOMES);
+        proto.setPersistedStatus(net.minecraft.world.level.chunk.ChunkStatus.BIOMES);
         generator.fillFromNoise(Blender.empty(), random, structures, proto).join();
-        proto.setPersistedStatus(net.minecraft.world.level.chunk.status.ChunkStatus.NOISE);
+        proto.setPersistedStatus(net.minecraft.world.level.chunk.ChunkStatus.NOISE);
         if (generator instanceof NoiseBasedChunkGenerator noise) {
             BiomeManager biomeManager = new BiomeManager((x, y, z) -> generator.getBiomeSource().getNoiseBiome(x, y, z, random.sampler()),
                     BiomeManager.obfuscateSeed(level.getSeed()));
             noise.buildSurface(proto, new WorldGenerationContext(generator, level), random, structures, biomeManager, biomes, Blender.empty());
         }
-        proto.setPersistedStatus(net.minecraft.world.level.chunk.status.ChunkStatus.SURFACE);
+        proto.setPersistedStatus(net.minecraft.world.level.chunk.ChunkStatus.SURFACE);
         return proto;
     }
 

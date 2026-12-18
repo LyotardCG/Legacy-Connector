@@ -136,7 +136,7 @@ public final class PatchouliApi1122 implements PatchouliAPI.IPatchouliAPI {
     /** A legacy mod whose id a modern mod also has (TFC 1.12.2 and 4.x) must not take the modern mod's multiblock names: Patchouli refuses a second registration. */
     private static net.minecraft.resources.ResourceLocation own(net.minecraft.resources.ResourceLocation id) {
         return org.kylepitcock.legacyconnector.core.LegacyMods.sharedWithModernMod(id.getNamespace())
-                ? net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.getNamespace() + "_legacy", id.getPath()) : id;
+                ? new net.minecraft.resources.ResourceLocation(id.getNamespace() + "_legacy", id.getPath()) : id;
     }
 
     @Override

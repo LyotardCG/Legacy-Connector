@@ -298,6 +298,9 @@ public final class LegacyVertices {
         st.inDraw = true;
         st.shadowCache = 0;
         st.lineBuffer = null;
+        // the GL provoking vertex (flat shading): the last of each primitive, as the corners are assembled the last corner of each quad,
+        // but the first vertex of a polygon and the corner taken from vertex 2i + 4 of a quad strip
+        st.provoking = s.mode == GL_POLYGON ? 0 : s.mode == GL_QUAD_STRIP ? 2 : 3;
         try {
             // compiled from the second emit on: a snapshot drawn once (1.12.2's buffer uploads) is not worth it
             if (s.kept && !st.lineMode && filled(s.mode) && (s.compiled != null || s.emits++ > 0)) emitCompiled(st, s);
@@ -308,6 +311,7 @@ public final class LegacyVertices {
             st.lineBuffer = null;
             st.drawBuffer = null;
             st.drawColorSet = false;
+            st.provoking = 3;
         }
         flushGui(st);
     }
@@ -325,6 +329,7 @@ public final class LegacyVertices {
         float[] normals = c.normals();
         boolean gui = RenderContext.gui(st) != null;
         st.flatGuiQuad = !s.hasNormal && gui;
+        st.noOwnNormal = !s.hasNormal;
         try {
             for (int q = 0, n = corners.length / 4; q < n; q++) {
                 float fx, fy, fz;
@@ -357,6 +362,7 @@ public final class LegacyVertices {
             }
         } finally {
             st.flatGuiQuad = false;
+            st.noOwnNormal = false;
         }
     }
 
@@ -601,10 +607,13 @@ public final class LegacyVertices {
             }
         }
         st.flatGuiQuad = !s.hasNormal() && gui;
+        // not the items lit as a block's top face above: they keep that normal
+        st.noOwnNormal = !s.hasNormal() && own == null && !(a.length > 9 && a[9] == RAW_NORMAL);
         try {
             RenderContext.quad(st, a, b, c, d, fx, fy, fz);
         } finally {
             st.flatGuiQuad = false;
+            st.noOwnNormal = false;
         }
     }
 }

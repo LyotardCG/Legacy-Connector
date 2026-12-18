@@ -21,6 +21,7 @@ public class OpenGlHelper {
 
     /** The unit later GL_TEXTURE_2D switches and binds apply to (emulated, see RenderContext.setActiveTexture). */
     public static void setActiveTexture(int unit) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.setActiveTexture", unit);
         if (org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.recording() && org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.record(() -> setActiveTexture(unit))) return;
         RenderContext.setActiveTexture(unit);
     }
@@ -42,6 +43,7 @@ public class OpenGlHelper {
     }
 
     public static void glBlendFunc(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBlendFunc", srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.setBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
         RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
@@ -57,81 +59,71 @@ public class OpenGlHelper {
     }
 
     // ------------------------------------------------------------------ GLSL programs (GL 2.0; 1.7.10 fell back to the ARB extension)
-    // GL calls are only made on the render thread; elsewhere they do nothing and creation returns 0 (no object).
+    // Virtual shader objects, translated to GLSL 1.50 when a program links and run when a draw uses them (see GlCompat, LegacyPrograms).
 
     public static int glCreateProgram() {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glCreateProgram() : 0;
+        return GlCompat.glCreateProgram();
     }
 
     public static int glCreateShader(int type) {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glCreateShader(type) : 0;
+        return GlCompat.glCreateShader(type);
     }
 
     /** The source is the buffer's remaining bytes (1.7.10's ShaderLoader passes the file's bytes). */
     public static void glShaderSource(int shader, java.nio.ByteBuffer source) {
-        if (!RenderSystem.isOnRenderThread() || source == null) return;
-        byte[] bytes = new byte[source.remaining()];
-        source.duplicate().get(bytes);
-        org.lwjgl.opengl.GL20.glShaderSource(shader, new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+        GlCompat.glShaderSource(shader, source);
     }
 
     public static void glCompileShader(int shader) {
-        if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL20.glCompileShader(shader);
+        GlCompat.glCompileShader(shader);
     }
 
     public static void glAttachShader(int program, int shader) {
-        if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL20.glAttachShader(program, shader);
+        GlCompat.glAttachShader(program, shader);
     }
 
     public static void glLinkProgram(int program) {
-        if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL20.glLinkProgram(program);
+        GlCompat.glLinkProgram(program);
     }
 
     public static int glGetShaderi(int shader, int pname) {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glGetShaderi(shader, pname) : 0;
+        return GlCompat.glGetShaderi(shader, pname);
     }
 
     public static String glGetShaderInfoLog(int shader, int maxLength) {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glGetShaderInfoLog(shader, maxLength) : "";
+        return GlCompat.glGetShaderInfoLog(shader, maxLength);
     }
 
     public static int glGetProgrami(int program, int pname) {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glGetProgrami(program, pname) : 0;
+        return GlCompat.glGetProgrami(program, pname);
     }
 
     public static String glGetProgramInfoLog(int program, int maxLength) {
-        return RenderSystem.isOnRenderThread() ? org.lwjgl.opengl.GL20.glGetProgramInfoLog(program, maxLength) : "";
+        return GlCompat.glGetProgramInfoLog(program, maxLength);
     }
 
-    /**
-     * Deletes a shader program. Legacy GLSL programs never reach the driver on a core profile (see GlCompat), so only a real
-     * program is deleted.
-     */
     public static void glDeleteProgram(int program) {
-        if (RenderSystem.isOnRenderThread() && org.lwjgl.opengl.GL20.glIsProgram(program)) org.lwjgl.opengl.GL20.glDeleteProgram(program);
+        GlCompat.glDeleteProgram(program);
     }
 
     public static void glDeleteShader(int shader) {
-        if (RenderSystem.isOnRenderThread() && org.lwjgl.opengl.GL20.glIsShader(shader)) org.lwjgl.opengl.GL20.glDeleteShader(shader);
+        GlCompat.glDeleteShader(shader);
     }
 
-    /** The uniform's location in a real linked program; -1 otherwise (setting -1 is ignored, as in GL). */
+    /** The uniform's virtual location in a linked program; -1 when it has no such uniform. */
     public static int glGetUniformLocation(int program, CharSequence name) {
-        if (!RenderSystem.isOnRenderThread() || !org.lwjgl.opengl.GL20.glIsProgram(program)) return -1;
-        return org.lwjgl.opengl.GL20.glGetUniformLocation(program, name);
+        return GlCompat.glGetUniformLocation(program, name);
     }
 
-    /**
-     * Binding a program does not affect the emulated pipeline: legacy geometry is batched into the modern renderer's buffers and
-     * drawn later with its own shaders, so switching programs here would only desynchronise the modern renderer's state.
-     */
+    /** Binds the program: legacy geometry drawn while it is bound is drawn through it (see LegacyProgramTypes). */
     public static void glUseProgram(int program) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glUseProgram", program);
+        GlCompat.glUseProgram(program);
     }
 
-    /** Sets a 4x4 matrix uniform of the current program (ignored for the location -1, as in GL). */
+    /** Sets a 4x4 matrix uniform of the current program. */
     public static void glUniformMatrix4(int location, boolean transpose, java.nio.FloatBuffer matrices) {
-        if (location < 0 || !RenderSystem.isOnRenderThread()) return;
-        org.lwjgl.opengl.GL20.glUniformMatrix4fv(location, transpose, matrices);
+        GlCompat.glUniformMatrix4(location, transpose, matrices);
     }
 
     // ------------------------------------------------------------------ framebuffer objects (GL 3.0 on every modern context)
@@ -153,8 +145,9 @@ public class OpenGlHelper {
      * a mod "returning to the screen" gets that target.
      */
     public static void func_153171_g(int target, int framebuffer) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.func_153171_g", target, framebuffer);
         if (!RenderSystem.isOnRenderThread()) return;
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.flushPending();
+        RenderContext.mcc$beforeTargetChange();
         if (framebuffer == 0) {
             var main = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
             if (main != null) framebuffer = main.frameBufferId;

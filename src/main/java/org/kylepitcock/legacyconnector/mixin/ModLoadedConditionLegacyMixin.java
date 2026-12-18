@@ -1,7 +1,7 @@
 package org.kylepitcock.legacyconnector.mixin;
 
-import net.neoforged.neoforge.common.conditions.ICondition;
-import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
+import net.minecraftforge.common.conditions.ICondition;
+import net.minecraftforge.common.conditions.ModLoadedCondition;
 import org.kylepitcock.legacyconnector.core.LegacyMods;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

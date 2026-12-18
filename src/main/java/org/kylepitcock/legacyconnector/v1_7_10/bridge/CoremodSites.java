@@ -1009,6 +1009,22 @@ public final class CoremodSites {
 
     private static final ThreadLocal<Boolean> IN_COLLISION_HOOK = new ThreadLocal<>();
 
+    /** Set while an entity's movement collects its collisions ({@code Entity.collide}): the only queries {@link #COLLISION_BOXES} answers. */
+    private static final ThreadLocal<Boolean> IN_MOVEMENT = new ThreadLocal<>();
+
+    /**
+     * {@code Entity.collide} starts ({@code true}) or ends: 1.7.10 asked {@code getCollidingBoundingBoxes} almost only from {@code Entity.moveEntity}. The
+     * modern game asks for block collisions from many more places (an item's free-space check every tick, every node a mob's pathfinder considers,
+     * spawn and teleport checks), where 1.7.10 read blocks directly ({@code pushOutOfBlocks}, the path finder's block checks). A hook that took the
+     * method over (block loops, an entity search per call) then ran several times per entity and tick, and a few hundred items or mobs stalled the
+     * server for seconds. The hook answers the movement queries; the others keep the game's own answer, as they kept vanilla's in 1.7.10.
+     */
+    public static void movement(boolean start) {
+        if (!COLLISION_BOXES.listed()) return;
+        if (start) IN_MOVEMENT.set(Boolean.TRUE);
+        else IN_MOVEMENT.remove();
+    }
+
     /**
      * {@link #COLLISION_BOXES}: the shapes a hook answers for the block collisions of a region, or null when no hook answers (the game's own apply). A
      * hook that asks the world for the collisions itself gets the game's answer.
@@ -1017,7 +1033,7 @@ public final class CoremodSites {
             net.minecraft.world.entity.Entity entity, net.minecraft.world.phys.AABB region) {
         // 1.7.10's getCollidingBoundingBoxes always had an entity (entity-less block queries, a spawn position check, went through
         // func_147461_a, which the hooks never replaced): a query without one keeps the game's answer
-        if (entity == null || !COLLISION_BOXES.active() || IN_COLLISION_HOOK.get() != null) return null;
+        if (entity == null || !COLLISION_BOXES.active() || IN_MOVEMENT.get() == null || IN_COLLISION_HOOK.get() != null) return null;
         IN_COLLISION_HOOK.set(Boolean.TRUE);
         try {
             Object[] answer = COLLISION_BOXES.answer(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level), EntityBridge.wrap(entity),
@@ -1025,7 +1041,11 @@ public final class CoremodSites {
             if (answer == null || !(answer[0] instanceof List<?> boxes)) return null;
             List<net.minecraft.world.phys.shapes.VoxelShape> out = new ArrayList<>(boxes.size());
             for (Object box : boxes) {
-                if (box instanceof legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB b) out.add(net.minecraft.world.phys.shapes.Shapes.create(b.mcc$modern()));
+                // 1.7.10 lists could hold flat or inverted boxes (no volume); the modern callers take every shape's bounds, which an empty shape has none of
+                if (box instanceof legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB b) {
+                    var shape = net.minecraft.world.phys.shapes.Shapes.create(b.mcc$modern());
+                    if (!shape.isEmpty()) out.add(shape);
+                }
             }
             return out;
         } finally {
@@ -1319,6 +1339,8 @@ public final class CoremodSites {
     public static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
         if (LISTED.isEmpty()) return;
         reportOnStart(gameBus);
+        CoremodSitesWorld.register(gameBus);
+        CoremodSitesMobs.register(gameBus);
         if (ENTITY_REMOVED.listed()) {
             gameBus.addListener((net.minecraftforge.event.entity.EntityLeaveLevelEvent e) -> {
                 net.minecraft.world.entity.Entity entity = e.getEntity();
@@ -1403,7 +1425,19 @@ public final class CoremodSites {
     /** One line: how many of the listed hooks have a place here. */
     private static void report() {
         if (!ready()) return;
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) Client.RENDER_PRE.listed(); // registers the client places too (their class initialises on first use)
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            Client.RENDER_PRE.listed();
+            CoremodSitesClient.touch();
+            CoremodSitesRender.touch();
+            CoremodSitesClientGui.touch();
+            CoremodSitesShader.touch();
+            CoremodSitesSprite.touch();
+        } // registers the client places too (their classes initialise on first use)
+        CoremodSitesWorld.touch(); // the second part of the catalog
+        CoremodSitesMobs.touch(); // mobs, sounds, legacy paths, panes
+        CoremodSitesGen.touch(); // generation and block updates
+        CoremodSitesServer.touch(); // biome mutation, zombie data, server loop, crafting table
+        CoremodSitesBlockRender.touch(); // legacy block rendering (its client classes are only named inside methods)
         Map<String, Boolean> replayed = new HashMap<>();
         int sites = 0;
         for (Site s : SITES) {
@@ -1420,13 +1454,17 @@ public final class CoremodSites {
                 String name = l.owner.replace('/', '.') + "." + l.name + l.desc;
                 if (seen.put(l.site + name, true) != null) continue;
                 total++;
-                if (!replayed.containsKey(name)) missing.merge(l.site, 1, Integer::sum);
+                if (replayed.containsKey(name)) continue;
+                if (CoremodSitesWorld.handledNatively(l.site)) handled.merge(l.site, 1, Integer::sum);
+                else missing.merge(l.site, 1, Integer::sum);
             }
         }
         LOG.info("Legacy coremods put {} hook(s) into their Minecraft's classes; {} hook method(s) are replayed at {} place(s) of the modern game, {} place(s) have no "
-                + "equivalent yet (features of those mods that depend on them do nothing)", total, replayed.size(), sites, missing.size());
+                + "equivalent yet (features of those mods that depend on them do nothing), {} place(s) are performance or bug-fix patches the modern game handles itself",
+                total, replayed.size(), sites, missing.size(), handled.size());
         if ("full".equals(Flags.COREMOD_HOOKS_REPORT.get())) {
             missing.forEach((site, n) -> LOG.info("  no place yet: {} ({} hook(s): {})", site, n, LISTED.get(site).stream().map(l -> l.owner + "." + l.name).distinct().toList()));
+            handled.forEach((site, n) -> LOG.info("  handled by the modern game: {} ({} hook(s)): {}", site, n, CoremodSitesWorld.nativeReason(site)));
         } else {
             missing.forEach((site, n) -> LOG.debug("  no place yet: {} ({} hook(s))", site, n));
         }
@@ -1518,6 +1556,9 @@ public final class CoremodSites {
                 taken[pick] = true;
                 from[i] = pick;
             }
+            // every reference parameter fits only values of its type: a hook typed narrower than its site's value (a mob hook given a
+            // living entity that is no EntityLiving, which the patched 1.7.10 class never passed it) does not apply to that value
+            for (int i = 0; i < types.length; i++) if (from[i] >= 0 && narrowed[i] == null && !types[i].isPrimitive()) narrowed[i] = types[i];
             method.setAccessible(true);
             // fixed arity: a varargs hook (RandomPatches' particle hook ends in int...) would otherwise take its array as one element to collect
             MethodHandle handle = MethodHandles.lookup().unreflect(method).asFixedArity();

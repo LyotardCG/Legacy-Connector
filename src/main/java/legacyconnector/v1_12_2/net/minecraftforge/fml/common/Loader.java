@@ -114,12 +114,16 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) if (modname.equals(c.getModId())) return true;
         String lower = modname.toLowerCase(Locale.ROOT);
         if (lower.equals("forge") || lower.equals("fml") || lower.equals("mcp") || lower.equals("minecraft")) return true;
-        // a mod of the same name for another legacy version is not this one (its integration would crash on it)
-        if (LegacyMods.onlyOtherVersions(modname, "1.12.2")) return false;
-        if (LegacyMods.byLegacyId(modname) != null) return true;
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty() && present.equalsIgnoreCase(modname)) return true;
+        // a mod of the same name for another legacy version is not this one (its integration would crash on it), unless its API is the same there:
+        // then every call links through the cross-version bridge
+        if (LegacyMods.onlyOtherVersions(modname, "1.12.2")) return LegacyMods.crossVersionLinkable(modname, "1.12.2");
+        var record = LegacyMods.byLegacyId(modname);
+        if (record != null) {
+            // a mod that crashed while constructing or in preInit is disabled and its content hidden: other mods' integration skips it
+            return !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                    || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
         }
+        if (org.kylepitcock.legacyconnector.core.LegacyMods.presentOnDisk(modname, "1.12.2")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
         for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
@@ -206,8 +210,8 @@ public class Loader {
         // case-insensitive scan of the growing map for every declared mod id.
         java.util.Set<String> presentIds = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         presentIds.addAll(out.keySet());
-        for (String present : Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
-            if (!present.isEmpty() && presentIds.add(present)) out.put(present, pseudo(present));
+        for (String present : org.kylepitcock.legacyconnector.core.LegacyMods.presentIdsOnDisk("1.12.2")) {
+            if (presentIds.add(present)) out.put(present, pseudo(present));
         }
         return out;
     }

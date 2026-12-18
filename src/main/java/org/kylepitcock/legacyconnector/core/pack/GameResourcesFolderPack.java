@@ -90,12 +90,20 @@ public final class GameResourcesFolderPack extends AbstractPackResources {
         add(event, "legacyconnector_resources_folder", "resources folder", game.resolve("resources"));
         add(event, "legacyconnector_txloader_load", "TXLoader load folder", game.resolve("config/txloader/load"));
         add(event, "legacyconnector_txloader_forceload", "TXLoader forceload folder", game.resolve("config/txloader/forceload"));
+        // textures of 1.12.2 jars used only as API libraries (the loader's LegacyApiLibraries1122): no resource pack covers a library, but add-ons draw
+        // its textures (TAIGA's molten fluids, Tinkers' molten_metal); at the bottom, so any mod's own copy of a texture wins
+        add(event, "legacyconnector_api_library_textures", "API library textures", game.resolve(".legacyconnector/api/assets"), Pack.Position.BOTTOM);
     }
 
     private static void add(AddPackFindersEvent event, String id, String title, Path dir) {
+        add(event, id, title, dir, Pack.Position.TOP);
+    }
+
+    private static void add(AddPackFindersEvent event, String id, String title, Path dir, Pack.Position position) {
         if (!Files.isDirectory(dir)) return;
         Pack.ResourcesSupplier supplier = location -> new GameResourcesFolderPack(location, dir);
-        Pack pack = Pack.readMetaAndCreate(id, Component.literal("Legacy Connector: " + title), true, supplier, PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN);
+        Pack pack = Pack.readMetaAndCreate(id, Component.literal("Legacy Connector: " + title), true, supplier, PackType.CLIENT_RESOURCES, position,
+                PackSource.BUILT_IN);
         if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
     }
 

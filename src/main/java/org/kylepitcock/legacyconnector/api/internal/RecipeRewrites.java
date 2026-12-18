@@ -106,7 +106,7 @@ public final class RecipeRewrites {
             to = RESULTS.get(BuiltInRegistries.ITEM.getKey(made.getItem()).toString());
         }
         if (to == null) return made;
-        ResourceLocation id = ResourceLocation.parse(to);
+        ResourceLocation id = new ResourceLocation(to);
         if (!BuiltInRegistries.ITEM.containsKey(id)) return made;
         return new ItemStack(BuiltInRegistries.ITEM.get(id), made.getCount());
     }
@@ -135,7 +135,7 @@ public final class RecipeRewrites {
         }
         Map<String, String> results = new LinkedHashMap<>();
         for (var e : RESULTS.entrySet()) {
-            if (BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(e.getValue()))) results.put(e.getKey(), e.getValue());
+            if (BuiltInRegistries.ITEM.containsKey(new ResourceLocation(e.getValue()))) results.put(e.getKey(), e.getValue());
         }
         int widened = 0;
         int swapped = 0;

@@ -349,7 +349,60 @@ public final class NeiBridge {
         org.kylepitcock.legacyconnector.compat.mods.railcraft.RailcraftNei.register();
         org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerNei.register();
         org.kylepitcock.legacyconnector.compat.mods.appliedenergistics.AppliedEnergisticsNei.register();
+        LegacyCraftingManagers.register();
+        discoverUnregistered(loader);
         LOG.info("Ran {} NEI plugin(s): {} recipe handler(s), {} hidden item(s)", n, CRAFTING.size(), HIDDEN.size());
+    }
+
+    /**
+     * Recipe handlers a mod ships but its NEI plugin never registers (a crafting-table handler whose class is complete, nothing
+     * names it): every concrete class of a mod file that extends {@code TemplateRecipeHandler} and has a no-argument constructor is registered
+     * for recipes and uses, as its plugin would have. A class that is a subclass or superclass of a registered handler is left out (it would show
+     * that handler's recipes twice), as are the layer's own handler classes. Found from the mod files' scan data (class -> superclass).
+     */
+    private static void discoverUnregistered(ClassLoader loader) {
+        Map<String, String> parent = new java.util.HashMap<>();
+        List<String> candidates = new ArrayList<>();
+        for (var file : ModList.get().getModFiles()) {
+            for (var data : file.getFile().getScanResult().getClasses()) {
+                String name = data.clazz().getClassName();
+                if (data.parent() != null) parent.put(name, data.parent().getClassName());
+                if (!name.startsWith("legacyconnector.") && !name.startsWith("org.kylepitcock.")) candidates.add(name);
+            }
+        }
+        String base = TemplateRecipeHandler.class.getName();
+        List<Class<?>> registered = new ArrayList<>();
+        for (ICraftingHandler h : CRAFTING.values()) registered.add(h.getClass());
+        for (IUsageHandler h : USAGE) registered.add(h.getClass());
+        int found = 0;
+        for (String name : candidates) {
+            // walk the scanned superclasses; the first one outside the mods' files is a layer class (or the JDK's)
+            String up = parent.get(name);
+            int depth = 0;
+            while (up != null && parent.containsKey(up) && !up.startsWith("legacyconnector.") && depth++ < 32) up = parent.get(up);
+            if (up == null || !up.startsWith("legacyconnector.v1_7_10.codechicken.nei.")) continue;
+            try {
+                Class<?> layer = Class.forName(up, false, loader);
+                if (!TemplateRecipeHandler.class.isAssignableFrom(layer) && !up.equals(base)) continue;
+                Class<?> cls = Class.forName(name, false, loader);
+                if (!TemplateRecipeHandler.class.isAssignableFrom(cls) || java.lang.reflect.Modifier.isAbstract(cls.getModifiers())
+                        || cls.isInterface() || (cls.getEnclosingClass() != null && !java.lang.reflect.Modifier.isStatic(cls.getModifiers()))) continue;
+                boolean related = false;
+                for (Class<?> r : registered) related |= r.isAssignableFrom(cls) || cls.isAssignableFrom(r);
+                if (related) continue;
+                var ctor = cls.getDeclaredConstructor();
+                ctor.setAccessible(true);
+                TemplateRecipeHandler h = (TemplateRecipeHandler) ctor.newInstance();
+                registerCraftingHandler(h);
+                registerUsageHandler(h);
+                registered.add(cls);
+                found++;
+                LOG.info("NEI handler {} ({}) was never registered by its mod; registered for recipes and uses", name, h.getRecipeName());
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                LOG.debug("NEI handler candidate {} left out: {}", name, e.toString());
+            }
+        }
+        if (found > 0) LOG.info("Registered {} NEI handler(s) their mods ship but never registered", found);
     }
 
     /**
@@ -442,6 +495,8 @@ public final class NeiBridge {
     public static synchronized List<net.minecraft.world.item.ItemStack> hiddenItems() {
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         for (var s : HIDDEN_MODERN) out.add(s.copy());
+        // subtypes their items stopped listing after init (not NEI's, but hidden the same way)
+        out.addAll(org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.droppedVariantStacks());
         for (ItemStack s : HIDDEN) {
             try {
                 net.minecraft.world.item.ItemStack m = s.mcc$modern();

@@ -11,10 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerRenderer.class)
 public abstract class Am2PlayerModelMixin {
-    @Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V",
+    @Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V",
             at = @At("TAIL"))
     private void legacyconnector$rotateAm2Player(AbstractClientPlayer player, PoseStack pose, float bob,
-            float bodyYaw, float partialTick, float scale, CallbackInfo ci) {
+            float bodyYaw, float partialTick, CallbackInfo ci) {
+        float scale = 1.0F; // Forge 1.20.1: no entity scale attribute
         float roll = Am2Camera.rollFor(player, partialTick);
         // Vanilla has set the body yaw. Roll around the model's own forward axis.
         if (roll != 0.0F) Am2Camera.rotateModel(pose, roll, player.getBbHeight() / scale);

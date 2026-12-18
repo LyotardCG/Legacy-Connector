@@ -102,7 +102,7 @@ public final class MapGenStructures1710 {
             String path = "legacy/" + sanitize(name);
             ResourceLocation id = ResourceLocation.tryBuild(t.namespace, path);
             if (id == null) continue;
-            for (int n = 2; !ids.add(id); n++) id = ResourceLocation.fromNamespaceAndPath(t.namespace, path + "_" + n);
+            for (int n = 2; !ids.add(id); n++) id = new ResourceLocation(t.namespace, path + "_" + n);
             Source s = new Source(g, key, id, biomes(g));
             BY_GENERATOR.put(g, s);
             out.add(s);

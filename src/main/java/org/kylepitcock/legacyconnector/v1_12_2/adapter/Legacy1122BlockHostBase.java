@@ -16,7 +16,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -61,9 +61,7 @@ public interface Legacy1122BlockHostBase {
 
     String mcc$super$getDescriptionId();
 
-    ItemInteractionResult mcc$super$useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit);
-
-    void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation);
+    InteractionResult mcc$super$use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit);
 
     void mcc$super$attack(BlockState state, Level level, BlockPos pos, Player player);
 
@@ -83,7 +81,7 @@ public interface Legacy1122BlockHostBase {
 
     void mcc$super$setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, net.minecraft.world.item.ItemStack stack);
 
-    BlockState mcc$super$playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player);
+    void mcc$super$playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player);
 
     boolean mcc$super$onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, net.minecraft.world.level.material.FluidState fluid);
 
@@ -125,7 +123,7 @@ public interface Legacy1122BlockHostBase {
 
     boolean mcc$super$isFlammable(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction);
 
-    net.neoforged.neoforge.common.util.TriState mcc$super$canSustainPlant(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction facing, BlockState plant);
+    boolean mcc$super$canSustainPlant(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction facing, net.minecraftforge.common.IPlantable modernPlant);
 
     void mcc$super$onBlockExploded(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.Explosion explosion);
 
@@ -135,11 +133,13 @@ public interface Legacy1122BlockHostBase {
 
     BlockState mcc$super$rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation);
 
+    void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation);
+
     float mcc$super$getEnchantPowerBonus(BlockState state, LevelReader level, BlockPos pos);
 
     boolean mcc$super$canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Entity entity);
 
-    net.minecraft.world.level.pathfinder.PathType mcc$super$getBlockPathType(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob);
+    net.minecraft.world.level.pathfinder.BlockPathTypes mcc$super$getBlockPathType(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob);
 
     net.minecraft.world.phys.shapes.VoxelShape mcc$super$getBlockSupportShape(BlockState state, net.minecraft.world.level.BlockGetter getter, BlockPos pos);
 
@@ -151,9 +151,9 @@ public interface Legacy1122BlockHostBase {
 
     void mcc$super$playerDestroy(Level level, Player player, BlockPos pos, BlockState state, BlockEntity blockEntity, net.minecraft.world.item.ItemStack tool);
 
-    net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(LevelReader level, BlockPos pos, BlockState state);
+    net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state);
 
-    net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos, Player player);
+    net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.BlockGetter level, BlockPos pos, Player player);
 
     boolean mcc$super$canBeReplaced(BlockState state, net.minecraft.world.item.context.BlockPlaceContext context);
 
@@ -173,7 +173,12 @@ public interface Legacy1122BlockHostBase {
 
     int mcc$super$getDirectSignal(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction);
 
-    int mcc$super$getExpDrop(BlockState state, LevelAccessor level, BlockPos pos, BlockEntity blockEntity, Entity breaker, net.minecraft.world.item.ItemStack tool);
+    int mcc$super$getExpDrop(BlockState state, LevelReader level, net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch);
+
+    default boolean worldShaped() {
+        Legacy1122BlockCore c = mcc$core();
+        return c != null && c.worldShaped();
+    }
 
     default Block legacy() {
         return mcc$core().legacy();

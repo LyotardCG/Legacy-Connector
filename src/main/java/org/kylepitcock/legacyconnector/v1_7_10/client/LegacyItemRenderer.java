@@ -95,9 +95,11 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").info("GUI item {} ({}): pose translate ({}, {}, {}) scale ({}, {}, {}), type {}",
                     renderer.getClass().getName(), view.getItem().getClass().getSimpleName(), m.m30(), m.m31(), m.m32(), m.m00(), m.m11(), m.m22(), type);
         }
-        // Lock order handler monitor -> render lock, as the chunk mesher's ISBRH capture takes them (IsbrhBlockModel.capture): taking the
-        // render lock first (beginWorld) and the renderer's monitor second deadlocked with a mesh thread that held the monitor
-        // (placing a Thermal Expansion tesseract froze the client: RenderTesseract is item renderer and block handler at once).
+        // Lock order render lock -> handler monitor on every thread (the chunk mesher's ISBRH capture too, IsbrhBlockModel.capture). A renderer
+        // can be item renderer and block handler at once (Thermal Expansion's RenderTesseract), and an item may be drawn inside another
+        // legacy frame that already holds the render lock: any other order deadlocks with a mesh thread.
+        boolean itemLock = RenderContext.holdItemLock(); // capture lock first, then the renderer's monitor (RenderContext.holdItemLock)
+        try {
         synchronized (renderer) {
         pose.pushPose();
         RenderContext.beginItem(pose, buffers, light, overlay);
@@ -139,6 +141,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                         }
                         pose.translate(0, 1, 0);
                         pose.scale(1 / 16F, -1 / 16F, 1 / 16F);
+                        flatInventory = true;
                     }
                     data = new Object[] {renderBlocks};
                 }
@@ -161,7 +164,27 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
             // a renderer that is also a block handler (CodeChickenLib models keep their draw state in statics: Thermal Dynamics' ducts) is not
             // run by the render thread while a mesh thread captures its blocks: ISBRH capture locks the handler (IsbrhBlockModel.capture)
-            renderer.renderItem(type, view, data);
+            // Forge 1.7.10 (ForgeHooksClient.renderInventoryItem) drew a 2D inventory renderer with GL lighting off: lit, the sprite
+            // sheets of Reika's items took only the ambient light of the slot's flat lighting and came out darker than in 1.7.10
+            boolean lightingBefore = RenderContext.isLightingEnabled();
+            if (flatInventory) RenderContext.setLighting(false);
+            if (context == ItemDisplayContext.GUI) RenderContext.beginSlotItem();
+            try {
+                ItemDrawHooks.before(view);
+                boolean audit = org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass());
+                long quads0 = audit ? RenderContext.quadCount() : 0;
+                Object outerDrawing = DRAWING.get();
+                DRAWING.set(type == ItemRenderType.INVENTORY ? view.getItem() : outerDrawing);
+                try {
+                    renderer.renderItem(type, view, data);
+                } finally {
+                    DRAWING.set(outerDrawing);
+                }
+                if (audit) org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampled("item", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
+            } finally {
+                if (flatInventory) RenderContext.setLighting(lightingBefore);
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem();
+            }
         } catch (RuntimeException | LinkageError e) {
             // a broken legacy renderer must not take the inventory down
             logOnce(renderer.getClass().getName(), e);
@@ -170,6 +193,9 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             RenderContext.endItem();
             pose.popPose();
         }
+        }
+        } finally {
+            RenderContext.releaseItemLock(itemLock);
         }
     }
 
@@ -203,8 +229,22 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             textures.bindTexture(textures.getResourceLocation(view.getItemSpriteNumber()));
             pose.translate(0, 0, 8.5F / 16F);
             int passes = item.requiresMultipleRenderPasses() ? item.getRenderPasses(view.getItemDamage()) : 1;
+            // a held item's icon came from the holder in 1.7.10 (EntityPlayer.getItemIcon): getIcon(stack, pass, player, usingItem,
+            // useRemaining) - a mod bow's pulling icons, with the arrow on them, were chosen there
+            var holder = HeldItemHolder.current() instanceof net.minecraft.world.entity.player.Player pl ? pl : null;
+            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer legacyHolder = null;
+            ItemStack usingItem = null;
+            int useRemaining = 0;
+            if (holder != null) {
+                legacyHolder = (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(holder);
+                if (holder.isUsingItem()) {
+                    usingItem = ItemStack.mcc$wrap(holder.getUseItem());
+                    useRemaining = holder.getUseItemRemainingTicks();
+                }
+            }
             for (int pass = 0; pass < passes; pass++) {
-                var icon = item.requiresMultipleRenderPasses() ? item.getIcon(view, pass) : view.getIconIndex();
+                var icon = legacyHolder != null ? item.getIcon(view, pass, legacyHolder, usingItem, useRemaining)
+                        : item.requiresMultipleRenderPasses() ? item.getIcon(view, pass) : view.getIconIndex();
                 if (icon == null) continue;
                 int color = item.getColorFromItemStack(view, pass);
                 legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F, 1F);
@@ -232,7 +272,9 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
         var handler = legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderId);
         if (handler == null) return false;
-        synchronized (handler) { // same lock order as renderByItem
+        boolean itemLock = RenderContext.holdItemLock(); // capture lock first, then the renderer's monitor (RenderContext.holdItemLock)
+        try {
+        synchronized (handler) {
         pose.pushPose();
         RenderContext.beginItem(pose, buffers, light, overlay);
         try {
@@ -270,6 +312,9 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             RenderContext.endItem();
             pose.popPose();
         }
+        }
+        } finally {
+            RenderContext.releaseItemLock(itemLock);
         }
     }
 

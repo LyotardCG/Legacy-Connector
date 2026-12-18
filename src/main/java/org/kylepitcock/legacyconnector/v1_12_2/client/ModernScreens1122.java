@@ -88,11 +88,11 @@ public final class ModernScreens1122 {
                 return;
             }
             net.minecraft.resources.ResourceLocation wanted = switch (type.getName()) {
-                case "default" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("normal");
-                case "flat" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("flat");
-                case "largeBiomes" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("large_biomes");
-                case "amplified" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("amplified");
-                case "debug_all_block_states" -> net.minecraft.resources.ResourceLocation.withDefaultNamespace("debug_all_block_states");
+                case "default" -> new net.minecraft.resources.ResourceLocation("normal");
+                case "flat" -> new net.minecraft.resources.ResourceLocation("flat");
+                case "largeBiomes" -> new net.minecraft.resources.ResourceLocation("large_biomes");
+                case "amplified" -> new net.minecraft.resources.ResourceLocation("amplified");
+                case "debug_all_block_states" -> new net.minecraft.resources.ResourceLocation("debug_all_block_states");
                 default -> type.mcc$owner == null ? null : type.mcc$presetId();
             };
             var state = create.getUiState();

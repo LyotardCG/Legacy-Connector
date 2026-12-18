@@ -22,10 +22,10 @@ public final class ClientCommands1710 {
     private ClientCommands1710() {}
 
     public static void register() {
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(ClientCommands1710::onRegister);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ClientCommands1710::onRegister);
     }
 
-    private static void onRegister(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
+    private static void onRegister(net.minecraftforge.client.event.RegisterClientCommandsEvent e) {
         for (ICommand command : java.util.List.copyOf(ClientCommandHandler.instance.mcc$commands())) {
             java.util.List<String> names = new java.util.ArrayList<>();
             try {

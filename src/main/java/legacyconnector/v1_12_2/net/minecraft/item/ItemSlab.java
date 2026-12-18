@@ -40,7 +40,9 @@ public class ItemSlab extends ItemBlock {
     @Override
     public EnumActionResult onItemUse(EntityPlayer player, World worldIn, BlockPos pos, EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
         ItemStack itemstack = player.getHeldItem(hand);
-        if (itemstack.isEmpty() || !player.canPlayerEdit(pos.offset(facing), facing, itemstack)) return EnumActionResult.FAIL;
+        if (itemstack.isEmpty()) return EnumActionResult.FAIL;
+        if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.slabUseAllowed(worldIn, pos, facing, itemstack)) return EnumActionResult.FAIL; // coremod hook site (no-op unless listed)
+        if (!player.canPlayerEdit(pos.offset(facing), facing, itemstack)) return EnumActionResult.FAIL;
         Comparable<?> comparable = singleSlab.getTypeForItem(itemstack);
         IBlockState iblockstate = worldIn.getBlockState(pos);
         if (iblockstate.getBlock() == singleSlab) {

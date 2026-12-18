@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyBiomeSource1122 extends BiomeSource {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Biomes1122");
-    public static final MapCodec<LegacyBiomeSource1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyBiomeSource1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("dimension").forGetter(s -> s.dimension),
             Biome.LIST_CODEC.fieldOf("biomes").forGetter(s -> s.biomes)).apply(i, LegacyBiomeSource1122::new));
 
@@ -82,7 +82,7 @@ public class LegacyBiomeSource1122 extends BiomeSource {
     private Holder<Biome> fallback() {
         Holder<Biome> f = fallback;
         if (f == null) {
-            f = byKey().get(ResourceLocation.withDefaultNamespace("plains"));
+            f = byKey().get(new ResourceLocation("plains"));
             if (f == null) f = biomes.stream().findFirst().orElseThrow();
             fallback = f;
         }

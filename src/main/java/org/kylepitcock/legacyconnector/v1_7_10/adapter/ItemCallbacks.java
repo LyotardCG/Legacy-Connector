@@ -197,7 +197,11 @@ public final class ItemCallbacks {
                 else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemTool tool) now = tool.getDamageVsEntity(legacyTarget, view);
                 else return 0.0F;
             }
-            return now - registeredAttackDamage(source);
+            float registered = registeredAttackDamage(source);
+            // a sword was registered 1 below its legacy damage (items.modernCombat, as 1.9 did to swords): the per-hit answer keeps that
+            if (registered > 0 && legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword
+                    && !Double.isNaN(org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.legacyAttackSpeed(legacy))) now -= 1.0F;
+            return now - registered;
         } catch (RuntimeException | LinkageError e) {
             if (DAMAGE_FAILED.add(legacy.getClass())) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("{}.getDamageVsEntity failed; its registered damage is used: {}", legacy.getClass().getName(), e.toString());
@@ -333,7 +337,7 @@ public final class ItemCallbacks {
             // Names are built for every item at once (the creative search), and a mod's name can depend on another mod that
             // failed to load (BuildCraft facades of MCFrames frames): a broken name must never take the game down.
             // once per item class (a first handful of unrelated failures must not hide a whole mod's items), plus the first few of any
-            if (NAME_FAILED.add(legacy.getClass().getName()) || TOOLTIP_FAILURES.incrementAndGet() <= 5) {
+            if (QUIET_NAMES.get() == null && (NAME_FAILED.add(legacy.getClass().getName()) || TOOLTIP_FAILURES.incrementAndGet() <= 5)) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Name of {} ({}) failed: {}", legacy, legacy.getClass().getName(), e.toString(), e);
             }
             // A name that depends on stack data the stack lacks (an item whose name reads its NBT, shown without it) still has the

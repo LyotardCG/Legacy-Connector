@@ -50,7 +50,7 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
     private static final int MAX_PIECES = 64;
     private static final java.util.concurrent.atomic.AtomicInteger REPORTED = new java.util.concurrent.atomic.AtomicInteger();
 
-    public static final MapCodec<LegacyVillagePoolElement1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyVillagePoolElement1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("handler").forGetter(e -> e.handler),
             Codec.STRING.fieldOf("village").forGetter(e -> e.village),
             BoundingBox.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(e -> e.streets),

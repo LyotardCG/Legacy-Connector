@@ -138,7 +138,7 @@ public final class SubtypeBlocks1122 {
 
     private static void split(Block legacy, Map<Integer, Set<String>> ores) {
         var base = BlockBridge1122.modern(legacy);
-        if (ores == null || base == null || base.getClass() != Legacy1122Block.class) return;
+        if (ores == null || base == null || base.getClass() != org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122PlainBlock.class) return;
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(base);
         if ("minecraft".equals(id.getNamespace()) || "legacyconnector".equals(id.getNamespace())) return;
         Item item = ItemBridge1122.itemOf(legacy);

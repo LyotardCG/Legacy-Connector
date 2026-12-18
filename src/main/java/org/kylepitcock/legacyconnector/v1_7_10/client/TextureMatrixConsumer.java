@@ -8,7 +8,7 @@ import org.joml.Vector4f;
  * Applies the legacy texture matrix ({@code glMatrixMode(GL_TEXTURE)} with translate/scale) to the texture coordinates of model boxes.
  * Legacy renderers map a model's 0-1 UVs onto an atlas sprite this way (a wall hole drawn with the block atlas bound); the boxes reach the
  * buffer without passing the quad path that applies the matrix, so without this the model showed the whole atlas. The matrix is copied at
- * the moment of the draw. (1.20.1 VertexConsumer API.)
+ * the moment of the draw.
  */
 final class TextureMatrixConsumer implements VertexConsumer {
     private final VertexConsumer delegate;

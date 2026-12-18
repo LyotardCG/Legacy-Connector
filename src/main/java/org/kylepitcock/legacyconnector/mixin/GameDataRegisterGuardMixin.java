@@ -2,8 +2,8 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.neoforged.bus.api.Event;
-import net.neoforged.neoforge.registries.GameData;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.registries.GameData;
 import org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

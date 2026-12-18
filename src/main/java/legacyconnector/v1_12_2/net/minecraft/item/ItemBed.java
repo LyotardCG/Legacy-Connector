@@ -23,7 +23,7 @@ public class ItemBed extends Item {
         if (facing != EnumFacing.UP) return EnumActionResult.FAIL;
         int meta = player.getHeldItem(hand).getMetadata();
         var color = net.minecraft.world.item.DyeColor.byId(EnumDyeColor.byMetadata(meta).getMetadata());
-        var bed = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(color.getName() + "_bed"));
+        var bed = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(color.getName() + "_bed"));
         return mcc$useOnModern(bed, player, worldIn, pos, hand, facing, hitX, hitY, hitZ);
     }
 

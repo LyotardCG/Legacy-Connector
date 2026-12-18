@@ -3,7 +3,7 @@ package org.kylepitcock.legacyconnector.mixin.compat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.resources.ReloadableResourceManager;
-import net.neoforged.neoforge.client.loading.ClientModLoader;
+import net.minecraftforge.client.loading.ClientModLoader;
 import org.kylepitcock.legacyconnector.compat.betterquesting.StencilBootstrap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

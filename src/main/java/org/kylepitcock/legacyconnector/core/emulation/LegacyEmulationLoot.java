@@ -1,6 +1,6 @@
 package org.kylepitcock.legacyconnector.core.emulation;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.world.item.Item;
@@ -13,19 +13,19 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.common.loot.LootModifier;
-import net.minecraftforge.registries.DeferredHolder;
+import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.NeoForgeRegistries;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Loot of legacy emulation mode ({@link LegacyEmulation}): an ore ({@code c:ores}, any mod) whose drops hold raw materials drops one of
  * itself in their place, and the game's copper items leave every loot table. Does nothing when those switches are off.
  */
 public final class LegacyEmulationLoot extends LootModifier {
-    public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> REGISTER =
-            DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, "legacyconnector");
-    public static final MapCodec<LegacyEmulationLoot> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst).apply(inst, LegacyEmulationLoot::new));
-    public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<LegacyEmulationLoot>> SERIALIZER =
+    public static final DeferredRegister<Codec<? extends IGlobalLootModifier>> REGISTER =
+            DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, "legacyconnector");
+    public static final Codec<LegacyEmulationLoot> CODEC = RecordCodecBuilder.create(inst -> codecStart(inst).apply(inst, LegacyEmulationLoot::new));
+    public static final RegistryObject<Codec<LegacyEmulationLoot>> SERIALIZER =
             REGISTER.register("legacy_emulation", () -> CODEC);
     public static final String MODIFIER_JSON = "{\"type\":\"legacyconnector:legacy_emulation\",\"conditions\":[]}";
 
@@ -47,7 +47,7 @@ public final class LegacyEmulationLoot extends LootModifier {
     }
 
     @Override
-    public MapCodec<? extends IGlobalLootModifier> codec() {
+    public Codec<? extends IGlobalLootModifier> codec() {
         return CODEC;
     }
 }

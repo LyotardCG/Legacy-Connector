@@ -3,7 +3,7 @@ package org.kylepitcock.legacyconnector.v1_7_10.bridge;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.util.TriState;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 
@@ -18,10 +18,10 @@ public final class SneakUse1710 {
 
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, (PlayerInteractEvent.RightClickBlock e) -> {
-            if (e.getHand() != InteractionHand.MAIN_HAND || !e.getUseBlock().isDefault()) return;
+            if (e.getHand() != InteractionHand.MAIN_HAND || e.getUseBlock() != Event.Result.DEFAULT) return;
             var player = e.getEntity();
             if (!player.isSecondaryUseActive() || !player.getMainHandItem().isEmpty() || player.getOffhandItem().isEmpty()) return;
-            if (e.getLevel().getBlockState(e.getPos()).getBlock() instanceof LegacyBlockAdapter) e.setUseBlock(TriState.TRUE);
+            if (e.getLevel().getBlockState(e.getPos()).getBlock() instanceof LegacyBlockAdapter) e.setUseBlock(Event.Result.ALLOW);
         });
     }
 }

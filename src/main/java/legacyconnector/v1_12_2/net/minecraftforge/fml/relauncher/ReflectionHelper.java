@@ -103,9 +103,11 @@ public class ReflectionHelper {
             try {
                 return Dummy.class.getField("value");
             } catch (NoSuchFieldException e) {
+                org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
                 throw new UnableToFindFieldException(fieldNames, e);
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
         throw new UnableToFindFieldException(fieldNames, null);
     }
 
@@ -169,9 +171,11 @@ public class ReflectionHelper {
             try {
                 return Dummy.class.getMethod("noop", Object[].class);
             } catch (NoSuchMethodException e) {
+                org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
                 throw new UnableToFindMethodException(methodNames, e);
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
         throw new UnableToFindMethodException(methodNames, null);
     }
 
@@ -218,7 +222,8 @@ public class ReflectionHelper {
         try {
             Field f = indexed(classToAccess, fieldIndex);
             if (f.getDeclaringClass() == Dummy.class) return;
-            f.set(instance, value);
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
+            else f.set(instance, value);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new UnableToAccessFieldException(new String[] {"#" + fieldIndex}, e);
         }
@@ -274,6 +279,7 @@ public class ReflectionHelper {
                 // try the next name
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", classNames));
         throw new RuntimeException("Could not find any of " + java.util.Arrays.toString(classNames));
     }
 }

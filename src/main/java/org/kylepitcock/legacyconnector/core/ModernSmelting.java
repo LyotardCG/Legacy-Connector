@@ -99,7 +99,7 @@ public final class ModernSmelting {
                 JsonElement json = JsonParser.parseReader(in);
                 if (json.isJsonObject()) {
                     String path = id.getPath(); // tags/items/<name>.json (1.20.1 folder)
-                    tags.put(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path.substring("tags/items/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                    tags.put(new ResourceLocation(id.getNamespace(), path.substring("tags/items/".length(), path.length() - ".json".length())), json.getAsJsonObject());
                 }
             } catch (IOException | RuntimeException e) {
                 // an unreadable tag is left out

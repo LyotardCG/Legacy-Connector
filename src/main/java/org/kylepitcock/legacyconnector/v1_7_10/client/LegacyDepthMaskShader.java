@@ -17,7 +17,7 @@ final class LegacyDepthMaskShader {
         shader = null; // A resource reload closes the previous program.
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath("legacyconnector", "depth_mask"), DefaultVertexFormat.NEW_ENTITY),
+                    new ResourceLocation("legacyconnector", "depth_mask"), DefaultVertexFormat.NEW_ENTITY),
                     loaded -> shader = loaded);
         } catch (IOException | RuntimeException error) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Could not load GUI depth mask shader", error);

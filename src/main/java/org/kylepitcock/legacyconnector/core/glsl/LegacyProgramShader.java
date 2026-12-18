@@ -73,15 +73,15 @@ public final class LegacyProgramShader extends ShaderInstance {
         String json = "{\"vertex\":\"legacyconnector:" + name + "\",\"fragment\":\"legacyconnector:" + name + "\",\"samplers\":" + samplers
                 + ",\"uniforms\":[" + uniforms + "]}";
         Map<ResourceLocation, byte[]> files = new HashMap<>();
-        files.put(ResourceLocation.fromNamespaceAndPath("legacyconnector", "shaders/core/" + name + ".json"), json.getBytes(StandardCharsets.UTF_8));
-        files.put(ResourceLocation.fromNamespaceAndPath("legacyconnector", "shaders/core/" + name + ".vsh"), vs.getBytes(StandardCharsets.UTF_8));
-        files.put(ResourceLocation.fromNamespaceAndPath("legacyconnector", "shaders/core/" + name + ".fsh"), fs.getBytes(StandardCharsets.UTF_8));
+        files.put(new ResourceLocation("legacyconnector", "shaders/core/" + name + ".json"), json.getBytes(StandardCharsets.UTF_8));
+        files.put(new ResourceLocation("legacyconnector", "shaders/core/" + name + ".vsh"), vs.getBytes(StandardCharsets.UTF_8));
+        files.put(new ResourceLocation("legacyconnector", "shaders/core/" + name + ".fsh"), fs.getBytes(StandardCharsets.UTF_8));
         var pack = Minecraft.getInstance().getVanillaPackResources();
         ResourceProvider provider = rl -> {
             byte[] b = files.get(rl);
             return b == null ? Optional.empty() : Optional.of(new Resource(pack, () -> new ByteArrayInputStream(b)));
         };
-        return new LegacyProgramShader(provider, ResourceLocation.fromNamespaceAndPath("legacyconnector", name), format, p, l);
+        return new LegacyProgramShader(provider, new ResourceLocation("legacyconnector", name), format, p, l);
     }
 
     /** The fixed-function alpha test of the next draws: the reference alpha has to be above, negative for no test. */

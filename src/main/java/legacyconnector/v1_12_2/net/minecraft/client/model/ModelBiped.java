@@ -84,11 +84,15 @@ public class ModelBiped extends ModelBase {
             bipedHeadwear.render(scale);
         }
         GlStateManager.popMatrix();
+        var renderSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_RENDER; // coremod hook site (no-op unless listed)
+        if (renderSite.listed() && renderSite.active()) renderSite.fire(this, entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
     }
 
     @Override
     public void setRotationAngles(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scaleFactor, Entity entityIn) {
         boolean flying = EntityPose1122.elytraTicks(entityIn) > 4;
+        var pointsSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_POINTS; // coremod hook site (no-op unless listed)
+        if (pointsSite.listed() && pointsSite.active()) pointsSite.fire(this, entityIn);
         bipedHead.rotateAngleY = netHeadYaw * 0.017453292F;
         bipedHead.rotateAngleX = flying ? -((float) Math.PI / 4F) : headPitch * 0.017453292F;
         bipedBody.rotateAngleY = 0.0F;
@@ -207,6 +211,8 @@ public class ModelBiped extends ModelBase {
             bipedLeftArm.rotateAngleX = -((float) Math.PI / 2F) + bipedHead.rotateAngleX;
         }
         copyModelAngles(bipedHead, bipedHeadwear);
+        var anglesSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_ANGLES; // coremod hook site (no-op unless listed)
+        if (anglesSite.listed() && anglesSite.active()) anglesSite.fire(this, entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor);
     }
 
     @Override

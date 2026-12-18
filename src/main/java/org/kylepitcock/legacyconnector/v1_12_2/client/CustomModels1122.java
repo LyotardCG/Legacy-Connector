@@ -327,9 +327,18 @@ public final class CustomModels1122 {
                     }
                     continue;
                 }
-                var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.defaultBlockState().setValue(org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block.META, variant.meta()));
-                var stateLocation = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
-                models.put(stateLocation, withJsonParts(variant.source(), models.get(stateLocation), Models1122.modern(baked)));
+                var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.stateForMeta(variant.meta()));
+                BakedModel modern = Models1122.modern(baked);
+                models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state), modern);
+                // the values that no state is saved as are drawn as the state the block reads them as (Assets1122.metaAliases)
+                int[] alias = org.kylepitcock.legacyconnector.v1_12_2.Assets1122.metaAliases(variant.block());
+                if (alias != null) {
+                    for (int m = 0; m < 16; m++) {
+                        if (m == variant.meta() || alias[m] != variant.meta()) continue;
+                        var other = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.stateForMeta(m));
+                        models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(other), modern);
+                    }
+                }
             } catch (RuntimeException | LinkageError ex) {
                 LOG.warn("Could not bake the loader model {}:{} of {} meta {} ({}): {}", variant.ns(), variant.path(), variant.block(), variant.meta(),
                         variant.source(), ex.toString(), ex);

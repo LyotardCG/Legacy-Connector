@@ -23,7 +23,7 @@ public final class TestWindow {
     public static synchronized void register() {
         if (registered || !hidden()) return;
         registered = true;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Pre e) -> hide(Minecraft.getInstance()));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> hide(Minecraft.getInstance()));
     }
 
     /** Hides the window and releases the mouse (call on the render thread; again whenever something showed it). */

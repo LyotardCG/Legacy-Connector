@@ -338,7 +338,7 @@ public final class RecipeBridge {
                 byte[] bytes = GSON.toJson(withTagConditions(json)).getBytes(StandardCharsets.UTF_8);
                 out.put("data/" + ns + "/recipe/" + path + ".json", () -> bytes);
                 if (spec instanceof Smelting) keepModernSmelt(out, json);
-                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ns, path);
+                ResourceLocation id = new ResourceLocation(ns, path);
                 ids.put(source, id);
                 jsons.put(id, json);
             } catch (RuntimeException e) {
@@ -692,7 +692,7 @@ public final class RecipeBridge {
             org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.widen(ids);
             // a mod ore's deepslate variant is that ore: recipes take it
             for (String id : new ArrayList<>(ids)) {
-                var ore = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+                var ore = BuiltInRegistries.ITEM.get(new ResourceLocation(id));
                 var twin = TwinOreItems1710.twinItem(ore);
                 if (twin == null) twin = org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.deepslateOreItem(ore);
                 if (twin != null) ids.add(BuiltInRegistries.ITEM.getKey(twin).toString());
@@ -780,8 +780,8 @@ public final class RecipeBridge {
             }
         }
         oreGroundTags(items, blockTags, oreItems, oreNamesOf);
-        items.tags().forEach((tag, ids) -> putTag(out, "item", ResourceLocation.parse(tag), ids));
-        blockTags.tags().forEach((tag, ids) -> putTag(out, "block", ResourceLocation.parse(tag), ids));
+        items.tags().forEach((tag, ids) -> putTag(out, "item", new ResourceLocation(tag), ids));
+        blockTags.tags().forEach((tag, ids) -> putTag(out, "block", new ResourceLocation(tag), ids));
     }
 
     /**

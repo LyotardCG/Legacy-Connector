@@ -8,7 +8,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
  * {@link #addOrUpdate} goes to the modern system toast of the same kind; instances a mod adds itself draw the modern system toast frame.
  */
 public class SystemToast implements IToast {
-    private static final net.minecraft.resources.ResourceLocation BACKGROUND = net.minecraft.resources.ResourceLocation.withDefaultNamespace("toast/system");
+    private static final net.minecraft.resources.ResourceLocation BACKGROUND = new net.minecraft.resources.ResourceLocation("toast/system");
     private final Type type;
     private String title;
     private String subtitle;

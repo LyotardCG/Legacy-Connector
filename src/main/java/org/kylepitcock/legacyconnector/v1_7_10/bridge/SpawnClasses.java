@@ -44,7 +44,7 @@ final class SpawnClasses {
         String name = EntityList.classToStringMapping.get(cls);
         if (name == null) return null;
         String id = RENAMED.getOrDefault(name, snake(name));
-        return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.withDefaultNamespace(id)).orElse(null);
+        return BuiltInRegistries.ENTITY_TYPE.getOptional(new ResourceLocation(id)).orElse(null);
     }
 
     /** The legacy class of a modern entity type: the mod's class, vanilla's 1.7.10 class, or the closest legacy base. */

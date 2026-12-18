@@ -1,7 +1,7 @@
 package org.kylepitcock.legacyconnector.mixin.compat;
 
 import java.util.function.Supplier;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;

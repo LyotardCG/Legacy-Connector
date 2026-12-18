@@ -356,7 +356,7 @@ public final class FoundryTinkers1710 {
 
     private static String nativeFluidOf(Fluid fluid) {
         if (fluid == null) return null;
-        return FoundryData1710.nativeFluid(fluid.getName(), id -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.parse(id)));
+        return FoundryData1710.nativeFluid(fluid.getName(), id -> BuiltInRegistries.FLUID.containsKey(new ResourceLocation(id)));
     }
 
     private static Set<String> nativeAlloys;

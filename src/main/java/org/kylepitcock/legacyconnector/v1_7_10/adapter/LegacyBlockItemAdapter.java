@@ -35,7 +35,7 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     private volatile LegacyBlockAdapter flattened;
 
     public LegacyBlockItemAdapter(LegacyBlockAdapter block, Item legacy, int meta, Properties properties) {
-        super(block, properties);
+        super(block.block(), properties);
         this.legacy = legacy;
         this.meta = meta;
         this.customName = LegacyBlockAdapter.overrides(legacy, "getItemStackDisplayName", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
@@ -50,7 +50,7 @@ public class LegacyBlockItemAdapter extends BlockItem implements LegacyItemHolde
     @Override
     public net.minecraft.world.level.block.Block getBlock() {
         LegacyBlockAdapter f = flattened;
-        return f != null ? f : super.getBlock();
+        return f != null ? f.block() : super.getBlock();
     }
 
     /** Points this subtype at its flattened block (null: back to the base block); the caller updates {@code Item.BY_BLOCK}. */

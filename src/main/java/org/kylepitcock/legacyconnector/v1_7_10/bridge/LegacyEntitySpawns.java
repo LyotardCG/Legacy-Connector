@@ -73,22 +73,22 @@ public final class LegacyEntitySpawns {
         Map<ResourceLocation, Integer> r = reverse;
         if (r == null) {
             java.util.Map<ResourceLocation, Integer> m = new java.util.HashMap<>();
-            new java.util.TreeMap<>(VANILLA).forEach((id, name) -> m.putIfAbsent(ResourceLocation.withDefaultNamespace(name), id));
-            m.put(ResourceLocation.withDefaultNamespace("meadow"), 1);
-            m.put(ResourceLocation.withDefaultNamespace("cherry_grove"), 4);
-            m.put(ResourceLocation.withDefaultNamespace("grove"), 30);
-            m.put(ResourceLocation.withDefaultNamespace("snowy_slopes"), 13);
-            m.put(ResourceLocation.withDefaultNamespace("frozen_peaks"), 13);
-            m.put(ResourceLocation.withDefaultNamespace("jagged_peaks"), 13);
-            m.put(ResourceLocation.withDefaultNamespace("stony_peaks"), 3);
-            m.put(ResourceLocation.withDefaultNamespace("mangrove_swamp"), 6);
-            m.put(ResourceLocation.withDefaultNamespace("lush_caves"), 4);
-            m.put(ResourceLocation.withDefaultNamespace("dripstone_caves"), 1);
-            m.put(ResourceLocation.withDefaultNamespace("deep_dark"), 1);
-            m.put(ResourceLocation.withDefaultNamespace("soul_sand_valley"), 8);
-            m.put(ResourceLocation.withDefaultNamespace("crimson_forest"), 8);
-            m.put(ResourceLocation.withDefaultNamespace("warped_forest"), 8);
-            m.put(ResourceLocation.withDefaultNamespace("basalt_deltas"), 8);
+            new java.util.TreeMap<>(VANILLA).forEach((id, name) -> m.putIfAbsent(new ResourceLocation(name), id));
+            m.put(new ResourceLocation("meadow"), 1);
+            m.put(new ResourceLocation("cherry_grove"), 4);
+            m.put(new ResourceLocation("grove"), 30);
+            m.put(new ResourceLocation("snowy_slopes"), 13);
+            m.put(new ResourceLocation("frozen_peaks"), 13);
+            m.put(new ResourceLocation("jagged_peaks"), 13);
+            m.put(new ResourceLocation("stony_peaks"), 3);
+            m.put(new ResourceLocation("mangrove_swamp"), 6);
+            m.put(new ResourceLocation("lush_caves"), 4);
+            m.put(new ResourceLocation("dripstone_caves"), 1);
+            m.put(new ResourceLocation("deep_dark"), 1);
+            m.put(new ResourceLocation("soul_sand_valley"), 8);
+            m.put(new ResourceLocation("crimson_forest"), 8);
+            m.put(new ResourceLocation("warped_forest"), 8);
+            m.put(new ResourceLocation("basalt_deltas"), 8);
             r = reverse = m;
         }
         Integer id = r.get(modern);
@@ -109,16 +109,16 @@ public final class LegacyEntitySpawns {
         if (biome == null) return null;
         if (biome.mcc$isModBiome()) return biome.mcc$modernId();
         String v = VANILLA.get(biome.biomeID);
-        return v == null ? null : ResourceLocation.withDefaultNamespace(v);
+        return v == null ? null : new ResourceLocation(v);
     }
 
     /** Matches the same exact biome ids and optional common-family tags used by spawn data generation. */
     public static boolean matchesBiome(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome,Iterable<String> ids) {
         for(String value:ids){
-            ResourceLocation id=ResourceLocation.parse(value);
+            ResourceLocation id=new ResourceLocation(value);
             if(biome.is(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME,id)))return true;
             String common=id.getNamespace().equals("minecraft")?COMMON_TAGS.get(id.getPath()):null;
-            if(common!=null&&biome.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME,ResourceLocation.parse(common))))return true;
+            if(common!=null&&biome.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME,new ResourceLocation(common))))return true;
         }
         return false;
     }
@@ -188,7 +188,7 @@ public final class LegacyEntitySpawns {
         Set<String> seen = new LinkedHashSet<>();
         for (String b : biomes) {
             if (seen.add(b)) values.add(b);
-            ResourceLocation rl = ResourceLocation.parse(b);
+            ResourceLocation rl = new ResourceLocation(b);
             String common = rl.getNamespace().equals("minecraft") ? COMMON_TAGS.get(rl.getPath()) : null;
             if (common != null && seen.add("#" + common)) {
                 JsonObject opt = new JsonObject();
@@ -204,15 +204,16 @@ public final class LegacyEntitySpawns {
     }
 
     public static void contribute(Map<String, Supplier<byte[]>> out) {
+        fortressSpawns(out);
         Set<ResourceLocation> generated = new java.util.HashSet<>();
         for (BiomeGenBase b : LegacyBiomes.allModBiomes()) generated.add(b.mcc$modernId());
         int n = 0;
         List<EntityRegistry.Spawn> spawns = new ArrayList<>(EntityRegistry.mcc$spawns());
         spawns.addAll(vanillaListAdditions(spawns));
+        collectListed();
         for (EntityRegistry.Spawn s : spawns) {
             LegacyHosts.Info info = LegacyHosts.info(s.entityClass());
             if (info == null || s.weight() <= 0) continue;
-            adoptCategory(info.type(), s.type().mcc$modern());
             Set<String> biomes = new LinkedHashSet<>();
             for (BiomeGenBase b : s.biomes()) {
                 ResourceLocation id = modernBiome(b);
@@ -232,6 +233,30 @@ public final class LegacyEntitySpawns {
             json.add("spawners", spawner);
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/legacyconnector/neoforge/biome_modifier/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json", () -> bytes);
+        }
+    }
+
+    /** Mod mobs coremods added to the fortress spawn list ({@link CoremodSitesWorld#FORTRESS_SPAWNS}): spawn overrides of the modern fortress. */
+    private static void fortressSpawns(Map<String, Supplier<byte[]>> out) {
+        if (!CoremodSitesWorld.FORTRESS_SPAWNS.listed()) return;
+        int n = 0;
+        for (Object o : new legacyconnector.v1_7_10.net.minecraft.world.gen.structure.MapGenNetherBridge().getSpawnList()) {
+            if (!(o instanceof BiomeGenBase.SpawnListEntry e) || e.itemWeight <= 0) continue;
+            LegacyHosts.Info info = LegacyHosts.info(e.entityClass);
+            if (info == null) continue; // vanilla's own fortress mobs
+            adoptMiscCategory(info.type(), net.minecraft.world.entity.MobCategory.MONSTER);
+            JsonObject json = new JsonObject();
+            json.addProperty("type", "neoforge:add_spawns");
+            json.addProperty("structures", "minecraft:fortress");
+            JsonObject spawner = new JsonObject();
+            spawner.addProperty("type", info.id().toString());
+            spawner.addProperty("weight", e.itemWeight);
+            spawner.addProperty("minCount", Math.max(1, e.minGroupCount));
+            spawner.addProperty("maxCount", Math.max(Math.max(1, e.minGroupCount), e.maxGroupCount));
+            json.add("spawners", spawner);
+            byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+            out.put("data/legacyconnector/neoforge/structure_modifier/fortress_spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json",
+                    () -> bytes);
         }
     }
 
@@ -286,7 +311,7 @@ public final class LegacyEntitySpawns {
         if (type != null && type.getCategory() == net.minecraft.world.entity.MobCategory.MISC && LegacyHosts.info(type) != null) adoptCategory(type, wanted);
     }
 
-    private static void adoptCategory(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
+    static void adoptCategory(net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.entity.MobCategory wanted) {
         if (type == null || wanted == null || type.getCategory() == wanted) return;
         try {
             java.lang.reflect.Field f = org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(net.minecraft.world.entity.EntityType.class, "category");

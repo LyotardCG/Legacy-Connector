@@ -62,6 +62,7 @@ public final class LegacyMods {
         }
         MODS.add(mod);
         orderCache = null;
+        families = null;
         BY_LEGACY_ID.put(mod.legacyId.toLowerCase(Locale.ROOT), mod);
     }
 
@@ -315,11 +316,95 @@ public final class LegacyMods {
         return other;
     }
 
-    /** True when at least one loaded legacy mod runs on the platform family of {@code version} (see {@link #family}). */
-    public static synchronized boolean hasFamily(String version) {
-        String wanted = family(version);
-        for (LegacyModRecord mod : MODS) if (family(mod.version).equals(wanted)) return true;
+    /**
+     * Whether a mod that only another legacy version has still counts as loaded for {@code version}'s mods: the loader found that every member their
+     * jars call on its classes exists (CrossVersionFit), so the calls link through the cross-version bridge. A mod whose API was rewritten between
+     * the versions stays absent for them, as do mods that failed to load.
+     */
+    /**
+     * True when a legacy mod {@code id} is on disk for mods of {@code version} (the loader's present list, read before any mod is
+     * registered): an entry of the same version family, an untagged one (bridged libraries, declared APIs), or a mod of another family
+     * whose API links for this one ({@link #crossVersionLinkable}). A 1.12.2 jar or API library is no 1.7.10 mod: 1.7.10 integrations
+     * would read its 1.7.10 classes and blocks, which do not exist (DragonAPI's wood list read Twilight Forest 1.12.2 as 1.7.10).
+     */
+    public static boolean presentOnDisk(String id, String version) {
+        if (id == null) return false;
+        java.util.List<String[]> entries = presentEntries().get(id.toLowerCase(Locale.ROOT));
+        if (entries == null) return false;
+        String fam = family(version);
+        for (String[] entry : entries) {
+            // entry: {family or null, id as spelled}
+            if (entry[0] == null || entry[0].equals(fam) || crossVersionLinkable(entry[1], version)) return true;
+        }
         return false;
+    }
+
+    private static volatile String presentRaw;
+    private static volatile Map<String, java.util.List<String[]>> presentParsed = Map.of();
+
+    /**
+     * The loader's list of legacy mods on disk ({@code family:id,...}) by lower-case id, parsed once per value: {@link #presentOnDisk} is
+     * asked on name lookups, thousands of times while mods load, and split the whole list each time.
+     */
+    private static Map<String, java.util.List<String[]>> presentEntries() {
+        String raw = org.kylepitcock.legacyconnector.core.flags.Flags.PRESENT_LEGACY_MODS.get("");
+        if (raw.equals(presentRaw)) return presentParsed;
+        Map<String, java.util.List<String[]>> parsed = new HashMap<>();
+        for (String entry : raw.split(",")) {
+            if (entry.isEmpty()) continue;
+            int colon = entry.indexOf(':');
+            String entryId = colon < 0 ? entry : entry.substring(colon + 1);
+            parsed.computeIfAbsent(entryId.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(new String[] {colon < 0 ? null : entry.substring(0, colon), entryId});
+        }
+        presentParsed = parsed;
+        presentRaw = raw;
+        return parsed;
+    }
+
+    /** The ids {@link #presentOnDisk} answers true for, as the loader spelled them. */
+    public static List<String> presentIdsOnDisk(String version) {
+        List<String> out = new ArrayList<>();
+        for (String entry : org.kylepitcock.legacyconnector.core.flags.Flags.PRESENT_LEGACY_MODS.get("").split(",")) {
+            if (entry.isEmpty()) continue;
+            int colon = entry.indexOf(':');
+            String entryId = colon < 0 ? entry : entry.substring(colon + 1);
+            if (presentOnDisk(entryId, version) && !out.contains(entryId)) out.add(entryId);
+        }
+        return out;
+    }
+
+    public static boolean crossVersionLinkable(String id, String version) {
+        if (id == null || "false".equalsIgnoreCase(org.kylepitcock.legacyconnector.core.flags.Flags.CROSS_VERSION.get())) return false;
+        String want = family(version) + ":" + id.toLowerCase(Locale.ROOT);
+        boolean listed = false;
+        for (String pair : org.kylepitcock.legacyconnector.core.flags.Flags.CROSS_VERSION_MODS.get("").split(",")) {
+            if (pair.equals(want)) {
+                listed = true;
+                break;
+            }
+        }
+        if (!listed) return false;
+        LegacyModRecord record = byLegacyId(id);
+        return record == null || !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
+    }
+
+    /** True when at least one loaded legacy mod runs on the platform family of {@code version} (see {@link #family}). */
+    public static boolean hasFamily(String version) {
+        java.util.Set<String> known = families;
+        if (known == null) known = families();
+        return known.contains(family(version));
+    }
+
+    /** The platform families of the loaded mods, recomputed after a mod is added ({@link #hasFamily} is asked on every ore lookup). */
+    private static volatile java.util.Set<String> families;
+
+    private static synchronized java.util.Set<String> families() {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        for (LegacyModRecord mod : MODS) known.add(family(mod.version));
+        known = java.util.Set.copyOf(known);
+        families = known;
+        return known;
     }
 
     /**
@@ -327,6 +412,26 @@ public final class LegacyMods {
      * TerraFirmaCraft 4.x; the legacy one loads as {@code tfc_legacy}) must not register things in a registry both of them write to under that
      * name (saved data files, Patchouli multiblocks).
      */
+    /** True when {@code id} is the mod id of a legacy mod that runs through a shim (versions before 1.13, Beta included), not hosted in place. */
+    public static synchronized boolean shimHostedId(String id) {
+        if (id == null) return false;
+        for (var m : MODS) {
+            if (m.container != null && id.equals(m.container.getModId())) return !hostedInPlace(m.version);
+        }
+        return false;
+    }
+
+    /** 1.13 and later legacy versions are remapped in place onto the modern game rather than run through a shim. */
+    private static boolean hostedInPlace(String version) {
+        if (version == null || !version.startsWith("1.")) return false;
+        int end = version.indexOf('.', 2);
+        try {
+            return Integer.parseInt(end < 0 ? version.substring(2) : version.substring(2, end)) >= 13;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     public static synchronized boolean sharedWithModernMod(String id) {
         try {
             var list = net.minecraftforge.fml.ModList.get();

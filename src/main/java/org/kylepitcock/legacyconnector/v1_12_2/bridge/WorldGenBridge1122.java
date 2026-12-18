@@ -174,6 +174,7 @@ public final class WorldGenBridge1122 {
     private static void runOne(World world, int chunkX, int chunkZ, IWorldGenerator g, Random fmlRandom,
             legacyconnector.v1_12_2.net.minecraft.world.chunk.IChunkProvider provider) {
         var lock = LOCKS.computeIfAbsent(g, org.kylepitcock.legacyconnector.core.LegacyModLocks::of);
+        var audit = org.kylepitcock.legacyconnector.core.worldgen.GenAudit.begin(null, g, org.kylepitcock.legacyconnector.core.worldgen.GenAudit.dimensionOf(world.mcc$levelObject()));
         try {
             // 1.12 decorated one chunk at a time on the server thread; a mod's generators keep state in plain fields
             long g0 = TIMING ? System.nanoTime() : 0;
@@ -187,10 +188,13 @@ public final class WorldGenBridge1122 {
             });
             if (TIMING) time(g.getClass().getName(), System.nanoTime() - g0);
         } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 world generator", g, e);
             int n = FAILURES.incrementAndGet();
             if (n <= 3 || n % 500 == 0) {
                 LOG.error("1.12.2 world generator {} failed in chunk {},{} ({} failures so far)", g.getClass().getName(), chunkX, chunkZ, n, e);
             }
+        } finally {
+            org.kylepitcock.legacyconnector.core.worldgen.GenAudit.end(audit);
         }
     }
 

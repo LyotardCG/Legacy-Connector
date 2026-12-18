@@ -86,10 +86,10 @@ public final class Vanilla1122 {
     private Vanilla1122() {}
 
     private static ResourceLocation find(net.minecraft.core.Registry<?> registry, String path) {
-        ResourceLocation id = ResourceLocation.withDefaultNamespace(path);
+        ResourceLocation id = new ResourceLocation(path);
         if (registry.containsKey(id)) return id;
         for (String prefix : new String[] {"oak_", "white_"}) {
-            id = ResourceLocation.withDefaultNamespace(prefix + path);
+            id = new ResourceLocation(prefix + path);
             if (registry.containsKey(id)) return id;
         }
         return null;
@@ -315,7 +315,7 @@ public final class Vanilla1122 {
         var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", oldId == null ? field.toLowerCase(java.util.Locale.ROOT).replace('_', '.') : oldId);
         var sound = new legacyconnector.v1_12_2.net.minecraft.util.SoundEvent(name);
         sound.setRegistryName(name);
-        if (id != null) sound.mcc$modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.SOUND_EVENT, ResourceLocation.withDefaultNamespace(id));
+        if (id != null) sound.mcc$modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.SOUND_EVENT, new ResourceLocation(id));
         return sound;
     }
 
@@ -364,7 +364,7 @@ public final class Vanilla1122 {
             for (String[] rule : SOUND_RENAMES) {
                 if (!c.startsWith(rule[0])) continue;
                 String id = rule[1] + c.substring(rule[0].length());
-                if (BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.withDefaultNamespace(id))) return id;
+                if (BuiltInRegistries.SOUND_EVENT.containsKey(new ResourceLocation(id))) return id;
             }
         }
         return null;
@@ -373,7 +373,7 @@ public final class Vanilla1122 {
     /** Tries "." and "_" between the remaining words until the result is a sound that exists. */
     private static String joinSound(String[] words, int index, String soFar) {
         if (index == words.length) {
-            return BuiltInRegistries.SOUND_EVENT.containsKey(ResourceLocation.withDefaultNamespace(soFar)) ? soFar : null;
+            return BuiltInRegistries.SOUND_EVENT.containsKey(new ResourceLocation(soFar)) ? soFar : null;
         }
         String r = joinSound(words, index + 1, soFar + "." + words[index]);
         return r != null ? r : joinSound(words, index + 1, soFar + "_" + words[index]);

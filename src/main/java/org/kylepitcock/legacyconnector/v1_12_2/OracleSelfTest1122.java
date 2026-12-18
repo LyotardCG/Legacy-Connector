@@ -23,8 +23,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.common.MinecraftForge;
+import org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +48,7 @@ public final class OracleSelfTest1122 {
     public static void register() {
         if (!org.kylepitcock.legacyconnector.core.flags.SelfTests.on("oracle")) return;
         loader = Thread.currentThread().getContextClassLoader();
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+        MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             if (done || ++ticks < START_TICK) return;
             done = true;
             try {

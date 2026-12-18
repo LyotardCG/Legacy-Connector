@@ -12,7 +12,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.gui.screens.controls.KeyBindsScreen;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyKeys;

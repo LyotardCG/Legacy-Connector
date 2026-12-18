@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyChunkGenerator extends ChunkGenerator {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
-    public static final MapCodec<LegacyChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyChunkGenerator> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("dimension").forGetter(g -> g.dimension),
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource),
             Codec.STRING.optionalFieldOf("world_type", "").forGetter(g -> g.worldType)).apply(i, LegacyChunkGenerator::new));
@@ -69,14 +69,28 @@ public class LegacyChunkGenerator extends ChunkGenerator {
      */
     public static boolean generatedInMemory(net.minecraft.world.level.Level level, int chunkX, int chunkZ) {
         if (!(level instanceof net.minecraft.server.level.ServerLevel server) || !isLegacy(server)) return false;
-        var holder = server.getChunkSource().chunkMap.getVisibleChunkIfPresent(net.minecraft.world.level.ChunkPos.asLong(chunkX, chunkZ));
-        return holder != null && holder.getLastAvailable() != null && holder.getLastAvailable().getStatus().isOrAfter(net.minecraft.world.level.chunk.ChunkStatus.NOISE);
+        var holder = org.kylepitcock.legacyconnector.core.ReadyChunks.holder(server, chunkX, chunkZ);
+        return holder != null && holder.getChunkIfPresentUnchecked(net.minecraft.world.level.chunk.ChunkStatus.NOISE) != null;
     }
 
     /** Whether a level's terrain comes from a legacy chunk provider. */
     public static boolean isLegacy(net.minecraft.server.level.ServerLevel level) {
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         return generator instanceof LegacyChunkGenerator || generator instanceof LegacyEndChunkGenerator;
+    }
+
+    /**
+     * The legacy chunk provider of the world's level when a legacy mod's generator makes its terrain (created now if needed), else null.
+     * {@code ChunkProviderServer.currentChunkProvider} answers with it.
+     */
+    public static IChunkProvider legacyProviderOf(legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        if (world == null || !(world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level)) return null;
+        return level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator generator ? generator.legacy() : null;
+    }
+
+    /** Whether the world's level is a server level whose terrain a legacy chunk provider makes. */
+    public static boolean legacyGenerated(legacyconnector.v1_7_10.net.minecraft.world.World world) {
+        return world != null && world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level && isLegacy(level);
     }
 
     /** The mod's chunk provider (created now when nothing generated a chunk yet: spawns in already generated chunks after a restart), null if it cannot be made. */
@@ -98,23 +112,26 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     /** The mod's chunk provider (created once, from the provider of the dimension's level). */
     private synchronized IChunkProvider legacy() {
-        if (legacy == null && !failed) {
+        if (legacy == null && !failed && !creating) {
             var provider = LegacyDimensions.provider(dimension);
             if (provider != null) {
+                creating = true;
                 try {
                     legacy = provider.createChunkGenerator();
                     if (legacy == null) {
-                        LOG.warn("The world provider of dimension {} has no chunk generator", dimension);
+                        LOG.warn("The world provider of dimension {} has no chunk generator", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension));
                         failed = true;
                     } else if (provider.worldObj != null && provider.worldObj.getChunkProvider()
-                            instanceof legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderServer server && server.currentChunkProvider == null) {
+                            instanceof legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderServer server && server.mcc$generatorIfSet() == null) {
                         // 1.7.10's ChunkProviderServer holds the generator: mods read WorldServer.theChunkProviderServer.currentChunkProvider
                         // and cast it to theirs (The Betweenlands' DecorationHelper: null here, every chunk's decoration threw).
-                        server.currentChunkProvider = legacy;
+                        legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderServer.mcc$set$currentChunkProvider(server, legacy);
                     }
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.error("The chunk generator of dimension {} could not be created", dimension, e);
+                    LOG.error("The chunk generator of dimension {} could not be created", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), e);
                     failed = true;
+                } finally {
+                    creating = false;
                 }
             }
         }
@@ -137,22 +154,39 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             return chunk;
         }
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
+        if (!additive) {
+            ModernTerrain1710 modern = modernTerrain().terrain();
+            if (modern != null) {
+                try {
+                    Object[] arrays = modern.generate(cx, cz);
+                    copyInto(chunk, (Block[]) arrays[0], (byte[]) arrays[1], 256, false);
+                    return chunk;
+                } catch (RuntimeException | LinkageError e) {
+                    // the mod's own terrain for this chunk rather than a hole
+                    if (modern.failures.incrementAndGet() <= 3) LOG.error("Modern terrain of dimension {} failed at chunk {},{}; the mod's terrain stands in", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), cx, cz, e);
+                }
+            }
+        }
         Chunk generated;
         try {
-            synchronized (LegacyGeneration.LOCK) {
-                synchronized (provider) {
-                    synchronized (biomeLock(provider)) {
-                        Chunk.mcc$beginDetached();
-                        try {
-                            generated = provider.provideChunk(cx, cz);
-                        } finally {
-                            Chunk.mcc$endDetached();
+            try (org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.Turn turn165 = LegacyGeneration.turn(LegacyGeneration.monitor(provider), dimension, cx, cz)) { // nearest a player first
+                synchronized (LegacyGeneration.monitor(provider)) {
+                    synchronized (provider) {
+                        synchronized (LegacyGeneration.monitor(biomeLock(provider))) { // the manager's module monitor, in the one order every path takes
+                            synchronized (biomeLock(provider)) {
+                                Chunk.mcc$beginDetached();
+                                try {
+                                    generated = provider.provideChunk(cx, cz);
+                                } finally {
+                                    Chunk.mcc$endDetached();
+                                }
+                            }
                         }
                     }
                 }
             }
         } catch (RuntimeException | LinkageError e) {
-            LOG.error("Dimension {} failed to generate chunk {},{}", dimension, cx, cz, e);
+            LOG.error("Dimension {} failed to generate chunk {},{}", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), cx, cz, e);
             return chunk;
         }
         if (generated == null || !generated.mcc$hasArrays()) {
@@ -160,10 +194,14 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                     : "provideChunk returned a chunk that has no block arrays (built from " + generated.getClass().getName() + "): empty chunks");
             return chunk;
         }
-        Block[] blocks = generated.mcc$blocks();
-        byte[] meta = generated.mcc$meta();
+        copyInto(chunk, generated.mcc$blocks(), generated.mcc$meta(), generated.mcc$arrayHeight(), additive);
+        return chunk;
+    }
+
+    /** Legacy block and metadata arrays (index {@code (x * 16 + z) * height + y}) into the modern chunk. */
+    private void copyInto(ChunkAccess chunk, Block[] blocks, byte[] meta, int height, boolean additive) {
+        int cx = chunk.getPos().x, cz = chunk.getPos().z;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int height = generated.mcc$arrayHeight();
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int column = (x * 16 + z) * height;
@@ -179,7 +217,39 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 if (!additive && !worldType.isEmpty()) fillBelowLegacyFloor(chunk, (cx << 4) + x, (cz << 4) + z, pos);
             }
         }
-        return chunk;
+    }
+
+    private volatile ModernTerrain1710.Decision modern;
+    private final Object decideLock = new Object();
+
+    /**
+     * Whether this mod dimension generates modern terrain ({@code worldgen.modernDimensionTerrain}, {@link ModernTerrain1710}):
+     * decided once, on first use or at server start, and logged.
+     */
+    public ModernTerrain1710.Decision modernTerrain() {
+        ModernTerrain1710.Decision d = modern;
+        if (d != null) return d;
+        synchronized (decideLock) {
+            if (modern == null) {
+                if (!worldType.isEmpty() || dimension == 0 || dimension == 1) {
+                    modern = new ModernTerrain1710.Decision(null, "off (not a mod dimension)");
+                } else {
+                    IChunkProvider provider = legacy();
+                    modern = ModernTerrain1710.decide(dimension, provider, LegacyDimensions.provider(dimension));
+                }
+            }
+            return modern;
+        }
+    }
+
+    /** The modern terrain once decided on (never triggers the decision: callers may hold the legacy generation lock). */
+    private ModernTerrain1710 decidedModern() {
+        ModernTerrain1710.Decision d = modern;
+        return d == null ? null : d.terrain();
+    }
+
+    public int legacyDimension() {
+        return dimension;
     }
 
     /**
@@ -200,7 +270,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     private void diagnose(String what) {
         if (diagnosed) return;
         diagnosed = true;
-        LOG.warn("Dimension {} {}", dimension, what);
+        LOG.warn("Dimension {} {}", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), what);
     }
 
     @Override
@@ -240,12 +310,6 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     /** Whether a mod's world provider answers {@code getSeed} itself (Forge's {@code World.getSeed()} asks the provider). */
     public static boolean providerOverridesSeed(legacyconnector.v1_7_10.net.minecraft.world.WorldProvider provider) {
         return OVERRIDES_SEED.get(provider.getClass());
-    }
-
-    /** The mod's chunk provider of a world's level, null where a legacy provider does not make its terrain. */
-    public static IChunkProvider legacyProviderOf(legacyconnector.v1_7_10.net.minecraft.world.World world) {
-        if (world == null || !(world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel level)) return null;
-        return level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator generator ? generator.legacy() : null;
     }
 
     // ------------------------------------------------------------------ recreateStructures
@@ -318,7 +382,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 if (!level.hasChunk(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed))) continue;
                 long started = System.nanoTime();
                 try {
-                    synchronized (LegacyGeneration.LOCK) {
+                    synchronized (LegacyGeneration.monitor(provider)) {
                         synchronized (provider) {
                             provider.recreateStructures(net.minecraft.world.level.ChunkPos.getX(packed), net.minecraft.world.level.ChunkPos.getZ(packed));
                         }
@@ -354,19 +418,25 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             boolean intercepted = false;
             // blocks that populators of neighbouring chunks wrote into this one earlier (a tree that grew across the border) go in first,
             // as 1.7.10 wrote them into the chunk the moment it was generated; waiting for the chunk's load placed them late or, after a restart, never
-            if (APPLY_PENDING) org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, chunk.getPos().x, chunk.getPos().z);
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, chunk.getPos().x, chunk.getPos().z);
             if (provider != null) {
                 try {
-                    synchronized (LegacyGeneration.LOCK) {
-                        synchronized (provider) {
-                            synchronized (biomeLock(provider)) {
-                                provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
-                                intercepted = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                    try (org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.Turn turn267 = LegacyGeneration.turn(LegacyGeneration.monitor(provider), dimension, chunk.getPos().x, chunk.getPos().z)) { // nearest a player first
+                        synchronized (LegacyGeneration.monitor(provider)) {
+                            synchronized (provider) {
+                                synchronized (LegacyGeneration.monitor(biomeLock(provider))) { // the manager's module monitor, in the one order every path takes
+                                    synchronized (biomeLock(provider)) {
+                                        provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
+                                        ModernTerrain1710 modern = decidedModern();
+                                        if (modern != null) modern.populated.incrementAndGet();
+                                        intercepted = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                                    }
+                                }
                             }
                         }
                     }
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.error("Dimension {} failed to populate chunk {}", dimension, chunk.getPos(), e);
+                    LOG.error("Dimension {} failed to populate chunk {}", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), chunk.getPos(), e);
                 }
             }
             // Chunk.populateChunk ran the mods' IWorldGenerators right after the provider's populate, in every dimension
@@ -451,7 +521,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getSeaLevel() {
-        return 63;
+        ModernTerrain1710 m = decidedModern();
+        return m != null ? m.seaLevel() : 63;
     }
 
     @Override
@@ -461,7 +532,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        return 64;
+        ModernTerrain1710 m = decidedModern();
+        return m != null ? m.baseHeight(x, z, type) : 64;
     }
 
     /**
@@ -472,6 +544,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
      */
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+        ModernTerrain1710 modern = decidedModern();
+        if (modern != null) return new NoiseColumn(0, modern.baseColumn(x, z));
         int min = level.getMinBuildHeight();
         Terrain predicted = predicted(x >> 4, z >> 4);
         if (predicted == null) return new NoiseColumn(min, new BlockState[0]);
@@ -515,14 +589,18 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         Chunk generated;
         depth[0]++;
         try {
-            synchronized (LegacyGeneration.LOCK) {
-                synchronized (provider) {
-                    synchronized (biomeLock(provider)) {
-                        Chunk.mcc$beginDetached();
-                        try {
-                            generated = provider.provideChunk(cx, cz);
-                        } finally {
-                            Chunk.mcc$endDetached();
+            try (org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.Turn turn433 = LegacyGeneration.turn(LegacyGeneration.monitor(provider), dimension, cx, cz)) { // nearest a player first
+                synchronized (LegacyGeneration.monitor(provider)) {
+                    synchronized (provider) {
+                        synchronized (LegacyGeneration.monitor(biomeLock(provider))) { // the manager's module monitor, in the one order every path takes
+                            synchronized (biomeLock(provider)) {
+                                Chunk.mcc$beginDetached();
+                                try {
+                                    generated = provider.provideChunk(cx, cz);
+                                } finally {
+                                    Chunk.mcc$endDetached();
+                                }
+                            }
                         }
                     }
                 }
@@ -542,6 +620,6 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
-        info.add("Legacy dimension " + dimension);
+        info.add("Legacy dimension " + dimension + (decidedModern() != null ? " (modern terrain)" : ""));
     }
 }

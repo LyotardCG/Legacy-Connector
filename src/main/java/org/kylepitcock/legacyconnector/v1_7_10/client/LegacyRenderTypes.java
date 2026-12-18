@@ -343,6 +343,92 @@ public final class LegacyRenderTypes extends RenderType {
         return SKY_UNTEXTURED;
     }
 
+    /** {@link #skyUntextured()} with GL_FOG on: the sky fog applies (see LegacySkyFogShader). */
+    private static final RenderType SKY_UNTEXTURED_FOGGED = create("legacyconnector_sky_untextured_fogged", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(LegacySkyFogShader::get))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+
+    public static RenderType skyUntexturedFogged() {
+        return LegacySkyFogShader.available() ? SKY_UNTEXTURED_FOGGED : SKY_UNTEXTURED;
+    }
+
+    /** Sky fog the sky renderer set itself (LegacyFog.SkyFog), or the frame's when null. A few looks per frame: kept in a small cache. */
+    private static final java.util.Map<LegacyFog.SkyFog, RenderType> SKY_FOGGED_BY = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(16, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<LegacyFog.SkyFog, RenderType> eldest) {
+                    return size() > 32;
+                }
+            });
+
+    private static final float[] SAVED_SKY_FOG = new float[6];
+
+    public static RenderType skyUntexturedFogged(LegacyFog.SkyFog fog) {
+        if (fog == null || !LegacySkyFogShader.available()) return skyUntexturedFogged();
+        return SKY_FOGGED_BY.computeIfAbsent(fog, f -> create("legacyconnector_sky_untextured_fogged_own", DefaultVertexFormat.POSITION_COLOR,
+                VertexFormat.Mode.QUADS, 1536, false, false,
+                CompositeState.builder()
+                        .setShaderState(new ShaderStateShard(LegacySkyFogShader::get))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setTexturingState(new TexturingStateShard("legacyconnector_sky_own_fog", () -> {
+                            float[] c = com.mojang.blaze3d.systems.RenderSystem.getShaderFogColor();
+                            System.arraycopy(c, 0, SAVED_SKY_FOG, 0, 4);
+                            SAVED_SKY_FOG[4] = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart();
+                            SAVED_SKY_FOG[5] = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(f.r(), f.g(), f.b(), f.a());
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(f.start());
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(f.end());
+                        }, () -> {
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogColor(SAVED_SKY_FOG[0], SAVED_SKY_FOG[1], SAVED_SKY_FOG[2], SAVED_SKY_FOG[3]);
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(SAVED_SKY_FOG[4]);
+                            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(SAVED_SKY_FOG[5]);
+                        }))
+                        .createCompositeState(false)));
+    }
+
+    private static final RenderType SKY_UNTEXTURED_ADDITIVE = skyUntexturedAdditive("legacyconnector_sky_untextured_additive", ADDITIVE_TRANSPARENCY);
+    private static final RenderType SKY_UNTEXTURED_ADDITIVE_ALPHA = skyUntexturedAdditive("legacyconnector_sky_untextured_additive_alpha", LIGHTNING_TRANSPARENCY);
+
+    private static RenderType skyUntexturedAdditive(String name, TransparencyStateShard transparency) {
+        return create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+                CompositeState.builder()
+                        .setShaderState(POSITION_COLOR_SHADER)
+                        .setTransparencyState(transparency)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false));
+    }
+
+    /** Untextured sky geometry blended with GL_ONE (GL_SRC_ALPHA, GL_ONE when {@code alpha}): no depth writes, as every 1.7.10 sky. */
+    public static RenderType skyUntexturedAdditive(boolean alpha) {
+        return alpha ? SKY_UNTEXTURED_ADDITIVE_ALPHA : SKY_UNTEXTURED_ADDITIVE;
+    }
+
+    /**
+     * Textured sky geometry blended with GL_ONE (moons, star boxes, glows): the sky's unfogged position_tex_color shader, no depth writes.
+     * The world's additive types fog it: at 100 blocks, past the fog of a short render distance, a night moon added nothing.
+     */
+    private static final java.util.function.BiFunction<ResourceLocation, Boolean, RenderType> SKY_TEXTURED_ADDITIVE = Util.memoize((texture, alpha) -> create(
+            "legacyconnector_sky_textured_additive", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setTransparencyState(alpha ? LIGHTNING_TRANSPARENCY : ADDITIVE_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)));
+
+    public static RenderType skyTexturedAdditive(ResourceLocation texture, boolean alpha) {
+        return SKY_TEXTURED_ADDITIVE.apply(texture, alpha);
+    }
+
     public static RenderType particle(ResourceLocation texture, boolean blend) {
         return PARTICLE.apply(texture, blend);
     }

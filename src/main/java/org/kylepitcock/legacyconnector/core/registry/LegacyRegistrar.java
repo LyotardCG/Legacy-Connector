@@ -14,6 +14,12 @@ public final class LegacyRegistrar {
     private LegacyRegistrar() {}
 
     public static <T> T register(Registry<T> registry, ResourceLocation id, T value) {
+        if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped) && LegacyLifecycle.isDeferredPhase()) {
+            // a postInit that waited for the native mods' common setup: the registries are frozen by now, so the entry is left out (and counted)
+            org.kylepitcock.legacyconnector.core.problems.LegacyProblems.record(org.kylepitcock.legacyconnector.core.problems.LegacyProblems.Kind.LATE_REGISTRATION,
+                    id.getNamespace(), id + " in " + registry.key().location(), "registered in a postInit that ran after native mods' common setup");
+            return value;
+        }
         if (!LegacyLifecycle.isRegistrationOpen() && registry instanceof MappedRegistry<?> mapped && isFrozen(mapped)) {
             throw new IllegalStateException("Legacy mod registered " + id + " into " + registry.key().location()
                     + " after registries were frozen. Legacy registrations are only possible during preInit/init/postInit.");

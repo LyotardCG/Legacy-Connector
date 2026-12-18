@@ -195,12 +195,8 @@ public final class LegacyBiomes {
         // the members of the vanilla and NeoForge biome tags come from their jars, the same for the whole session
         Map<String, java.util.Set<String>> memberCache = cache ? TAG_MEMBERS : new HashMap<>();
         Map<String, List<String>> membership = new HashMap<>();
-        for (BiomeGenBase b : modBiomes()) {
-            // A biome in no BiomeManager list never generated in a default overworld (it belongs to a mod dimension, like OreSpawn's Utopia
-            // and Village built on the plains template): it joins no vanilla or common tag, or the overworld's mob spawns, ores and
-            // structures that key on those tags would apply in the dimension too.
-            if (!inBiomeManagerList(b)) continue;
-            String template = "minecraft:" + templateFor(b);
+        for (var biome : templateOf.entrySet()) {
+            String template = biome.getValue();
             for (var key : keys) {
                 java.util.Set<String> members;
                 synchronized (memberCache) {
@@ -208,7 +204,7 @@ public final class LegacyBiomes {
                 }
                 if (!members.contains(template)) continue;
                 membership.computeIfAbsent("data/" + key.location().getNamespace() + "/tags/worldgen/biome/" + key.location().getPath() + ".json", k -> new ArrayList<>())
-                        .add(b.mcc$modernId().toString());
+                        .add(biome.getKey());
             }
         }
         writeTags(out, membership);
@@ -276,7 +272,7 @@ public final class LegacyBiomes {
                 JsonObject json = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
                 for (JsonElement v : json.getAsJsonArray("values")) {
                     String value = v.isJsonObject() ? v.getAsJsonObject().get("id").getAsString() : v.getAsString();
-                    if (value.startsWith("#")) members.addAll(resolveTag(ResourceLocation.parse(value.substring(1)), cache, visiting));
+                    if (value.startsWith("#")) members.addAll(resolveTag(new ResourceLocation(value.substring(1)), cache, visiting));
                     else members.add(value);
                 }
             } catch (Exception ignored) {
@@ -338,33 +334,43 @@ public final class LegacyBiomes {
         JsonObject spawners = json.has("spawners") && json.get("spawners").isJsonObject() ? json.getAsJsonObject("spawners") : new JsonObject();
         json.add("spawners", spawners);
         String[] categories = {"monster", "creature", "water_creature", "ambient"};
-        var types = new legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType[] {
-                legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.monster, legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.creature,
-                legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature, legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.ambient};
-        for (int i = 0; i < categories.length; i++) {
-            JsonArray list = new JsonArray();
+        // every type, as 1.7.10's spawner went through them: those mods add to the enum spawn under the modern category they stand for
+        var types = legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.values();
+        int[] category = new int[types.length];
+        for (int i = 0; i < types.length; i++) category[i] = Math.max(0, List.of(categories).indexOf(types[i].mcc$modern().getSerializedName()));
+        LegacyEntitySpawns.collectListed();
+        JsonArray[] lists = new JsonArray[categories.length];
+        boolean[] failed = new boolean[categories.length];
+        for (int i = 0; i < categories.length; i++) lists[i] = new JsonArray();
+        for (int i = 0; i < types.length; i++) {
             try {
                 var entries = b.getSpawnableList(types[i]);
-                if (entries != null) {
-                    for (var entry : entries) {
-                        ResourceLocation typeId = SpawnClasses.modernId(entry.entityClass);
-                        if (typeId == null || entry.itemWeight <= 0) continue;
-                        // vanilla turns a MISC type in a spawn list into a pig (SpawnerData's constructor): a mob the class hierarchy could not
-                        // place (ChromatiCraft's ball lightning is a bare EntityLiving) takes the category its mod listed it under, as in 1.7.10
-                        LegacyEntitySpawns.adoptMiscCategory(SpawnClasses.modernType(entry.entityClass), types[i].mcc$modern());
-                        JsonObject o = new JsonObject();
-                        o.addProperty("type", typeId.toString());
-                        o.addProperty("weight", entry.itemWeight);
-                        o.addProperty("minCount", Math.max(1, entry.minGroupCount));
-                        o.addProperty("maxCount", Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount));
-                        list.add(o);
+                if (entries == null) continue;
+                for (var entry : entries) {
+                    ResourceLocation typeId = SpawnClasses.modernId(entry.entityClass);
+                    if (typeId == null || entry.itemWeight <= 0) continue;
+                    // a type has one modern category and the modifiers' lists must match it ("added under AMBIENT but registered as CREATURE"
+                    // made mobs count against another cap): the type's own category decides the list, a MISC one takes the legacy list's
+                    int target = category[i];
+                    var modern = SpawnClasses.modernType(entry.entityClass);
+                    // vanilla turns a MISC type in a spawn list into a pig (SpawnerData's constructor): a mob the class hierarchy could not
+                    // place takes the category its mod listed it under, as in 1.7.10
+                    LegacyEntitySpawns.adoptMiscCategory(modern, types[i].mcc$modern());
+                    if (modern != null) {
+                        for (int c = 0; c < categories.length; c++) if (categories[c].equals(modern.getCategory().getSerializedName())) target = c;
                     }
+                    JsonObject o = new JsonObject();
+                    o.addProperty("type", typeId.toString());
+                    o.addProperty("weight", entry.itemWeight);
+                    o.addProperty("minCount", Math.max(1, entry.minGroupCount));
+                    o.addProperty("maxCount", Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount));
+                    lists[target].add(o);
                 }
             } catch (RuntimeException | LinkageError e) {
-                continue; // keep the template's list for this category
+                failed[category[i]] = true; // keep the template's list for this category
             }
-            spawners.add(categories[i], list);
         }
+        for (int i = 0; i < categories.length; i++) if (!failed[i]) spawners.add(categories[i], lists[i]);
     }
 
     /**

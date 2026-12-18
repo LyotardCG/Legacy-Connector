@@ -136,7 +136,7 @@ public final class LegacySoundFiles {
         String key = (domain + "/" + entry.substring(0, entry.length() - ".ogg".length())).toLowerCase(Locale.ROOT);
         StringBuilder id = new StringBuilder("legacy_file/");
         for (char c : key.toCharArray()) id.append(ResourceLocation.validPathChar(c) ? c : '_');
-        return new LegacyFile(ResourceLocation.fromNamespaceAndPath("legacyconnector", id.toString()), size > STREAM_BYTES, data);
+        return new LegacyFile(new ResourceLocation("legacyconnector", id.toString()), size > STREAM_BYTES, data);
     }
 
     /** By file URL: the files 1.4-1.6 mods put into the sound pools. */
@@ -195,7 +195,7 @@ public final class LegacySoundFiles {
         String tail = full.substring(Math.max(0, full.length() - 40));
         StringBuilder id = new StringBuilder("legacy_pool/" + Integer.toHexString(url.toString().hashCode()) + "_");
         for (char c : tail.toCharArray()) id.append(ResourceLocation.validPathChar(c) && c != '/' ? c : '_');
-        return new LegacyFile(ResourceLocation.fromNamespaceAndPath("legacyconnector", id.toString()), size > STREAM_BYTES, data);
+        return new LegacyFile(new ResourceLocation("legacyconnector", id.toString()), size > STREAM_BYTES, data);
     }
 
     private static InputStream stream(IResource resource) throws IOException {

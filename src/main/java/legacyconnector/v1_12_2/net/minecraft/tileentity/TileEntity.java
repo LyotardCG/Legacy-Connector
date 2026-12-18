@@ -207,10 +207,14 @@ public abstract class TileEntity implements ICapabilityProvider {
     }
 
     public void invalidate() {
+        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_INVALIDATE; // coremod hook site (no-op unless listed)
+        if (site.listed() && site.active()) site.fire(this);
         this.tileEntityInvalid = true;
     }
 
     public void validate() {
+        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_VALIDATE; // coremod hook site (no-op unless listed)
+        if (site.listed() && site.active()) site.fire(this);
         this.tileEntityInvalid = false;
     }
 

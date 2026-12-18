@@ -110,7 +110,7 @@ final class ModIngredientTypes {
 
         @Override
         public ResourceLocation getResourceLocation(V ingredient) {
-            return ResourceLocation.fromNamespaceAndPath(sanitize(legacy.getModId(ingredient)), sanitize(legacy.getResourceId(ingredient)));
+            return new ResourceLocation(sanitize(legacy.getModId(ingredient)), sanitize(legacy.getResourceId(ingredient)));
         }
 
         @Override

@@ -16,7 +16,12 @@ public final class CoreData implements GeneratedPack.Contributor {
         put(out, "data/legacyconnector/worldgen/placed_feature/legacy_biome.json", "{\"feature\":\"legacyconnector:legacy_biome\",\"placement\":[]}");
         // what 1.7.10 mods added to fishing (FishingHooks)
         put(out, "data/legacyconnector/loot_modifiers/legacy_fishing.json", org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.MODIFIER_JSON);
-        put(out, "data/neoforge/loot_modifiers/global_loot_modifiers.json", org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.LIST_JSON);
+        // legacy emulation mode (ores dropping themselves, no vanilla copper in loot); does nothing while the mode is off
+        put(out, "data/legacyconnector/loot_modifiers/legacy_emulation.json", org.kylepitcock.legacyconnector.core.emulation.LegacyEmulationLoot.MODIFIER_JSON);
+        // what 1.7.10 coremods did to dungeon and structure chests after the game filled them; does nothing without such hooks
+        put(out, "data/legacyconnector/loot_modifiers/coremod_chest_hooks.json", org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodChestLoot.MODIFIER_JSON);
+        put(out, "data/neoforge/loot_modifiers/global_loot_modifiers.json",
+                "{\"replace\":false,\"entries\":[\"legacyconnector:legacy_fishing\",\"legacyconnector:legacy_emulation\",\"legacyconnector:coremod_chest_hooks\"]}");
         // one placed feature per legacy world generator and the biome modifier that adds them (and legacy_worldgen) in legacy order
         org.kylepitcock.legacyconnector.core.worldgen.LegacyGenerators.contribute(out);
     }

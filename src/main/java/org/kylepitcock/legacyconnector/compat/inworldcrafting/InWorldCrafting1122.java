@@ -94,7 +94,7 @@ public final class InWorldCrafting1122 {
     static Object legacyLiquid(IFluidStack stack) {
         if (stack == null || stack.isEmpty()) throw new IllegalArgumentException("InWorldCrafting needs a nonempty fluid");
         Fluid fluid = stack.getFluid();
-        var legacy = FluidBridge1122.fromModern(new net.neoforged.neoforge.fluids.FluidStack(fluid, (int) Math.max(1L, stack.getAmount())));
+        var legacy = FluidBridge1122.fromModern(new net.minecraftforge.fluids.FluidStack(fluid, (int) Math.max(1L, stack.getAmount())));
         if (legacy == null || legacy.getFluid() == null) throw new IllegalArgumentException("Could not map InWorldCrafting fluid " + stack.getRegistryName());
         String name = legacy.getFluid().getName();
         ILiquidDefinition definition = () -> name;

@@ -50,12 +50,12 @@ public abstract class GuiGraphicsHudMeasureMixin {
         if (HudLayout.measuring) HudLayout.mark(pose.last().pose(), x1, y1, x2, y2);
     }
 
-    @Inject(method = "drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;FFIZ)I", at = @At("HEAD"), require = 0)
+    @Inject(method = "drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;FFIZ)I", at = @At("HEAD"), require = 0, remap = false)  // Forge 1.20.1 adds the float overloads
     private void legacyconnector$hudString(Font font, String text, float x, float y, int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
         if (HudLayout.measuring && text != null) HudLayout.mark(pose.last().pose(), x, y, x + font.width(text), y + font.lineHeight);
     }
 
-    @Inject(method = "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;FFIZ)I", at = @At("HEAD"), require = 0)
+    @Inject(method = "drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;FFIZ)I", at = @At("HEAD"), require = 0, remap = false)
     private void legacyconnector$hudText(Font font, FormattedCharSequence text, float x, float y, int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
         if (HudLayout.measuring && text != null) HudLayout.mark(pose.last().pose(), x, y, x + font.width(text), y + font.lineHeight);
     }

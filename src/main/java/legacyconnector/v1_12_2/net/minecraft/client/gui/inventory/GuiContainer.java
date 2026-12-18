@@ -62,7 +62,7 @@ public abstract class GuiContainer extends GuiScreen {
             String sprite = slotIn.getSlotTexture();
             if (sprite != null) {
                 var atlas = net.minecraft.client.Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
-                gui.blit(slotIn.xPos, slotIn.yPos, 0, 16, 16, atlas.apply(net.minecraft.resources.ResourceLocation.parse(sprite)));
+                gui.blit(slotIn.xPos, slotIn.yPos, 0, 16, 16, atlas.apply(new net.minecraft.resources.ResourceLocation(sprite)));
             }
             return;
         }

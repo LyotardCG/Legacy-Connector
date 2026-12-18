@@ -55,6 +55,6 @@ public class ResourceLocation {
     }
 
     public net.minecraft.resources.ResourceLocation mcc$modern() {
-        return net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Ids.normalizePath(resourceDomain), Ids.normalizePath(resourcePath));
+        return new net.minecraft.resources.ResourceLocation(Ids.normalizePath(resourceDomain), Ids.normalizePath(resourcePath));
     }
 }

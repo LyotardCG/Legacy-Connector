@@ -90,6 +90,11 @@ public final class EntityBridge1122 {
     private static Entity create(net.minecraft.world.entity.Entity modern) {
         if (modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122 h && h.mcc$legacy() != null) return h.mcc$legacy();
         if (modern instanceof net.minecraftforge.common.util.FakePlayer fp) return new legacyconnector.v1_12_2.net.minecraftforge.common.util.FakePlayer(fp);
+        {
+            // a coremod made the game construct a mod subclass of this class (a player's, or any entity's): the legacy view is an instance of it
+            Entity swapped = PlayerSwaps1122.view(modern);
+            if (swapped != null) return swapped;
+        }
         if (modern instanceof ServerPlayer sp) return new legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP(sp);
         if (modern instanceof net.minecraft.world.entity.player.Player p) {
             if (!p.level().isClientSide()) return new PlayerView(p);

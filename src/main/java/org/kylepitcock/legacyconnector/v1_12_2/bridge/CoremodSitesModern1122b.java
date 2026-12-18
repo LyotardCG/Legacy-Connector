@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -283,7 +282,7 @@ public final class CoremodSitesModern1122b {
                 if (!(o instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack legacy) || legacy.isEmpty()) continue;
                 ItemStack book = Stacks1122.toModern(legacy);
                 if (book.isEmpty() || !book.is(Items.ENCHANTED_BOOK)) continue;
-                var stored = book.get(DataComponents.STORED_ENCHANTMENTS);
+                var stored = net.minecraft.world.item.EnchantedBookItem.getEnchantments(book);
                 if (stored == null || stored.isEmpty()) continue;
                 books.add(book.copyWithCount(1)); // a tab takes single stacks, each once
             }

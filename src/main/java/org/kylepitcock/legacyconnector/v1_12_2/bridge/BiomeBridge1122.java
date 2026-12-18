@@ -124,7 +124,7 @@ public final class BiomeBridge1122 {
         for (String candidate : new String[] {field, field.replace("_HILLS", "").replace("_EDGE", ""), field.replace("MUTATED_", ""),
                 field.replace("MUTATED_", "").replace("_HILLS", "").replace("_EDGE", "").replace("_ROCK", "")}) {
             for (var e : VANILLA.entrySet()) {
-                if (e.getValue().equals(candidate)) out.add(ResourceLocation.withDefaultNamespace(e.getKey()));
+                if (e.getValue().equals(candidate)) out.add(new ResourceLocation(e.getKey()));
             }
             if (!out.isEmpty()) break;
         }
@@ -147,11 +147,16 @@ public final class BiomeBridge1122 {
         if (biome != null) {
             var name = biome.getRegistryName();
             // 1.12 registry names could hold anything (Galacticraft's "outer space"); a modern path is [a-z0-9/._-]
-            if (isModBiome(biome)) return ResourceLocation.fromNamespaceAndPath(name.getNamespace(), name.getPath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_"));
+            if (isModBiome(biome)) {
+                var derived = new ResourceLocation(name.getNamespace(), name.getPath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_"));
+                // a mapping list may rename it (biomes.names, keyed by the numeric id or the registry path; the derived id stays an alias)
+                return org.kylepitcock.legacyconnector.core.NameMappings.mapped(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, derived,
+                        null, legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.getIdForBiome(biome), name.getPath());
+            }
             var modern = modernIds(biome);
             if (!modern.isEmpty()) return modern.get(0);
         }
-        return ResourceLocation.withDefaultNamespace("plains");
+        return new ResourceLocation("plains");
     }
 
     /** The paths of the modern vanilla biomes that have a 1.12 counterpart. */

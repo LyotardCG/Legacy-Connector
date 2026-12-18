@@ -243,6 +243,11 @@ public final class ClientArrays {
 
     /** Draws arrays through the immediate-mode emulation; returns false when the arrays are not emulated ones. */
     public static boolean draw(int mode, int first, int count, Emitter out) {
+        if (org.kylepitcock.legacyconnector.core.glsl.UserAttributes.wanted()) {
+            int[] idx = new int[Math.max(0, count)];
+            for (int i = 0; i < idx.length; i++) idx[i] = first + i;
+            if (org.kylepitcock.legacyconnector.core.glsl.UserAttributes.draw(mode, idx, 1)) return true;
+        }
         if (!VERTEX.enabled) return true;
         if (source(VERTEX) == null) return false;
         out.begin(mode);
@@ -253,6 +258,8 @@ public final class ClientArrays {
 
     /** {@code glDrawElements} with client-side indices: {@code type} is GL_UNSIGNED_INT, _SHORT or _BYTE. */
     public static void drawElements(int mode, Buffer indices, int type, Emitter out) {
+        if (org.kylepitcock.legacyconnector.core.glsl.UserAttributes.wanted()
+                && org.kylepitcock.legacyconnector.core.glsl.UserAttributes.draw(mode, indicesOf(indices, type), 1)) return;
         if (!VERTEX.enabled || source(VERTEX) == null || indices == null) return;
         out.begin(mode);
         if (indices instanceof IntBuffer ib) {
@@ -270,6 +277,8 @@ public final class ClientArrays {
 
     /** {@code glDrawElements} with the indices in the bound element buffer, {@code offset} bytes in. */
     public static void drawElements(int mode, int count, int type, long offset, Emitter out) {
+        if (org.kylepitcock.legacyconnector.core.glsl.UserAttributes.wanted()
+                && org.kylepitcock.legacyconnector.core.glsl.UserAttributes.draw(mode, indicesOf(count, type, offset), 1)) return;
         ByteBuffer src = BUFFERS.get(boundElements);
         if (src == null) return;
         int width = type == GL_UNSIGNED_INT ? 4 : type == GL_UNSIGNED_SHORT ? 2 : 1;

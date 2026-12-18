@@ -82,12 +82,16 @@ public final class TileViews1122 {
             if (be instanceof net.minecraft.world.level.block.entity.BeaconBlockEntity b) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityBeacon(b);
             if (be instanceof net.minecraft.world.level.block.entity.CommandBlockEntity c) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityCommandBlock(c);
             if (be instanceof net.minecraft.world.level.block.entity.StructureBlockEntity s) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityStructure(s);
+            if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityEnderChest();
+            if (be instanceof net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityDaylightDetector();
+            if (be instanceof net.minecraft.world.level.block.entity.EnchantingTableBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityEnchantmentTable();
             if (be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
                 return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityChest(chest);
             }
             if (be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
                 return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityFurnace(furnace);
             }
+            if (be instanceof net.minecraft.world.WorldlyContainer w) return new SidedInventoryView(w);
             if (be instanceof net.minecraft.world.Container c) return new InventoryView(c);
             // a modern chest or machine that is no Container but offers an item handler: the view answers the item handler capability
             if (ModernItems1122.offers(be) || ModernFluids1122.offers(be)) return new ItemsTile(be);

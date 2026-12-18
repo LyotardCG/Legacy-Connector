@@ -441,8 +441,8 @@ public final class RenderOracle {
         RenderTrace.annotator = RenderOracle::glNote;
         if (!traceListening) {
             traceListening = true;
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) -> traceFramePre());
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> traceFramePost());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderFrameEvent.Pre e) -> traceFramePre());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.RenderFrameEvent.Post e) -> traceFramePost());
         }
         Minecraft mc = Minecraft.getInstance();
         Path dir = Path.of(Flags.RENDER_ORACLE_DIR.get(new java.io.File(mc.gameDirectory, "render-oracle").getPath()));

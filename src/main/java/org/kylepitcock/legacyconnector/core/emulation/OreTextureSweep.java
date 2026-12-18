@@ -200,7 +200,7 @@ public final class OreTextureSweep implements GeneratedPack.Contributor {
     private static BufferedImage vanilla(String name) {
         try {
             var res = Minecraft.getInstance().getVanillaPackResources()
-                    .getResource(PackType.CLIENT_RESOURCES, ResourceLocation.withDefaultNamespace("textures/block/" + name + ".png"));
+                    .getResource(PackType.CLIENT_RESOURCES, new ResourceLocation("textures/block/" + name + ".png"));
             if (res == null) return null;
             try (InputStream in = res.get()) {
                 return ImageIO.read(in);
@@ -214,7 +214,7 @@ public final class OreTextureSweep implements GeneratedPack.Contributor {
         Pack pack = repo.getPack("programmer_art");
         if (pack == null) return null;
         try (PackResources res = pack.open()) {
-            var r = res.getResource(PackType.CLIENT_RESOURCES, ResourceLocation.withDefaultNamespace("textures/block/" + name + ".png"));
+            var r = res.getResource(PackType.CLIENT_RESOURCES, new ResourceLocation("textures/block/" + name + ".png"));
             if (r == null) return null;
             try (InputStream in = r.get()) {
                 return ImageIO.read(in);

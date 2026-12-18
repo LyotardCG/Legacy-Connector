@@ -24,7 +24,16 @@ public final class ClientGui {
     }
 
     private static net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<LegacyMenu> screenFor(LegacyMenu menu, Inventory inv, net.minecraft.network.chat.Component title) {
-        return menu.clientGui() instanceof GuiScreen && !(menu.clientGui() instanceof GuiContainer) ? new LegacyHostedScreen(menu, inv, title) : new LegacyContainerScreen(menu, inv, title);
+        net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<LegacyMenu> screen = menu.clientGui() instanceof GuiScreen && !(menu.clientGui() instanceof GuiContainer)
+                ? new LegacyHostedScreen(menu, inv, title) : new LegacyContainerScreen(menu, inv, title);
+        GuiScreen plain = PLAIN.remove(menu);
+        if (plain != null) {
+            Minecraft mc = Minecraft.getInstance();
+            mc.execute(() -> {
+                if (mc.screen == screen) display(plain);
+            });
+        }
+        return screen;
     }
 
     public static LegacyMenu createMenu(MenuType<LegacyMenu> type, IGuiHandler handler, int windowId, Inventory inv, int id, int x, int y, int z) {
@@ -43,8 +52,10 @@ public final class ClientGui {
             var own = LegacyHostedScreen.containerOf(gs);
             if (own != null) return new LegacyMenu(type, windowId, inv, own, gs);
         }
-        LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
-        return new LegacyMenu(type, windowId, inv, new Empty(), null);
+        var menu = new LegacyMenu(type, windowId, inv, new Empty(), null);
+        if (gui instanceof GuiScreen plain) PLAIN.put(menu, plain);
+        else LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
+        return menu;
     }
 
     /** The local player as a plain Player (a client class kept out of server-loaded bridges), or null. */

@@ -16,6 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class StatsCustomNamespaceMixin {
     @WrapOperation(method = "makeCustomStat", at = @At(value = "INVOKE", target = "Lnet/minecraft/resources/ResourceLocation;withDefaultNamespace(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;"), require = 0)
     private static ResourceLocation legacyconnector$namespacedCustomStat(String name, Operation<ResourceLocation> original) {
-        return name.indexOf(':') >= 0 ? ResourceLocation.parse(name) : original.call(name);
+        return name.indexOf(':') >= 0 ? new ResourceLocation(name) : original.call(name);
     }
 }

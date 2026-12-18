@@ -39,6 +39,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindFieldException(names, last);
     }
 
@@ -146,6 +147,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindMethodException(names, last);
     }
 
@@ -156,6 +158,7 @@ public class ReflectionHelper {
             } catch (Exception ignored) {
             }
         }
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", names));
         throw new RuntimeException("Unable to find any of " + String.join(",", names));
     }
 

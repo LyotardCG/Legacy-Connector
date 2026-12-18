@@ -54,6 +54,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
     }
 
     public void bindTexture(ResourceLocation resource) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", resource);
         if (resource == null) return; // legacy renderers with an unset texture keep the previous one
         if (org.kylepitcock.legacyconnector.core.pack.GeneratedPack.building()) return; // see RenderContext#bindTexture
         flush();

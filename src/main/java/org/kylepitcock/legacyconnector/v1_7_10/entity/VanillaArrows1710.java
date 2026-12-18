@@ -13,7 +13,7 @@ public final class VanillaArrows1710 {
     private VanillaArrows1710() {}
 
     public static void register(IEventBus bus) {
-        bus.addListener((LivingDamageEvent.Post e) -> {
+        bus.addListener((LivingDamageEvent e) -> {
             if (!(e.getSource().getDirectEntity() instanceof AbstractArrow arrow)) return;
             int strength = arrow.getPersistentData().getInt(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$KNOCKBACK);
             if (strength <= 0) return;

@@ -190,6 +190,6 @@ public final class Ids1122 {
 
     /** The modern id for a resource location. */
     public static ResourceLocation rl(String id) {
-        return ResourceLocation.parse(resource(id));
+        return new ResourceLocation(resource(id));
     }
 }

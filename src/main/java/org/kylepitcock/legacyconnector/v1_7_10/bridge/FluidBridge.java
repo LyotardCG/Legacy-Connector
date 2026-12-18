@@ -84,8 +84,8 @@ public final class FluidBridge {
             try {
                 var legacy = e.getValue();
                 String namespace = ownerNamespace(legacy);
-                ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace, Ids.normalizePath(name).replace('/', '_'));
-                if (BuiltInRegistries.FLUID.containsKey(id)) id = ResourceLocation.fromNamespaceAndPath("legacyconnector", id.getNamespace() + "_" + id.getPath());
+                ResourceLocation id = new ResourceLocation(namespace, Ids.normalizePath(name).replace('/', '_'));
+                if (BuiltInRegistries.FLUID.containsKey(id)) id = new ResourceLocation("legacyconnector", id.getNamespace() + "_" + id.getPath());
                 LegacyFluidType type = new LegacyFluidType(name, legacy);
                 LegacyRegistrar.register(net.minecraftforge.registries.ForgeRegistries.FLUID_TYPES.get(), id, type);
                 Fluid modern = new LegacyModernFluid(type);
@@ -521,8 +521,8 @@ public final class FluidBridge {
             // reactorcraft:blocks/blocks/fluid/sodium)
             String path = modern.substring(modern.indexOf(':') + 1);
             ResourceLocation loc = path.startsWith("blocks/") || path.startsWith("block/") || path.startsWith("items/") && !modern.startsWith("minecraft:")
-                    || path.startsWith("item/") ? ResourceLocation.parse(modern)
-                    : ResourceLocation.parse(org.kylepitcock.legacyconnector.v1_7_10.Assets1710.texture(modern, true));
+                    || path.startsWith("item/") ? new ResourceLocation(modern)
+                    : new ResourceLocation(org.kylepitcock.legacyconnector.v1_7_10.Assets1710.texture(modern, true));
             if (first == null) first = loc;
             if (inBlockAtlas(loc)) return loc;
         }
@@ -530,7 +530,7 @@ public final class FluidBridge {
             LOG.warn("Legacy fluid {} has no usable {} sprite (icon {}); it shows the missing texture", legacy.getName(), still ? "still" : "flowing",
                     first == null ? "not set" : first);
         }
-        return first != null ? first : ResourceLocation.parse("minecraft:missingno");
+        return first != null ? first : new ResourceLocation("minecraft:missingno");
     }
 
     /** Whether the client's block atlas holds the sprite (true when the atlas cannot be asked yet). */
@@ -538,7 +538,7 @@ public final class FluidBridge {
         try {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getModelManager() == null) return true;
-            var atlas = mc.getModelManager().getAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
+            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
             if (atlas == null) return true;
             return atlas.getSprite(sprite) != atlas.getSprite(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation());
         } catch (RuntimeException | LinkageError e) {
@@ -573,7 +573,7 @@ public final class FluidBridge {
             consumer.accept(new IClientFluidTypeExtensions() {
                 private ResourceLocation texture(boolean still) {
                     var legacy = FluidRegistry.getFluid(name);
-                    return legacy == null ? ResourceLocation.parse("minecraft:missingno") : resolveTexture(legacy, still);
+                    return legacy == null ? new ResourceLocation("minecraft:missingno") : resolveTexture(legacy, still);
                 }
 
                 @Override

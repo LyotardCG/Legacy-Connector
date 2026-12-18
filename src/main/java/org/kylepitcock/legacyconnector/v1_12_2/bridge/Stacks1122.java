@@ -14,6 +14,9 @@ public final class Stacks1122 {
         if (stack == null || stack.isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
         Item item = stack.getItem();
         net.minecraft.world.item.Item modern = ItemBridge1122.modern(item, stack.getMetadata());
+        // a mod's own plain item of later vanilla is the vanilla item (LaterVanilla1122)
+        net.minecraft.world.item.Item later = LaterVanilla1122.ITEMS.modern(item);
+        if (later != null) modern = later;
         // Forge's universal bucket (not a registered item): the modern bucket of the fluid in its tag
         if (modern == null && item instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.UniversalBucket) return FluidBridge1122.modernUniversalBucket(stack);
         if (modern == null) return net.minecraft.world.item.ItemStack.EMPTY;
@@ -52,7 +55,45 @@ public final class Stacks1122 {
             out.setTag(data);
             if (damage > 0) out.setDamageValue(damage);
         }
+        // a metadata value no subtype stands for on an item without durability (IC2 Classic's mower: getSubItems lists only the off state, the
+        // mod sets damage 1 for on): the value rides along as the legacy meta (in the tag on 1.20.1), 1.12's stack kept any damage
+        if (item.mcc$vanillaModern == null && stack.getMetadata() > 0 && stack.getMetadata() < Short.MAX_VALUE && !ItemBridge1122.hasVariant(item, stack.getMetadata())
+                && item.getMaxDamage() <= 0 && !item.isDamageable() && !out.isDamageableItem())
+            org.kylepitcock.legacyconnector.core.data.CompatComponents.set(out, stack.getMetadata());
+        if (tag != null && out.getItem() instanceof net.minecraft.world.item.SpawnEggItem) out = spawnEggToModern(tag.mcc$modern(), out);
+        if (item.mcc$vanillaModern != null) out = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.withForeignDamage("1.12.2", out, stack.getMetadata());
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
+        return out;
+    }
+
+    /**
+     * 1.12's spawn egg was one item whose {@code EntityTag} named the entity (ItemMonsterPlacer.applyEntityIdToItemStack): the modern egg of that
+     * entity, or, for an entity without one, the egg with the entity in its EntityTag (which the 1.20.1 egg spawns).
+     */
+    static net.minecraft.world.item.ItemStack spawnEggToModern(net.minecraft.nbt.CompoundTag data, net.minecraft.world.item.ItemStack out) {
+        if (!data.contains("EntityTag", 10)) return out;
+        var entityTag = data.getCompound("EntityTag").copy();
+        String id = entityTag.getString("id");
+        if (id.isEmpty()) return out;
+        String modernId = Registries1122.modernEntityId(id);
+        var key = net.minecraft.resources.ResourceLocation.tryParse(modernId);
+        var type = key == null ? null : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(key).orElse(null);
+        if (type == null) return out;
+        var egg = net.minecraft.world.item.SpawnEggItem.byId(type);
+        if (egg != null && egg != out.getItem()) {
+            var copy = new net.minecraft.world.item.ItemStack(egg, out.getCount());
+            copy.setTag(out.getTag());
+            out = copy;
+        }
+        entityTag.remove("id");
+        var tag = out.getOrCreateTag();
+        if (egg == null || !entityTag.isEmpty()) {
+            entityTag.putString("id", modernId);
+            tag.put("EntityTag", entityTag);
+        } else {
+            tag.remove("EntityTag");
+            if (tag.isEmpty()) out.setTag(null);
+        }
         return out;
     }
 
@@ -148,6 +189,8 @@ public final class Stacks1122 {
 
     /** The legacy item a modern item stands for (null when it has none). */
     private static Item legacyOf(net.minecraft.world.item.Item item) {
+        Item later = LaterVanilla1122.ITEMS.legacy(item);
+        if (later != null) return later;
         if (item instanceof Legacy1122Item i) return i.legacy();
         if (item instanceof Legacy1122BlockItem b) return b.legacy();
         Object[] variant = Vanilla1122.legacyVariant(item);
@@ -163,6 +206,28 @@ public final class Stacks1122 {
             return backing;
         }
         return toModern(stack);
+    }
+
+    /**
+     * A legacy mod that sets the damage of a stack of a subtype item (IC2 Classic's mower and Nano saber switch on and off that way) selects
+     * another subtype, which is another modern item: the stack the view stands for becomes that item in place (1.12 changed the stack
+     * the slot held, and the modern stack's item is final, so it goes through the accessor, as 1.7.10's ItemStack.setItem does).
+     */
+    public static void followSubtype(ItemStack view, net.minecraft.world.item.ItemStack backing, int meta) {
+        Item item = view.getItem();
+        if (item == null || item.mcc$vanillaModern != null || item.isDamageable() || item.getMaxDamage() > 0) return;
+        if (!ItemBridge1122.hasVariant(item, meta)) {
+            // no subtype for this value: it stays on the stack as the legacy meta
+            if (meta > 0 && meta < Short.MAX_VALUE) org.kylepitcock.legacyconnector.core.data.CompatComponents.set(backing, meta);
+            else org.kylepitcock.legacyconnector.core.data.CompatComponents.remove(backing);
+            return;
+        }
+        org.kylepitcock.legacyconnector.core.data.CompatComponents.remove(backing);
+        net.minecraft.world.item.Item variant = ItemBridge1122.modern(item, meta);
+        if (variant == null || variant == backing.getItem()) return;
+        var access = (org.kylepitcock.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
+        access.legacyconnector$setItem(variant);
+        access.legacyconnector$setDelegate(net.minecraftforge.registries.ForgeRegistries.ITEMS.getDelegateOrThrow(variant));
     }
 
     public static void touched(ItemStack view) {
@@ -223,10 +288,17 @@ public final class Stacks1122 {
         } else if (legacy.isDamageable() || stack.isDamageableItem()) {
             meta = stack.getDamageValue();
         }
+        if (standIn) {
+            int foreign = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignDamage("1.12.2", stack);
+            if (foreign >= 0) meta = foreign;
+        }
         net.minecraft.nbt.CompoundTag dataTag = stack.getTag() == null ? null : stack.getTag().copy();
         if (dataTag != null) {
             if (stack.getItem() == net.minecraft.world.item.Items.FILLED_MAP && dataTag.contains("map", 99)) meta = dataTag.getInt("map");
             dataTag.remove("Damage"); // legacy metadata carries it
+            Integer legacyMeta = standIn ? null : org.kylepitcock.legacyconnector.core.data.CompatComponents.get(stack);
+            if (legacyMeta != null && legacyMeta > 0) meta = legacyMeta;
+            dataTag.remove(org.kylepitcock.legacyconnector.core.data.CompatComponents.KEY);
             if (!standIn && dataTag.contains(DAMAGE_VALUE, 3)) {
                 meta = dataTag.getInt(DAMAGE_VALUE);
                 dataTag.remove(DAMAGE_VALUE);

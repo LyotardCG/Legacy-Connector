@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge;
 
 /**

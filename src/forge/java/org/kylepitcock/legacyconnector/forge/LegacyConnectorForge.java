@@ -127,6 +127,8 @@ public final class LegacyConnectorForge {
         });
         // block entity types exist by common setup; the providers attach to block entities created afterwards
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(LegacyConnectorForge::registerCapabilities));
+        // 1.21: ItemBridge::onModifyDefaultComponents (mod bus); Forge 1.20.1 sets the fields once registration is over
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge::lateDurability));
         // shortcut: the config screen is not ported.
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.Client1710.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.Client1122.register(modBus);

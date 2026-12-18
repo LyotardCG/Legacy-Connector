@@ -158,7 +158,7 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
                 try { own = legacy.getCommandSenderName(); } catch (RuntimeException ignored) { } finally { NAMING.set(false); }
             }
             if (own != null && !own.isBlank() && !own.startsWith("entity.")) return net.minecraft.network.chat.Component.literal(own);
-            return net.minecraft.network.chat.Component.literal(legacy.getClass().getSimpleName());
+            return net.minecraft.network.chat.Component.literal(org.kylepitcock.legacyconnector.core.NameMappings.readableName(legacy.getClass().getSimpleName()));
         }
         return super.getTypeName();
     }

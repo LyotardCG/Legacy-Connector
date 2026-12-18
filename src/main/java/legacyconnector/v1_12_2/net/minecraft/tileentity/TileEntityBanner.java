@@ -180,7 +180,7 @@ public class TileEntityBanner extends TileEntity implements org.kylepitcock.lega
         var old = banner.getBlockState();
         boolean wall = old.getBlock() instanceof net.minecraft.world.level.block.WallBannerBlock;
         var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
-                net.minecraft.resources.ResourceLocation.withDefaultNamespace(color.getName() + (wall ? "_wall_banner" : "_banner")));
+                new net.minecraft.resources.ResourceLocation(color.getName() + (wall ? "_wall_banner" : "_banner")));
         var state = block.defaultBlockState();
         for (var property : old.getProperties()) state = copy(state, old, property);
         access.setBlock(pos, state, 2);

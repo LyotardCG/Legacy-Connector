@@ -14,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelData;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122;
 import org.kylepitcock.legacyconnector.v1_12_2.client.TintedGlint1122;

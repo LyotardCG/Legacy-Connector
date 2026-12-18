@@ -60,7 +60,13 @@ public class NetworkRegistry {
     }
 
     public FMLEventChannel newEventDrivenChannel(String name) {
-        return new FMLEventChannel(name);
+        FMLEventChannel channel = new FMLEventChannel(name);
+        // Forge 1.12 built it over a regular channel ending in a NetworkEventFiringHandler; only listed here (packets reach the event channel directly)
+        var map = new java.util.EnumMap<legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side, FMLEmbeddedChannel>(legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.class);
+        var handler = new NetworkEventFiringHandler(channel);
+        for (var side : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.values()) map.put(side, new FMLEmbeddedChannel(name, side, handler));
+        channels.putIfAbsent(name, map);
+        return channel;
     }
 
     public void registerGuiHandler(Object mod, IGuiHandler handler) {

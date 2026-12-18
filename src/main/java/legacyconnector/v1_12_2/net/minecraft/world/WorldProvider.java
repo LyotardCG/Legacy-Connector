@@ -393,6 +393,8 @@ public abstract class WorldProvider {
         Integer modId = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
         // a mod that replaced the overworld's provider (DimensionManager.unregisterDimension(0) + registerDimension(0, its type)): its provider is the world's
         if (modId == null && key == net.minecraft.world.level.Level.OVERWORLD && org.kylepitcock.legacyconnector.v1_12_2.dimension.SwitchGenerator1122.replaced()) modId = 0;
+        // a mod that replaced the End's provider (DimensionManager.registerDimension(1, its type)): the mod's provider is the End's
+        if (modId == null && key == net.minecraft.world.level.Level.END && org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.replacedEnd() != null) modId = 1;
         if (modId != null) {
             // a mod's dimension: the mod's own provider class (its init() builds the biome provider, light table and so on)
             WorldProvider mod = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.newProvider(modId);

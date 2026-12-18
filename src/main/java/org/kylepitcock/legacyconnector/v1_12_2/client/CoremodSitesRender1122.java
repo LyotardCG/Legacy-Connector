@@ -525,20 +525,18 @@ public final class CoremodSitesRender1122 {
 
     private static boolean capeAsking;
 
-    /** AbstractClientPlayer.getSkin: the skin with the cape a hook answers (the same skin when none does). */
-    public static net.minecraft.client.resources.PlayerSkin cape(AbstractClientPlayer player, net.minecraft.client.resources.PlayerSkin skin) {
-        if (skin == null || capeAsking || !CAPE.active()) return skin;
+    /** AbstractClientPlayer.getCloakTextureLocation (1.21: getSkin): the cape a hook answers (the same cape when none does). */
+    public static net.minecraft.resources.ResourceLocation cape(AbstractClientPlayer player, net.minecraft.resources.ResourceLocation cape) {
+        if (capeAsking || !CAPE.active()) return cape;
         capeAsking = true;
         try {
-            if (!(EntityBridge1122.wrap(player) instanceof legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer view)) return skin;
+            if (!(EntityBridge1122.wrap(player) instanceof legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer view)) return cape;
             Object[] answer = CAPE.answer(view);
-            if (answer == null || !(answer[0] instanceof legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation rl)) return skin;
-            var texture = rl.mcc$modern();
-            if (texture.equals(skin.capeTexture())) return skin;
-            return new net.minecraft.client.resources.PlayerSkin(skin.texture(), skin.textureUrl(), texture, skin.elytraTexture(), skin.model(), skin.secure());
+            if (answer == null || !(answer[0] instanceof legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation rl)) return cape;
+            return rl.mcc$modern();
         } catch (RuntimeException | LinkageError e) {
             failed("player cape", e);
-            return skin;
+            return cape;
         } finally {
             capeAsking = false;
         }

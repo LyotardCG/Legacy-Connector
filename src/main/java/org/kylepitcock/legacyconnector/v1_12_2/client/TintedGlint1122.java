@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.event.RegisterRenderBuffersEvent;
 import net.minecraftforge.client.event.RegisterShadersEvent;
 
 /**
@@ -98,12 +97,13 @@ public final class TintedGlint1122 extends RenderType {
     // ------------------------------------------------------------------ registration (mod bus, client)
 
     /** The copies as fixed buffers of the game's buffer source (RenderBuffers is made once, while the game starts). */
-    static void registerBuffers(RegisterRenderBuffersEvent event) {
+    // Forge 1.20.1: no RegisterRenderBuffersEvent; the buffer source keeps the fixed-buffer map it was built with, so the copies join that map
+    // (client setup, before the first frame draws them)
+    static void registerBuffers(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         try {
-            event.registerRenderBuffer(GLINT);
-            event.registerRenderBuffer(GLINT_TRANSLUCENT);
-            event.registerRenderBuffer(ENTITY_GLINT);
-            event.registerRenderBuffer(ENTITY_GLINT_DIRECT);
+            var fixed = net.minecraft.client.Minecraft.getInstance().renderBuffers().fixedBuffers;
+            for (RenderType type : new RenderType[] {GLINT, GLINT_TRANSLUCENT, ENTITY_GLINT, ENTITY_GLINT_DIRECT})
+                fixed.putIfAbsent(type, new com.mojang.blaze3d.vertex.BufferBuilder(type.bufferSize()));
             registered = true;
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("Could not register the tinted glint buffers; coremod glint colours stay vanilla", e);
@@ -113,14 +113,14 @@ public final class TintedGlint1122 extends RenderType {
     static void registerShader(RegisterShadersEvent event) {
         shader = null; // a resource reload closes the previous program
         try {
-            event.registerShader(new ShaderInstance(event.getResourceProvider(), ResourceLocation.fromNamespaceAndPath("legacyconnector", "tinted_glint"),
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), new ResourceLocation("legacyconnector", "tinted_glint"),
                     DefaultVertexFormat.POSITION_TEX_COLOR), loaded -> shader = loaded);
         } catch (IOException | RuntimeException e) {
             LOG.warn("Could not load the tinted glint shader; coremod glint colours stay vanilla", e);
         }
     }
 
-    /** Forwards everything but the colour, which is the hook's for every vertex (set with the position, as the format needs one per vertex). */
+    /** Forwards everything but the colour, which is the hook's for every vertex (set after the uv, as the format needs one per vertex). */
     private static final class Tint implements VertexConsumer {
         private final VertexConsumer delegate;
         private final int argb, r, g, b, a;
@@ -135,44 +135,60 @@ public final class TintedGlint1122 extends RenderType {
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            delegate.addVertex(x, y, z);
-            delegate.setColor(r, g, b, a);
+        public VertexConsumer vertex(double x, double y, double z) {
+            delegate.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
-            delegate.addVertex(x, y, z, argb, u, v, overlay, light, nx, ny, nz);
+        public void vertex(float x, float y, float z, float red, float green, float blue, float alpha, float u, float v, int overlay, int light,
+                float nx, float ny, float nz) {
+            delegate.vertex(x, y, z, r / 255F, g / 255F, b / 255F, a / 255F, u, v, overlay, light, nx, ny, nz);
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
             return this; // set with the position
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            delegate.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            delegate.uv(u, v);
+            delegate.color(r, g, b, a); // 1.20.1 fills elements in format order: POSITION_TEX_COLOR takes the colour after the uv
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            delegate.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            delegate.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            delegate.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            delegate.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            delegate.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            delegate.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            delegate.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            delegate.defaultColor(r, g, b, a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            delegate.unsetDefaultColor();
         }
     }
 }

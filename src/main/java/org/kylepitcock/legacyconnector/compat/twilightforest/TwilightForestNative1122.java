@@ -13,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class TwilightForestNative1122 {
     private static final String NS = "twilightforest";
     private static final ResourceKey<net.minecraft.world.level.Level> DIMENSION =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(NS, "twilight_forest"));
+            ResourceKey.create(Registries.DIMENSION, new ResourceLocation(NS, "twilight_forest"));
 
     private TwilightForestNative1122() {}
 
@@ -42,7 +42,7 @@ public final class TwilightForestNative1122 {
         static void spawn(String name, double x, double y, double z, double vx, double vy, double vz) {
             var level = net.minecraft.client.Minecraft.getInstance().level;
             if (level == null) return;
-            var type = BuiltInRegistries.PARTICLE_TYPE.get(ResourceLocation.fromNamespaceAndPath(NS, name));
+            var type = BuiltInRegistries.PARTICLE_TYPE.get(new ResourceLocation(NS, name));
             if (type instanceof net.minecraft.core.particles.SimpleParticleType simple) level.addParticle(simple, x, y, z, vx, vy, vz);
         }
     }

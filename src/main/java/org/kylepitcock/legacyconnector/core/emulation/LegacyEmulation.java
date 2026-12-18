@@ -29,7 +29,7 @@ import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.BlastingRecipe;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
@@ -180,7 +180,7 @@ public final class LegacyEmulation {
         if (!ore) return null;
         for (String candidate : new String[] {p.replace("deepslate_", ""), p.replace("_deepslate", ""), p.replace("deepslate", "stone")}) {
             if (candidate.equals(p) || candidate.isEmpty()) continue;
-            Optional<Block> found = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), candidate));
+            Optional<Block> found = BuiltInRegistries.BLOCK.getOptional(new ResourceLocation(id.getNamespace(), candidate));
             if (found.isPresent() && found.get() != b && found.get() != Blocks.AIR) return found.get();
         }
         return null;
@@ -423,22 +423,22 @@ public final class LegacyEmulation {
     static void addOreSmelting(MinecraftServer server) {
         try {
             RecipeManager rm = server.getRecipeManager();
-            List<RecipeHolder<?>> keep = new ArrayList<>();
-            for (RecipeHolder<?> h : rm.getRecipes()) {
-                if (!(h.id().getNamespace().equals("legacyconnector") && h.id().getPath().startsWith(SMELT_PREFIX))) keep.add(h);
+            List<Recipe<?>> keep = new ArrayList<>();
+            for (Recipe<?> h : rm.getRecipes()) {
+                if (!(h.getId().getNamespace().equals("legacyconnector") && h.getId().getPath().startsWith(SMELT_PREFIX))) keep.add(h);
             }
-            List<RecipeHolder<?>> added = new ArrayList<>();
+            List<Recipe<?>> added = new ArrayList<>();
             for (TagKey<Item> rawTag : BuiltInRegistries.ITEM.getTagNames().toList()) {
                 ResourceLocation tid = rawTag.location();
-                if (!tid.getNamespace().equals("c") || !tid.getPath().startsWith("raw_materials/")) continue;
+                if (!tid.getNamespace().equals("forge") || !tid.getPath().startsWith("raw_materials/")) continue; // 1.21: the c: tags
                 String metal = tid.getPath().substring("raw_materials/".length());
-                TagKey<Item> oreTag = ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", "ores/" + metal));
+                TagKey<Item> oreTag = ItemTags.create(new ResourceLocation("forge", "ores/" + metal));
                 List<Item> raws = items(rawTag), ores = items(oreTag);
                 if (raws.isEmpty() || ores.isEmpty()) continue;
                 for (RecipeType<?> type : List.of(RecipeType.SMELTING, RecipeType.BLASTING)) {
                     AbstractCookingRecipe model = null;
-                    for (RecipeHolder<?> h : (List<RecipeHolder<?>>) (List) rm.getAllRecipesFor((RecipeType) type)) {
-                        if (h.value() instanceof AbstractCookingRecipe r && accepts(r, raws)) {
+                    for (Recipe<?> h : (List<Recipe<?>>) (List) rm.getAllRecipesFor((RecipeType) type)) {
+                        if (h instanceof AbstractCookingRecipe r && accepts(r, raws)) {
                             model = r;
                             break;
                         }
@@ -450,12 +450,12 @@ public final class LegacyEmulation {
                         if (acceptedBy(rm, type, ore)) continue;
                         ResourceLocation oid = BuiltInRegistries.ITEM.getKey(ore);
                         String typeName = type == RecipeType.SMELTING ? "smelting" : "blasting";
-                        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("legacyconnector",
+                        ResourceLocation id = new ResourceLocation("legacyconnector",
                                 SMELT_PREFIX + typeName + "/" + oid.getNamespace() + "/" + oid.getPath());
                         AbstractCookingRecipe recipe = type == RecipeType.SMELTING
-                                ? new SmeltingRecipe("", CookingBookCategory.MISC, Ingredient.of(ore), result.copy(), model.getExperience(), model.getCookingTime())
-                                : new BlastingRecipe("", CookingBookCategory.MISC, Ingredient.of(ore), result.copy(), model.getExperience(), model.getCookingTime());
-                        added.add(new RecipeHolder<>(id, recipe));
+                                ? new SmeltingRecipe(id, "", CookingBookCategory.MISC, Ingredient.of(ore), result.copy(), model.getExperience(), model.getCookingTime())
+                                : new BlastingRecipe(id, "", CookingBookCategory.MISC, Ingredient.of(ore), result.copy(), model.getExperience(), model.getCookingTime());
+                        added.add(recipe);
                     }
                 }
             }
@@ -486,8 +486,8 @@ public final class LegacyEmulation {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static boolean acceptedBy(RecipeManager rm, RecipeType<?> type, Item item) {
         ItemStack stack = new ItemStack(item);
-        for (RecipeHolder<?> h : (List<RecipeHolder<?>>) (List) rm.getAllRecipesFor((RecipeType) type)) {
-            if (h.value() instanceof AbstractCookingRecipe r && !r.getIngredients().isEmpty() && r.getIngredients().get(0).test(stack)) return true;
+        for (Recipe<?> h : (List<Recipe<?>>) (List) rm.getAllRecipesFor((RecipeType) type)) {
+            if (h instanceof AbstractCookingRecipe r && !r.getIngredients().isEmpty() && r.getIngredients().get(0).test(stack)) return true;
         }
         return false;
     }

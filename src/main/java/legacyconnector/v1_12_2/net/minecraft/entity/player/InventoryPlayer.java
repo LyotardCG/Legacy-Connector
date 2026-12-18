@@ -160,6 +160,7 @@ public class InventoryPlayer implements IInventory {
     }
 
     public static int mcc$get$timesChanged(InventoryPlayer inv) {
+        if (inv.mcc$own != null) return 0;
         if (MCC$TIMES_CHANGED == null) return 0;
         try {
             return MCC$TIMES_CHANGED.getInt(inv.inv());
@@ -597,16 +598,19 @@ public class InventoryPlayer implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        return inv().getMaxStackSize();
+        if (mcc$own != null) return 64;
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_PLAYER, inv().getMaxStackSize()); // coremod hook site (no-op unless listed)
     }
 
     @Override
     public void markDirty() {
+        if (mcc$own != null) return;
         inv().setChanged();
     }
 
     @Override
     public boolean isUsableByPlayer(EntityPlayer p) {
+        if (mcc$own != null) return false;
         return p != null && inv().stillValid(p.mcc$player());
     }
 

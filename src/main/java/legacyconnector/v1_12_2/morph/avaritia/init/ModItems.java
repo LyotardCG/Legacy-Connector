@@ -10,7 +10,7 @@ public class ModItems {
 
     private static ItemStack redstone() {
         var stack = committee.nova.mods.avaritia.init.registry.ModItems.singularity.toStack();
-        stack.set(ModDataComponents.SINGULARITY_ID, ResourceLocation.fromNamespaceAndPath("avaritia", "redstone"));
+        stack.set(ModDataComponents.SINGULARITY_ID, new ResourceLocation("avaritia", "redstone"));
         return Stacks1122.fromModern(stack);
     }
 }

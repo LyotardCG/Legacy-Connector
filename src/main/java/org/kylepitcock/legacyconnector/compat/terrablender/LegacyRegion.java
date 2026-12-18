@@ -23,7 +23,7 @@ import terrablender.api.Regions;
  * <p>TerraBlender is a required dependency; this bridge is looked up by name from BiomePlacement so a linkage failure is caught there.
  */
 public final class LegacyRegion extends Region {
-    public static final ResourceLocation NAME = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_overworld");
+    public static final ResourceLocation NAME = new ResourceLocation("legacyconnector", "legacy_overworld");
 
     private final int index;
     private final int count;

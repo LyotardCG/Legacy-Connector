@@ -111,14 +111,14 @@ public final class OreDictBridge {
 
     private static ResourceLocation computeTagFor(String oreName) {
         String special = SPECIAL.get(oreName);
-        if (special != null) return ResourceLocation.parse(special);
+        if (special != null) return new ResourceLocation(special);
         for (var e : PREFIXES.entrySet()) {
             String p = e.getKey();
             if (oreName.length() > p.length() && oreName.startsWith(p) && Character.isUpperCase(oreName.charAt(p.length()))) {
-                return ResourceLocation.parse(e.getValue() + snake(oreName.substring(p.length())));
+                return new ResourceLocation(e.getValue() + snake(oreName.substring(p.length())));
             }
         }
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "oredict/" + snake(oreName));
+        return new ResourceLocation("legacyconnector", "oredict/" + snake(oreName));
     }
 
     static String snake(String camel) {

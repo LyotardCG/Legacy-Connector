@@ -16,7 +16,7 @@ public final class JadeDevCheck {
     private JadeDevCheck() {}
 
     public static void skipInTestRun() {
-        if (!net.neoforged.fml.ModList.get().isLoaded("jade")) return;
+        if (!net.minecraftforge.fml.ModList.get().isLoaded("jade")) return;
         try {
             Class<?> client = Class.forName("snownee.jade.JadeClient", false, JadeDevCheck.class.getClassLoader());
             var f = client.getDeclaredField("translationChecked");

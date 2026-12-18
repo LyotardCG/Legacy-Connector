@@ -39,7 +39,7 @@ public final class CreativeTabBridge1122 {
         for (CreativeTabs tab : tabs) {
             if (tab.getTabIndex() < VANILLA_TABS) continue;
             String label = tab.getTabLabel() != null ? tab.getTabLabel() : "tab" + tab.getTabIndex();
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy12_" + Ids.normalizePath(label).replace('/', '_').replace('.', '_'));
+            ResourceLocation id = new ResourceLocation("legacyconnector", "legacy12_" + Ids.normalizePath(label).replace('/', '_').replace('.', '_'));
             synchronized (CreativeTabBridge1122.class) {
                 TAB_IDS.put(tab, id);
             }

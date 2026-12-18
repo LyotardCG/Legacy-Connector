@@ -39,7 +39,7 @@ final class ModernFeature {
     static boolean place(World world, String id, Random random, int x, int y, int z) {
         if (!(world.mcc$level() instanceof WorldGenLevel level)) return false;
         var server = level.getLevel();
-        var feature = server.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).get(ResourceLocation.withDefaultNamespace(id));
+        var feature = server.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).get(new ResourceLocation(id));
         if (feature == null) return false;
         return feature.place(level, server.getChunkSource().getGenerator(), RandomSource.create(random.nextLong()), new BlockPos(x, y, z));
     }

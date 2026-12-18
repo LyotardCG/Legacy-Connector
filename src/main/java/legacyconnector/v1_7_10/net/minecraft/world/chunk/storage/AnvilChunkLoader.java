@@ -49,14 +49,17 @@ public class AnvilChunkLoader implements IChunkLoader, legacyconnector.v1_7_10.n
         }
     }
 
-    /** The chunk: the loaded one, else (server thread, the world's own folder) loaded from its save; null when it is not saved here. */
+    /**
+     * The chunk: the loaded one, else loaded from its save (inside one explicit action on the server thread,
+     * {@link World#mcc$mayLoadChunks}, for the world's own folder); null when it is not saved here or may not be loaded now.
+     */
     @Override
     public Chunk loadChunk(World world, int x, int z) throws IOException {
         if (world == null) return null;
         Chunk loaded = world.mcc$chunkOrNull(x, z);
         if (loaded != null) return loaded;
         var level = ownLevel(world);
-        if (level == null || !level.getServer().isSameThread() || !savedInRegion(chunkSaveLocation, x, z)) return null;
+        if (level == null || !World.mcc$mayLoadChunks(level) || !savedInRegion(chunkSaveLocation, x, z)) return null;
         return new Chunk(world, level.getChunk(x, z));
     }
 

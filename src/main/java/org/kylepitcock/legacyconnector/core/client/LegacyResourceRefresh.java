@@ -3,7 +3,7 @@ package org.kylepitcock.legacyconnector.core.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
-import net.minecraftforge.client.event.ClientTickEvent;
+import org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 /**

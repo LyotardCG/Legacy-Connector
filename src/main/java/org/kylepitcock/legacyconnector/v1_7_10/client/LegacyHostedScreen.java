@@ -282,6 +282,7 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean keyReleased(int key, int scanCode, int modifiers) {
+        keyPairing.flush(this::sendKey);
         int legacyKey = LegacyKeys.toLegacy(key);
         if (legacyKey != 0 && !failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyReleased(legacyKey));
         return true;
@@ -291,7 +292,7 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (failed) return super.keyPressed(key, scanCode, modifiers);
         int legacyKey = LegacyKeys.toLegacy(key);
-        if (legacyKey != 0) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyTyped('\0', legacyKey));
+        if (legacyKey != 0 && !keyPairing.press(key, legacyKey, modifiers, this::sendKey)) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyTyped('\0', legacyKey));
         // the base GuiScreen.keyTyped closes on escape through displayGuiScreen(null), which would leave the container open on the server
         if (key == 256 && minecraft != null && minecraft.screen == this) onClose();
         return true;
@@ -299,8 +300,15 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
 
     @Override
     public boolean charTyped(char c, int modifiers) {
-        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyTyped(c, 0));
+        if (!failed) keyPairing.character(c, this::sendKey);
         return true;
+    }
+
+    /** One legacy key event: the key and the character it typed together, as 1.7.10 delivered them. */
+    private final LegacyKeyPairing keyPairing = new LegacyKeyPairing();
+
+    private void sendKey(char c, int legacyKey) {
+        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$keyTyped(c, legacyKey));
     }
 
     @Override
@@ -311,6 +319,7 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        keyPairing.flush(this::sendKey);
         if (!failed) failed = !ScreenGuard.run(this, legacy::updateScreen);
     }
 

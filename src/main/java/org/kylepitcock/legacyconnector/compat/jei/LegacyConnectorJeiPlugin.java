@@ -41,7 +41,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
     @Override
     public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath("legacyconnector", "nei_bridge");
+        return new ResourceLocation("legacyconnector", "nei_bridge");
     }
 
     /**
@@ -177,7 +177,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
     private static List<NeiBridge.Recipe> lookupFor(Category c, mezz.jei.api.recipe.IFocus<?> focus) {
         boolean usage = focus.getRole() == RecipeIngredientRole.INPUT;
         Object value = focus.getTypedValue().getIngredient();
-        if (value instanceof net.neoforged.neoforge.fluids.FluidStack fluid) return NeiBridge.lookupFluid(c.handler, fluid, usage);
+        if (value instanceof net.minecraftforge.fluids.FluidStack fluid) return NeiBridge.lookupFluid(c.handler, fluid, usage);
         net.minecraft.world.item.ItemStack stack = stackOf(focus);
         return stack == null ? List.of() : lookupBeyondRegistered(c, stack, usage);
     }

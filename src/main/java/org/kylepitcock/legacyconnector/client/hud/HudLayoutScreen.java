@@ -71,7 +71,7 @@ public final class HudLayoutScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+    public void renderBackground(GuiGraphics g) {
         // no blur: the overlays being placed are the HUD behind this screen
         g.fill(0, 0, width, height, 0x30000000);
     }
@@ -132,8 +132,8 @@ public final class HudLayoutScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-        if (!listing) return super.mouseScrolled(x, y, scrollX, scrollY);
+    public boolean mouseScrolled(double x, double y, double scrollY) {
+        if (!listing) return super.mouseScrolled(x, y, scrollY);
         scroll = Math.max(0, Math.min(scroll - (int) Math.signum(scrollY) * 3, unseen.size() - listRows()));
         return true;
     }

@@ -186,6 +186,7 @@ public class EntityItem extends Entity {
     public boolean combineItems(EntityItem other) {
         var a = mcc$item();
         var b = other == null ? null : other.mcc$item();
+        if (other != null && other != this && (a == null || b == null)) return mcc$combineHosted(other);
         if (a == null || b == null || a == b || !a.isAlive() || !b.isAlive()) return false;
         int delayA = mcc$get$pickupDelay(this), delayB = mcc$get$pickupDelay(other);
         int ageA = mcc$get$age(this), ageB = mcc$get$age(other);
@@ -204,11 +205,30 @@ public class EntityItem extends Entity {
         return true;
     }
 
+    /** 1.12.2's merge for a mod's item entity: the smaller stack goes into the larger one. */
+    private boolean mcc$combineHosted(EntityItem other) {
+        if (!other.isEntityAlive() || !isEntityAlive()) return false;
+        ItemStack mine = getItem(), theirs = other.getItem();
+        int delayA = mcc$get$pickupDelay(this), delayB = mcc$get$pickupDelay(other), ageA = mcc$get$age(this), ageB = mcc$get$age(other);
+        if (delayA == 32767 || delayB == 32767 || ageA == -32768 || ageB == -32768 || mine.isEmpty() || theirs.isEmpty()) return false;
+        if (!net.minecraft.world.item.ItemStack.isSameItemSameComponents(Stacks1122.toModern(mine), Stacks1122.toModern(theirs))) return false;
+        if (theirs.getCount() < mine.getCount()) return other.combineItems(this);
+        if (theirs.getCount() + mine.getCount() > theirs.getMaxStackSize()) return false;
+        ItemStack merged = theirs.copy();
+        merged.grow(mine.getCount());
+        other.setPickupDelay(Math.max(delayB, delayA));
+        mcc$set$age(other, Math.min(ageB, ageA));
+        other.setItem(merged);
+        setDead();
+        return true;
+    }
+
     /** A display-only item: never picked up, and gone on its next tick. */
     public void makeFakeItem() {
         setInfinitePickupDelay();
         var i = mcc$item();
         if (i != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, i.lifespan - 1);
+        else mcc$localAge = getItem().getItem().getEntityLifespan(getItem(), mcc$get$world(this)) - 1;
     }
 
     public void setInfinitePickupDelay() {

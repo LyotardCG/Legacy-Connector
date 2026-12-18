@@ -21,13 +21,13 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
     private PlayerSwaps1710() {}
 
     /** Called when the 1.7.10 bridges start (see {@link PlayerSwaps1122#register}). */
-    public static void register(net.neoforged.bus.api.IEventBus gameBus) {
+    public static void register(net.minecraftforge.eventbus.api.IEventBus gameBus) {
         if (!ClassSwaps.ACTIVE) return;
         PlayerSwapRuntime.register(INSTANCE);
-        gameBus.addListener((net.neoforged.neoforge.event.server.ServerStartingEvent e) -> INSTANCE.report());
+        gameBus.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> INSTANCE.report());
         if (ClassSwaps.NON_PLAYER) {
             // a swapped entity class needs its view before the first dispatch: make it when the entity joins (the view is the mod subclass)
-            gameBus.addListener((net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) -> {
+            gameBus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent e) -> {
                 if (!(e.getEntity() instanceof Player) && INSTANCE.hasSwap(e.getEntity())) EntityBridge.wrap(e.getEntity());
             });
         }
@@ -58,7 +58,7 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
     @Override
     protected String vanillaClass(net.minecraft.world.entity.Entity entity) {
         if (!(entity instanceof Player player)) return nonPlayerClass(entity);
-        if (player instanceof net.neoforged.neoforge.common.util.FakePlayer) return null;
+        if (player instanceof net.minecraftforge.common.util.FakePlayer) return null;
         if (player instanceof ServerPlayer) return "net/minecraft/entity/player/EntityPlayerMP";
         if (!player.level().isClientSide()) return null;
         for (Class<?> c = player.getClass(); c != null; c = c.getSuperclass()) {

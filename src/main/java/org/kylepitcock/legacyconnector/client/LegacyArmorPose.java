@@ -6,7 +6,6 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
-import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.entity.Entity;
 import org.joml.Quaternionf;
 
@@ -56,7 +55,7 @@ public final class LegacyArmorPose {
         MODERN[3] = modern.leftArm;
         MODERN[4] = modern.rightLeg;
         MODERN[5] = modern.leftLeg;
-        slim = wearer instanceof AbstractClientPlayer player && player.getSkin().model() == PlayerSkin.Model.SLIM;
+        slim = wearer instanceof AbstractClientPlayer player && "slim".equals(player.getModelName());
         active = true;
     }
 

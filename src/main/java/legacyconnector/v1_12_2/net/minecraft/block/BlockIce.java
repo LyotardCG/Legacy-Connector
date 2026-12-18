@@ -38,7 +38,7 @@ public class BlockIce extends BlockBreakable {
             return;
         }
         int fortune = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
-                legacyconnector.v1_12_2.net.minecraft.init.Enchantments.FORTUNE, stack);
+                legacyconnector.v1_12_2.net.minecraft.init.Enchantments.BLOCK_FORTUNE, stack);
         harvesters.set(player);
         dropBlockAsItem(worldIn, pos, state, fortune);
         harvesters.set(null);

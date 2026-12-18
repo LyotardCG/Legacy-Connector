@@ -169,6 +169,8 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
      */
     public static int getIdForBiome(Biome biome) {
         if (biome == null) return -1;
+        Integer hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.biomeId(biome); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked;
         Integer id = MCC_IDS.get(biome);
         if (id != null) return id;
         synchronized (MCC_BY_ID) {

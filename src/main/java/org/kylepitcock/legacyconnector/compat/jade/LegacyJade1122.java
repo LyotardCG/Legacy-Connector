@@ -41,10 +41,10 @@ import snownee.jade.api.config.IPluginConfig;
  * classes registered in {@link ModuleRegistrar} add their lines to Jade's tooltip, and their NBT providers sync server data to the client.
  */
 final class LegacyJade1122 {
-    private static final ResourceLocation BLOCKS = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_blocks_1122");
-    private static final ResourceLocation ENTITIES = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_entities_1122");
-    private static final ResourceLocation BLOCK_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_block_data_1122");
-    private static final ResourceLocation ENTITY_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_entity_data_1122");
+    private static final ResourceLocation BLOCKS = new ResourceLocation("legacyconnector", "legacy_waila_blocks_1122");
+    private static final ResourceLocation ENTITIES = new ResourceLocation("legacyconnector", "legacy_waila_entities_1122");
+    private static final ResourceLocation BLOCK_DATA = new ResourceLocation("legacyconnector", "legacy_waila_block_data_1122");
+    private static final ResourceLocation ENTITY_DATA = new ResourceLocation("legacyconnector", "legacy_waila_entity_data_1122");
     /** Key of the synced legacy NBT in Jade's server data. */
     private static final String DATA_KEY = "mcc_waila_1122";
 

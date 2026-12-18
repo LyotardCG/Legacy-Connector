@@ -19,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -80,7 +79,7 @@ public final class LegacyBlockCore {
 
     /** Doors and fence gates of mods are doors and gates for mob pathing (wooden doors are opened by villagers and zombies). */
     @HostOverride
-    public net.minecraft.world.level.pathfinder.PathType getBlockPathType(net.minecraft.world.level.block.state.BlockState state,
+    public net.minecraft.world.level.pathfinder.BlockPathTypes getBlockPathType(net.minecraft.world.level.block.state.BlockState state,
             net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Mob mob) {
         var type = org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyPathing.pathType(legacy, state, level, pos);
         return type != null ? type : host.mcc$super$getBlockPathType(state, level, pos, mob);
@@ -251,7 +250,7 @@ public final class LegacyBlockCore {
 
     private boolean refreshProperties() {
         boolean changed = false;
-        BlockBehaviour.Properties properties = block.properties();
+        BlockBehaviour.Properties properties = block.properties;
         SoundType sound = sound(legacy.stepSound);
         if (sound != block.soundType) {
             block.soundType = sound;
@@ -474,7 +473,7 @@ public final class LegacyBlockCore {
 
     /** As BlockBreakable.shouldSideBeRendered: two neighbouring glass-like blocks of the same kind draw no faces between them. */
     @HostOverride
-    protected boolean skipRendering(BlockState state, BlockState adjacent, Direction direction) {
+    public boolean skipRendering(BlockState state, BlockState adjacent, Direction direction) {
         return sameFamily(adjacent) && legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockBreakable bb && bb.mcc$hidesSimilarNeighbours()
                 && metaOf(adjacent) == metaIn(state);
     }
@@ -529,7 +528,7 @@ public final class LegacyBlockCore {
         if (familyBase != host) throw new IllegalStateException(host + " is itself a flattened member");
         PENDING.set(new MemberSpec(host, metas.clone(), key, metas.length > 1 ? new LegacyMetaProperty(metas) : null));
         try {
-            BlockBehaviour.Properties p = BlockBehaviour.Properties.ofFullCopy(block);
+            BlockBehaviour.Properties p = BlockBehaviour.Properties.copy(block);
             return host.mcc$sibling(legacy, p);
         } finally {
             PENDING.remove();
@@ -623,7 +622,7 @@ public final class LegacyBlockCore {
      * leaves the water behind.
      */
     @HostOverride
-    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+    public net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
         return underwater ? net.minecraft.world.level.material.Fluids.WATER.getSource(false) : host.mcc$super$getFluidState(state);
     }
 
@@ -785,16 +784,10 @@ public final class LegacyBlockCore {
 
     // ------------------------------------------------------------------ interaction
 
+    /** Forge 1.20.1: one {@code use} for both of 1.21's useItemOn and useWithoutItem; the off hand never activates, as there. */
     @HostOverride
-    protected ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        if (hand != InteractionHand.MAIN_HAND) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        return activate(level, pos, player, hit) ? ItemInteractionResult.sidedSuccess(level.isClientSide)
-                : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-    }
-
-    @HostOverride
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         return activate(level, pos, player, hit) ? InteractionResult.sidedSuccess(level.isClientSide) : InteractionResult.PASS;
     }
 
@@ -810,7 +803,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
+    public void attack(BlockState state, Level level, BlockPos pos, Player player) {
         legacy.onBlockClicked(world(level), pos.getX(), pos.getY(), pos.getZ(), player(player));
     }
 
@@ -824,7 +817,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
         if (ADDED_NOW.remove(pos.asLong() ^ ((long) System.identityHashCode(level) << 40))) return;
         // a metadata change moving the state to another flattened block of the same legacy block is no new block (1.7.10's setBlockMetadata)
         if (!sameFamily(oldState)) {
@@ -861,7 +854,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         // another flattened block of the same legacy block: a metadata change; the tile entity stays (the host type accepts the whole family)
         if (newState.getBlock() != block && sameFamily(newState)) return;
         try {
@@ -891,9 +884,9 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
         // what a legacy tile offers per side (canConnectEnergy, accessible slots, ...) can depend on its neighbours: let cached capabilities (Create, pipes) re-ask
-        if (!level.isClientSide && state.hasBlockEntity()) level.invalidateCapabilities(pos);
+        // Forge 1.20.1 block entities invalidate their own capabilities
         try {
             legacy.onNeighborBlockChange(world(level), pos.getX(), pos.getY(), pos.getZ(), BlockBridge.legacyBlock(neighbor.defaultBlockState()));
         } catch (RuntimeException | LinkageError e) {
@@ -905,7 +898,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         World w = world(level);
         try {
             legacy.updateTick(w, pos.getX(), pos.getY(), pos.getZ(), w.rand);
@@ -915,7 +908,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         World w = world(level);
         try {
             legacy.updateTick(w, pos.getX(), pos.getY(), pos.getZ(), w.rand);
@@ -954,10 +947,10 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         org.kylepitcock.legacyconnector.v1_7_10.bridge.BreakingTool.record(player);
         legacy.onBlockHarvested(world(level), pos.getX(), pos.getY(), pos.getZ(), meta(state), player(player));
-        return host.mcc$super$playerWillDestroy(level, pos, state, player);
+        host.mcc$super$playerWillDestroy(level, pos, state, player);
     }
 
     @HostOverride
@@ -966,24 +959,24 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
+    public boolean triggerEvent(BlockState state, Level level, BlockPos pos, int id, int param) {
         return legacy.onBlockEventReceived(world(level), pos.getX(), pos.getY(), pos.getZ(), id, param);
     }
 
     @HostOverride
-    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         return !(level instanceof LevelAccessor acc) || legacy.canBlockStay(world(acc), pos.getX(), pos.getY(), pos.getZ());
     }
 
     @HostOverride
-    protected boolean isRandomlyTicking(BlockState state) {
+    public boolean isRandomlyTicking(BlockState state) {
         return legacy.getTickRandomly();
     }
 
     // ------------------------------------------------------------------ entities
 
     @HostOverride
-    protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+    public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (legacy.getMaterial().isLiquid()) liquidMotion(level, pos, entity);
         legacy.onEntityCollidedWithBlock(world(level), pos.getX(), pos.getY(), pos.getZ(), EntityBridge.wrap(entity));
     }
@@ -1082,7 +1075,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected float getDestroyProgress(BlockState state, Player player, BlockGetter getter, BlockPos pos) {
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter getter, BlockPos pos) {
         if (customHardness && getter instanceof LevelAccessor level) {
             return legacy.getPlayerRelativeBlockHardness(player(player), world(level), pos.getX(), pos.getY(), pos.getZ());
         }
@@ -1092,27 +1085,27 @@ public final class LegacyBlockCore {
     // ------------------------------------------------------------------ redstone
 
     @HostOverride
-    protected boolean isSignalSource(BlockState state) {
+    public boolean isSignalSource(BlockState state) {
         return legacy.canProvidePower();
     }
 
     @HostOverride
-    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         return legacy.isProvidingWeakPower(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(), direction.get3DDataValue());
     }
 
     @HostOverride
-    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    public int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         return legacy.isProvidingStrongPower(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(), direction.get3DDataValue());
     }
 
     @HostOverride
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         return legacy.hasComparatorInputOverride();
     }
 
     @HostOverride
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return legacy.getComparatorInputOverride(world(level), pos.getX(), pos.getY(), pos.getZ(), 0);
     }
 
@@ -1138,7 +1131,7 @@ public final class LegacyBlockCore {
      * so full-sized non-opaque blocks (Thaumcraft's crystals and banners) cast shadows.
      */
     @HostOverride
-    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+    public int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
         if (legacy.isOpaqueCube()) return host.mcc$super$getLightBlock(state, level, pos);
         // 1.7.10 stairs and half slabs are opaque to light yet lit by their neighbours (useNeighborBrightness); the modern way is light that
         // passes the empty part of the cell, as vanilla's do: left opaque, the cell stayed dark and so did the step faces inside it
@@ -1287,13 +1280,13 @@ public final class LegacyBlockCore {
         return dynamicLight;
     }
 
-    @HostOverride
+    // Forge 1.20.1 has no hasDynamicLightEmission hook: hosts do not override it (the light still follows getLightEmission)
     public boolean hasDynamicLightEmission(BlockState state) {
-        return dynamicLight || host.mcc$super$hasDynamicLightEmission(state);
+        return dynamicLight;
     }
 
     @HostOverride
-    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+    public boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         if (legacy.isOpaqueCube() || !state.getFluidState().isEmpty()) return host.mcc$super$propagatesSkylightDown(state, level, pos);
         try {
             return legacy.getLightOpacity() == 0;
@@ -1308,12 +1301,12 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected boolean useShapeForLightOcclusion(BlockState state) {
+    public boolean useShapeForLightOcclusion(BlockState state) {
         return legacy != null && neighborLit() || host.mcc$super$useShapeForLightOcclusion(state);
     }
 
     @HostOverride
-    protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+    public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
         if (legacy == null || !neighborLit()) return host.mcc$super$getOcclusionShape(state, level, pos);
         // asked without a world (the state cache): the closed half of a stair or slab follows from its metadata
         if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockStairs) return (meta(state) & 4) != 0 ? UPPER_HALF : LOWER_HALF;
@@ -1325,7 +1318,7 @@ public final class LegacyBlockCore {
     private static final VoxelShape UPPER_HALF = Shapes.box(0, 0.5, 0, 1, 1, 1);
 
     @HostOverride
-    protected float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
+    public float getShadeBrightness(BlockState state, BlockGetter level, BlockPos pos) {
         try {
             float value = legacy.getAmbientOcclusionLightValue();
             // A block that is not an opaque cube does not darken its neighbours' corners, as vanilla's glass and other transparent
@@ -1340,7 +1333,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         int type;
         try {
             type = legacy.getRenderType();
@@ -1355,7 +1348,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         // air and liquids are never targeted (1.7.10's canCollideCheck): a mod fluid (Thaumcraft's purifying fluid) broke at a click
         if (legacy.getMaterial() == Material.air || legacy.getMaterial().isLiquid()) return Shapes.empty();
         if (ownRaycast && context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext entityContext
@@ -1410,7 +1403,7 @@ public final class LegacyBlockCore {
     private VoxelShape targetedPart(net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.world.entity.player.Player player) {
         var eye = player.getEyePosition();
         var look = player.getViewVector(1.0F);
-        double reach = player.blockInteractionRange() + 1.0;
+        double reach = player.getBlockReach() + 1.0;
         var end = eye.add(look.scale(reach));
         // in the block's own frame: a block on a ship is stored in the ship's plot, the player looks at it from the world (see WorldPositions)
         eye = org.kylepitcock.legacyconnector.core.WorldPositions.toFrame(level, pos, eye);
@@ -1492,7 +1485,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
         if (!hasCollision) return Shapes.empty();
         // a chunk or a mod's own view of a level (Sable's ship collision) reads the level it views (see LevelViews)
         LevelAccessor viewed = org.kylepitcock.legacyconnector.core.LevelViews.of(getter);
@@ -1642,25 +1635,26 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    public net.neoforged.neoforge.common.util.TriState canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing,
-            BlockState plant) {
-        if (!sustainsPlants) return host.mcc$super$canSustainPlant(state, level, pos, facing, plant);
+    public boolean canSustainPlant(BlockState state, BlockGetter level, BlockPos pos, Direction facing,
+            net.minecraftforge.common.IPlantable modernPlant) {
+        if (!sustainsPlants) return host.mcc$super$canSustainPlant(state, level, pos, facing, modernPlant);
+        BlockState plant = modernPlant.getPlant(level, pos.relative(facing));
         legacyconnector.v1_7_10.net.minecraftforge.common.IPlantable plantable;
         if (plant.getBlock() instanceof LegacyBlockAdapter adapter) {
-            if (!(adapter.legacy() instanceof legacyconnector.v1_7_10.net.minecraftforge.common.IPlantable p)) return host.mcc$super$canSustainPlant(state, level, pos, facing, plant);
+            if (!(adapter.legacy() instanceof legacyconnector.v1_7_10.net.minecraftforge.common.IPlantable p)) return host.mcc$super$canSustainPlant(state, level, pos, facing, modernPlant);
             plantable = p;
         } else {
             // a modern plant (vanilla crops, saplings, flowers) on a legacy soil: the soil's rule answers for it as for a legacy plant of that kind
             plantable = ModernPlant.of(plant);
-            if (plantable == null) return host.mcc$super$canSustainPlant(state, level, pos, facing, plant);
+            if (plantable == null) return host.mcc$super$canSustainPlant(state, level, pos, facing, modernPlant);
         }
         try {
             boolean ok = legacy.canSustainPlant(BlockAccessView.of(level), pos.getX(), pos.getY(), pos.getZ(),
                     legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.getOrientation(facing.get3DDataValue()), plantable);
-            return ok ? net.neoforged.neoforge.common.util.TriState.TRUE : net.neoforged.neoforge.common.util.TriState.FALSE;
+            return ok;
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("canSustainPlant", legacy, e, null);
-            return net.neoforged.neoforge.common.util.TriState.DEFAULT;
+            return host.mcc$super$canSustainPlant(state, level, pos, facing, modernPlant);
         }
     }
 
@@ -1721,10 +1715,10 @@ public final class LegacyBlockCore {
     /** The legacy {@code Explosion} of a modern one: its exploder (a creeper, TNT), centre and radius as the legacy hooks read them. */
     private static legacyconnector.v1_7_10.net.minecraft.world.Explosion legacyExplosion(Level level, net.minecraft.world.level.Explosion explosion) {
         World world = World.mcc$wrap(level);
-        var center = explosion.center();
+        var center = explosion.getPosition();
         var source = explosion.getDirectSourceEntity();
         return new legacyconnector.v1_7_10.net.minecraft.world.Explosion(world, source == null ? null : EntityBridge.wrap(source), center.x, center.y, center.z,
-                explosion.radius());
+                explosion.radius);
     }
 
     /**
@@ -1736,7 +1730,7 @@ public final class LegacyBlockCore {
     public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
         if (!explosionResistance || !(level instanceof Level l) || legacy.mcc$hardness() < 0) return host.mcc$super$getExplosionResistance(state, level, pos, explosion);
         try {
-            var center = explosion.center();
+            var center = explosion.getPosition();
             var source = explosion.getDirectSourceEntity();
             return Math.max(0.0F, legacy.getExplosionResistance(source == null ? null : EntityBridge.wrap(source), World.mcc$wrap(l),
                     pos.getX(), pos.getY(), pos.getZ(), center.x, center.y, center.z));
@@ -1760,15 +1754,10 @@ public final class LegacyBlockCore {
 
     /** Forge's {@code Block.getExpDrop(world, meta, fortune)}: the experience a broken block gives (ores, spawners), with the tool's fortune. */
     @HostOverride
-    public int getExpDrop(BlockState state, LevelAccessor level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.level.block.entity.BlockEntity blockEntity,
-            @javax.annotation.Nullable Entity breaker, net.minecraft.world.item.ItemStack tool) {
-        if (!expDrop) return host.mcc$super$getExpDrop(state, level, pos, blockEntity, breaker, tool);
+    public int getExpDrop(BlockState state, net.minecraft.world.level.LevelReader level, RandomSource random, BlockPos pos, int fortune, int silkTouch) {
+        if (!expDrop) return host.mcc$super$getExpDrop(state, level, random, pos, fortune, silkTouch);
         try {
-            int fortune = 0;
-            if (tool != null && !tool.isEmpty() && level instanceof Level l) {
-                var enchants = l.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-                fortune = EnchantmentHelper.getItemEnchantmentLevel(enchants.getOrThrow(Enchantments.FORTUNE), tool);
-            }
+            // Forge 1.20.1 passes the tool's fortune itself
             return Math.max(0, legacy.getExpDrop(BlockAccessView.of(level), meta(state), fortune));
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("getExpDrop", legacy, e, null);
@@ -1882,7 +1871,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    protected List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+    public List<net.minecraft.world.item.ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         ServerLevel level = params.getLevel();
         Vec3 origin = params.getOptionalParameter(LootContextParams.ORIGIN);
         if (origin == null) return List.of();
@@ -1892,8 +1881,8 @@ public final class LegacyBlockCore {
         boolean silk = false;
         if (tool != null && !tool.isEmpty()) {
             var enchants = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-            fortune = EnchantmentHelper.getItemEnchantmentLevel(enchants.getOrThrow(Enchantments.FORTUNE), tool);
-            silk = EnchantmentHelper.getItemEnchantmentLevel(enchants.getOrThrow(Enchantments.SILK_TOUCH), tool) > 0;
+            fortune = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.BLOCK_FORTUNE, tool);
+            silk = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) > 0;
         }
         World w = world(level);
         int meta = meta(state);
@@ -1925,7 +1914,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, LevelReader level, BlockPos pos,
+    public net.minecraft.world.item.ItemStack getCloneItemStack(BlockState state, net.minecraft.world.phys.HitResult target, net.minecraft.world.level.BlockGetter level, BlockPos pos,
             Player player) {
         if (pickBlock && level instanceof LevelAccessor acc && target instanceof net.minecraft.world.phys.BlockHitResult hit) {
             try {
@@ -1966,7 +1955,7 @@ public final class LegacyBlockCore {
     }
 
     @HostOverride
-    public net.minecraft.world.item.ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         if (level instanceof LevelAccessor acc) {
             World w = world(acc);
             var item = legacy.getItem(w, pos.getX(), pos.getY(), pos.getZ());

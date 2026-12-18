@@ -28,9 +28,9 @@ public abstract class ClientGuiCreativeHookMixin {
     private EditBox searchBox;
     @Shadow
     @Final
-    private List<net.neoforged.neoforge.client.gui.CreativeTabsScreenPage> pages;
+    private List<net.minecraftforge.client.gui.CreativeTabsScreenPage> pages;
     @Shadow
-    private net.neoforged.neoforge.client.gui.CreativeTabsScreenPage currentPage;
+    private net.minecraftforge.client.gui.CreativeTabsScreenPage currentPage;
 
     @WrapOperation(method = "renderBg(Lnet/minecraft/client/gui/GuiGraphics;FII)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"), require = 0)

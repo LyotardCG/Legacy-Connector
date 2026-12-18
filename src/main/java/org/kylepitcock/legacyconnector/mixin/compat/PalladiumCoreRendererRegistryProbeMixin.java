@@ -23,14 +23,14 @@ public abstract class PalladiumCoreRendererRegistryProbeMixin {
 
     @Inject(method = "renderers", at = @At("HEAD"), require = 0)
     private static void legacyconnector$beforeRendererRegistration(
-            net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event,
+            net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event,
             CallbackInfo ci) {
         PalladiumRendererRegistryDebugCompat.logRegistryMap("before", RENDERERS);
     }
 
     @Inject(method = "renderers", at = @At("RETURN"), require = 0)
     private static void legacyconnector$afterRendererRegistration(
-            net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event,
+            net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event,
             CallbackInfo ci) {
         PalladiumRendererRegistryDebugCompat.logRegistryMap("after", RENDERERS);
     }

@@ -48,9 +48,7 @@ public final class LegacyFakePlayers {
             super(level, profile);
         }
 
-        @Override
-        public BlockPos adjustSpawnLocation(ServerLevel level, BlockPos pos) {
-            return pos;
-        }
+        // shortcut: Forge 1.20.1's ServerPlayer runs its private fudgeSpawnLocation in the constructor (1.21's overridable
+        // adjustSpawnLocation does not exist), so the spot search still runs once per fake player; upgrade with a mixin if that loads chunks.
     }
 }

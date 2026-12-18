@@ -35,7 +35,7 @@ public final class Structures1122 {
         var registry = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
         List<net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> out = new java.util.ArrayList<>();
         for (String id : ids) {
-            registry.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, ResourceLocation.withDefaultNamespace(id)))
+            registry.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE, new ResourceLocation(id)))
                     .ifPresent(out::add);
         }
         return out.isEmpty() ? null : net.minecraft.core.HolderSet.direct(out);

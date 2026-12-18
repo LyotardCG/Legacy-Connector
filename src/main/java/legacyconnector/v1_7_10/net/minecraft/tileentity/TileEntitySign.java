@@ -72,7 +72,15 @@ public class TileEntitySign extends TileEntity {
                 changed = true;
             }
         }
-        if (changed) mcc$sign.setText(text, true);
+        if (!changed) return;
+        // a sign of a chunk that is still being generated has no level yet: setText would notify clients through it (a village
+        // building replacing a sign during generation failed with a NullPointerException), so the text is set on the sign alone
+        if (mcc$sign.getLevel() == null) {
+            mcc$sign.frontText = text;
+            mcc$sign.setChanged();
+        } else {
+            mcc$sign.setText(text, true);
+        }
     }
 
     @Override

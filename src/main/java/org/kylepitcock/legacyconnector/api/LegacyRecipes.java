@@ -13,7 +13,7 @@ import org.kylepitcock.legacyconnector.api.internal.RecipeRewrites;
  *
  * <pre>
  * // a legacy mod's sapling and another mod's sapling of the same tree are one thing in legacy recipes
- * LegacyRecipes.sameThing(ResourceLocation.parse("myaddon:same/sapling/rubber"), List.of(legacySapling, otherSapling));
+ * LegacyRecipes.sameThing(new ResourceLocation("myaddon:same/sapling/rubber"), List.of(legacySapling, otherSapling));
  * // translated legacy recipes that make an item make another one instead
  * LegacyRecipes.resultAs(olderItem, newerItem);
  * </pre>

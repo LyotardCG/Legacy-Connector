@@ -10,11 +10,12 @@ import java.nio.IntBuffer;
  * names 1.12.2 gave the framebuffer and buffer-object functions. The context is always modern GL, so every path is the core one.
  */
 public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper {
-    public static boolean nvidia, ati, arbMultitexture = false, arbTextureEnvCombine = false, arbShaders = false, arbVbo = false,
+    public static boolean nvidia, ati, arbMultitexture = false, arbTextureEnvCombine = false, arbShaders = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled(), arbVbo = false,
             extBlendFuncSeparate = false, vboSupportedAti = false;
-    public static boolean openGL14 = true, vboSupported = true, shadersAvailable = false;
-    /** Legacy 1.12 shaders are not supported by the core-profile bridge, as reported by ContextCapabilities. */
-    public static boolean shadersSupported = false;
+    public static boolean openGL14 = true, vboSupported = true, shadersAvailable = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled(),
+            openGL21 = shadersAvailable;
+    /** Legacy shaders run when {@code render.legacyShaders} is on (as reported by ContextCapabilities). */
+    public static boolean shadersSupported = org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.enabled();
     public static int GL_FRAMEBUFFER = 36160, GL_RENDERBUFFER = 36161, GL_COLOR_ATTACHMENT0 = 36064, GL_DEPTH_ATTACHMENT = 36096,
             GL_FRAMEBUFFER_COMPLETE = 36053, GL_FB_INCOMPLETE_ATTACHMENT = 36054, GL_FB_INCOMPLETE_MISS_ATTACH = 36055,
             GL_FB_INCOMPLETE_DRAW_BUFFER = 36059, GL_FB_INCOMPLETE_READ_BUFFER = 36060;
@@ -131,6 +132,7 @@ public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.r
     // ------------------------------------------------------------------ framebuffer objects (1.12.2 names of the 1.7.10 helpers)
 
     public static void glBindFramebuffer(int target, int framebuffer) {
+        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBindFramebuffer", target, framebuffer);
         func_153171_g(target, framebuffer);
     }
 

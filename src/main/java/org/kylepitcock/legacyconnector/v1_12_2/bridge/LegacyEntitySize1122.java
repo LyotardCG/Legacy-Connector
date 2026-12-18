@@ -34,7 +34,7 @@ public final class LegacyEntitySize1122 {
 
     private static void ensureInstalled() {
         if (INSTALLED.compareAndSet(false, true)) {
-            MinecraftForge.EVENT_BUS.addListener(EntityEvent.Size.class, LegacyEntitySize1122::onEntitySize);
+            MinecraftForge.EVENT_BUS.addListener((EntityEvent.Size e) -> onEntitySize(e));
         }
     }
 
@@ -79,17 +79,17 @@ public final class LegacyEntitySize1122 {
 
     private static void applyOrClear(Entity entity, Override ov) {
         EntityDimensions base = entity.getType().getDimensions();
-        float w = ov.width > 0.0f ? ov.width : base.width();
-        float h = ov.height > 0.0f ? ov.height : base.height();
-        boolean widthDefault = Math.abs(w - base.width()) < RESET_EPS;
-        boolean heightDefault = Math.abs(h - base.height()) < RESET_EPS;
-        boolean eyeDefault = ov.eyeHeight <= 0.0f || Math.abs(ov.eyeHeight - base.eyeHeight()) < RESET_EPS;
+        float w = ov.width > 0.0f ? ov.width : base.width;
+        float h = ov.height > 0.0f ? ov.height : base.height;
+        boolean widthDefault = Math.abs(w - base.width) < RESET_EPS;
+        boolean heightDefault = Math.abs(h - base.height) < RESET_EPS;
+        boolean eyeDefault = ov.eyeHeight <= 0.0f; // 1.20.1: the type has no base eye height (the entity computes it per pose)
         if (widthDefault && heightDefault && eyeDefault) {
             boolean removed;
             synchronized (OVERRIDES) {
                 removed = OVERRIDES.remove(entity) != null;
             }
-            if (removed && (Math.abs(entity.getBbWidth() - base.width()) > EPS || Math.abs(entity.getBbHeight() - base.height()) > EPS)) {
+            if (removed && (Math.abs(entity.getBbWidth() - base.width) > EPS || Math.abs(entity.getBbHeight() - base.height) > EPS)) {
                 refresh(entity);
             }
             return;
@@ -117,11 +117,13 @@ public final class LegacyEntitySize1122 {
         }
         if (ov == null) return;
         EntityDimensions current = event.getNewSize();
-        float w = ov.width > 0.0f ? ov.width : current.width();
-        float h = ov.height > 0.0f ? ov.height : current.height();
+        float w = ov.width > 0.0f ? ov.width : current.width;
+        float h = ov.height > 0.0f ? ov.height : current.height;
+        float currentEye = event.getNewEyeHeight();
         float eye = ov.eyeHeight > 0.0f
                 ? ov.eyeHeight
-                : (current.height() > EPS ? current.eyeHeight() * (h / current.height()) : current.eyeHeight());
-        event.setNewSize(EntityDimensions.scalable(w, h).withEyeHeight(eye));
+                : (current.height > EPS ? currentEye * (h / current.height) : currentEye);
+        event.setNewSize(EntityDimensions.scalable(w, h));
+        event.setNewEyeHeight(eye);
     }
 }

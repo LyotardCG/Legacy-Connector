@@ -187,7 +187,7 @@ public final class LegacyModPacks extends AbstractPackResources {
     @Override
     public void listResources(PackType type, String namespace, String path, ResourceOutput output) {
         if (type != PackType.CLIENT_RESOURCES || !(path.equals("sounds") || path.startsWith("sounds/"))) return;
-        IoSupplier<InputStream> json = getResource(type, ResourceLocation.fromNamespaceAndPath(namespace, "sounds.json"));
+        IoSupplier<InputStream> json = getResource(type, new ResourceLocation(namespace, "sounds.json"));
         if (json == null) return;
         com.google.gson.JsonObject root;
         try (InputStream in = json.get()) {

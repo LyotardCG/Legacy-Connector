@@ -33,7 +33,7 @@ public final class Hosting {
         return switch (version) {
             case V1_7_10, V1_7_2, V1_4_7, V1_5_2, V1_6_4, V1_2_5 -> create ? EntityBridge.wrap(modern) : EntityBridge.knownView(modern);
             case V1_12_2, V1_11_2 -> create ? EntityBridge1122.wrap(modern) : EntityBridge1122.existing(modern);
-            case VB1_7_3 -> create ? org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(modern) : null;
+            case VB1_7_3 -> null; // Forge port: Beta 1.7.3 is not hosted
             case V1_20_1 -> modern;
         };
     }
@@ -41,7 +41,6 @@ public final class Hosting {
     public static Entity entityFromLegacy(Object legacy) {
         if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.Entity e) return e.mcc$entity;
         if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.Entity e) return e.mcc$entity;
-        if (legacy instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity e) return e.mcc$modern;
         if (legacy instanceof Entity e) return e;
         return null;
     }
@@ -49,7 +48,6 @@ public final class Hosting {
     public static Level levelFromLegacy(Object world) {
         if (world instanceof legacyconnector.v1_7_10.net.minecraft.world.World w) return w.mcc$levelObject();
         if (world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w) return w.mcc$levelObject();
-        if (world instanceof legacyconnector.vb1_7_3.net.minecraft.world.World w) return w.mcc$level();
         if (world instanceof Level level) return level;
         if (world instanceof net.minecraft.world.level.WorldGenLevel region) return region.getLevel();
         return null;

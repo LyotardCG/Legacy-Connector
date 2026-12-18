@@ -2,9 +2,7 @@ package org.kylepitcock.legacyconnector.v1_7_10.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -19,7 +17,7 @@ import org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms;
  */
 public final class LegacyProgramDraw {
     private static final VertexFormat FORMAT = DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL;
-    private static ByteBufferBuilder bytes;
+    private static BufferBuilder bytes;
     private static VertexBuffer buffer;
 
     private LegacyProgramDraw() {}
@@ -38,14 +36,14 @@ public final class LegacyProgramDraw {
     public static boolean fullscreen(int textureId, int width, int height, float uMax, float vMax) {
         LegacyProgramShader shader = shader(FORMAT);
         if (shader == null) return false;
-        if (bytes == null) bytes = new ByteBufferBuilder(1 << 10);
-        BufferBuilder b = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, FORMAT);
-        b.addVertex(0, height, 0).setUv(0, 0).setColor(-1).setNormal(0, 0, 1);
-        b.addVertex(width, height, 0).setUv(uMax, 0).setColor(-1).setNormal(0, 0, 1);
-        b.addVertex(width, 0, 0).setUv(uMax, vMax).setColor(-1).setNormal(0, 0, 1);
-        b.addVertex(0, 0, 0).setUv(0, vMax).setColor(-1).setNormal(0, 0, 1);
-        MeshData mesh = b.build();
-        if (mesh == null) return true;
+        if (bytes == null) bytes = new BufferBuilder(1 << 10);
+        BufferBuilder b = bytes;
+        b.begin(VertexFormat.Mode.QUADS, FORMAT);
+        b.vertex(0, height, 0).uv(0, 0).color(-1).normal(0, 0, 1).endVertex();
+        b.vertex(width, height, 0).uv(uMax, 0).color(-1).normal(0, 0, 1).endVertex();
+        b.vertex(width, 0, 0).uv(uMax, vMax).color(-1).normal(0, 0, 1).endVertex();
+        b.vertex(0, 0, 0).uv(0, vMax).color(-1).normal(0, 0, 1).endVertex();
+        BufferBuilder.RenderedBuffer mesh = b.end();
         if (buffer == null) buffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
         RenderSystem.viewport(0, 0, width, height);
         RenderSystem.disableBlend();

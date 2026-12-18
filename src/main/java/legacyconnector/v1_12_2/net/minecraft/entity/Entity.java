@@ -574,10 +574,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         return m != null ? m.getBbWidth() : e.mcc$local_width;
     }
 
-    /** Writes resize the host (a mod setting {@code width} directly, as some 1.12 code did instead of setSize). */
+    /** Writes resize the host (or a modern entity through NeoForge's EntityEvent.Size). */
     public static void mcc$set$width(Entity e, float v) {
         e.mcc$local_width = v;
-        if (e.mcc$host() != null) e.mcc$host().mcc$setSize(v, mcc$get$height(e));
+        var host = e.mcc$host();
+        if (host != null) host.mcc$setSize(v, mcc$get$height(e));
+        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setWidth(e.mcc$entity, v);
     }
 
     public static float mcc$get$height(Entity e) {
@@ -587,7 +589,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static void mcc$set$height(Entity e, float v) {
         e.mcc$local_height = v;
-        if (e.mcc$host() != null) e.mcc$host().mcc$setSize(mcc$get$width(e), v);
+        var host = e.mcc$host();
+        if (host != null) host.mcc$setSize(mcc$get$width(e), v);
+        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setHeight(e.mcc$entity, v);
     }
 
     /** The chunk the entity stands in, from its position (1.12 updated these fields as the entity moved; mods read them, Erebus' spawner). */
@@ -614,6 +618,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public static void mcc$set$chunkCoordZ(Entity e, int v) {
         e.mcc$local_chunkCoordZ = v;
     }
+
+
+
+
+
+
 
     public static int mcc$get$ticksExisted(Entity e) {
         var m = e.mcc$entity;
@@ -857,7 +867,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static boolean mcc$get$inWater(Entity e) {
         var m = e.mcc$entity;
-        return m != null ? m.isInWater() : e.mcc$local_inWater;
+        // a mod's own water fluid counts, as 1.12 went by the material (see FluidBridge1122.inWater)
+        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(m) : e.mcc$local_inWater;
     }
 
     public static void mcc$set$inWater(Entity e, boolean v) {
@@ -1046,6 +1057,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_WRITE, this, tag);
         if (mcc$entity != null) {
             var stack = mcc$nbtStack();
             var context = new EntityNbtContext(this, null, tag.mcc$modern());
@@ -1084,6 +1097,8 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                 mcc$popNbtContext(stack);
             }
         }
+        // coremod hook site (no-op unless listed): after the position was set
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_READ, this, tag);
         if (!mcc$hosted()) {
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
@@ -1471,10 +1486,13 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public void setSize(float width, float height) {
+        // coremod hook site (no-op unless listed)
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entitySize(this, width, height);
         mcc$local_width = width;
         mcc$local_height = height;
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
+        else if (mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setSize(mcc$entity, width, height);
     }
 
     public AxisAlignedBB getEntityBoundingBox() {
@@ -1942,7 +1960,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     /** Pushes the entity along flowing water and returns whether it is in water (it stops burning; its fall resets). */
     public boolean handleWaterMovement() {
         if (mcc$entity == null) return false;
-        if (!mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D)) return false;
+        // 1.12 went by the water material: a mod's own water fluid counts (its pushing is the fluid type's, done by the game)
+        if (!mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D)
+                && !org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(mcc$entity)) return false;
         mcc$entity.resetFallDistance();
         mcc$entity.clearFire();
         return true;
@@ -1950,7 +1970,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isInsideOfMaterial(legacyconnector.v1_12_2.net.minecraft.block.material.Material material) {
         if (mcc$entity == null || material == null) return false;
-        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.eyeInWater(mcc$entity);
         if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LAVA) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
         return false;
     }
@@ -1988,7 +2008,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public boolean isNonBoss() {
-        return mcc$entity == null || mcc$entity.canChangeDimensions();
+        // a boss is what modern mods tag as one (c:bosses: the wither, the dragon, mods' bosses). canUsePortal answered false for every dead
+        // entity, so drop handlers asking during death (boss-only drops) saw every mob as a boss
+        return mcc$entity == null || !mcc$entity.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES);
     }
 
     public boolean doesEntityNotTriggerPressurePlate() {
@@ -2101,6 +2123,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void setPortal(BlockPos pos) {
         if (pos == null) return;
+        // a class swap's override reached the game's portal call: replay it with the arguments of the dispatch
+        var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
+        if (pending != null && pending[2] instanceof net.minecraft.world.level.block.Portal portal && pending[3] instanceof net.minecraft.core.BlockPos mp) {
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
+                mcc$entity.setAsInsidePortal(portal, mp);
+            }
+            return;
+        }
         lastPortalVec = new Vec3d(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
         teleportDirection = getHorizontalFacing();
     }

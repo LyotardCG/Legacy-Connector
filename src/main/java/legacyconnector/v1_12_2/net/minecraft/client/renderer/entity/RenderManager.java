@@ -340,11 +340,22 @@ public class RenderManager {
     }
 
     public void renderEntity(Entity entityIn, double x, double y, double z, float yaw, float partialTicks, boolean hideDebugBox) {
+        var drawSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ENTITY_DRAW; // coremod hook site (no-op unless listed)
+        if (drawSite.listed() && drawSite.active() && entityIn != null) drawSite.fire(entityIn);
         Render<Entity> render = getEntityRenderObject(entityIn);
         if (render == null) return;
         try {
             render.setRenderOutlines(renderOutlines);
-            render.doRender(entityIn, x, y, z, yaw, partialTicks);
+            // the modern dispatcher, which a renderer may draw this entity through, must not announce it to the hooks again
+            var announced = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.announcedEntity;
+            org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.announcedEntity = entityIn.mcc$entity;
+            try {
+                render.doRender(entityIn, x, y, z, yaw, partialTicks);
+            } finally {
+                org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.announcedEntity = announced;
+            }
+            var drawnSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ENTITY_DRAWN; // coremod hook site (no-op unless listed)
+            if (drawnSite.listed() && drawnSite.active()) drawnSite.fire(render, x, y, z, entityIn, partialTicks);
             if (!renderOutlines) render.doRenderShadowAndFire(entityIn, x, y, z, yaw, partialTicks);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("rendering the entity " + entityIn.getClass().getName() + " with " + render.getClass().getName(), e);

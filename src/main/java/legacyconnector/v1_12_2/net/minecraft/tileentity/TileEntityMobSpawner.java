@@ -85,4 +85,32 @@ public class TileEntityMobSpawner extends TileEntity implements ITickable, org.k
     public MobSpawnerBaseLogic getSpawnerBaseLogic() {
         return spawnerLogic;
     }
+
+    /**
+     * Vanilla's data walker of spawner tile entities: data older than 1.12.2 saved for the spawner tile class gets the entity fixes over its
+     * {@code SpawnPotentials} entities and its {@code SpawnData}. The tile class compared with the data's id is a coremod hook place (a mod that
+     * replaces the spawner tile names its own class, {@code CoremodSitesR8C1122.SPAWNER_DATA_CLASS}); registered on the layer's data fixer
+     * when such a hook is listed (vanilla's own walkers are not needed otherwise, see {@code DataFixer}).
+     */
+    public static void registerFixesMobSpawner(legacyconnector.v1_12_2.net.minecraft.util.datafix.DataFixer fixer) {
+        fixer.registerWalker(legacyconnector.v1_12_2.net.minecraft.util.datafix.FixTypes.BLOCK_ENTITY, new legacyconnector.v1_12_2.net.minecraft.util.datafix.IDataWalker() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public NBTTagCompound process(legacyconnector.v1_12_2.net.minecraft.util.datafix.IDataFixer f, NBTTagCompound compound, int versionIn) {
+                Class<?> type = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR8C1122.spawnerDataClass(TileEntityMobSpawner.class); // coremod hook site (no-op unless listed)
+                if (type == null || !TileEntity.class.isAssignableFrom(type)) return compound;
+                legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation key = TileEntity.getKey((Class<? extends TileEntity>) type);
+                if (key == null || !key.equals(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(compound.getString("id")))) return compound;
+                if (compound.hasKey("SpawnPotentials", 9)) {
+                    legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList potentials = compound.getTagList("SpawnPotentials", 10);
+                    for (int i = 0; i < potentials.tagCount(); i++) {
+                        NBTTagCompound entry = potentials.getCompoundTagAt(i);
+                        entry.setTag("Entity", f.process(legacyconnector.v1_12_2.net.minecraft.util.datafix.FixTypes.ENTITY, entry.getCompoundTag("Entity"), versionIn));
+                    }
+                }
+                compound.setTag("SpawnData", f.process(legacyconnector.v1_12_2.net.minecraft.util.datafix.FixTypes.ENTITY, compound.getCompoundTag("SpawnData"), versionIn));
+                return compound;
+            }
+        });
+    }
 }

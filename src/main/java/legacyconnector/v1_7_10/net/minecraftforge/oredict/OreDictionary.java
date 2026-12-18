@@ -56,22 +56,50 @@ public class OreDictionary {
     }
 
     public static String[] getOreNames() {
+        for (String name : org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames()) getOreID(name);
         return idToName.toArray(new String[0]);
     }
 
+    /**
+     * Forge's lookup: the ids registered for the stack's item at any metadata and at its own metadata ({@code stackToId}), in id order.
+     * A mod can change a registration list directly (DragonAPI reaches it through the {@code list} field of {@link #getOres}'s result); an
+     * id whose list no longer has the size registerOre left is decided by scanning that list, as before.
+     */
     public static int[] getOreIDs(ItemStack stack) {
         if (stack == null || stack.getItem() == null) return new int[0];
         drainPending(); // registrations made before their block had an item (Forestry's ores) count too
-        List<Integer> out = new ArrayList<>();
+        java.util.TreeSet<Integer> found = new java.util.TreeSet<>();
+        Map<Integer, List<Integer>> forItem = byItem.get(stack.getItem());
+        if (forItem != null) {
+            List<Integer> any = forItem.get(-1);
+            if (any != null) found.addAll(any);
+            int damage = stack.getItemDamage();
+            List<Integer> exact = damage == WILDCARD_VALUE ? null : forItem.get(damage);
+            if (exact != null) found.addAll(exact);
+        }
+        int itemId = Item.getIdFromItem(stack.getItem());
         for (int i = 0; i < idToStack.size(); i++) {
-            for (ItemStack s : idToStack.get(i)) {
+            ArrayList<ItemStack> list = idToStack.get(i);
+            if (list.size() == registeredCount.get(i)) continue;
+            found.remove(i);
+            for (ItemStack s : list) {
                 if (itemMatches(s, stack, false)) {
-                    out.add(i);
+                    found.add(i);
                     break;
                 }
             }
         }
+        List<Integer> out = new ArrayList<>(found);
+        // Names from the modern item's tags (a modern mod's or vanilla's copper in c:ingots/copper). Tags cannot tell metadata apart: a
+        // name this item was registered under at some metadata is in the tag of the whole item (Mariculture's materials item carried every
+        // one of its subtypes' names, dyes included, on each subtype), and the metadata-exact entries above have already answered for it.
+        java.util.Set<Integer> own = itemToIds.get(itemId);
         for (String name : OreDictBridge.modernNamesFor(stack)) {
+            int id = getOreID(name);
+            if (own != null && own.contains(id)) continue;
+            if (!out.contains(id)) out.add(id);
+        }
+        for (String name : org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames(stack)) {
             int id = getOreID(name);
             if (!out.contains(id)) out.add(id);
         }
@@ -88,11 +116,26 @@ public class OreDictionary {
     public static ArrayList<ItemStack> getOres(String name) {
         drainPending();
         ArrayList<ItemStack> backing = idToStack.get(getOreID(name));
-        ArrayList<ItemStack> out = new UnmodifiableArrayList<>(backing);
-        for (ItemStack modern : OreDictBridge.modernItemsFor(name)) {
-            boolean dupe = false;
-            for (ItemStack s : out) if (itemMatches(s, modern, false)) dupe = true;
-            if (!dupe) out.add(modern);
+        UnmodifiableArrayList<ItemStack> out = new UnmodifiableArrayList<>(backing);
+        out.oreName = name;
+        List<ItemStack> modern = OreDictBridge.modernItemsCached(name);
+        // what other legacy versions registered under the name (CrossOreDict), as 1.7.10 stacks
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
+        if (modern.isEmpty()) {
+            if (out.isEmpty()) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
+            return out;
+        }
+        // itemMatches(registered, modern): the same item, at any metadata (wildcard) or at the modern stack's own
+        java.util.Set<Object> wildcard = new java.util.HashSet<>();
+        java.util.Set<Object> exact = new java.util.HashSet<>();
+        for (ItemStack s : out) {
+            if (s == null || s.getItem() == null) continue;
+            if (s.getItemDamage() == WILDCARD_VALUE) wildcard.add(s.getItem());
+            else exact.add(java.util.List.of(s.getItem(), s.getItemDamage()));
+        }
+        for (ItemStack m : modern) {
+            if (m.getItem() == null || wildcard.contains(m.getItem())) continue;
+            if (exact.add(java.util.List.of(m.getItem(), m.getItemDamage()))) out.add(m);
         }
         return out;
     }
@@ -130,9 +173,9 @@ public class OreDictionary {
      */
     public static ArrayList<ItemStack> getOres(String name, boolean alwaysCreateEntry) {
         if (alwaysCreateEntry || name == null || nameToId.containsKey(name)) return getOres(name);
-        List<ItemStack> modern = OreDictBridge.modernItemsFor(name);
-        if (modern == null || modern.isEmpty()) return EMPTY_LIST;
-        return new UnmodifiableArrayList<>(new ArrayList<>(modern));
+        ArrayList<ItemStack> out = new UnmodifiableArrayList<>(new ArrayList<>(OreDictBridge.modernItemsCached(name)));
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
+        return out.isEmpty() ? EMPTY_LIST : out;
     }
 
     /** Forge registered the vanilla ores here; the layer registers them from the modern tags on first lookup. */
@@ -147,7 +190,7 @@ public class OreDictionary {
     }
 
     public static boolean doesOreNameExist(String name) {
-        return nameToId.containsKey(name);
+        return nameToId.containsKey(name) || org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames().contains(name);
     }
 
     public static boolean containsMatch(boolean strict, ItemStack[] inputs, ItemStack... targets) {
@@ -206,14 +249,24 @@ public class OreDictionary {
         int id = getOreID(name);
         ItemStack copy = ore.copy();
         idToStack.get(id).add(copy);
+        registeredCount.set(id, registeredCount.get(id) + 1);
         int key = Item.getIdFromItem(copy.getItem());
         if (copy.getItemDamage() != WILDCARD_VALUE) key |= (copy.getItemDamage() + 1) << 16;
         List<Integer> ids = stackToId.computeIfAbsent(key, k -> new ArrayList<>());
         if (!ids.contains(id)) ids.add(id);
+        int meta = copy.getItemDamage() == WILDCARD_VALUE ? -1 : copy.getItemDamage();
+        List<Integer> mine = byItem.computeIfAbsent(copy.getItem(), k -> new HashMap<>()).computeIfAbsent(meta, k -> new ArrayList<>());
+        if (!mine.contains(id)) mine.add(id);
+        itemToIds.computeIfAbsent(Item.getIdFromItem(copy.getItem()), k -> new java.util.HashSet<>()).add(id);
         OreDictBridge.onRegister(name, copy);
+        org.kylepitcock.legacyconnector.core.crossversion.CrossOreDict.changed("1.7.10");
+        if (name.startsWith("stone") && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock stone && copy.getItemDamage() != WILDCARD_VALUE) {
+            // a mod's 1.8 stone (stoneAndesite, stoneGranitePolished, ...) stands for the vanilla one
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaEquivalents.considerOre(name, stone.mcc$block(), copy.getItemDamage());
+        }
         if (name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3)) && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib) {
             // a block registered as an ore generates deep too (deepslate twin); generators that build their WorldGenMinable while generating cannot register one then
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib, copy.getItemDamage());
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib, copy.getItemDamage(), name);
         }
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, copy));
     }

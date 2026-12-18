@@ -115,6 +115,8 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
                     LOG.info("Legacy block renderer {} draws nothing for {} at {} (render id {}): its tile entity {} has a special renderer",
                             handler.getClass().getName(), block.getClass().getName(), pos, renderId, describeTile(level, pos));
                 } else {
+                    org.kylepitcock.legacyconnector.core.degraded.RenderAudit.model(org.kylepitcock.legacyconnector.core.degraded.DegradedOwners.of(block.getClass()),
+                            "block " + block.getClass().getName() + " (render id " + renderId + ")", "ISBRH handler " + handler.getClass().getName() + " baked no quads");
                     LOG.warn("Legacy block renderer {} drew nothing for {} (render id {}, tile entity at {}: {})", handler.getClass().getName(),
                             block.getClass().getName(), renderId, pos, describeTile(level, pos));
                 }
@@ -251,8 +253,14 @@ public class IsbrhBlockModel extends BakedModelWrapper<BakedModel> {
         // the same handler would draw each other's pass (the overlay twice and the stone never: a see-through block). The legacy
         // client had one render thread, so the calls of one handler are made one at a time (different handlers still run in parallel).
         if (builtIn != null) return captureLocked(handler, level, pos, pass);
-        synchronized (lock) {
-            return captureLocked(handler, level, pos, pass);
+        // the capture lock first, then the handler's monitor: the order every thread uses (RenderContext.holdItemLock)
+        RenderContext.holdCaptureLock();
+        try {
+            synchronized (lock) {
+                return captureLocked(handler, level, pos, pass);
+            }
+        } finally {
+            RenderContext.releaseCaptureLock();
         }
     }
 

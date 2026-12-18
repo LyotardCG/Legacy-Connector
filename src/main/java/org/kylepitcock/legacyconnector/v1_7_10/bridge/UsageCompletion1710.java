@@ -61,7 +61,7 @@ final class UsageCompletion1710 {
     }
 
     private static List<String> playerNames() {
-        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         return server == null ? List.of() : List.of(server.getPlayerNames());
     }
 

@@ -15,4 +15,14 @@ public class ItemPickaxe extends ItemTool {
     protected ItemPickaxe(Item.ToolMaterial material) {
         super(2.0F, material, effectiveBlocks);
     }
+
+    /** 1.7.10 coremods answered a pickaxe's speed themselves (vanilla pickaxes: the modern item's speed, which asks them too). */
+    @Override
+    public float getStrVsBlock(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        if (!mcc$vanillaShell()) {
+            Float hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.pickaxeSpeed(this, stack, block);
+            if (hooked != null) return hooked;
+        }
+        return super.getStrVsBlock(stack, block);
+    }
 }

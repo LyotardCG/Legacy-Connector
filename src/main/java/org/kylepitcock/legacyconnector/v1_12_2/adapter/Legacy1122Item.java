@@ -397,4 +397,44 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         if (cb().creativeDestroy && player.isCreative() && !cb().creativeDestroy(player.getMainHandItem(), level, pos, player)) return false;
         return super.canAttackBlock(state, level, pos, player);
     }
+
+    /** Furnace fuel: the item's own getItemBurnTime when it gives one (0 = not fuel), else the usual rules (fuel data maps, fuel handlers). */
+    @Override
+    public int getBurnTime(ItemStack stack, net.minecraft.world.item.crafting.RecipeType<?> recipeType) {
+        if (cb().burn) {
+            int t = cb().burnTime(stack);
+            if (t >= 0) return t;
+        }
+        return super.getBurnTime(stack, recipeType);
+    }
+
+    @Override
+    public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
+        return cb().bookEnchant ? cb().bookEnchantable(stack, book) : super.isBookEnchantable(stack, book);
+    }
+
+    @Override
+    public boolean isValidRepairItem(ItemStack stack, ItemStack repairCandidate) {
+        return cb().repair ? cb().repairable(stack, repairCandidate) : super.isValidRepairItem(stack, repairCandidate);
+    }
+
+    @Override
+    public boolean onLeftClickEntity(ItemStack stack, net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.Entity entity) {
+        return cb().leftClick ? cb().leftClickEntity(stack, player, entity) : super.onLeftClickEntity(stack, player, entity);
+    }
+
+    @Override
+    public boolean onDroppedByPlayer(ItemStack stack, net.minecraft.world.entity.player.Player player) {
+        return cb().dropped ? cb().droppedByPlayer(stack, player) : super.onDroppedByPlayer(stack, player);
+    }
+
+    /** The enchanting table offers an enchantment as the item's canApplyAtEnchantingTable says, when the mod answers it itself. */
+    @Override
+    public boolean isPrimaryItemFor(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        if (cb().enchantTable) {
+            Boolean r = cb().enchantingTable(stack, enchantment);
+            if (r != null) return r;
+        }
+        return super.isPrimaryItemFor(stack, enchantment);
+    }
 }

@@ -4,7 +4,6 @@ import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -16,7 +15,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
@@ -24,7 +23,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
  * {@link net.minecraft.world.entity.projectile.Projectile} as its parent, so modern code that looks for projectiles (shields, walls,
  * deflection) finds legacy ones. The legacy update still flies it; a modern {@link #onHit} runs the legacy impact code.
  */
-public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Projectile implements Host1122, IEntityWithComplexSpawn {
+public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Projectile implements Host1122, IEntityAdditionalSpawnData {
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(ProjectileHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
     private Entity legacy;
@@ -50,8 +49,8 @@ public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Pr
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(DATA, new CompoundTag());
+    protected void defineSynchedData() {
+        this.entityData.define(DATA, new CompoundTag());
     }
 
     @Override
@@ -264,14 +263,14 @@ public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Pr
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
-        else super.lerpTo(x, y, z, yaw, pitch, steps);
+        else super.lerpTo(x, y, z, yaw, pitch, steps, false);
     }
 
     @Override
     public void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
-        super.lerpTo(x, y, z, yaw, pitch, steps);
+        super.lerpTo(x, y, z, yaw, pitch, steps, false);
     }
 
     @Override
@@ -338,12 +337,17 @@ public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Pr
     private CompoundTag lastGoodNbt;
 
     @Override
-    public void writeSpawnData(RegistryFriendlyByteBuf buf) {
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket() {
+        return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this); // Forge sends writeSpawnData only through this packet
+    }
+
+    @Override
+    public void writeSpawnData(net.minecraft.network.FriendlyByteBuf buf) {
         SpawnData1122.write(this, legacy, buf);
     }
 
     @Override
-    public void readSpawnData(RegistryFriendlyByteBuf buf) {
+    public void readSpawnData(net.minecraft.network.FriendlyByteBuf buf) {
         Entity read = SpawnData1122.read(this, legacy, buf);
         if (legacy == null && read != null) {
             legacy = read;

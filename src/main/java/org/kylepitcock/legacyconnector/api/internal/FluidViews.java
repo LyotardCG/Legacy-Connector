@@ -4,7 +4,7 @@ import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import org.kylepitcock.legacyconnector.api.LegacyVersion;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge;

@@ -231,7 +231,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
             }
             String mod = NeiBridge.modNameOf(first);
             Component title = Component.literal((mod != null ? mod : e.getKey()) + " Crafting");
-            Category group = new Category(ResourceLocation.fromNamespaceAndPath(e.getKey(), "nei_tables"), EmiStack.of(all.get(0)), title, first, all, height);
+            Category group = new Category(new ResourceLocation(e.getKey(), "nei_tables"), EmiStack.of(all.get(0)), title, first, all, height);
             for (TemplateRecipeHandler h : e.getValue()) out.put(NeiBridge.keyName(h), group);
             LOG.info("NEI -> EMI: {} table categories of {} shown as one, \"{}\"", e.getValue().size(), e.getKey(), title.getString());
         }
@@ -253,7 +253,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
                 : !recipes.isEmpty() && !recipes.get(0).outputs().isEmpty() && !recipes.get(0).outputs().get(0).stacks().isEmpty()
                 ? recipes.get(0).outputs().get(0).stacks().get(0)
                 : new ItemStack(net.minecraft.world.item.Items.CRAFTING_TABLE);
-        return new Category(ResourceLocation.fromNamespaceAndPath(shown.namespace(), path), EmiStack.of(iconStack), Component.literal(shown.title()),
+        return new Category(new ResourceLocation(shown.namespace(), path), EmiStack.of(iconStack), Component.literal(shown.title()),
                 handler, shown.catalysts(), height(handler, recipes));
     }
 

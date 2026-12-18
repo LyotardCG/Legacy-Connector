@@ -38,7 +38,7 @@ public interface IAttribute {
             default -> null;
         };
         if (modern == null) return null;
-        var id = modern.indexOf(':') >= 0 ? net.minecraft.resources.ResourceLocation.parse(modern) : net.minecraft.resources.ResourceLocation.withDefaultNamespace(modern);
+        var id = modern.indexOf(':') >= 0 ? new net.minecraft.resources.ResourceLocation(modern) : new net.minecraft.resources.ResourceLocation(modern);
         return net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getOptional(id).orElse(null);
     }
 

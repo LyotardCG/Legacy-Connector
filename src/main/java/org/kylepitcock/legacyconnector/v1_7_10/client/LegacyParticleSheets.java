@@ -17,11 +17,11 @@ import org.slf4j.LoggerFactory;
  * sprites at the old positions and registered under its old name, so particles and mods binding the sheet draw the right cell.
  */
 public final class LegacyParticleSheets {
-    public static final ResourceLocation PARTICLES = ResourceLocation.withDefaultNamespace("textures/particle/particles.png");
-    public static final ResourceLocation EXPLOSION = ResourceLocation.withDefaultNamespace("textures/entity/explosion.png");
-    public static final ResourceLocation FOOTPRINT = ResourceLocation.withDefaultNamespace("textures/particle/footprint.png");
+    public static final ResourceLocation PARTICLES = new ResourceLocation("textures/particle/particles.png");
+    public static final ResourceLocation EXPLOSION = new ResourceLocation("textures/entity/explosion.png");
+    public static final ResourceLocation FOOTPRINT = new ResourceLocation("textures/particle/footprint.png");
     /** 1.9 to 1.12 sweep attack sheet (128x32: 4 x 2 frames of 32x16), which 1.13 replaced by textures/particle/sweep_0..7. */
-    public static final ResourceLocation SWEEP = ResourceLocation.withDefaultNamespace("textures/entity/sweep.png");
+    public static final ResourceLocation SWEEP = new ResourceLocation("textures/entity/sweep.png");
     private static final Map<String, Boolean> DONE = new HashMap<>();
 
     private LegacyParticleSheets() {}
@@ -162,7 +162,7 @@ public final class LegacyParticleSheets {
     }
 
     private static NativeImage read(String path) {
-        var resource = Minecraft.getInstance().getResourceManager().getResource(ResourceLocation.withDefaultNamespace(path));
+        var resource = Minecraft.getInstance().getResourceManager().getResource(new ResourceLocation(path));
         if (resource.isEmpty()) return null;
         try (InputStream in = resource.get().open()) {
             return NativeImage.read(in);

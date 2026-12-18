@@ -15,6 +15,7 @@ import org.kylepitcock.legacyconnector.api.LegacyApi;
 import org.kylepitcock.legacyconnector.api.LegacyCapabilities;
 import org.kylepitcock.legacyconnector.api.LegacyMod;
 import org.kylepitcock.legacyconnector.api.LegacyPhase;
+import org.kylepitcock.legacyconnector.api.event.LegacyInterModEvent;
 import org.kylepitcock.legacyconnector.api.event.LegacyLoadCompleteEvent;
 import org.kylepitcock.legacyconnector.api.event.LegacyModFailedEvent;
 import org.kylepitcock.legacyconnector.api.event.LegacyModsDiscoveredEvent;
@@ -56,10 +57,12 @@ public final class AddonHost {
     /** Enters {@code next}: addon callbacks first, then the event on the mod buses, then the {@code runWhen} actions. */
     public static void enter(LegacyPhase next) {
         phase = next;
+        ImcSender imc = next == LegacyPhase.INTER_MOD ? new ImcSender() : null;
         for (Loaded l : active()) {
             run(() -> {
                 switch (next) {
                     case DISCOVERED -> l.addon.onLegacyModsDiscovered();
+                    case INTER_MOD -> l.addon.onLegacyInterMod(imc);
                     case REGISTERED -> l.addon.onLegacyRegistered();
                     case LOAD_COMPLETE -> l.addon.onLegacyLoadComplete();
                     default -> {}
@@ -68,6 +71,7 @@ public final class AddonHost {
         }
         switch (next) {
             case DISCOVERED -> post(new LegacyModsDiscoveredEvent(LegacyApi.mods()));
+            case INTER_MOD -> post(new LegacyInterModEvent(imc));
             case REGISTERED -> post(new LegacyRegistrationFinishedEvent());
             case LOAD_COMPLETE -> post(new LegacyLoadCompleteEvent());
             default -> {}
@@ -81,6 +85,7 @@ public final class AddonHost {
             });
         }
         for (Runnable r : due) run(r, "runWhen");
+        if (imc != null) imc.close();
     }
 
     /** A legacy mod failed in {@code phaseName}: tells every active addon and posts {@code LegacyModFailedEvent}. Never throws. */

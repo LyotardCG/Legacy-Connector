@@ -18,7 +18,7 @@ public abstract class ReloadListenerGuardMixin {
         return org.kylepitcock.legacyconnector.core.event.GuardedReloadListeners.guard(listener);
     }
 
-    @ModifyVariable(method = "registerReloadListenerIfNotPresent", at = @At("HEAD"), argsOnly = true, require = 0)
+    @ModifyVariable(method = "registerReloadListenerIfNotPresent", at = @At("HEAD"), argsOnly = true, require = 0, remap = false)  // Forge 1.20.1 adds it
     private PreparableReloadListener legacyconnector$guardIfNotPresent(PreparableReloadListener listener) {
         return org.kylepitcock.legacyconnector.core.event.GuardedReloadListeners.guard(listener);
     }

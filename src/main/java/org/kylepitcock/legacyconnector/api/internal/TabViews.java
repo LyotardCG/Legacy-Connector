@@ -28,8 +28,7 @@ public final class TabViews {
         if (mod == null) return List.of();
         LegacyVersion v = mod.minecraftVersion();
         if (v.isBeta()) {
-            ResourceLocation id = org.kylepitcock.legacyconnector.vb1_7_3.CreativeTabsB173.tabOfMod(mod.id());
-            return id == null ? List.of() : List.of(id);
+            return List.of(); // Forge port: Beta 1.7.3 is not hosted
         }
         if (v.family() == LegacyVersion.V1_7_10) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge.modernTabIdsOf(mod.id());
         return List.of();

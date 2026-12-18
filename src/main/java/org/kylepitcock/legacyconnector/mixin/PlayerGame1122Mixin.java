@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.ItemAbility;
+import net.minecraftforge.common.ItemAbility;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122;
 import org.spongepowered.asm.mixin.Mixin;

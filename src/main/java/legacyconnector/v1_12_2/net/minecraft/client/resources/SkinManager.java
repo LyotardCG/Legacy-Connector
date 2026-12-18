@@ -43,7 +43,7 @@ public class SkinManager {
             case CAPE -> "capes";
             case ELYTRA -> "elytra";
         };
-        var modern = net.minecraft.resources.ResourceLocation.withDefaultNamespace(folder + "/" + sha);
+        var modern = new net.minecraft.resources.ResourceLocation(folder + "/" + sha);
         ResourceLocation legacy = new ResourceLocation(modern.getNamespace(), modern.getPath());
         Runnable register = () -> {
             var manager = mc().getTextureManager();

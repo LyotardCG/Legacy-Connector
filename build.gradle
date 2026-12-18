@@ -15,7 +15,10 @@ repositories {
     mavenLocal()
     mavenCentral()
     maven { url = 'https://maven.theillusivec4.top/' } // Curios (Baubles bridge)
-    maven { url = 'https://maven.blamejared.com/' } // Patchouli
+    maven { url = 'https://maven.blamejared.com/' } // Patchouli, JEI, CraftTweaker
+    maven { url = 'https://maven.terraformersmc.com/' } // EMI
+    maven { url = 'https://maven.createmod.net' } // Create
+    maven { url = 'https://maven.latvian.dev/releases' } // Rhino (KubeJS)
     maven { // Forge 1.7.10's lzma library (LZMA.LzmaInputStream), served by Mojang's library host
         url = 'https://libraries.minecraft.net/'
         content { includeGroup 'lzma' }
@@ -37,6 +40,8 @@ sourceSets.main.java {
     } else if (ported) {
         include 'org/kylepitcock/legacyconnector/forge/**'
         ported.each { include it }
+        // a file under src/forge/java at the same path as one in src/main/java replaces it (Forge-only versions of upstream classes)
+        exclude { !it.directory && it.file.toPath().startsWith(file('src/main/java').toPath()) && file('src/forge/java/' + it.relativePath.pathString).exists() }
     } else {
         exclude { it.file.toPath().startsWith(file('src/main/java').toPath()) }
     }
@@ -149,6 +154,16 @@ dependencies {
     // Optional integrations: only used when the mod is installed (legacy library bridges). Forge 1.20.1 builds.
     compileOnly "top.theillusivec4.curios:curios-forge:5.9.1+1.20.1:api"
     compileOnly "vazkii.patchouli:Patchouli:1.20.1-84-FORGE:api"
+    // the modern mods the legacy bridges hand content to (NEI -> JEI/EMI, Waila -> Jade, MineTweaker/CraftTweaker, Forestry, Create, Pehkui)
+    modCompileOnly "mezz.jei:jei-1.20.1-common-api:15.75.0.244"
+    modCompileOnly "mezz.jei:jei-1.20.1-forge-api:15.75.0.244"
+    modCompileOnly "maven.modrinth:jade:11.13.4+forge"
+    modCompileOnly("com.blamejared.crafttweaker:CraftTweaker-forge-1.20.1:14.0.61") { transitive = false }
+    modCompileOnly("dev.emi:emi-forge:1.1.24+1.20.1:api") { transitive = false }
+    modCompileOnly("maven.modrinth:forestry-community-edition:2.11.2") { transitive = false }
+    modCompileOnly("com.simibubi.create:create-1.20.1:6.0.8-291:slim") { transitive = false }
+    modCompileOnly "maven.modrinth:pehkui:3.8.2+1.20.1-forge"
+    compileOnly "dev.latvian.mods:rhino-forge:2001.2.3-build.10"
 }
 
 // The run configurations reference the loader's jar by path; without this they would launch a stale loader.

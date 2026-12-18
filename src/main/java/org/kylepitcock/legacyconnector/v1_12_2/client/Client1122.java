@@ -20,6 +20,8 @@ public final class Client1122 {
     private Client1122() {}
 
     public static void register(IEventBus modBus) {
+        // coremod hook sites that need mod-bus registrations before the render buffers exist (tinted item glint)
+        CoremodSitesR8A1122.register(modBus);
         // late: after Assets1122, whose OBJ models collect the material textures registered here
         GeneratedPack.addLateContributor((type, out) -> {
             if (type != PackType.CLIENT_RESOURCES || !present()) return;
@@ -166,6 +168,7 @@ public final class Client1122 {
             }
         });
         // screens, particles, key bindings, resource reloads
+        ConnectedTextures1122.register(modBus);
         modBus.addListener(ClientGui1122::onRegisterScreens);
         LegacyParticles1122.register();
         ParticleDraw1122.install();
@@ -230,6 +233,11 @@ public final class Client1122 {
             ActualStateModels1122.wrap(event.getModels(), registry.stateModels);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("choosing models by actual state", e);
+        }
+        try {
+            ConnectedTextures1122.wrap(event.getModels(), id -> textureGetter.apply(new net.minecraft.client.resources.model.Material(TextureAtlas.LOCATION_BLOCKS, id)));
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("wrapping the models with connected textures", e);
         }
         try {
             CustomRenderTypeModels1122.wrap(event.getModels());

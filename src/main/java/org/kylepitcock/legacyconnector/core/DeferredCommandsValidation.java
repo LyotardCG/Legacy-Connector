@@ -3,8 +3,8 @@ package org.kylepitcock.legacyconnector.core;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.minecraft.commands.Commands;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +24,7 @@ public final class DeferredCommandsValidation {
 
     public static void defer() {
         if (!PENDING.compareAndSet(false, true)) return;
-        NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent event) -> run(event.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((ServerAboutToStartEvent event) -> run(event.getServer()));
     }
 
     static void run(net.minecraft.server.MinecraftServer server) {

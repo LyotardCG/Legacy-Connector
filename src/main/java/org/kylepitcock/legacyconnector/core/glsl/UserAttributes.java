@@ -1,8 +1,10 @@
 package org.kylepitcock.legacyconnector.core.glsl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import com.google.common.collect.ImmutableMap;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.nio.Buffer;
@@ -307,41 +309,39 @@ public final class UserAttributes {
     /** The {@code occurrence}-th generic float element of {@code count} components (a format may hold each element once). */
     private static synchronized VertexFormatElement element(int count, int occurrence) {
         List<VertexFormatElement> list = POOL.computeIfAbsent(count, k -> new ArrayList<>());
-        while (list.size() <= occurrence) {
-            int id = 6;
-            while (id < VertexFormatElement.MAX_COUNT && VertexFormatElement.byId(id) != null) id++;
-            if (id >= VertexFormatElement.MAX_COUNT) throw new IllegalStateException("no free vertex element ids for user attributes");
-            list.add(VertexFormatElement.register(id, 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, count));
-        }
+        // 1.20.1 has no element id registry: a GENERIC element binds the attribute at its place in the format
+        while (list.size() <= occurrence) list.add(new VertexFormatElement(list.size(), VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, count));
         return list.get(occurrence);
     }
 
-    private record Layout(VertexFormat format, VertexFormatElement[] elements, boolean uv, boolean normal) {}
+    /** {@code offsets}: byte offset of each user element; position, color, uv and normal offsets follow (1.20.1 formats look offsets up by place). */
+    private record Layout(VertexFormat format, int[] offsets, int offPos, int offCol, int offUv, int offNor, boolean uv, boolean normal) {}
 
     private static synchronized Layout layout(List<Attr> attrs, boolean uv, boolean normal) {
-        VertexFormat.Builder b = VertexFormat.builder();
-        b.add("Position", VertexFormatElement.POSITION);
-        b.add("Color", VertexFormatElement.COLOR);
-        if (uv) b.add("UV0", VertexFormatElement.UV0);
+        ImmutableMap.Builder<String, VertexFormatElement> b = ImmutableMap.builder();
+        b.put("Position", DefaultVertexFormat.ELEMENT_POSITION);
+        b.put("Color", DefaultVertexFormat.ELEMENT_COLOR);
+        if (uv) b.put("UV0", DefaultVertexFormat.ELEMENT_UV0);
         if (normal) {
-            b.add("Normal", VertexFormatElement.NORMAL);
-            b.padding(1);
+            b.put("Normal", DefaultVertexFormat.ELEMENT_NORMAL);
+            b.put("Padding", DefaultVertexFormat.ELEMENT_PADDING);
         }
+        int fixed = 2 + (uv ? 1 : 0) + (normal ? 2 : 0);
         int[] seen = new int[5];
-        VertexFormatElement[] els = new VertexFormatElement[attrs.size()];
         StringBuilder key = new StringBuilder(uv ? "u" : "-").append(normal ? "n" : "-");
-        for (int i = 0; i < els.length; i++) {
+        for (int i = 0; i < attrs.size(); i++) {
             Attr a = attrs.get(i);
-            els[i] = element(a.count(), seen[a.count()]++);
-            b.add(a.name(), els[i]);
+            b.put(a.name(), element(a.count(), seen[a.count()]++));
             key.append('|').append(a.name()).append(':').append(a.count());
         }
         VertexFormat f = FORMATS.get(key.toString());
         if (f == null) {
-            f = b.build();
+            f = new VertexFormat(b.build());
             FORMATS.put(key.toString(), f);
         }
-        return new Layout(f, els, uv, normal);
+        int[] offsets = new int[attrs.size()];
+        for (int i = 0; i < offsets.length; i++) offsets[i] = f.getOffset(fixed + i);
+        return new Layout(f, offsets, f.getOffset(0), f.getOffset(1), uv ? f.getOffset(2) : 0, normal ? f.getOffset(uv ? 3 : 2) : 0, uv, normal);
     }
 
     private static void drawMesh(LegacyPrograms.Program program, VertexFormat.Mode drawMode, List<Attr> attrs, int[] seq, int instances) {
@@ -356,10 +356,11 @@ public final class UserAttributes {
         float[] now = new float[4];
         RenderContext.colorNow(now);
         int rgba = pack(now[0], now[1], now[2], now[3]);
-        try (ByteBufferBuilder out = new ByteBufferBuilder(Math.max(256, size * n))) {
-            long base = out.reserve(size * n);
-            int offPos = format.getOffset(VertexFormatElement.POSITION), offCol = format.getOffset(VertexFormatElement.COLOR);
-            int offUv = uv ? format.getOffset(VertexFormatElement.UV0) : 0, offNor = normal ? format.getOffset(VertexFormatElement.NORMAL) : 0;
+        if (n == 0) return;
+        ByteBuffer out = MemoryUtil.memAlloc(size * n);
+        try {
+            long base = MemoryUtil.memAddress(out);
+            int offPos = lay.offPos(), offCol = lay.offCol(), offUv = lay.offUv(), offNor = lay.offNor();
             ByteBuffer[] sources = new ByteBuffer[attrs.size()];
             for (int a = 0; a < sources.length; a++) sources[a] = attrs.get(a).array() ? source(attrs.get(a).ptr()) : null;
             int w = 0;
@@ -394,7 +395,7 @@ public final class UserAttributes {
                     }
                     for (int a = 0; a < sources.length; a++) {
                         Attr attr = attrs.get(a);
-                        long ea = at + format.getOffset(lay.elements()[a]);
+                        long ea = at + lay.offsets()[a];
                         Ptr p = attr.ptr();
                         for (int c = 0; c < attr.count(); c++) {
                             float value;
@@ -405,25 +406,23 @@ public final class UserAttributes {
                     }
                 }
             }
-            ByteBufferBuilder.Result result = out.build();
-            if (result == null) return;
-            MeshData mesh = new MeshData(result, new MeshData.DrawState(format, n, drawMode.indexCount(n), drawMode, VertexFormat.IndexType.least(n)));
+            BufferBuilder builder = new BufferBuilder(size * n);
+            builder.begin(drawMode, format);
+            builder.putBulkData(out);
+            var type = RenderContext.userAttributeType(base0 -> LegacyProgramTypes.wrapWithFormat(base0, program, format, drawMode));
+            var pose = RenderContext.pose();
+            var stack = RenderSystem.getModelViewStack();
+            stack.pushPose();
             try {
-                var type = RenderContext.userAttributeType(base0 -> LegacyProgramTypes.wrapWithFormat(base0, program, format, drawMode));
-                var pose = RenderContext.pose();
-                var stack = RenderSystem.getModelViewStack();
-                stack.pushMatrix();
-                try {
-                    if (pose != null) stack.mul(pose.last().pose());
-                    RenderSystem.applyModelViewMatrix();
-                    type.draw(mesh);
-                } finally {
-                    stack.popMatrix();
-                    RenderSystem.applyModelViewMatrix();
-                }
+                if (pose != null) stack.mulPoseMatrix(pose.last().pose());
+                RenderSystem.applyModelViewMatrix();
+                type.end(builder, VertexSorting.DISTANCE_TO_ORIGIN);
             } finally {
-                mesh.close();
+                stack.popPose();
+                RenderSystem.applyModelViewMatrix();
             }
+        } finally {
+            MemoryUtil.memFree(out);
         }
     }
 

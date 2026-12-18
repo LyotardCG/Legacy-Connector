@@ -39,6 +39,7 @@ public final class NetworkBridge1122 {
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         Channel channel = CHANNELS.get(payload.channel());
         if (channel == null) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.packetDropped("channel no mod registered", payload.channel(), null);
             LOG.debug("Message on unknown legacy channel {}", payload.channel());
             return;
         }

@@ -207,7 +207,7 @@ public final class FoundryTinkers1122 {
             w.skipped("materials (no tool stats)");
             return false;
         }
-        ResourceLocation id = ResourceLocation.parse(mat.id());
+        ResourceLocation id = new ResourceLocation(mat.id());
         String base = "data/" + id.getNamespace() + "/tinkering/materials/";
         boolean craftable = (boolean) m.getClass().getMethod("isCraftable").invoke(m);
         w.put(base + "definition/" + id.getPath() + ".json", FoundryData1122.definition(h == null ? 0 : h.harvestLevel(), craftable), "materials");
@@ -562,7 +562,7 @@ public final class FoundryTinkers1122 {
         for (Mat mat : materials(registry, nativeMaterials)) {
             if (mat.nativeOne()) continue;
             Object m = mat.material();
-            ResourceLocation id = ResourceLocation.parse(mat.id());
+            ResourceLocation id = new ResourceLocation(mat.id());
             Object color = field(m, "materialTextColor");
             JsonObject info = FoundryData1122.renderInfo(color instanceof Integer c ? c : 0xFFFFFF);
             byte[] bytes = info.toString().getBytes(StandardCharsets.UTF_8);
@@ -639,7 +639,7 @@ public final class FoundryTinkers1122 {
     /** The native fluid of the same name, else the hosted legacy fluid's modern id. */
     private static String fluidId(Fluid fluid) {
         if (fluid == null) return null;
-        String nativeFluid = FoundryData1710.nativeFluid(fluid.getName(), id -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.parse(id)));
+        String nativeFluid = FoundryData1710.nativeFluid(fluid.getName(), id -> BuiltInRegistries.FLUID.containsKey(new ResourceLocation(id)));
         if (nativeFluid != null) return nativeFluid;
         var modern = FluidBridge1122.modernOf(fluid);
         if (modern == null) return null;

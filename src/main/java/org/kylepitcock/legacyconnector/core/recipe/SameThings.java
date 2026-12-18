@@ -17,7 +17,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
@@ -109,7 +108,7 @@ public final class SameThings {
                 legacy |= org.kylepitcock.legacyconnector.api.LegacyApi.versionOfNamespace(id.getNamespace()).isPresent();
             }
             if (namespaces.size() < 2 || !legacy) continue;
-            out.add(new Group(ResourceLocation.fromNamespaceAndPath("legacyconnector", "same/" + e.getKey()), kinds.get(e.getKey()),
+            out.add(new Group(new ResourceLocation("legacyconnector", "same/" + e.getKey()), kinds.get(e.getKey()),
                     names.get(e.getKey()), List.copyOf(e.getValue())));
         }
         return out;
@@ -131,7 +130,7 @@ public final class SameThings {
         if (item instanceof BlockItem bi) {
             Block b = bi.getBlock();
             if (b instanceof EntityBlock) return Kind.NONE;
-            if (item instanceof ItemNameBlockItem && b instanceof BushBlock) return stack.has(DataComponents.FOOD) ? Kind.FOOD : Kind.SEED;
+            if (item instanceof ItemNameBlockItem && b instanceof BushBlock) return stack.isEdible() ? Kind.FOOD : Kind.SEED;
             if (b instanceof SaplingBlock) return Kind.SAPLING;
             if (b instanceof LeavesBlock) return Kind.LEAVES;
             if (b instanceof BushBlock) return Kind.PLANT;
@@ -139,7 +138,7 @@ public final class SameThings {
             if (b instanceof RotatedPillarBlock && (path.endsWith("_log") || path.endsWith("_stem"))) return Kind.LOG;
             return Kind.NONE;
         }
-        return stack.has(DataComponents.FOOD) ? Kind.FOOD : Kind.NONE;
+        return stack.isEdible() ? Kind.FOOD : Kind.NONE;
     }
 
     /** The English name, or null when it is not translated (a bare key). */

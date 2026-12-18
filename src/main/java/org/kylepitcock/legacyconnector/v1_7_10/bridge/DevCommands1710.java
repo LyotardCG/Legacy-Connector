@@ -227,7 +227,7 @@ public final class DevCommands1710 {
         }
         var item = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, id);
         if (meta != 0) {
-            ResourceLocation variant = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + "_" + meta);
+            ResourceLocation variant = new ResourceLocation(id.getNamespace(), id.getPath() + "_" + meta);
             if (BuiltInRegistries.ITEM.containsKey(variant)) item = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, variant);
         }
         if (!BuiltInRegistries.ITEM.containsKey(BuiltInRegistries.ITEM.getKey(item)) || item == net.minecraft.world.item.Items.AIR) {

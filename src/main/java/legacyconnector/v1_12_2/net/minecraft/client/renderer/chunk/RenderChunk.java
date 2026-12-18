@@ -12,11 +12,11 @@ import legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8B1122;
 
 /**
- * 1.12.2 RenderChunk: one 16x16x16 section of the chunk renderer. In the 1.21 game each section is a {@code SectionRenderDispatcher.RenderSection}; a
+ * 1.12.2 RenderChunk: one 16x16x16 section of the chunk renderer. In the 1.21 game each section is a {@code ChunkRenderDispatcher.RenderChunk}; a
  * RenderChunk here is a view of one ({@link #mcc$view}, one view per section for its whole life, so legacy code that keys maps by the RenderChunk sees
  * the same object every frame), reading its position, compiled state and dirty flags from it. A RenderChunk that legacy code creates itself is detached
  * (its own position, nothing compiled). The section is held weakly: views live in a weak map keyed by the section, which must not keep it alive.
@@ -27,9 +27,9 @@ import org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8B1122;
 public class RenderChunk {
     public static int renderChunksUpdated;
 
-    private static final ConcurrentMap<SectionRenderDispatcher.RenderSection, RenderChunk> MCC_VIEWS = new MapMaker().weakKeys().makeMap();
+    private static final ConcurrentMap<ChunkRenderDispatcher.RenderChunk, RenderChunk> MCC_VIEWS = new MapMaker().weakKeys().makeMap();
 
-    private final WeakReference<SectionRenderDispatcher.RenderSection> mcc$section;
+    private final WeakReference<ChunkRenderDispatcher.RenderChunk> mcc$section;
     private final int mcc$index;
     private final ReentrantLock mcc$lockCompileTask = new ReentrantLock();
     private final BlockPos.MutableBlockPos mcc$detachedPosition = new BlockPos.MutableBlockPos(-1, -1, -1);
@@ -38,7 +38,7 @@ public class RenderChunk {
     /** Detached: the compiled chunk legacy code set. */
     private CompiledChunk mcc$detachedCompiled = CompiledChunk.DUMMY;
     /** A view: the last compiled section seen and its view; a compile's fresh compiled chunk waiting for the section it produced. */
-    private SectionRenderDispatcher.CompiledSection mcc$seen;
+    private ChunkRenderDispatcher.CompiledChunk mcc$seen;
     private CompiledChunk mcc$seenView;
     private CompiledChunk mcc$pending;
 
@@ -57,19 +57,19 @@ public class RenderChunk {
         mcc$index = indexIn;
     }
 
-    private RenderChunk(SectionRenderDispatcher.RenderSection section) {
+    private RenderChunk(ChunkRenderDispatcher.RenderChunk section) {
         mcc$section = new WeakReference<>(section);
         mcc$index = section.index;
     }
 
     /** The view of a 1.21 section (the same object for the section's whole life). */
-    public static RenderChunk mcc$view(SectionRenderDispatcher.RenderSection section) {
+    public static RenderChunk mcc$view(ChunkRenderDispatcher.RenderChunk section) {
         RenderChunk view = MCC_VIEWS.get(section);
         return view != null ? view : MCC_VIEWS.computeIfAbsent(section, RenderChunk::new);
     }
 
     /** The 1.21 section this is a view of, or null (detached, or the section is gone). */
-    public SectionRenderDispatcher.RenderSection mcc$section() {
+    public ChunkRenderDispatcher.RenderChunk mcc$section() {
         return mcc$section == null ? null : mcc$section.get();
     }
 
@@ -79,7 +79,7 @@ public class RenderChunk {
     }
 
     public BlockPos getPosition() {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section == null) return mcc$detachedPosition;
         net.minecraft.core.BlockPos origin = section.getOrigin();
         int x = origin.getX(), y = origin.getY(), z = origin.getZ();
@@ -100,7 +100,7 @@ public class RenderChunk {
     }
 
     public BlockPos getBlockPosOffset16(EnumFacing facing) {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section == null) {
             return new BlockPos(mcc$detachedPosition.getX() + facing.getXOffset() * 16, mcc$detachedPosition.getY() + facing.getYOffset() * 16,
                     mcc$detachedPosition.getZ() + facing.getZOffset() * 16);
@@ -134,10 +134,10 @@ public class RenderChunk {
     }
 
     public synchronized CompiledChunk getCompiledChunk() {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section == null) return mcc$section == null ? mcc$detachedCompiled : CompiledChunk.DUMMY;
-        SectionRenderDispatcher.CompiledSection compiled = section.getCompiled();
-        if (compiled == null || compiled == SectionRenderDispatcher.CompiledSection.UNCOMPILED) return CompiledChunk.DUMMY;
+        ChunkRenderDispatcher.CompiledChunk compiled = section.getCompiled();
+        if (compiled == null || compiled == ChunkRenderDispatcher.CompiledChunk.UNCOMPILED) return CompiledChunk.DUMMY;
         if (compiled != mcc$seen) {
             CompiledChunk pending = mcc$pending;
             mcc$pending = null;
@@ -158,22 +158,22 @@ public class RenderChunk {
     }
 
     public void setNeedsUpdate(boolean immediate) {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section != null) section.setDirty(immediate);
     }
 
     public void clearNeedsUpdate() {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section != null) section.setNotDirty();
     }
 
     public boolean needsUpdate() {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         return section != null && section.isDirty();
     }
 
     public boolean needsImmediateUpdate() {
-        SectionRenderDispatcher.RenderSection section = mcc$section();
+        ChunkRenderDispatcher.RenderChunk section = mcc$section();
         return section != null && section.isDirty() && section.isDirtyFromPlayer();
     }
 

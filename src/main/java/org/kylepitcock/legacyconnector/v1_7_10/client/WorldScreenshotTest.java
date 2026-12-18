@@ -144,7 +144,8 @@ public final class WorldScreenshotTest {
             for (net.minecraft.sounds.SoundSource s : net.minecraft.sounds.SoundSource.values()) mc.options.getSoundSourceOptionInstance(s).set(0.0);
             int[] quiet = {0};
             add(m -> (quiet[0] = m.getOverlay() == null ? quiet[0] + 1 : 0) > 100, run(m -> {
-                org.kylepitcock.legacyconnector.client.renderoracle.RenderOracle.run(Flags.RENDER_ORACLE.get(""));
+                // shortcut: the render oracle (a dev tool) is not ported to Forge 1.20.1, port client/renderoracle when its scenarios are needed here
+                LOG.warn("Render oracle not available in the Forge port");
                 flushShots();
                 LOG.info("Screenshot test finished");
                 m.stop();
@@ -245,7 +246,7 @@ public final class WorldScreenshotTest {
             if (!type.isEmpty()) {
                 // "void": vanilla's flat preset "The Void" (air, a small stone platform at spawn), for block and mob checks with no terrain
                 boolean voidWorld = type.equals("void");
-                var wanted = ResourceLocation.parse(voidWorld ? "minecraft:flat" : type);
+                var wanted = new ResourceLocation(voidWorld ? "minecraft:flat" : type);
                 boolean found = false;
                 var all = new ArrayList<>(state.getNormalPresetList());
                 all.addAll(state.getAltPresetList());

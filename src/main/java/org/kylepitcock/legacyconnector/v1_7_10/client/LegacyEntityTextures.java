@@ -15,10 +15,10 @@ import org.slf4j.LoggerFactory;
  * to 8 wide with the snout painted on the face, the hat layer (the piglin's ears and snout) left empty. 1.12's sheet is 64x64, 1.7.10's 64x32.
  */
 public final class LegacyEntityTextures {
-    private static final ResourceLocation PIGLIN = ResourceLocation.withDefaultNamespace("textures/entity/piglin/zombified_piglin.png");
+    private static final ResourceLocation PIGLIN = new ResourceLocation("textures/entity/piglin/zombified_piglin.png");
     /** The composed sheets (in the vanilla namespace, so the location is never cached as a plain mod texture). */
-    public static final ResourceLocation PIGMAN_64 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/zombie_pigman_64.png");
-    public static final ResourceLocation PIGMAN_32 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/zombie_pigman_32.png");
+    public static final ResourceLocation PIGMAN_64 = new ResourceLocation("textures/entity/legacy/zombie_pigman_64.png");
+    public static final ResourceLocation PIGMAN_32 = new ResourceLocation("textures/entity/legacy/zombie_pigman_32.png");
     private static boolean done64;
     private static boolean done32;
 
@@ -55,7 +55,7 @@ public final class LegacyEntityTextures {
     }
 
     /** The composed 1.7.10 painting sheet (256x256 at 16 px per block; 1.14 split it into one file per painting). */
-    public static final ResourceLocation PAINTINGS_LEGACY = ResourceLocation.withDefaultNamespace("textures/painting/legacy/paintings_kristoffer_zetterstrand.png");
+    public static final ResourceLocation PAINTINGS_LEGACY = new ResourceLocation("textures/painting/legacy/paintings_kristoffer_zetterstrand.png");
     private static boolean donePaintings;
 
     /**
@@ -69,7 +69,7 @@ public final class LegacyEntityTextures {
         var rm = Minecraft.getInstance().getResourceManager();
         int s = 1;
         try {
-            var back = rm.getResource(ResourceLocation.withDefaultNamespace("textures/painting/back.png"));
+            var back = rm.getResource(new ResourceLocation("textures/painting/back.png"));
             if (back.isPresent()) try (InputStream in = back.get().open(); NativeImage b = NativeImage.read(in)) {
                 s = Math.max(1, b.getWidth() / 16);
             }
@@ -87,7 +87,7 @@ public final class LegacyEntityTextures {
 
     /** Draws a modern painting file, resampled (nearest) into a w x h rectangle of the legacy sheet at (x, y) (legacy pixels, s = pixels per legacy pixel). */
     private static void place(net.minecraft.server.packs.resources.ResourceManager rm, String name, NativeImage to, int x, int y, int w, int h, int s) throws java.io.IOException {
-        var res = rm.getResource(ResourceLocation.withDefaultNamespace("textures/painting/" + name + ".png"));
+        var res = rm.getResource(new ResourceLocation("textures/painting/" + name + ".png"));
         if (res.isEmpty()) return;
         try (InputStream in = res.get().open(); NativeImage from = NativeImage.read(in)) {
             int tw = w * s, th = h * s;
@@ -100,9 +100,9 @@ public final class LegacyEntityTextures {
         }
     }
 
-    private static final ResourceLocation BAT = ResourceLocation.withDefaultNamespace("textures/entity/bat.png");
+    private static final ResourceLocation BAT = new ResourceLocation("textures/entity/bat.png");
     /** The composed legacy bat sheet (64x64, the layout of 1.7.10's and 1.12's ModelBat). */
-    public static final ResourceLocation BAT_LEGACY = ResourceLocation.withDefaultNamespace("textures/entity/legacy/bat_64.png");
+    public static final ResourceLocation BAT_LEGACY = new ResourceLocation("textures/entity/legacy/bat_64.png");
     private static boolean doneBat;
 
     /**
@@ -162,10 +162,10 @@ public final class LegacyEntityTextures {
         }
     }
 
-    private static final ResourceLocation STEVE_WIDE = ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
-    private static final ResourceLocation ALEX_SLIM = ResourceLocation.withDefaultNamespace("textures/entity/player/slim/alex.png");
-    public static final ResourceLocation STEVE_32 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/steve_32.png");
-    public static final ResourceLocation ALEX_32 = ResourceLocation.withDefaultNamespace("textures/entity/legacy/alex_32.png");
+    private static final ResourceLocation STEVE_WIDE = new ResourceLocation("textures/entity/player/wide/steve.png");
+    private static final ResourceLocation ALEX_SLIM = new ResourceLocation("textures/entity/player/slim/alex.png");
+    public static final ResourceLocation STEVE_32 = new ResourceLocation("textures/entity/legacy/steve_32.png");
+    public static final ResourceLocation ALEX_32 = new ResourceLocation("textures/entity/legacy/alex_32.png");
     private static boolean doneSteve;
     private static boolean doneAlex;
 

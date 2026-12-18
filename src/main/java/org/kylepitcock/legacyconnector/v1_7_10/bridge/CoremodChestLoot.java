@@ -1,6 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_7_10.bridge;
 
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Map;
@@ -17,7 +17,7 @@ import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.common.loot.LootModifier;
-import net.minecraftforge.registries.DeferredHolder;
+import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -27,8 +27,8 @@ import org.slf4j.LoggerFactory;
  * inventory holds afterwards. Modern-only chests (no 1.7.10 counterpart) are left alone.
  */
 public final class CoremodChestLoot extends LootModifier {
-    public static final MapCodec<CoremodChestLoot> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst).apply(inst, CoremodChestLoot::new));
-    public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<CoremodChestLoot>> SERIALIZER =
+    public static final Codec<CoremodChestLoot> CODEC = RecordCodecBuilder.create(inst -> codecStart(inst).apply(inst, CoremodChestLoot::new));
+    public static final RegistryObject<Codec<CoremodChestLoot>> SERIALIZER =
             LegacyFishingLoot.REGISTER.register("coremod_chest_hooks", () -> CODEC);
     public static final String MODIFIER_JSON = "{\"type\":\"legacyconnector:coremod_chest_hooks\",\"conditions\":[]}";
 
@@ -72,7 +72,7 @@ public final class CoremodChestLoot extends LootModifier {
     }
 
     @Override
-    public MapCodec<? extends IGlobalLootModifier> codec() {
+    public Codec<? extends IGlobalLootModifier> codec() {
         return CODEC;
     }
 

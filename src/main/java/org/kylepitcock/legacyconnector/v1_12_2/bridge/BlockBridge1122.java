@@ -35,7 +35,7 @@ public final class BlockBridge1122 {
     private BlockBridge1122() {}
 
     static ResourceLocation modernId(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
-        return ResourceLocation.fromNamespaceAndPath(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()).replace('/', '_'));
+        return new ResourceLocation(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()).replace('/', '_'));
     }
 
     static void register(Block block) {
@@ -43,7 +43,7 @@ public final class BlockBridge1122 {
         if ("minecraft".equals(id.getNamespace()) && BuiltInRegistries.BLOCK.containsKey(id)) {
             // a mod that replaces a vanilla block (Colored Redstone's dust is "minecraft:redstone_wire"): 1.12 let the registry hand out its object
             // under the vanilla name; the modern vanilla block stays, and the mod's block lives next to it under an id of the layer's own
-            var alias = ResourceLocation.fromNamespaceAndPath("legacyconnector", "minecraft_" + id.getPath());
+            var alias = new ResourceLocation("legacyconnector", "minecraft_" + id.getPath());
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Blocks").info("{} replaces the vanilla block {}: registered as {}", block.getClass().getName(), id, alias);
             id = alias;
         }
@@ -109,29 +109,56 @@ public final class BlockBridge1122 {
                 }
             }
         }
+        // a block that learns its tile entity after registration (a library's block registered first and handed its tile class in a setup
+        // call afterwards) answers false here: when its own class decides hasTileEntity or creates tile entities itself it is an entity block
+        // all the same (newBlockEntity still asks it per state, so states without a tile entity get no host)
+        if (!entity) entity = decidesTileEntity(block);
         // a fluid block (Forge's BlockFluidBase or a mod's BlockLiquid): a liquid the modern fluid of its Forge fluid is bound to later (FluidBridge1122)
         boolean fluid = !entity && (block instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.BlockFluidBase
                 || block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockLiquid);
-        if (fluid) p.liquid().noCollission().replaceable().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
-        Legacy1122Block modern;
+        // a BlockFluidBase that is not its fluid's own block (a plant or fixture that is that fluid, as underwater plants subclassing the
+        // mod's water block): a solid block holding the fluid, as kelp and seagrass hold water (FluidBridge1122 binds the fluid state);
+        // only the fluid's own block is the collisionless, replaceable liquid
+        boolean holder = fluid && fluidHolder(block);
+        if (fluid && !holder) p.liquid().noCollission().replaceable().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
+        // a mod's track (a legacy BlockRailBase) is a modern rail (Legacy1122RailBlock): minecarts ride it, other mods see a rail
+        boolean track = !fluid && block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase;
+        net.minecraft.world.level.block.Block modern;
         if (fluid) {
             modern = new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122FluidBlock(block, p);
+        } else if (track) {
+            modern = entity ? new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityRailBlock(block, p)
+                    : new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122RailBlock(block, p);
+        } else if ((modern = org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122.host(block, p, entity)) != null) {
+            // a block of the bridged 1.12.2 waterlogging API: a modern waterloggable block (compat/fluidlogged)
         } else if (entity) {
             modern = new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityBlock(block, p);
         } else {
-            modern = new Legacy1122Block(block, p);
+            modern = new org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122PlainBlock(block, p);
         }
         if (LegacyRegistrar.register(BuiltInRegistries.BLOCK, id, modern) != modern) {
             // a duplicate name: the block never became a modern block, so its states must never be placed (StatesBridge1122.toModern answers air)
             block.mcc$modern = null;
             return;
         }
-        if (modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityBlock eb) TileEntityBridge1122.addBlock(eb);
+        if (modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122EntityHost eb) TileEntityBridge1122.addBlock(eb);
         block.mcc$modern = modern;
         synchronized (MODERN) {
             MODERN.put(block, modern);
         }
         ItemBridge1122.blockRegistered(block);
+    }
+
+    /** A Forge fluid block of a fluid whose own block is another block: it holds the fluid instead of being it. */
+    private static boolean fluidHolder(Block block) {
+        if (!(block instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.BlockFluidBase base)) return false;
+        try {
+            var f = base.getFluid();
+            var own = f == null ? null : f.getBlock();
+            return own != null && own != block;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
     }
 
     /** The legacy blocks registered so far (mods', not vanilla's). */

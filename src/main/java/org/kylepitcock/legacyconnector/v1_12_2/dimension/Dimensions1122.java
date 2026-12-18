@@ -24,12 +24,86 @@ public final class Dimensions1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
     private static final String NAMESPACE = "legacyconnector";
     private static final String PREFIX = "dim_";
-    public static final ResourceLocation EFFECTS = ResourceLocation.fromNamespaceAndPath(NAMESPACE, "legacy_dimension_1122");
+    public static final ResourceLocation EFFECTS = new ResourceLocation(NAMESPACE, "legacy_dimension_1122");
 
     private Dimensions1122() {}
 
+    /** Keys decided so far (once the dimension's type is registered); and back. */
+    private static final Map<Integer, ResourceLocation> KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Integer> IDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Integer> MISSES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The level key's location of mod dimension {@code dimension}, under its mod's namespace: its configured name
+     * ({@code dimensions.names}), else its dimension type's name ({@code twilightforest:twilight_forest}), else the name its provider
+     * class suggests; else {@code legacyconnector:dim_<id>}, which stays an alias of the named key (commands, saved players, the
+     * folder of a world saved before).
+     */
     public static ResourceLocation id(int dimension) {
-        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, PREFIX + dimension);
+        ResourceLocation known = KEYS.get(dimension);
+        if (known != null) return known;
+        // an id no mod registered (a modern level's number) has no provider: its key is the plain one, not an exception
+        DimensionType type = dimension >= -1 && dimension <= 1 || !DimensionManager.isDimensionRegistered(dimension) ? null
+                : DimensionManager.getProviderType(dimension);
+        ResourceLocation key = null;
+        String mod = null, source = "derived";
+        Class<?> provider = type == null ? null : type.mcc$providerClass();
+        var record = provider == null ? null : owner(provider);
+        if (record != null) {
+            String namespace = (record.container != null ? record.container.getModId() : record.legacyId).toLowerCase(java.util.Locale.ROOT);
+            mod = namespace;
+            java.util.List<String[]> candidates = new java.util.ArrayList<>(5);
+            var kind = org.kylepitcock.legacyconnector.core.NameMappings.Kind.DIMENSION;
+            String configured = org.kylepitcock.legacyconnector.core.NameMappings.name(kind, record.legacyId, record.modernId, dimension);
+            if (configured != null) candidates.add(new String[] {configured,
+                    org.kylepitcock.legacyconnector.core.NameMappings.source(kind, record.legacyId, record.modernId, dimension)});
+            String typeName = type.getName() == null ? null : org.kylepitcock.legacyconnector.core.NameMappings.readablePath(type.getName(), null);
+            if (typeName != null && !typeName.startsWith("dim")) candidates.add(new String[] {typeName, "type"});
+            String inferred = org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.inferredName(provider);
+            if (inferred != null) candidates.add(new String[] {inferred, "inferred"});
+            String first = candidates.isEmpty() ? null : candidates.get(candidates.size() - 1)[0];
+            if (first != null) candidates.add(new String[] {first + "_" + (dimension < 0 ? "m" + -dimension : Integer.toString(dimension)), "inferred"});
+            if (ResourceLocation.isValidNamespace(namespace)) {
+                for (String[] c : candidates) {
+                    if (c[0] == null || !ResourceLocation.isValidPath(c[0])) continue;
+                    ResourceLocation named = new ResourceLocation(namespace, c[0]);
+                    Integer taken = IDS.putIfAbsent(named, dimension);
+                    if (taken == null || taken == dimension) {
+                        key = named;
+                        source = c[1];
+                        break;
+                    }
+                }
+            }
+        }
+        if (key == null) key = plain(dimension);
+        if (type != null) { // decided for good once the dimension is registered
+            ResourceLocation previous = KEYS.putIfAbsent(dimension, key);
+            if (previous != null) return previous;
+            IDS.putIfAbsent(key, dimension);
+            if (mod != null) org.kylepitcock.legacyconnector.core.NameMappings.record(org.kylepitcock.legacyconnector.core.NameMappings.Kind.DIMENSION,
+                    mod, dimension, key, source);
+        }
+        return key;
+    }
+
+    private static ResourceLocation plain(int dimension) {
+        return new ResourceLocation(NAMESPACE, PREFIX + dimension);
+    }
+
+    /** The legacy mod whose classes include the provider (same module, or same class loader outside modules). */
+    private static org.kylepitcock.legacyconnector.core.LegacyModRecord owner(Class<?> provider) {
+        try {
+            for (var record : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
+                Class<?> main = record.mainClass;
+                if (main == null) continue;
+                boolean same = provider.getModule().isNamed() ? main.getModule() == provider.getModule() : main.getClassLoader() == provider.getClassLoader();
+                if (same) return record;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // no records
+        }
+        return null;
     }
 
     public static ResourceKey<Level> levelKey(int dimension) {
@@ -38,17 +112,75 @@ public final class Dimensions1122 {
 
     /** The level of a legacy dimension; dimension 0 is the overworld of a world created with a mod's world type that brings its own generator. */
     public static net.minecraft.server.level.ServerLevel level(net.minecraft.server.MinecraftServer server, int dimension) {
+        if (dimension == 1) return server.getLevel(net.minecraft.world.level.Level.END); // the End of a mod that replaced its provider (replacedEnd)
         return dimension == 0 ? server.overworld() : server.getLevel(levelKey(dimension));
     }
 
-    /** The legacy dimension id of a {@code legacyconnector:dim_<id>} location, or null. */
+    private static final String REPLACED_END_TYPE = NAMESPACE + ":replaced_end_1122";
+
+    /**
+     * The mod's World provider class when a mod took the End over ({@code DimensionManager.unregisterDimension(1)} + {@code registerDimension(1, its
+     * type)}, the End overhauls) and it brings terrain of its own; else null (also with {@code dimensions.replacedEnd} off).
+     */
+    public static Class<?> replacedEnd() {
+        if (!org.kylepitcock.legacyconnector.core.LegacyConfig.replacedEnd()) return null;
+        try {
+            DimensionType type = DimensionManager.getProviderType(1);
+            Class<?> cls = type == null ? null : type.mcc$providerClass();
+            if (cls == null || cls.getName().startsWith("legacyconnector.")) return null;
+            return cls.getMethod("createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.") ? null : cls;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** The legacy dimension id of a mod dimension's key ({@code twilightforest:twilight_forest}, or {@code legacyconnector:dim_<id>}), or null. */
     public static Integer idOf(ResourceLocation location) {
-        if (location == null || !NAMESPACE.equals(location.getNamespace()) || !location.getPath().startsWith(PREFIX)) return null;
+        if (location == null) return null;
+        Integer plain = plainIdOf(location);
+        if (plain != null) return plain; // the plain key: the dimension's own while it has no name, else an alias of its name
+        Integer named = IDS.get(location);
+        if (named != null) return named;
+        if (NAMESPACE.equals(location.getNamespace()) || "minecraft".equals(location.getNamespace())) return null;
+        // asked per frame on the client for every other dimension: answered from the misses until another key is decided
+        int decided = KEYS.size();
+        Integer missedAt = MISSES.get(location);
+        if (missedAt != null && missedAt == decided) return null;
+        for (int id : DimensionManager.getStaticDimensionIDs()) if (id < -1 || id > 1) id(id);
+        Integer found = IDS.get(location);
+        if (found == null) MISSES.put(location, KEYS.size());
+        return found;
+    }
+
+    private static Integer plainIdOf(ResourceLocation location) {
+        if (!NAMESPACE.equals(location.getNamespace()) || !location.getPath().startsWith(PREFIX)) return null;
         try {
             return Integer.parseInt(location.getPath().substring(PREFIX.length()));
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** The named key of a 1.12.2 mod dimension asked for by its plain {@code legacyconnector:dim_<id>} key, else null. */
+    public static ResourceKey<Level> alias(ResourceKey<Level> key) {
+        if (key == null) return null;
+        Integer id = plainIdOf(key.location());
+        if (id == null) return null;
+        try {
+            if (DimensionManager.getProviderType(id) == null) return null;
+        } catch (RuntimeException e) {
+            return null; // an unknown id throws in 1.12.2: no alias
+        }
+        ResourceLocation current = id(id);
+        return current.equals(key.location()) ? null : ResourceKey.create(Registries.DIMENSION, current);
+    }
+
+    /** The folder a named 1.12.2 dimension had in a world saved before it had a name: its plain key. */
+    public static java.util.List<ResourceLocation> otherKeys(ResourceLocation current) {
+        Integer id = IDS.get(current);
+        if (id == null) return java.util.List.of();
+        ResourceLocation old = plain(id);
+        return old.equals(current) ? java.util.List.of() : java.util.List.of(old);
     }
 
     /** The mod dimensions: registered ids whose type has a provider class of a mod. */
@@ -85,18 +217,26 @@ public final class Dimensions1122 {
 
     /** The dimension type of a mod dimension: 1.12's 0-255 world with the provider's sky; its effects are the 1.12.2 ones (the provider's sky, fog and clouds). */
     static JsonObject dimensionType(boolean sky) {
+        return dimensionType(sky, 0.0F);
+    }
+
+    static JsonObject dimensionType(boolean sky, float ambient) {
+        return dimensionType(sky, ambient, true);
+    }
+
+    /** {@code bedWorks}: the provider's canRespawnHere (a bed where players cannot respawn explodes, as 1.12's did). */
+    static JsonObject dimensionType(boolean sky, float ambient, boolean bedWorks) {
         JsonObject type = new JsonObject();
         type.addProperty("ultrawarm", false);
         type.addProperty("natural", true);
         type.addProperty("coordinate_scale", 1.0);
         type.addProperty("has_skylight", sky);
         type.addProperty("has_ceiling", false);
-        type.addProperty("ambient_light", 0.0F);
+        type.addProperty("ambient_light", ambient);
         type.addProperty("monster_spawn_light_level", 7);
         type.addProperty("monster_spawn_block_light_limit", 0);
         type.addProperty("piglin_safe", false);
-        // shortcut: this port predates upstream's per-provider canRespawnHere answer, so beds always work; port Dimensions1122.dimensionType(sky, ambient, bedWorks) from 0.5.8 if a 1.12 mod dimension needs exploding beds
-        type.addProperty("bed_works", true);
+        type.addProperty("bed_works", bedWorks);
         type.addProperty("respawn_anchor_works", false);
         type.addProperty("has_raids", false);
         type.addProperty("logical_height", 256);
@@ -166,18 +306,25 @@ public final class Dimensions1122 {
             byte[] bytes = dimensionType(generic).toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/" + NAMESPACE + "/dimension_type/" + RuntimeDimensions1122.typeId(generic).getPath() + ".json", () -> bytes);
         }
+        contributeReplacedEnd(out);
         for (var e : modDimensions().entrySet()) {
             int id = e.getKey();
             boolean sky = true;
+            float ambient = 0.0F;
+            boolean respawn = true;
             try {
                 var ctor = e.getValue().mcc$providerClass().getDeclaredConstructor();
                 ctor.setAccessible(true);
-                sky = ((WorldProvider) ctor.newInstance()).hasSkyLight();
+                WorldProvider probe = (WorldProvider) ctor.newInstance();
+                sky = probe.hasSkyLight() && !initClearsSkyLight(e.getValue().mcc$providerClass());
+                ambient = probe.mcc$ambientLight();
+                respawn = probe.canRespawnHere();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 // keep the overworld-like default
             }
-            JsonObject type = dimensionType(sky);
+            JsonObject type = dimensionType(sky, ambient, respawn);
             byte[] typeBytes = type.toString().getBytes(StandardCharsets.UTF_8);
+            ResourceLocation key = id(id);
             String name = PREFIX + id;
             out.put("data/" + NAMESPACE + "/dimension_type/" + name + ".json", () -> typeBytes);
 
@@ -196,14 +343,46 @@ public final class Dimensions1122 {
             stem.addProperty("type", NAMESPACE + ":" + name);
             stem.add("generator", generator);
             byte[] stemBytes = stem.toString().getBytes(StandardCharsets.UTF_8);
-            out.put("data/" + NAMESPACE + "/dimension/" + name + ".json", () -> stemBytes);
-            LOG.info("1.12.2 mod dimension {} ({}, {}) is available as {}:{}", id, e.getValue().getName(), e.getValue().mcc$providerClass().getName(), NAMESPACE, name);
+            out.put("data/" + key.getNamespace() + "/dimension/" + key.getPath() + ".json", () -> stemBytes);
+            LOG.info("1.12.2 mod dimension {} ({}, {}) is available as {}", id, e.getValue().getName(), e.getValue().mcc$providerClass().getName(), key);
         }
+    }
+
+    /**
+     * A mod that replaced the End's provider: the {@code minecraft:the_end} dimension is generated by the mod's chunk generator and biome provider
+     * (as for a mod dimension), with a copy of the End's dimension type that is not the vanilla one, so the vanilla dragon fight does not start beside
+     * the mod's own (the mod runs its own DragonFightManager).
+     */
+    private static void contributeReplacedEnd(Map<String, Supplier<byte[]>> out) {
+        Class<?> provider = replacedEnd();
+        if (provider == null) return;
+        byte[] type = ("{\"ultrawarm\":false,\"natural\":false,\"coordinate_scale\":1.0,\"has_skylight\":false,\"has_ceiling\":false,\"ambient_light\":0.0,"
+                + "\"fixed_time\":6000,\"monster_spawn_light_level\":{\"type\":\"minecraft:uniform\",\"min_inclusive\":0,\"max_inclusive\":7},"
+                + "\"monster_spawn_block_light_limit\":0,\"piglin_safe\":false,\"bed_works\":false,\"respawn_anchor_works\":false,\"has_raids\":true,"
+                + "\"logical_height\":256,\"min_y\":0,\"height\":256,\"infiniburn\":\"#minecraft:infiniburn_end\",\"effects\":\"minecraft:the_end\"}")
+                .getBytes(StandardCharsets.UTF_8);
+        out.put("data/" + NAMESPACE + "/dimension_type/replaced_end_1122.json", () -> type);
+        JsonObject biomeSource = new JsonObject();
+        biomeSource.addProperty("type", NAMESPACE + ":legacy_1122");
+        biomeSource.addProperty("dimension", 1);
+        com.google.gson.JsonArray biomes = new com.google.gson.JsonArray();
+        providerBiomeIds().forEach(biomes::add);
+        biomeSource.add("biomes", biomes);
+        JsonObject generator = new JsonObject();
+        generator.addProperty("type", NAMESPACE + ":legacy_1122");
+        generator.addProperty("dimension", 1);
+        generator.add("biome_source", biomeSource);
+        JsonObject stem = new JsonObject();
+        stem.addProperty("type", REPLACED_END_TYPE);
+        stem.add("generator", generator);
+        byte[] stemBytes = stem.toString().getBytes(StandardCharsets.UTF_8);
+        out.put("data/minecraft/dimension/the_end.json", () -> stemBytes);
+        LOG.info("The End is generated by {} (a 1.12.2 mod replaced the End's world provider; dimensions.replacedEnd = false keeps the game's End)", provider.getName());
     }
 
     /** Development check ({@code -Dlegacyconnector.entitySelfTest=true}): generates an area of every mod dimension and counts blocks. */
     public static void registerSelfTest() {
-        if (!Flags.ENTITY_SELF_TEST.on()) return;
+        if (!org.kylepitcock.legacyconnector.core.flags.SelfTests.on("dimensions")) return;
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartedEvent e) -> selfTest(e.getServer()));
     }
 

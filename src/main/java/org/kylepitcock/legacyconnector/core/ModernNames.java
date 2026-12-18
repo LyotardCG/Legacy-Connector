@@ -111,7 +111,7 @@ public final class ModernNames {
                 for (String name : row.getValue()) {
                     ResourceLocation target = byEnglish.get(name.toLowerCase(Locale.ROOT));
                     if (target != null) {
-                        if (alias(ResourceLocation.fromNamespaceAndPath(t.modern(), row.getKey()), target)) added++;
+                        if (alias(new ResourceLocation(t.modern(), row.getKey()), target)) added++;
                         break;
                     }
                 }
@@ -123,11 +123,11 @@ public final class ModernNames {
             for (var tag : t.tags().entrySet()) {
                 List<ResourceLocation> values = new ArrayList<>();
                 for (String path : tag.getValue()) {
-                    ResourceLocation wanted = ResourceLocation.fromNamespaceAndPath(t.modern(), path);
+                    ResourceLocation wanted = new ResourceLocation(t.modern(), path);
                     ResourceLocation real = ALIASES.getOrDefault(wanted, BuiltInRegistries.ITEM.containsKey(wanted) ? wanted : null);
                     if (real != null && !values.contains(real)) values.add(real);
                 }
-                if (!values.isEmpty()) TAGS.put(ResourceLocation.fromNamespaceAndPath(t.modern(), tag.getKey()), values);
+                if (!values.isEmpty()) TAGS.put(new ResourceLocation(t.modern(), tag.getKey()), values);
             }
         }
         for (var e : byNamespace.entrySet()) added += byEnglishName(e.getKey(), e.getValue());
@@ -150,7 +150,7 @@ public final class ModernNames {
         }
         int added = 0;
         for (var e : unique.entrySet()) {
-            if (e.getValue() != null && alias(ResourceLocation.fromNamespaceAndPath(namespace, e.getKey()), e.getValue())) added++;
+            if (e.getValue() != null && alias(new ResourceLocation(namespace, e.getKey()), e.getValue())) added++;
         }
         return added;
     }

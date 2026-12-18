@@ -91,7 +91,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
         GameProfile who = profile != null ? profile : new GameProfile(java.util.UUID.randomUUID(), "[Legacy]");
         try {
             Player stand = null;
-            if (level instanceof net.minecraft.server.level.ServerLevel sl) stand = new net.minecraftforge.common.util.FakePlayer(sl, who);
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) stand = org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(sl, who);
             else if (level.isClientSide) stand = org.kylepitcock.legacyconnector.v1_12_2.client.Players1122.remote(level, who);
             if (stand != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this, stand);
         } catch (RuntimeException | LinkageError e) {
@@ -198,6 +198,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public static void mcc$set$eyeHeight(EntityPlayer p, float v) {
+        if (p.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setEyeHeight(p.mcc$entity, v);
     }
 
     public static int mcc$get$xpCooldown(EntityPlayer p) {

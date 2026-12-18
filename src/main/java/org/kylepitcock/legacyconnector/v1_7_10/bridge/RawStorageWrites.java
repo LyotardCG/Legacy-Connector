@@ -35,7 +35,7 @@ public final class RawStorageWrites {
     private static void listen() {
         if (listening) return;
         listening = true;
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.tick.ServerTickEvent.Post e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent.Post e) -> {
             flushLight();
             flushChunks();
         });

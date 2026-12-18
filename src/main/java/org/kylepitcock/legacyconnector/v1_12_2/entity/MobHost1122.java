@@ -357,6 +357,24 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         super.actuallyHurt(source, amount);
     }
 
+    /**
+     * The /kill command (and anything else calling {@code kill()}): genericKill damage first, through the legacy attackEntityFrom. A legacy mob
+     * that refuses direct damage (bosses taking damage only through their parts) is still killed, as the command promises: health 0 and the
+     * mob's own death, so its death animation, drops and death hooks run as they would after a fatal hit.
+     */
+    @Override
+    public void kill() {
+        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "onKillCommand")) {
+            legacy.onKillCommand();
+            return;
+        }
+        super.kill();
+        if (legacy == null || isRemoved() || isDeadOrDying()) return;
+        setHealth(0.0F);
+        die(damageSources().genericKill());
+        if (!isDeadOrDying() && !isRemoved()) discard();
+    }
+
     @Override
     public void die(DamageSource source) {
         EntityLivingBase l = living();
@@ -406,7 +424,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         if (legacy instanceof EntityLiving l) {
             var table = l.mcc$lootTable();
             if (table != null) {
-                return (net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(org.kylepitcock.legacyconnector.core.Ids.modernModId(table.getNamespace()),
+                return (new net.minecraft.resources.ResourceLocation(org.kylepitcock.legacyconnector.core.Ids.modernModId(table.getNamespace()),
                                 table.getPath()));
             }
         }
@@ -612,6 +630,16 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         super.rideTick();
     }
 
+    /**
+     * Client: the server's velocity packet. 1.12 delivered it through setVelocity, which projectiles that move themselves override (they keep
+     * the packet's velocity next to the interpolated position).
+     */
+    @Override
+    public void lerpMotion(double x, double y, double z) {
+        if (legacy != null && Hosts1122.overrides(legacy.getClass(), "setVelocity", double.class, double.class, double.class)) legacy.setVelocity(x, y, z);
+        else super.lerpMotion(x, y, z);
+    }
+
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
@@ -724,7 +752,8 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public boolean canDrownInFluidType(net.minecraftforge.fluids.FluidType type) {
         EntityLivingBase l = living();
-        if (l != null && type == net.minecraftforge.common.ForgeMod.WATER_TYPE.get() && l.canBreatheUnderwater()) return false;
+        // any water of 1.12 (a mod's own water fluid too, see FluidBridge1122.isWaterType)
+        if (l != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.isWaterType(type) && l.canBreatheUnderwater()) return false;
         return super.canDrownInFluidType(type);
     }
 
@@ -1073,14 +1102,14 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     // ------------------------------------------------------------------ 1.12.2 methods the game asked the entity (HostForwards1122)
 
     @Override
-    public void onAddedToWorld() {
-        super.onAddedToWorld();
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
         HostForwards1122.added(legacy);
     }
 
     @Override
-    public void onRemovedFromWorld() {
-        super.onRemovedFromWorld();
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
         HostForwards1122.removed(legacy);
     }
 
@@ -1117,9 +1146,66 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
     }
 
+    // ------------------------------------------------------------------ Entity hooks the modern movement code reaches
+
+    /** 1.12 {@code canTriggerWalking}: false means no step sounds, trampling or step events. */
+    @Override
+    protected net.minecraft.world.entity.Entity.MovementEmission getMovementEmission() {
+        if (legacy != null && HookState1122.customWalking(legacy) && !legacy.mcc$canTriggerWalking()) return net.minecraft.world.entity.Entity.MovementEmission.NONE;
+        return super.getMovementEmission();
+    }
+
+    /** 1.12 {@code updateFallState}, called by move() with the block landed on. */
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, net.minecraft.world.level.block.state.BlockState state, net.minecraft.core.BlockPos pos) {
+        if (legacy == null || hooks.inFallState || !HookState1122.customFallState(legacy)) super.checkFallDamage(y, onGround, state, pos);
+        else hooks.fallState(legacy, y, onGround, state, pos);
+    }
+
+    /** 1.12 {@code playStepSound(pos, block)}. */
+    @Override
+    protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (legacy != null && HookState1122.customStepSound(legacy)) {
+            legacy.mcc$playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos),
+                    org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(state));
+        } else {
+            super.playStepSound(pos, state);
+        }
+    }
+
+    /** 1.12 / Forge {@code getPickedResult}: the stack the middle click gives. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        if (legacy != null && HookState1122.customPick(legacy)) {
+            var stack = legacy.getPickedResult(null);
+            return stack == null || stack.isEmpty() ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        }
+        return super.getPickResult();
+    }
+
+    /** 1.12 {@code isOnLadder}. */
+    @Override
+    public boolean onClimbable() {
+        if (legacy != null && !hooks.inLadder && Hosts1122.overrides(legacy.getClass(), "isOnLadder")) return hooks.ladder((EntityLivingBase) legacy);
+        return super.onClimbable();
+    }
+
+    @Override
+    public boolean mcc$superOnClimbable() {
+        return super.onClimbable();
+    }
+
+    /** 1.12 {@code isMovementBlocked}: the mob stands still (freezes, is held) while it says so. */
     @Override
     protected boolean isImmobile() {
-        Boolean blocked = HostForwards1122.movementBlocked(legacy);
-        return blocked != null ? blocked : super.isImmobile();
+        if (legacy instanceof EntityLivingBase l && Hosts1122.overrides(legacy.getClass(), "isMovementBlocked")) return l.mcc$isMovementBlocked();
+        return super.isImmobile();
+    }
+
+    /** 1.12 {@code getMaxSpawnedInChunk}: the biggest spawn pack. */
+    @Override
+    public int getMaxSpawnClusterSize() {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving l && Hosts1122.overrides(legacy.getClass(), "getMaxSpawnedInChunk")) return l.getMaxSpawnedInChunk();
+        return super.getMaxSpawnClusterSize();
     }
 }

@@ -15,7 +15,7 @@ import org.kylepitcock.legacyconnector.core.Ids;
  * Sprites a mod registers in other folders are added to the block atlas by {@link #contribute}.
  */
 public final class Sprites1122 {
-    private static final ResourceLocation FORGE_WHITE = ResourceLocation.fromNamespaceAndPath("legacyconnector", "forge_white");
+    private static final ResourceLocation FORGE_WHITE = new ResourceLocation("legacyconnector", "forge_white");
     /** Sprites registered through TextureMap.registerSprite outside the folders the atlas already scans. */
     private static final Set<ResourceLocation> EXTRA = ConcurrentHashMap.newKeySet();
     private static final Map<String, ResourceLocation> NAMES = new ConcurrentHashMap<>();
@@ -24,7 +24,7 @@ public final class Sprites1122 {
 
     /** The modern sprite id of a legacy sprite name ("mod:blocks/x", "minecraft:items/apple", "x" = minecraft:x). */
     public static ResourceLocation modernName(String legacy) {
-        if (legacy == null) return ResourceLocation.withDefaultNamespace("missingno");
+        if (legacy == null) return new ResourceLocation("missingno");
         return NAMES.computeIfAbsent(legacy, Sprites1122::computeName);
     }
 
@@ -38,17 +38,17 @@ public final class Sprites1122 {
             // Forge's ModelLoader.White is a generated opaque-white atlas sprite. OBJ
             // materials also refer to the same white texture as builtin/white.
             if (path.equals("white") || path.equals("builtin/white")) return FORGE_WHITE;
-            if (path.equals("missingno")) return ResourceLocation.withDefaultNamespace("missingno");
+            if (path.equals("missingno")) return new ResourceLocation("missingno");
             // already a modern name (a legacy sprite made for a modern one)
             // In 1.12 paths are relative to textures/. Mods can stitch a font, GUI or any other named folder.
             if (path.contains("/") && !path.startsWith("blocks/") && !path.startsWith("items/")) {
-                return ResourceLocation.withDefaultNamespace(Ids.normalizePath(path));
+                return new ResourceLocation(Ids.normalizePath(path));
             }
             String modern = org.kylepitcock.legacyconnector.v1_7_10.Assets1710.texture(path, !path.startsWith("items/"));
             int c = modern.indexOf(':');
-            return ResourceLocation.fromNamespaceAndPath(modern.substring(0, c), modern.substring(c + 1));
+            return new ResourceLocation(modern.substring(0, c), modern.substring(c + 1));
         }
-        return ResourceLocation.fromNamespaceAndPath(ns, Ids.normalizePath(path));
+        return new ResourceLocation(ns, Ids.normalizePath(path));
     }
 
     /** The block atlas, or null before the client has one. */
@@ -56,7 +56,7 @@ public final class Sprites1122 {
         try {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null || mc.getModelManager() == null) return null;
-            return mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+            return org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
@@ -110,6 +110,11 @@ public final class Sprites1122 {
         white.addProperty("type", "single");
         white.addProperty("resource", FORGE_WHITE.toString());
         sources.add(white);
+        if (ConnectedTextures1122.sourceRegistered()) {
+            com.google.gson.JsonObject tiles = new com.google.gson.JsonObject();
+            tiles.addProperty("type", ConnectedTextures1122.SOURCE.toString());
+            sources.add(tiles);
+        }
         for (ResourceLocation id : EXTRA) {
             if (id.equals(FORGE_WHITE)) continue;
             com.google.gson.JsonObject single = new com.google.gson.JsonObject();

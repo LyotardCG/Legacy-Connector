@@ -25,7 +25,7 @@ public class ContainerEnchantment extends Container {
     public IInventory tableInventory = new InventoryBasic("Enchant", true, 2) {
         @Override
         public int getInventoryStackLimit() {
-            return 64;
+            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_ENCHANTING, 64); // coremod hook site (no-op unless listed)
         }
 
         @Override

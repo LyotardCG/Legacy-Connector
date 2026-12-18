@@ -70,7 +70,7 @@ public class FunctionManager {
         if (m == null || function == null) return 0;
         ResourceLocation id = function.mcc$id();
         if (id != null) {
-            var f = m.getFunctions().get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath()));
+            var f = m.getFunctions().get(new net.minecraft.resources.ResourceLocation(id.getNamespace(), id.getPath()));
             if (f.isEmpty()) return 0;
             m.getFunctions().execute(f.get(), mcc$source(sender));
             return 1;

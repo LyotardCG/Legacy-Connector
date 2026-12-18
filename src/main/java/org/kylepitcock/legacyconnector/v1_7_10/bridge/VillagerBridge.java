@@ -61,7 +61,7 @@ public final class VillagerBridge {
     public static void registerId(int id) {
         if (id >= 0 && id <= 4) return;
         CUSTOM.computeIfAbsent(id, i -> {
-            ResourceLocation key = ResourceLocation.withDefaultNamespace("villager_" + i);
+            ResourceLocation key = new ResourceLocation("villager_" + i);
             var poi = jobSite(i);
             VillagerProfession profession = new VillagerProfession("villager_" + i, holder -> poi != null && holder.is(poi), holder -> poi != null && holder.is(poi),
                     ImmutableSet.of(), ImmutableSet.of(), null);
@@ -93,7 +93,7 @@ public final class VillagerBridge {
             return null;
         }
         try {
-            var key = ResourceLocation.withDefaultNamespace("villager_" + id + "_job");
+            var key = new ResourceLocation("villager_" + id + "_job");
             var states = com.google.common.collect.ImmutableSet.copyOf(found.get().getStateDefinition().getPossibleStates());
             var type = LegacyRegistrar.register(BuiltInRegistries.POINT_OF_INTEREST_TYPE, key, new net.minecraft.world.entity.ai.village.poi.PoiType(states, 1, 1));
             return type == null ? null : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.POINT_OF_INTEREST_TYPE, key);
@@ -208,6 +208,7 @@ public final class VillagerBridge {
             villager.setVillagerData(villager.getVillagerData().setProfession(p));
             villager.setVillagerXp(1);
         }
+        org.kylepitcock.legacyconnector.core.worldgen.GenerationTraders.deferTrades(accessor, villager);
         accessor.addFreshEntityWithPassengers(villager);
     }
 

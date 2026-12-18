@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
  * other generation sees. Each legacy component becomes one {@link LegacyStructurePiece}.
  */
 public final class LegacyStructure extends Structure {
-    public static final MapCodec<LegacyStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyStructure> CODEC = RecordCodecBuilder.create(i -> i.group(
             settingsCodec(i),
             Codec.STRING.fieldOf("generator").forGetter(s -> s.generator)).apply(i, LegacyStructure::new));
 

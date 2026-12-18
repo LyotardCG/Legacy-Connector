@@ -57,15 +57,15 @@ public abstract class DoorBlockHook1122r9DMixin {
         CoremodSitesR9D1122.doorToggled(CoremodSitesR9D1122.POWERED, level, pos);
     }
 
-    @Inject(method = "playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
+    @Inject(method = "playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V",
             at = @At("HEAD"), require = 0)
-    private void legacyconnector$coremodR9dLowerHalfBroken(Level level, BlockPos pos, BlockState state, Player player, CallbackInfoReturnable<BlockState> cir) {
+    private void legacyconnector$coremodR9dLowerHalfBroken(Level level, BlockPos pos, BlockState state, Player player, CallbackInfo cir) {
         if (!CoremodSitesR9D1122.UPPER_HALF_REMOVED.listed()) return;
         CoremodSitesR9D1122.lowerHalfBroken(level, pos, state);
     }
 
-    @WrapOperation(method = "playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/DoublePlantBlock;preventDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V"),
+    @WrapOperation(method = "playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/DoublePlantBlock;preventCreativeDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V"),
             require = 0)
     private void legacyconnector$coremodR9dPartnerBelow(Level level, BlockPos pos, BlockState state, Player player, Operation<Void> original) {
         if (!CoremodSitesR9D1122.doors()) {

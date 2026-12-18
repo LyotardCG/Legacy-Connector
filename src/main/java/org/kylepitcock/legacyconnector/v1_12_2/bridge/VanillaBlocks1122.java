@@ -32,7 +32,7 @@ public final class VanillaBlocks1122 {
         int id = VanillaFlattening.blockId(path);
         if (id >= 0) modern = VanillaFlattening.state(id, 0).getBlock();
         if (modern == null || modern == net.minecraft.world.level.block.Blocks.AIR && !path.equals("air")) {
-            ResourceLocation rl = ResourceLocation.withDefaultNamespace(path);
+            ResourceLocation rl = new ResourceLocation(path);
             if (BuiltInRegistries.BLOCK.containsKey(rl)) modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, rl);
         }
         if (modern != null) {
@@ -64,7 +64,7 @@ public final class VanillaBlocks1122 {
         String path = field.equals("POTIONITEM") ? "potion" : field.toLowerCase(java.util.Locale.ROOT);
         i.setRegistryName("minecraft", path);
         i.mcc$vanilla(VanillaTable1122.item(path));
-        ResourceLocation rl = ResourceLocation.withDefaultNamespace(modernPath == null ? path : modernPath);
+        ResourceLocation rl = new ResourceLocation(modernPath == null ? path : modernPath);
         if (BuiltInRegistries.ITEM.containsKey(rl)) {
             var modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, rl);
             i.mcc$modern = modern;

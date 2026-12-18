@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * other mod's listener goes on with its own items. When both are Legacy Connector's (two hosted versions of one mod share a name: the item is the
  * first registration's), the first stays and a warning is logged. Duplicates between other mods still throw as before.
  */
-@Mixin(targets = "net.neoforged.neoforge.client.extensions.common.ClientExtensionsManager")
+@Mixin(targets = "net.minecraftforge.client.extensions.common.ClientExtensionsManager")
 public abstract class ClientExtensionsDuplicateMixin {
     @SuppressWarnings({"rawtypes", "unchecked"})
     @Redirect(method = "register", at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"), require = 0)

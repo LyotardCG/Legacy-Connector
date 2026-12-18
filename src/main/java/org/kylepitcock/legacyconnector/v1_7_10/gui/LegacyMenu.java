@@ -47,6 +47,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         boolean outermost = !inClick;
         inClick = true;
         try {
+            if (outermost && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.SLOT_CLICK.listed() && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.slotClickCanceled(legacy, slotId, button, legacyMode(type), player)) return;
             runClick(slotId, button, type, player);
         } finally {
             if (outermost) {

@@ -28,7 +28,7 @@ public final class RawGlTextures {
         // background and the remembered location drew the font atlas over the book. A location counts only while its texture
         // still has this id.
         if (known != null && currentId(known) == glId) return known;
-        ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("legacyconnector", "gl/" + glId);
+        ResourceLocation rl = new ResourceLocation("legacyconnector", "gl/" + glId);
         var textures = Minecraft.getInstance().getTextureManager();
         if (!(textures.getTexture(rl, null) instanceof Raw)) textures.register(rl, new Raw(glId));
         BY_ID.put(glId, rl);

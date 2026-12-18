@@ -3,7 +3,7 @@ package org.kylepitcock.legacyconnector.mixin;
 import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.neoforged.neoforge.common.extensions.IItemExtension;
+import net.minecraftforge.common.extensions.IItemExtension;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

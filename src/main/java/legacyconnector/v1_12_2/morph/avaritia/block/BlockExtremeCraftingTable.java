@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 public class BlockExtremeCraftingTable extends Block {
     public BlockExtremeCraftingTable() {
         super(Material.ROCK);
-        var id = ResourceLocation.fromNamespaceAndPath("avaritia", "extreme_crafting_table");
+        var id = new ResourceLocation("avaritia", "extreme_crafting_table");
         setRegistryName(id.toString());
         mcc$modern = BuiltInRegistries.BLOCK.getOptional(id).orElseThrow();
     }

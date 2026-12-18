@@ -153,7 +153,7 @@ public final class LegacyGenerators {
         String namespace = namespace(g.modId());
         String base = "legacy_worldgen/" + baseName(g.generator().getClass());
         ResourceLocation id = ResourceLocation.tryBuild(namespace, base);
-        if (id == null) id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_worldgen/generator");
+        if (id == null) id = new ResourceLocation("legacyconnector", "legacy_worldgen/generator");
         for (int n = 2; new java.util.HashSet<>(IDS.values()).contains(id); n++) id = id.withPath(base + "_" + n);
         return id;
     }
@@ -202,6 +202,7 @@ public final class LegacyGenerators {
             ResourceLocation id = e.getKey();
             if (!seen.add(id)) continue;
             if (OBSERVABLE_IDS.contains(id)) observable.add(id);
+            org.kylepitcock.legacyconnector.core.worldgen.GenAudit.registered(e.getValue().modId(), e.getValue().generator());
             String dir = "data/" + id.getNamespace() + "/worldgen/";
             put(out, dir + "configured_feature/" + id.getPath() + ".json",
                     "{\"type\":\"legacyconnector:legacy_generator\",\"config\":{\"generator\":\"" + id + "\"}}");
@@ -211,10 +212,16 @@ public final class LegacyGenerators {
                 ResourceLocation deep = deepId(id);
                 put(out, dir + "configured_feature/" + deep.getPath() + ".json",
                         "{\"type\":\"legacyconnector:legacy_generator_deep\",\"config\":{\"generator\":\"" + id + "\"}}");
-                put(out, dir + "placed_feature/" + deep.getPath() + ".json",
-                        "{\"feature\":\"" + deep + "\",\"placement\":[{\"type\":\"minecraft:height_range\",\"height\":{\"above_bottom\":0}}]}");
+                StringBuilder deepIds = new StringBuilder();
+                for (int k = 0; k < OreSpread.featureCount(); k++) {
+                    ResourceLocation did = k == 0 ? deep : deep.withPath(deep.getPath() + "_s" + k);
+                    put(out, dir + "placed_feature/" + did.getPath() + ".json",
+                            "{\"feature\":\"" + deep + "\",\"placement\":[{\"type\":\"minecraft:height_range\",\"height\":{\"above_bottom\":" + k * OreSpread.step() + "}}]}");
+                    if (k > 0) deepIds.append(',');
+                    deepIds.append('"').append(did).append('"');
+                }
                 put(out, "data/" + deep.getNamespace() + "/neoforge/biome_modifier/" + deep.getPath() + ".json",
-                        "{\"type\":\"forge:add_features\",\"biomes\":{\"type\":\"forge:any\"},\"features\":\"" + deep + "\",\"step\":\"underground_ores\"}");
+                        "{\"type\":\"neoforge:add_features\",\"biomes\":{\"type\":\"neoforge:any\"},\"features\":[" + deepIds + "],\"step\":\"underground_ores\"}");
             }
             if (tag.length() > 0) tag.append(',');
             tag.append('"').append(id).append('"');

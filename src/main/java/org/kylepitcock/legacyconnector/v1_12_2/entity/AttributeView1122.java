@@ -22,13 +22,43 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
         return id; // 1.20.1 modifiers are keyed by UUID
     }
 
+    private static final UUID BASE_ATTACK_DAMAGE = UUID.fromString("CB3F55D3-645C-4F38-A497-9C13A33DB5CF");
+    private static final UUID BASE_ATTACK_SPEED = UUID.fromString("FA233E1C-4180-4865-B01B-BCCE9785ACA3");
+
+    /**
+     * The legacy UUID a modern modifier id stands for: the id of a legacy modifier ("modifier/uuid", with a "/slot" suffix when it came from an
+     * item's attribute modifiers) and the vanilla base attack damage/speed ids the item adapter maps the legacy weapon UUIDs to. Mods compare it
+     * (TF2 skips the weapon's own attack speed modifier by UUID: with another id every rocket launcher's fire rate came out negative).
+     */
+    static UUID uuidOf(net.minecraft.resources.ResourceLocation id) {
+        String path = id.getPath();
+        if (id.getNamespace().equals("minecraft")) {
+            if (path.equals("base_attack_damage")) return BASE_ATTACK_DAMAGE;
+            if (path.equals("base_attack_speed")) return BASE_ATTACK_SPEED;
+        }
+        try {
+            if (path.startsWith("modifier/")) return UUID.fromString(path.substring(9, Math.min(path.length(), 9 + 36)));
+        } catch (IllegalArgumentException | StringIndexOutOfBoundsException e) {
+            // not a legacy id
+        }
+        return UUID.nameUUIDFromBytes(id.toString().getBytes());
+    }
+
     /**
      * Remembers the modern modifier and whether it is saved: a mod that takes an item's modifier off for one attack and puts it back gave it
      * a second, permanent id, and the weapon's speed penalty stayed on the player.
      */
     private AttributeModifier legacy(net.minecraft.world.entity.ai.attributes.AttributeModifier m) {
-        return new AttributeModifier(m.getId(), m.getName(), m.getAmount(), m.getOperation().toValue())
-                .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.getId()));
+        return new AttributeModifier(uuidOf(m.id()), m.id().toString(), m.amount(), m.operation().ordinal())
+                .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.id()));
+    }
+
+    /** The applied modern modifier standing for this legacy UUID (own id first, then item-sourced ids), or null. */
+    private net.minecraft.world.entity.ai.attributes.AttributeModifier find(UUID id) {
+        var exact = modern.getModifier(id(id));
+        if (exact != null) return exact;
+        for (var m : modern.getModifiers()) if (uuidOf(m.id()).equals(id)) return m;
+        return null;
     }
 
     @Override
@@ -67,12 +97,12 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
 
     @Override
     public boolean hasModifier(AttributeModifier modifier) {
-        return modifier != null && modern.getModifier(modifier.getID()) != null;
+        return modifier != null && find(modifier.getID()) != null;
     }
 
     @Override
     public AttributeModifier getModifier(UUID id) {
-        var m = modern.getModifier(id(id));
+        var m = find(id);
         return m == null ? null : legacy(m);
     }
 
@@ -80,18 +110,43 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
     @Override
     public void applyModifier(AttributeModifier modifier) {
         if (modifier == null || hasModifier(modifier)) return;
+        // a modifier the mod took off that was not its own (the held weapon's attack speed): put the original back, under its own id and as
+        // transient as it was, not as a permanent copy that outlives the item (ItemGreatsword removes and re-applies them around a swing)
+        var taken = takenOff(modifier.getID());
+        if (taken != null && taken.operation().ordinal() == modifier.getOperation() && taken.amount() == modifier.getAmount()) {
+            modern.addTransientModifier(taken);
+            return;
+        }
         if (modifier.isSaved()) modern.addPermanentModifier(modifier.mcc$modern());
         else modern.addTransientModifier(modifier.mcc$modern());
     }
 
     @Override
     public void removeModifier(AttributeModifier modifier) {
-        if (modifier != null) modern.removeModifier(id(modifier.getID()));
+        if (modifier != null) removeModifier(modifier.getID());
     }
 
     @Override
     public void removeModifier(UUID id) {
-        modern.removeModifier(id(id));
+        var m = find(id);
+        if (m == null) return;
+        modern.removeModifier(m.id());
+        if (!m.id().getNamespace().equals("legacyconnector") && !m.id().getPath().startsWith("modifier/")) {
+            synchronized (TAKEN) {
+                TAKEN.computeIfAbsent(modern, k -> new java.util.HashMap<>()).put(id, m);
+            }
+        }
+    }
+
+    /** Modifiers of other origin the mod removed, per modern instance, kept to be put back by {@link #applyModifier}. */
+    private static final java.util.Map<net.minecraft.world.entity.ai.attributes.AttributeInstance, java.util.Map<UUID, net.minecraft.world.entity.ai.attributes.AttributeModifier>> TAKEN =
+            new java.util.WeakHashMap<>();
+
+    private net.minecraft.world.entity.ai.attributes.AttributeModifier takenOff(UUID id) {
+        synchronized (TAKEN) {
+            var map = TAKEN.get(modern);
+            return map == null ? null : map.remove(id);
+        }
     }
 
     @Override

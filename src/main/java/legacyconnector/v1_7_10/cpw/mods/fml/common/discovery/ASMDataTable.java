@@ -41,15 +41,53 @@ public class ASMDataTable {
                 // file system without java.io.File paths
             }
             ModCandidate candidate = new ModCandidate(file);
-            for (var c : scanData.getClasses()) candidate.mcc$addClass(c.clazz().getInternalName());
+            for (var c : scanData.getClasses()) {
+                if (discovered(c.clazz().getInternalName())) candidate.mcc$addClass(c.clazz().getInternalName());
+            }
             for (String pkg : candidate.getContainedPackages()) byPackage.computeIfAbsent(pkg, k -> new LinkedHashSet<>()).add(candidate);
             for (var a : scanData.getAnnotations()) {
+                if (!discovered(a.clazz().getInternalName())) continue;
                 String annotation = a.annotationType().getClassName();
                 String className = a.clazz().getClassName();
-                ASMData data = new ASMData(candidate, annotation, className, a.memberName(), new HashMap<>(a.annotationData()));
-                byAnnotation.computeIfAbsent(annotation, k -> new LinkedHashSet<>()).add(data);
+                ASMData data = new ASMData(candidate, annotation, className, a.memberName(), convert(a.annotationData()));
+                mcc$add(annotation, data);
             }
         }
+    }
+
+    /**
+     * FML 1.7.10's class file pattern ({@code ModDiscoverer.classFile}): a Scala object's module class {@code Foo$.class} never matched it, so
+     * FML's table had no annotations of module classes, only of their companion's static forwarders. Mods relied on that: LambdaLib calls
+     * each {@code @RegPreInitCallback} method it finds with a null receiver, which only the static forwarder takes (AcademyCraft failed preInit).
+     */
+    private static final java.util.regex.Pattern CLASS_FILE = java.util.regex.Pattern.compile("[^\\s\\$]+(\\$[^\\s]+)?\\.class$");
+
+    static boolean discovered(String internalName) {
+        return internalName == null || CLASS_FILE.matcher(internalName + ".class").matches();
+    }
+
+    /** NeoForge's scan data holds its own enum holders; legacy code casts them to FML's (or to an accessor mixin of FML's). */
+    private static Map<String, Object> convert(Map<String, Object> data) {
+        Map<String, Object> out = new HashMap<>();
+        for (var e : data.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
+        return out;
+    }
+
+    private static Object convertValue(Object v) {
+        if (v instanceof net.minecraftforge.fml.loading.modscan.ModAnnotation.EnumHolder h) {
+            return new legacyconnector.v1_7_10.cpw.mods.fml.common.discovery.asm.ModAnnotation.EnumHolder(h.desc(), h.value());
+        }
+        if (v instanceof java.util.List<?> list) {
+            java.util.List<Object> out = new java.util.ArrayList<>();
+            for (Object o : list) out.add(convertValue(o));
+            return out;
+        }
+        if (v instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new HashMap<>();
+            for (var e : map.entrySet()) out.put(e.getKey(), convertValue(e.getValue()));
+            return out;
+        }
+        return v;
     }
 
     public Set<ASMData> getAll(String annotation) {

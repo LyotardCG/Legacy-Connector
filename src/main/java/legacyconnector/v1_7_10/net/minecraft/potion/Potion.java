@@ -112,21 +112,41 @@ public class Potion {
         return id;
     }
 
+    /**
+     * The modern effect behind a vanilla potion (ids 1-23 of the plain class), null for a mod's potion or subclass: 1.7.10's vanilla
+     * potions acted in {@code performEffect}/{@code affectEntity} (healing, poison, wither, hunger, instant health and harm), which mods
+     * call themselves (custom splash potions, wands); the modern effect does the same work.
+     */
+    private net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> mcc$vanillaEffect() {
+        if (getClass() != Potion.class || !org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.isVanilla(id)) return null;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(id);
+    }
+
     public void performEffect(EntityLivingBase entity, int amplifier) {
+        var effect = mcc$vanillaEffect();
+        if (effect == null || entity == null || entity.mcc$entity == null || entity.mcc$living().level().isClientSide) return;
+        effect.value().applyEffectTick(entity.mcc$living(), amplifier);
     }
 
     public void affectEntity(EntityLivingBase source, EntityLivingBase target, int amplifier, double potency) {
+        var effect = mcc$vanillaEffect();
+        if (effect == null || target == null || target.mcc$entity == null || target.mcc$living().level().isClientSide) return;
+        net.minecraft.world.entity.Entity src = source == null || source.mcc$entity == null ? null : source.mcc$living();
+        effect.value().applyInstantenousEffect(src, src, target.mcc$living(), amplifier, potency);
     }
 
     /** Forge hook: draws extra things over this effect's row in the inventory (nothing by default). */
     public void renderInventoryEffect(int x, int y, PotionEffect effect, legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc) {
     }
 
+    /** Instant health and harm (1.7.10's PotionHealth) for the vanilla potions, from the modern effect. */
     public boolean isInstant() {
-        return false;
+        var effect = mcc$vanillaEffect();
+        return effect != null && effect.value().isInstantenous();
     }
 
     public boolean isReady(int duration, int amplifier) {
+        if (mcc$vanillaEffect() != null && isInstant()) return duration >= 1;
         if (id == regeneration.id || id == poison.id || id == wither.id) {
             int k = (id == wither.id ? 40 : id == poison.id ? 25 : 50) >> amplifier;
             return k <= 0 || duration % k == 0;
@@ -136,6 +156,8 @@ public class Potion {
 
     public Potion setPotionName(String name) {
         this.name = name;
+        // a mod potion's effect registers once it has its name, which gives its id (PotionBridge)
+        if (!PotionBridge.isVanilla(id)) PotionBridge.named(this);
         return this;
     }
 

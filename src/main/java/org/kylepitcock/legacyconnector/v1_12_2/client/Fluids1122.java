@@ -92,7 +92,7 @@ public final class Fluids1122 {
         @Override
         public ResourceLocation getStillTexture() {
             ResourceLocation still = sprite(legacy.getStill());
-            return still != null ? still : ResourceLocation.withDefaultNamespace("block/water_still");
+            return still != null ? still : new ResourceLocation("block/water_still");
         }
 
         @Override

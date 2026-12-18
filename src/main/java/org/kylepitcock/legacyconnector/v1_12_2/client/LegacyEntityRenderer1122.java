@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * back to the camera first. The modern renderer draws the shadow (the legacy shadow size) and fire; name tags are the legacy renderer's.
  */
 public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
-    private static final ResourceLocation NONE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+    private static final ResourceLocation NONE = new ResourceLocation("textures/misc/white.png");
     private static final Map<Class<?>, Integer> FAILURES = new ConcurrentHashMap<>();
     private static final int MAX_FAILURES = 20;
     private static final ThreadLocal<Entity> DRAWING = new ThreadLocal<>();

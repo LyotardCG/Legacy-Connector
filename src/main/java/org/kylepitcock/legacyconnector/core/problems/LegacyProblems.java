@@ -119,6 +119,7 @@ public final class LegacyProblems {
             if (FMLEnvironment.dist.isDedicatedServer()) finish("server started");
         });
         ProblemsCommand.register();
+        org.kylepitcock.legacyconnector.core.report.ProbeCommand.register();
         org.kylepitcock.legacyconnector.core.report.BugReport.register();
         synchronized (LegacyProblems.class) {
             if (!hookInstalled) {
@@ -334,14 +335,40 @@ public final class LegacyProblems {
             if (!Files.isRegularFile(report)) return; // the loader writes the file first; nothing to extend without it
             String text = Files.readString(report, StandardCharsets.UTF_8);
             text = stripSection(text);
+            text = stripLedgerSection(text);
             StringBuilder sb = new StringBuilder(text);
             if (!text.endsWith("\n")) sb.append('\n');
             sb.append('\n');
+            // the runtime diagnostics ledgers (the full list with stacks is logs/legacyconnector-degraded.txt); before the problems section,
+            // which stays last in the file (tools/compat/from_client.py reads it to the end)
+            org.kylepitcock.legacyconnector.core.degraded.Degraded.flushForReport();
+            var ledgers = org.kylepitcock.legacyconnector.core.degraded.Degraded.summaryLines(8, true);
+            sb.append(LEDGER_SECTION).append(NL);
+            if (ledgers.isEmpty()) sb.append("none noted").append(NL);
+            int shown = 0;
+            for (String line : ledgers) {
+                if (shown++ >= 700) {
+                    sb.append("... (cut; the full list is logs/legacyconnector-degraded.txt)").append(NL);
+                    break;
+                }
+                sb.append(line).append(NL);
+            }
+            sb.append(NL);
             for (String line : reportLines()) sb.append(line).append('\n');
             Files.writeString(report, sb.toString(), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
             LOG.debug("could not write the problems section: {}", e.toString());
         }
+    }
+
+    static final String LEDGER_SECTION = "Runtime diagnostics ledgers (swallowed failures, stub and miss census, world generation, render audit; per mod, with the first stack)";
+
+    /** The report text without an earlier ledgers section (it runs to the end, as the problems section is stripped first). */
+    static String stripLedgerSection(String text) {
+        int i = text.startsWith(LEDGER_SECTION) ? 0 : text.indexOf(NL + LEDGER_SECTION);
+        if (i < 0) return text;
+        String head = text.substring(0, i).stripTrailing();
+        return head.isEmpty() ? "" : head + NL;
     }
 
     /** The report text without an earlier problems section (it starts at a line beginning with the marker and runs to the end). */

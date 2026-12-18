@@ -51,6 +51,8 @@ public class DamageSource {
     }
 
     public static DamageSource causePlayerDamage(EntityPlayer player) {
+        DamageSource hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.playerDamage(player); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked;
         return new EntityDamageSource("player", player);
     }
 

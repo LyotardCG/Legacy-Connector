@@ -9,9 +9,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.common.conditions.ICondition;
-import net.neoforged.neoforge.resource.ContextAwareReloadListener;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.common.crafting.conditions.ICondition;
 import org.kylepitcock.legacyconnector.core.pack.ModernizedTextures;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,13 +75,13 @@ public final class GuardedReloadListeners {
     public static String blame(Throwable t) {
         return blame(t, module -> {
             String owner = ownerOfModule(module);
-            return owner != null ? owner : org.kylepitcock.legacyconnector.v1_20_1.migrate.ModOwners1201.moduleOwner(module);
+            return owner; // Forge port: no translated 1.20.1 mods
         });
     }
 
     /** {@link #blame(Throwable)} with the module owner lookup given (tests). */
     static String blame(Throwable t, java.util.function.Function<String, String> ownerOfModule) {
-        return blame(t, ownerOfModule, org.kylepitcock.legacyconnector.v1_20_1.migrate.ModOwners1201::ofMixinMethod);
+        return blame(t, ownerOfModule, m -> null);
     }
 
     static String blame(Throwable t, java.util.function.Function<String, String> ownerOfModule,
@@ -132,7 +131,7 @@ public final class GuardedReloadListeners {
     }
 
     /** The guarded loader; keeps NeoForge's condition context for loaders that read it. */
-    private static final class Guarded extends ContextAwareReloadListener implements PreparableReloadListener {
+    private static final class Guarded implements PreparableReloadListener {
         private final PreparableReloadListener wrapped;
         private final String owner;
 
@@ -141,11 +140,8 @@ public final class GuardedReloadListeners {
             this.owner = owner;
         }
 
-        @Override
-        public void injectContext(ICondition.IContext context, HolderLookup.Provider registryLookup) {
-            reloadContext = context;
-            if (wrapped instanceof ContextAwareReloadListener aware) aware.injectContext(context, registryLookup);
-        }
+        // shortcut: Forge 1.20.1 hands loaders their condition context by constructor, not by injection, so reloadContext() stays null
+        // (no caller in the 1.20.1 port reads it); upgrade if a legacy condition test without a context shows up.
 
         @Override
         public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources, ProfilerFiller preparationsProfiler,

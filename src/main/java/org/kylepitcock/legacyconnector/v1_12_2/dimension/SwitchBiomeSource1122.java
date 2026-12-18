@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_12_2.dimension;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.stream.Stream;
@@ -13,7 +14,7 @@ import net.minecraft.world.level.biome.Climate;
  * {@link SwitchGenerator1122}): the vanilla source until then, the provider's biomes ({@link LegacyBiomeSource1122}) once the mod replaced the provider.
  */
 public class SwitchBiomeSource1122 extends BiomeSource {
-    public static final MapCodec<SwitchBiomeSource1122> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<SwitchBiomeSource1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             BiomeSource.CODEC.fieldOf("vanilla").forGetter(s -> s.vanilla),
             LegacyBiomeSource1122.CODEC.codec().fieldOf("legacy").forGetter(s -> s.legacy)).apply(i, SwitchBiomeSource1122::new));
 

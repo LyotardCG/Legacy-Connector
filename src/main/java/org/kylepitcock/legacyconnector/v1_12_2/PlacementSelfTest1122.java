@@ -36,13 +36,16 @@ public final class PlacementSelfTest1122 {
     private PlacementSelfTest1122() {}
 
     public static void register() {
-        if (!Flags.ENTITY_SELF_TEST.on()) return;
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ticks = 0);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
+        if (!org.kylepitcock.legacyconnector.core.flags.SelfTests.on("placement")) return;
+        MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ticks = 0);
+        MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> {
             if (ticks < 0 || ticks > 30) return;
             if (++ticks == 30) {
                 try {
-                    run(e.getServer().overworld());
+                    // a void level of its own: the overworld spawn carries the pack's terrain, structures and mobs, and the entity
+                    // test's void level its crowd of legacy mobs, any of which can stand where the next block goes
+                    ServerLevel made = org.kylepitcock.legacyconnector.v1_7_10.dimension.RuntimeDimensions.createVoid(e.getServer(), "selftest_placement");
+                    run(made != null ? made : e.getServer().overworld());
                 } catch (RuntimeException | LinkageError ex) {
                     LOG.warn("1.12.2 item placement test failed", ex);
                 }

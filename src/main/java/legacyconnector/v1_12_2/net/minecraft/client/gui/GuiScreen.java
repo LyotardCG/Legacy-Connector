@@ -230,7 +230,17 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void drawWorldBackground(int tint) {
         var gui = RenderContext.gui();
         if (gui == null) return;
-        if (net.minecraft.client.Minecraft.getInstance().level != null) gui.fillGradient(0, 0, width, height, -1072689136, -804253680);
+        if (net.minecraft.client.Minecraft.getInstance().level != null) {
+            int top = -1072689136, bottom = -804253680;
+            var colorSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.SCREEN_BACKGROUND; // coremod hook site (no-op unless listed)
+            if (colorSite.listed() && colorSite.active()) {
+                Object[] a = colorSite.answer(false);
+                if (a != null && a[0] instanceof Integer c) top = c;
+                Object[] b = colorSite.answer(true);
+                if (b != null && b[0] instanceof Integer c) bottom = c;
+            }
+            gui.fillGradient(0, 0, width, height, top, bottom);
+        }
         else drawBackground(tint);
     }
 
@@ -239,7 +249,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         var gui = RenderContext.gui();
         if (gui == null) return;
         gui.setColor(0.25F, 0.25F, 0.25F, 1.0F);
-        gui.blit(net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/block/dirt.png"), 0, 0, 0.0F, (float) tint, width, height, 32, 32);
+        gui.blit(new net.minecraft.resources.ResourceLocation("textures/block/dirt.png"), 0, 0, 0.0F, (float) tint, width, height, 32, 32);
         gui.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

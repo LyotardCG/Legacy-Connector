@@ -45,8 +45,10 @@ public final class ClientGui1122 {
             }
         }
         if (gui instanceof GuiContainer gc && gc.inventorySlots != null) return new LegacyMenu1122(type, windowId, inv, gc.inventorySlots, gc);
-        LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
-        return new LegacyMenu1122(type, windowId, inv, new Empty(), null);
+        var menu = new LegacyMenu1122(type, windowId, inv, new Empty(), null);
+        if (gui instanceof GuiScreen plain) PLAIN.put(menu, plain);
+        else LoggerFactory.getLogger("LegacyConnector/Gui").warn("Legacy server opened GUI {} but the client element is {}", id, gui);
+        return menu;
     }
 
     /** Shows a legacy screen (or closes the open one for null); 1.12's own screens become their modern equivalents. */
@@ -79,6 +81,8 @@ public final class ClientGui1122 {
         if (screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection) {
             return new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parentOf(mc, screen));
         }
+        net.minecraft.client.gui.screens.Screen standIn = adoptedStandIn(mc, screen);
+        if (standIn != null) return standIn;
         net.minecraft.client.gui.screens.Screen vanilla = vanillaEquivalent(mc, screen);
         if (vanilla != null) return vanilla;
         if (screen instanceof GuiContainer gc && gc.inventorySlots != null) {
@@ -86,6 +90,32 @@ public final class ClientGui1122 {
             if (container != null) return container;
         }
         return new LegacyScreen1122(screen);
+    }
+
+    /**
+     * A mod's subclass of a 1.12 screen whose drawing the shim leaves to the modern screen (the creative inventory only stands in for the
+     * modern one): mods replace the screen with such a subclass to add a button or two (DropOff's dump button), and hosted as a legacy
+     * screen it drew the items over nothing, no background, tabs or slots. Unless the subclass draws its own background, the modern screen
+     * is shown and the subclass's own buttons are added to it ({@link ScreenEvents1122#adopt}).
+     */
+    private static net.minecraft.client.gui.screens.Screen adoptedStandIn(Minecraft mc, GuiScreen screen) {
+        Class<?> c = screen.getClass();
+        if (mc.player == null || !(screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiContainerCreative)
+                || c.getName().startsWith("legacyconnector.") || c.getName().startsWith("org.kylepitcock.")) {
+            return null;
+        }
+        for (Class<?> k = c; k != null && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+            try {
+                k.getDeclaredMethod("drawGuiContainerBackgroundLayer", float.class, int.class, int.class);
+                return null; // draws its own background: hosted as it is
+            } catch (NoSuchMethodException e) {
+                // keeps the stand-in's (empty) background
+            }
+        }
+        var modern = new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player,
+                mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get());
+        ScreenEvents1122.adopt(modern, screen);
+        return modern;
     }
 
     /**

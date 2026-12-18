@@ -8,8 +8,8 @@ import legacyconnector.v1_12_2.net.minecraft.block.Block;
  * exactly like the legacy block's base {@link Legacy1122Block} (same META property, same legacy block behind it); only the registry
  * name, and with it the tags and the blockstate file, differ. {@code SubtypeBlocks1122} decides which metadata lives in which block.
  */
-public class SubtypeBlock1122 extends Legacy1122Block {
-    public SubtypeBlock1122(Block legacy, Properties properties) {
+public class SubtypeBlock1122 extends Legacy1122PlainBlock {
+    public SubtypeBlock1122(Block legacy, net.minecraft.world.level.block.state.BlockBehaviour.Properties properties) {
         super(legacy, properties);
     }
 }

@@ -224,7 +224,7 @@ public final class HeldFluids1122 {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(ChunkDataEvent.Load.class, HeldFluids1122::onLoad);
         bus.addListener(ChunkDataEvent.Save.class, HeldFluids1122::onSave);
-        bus.addListener(ChunkWatchEvent.Sent.class, HeldFluids1122::onSent);
+        bus.addListener(ChunkWatchEvent.Watch.class, HeldFluids1122::onSent);
         bus.addListener(ChunkEvent.Load.class, HeldFluids1122::onChunkLoad);
     }
 
@@ -264,7 +264,7 @@ public final class HeldFluids1122 {
     }
 
     /** A player got a chunk: its held fluids follow (the payload comes after the chunk on the same connection). */
-    private static void onSent(ChunkWatchEvent.Sent event) {
+    private static void onSent(ChunkWatchEvent.Watch event) {
         Long2ObjectMap<FluidState> map = map(event.getChunk());
         if (map == null || map.isEmpty()) return;
         List<Entry> entries = new ArrayList<>(map.size());

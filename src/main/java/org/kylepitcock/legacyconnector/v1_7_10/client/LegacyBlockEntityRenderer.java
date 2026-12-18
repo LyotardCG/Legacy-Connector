@@ -106,7 +106,15 @@ public class LegacyBlockEntityRenderer implements BlockEntityRenderer<LegacyBloc
             for (int pass = 0; pass < 2; pass++) {
                 if (!te.shouldRenderInPass(pass)) continue;
                 legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$set$renderPass(pass);
-                renderer.renderTileEntityAt(te, x, y, z, partialTick);
+                RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F); // renderTileEntity reset the colour for every pass
+                // a coremod hook may stand in for this call (TileEntityRendererDispatcher.renderTileEntityAt's renderer call)
+                if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesRender.TILE_RENDER.listed()
+                        || !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesRender.legacyTile(renderer, te, x, y, z, partialTick)) {
+                    boolean audit = org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass());
+                    long quads0 = audit ? RenderContext.quadCount() : 0;
+                    renderer.renderTileEntityAt(te, x, y, z, partialTick);
+                    if (audit) org.kylepitcock.legacyconnector.core.degraded.RenderAudit.sampled("tile entity", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
+                }
             }
         } finally {
             legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$set$renderPass(previous);
@@ -165,21 +173,19 @@ public class LegacyBlockEntityRenderer implements BlockEntityRenderer<LegacyBloc
      * The frustum cull box: the tile entity's {@code getRenderBoundingBox()}, as 1.7.10's RenderGlobal tested it (renderers that
      * draw beyond their block declare a bigger or the infinite box; the block's own cube cut them off whenever it left the view).
      */
-    private static final net.minecraft.world.phys.AABB INFINITE_BOX = new net.minecraft.world.phys.AABB(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY,
-            Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
-
-    public static net.minecraft.world.phys.AABB renderBox(LegacyBlockEntity be, net.minecraft.world.phys.AABB fallback) {
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox(LegacyBlockEntity be) {
         TileEntity te = be.legacy();
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        if (te == null || !placed(be, camera)) return fallback;
+        if (te == null || !placed(be, camera)) return BlockEntityRenderer.super.getRenderBoundingBox(be);
         try {
             var box = te.getRenderBoundingBox();
-            if (box == null) return fallback;
+            if (box == null) return BlockEntityRenderer.super.getRenderBoundingBox(be);
             if (Double.isInfinite(box.minX) || Double.isInfinite(box.minY) || Double.isInfinite(box.minZ) || Double.isInfinite(box.maxX)
-                    || Double.isInfinite(box.maxY) || Double.isInfinite(box.maxZ)) return INFINITE_BOX;
+                    || Double.isInfinite(box.maxY) || Double.isInfinite(box.maxZ)) return net.minecraft.world.phys.AABB.INFINITE;
             return new net.minecraft.world.phys.AABB(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
         } catch (RuntimeException | LinkageError e) {
-            return fallback;
+            return BlockEntityRenderer.super.getRenderBoundingBox(be);
         }
     }
 }

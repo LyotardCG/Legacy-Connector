@@ -41,6 +41,7 @@ final class ProblemsClient {
 
     static void register(IEventBus modBus) {
         modBus.addListener(ProblemsClient::onBaked);
+        org.kylepitcock.legacyconnector.core.report.ProbeKey.register(modBus);
         startLoadingWatchdog();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> onJoin());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ScreenEvent.Opening e) -> {
@@ -133,6 +134,24 @@ final class ProblemsClient {
         }
     }
 
+    /** Whether one of the model's override models (an item property choosing the geometry) has quads. */
+    private static boolean hasOverrideGeometry(BakedModel model, RandomSource random) {
+        try {
+            java.lang.reflect.Field f = net.minecraft.client.renderer.block.model.ItemOverrides.class.getDeclaredField("overrides");
+            f.setAccessible(true);
+            Object[] entries = (Object[]) f.get(model.getOverrides());
+            for (Object entry : entries) {
+                java.lang.reflect.Field m = entry.getClass().getDeclaredField("model");
+                m.setAccessible(true);
+                Object baked = m.get(entry);
+                if (baked instanceof BakedModel b && b != model && !isEmpty(b, random)) return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+        return false;
+    }
+
     /** Models of legacy namespaces that are the missing model, or whose static quads and particle use the missing sprite. */
     private static void scanModels(Map<net.minecraft.resources.ResourceLocation, BakedModel> models, BakedModel missing) {
         ResourceLocation missingSprite = MissingTextureAtlasSprite.getLocation();
@@ -156,7 +175,8 @@ final class ProblemsClient {
             if (key.getVariant().equals("standalone")) continue;
             boolean itemModel = key.getVariant().equals("inventory");
             try {
-                if (itemModel && !model.isCustomRenderer() && isEmpty(model, random)) {
+                // a model that picks its geometry through overrides (an item property) may have none of its own
+                if (itemModel && !model.isCustomRenderer() && isEmpty(model, random) && !hasOverrideGeometry(model, random)) {
                     LegacyProblems.record(Kind.NO_ITEM_MODEL, ns, subject, "the item model has no geometry (draws nothing)");
                     continue;
                 }
@@ -253,6 +273,8 @@ final class ProblemsClient {
     private static void scanItems(Map<net.minecraft.resources.ResourceLocation, BakedModel> models, BakedModel missing) {
         Map<String, long[]> perMod = new java.util.HashMap<>();
         int checkedNames = 0, skippedNames = 0, failedNames = 0;
+        org.kylepitcock.legacyconnector.v1_7_10.adapter.ItemCallbacks.QUIET_NAMES.set(Boolean.TRUE);
+        try {
         for (var entry : BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id = entry.getKey().location();
             if (!LegacyProblems.isLegacyNamespace(id.getNamespace())) continue;
@@ -275,6 +297,9 @@ final class ProblemsClient {
             } catch (RuntimeException | LinkageError ex) {
                 failedNames++; // a name that throws is not a missing name
             }
+        }
+        } finally {
+            org.kylepitcock.legacyconnector.v1_7_10.adapter.ItemCallbacks.QUIET_NAMES.remove();
         }
         if (skippedNames > 0 || failedNames > 0) LOG.info("Item name diagnostics checked {} items, skipped {} without a safe sample, and failed on {}",
                 checkedNames, skippedNames, failedNames);

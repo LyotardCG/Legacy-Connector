@@ -28,7 +28,7 @@ public final class LegacySpawnEggs {
     @SuppressWarnings("unchecked")
     public static synchronized void register(LegacyHosts.Info info, int background, int foreground) {
         if (info == null || !info.kind().living()) return;
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(info.id().getNamespace(), info.id().getPath() + "_spawn_egg");
+        ResourceLocation id = new ResourceLocation(info.id().getNamespace(), info.id().getPath() + "_spawn_egg");
         if (BuiltInRegistries.ITEM.containsKey(id)) return;
         EntityType<? extends Mob> type = (EntityType<? extends Mob>) info.type();
         Supplier<EntityType<? extends Mob>> supplier = () -> type;

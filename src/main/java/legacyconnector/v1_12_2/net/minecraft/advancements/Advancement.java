@@ -85,16 +85,16 @@ public class Advancement {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof Advancement a && a.holder.getId().equals(holder.getId());
+        return o instanceof Advancement a && java.util.Objects.equals(a.getId(), getId());
     }
 
     @Override
     public int hashCode() {
-        return holder.getId().hashCode();
+        return java.util.Objects.hashCode(getId());
     }
 
     @Override
     public String toString() {
-        return "SimpleAdvancement{id=" + holder.getId() + '}';
+        return "SimpleAdvancement{id=" + getId() + '}';
     }
 }

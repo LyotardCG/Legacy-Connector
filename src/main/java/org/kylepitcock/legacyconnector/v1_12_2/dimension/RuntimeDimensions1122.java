@@ -38,8 +38,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class RuntimeDimensions1122 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Dimensions");
-    private static final ResourceLocation TYPE_SKY = ResourceLocation.fromNamespaceAndPath("legacyconnector", "runtime_sky_1122");
-    private static final ResourceLocation TYPE_NO_SKY = ResourceLocation.fromNamespaceAndPath("legacyconnector", "runtime_no_sky_1122");
+    private static final ResourceLocation TYPE_SKY = new ResourceLocation("legacyconnector", "runtime_sky_1122");
+    private static final ResourceLocation TYPE_NO_SKY = new ResourceLocation("legacyconnector", "runtime_no_sky_1122");
     private static final Set<Integer> FAILED = ConcurrentHashMap.newKeySet();
 
     private static final ChunkProgressListener NO_PROGRESS = new ChunkProgressListener() {
@@ -103,7 +103,7 @@ public final class RuntimeDimensions1122 {
         var biomeRegistry = registries.registryOrThrow(Registries.BIOME);
         List<Holder<Biome>> biomes = new ArrayList<>();
         for (String biome : Dimensions1122.providerBiomeIds()) {
-            biomeRegistry.getHolder(ResourceKey.create(Registries.BIOME, ResourceLocation.parse(biome))).ifPresent(biomes::add);
+            biomeRegistry.getHolder(ResourceKey.create(Registries.BIOME, new ResourceLocation(biome))).ifPresent(biomes::add);
         }
         var generator = new LegacyChunkGenerator1122(id, new LegacyBiomeSource1122(id, HolderSet.direct(biomes)));
         WorldData worldData = server.getWorldData();

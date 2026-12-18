@@ -49,7 +49,7 @@ public final class ChestLootBridge1710 {
     public static net.minecraft.resources.ResourceLocation tableFor(String category) {
         if (category == null || ChestGenHooks.PYRAMID_JUNGLE_DISPENSER.equals(category)) return null;
         String table = TABLES.get(category);
-        return table == null ? null : net.minecraft.resources.ResourceLocation.parse(table);
+        return table == null ? null : new net.minecraft.resources.ResourceLocation(table);
     }
 
     public static void register(IEventBus gameBus) {

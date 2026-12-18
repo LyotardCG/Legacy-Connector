@@ -472,7 +472,7 @@ public final class VanillaFlattening {
                     Runtime.getRuntime().addShutdownHook(new Thread(VanillaFlattening::saveFixedItems, "legacyconnector-save-flattened-items"));
                 }
             }
-            result = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, ResourceLocation.parse(id));
+            result = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, new ResourceLocation(id));
         } catch (RuntimeException e) {
             LOG.debug("Could not upgrade legacy item {}:{}", name, meta, e);
         }

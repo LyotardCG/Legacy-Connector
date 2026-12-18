@@ -23,6 +23,9 @@ import net.minecraft.world.level.WorldGenLevel;
  */
 public final class TerrainEvents1710 {
 
+    /** Key of the generation turn (the arriving player's chunks first): GenerationTurns.turn. */
+    private static final Object LOCK = new Object();
+
     private TerrainEvents1710() {}
 
     /**
@@ -43,16 +46,19 @@ public final class TerrainEvents1710 {
         rand.setSeed(chunkX * a + chunkZ * b ^ seed);
         boolean decorate = !LegacyBiomes.isLegacyChunk(level, chunkX, chunkZ);
         int x = chunkX << 4, z = chunkZ << 4;
-        exclusive(() -> {
-            MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(provider, world, rand, chunkX, chunkZ, false));
-            if (decorate) {
-                MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(world, rand, x, z));
-                MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Pre(world, rand, x, z));
-                MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Post(world, rand, x, z));
-                MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(world, rand, x, z));
-            }
-            MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(provider, world, rand, chunkX, chunkZ, false));
-        });
+        // the arriving player's chunks first: every populated chunk of every vanilla dimension queues here
+        try (var turn = org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.turn(LOCK, level.getLevel(), chunkX, chunkZ)) {
+            exclusive(() -> {
+                MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(provider, world, rand, chunkX, chunkZ, false));
+                if (decorate) {
+                    MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Pre(world, rand, x, z));
+                    MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Pre(world, rand, x, z));
+                    MinecraftForge.ORE_GEN_BUS.post(new OreGenEvent.Post(world, rand, x, z));
+                    MinecraftForge.EVENT_BUS.post(new DecorateBiomeEvent.Post(world, rand, x, z));
+                }
+                MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Post(provider, world, rand, chunkX, chunkZ, false));
+            });
+        }
     }
 
     /**
@@ -66,7 +72,7 @@ public final class TerrainEvents1710 {
                 || !MinecraftForge.EVENT_BUS.mcc$hasListeners(ReplaceBiomeBlocks.class) && !MinecraftForge.EVENT_BUS.mcc$hasListeners(ChunkProviderEvent.class)) return false;
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
         boolean[] denied = new boolean[1];
-        try {
+        try (var turn = org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns.turn(LOCK, region.getLevel(), cx, cz)) {
             exclusive(() -> denied[0] = postSurface(World.mcc$wrap(region), chunk, cx, cz));
         } catch (RuntimeException | LinkageError e) {
             if (SURFACE_FAILS.incrementAndGet() <= 5) {
@@ -117,6 +123,9 @@ public final class TerrainEvents1710 {
         }
         return event.getResult() == legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.DENY;
     }
+
+
+
 
     private static boolean wanted() {
         return MinecraftForge.EVENT_BUS.mcc$hasListeners(PopulateChunkEvent.Pre.class) || MinecraftForge.EVENT_BUS.mcc$hasListeners(PopulateChunkEvent.Post.class)

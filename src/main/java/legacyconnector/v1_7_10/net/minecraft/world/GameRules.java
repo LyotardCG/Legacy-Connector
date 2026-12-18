@@ -36,8 +36,11 @@ public class GameRules {
         });
     }
 
+    /** Mods' own rules per server; one table for every dimension of it. */
+    private static final Map<Object, Map<String, String>> CUSTOM_BY_SERVER = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private final Level level;
-    private final Map<String, String> custom = new TreeMap<>();
+    private final Map<String, String> custom;
 
     public GameRules() {
         this(null);
@@ -45,6 +48,11 @@ public class GameRules {
 
     private GameRules(Level level) {
         this.level = level;
+        Object server = level == null ? null : level.getServer();
+        this.custom = server == null ? java.util.Collections.synchronizedMap(new TreeMap<>())
+                : CUSTOM_BY_SERVER.computeIfAbsent(server, s -> java.util.Collections.synchronizedMap(new TreeMap<>()));
+        // 1.7.10 coremods added their own rules at the end of the constructor
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.gameRulesCreated(this);
     }
 
     /** The rules of a level (one instance per level so mod-created rules persist across calls). */

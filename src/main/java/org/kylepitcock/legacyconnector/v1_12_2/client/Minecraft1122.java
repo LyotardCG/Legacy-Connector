@@ -54,7 +54,7 @@ public final class Minecraft1122 {
     }
 
     public static void refreshResources() {
-        mc().reloadResourcePacks();
+        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
     }
 
     public static void resize() {

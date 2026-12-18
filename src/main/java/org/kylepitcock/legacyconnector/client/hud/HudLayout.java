@@ -155,7 +155,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.GameShuttingDownEvent e) -> saveShapes());
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (RenderGuiEvent.Pre e) -> beginFrame());
         MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Init.Post e) -> {
-            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.options.OptionsScreen options)) return;
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.OptionsScreen options)) return;
             int w = options.width;
             // beside the Done button at the bottom when there is room, else in the top left corner
             int width = Math.min(110, w / 2 - 100 - 8);

@@ -215,7 +215,9 @@ public class Block {
     }
 
     public static Block getBlockFromName(String name) {
-        return BlockBridge.byName(name);
+        Block found = BlockBridge.byName(name);
+        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("block", String.valueOf(name));
+        return found;
     }
 
     public static boolean isEqualTo(Block a, Block b) {
@@ -741,7 +743,10 @@ public class Block {
         return true;
     }
 
+    /** 1.7.10's misnamed query: true when entities can walk through (an open door, a fence gate, water but not lava). */
     public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null) return state.isPathfindable(net.minecraft.world.level.pathfinder.PathComputationType.LAND);
         return !getMaterial().blocksMovement();
     }
 
@@ -1170,6 +1175,15 @@ public class Block {
 
     /** Vanilla: adds the collision boxes that intersect {@code mask} (blocks with several boxes override this). */
     public void addCollisionBoxesToList(World world, int x, int y, int z, AxisAlignedBB mask, List list, Entity entity) {
+        var shape = mcc$shellShape(world, x, y, z, true);
+        if (shape != null) {
+            // a vanilla block of several boxes (fences, stairs, cauldrons, the end portal frame with its eye): each box of the modern shape
+            for (var b : shape.toAabbs()) {
+                AxisAlignedBB box = AxisAlignedBB.getBoundingBox(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ);
+                if (mask.intersectsWith(box)) list.add(box);
+            }
+            return;
+        }
         AxisAlignedBB box = getCollisionBoundingBoxFromPool(world, x, y, z);
         if (box != null && mask.intersectsWith(box)) list.add(box);
     }
@@ -1286,7 +1300,10 @@ public class Block {
     }
 
     public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        // coremod hooks of 1.7.10's base harvestBlock (CoremodSitesWorld.HARVEST_START/END); a block's own harvest that calls this one reaches them here
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(false, this, world, player, x, y, z, meta);
         dropBlockAsItem(world, x, y, z, meta, 0);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(true, this, world, player, x, y, z, meta);
     }
 
     public boolean canHarvestBlock(EntityPlayer player, int meta) {
@@ -1307,7 +1324,23 @@ public class Block {
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
-        return world.getBlock(x, y, z).isReplaceable(world, x, y, z);
+        if (!world.getBlock(x, y, z).isReplaceable(world, x, y, z)) return false;
+        // a vanilla block whose class does not answer itself (a door, a crop, redstone wire...): whether its modern block survives there
+        Boolean survives = mcc$shellSurvives(world, x, y, z);
+        return survives == null || survives;
+    }
+
+    /** Whether this vanilla shell's modern block (its default state) can stand at the position; null when not a shell or not readable. */
+    private Boolean mcc$shellSurvives(World world, int x, int y, int z) {
+        if (world == null || !mcc$vanillaShell() || mcc$shellState(world, x, y, z) == null) return null;
+        try {
+            var state = mcc$modern != null ? mcc$modern.defaultBlockState()
+                    : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+            if (state == null || !(world.mcc$blockGetter() instanceof net.minecraft.world.level.LevelReader reader)) return null;
+            return state.canSurvive(reader, new net.minecraft.core.BlockPos(x, y, z));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public boolean canPlaceBlockOnSide(World world, int x, int y, int z, int side) {
@@ -1315,13 +1348,22 @@ public class Block {
     }
 
     public boolean canBlockStay(World world, int x, int y, int z) {
+        // a vanilla block whose class does not answer itself (cake, cocoa...): the modern block at the position, as it stands there
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null && world.mcc$blockGetter() instanceof net.minecraft.world.level.LevelReader reader) {
+            try {
+                return state.canSurvive(reader, new net.minecraft.core.BlockPos(x, y, z));
+            } catch (RuntimeException ignored) {
+                return true;
+            }
+        }
         return true;
     }
 
     public boolean canProvidePower() {
-        // a vanilla block wrapped as a plain Block (redstone block, observer...) is a power source as its modern block says;
+        // a vanilla block (redstone block, observer, trapped chest...) whose class does not answer itself is a power source as its modern block says;
         // wires of legacy mods (RedLogic) only connect to blocks that answer true
-        if (mcc$plainVanilla()) {
+        if (mcc$vanillaShell()) {
             try {
                 var state = mcc$plainVanillaState();
                 return state != null && state.isSignalSource();
@@ -1370,32 +1412,73 @@ public class Block {
     }
 
     public boolean hasComparatorInputOverride() {
+        if (mcc$vanillaShell()) {
+            try {
+                var state = mcc$modern != null ? mcc$modern.defaultBlockState()
+                        : org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.state(mcc$vanilla.legacyId(), 0);
+                return state != null && state.hasAnalogOutputSignal();
+            } catch (RuntimeException ignored) {
+                // not bridged yet
+            }
+        }
         return false;
     }
 
     public int getComparatorInputOverride(World world, int x, int y, int z, int side) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state != null && state.hasAnalogOutputSignal() && world.mcc$blockGetter() instanceof net.minecraft.world.level.Level level) {
+            try {
+                return state.getAnalogOutputSignal(level, new net.minecraft.core.BlockPos(x, y, z));
+            } catch (RuntimeException ignored) {
+                return 0;
+            }
+        }
         return 0;
     }
 
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
+        // a vanilla block whose class does not answer itself (a door, cake, cocoa, a fence...): its bounds are the modern outline at the
+        // position, as 1.7.10's own class set them; legacy ray traces and selection boxes read them
+        var shape = mcc$shellShape(world, x, y, z, false);
+        if (shape != null && !shape.isEmpty()) {
+            var b = shape.bounds();
+            setBlockBounds((float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY, (float) b.maxZ);
+        }
+    }
+
+    /** The modern block state at the position when this is a vanilla shell and the position is loaded; else null. */
+    private net.minecraft.world.level.block.state.BlockState mcc$shellState(IBlockAccess world, int x, int y, int z) {
+        if (world == null || !mcc$vanillaShell()) return null;
+        try {
+            return world.mcc$modernState(x, y, z);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The modern collision (or outline) shape at the position, for a vanilla shell; null where it cannot be read. */
+    private net.minecraft.world.phys.shapes.VoxelShape mcc$shellShape(IBlockAccess world, int x, int y, int z, boolean collision) {
+        var state = mcc$shellState(world, x, y, z);
+        if (state == null) return null;
+        try {
+            var getter = world.mcc$blockGetter();
+            if (getter == null) getter = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+            var pos = new net.minecraft.core.BlockPos(x, y, z);
+            return collision ? state.getCollisionShape(getter, pos) : state.getShape(getter, pos);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        if (mcc$plainVanilla() && world != null) {
-            // a vanilla block seen as a plain Block (air, torches, flowers, rails, water...): its box is the modern block's collision shape at the
-            // position, as 1.7.10's own classes answered (air and liquids: none; MFR's weather collector found the sky blocked by a full box of air)
-            try {
-                var access = world.mcc$level();
-                if (access != null) {
-                    var pos = new net.minecraft.core.BlockPos(x, y, z);
-                    var shape = access.getBlockState(pos).getCollisionShape((Object) access instanceof net.minecraft.world.level.BlockGetter g ? g : net.minecraft.world.level.EmptyBlockGetter.INSTANCE, pos);
-                    if (shape.isEmpty()) return null;
-                    var box = shape.bounds();
-                    return AxisAlignedBB.getBoundingBox(x + box.minX, y + box.minY, z + box.minZ, x + box.maxX, y + box.maxY, z + box.maxZ);
-                }
-            } catch (RuntimeException e) {
-                // fall back to the block bounds
-            }
+        // a vanilla block (air, torches, flowers, rails, water, fire...) whose class does not answer itself: its box is the modern block's
+        // collision shape at the position, as 1.7.10's own classes answered (air and liquids: none, MFR's weather collector found the sky
+        // blocked by a full box of air; fire: none, it was a full cube to legacy entities and mods' movement code)
+        var shape = mcc$shellShape(world, x, y, z, true);
+        if (shape != null) {
+            if (shape.isEmpty()) return null;
+            var box = shape.bounds();
+            return AxisAlignedBB.getBoundingBox(x + box.minX, y + box.minY, z + box.minZ, x + box.maxX, y + box.maxY, z + box.maxZ);
         }
         return AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ, x + maxX, y + maxY, z + maxZ);
     }
@@ -1430,6 +1513,11 @@ public class Block {
     }
 
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
+        var shape = mcc$shellShape(world, x, y, z, false);
+        if (shape != null && !shape.isEmpty()) {
+            var b = shape.bounds();
+            return AxisAlignedBB.getBoundingBox(x + b.minX, y + b.minY, z + b.minZ, x + b.maxX, y + b.maxY, z + b.maxZ);
+        }
         return AxisAlignedBB.getBoundingBox(x + minX, y + minY, z + minZ, x + maxX, y + maxY, z + maxZ);
     }
 

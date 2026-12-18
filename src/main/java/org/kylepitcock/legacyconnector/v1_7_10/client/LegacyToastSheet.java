@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
  * texture, so it is composed once from the modern sprites at the old positions and registered under the old name.
  */
 public final class LegacyToastSheet {
-    public static final ResourceLocation LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/toasts.png");
+    public static final ResourceLocation LOCATION = new ResourceLocation("textures/gui/toasts.png");
     private static boolean done;
 
     private LegacyToastSheet() {}
@@ -37,7 +37,7 @@ public final class LegacyToastSheet {
     }
 
     private static void put(NativeImage sheet, String sprite, int x, int y) {
-        ResourceLocation file = ResourceLocation.withDefaultNamespace("textures/gui/sprites/" + sprite + ".png");
+        ResourceLocation file = new ResourceLocation("textures/gui/sprites/" + sprite + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {

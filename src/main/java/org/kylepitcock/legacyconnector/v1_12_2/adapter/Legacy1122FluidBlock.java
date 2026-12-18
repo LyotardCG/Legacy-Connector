@@ -30,7 +30,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122;
  * collision box. The legacy block keeps flowing by its own scheduled ticks ({@code updateTick}) and keeps its legacy callbacks
  * ({@code onEntityCollision}, {@code neighborChanged}, ...). Unbound (a fluid block of no registered Forge fluid) it is a plain legacy block.
  */
-public class Legacy1122FluidBlock extends Legacy1122Block implements BucketPickup {
+public class Legacy1122FluidBlock extends Legacy1122PlainBlock implements BucketPickup {
     private volatile FluidState[] fluidByMeta;
     private volatile int[] lightByMeta;
     private volatile Fluid fluid;

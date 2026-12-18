@@ -43,9 +43,45 @@ public class FMLInterModComms {
     }
 
     private static boolean enqueue(String modId, IMCMessage message) {
-        if (!Loader.isModLoaded(modId)) return false;
         var active = LegacyModContainer1710.active();
-        message.sender = active == null ? "unknown" : active.getModId();
+        return enqueue(modId, message, active == null ? "unknown" : active.getModId());
+    }
+
+    /*
+     * FML's own internals, under FML's names and signatures: mod APIs (the MineFactory Reloaded API copy that many mods bundle, among others)
+     * reach them by reflection to send a message whose value is any object, not only a String, tag or stack.
+     */
+
+    /** FML: {@code private static boolean enqueueStartupMessage(String modTarget, IMCMessage message)}. */
+    private static boolean enqueueStartupMessage(String modTarget, IMCMessage message) {
+        return enqueue(modTarget, message);
+    }
+
+    /** FML: {@code private static void enqueueMessage(Object sourceMod, String modTarget, IMCMessage message)}; the source is a container, a mod instance or a mod id. */
+    private static void enqueueMessage(Object sourceMod, String modTarget, IMCMessage message) {
+        enqueue(modTarget, message, senderOf(sourceMod));
+    }
+
+    private static String senderOf(Object sourceMod) {
+        if (sourceMod instanceof ModContainer c) return c.getModId();
+        if (sourceMod instanceof String id) return id;
+        try {
+            var found = legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().findContainerFor(sourceMod);
+            if (found != null) return found.getModId();
+        } catch (RuntimeException ex) {
+            // the active mod below
+        }
+        var active = LegacyModContainer1710.active();
+        return active == null ? "unknown" : active.getModId();
+    }
+
+    private static boolean enqueue(String modId, IMCMessage message, String sender) {
+        if (modId == null || message == null) return false;
+        // a mod of another legacy version (or a 1.20.1 mod) reads its own version's queue
+        if (org.kylepitcock.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.7.10"))
+            return org.kylepitcock.legacyconnector.core.crossversion.CrossImc.forward("1.7.10", modId, message.key, message.value, sender);
+        if (!Loader.isModLoaded(modId)) return false;
+        message.sender = sender;
         QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);
         return true;
     }

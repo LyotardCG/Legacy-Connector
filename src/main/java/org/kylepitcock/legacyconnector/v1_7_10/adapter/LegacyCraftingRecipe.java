@@ -61,7 +61,6 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
                 return true;
             }
         };
-        NonNullList<ItemStack> items = NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < items.size(); i++) items.set(i, input.getItem(i));
         return new InventoryCrafting(new TransientCraftingContainer(menu, input.getWidth(), input.getHeight(), items));
     }
@@ -100,6 +99,25 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
             failed(e);
             return ItemStack.EMPTY;
         }
+    }
+
+    /** The container items, plus what a recipe that declares more leaves ({@link LegacyRecipeRemainder}). */
+    @Override
+    public NonNullList<ItemStack> getRemainingItems(CraftingContainer input) {
+        NonNullList<ItemStack> left = CraftingRecipe.super.getRemainingItems(input);
+        if (!(legacy() instanceof LegacyRecipeRemainder r)) return left;
+        try {
+            var extra = r.mcc$remainingItems(view(input));
+            if (extra == null) return left;
+            for (int i = 0; i < Math.min(extra.length, left.size()); i++) {
+                if (extra[i] == null) continue;
+                ItemStack modern = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(extra[i]);
+                if (!modern.isEmpty()) left.set(i, modern.copy());
+            }
+        } catch (RuntimeException | LinkageError e) {
+            failed(e);
+        }
+        return left;
     }
 
     @Override

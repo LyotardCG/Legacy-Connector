@@ -9,9 +9,6 @@ import legacyconnector.v1_12_2.crafttweaker.api.item.IItemStack;
 import legacyconnector.v1_12_2.crafttweaker.api.oredict.IOreDictEntry;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** Stack conversion at the boundary between CraftTweaker add-ons and Minecraft. */
@@ -33,7 +30,7 @@ public final class CraftTweakerMC {
     public static ItemStack getItemStack(IIngredient value) {
         if (value == null) return ItemStack.EMPTY;
         List<IItemStack> alternatives = value.getItems();
-        return alternatives.isEmpty() ? ItemStack.EMPTY : getItemStack(alternatives.getFirst());
+        return alternatives.isEmpty() ? ItemStack.EMPTY : getItemStack(alternatives.get(0));
     }
 
     public static IItemStack getIItemStack(ItemStack stack) {
@@ -71,9 +68,9 @@ public final class CraftTweakerMC {
     public static IItemStack fromModern(net.minecraft.world.item.ItemStack stack) {
         if (stack == null || stack.isEmpty()) return null;
         ItemStack legacy = Stacks1122.fromModern(stack);
-        var name = stack.get(DataComponents.CUSTOM_NAME);
-        if (name != null) legacy.setStackDisplayName(name.getString());
-        var snapshot = new NativeSnapshot(stack.copy(), Stacks1122.toModern(legacy).getComponentsPatch());
+        if (stack.hasCustomHoverName()) legacy.setStackDisplayName(stack.getHoverName().getString());
+        var projected = Stacks1122.toModern(legacy).getTag();
+        var snapshot = new NativeSnapshot(stack.copy(), projected == null ? new net.minecraft.nbt.CompoundTag() : projected.copy());
         return new StackValue(legacy, snapshot);
     }
 
@@ -84,25 +81,23 @@ public final class CraftTweakerMC {
         return value.snapshot.restore(converted);
     }
 
-    // Native components can have no 1.12 representation (a rich-text custom name, enchantments, mod data).
-    // Keep those from the source and overlay only changes the legacy consumer actually made.
-    private record NativeSnapshot(net.minecraft.world.item.ItemStack source, DataComponentPatch originalProjection) {
+    // Native data can have no 1.12 representation (a rich-text custom name, enchantments, mod data). Keep it from the source and overlay
+    // only the tag keys the legacy consumer actually changed (Forge 1.20.1: the stack's NBT tag; 1.21: its data components).
+    private record NativeSnapshot(net.minecraft.world.item.ItemStack source, net.minecraft.nbt.CompoundTag originalProjection) {
         net.minecraft.world.item.ItemStack restore(net.minecraft.world.item.ItemStack converted) {
-            var result = source.transmuteCopy(converted.getItem(), converted.getCount());
-            var currentProjection = converted.getComponentsPatch();
-            var keys = new HashSet<DataComponentType<?>>();
-            originalProjection.entrySet().forEach(e -> keys.add(e.getKey()));
-            currentProjection.entrySet().forEach(e -> keys.add(e.getKey()));
-            for (var type : keys) {
-                if (!Objects.equals(originalProjection.get(type), currentProjection.get(type))) copyComponent(converted, result, type);
+            var result = new net.minecraft.world.item.ItemStack(converted.getItem(), converted.getCount());
+            var tag = source.getTag() == null ? new net.minecraft.nbt.CompoundTag() : source.getTag().copy();
+            var current = converted.getTag() == null ? new net.minecraft.nbt.CompoundTag() : converted.getTag();
+            var keys = new HashSet<String>(originalProjection.getAllKeys());
+            keys.addAll(current.getAllKeys());
+            for (String key : keys) {
+                if (Objects.equals(originalProjection.get(key), current.get(key))) continue;
+                if (current.contains(key)) tag.put(key, current.get(key).copy());
+                else tag.remove(key);
             }
+            if (!tag.isEmpty()) result.setTag(tag);
+            if (converted.isDamageableItem()) result.setDamageValue(converted.getDamageValue());
             return result;
-        }
-
-        private static <T> void copyComponent(net.minecraft.world.item.ItemStack from, net.minecraft.world.item.ItemStack to, DataComponentType<T> type) {
-            T value = from.get(type);
-            if (value == null) to.remove(type);
-            else to.set(type, value);
         }
     }
 

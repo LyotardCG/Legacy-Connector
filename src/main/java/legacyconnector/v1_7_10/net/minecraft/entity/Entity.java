@@ -1865,6 +1865,20 @@ public abstract class Entity implements ICommandSender {
         return mcc$get$height(this) * 0.75D;
     }
 
+
+    // ------------------------------------------------------------------ Forge drop capture
+
+
+    // ------------------------------------------------------------------ falling, the void, lightning
+
+
+
+
+
+
+    // ------------------------------------------------------------------ riding
+
+
     /**
      * Places the rider on this entity. A class that changes {@link #getMountedYOffset} gets the 1.7.10 placement (rider's feet at
      * this entity's y plus the mounted offset plus the rider's own {@link #getYOffset}); otherwise the vanilla seat is used.

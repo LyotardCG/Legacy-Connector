@@ -63,7 +63,11 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         var items = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(1, "textures/items");
         blockAtlas = blocks;
         itemAtlas = items;
-        registerAll(blocks, items, net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient());
+        boolean client = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient();
+        // as 1.7.10's resource reload: the listeners registered in preInit, the stitch, then the later listeners
+        if (client) org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$reload(true);
+        registerAll(blocks, items, client);
+        if (client) org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$reload(false);
         for (Block b : BlockBridge.modBlocks()) {
             try {
                 blockModels(b, out);
@@ -92,6 +96,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
      */
     public static void firstStitch() {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || blockAtlas != null) return;
+        org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources.mcc$firstStitch();
         var blocks = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(0, "textures/blocks");
         var items = new legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap(1, "textures/items");
         blockAtlas = blocks;
@@ -144,6 +149,15 @@ public final class Assets1710 implements GeneratedPack.Contributor {
             }
             if (blocks.mcc$count() > registeredBefore) b.mcc$registeredIcons = java.util.List.copyOf(blocks.mcc$since(registeredBefore, 6));
             if (leaves) org.kylepitcock.legacyconnector.v1_7_10.client.ModernLeaves.noteIcons(blocks, mark);
+        }
+        // a mod's stand-in in a vanilla slot (Blocks.leaves, Blocks.log...) may keep its icons elsewhere: the vanilla class's icon fields
+        // it left empty get vanilla's icons, for the mods reading them from the slot
+        for (Block slot : BlockBridge.vanillaSlots()) {
+            try {
+                slot.mcc$fillMissingVanillaIcons();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("No vanilla icons for {}", slot, e);
+            }
         }
         // 1.7.10 fired TextureStitchEvent.Pre for a map after that map's registerIcons calls (mods such as BuildCraft register more
         // icons there, Botania's prismarine fills the array its registerBlockIcons made).
@@ -349,10 +363,10 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         if (b.mcc$modern == null) return;
         writeBlockModels(b, BuiltInRegistries.BLOCK.getKey(b.mcc$modern), false, out);
         if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a && a.deepVariant() != null) {
-            ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant());
+            ResourceLocation deep = BuiltInRegistries.BLOCK.getKey(a.deepVariant().block());
             writeBlockModels(b, deep, true, out);
             for (var t : org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) {
-                if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant())) continue;
+                if (!org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(t.item().getBlock(), a.deepVariant().block())) continue;
                 ResourceLocation item = BuiltInRegistries.ITEM.getKey(t.item());
                 JsonObject model = new JsonObject();
                 if (isbrhIn3d(b)) {
@@ -423,7 +437,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
         if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter base && (!deepslate || base.deepVariant() != null)) {
             // flattened subtype blocks (BlockFlattening1710) show the base block's models of the metadata values they hold
             for (var member : (deepslate ? base.deepVariant() : base).members()) {
-                ResourceLocation mid = BuiltInRegistries.BLOCK.getKey(member);
+                ResourceLocation mid = BuiltInRegistries.BLOCK.getKey(member.block());
                 int[] metas = member.ownMetas();
                 JsonObject memberVariants = new JsonObject();
                 for (int meta : metas) memberVariants.add(metas.length == 1 ? "" : "meta=" + meta, variants.get("meta=" + meta).deepCopy());

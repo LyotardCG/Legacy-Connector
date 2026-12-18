@@ -105,7 +105,7 @@ final class TwinOreAssets1122 {
         }
         String result = model;
         if (changed.size() > 0) {
-            ResourceLocation id = ResourceLocation.parse(model);
+            ResourceLocation id = new ResourceLocation(model);
             result = id.getNamespace() + ":block/deepslate_ore/" + id.getPath();
             JsonObject json = new JsonObject();
             json.addProperty("parent", model);

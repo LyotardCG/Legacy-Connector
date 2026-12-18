@@ -55,7 +55,7 @@ public class LootTableManager {
             return own != null ? own : LootTable.EMPTY_LOOT_TABLE;
         }
         return LootTable.mcc$view(server.getLootData().getLootTable(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(location.getNamespace(), location.getPath())));
+                new net.minecraft.resources.ResourceLocation(location.getNamespace(), location.getPath())));
     }
 
     /** Loot tables reload with the server's data packs ({@code /reload}). */

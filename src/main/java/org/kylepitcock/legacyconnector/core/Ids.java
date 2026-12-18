@@ -46,6 +46,6 @@ public final class Ids {
         String ns = colon < 0 ? defaultNamespace : namespace(legacy.substring(0, colon));
         String path = normalizePath(colon < 0 ? legacy : legacy.substring(colon + 1));
         if (path.isEmpty()) path = "unnamed";
-        return ResourceLocation.fromNamespaceAndPath(ns, path);
+        return new ResourceLocation(ns, path);
     }
 }

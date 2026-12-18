@@ -1,6 +1,6 @@
 package org.kylepitcock.legacyconnector.mixin;
 
-import net.neoforged.neoforge.internal.CommonModLoader;
+import net.minecraftforge.internal.CommonModLoader;
 import org.kylepitcock.legacyconnector.v1_20_1.AutoSubscribers1201;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

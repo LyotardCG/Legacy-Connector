@@ -41,7 +41,7 @@ public final class CraftTweakerPluginAdapter implements IMixinConfigPlugin {
 
     @Override public void onLoad(String mixinPackage) {
         try {
-            Path mods = net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("mods");
+            Path mods = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve("mods");
             byte[] plugin = null;
             boolean ctFound = false;
             for (Path dir : List.of(mods, mods.resolve("1.12.2"))) {

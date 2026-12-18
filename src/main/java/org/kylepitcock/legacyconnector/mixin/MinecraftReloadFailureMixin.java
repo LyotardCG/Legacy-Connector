@@ -29,7 +29,7 @@ public abstract class MinecraftReloadFailureMixin {
             String blamed = org.kylepitcock.legacyconnector.core.event.GuardedReloadListeners.blame(throwable);
             if (blamed != null && options != null && !options.resourcePacks.isEmpty()) {
                 org.kylepitcock.legacyconnector.v1_20_1.ReloadFailure1201.backupPacks(
-                        net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve(".legacyconnector/resource-packs-before-reload-failure.json"),
+                        net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve(".legacyconnector/resource-packs-before-reload-failure.json"),
                         blamed, options.resourcePacks, options.incompatibleResourcePacks);
             }
         } catch (RuntimeException | LinkageError ignored) {

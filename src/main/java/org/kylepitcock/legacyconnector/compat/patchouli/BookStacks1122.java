@@ -12,8 +12,8 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
  * name. A 1.12 stack with the tag becomes the modern book stack, and a modern book stack shows the tag to legacy code.
  */
 final class BookStacks1122 {
-    private static final ResourceLocation GUIDE_BOOK = ResourceLocation.fromNamespaceAndPath("patchouli", "guide_book");
-    private static final ResourceLocation BOOK_COMPONENT = ResourceLocation.fromNamespaceAndPath("patchouli", "book");
+    private static final ResourceLocation GUIDE_BOOK = new ResourceLocation("patchouli", "guide_book");
+    private static final ResourceLocation BOOK_COMPONENT = new ResourceLocation("patchouli", "book");
     private static final String TAG = "patchouli:book";
 
     private BookStacks1122() {}

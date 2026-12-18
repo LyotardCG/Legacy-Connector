@@ -13,7 +13,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 
 /**
  * Mobs and legacy doors, gates and targeting tasks. A mod's door (a {@code BlockDoor}) and fence gate ({@code BlockFenceGate}) get the path types of
@@ -53,13 +53,13 @@ public final class LegacyPathing {
     }
 
     /** The path type of a legacy door or gate, or null for other blocks. */
-    public static PathType pathType(Block block, BlockState state, BlockGetter level, BlockPos pos) {
+    public static BlockPathTypes pathType(Block block, BlockState state, BlockGetter level, BlockPos pos) {
         if (block == null) return null;
         try {
-            if (isGate(block)) return BlockFenceGate.isFenceGateOpen(BlockBridge.legacyMeta(state)) ? PathType.OPEN : PathType.FENCE;
+            if (isGate(block)) return BlockFenceGate.isFenceGateOpen(BlockBridge.legacyMeta(state)) ? BlockPathTypes.OPEN : BlockPathTypes.FENCE;
             if (isDoor(block)) {
-                if (doorOpen(level, pos, state)) return PathType.DOOR_OPEN;
-                return isWoodenDoor(block) ? PathType.DOOR_WOOD_CLOSED : PathType.DOOR_IRON_CLOSED;
+                if (doorOpen(level, pos, state)) return BlockPathTypes.DOOR_OPEN;
+                return isWoodenDoor(block) ? BlockPathTypes.DOOR_WOOD_CLOSED : BlockPathTypes.DOOR_IRON_CLOSED;
             }
         } catch (RuntimeException e) {
             return null;

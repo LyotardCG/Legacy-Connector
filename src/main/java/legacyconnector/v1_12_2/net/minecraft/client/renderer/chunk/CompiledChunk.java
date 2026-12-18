@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 
 /**
  * 1.12.2 CompiledChunk: the result of compiling a chunk section (which layers have geometry, the translucent vertex state). Two kinds exist here: a fresh
@@ -41,18 +41,18 @@ public class CompiledChunk {
     private final List<TileEntity> mcc$tileEntities = new ArrayList<>();
     private volatile BufferBuilder.State mcc$state;
     /** The compiled 1.21 section this is a view of, or null. */
-    private volatile SectionRenderDispatcher.CompiledSection mcc$modern;
+    private volatile ChunkRenderDispatcher.CompiledChunk mcc$modern;
 
     public CompiledChunk() {
     }
 
     /** A view of a compiled 1.21 section. */
-    public static CompiledChunk mcc$view(SectionRenderDispatcher.CompiledSection modern) {
+    public static CompiledChunk mcc$view(ChunkRenderDispatcher.CompiledChunk modern) {
         return new CompiledChunk().mcc$attach(modern);
     }
 
     /** Makes this the view of a compiled 1.21 section (keeps what legacy code set). */
-    public CompiledChunk mcc$attach(SectionRenderDispatcher.CompiledSection modern) {
+    public CompiledChunk mcc$attach(ChunkRenderDispatcher.CompiledChunk modern) {
         mcc$modern = modern;
         return this;
     }
@@ -81,13 +81,13 @@ public class CompiledChunk {
     }
 
     private boolean mcc$modernHas(BlockRenderLayer layer) {
-        SectionRenderDispatcher.CompiledSection m = mcc$modern;
+        ChunkRenderDispatcher.CompiledChunk m = mcc$modern;
         RenderType type = mcc$type(layer);
         return m != null && type != null && !m.isEmpty(type);
     }
 
     public boolean isEmpty() {
-        SectionRenderDispatcher.CompiledSection m = mcc$modern;
+        ChunkRenderDispatcher.CompiledChunk m = mcc$modern;
         return mcc$empty && (m == null || m.hasNoRenderableLayers());
     }
 
@@ -122,7 +122,7 @@ public class CompiledChunk {
     }
 
     public boolean isVisible(EnumFacing facing, EnumFacing facing2) {
-        SectionRenderDispatcher.CompiledSection m = mcc$modern;
+        ChunkRenderDispatcher.CompiledChunk m = mcc$modern;
         if (m == null || facing == null || facing2 == null) return false;
         return m.facesCanSeeEachother(net.minecraft.core.Direction.from3DDataValue(facing.getIndex()),
                 net.minecraft.core.Direction.from3DDataValue(facing2.getIndex()));

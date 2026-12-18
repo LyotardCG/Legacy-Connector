@@ -111,7 +111,7 @@ public final class TinkersStatics1710 {
         Map<String, Map<String, ResourceLocation>> table = new LinkedHashMap<>();
         fluids(loader, table);
         for (String[][] rows : new String[][][] {BLOCKS, ITEMS}) {
-            for (String[] row : rows) table.computeIfAbsent(row[0], k -> new LinkedHashMap<>()).put(row[1], ResourceLocation.fromNamespaceAndPath(ns, row[2]));
+            for (String[] row : rows) table.computeIfAbsent(row[0], k -> new LinkedHashMap<>()).put(row[1], new ResourceLocation(ns, row[2]));
         }
         LibraryStatics1710.Result r = LibraryStatics1710.fill(loader, table);
         int dir = directories(loader, ns);
@@ -212,8 +212,8 @@ public final class TinkersStatics1710 {
         }
         try {
             Class<?> registry = Class.forName("tconstruct.library.TConstructRegistry", true, loader);
-            var patternItem = ResourceLocation.fromNamespaceAndPath(ns, "pattern");
-            var castItem = ResourceLocation.fromNamespaceAndPath(ns, "cast");
+            var patternItem = new ResourceLocation(ns, "pattern");
+            var castItem = new ResourceLocation(ns, "cast");
             Object pattern = LibraryStatics1710.view(legacyconnector.v1_7_10.net.minecraft.item.Item.class, patternItem);
             Object cast = BuiltInRegistries.ITEM.containsKey(castItem)
                     ? LibraryStatics1710.view(legacyconnector.v1_7_10.net.minecraft.item.Item.class, castItem) : pattern;
@@ -273,7 +273,7 @@ public final class TinkersStatics1710 {
                 }
                 if (fluid == null || get.invoke(null, row[0]) != null) continue;
                 String blockId = row[4] != null ? (String) row[4] : "minecraft:iron_block";
-                var block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(blockId));
+                var block = BuiltInRegistries.BLOCK.get(new ResourceLocation(blockId));
                 Object legacyBlock = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(block.defaultBlockState());
                 register.invoke(null, row[0], legacyBlock, 0, row[2], fluid, row[3]);
                 count++;
@@ -298,8 +298,8 @@ public final class TinkersStatics1710 {
                 String name = f.getName();
                 String legacyName = legacyFluidName(name);
                 if (legacyName == null) continue;
-                String id = FoundryData1710.nativeFluid(legacyName, s -> BuiltInRegistries.FLUID.containsKey(ResourceLocation.parse(s)));
-                if (id != null) table.computeIfAbsent(owner, k -> new LinkedHashMap<>()).put(name, ResourceLocation.parse(id));
+                String id = FoundryData1710.nativeFluid(legacyName, s -> BuiltInRegistries.FLUID.containsKey(new ResourceLocation(s)));
+                if (id != null) table.computeIfAbsent(owner, k -> new LinkedHashMap<>()).put(name, new ResourceLocation(id));
             }
         }
     }

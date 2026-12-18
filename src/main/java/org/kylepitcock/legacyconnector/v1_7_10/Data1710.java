@@ -41,12 +41,16 @@ public final class Data1710 implements GeneratedPack.Contributor {
             // leaf blocks are in minecraft:leaves, which the heightmap of ground-finding legacy code (getTopSolidOrLiquidBlock) skips:
             // without it trees of mods were planted on the canopies of other trees (ExtrabiomesXL, #357)
             if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString());
+            // mods' tracks are modern rails (LegacyRailBlockAdapter): in minecraft:rails, which minecarts, dispensers and other mods look for
+            boolean track = b.mcc$modern instanceof net.minecraft.world.level.block.BaseRailBlock;
+            if (track) tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString());
             // flattened subtype blocks (BlockFlattening1710): the harvest tool of their own metadata
             if (b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) {
                 for (var member : a.members()) {
-                    if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member).toString());
+                    if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member.block()).toString());
+                    if (track) tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member.block()).toString());
                     try {
-                        tagBlock(b, BuiltInRegistries.BLOCK.getKey(member).toString(), null, member.keyMeta(), tags);
+                        tagBlock(b, BuiltInRegistries.BLOCK.getKey(member.block()).toString(), null, member.keyMeta(), tags);
                     } catch (RuntimeException | LinkageError e) {
                         // a harvest rule that needs a world: the subtype block has no tool tags
                     }
@@ -54,7 +58,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
                 if (a.deepVariant() != null) {
                     for (var member : a.deepVariant().members()) {
                         try {
-                            tagBlock(b, BuiltInRegistries.BLOCK.getKey(member).toString(), null, member.keyMeta(), tags);
+                            tagBlock(b, BuiltInRegistries.BLOCK.getKey(member.block()).toString(), null, member.keyMeta(), tags);
                         } catch (RuntimeException | LinkageError e) {
                             // as above
                         }
@@ -72,6 +76,105 @@ public final class Data1710 implements GeneratedPack.Contributor {
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/" + rl[0] + "/tags/block/" + rl[1] + ".json", () -> bytes);
         }
+        itemTags(out);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CommonTags1710.contribute(out);
+        org.kylepitcock.legacyconnector.compat.bettercombat.BetterCombatWeapons1710.contribute(out);
+    }
+
+    /**
+     * The item kind tags of legacy tools, weapons and armor ({@code minecraft:pickaxes}, {@code minecraft:enchantable/mining}, ...). Modern
+     * enchantments list the items they apply to by these tags: without them no legacy tool could take Fortune, Efficiency, Sharpness or
+     * Unbreaking (the enchanting table offered nothing, anvils and {@code /enchant} refused). The kind comes from the legacy class
+     * ({@code ItemSword}, {@code ItemArmor}, {@code ItemBow}, ...) or, for a tool of its own class, from the tool classes it declares with
+     * {@code setHarvestLevel}; any other damageable item that has an enchantability takes the durability enchantments.
+     */
+    private static void itemTags(Map<String, Supplier<byte[]>> out) {
+        Map<String, Set<String>> tags = new LinkedHashMap<>();
+        for (net.minecraft.world.item.Item modern : BuiltInRegistries.ITEM) {
+            if (!(modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter holder)) continue;
+            if (!(holder.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.Item item)) continue;
+            Set<String> groups;
+            try {
+                groups = itemGroups(item);
+            } catch (RuntimeException | LinkageError e) {
+                continue; // a mod's tool that needs a world or a stack to say what it is
+            }
+            String id = BuiltInRegistries.ITEM.getKey(modern).toString();
+            for (String g : groups) tags.computeIfAbsent(g, k -> new LinkedHashSet<>()).add(id);
+        }
+        // the items of mods' tracks, as vanilla's rails are in the item tag minecraft:rails
+        for (net.minecraft.world.item.Item modern : BuiltInRegistries.ITEM) {
+            if (modern instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock
+                    && bi.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter) {
+                tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.ITEM.getKey(modern).toString());
+            }
+        }
+        for (var e : tags.entrySet()) {
+            String[] rl = e.getKey().split(":");
+            JsonObject json = new JsonObject();
+            json.addProperty("replace", false);
+            JsonArray values = new JsonArray();
+            e.getValue().forEach(values::add);
+            json.add("values", values);
+            byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+            out.put("data/" + rl[0] + "/tags/item/" + rl[1] + ".json", () -> bytes);
+        }
+    }
+
+    private static Set<String> itemGroups(legacyconnector.v1_7_10.net.minecraft.item.Item item) {
+        Set<String> g = new LinkedHashSet<>();
+        if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword) {
+            g.add("minecraft:swords");
+            g.add("minecraft:enchantable/sword");
+            g.add("minecraft:enchantable/weapon");
+            g.add("minecraft:enchantable/sharp_weapon");
+            g.add("minecraft:enchantable/fire_aspect");
+        } else if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor armor) {
+            String slot = switch (armor.armorType) {
+                case 0 -> "head";
+                case 1 -> "chest";
+                case 2 -> "leg";
+                case 3 -> "foot";
+                default -> null;
+            };
+            if (slot != null) {
+                g.add("minecraft:" + slot + "_armor");
+                g.add("minecraft:enchantable/" + slot + "_armor");
+                g.add("minecraft:enchantable/armor");
+                g.add("minecraft:enchantable/equippable");
+            }
+        } else if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBow) {
+            g.add("minecraft:enchantable/bow");
+        } else if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemFishingRod) {
+            g.add("minecraft:enchantable/fishing");
+        } else if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemShears) {
+            g.add("minecraft:enchantable/mining");
+        } else {
+            Set<String> classes = new LinkedHashSet<>(item.getToolClasses(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(item, 1, 0)));
+            if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemPickaxe) classes.add("pickaxe");
+            if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemAxe) classes.add("axe");
+            if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSpade) classes.add("shovel");
+            if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemHoe) classes.add("hoe");
+            for (String c : classes) {
+                String kind = switch (c) {
+                    case "pickaxe" -> "minecraft:pickaxes";
+                    case "axe" -> "minecraft:axes";
+                    case "shovel" -> "minecraft:shovels";
+                    case "hoe" -> "minecraft:hoes";
+                    default -> null;
+                };
+                if (kind == null) continue;
+                g.add(kind);
+                g.add("minecraft:enchantable/mining");
+                g.add("minecraft:enchantable/mining_loot");
+                if (c.equals("axe")) {
+                    g.add("minecraft:enchantable/weapon");
+                    g.add("minecraft:enchantable/sharp_weapon");
+                }
+            }
+        }
+        if (item.isDamageable() && (!g.isEmpty() || item.getItemEnchantability() > 0)) g.add("minecraft:enchantable/durability");
+        return g;
     }
 
     /** The mineable and tool tier tags of one modern block of a legacy block, from the legacy harvest rule of {@code meta}. */
@@ -140,7 +243,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
 
     private static String deepId(Block b) {
         if (!(b.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) || a.deepVariant() == null) return null;
-        return BuiltInRegistries.BLOCK.getKey(a.deepVariant()).toString();
+        return BuiltInRegistries.BLOCK.getKey(a.deepVariant().block()).toString();
     }
 
     @Override

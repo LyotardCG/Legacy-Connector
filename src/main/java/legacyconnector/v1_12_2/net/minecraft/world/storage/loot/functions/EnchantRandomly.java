@@ -26,6 +26,8 @@ public class EnchantRandomly extends LootFunction {
 
     @Override
     public ItemStack apply(ItemStack stack, Random rand, LootContext context) {
+        ItemStack hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.enchantRandomly(stack, rand, enchantments); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked;
         Enchantment chosen;
         if (!enchantments.isEmpty()) {
             chosen = enchantments.get(rand.nextInt(enchantments.size()));

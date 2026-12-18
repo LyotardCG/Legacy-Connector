@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LavaFluid.class)
 public abstract class LavaFluidFireHookMixin {
     @Inject(method = "isFlammable(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z", at = @At("HEAD"),
-            cancellable = true, require = 0)
+            cancellable = true, require = 0, remap = false)  // Forge 1.20.1 adds the Direction overload
     private void legacyconnector$coremodLavaFire(LevelReader level, BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
         if (!CoremodSitesWorld.LAVA_FIRE.listed()) return;
         Boolean answer = CoremodSitesWorld.lavaIgnites(level, pos);

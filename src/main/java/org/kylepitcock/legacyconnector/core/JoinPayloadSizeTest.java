@@ -44,7 +44,7 @@ public final class JoinPayloadSizeTest {
     private JoinPayloadSizeTest() {}
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
+        MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
             if (!Flags.JOIN_SIZE_TEST.on() && !Flags.ENTITY_SELF_TEST.on()) {
                 warnIfOversized(e.getServer());
                 return;
@@ -164,7 +164,7 @@ public final class JoinPayloadSizeTest {
         // NeoForge registry id sync (one payload per synced registry)
         try {
             for (var p : net.minecraftforge.registries.RegistryManager.generateRegistryPackets(false)) {
-                rows.add(measure("neoforge FrozenRegistry " + p.registryName(), (StreamCodec) net.neoforged.neoforge.network.payload.FrozenRegistryPayload.STREAM_CODEC,
+                rows.add(measure("neoforge FrozenRegistry " + p.registryName(), (StreamCodec) net.minecraftforge.network.payload.FrozenRegistryPayload.STREAM_CODEC,
                         new FriendlyByteBuf(Unpooled.buffer()), p));
             }
         } catch (Throwable ex) {

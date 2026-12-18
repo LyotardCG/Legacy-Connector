@@ -34,7 +34,7 @@ public class TwinOreItem1710 extends LegacyBlockItemAdapter {
         InteractionResult result = super.useOn(context);
         BlockState placed = level.getBlockState(pos);
         // the ore placed is the block or, for a subtype, one of its subtype blocks
-        if (!level.isClientSide && placed != before && LegacyBlockAdapter.sameFamily(placed.getBlock(), base)) {
+        if (!level.isClientSide && placed != before && LegacyBlockAdapter.sameFamily(placed.getBlock(), base.block())) {
             level.setBlock(pos, twin.stateForMeta(LegacyBlockAdapter.metaOf(placed)), 2 | 16);
         }
         return result;

@@ -5,7 +5,7 @@ import java.io.IOException;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 
 /**
  * Vertex-coloured sky geometry under the sky fog. 1.7.10 drew the upper sky plane and the dark below-horizon disc with GL_FOG on (start 0,
@@ -21,7 +21,7 @@ final class LegacySkyFogShader {
         shader = null; // A resource reload closes the previous program.
         try {
             event.registerShader(new ShaderInstance(event.getResourceProvider(),
-                    ResourceLocation.fromNamespaceAndPath("legacyconnector", "sky_fog"), DefaultVertexFormat.POSITION_COLOR),
+                    new ResourceLocation("legacyconnector", "sky_fog"), DefaultVertexFormat.POSITION_COLOR),
                     loaded -> shader = loaded);
         } catch (IOException | RuntimeException error) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("Could not load the sky fog shader", error);

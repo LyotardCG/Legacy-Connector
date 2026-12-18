@@ -99,6 +99,7 @@ public class ServerConfigurationManager {
         } finally {
             for (Runnable r : held) r.run();
         }
+        mcc$syncPosition(sp);
     }
 
     /** Set while a legacy transfer runs: the dimension change events wait there until the player was placed. */
@@ -106,6 +107,7 @@ public class ServerConfigurationManager {
 
     private static void mcc$placeAndSync(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
             net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel from, double x, double y, double z, float yaw) {
+        if (legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(sp.serverLevel()) instanceof legacyconnector.v1_7_10.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
         // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
         // teleporter raises the player until nothing in worldObj collides with them, which never ends inside the destination's rock (#388)
         var before = player.mcc$worldOverride;
@@ -123,13 +125,7 @@ public class ServerConfigurationManager {
     /** Runs the teleporter with block reads loading the chunks they touch (1.7.10 generated them on demand: portal searches scan 128 blocks). */
     private static void mcc$place(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter,
             legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double x, double y, double z, float yaw) {
-        Boolean before = legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.get();
-        legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.set(Boolean.TRUE);
-        try {
-            teleporter.placeInPortal(entity, x, y, z, yaw);
-        } finally {
-            legacyconnector.v1_7_10.net.minecraft.world.World.MCC_LOAD_ON_READ.set(before);
-        }
+        legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> teleporter.placeInPortal(entity, x, y, z, yaw));
     }
 
     /**
