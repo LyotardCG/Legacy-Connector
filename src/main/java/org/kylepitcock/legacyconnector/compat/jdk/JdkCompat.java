@@ -49,6 +49,12 @@ public final class JdkCompat {
         @Override public void forEach(java.util.function.Consumer<? super T> action) { for (T t : a) action.accept(t); }
     }
 
+    /** The client main thread under its legacy name ("Render thread" since 1.13). */
+    public static String getName(Thread thread) {
+        String name = thread.getName();
+        return name.equals("Render thread") ? "Client thread" : name;
+    }
+
     /** Thread.stop() throws since Java 20; interrupting is the closest safe behaviour. */
     public static void stop(Thread thread) {
         LOG.warn("Legacy code called Thread.stop() on {}; interrupting instead", thread.getName());

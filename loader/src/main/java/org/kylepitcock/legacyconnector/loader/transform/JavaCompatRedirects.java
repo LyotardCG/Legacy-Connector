@@ -91,6 +91,8 @@ public final class JavaCompatRedirects {
         virtualToStatic("java/lang/Thread", "stop", "(Ljava/lang/Throwable;)V", COMPAT + "JdkCompat");
         virtualToStatic("java/lang/Thread", "suspend", "()V", COMPAT + "JdkCompat");
         virtualToStatic("java/lang/Thread", "resume", "()V", COMPAT + "JdkCompat");
+        // 1.13+ named the client main thread "Render thread"; 1.7.10-1.12.2 code tells sides apart by "Client thread"
+        virtualToStatic("java/lang/Thread", "getName", "()Ljava/lang/String;", COMPAT + "JdkCompat");
         // Java 18+: installing a SecurityManager throws by default.
         // Swing dialogs (fatal-error popups, update notices) cannot show in the headless game: log them instead.
         for (String desc : new String[] {"(Ljava/awt/Component;Ljava/lang/Object;)V", "(Ljava/awt/Component;Ljava/lang/Object;Ljava/lang/String;I)V",
