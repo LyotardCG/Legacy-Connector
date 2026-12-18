@@ -698,6 +698,8 @@ public final class RenderContext {
                 if (legacyTabs != null) rl = legacyTabs; // the legacy 28-wide layout, not 1.20.1's 26-wide sheet
             }
             else if (rl.equals(LegacyIcons.LOCATION)) LegacyIcons.ensure();
+            // shortcut: only the end crystal sheet 1.13 renamed is mapped, add other renamed vanilla entity sheets when a mod binds one
+            else if (rl.getPath().equals("textures/entity/endercrystal/endercrystal.png")) rl = new ResourceLocation("textures/entity/end_crystal/end_crystal.png");
         }
         checkExists(rl);
         State st = st();
