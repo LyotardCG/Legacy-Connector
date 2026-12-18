@@ -10,6 +10,7 @@
   "mixins": [
     "InventoryAdvancementHook1122Mixin",
     "MobRestrictionAccess",
+    "MobGoalsAccess",
     "Varint21FrameDecoderMixin",
     "Varint21LengthFieldPrependerMixin",
     "EntityGravityMixin",
