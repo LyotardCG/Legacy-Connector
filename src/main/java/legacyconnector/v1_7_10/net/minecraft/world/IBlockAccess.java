@@ -23,6 +23,11 @@ public interface IBlockAccess {
 
     boolean extendedLevelsInChunkCache();
 
+    /** Minecraft 1.7.2 only: the vector pool of the world (see {@link legacyconnector.v1_7_10.net.minecraft.util.Vec3Pool}). */
+    default legacyconnector.v1_7_10.net.minecraft.util.Vec3Pool getWorldVec3Pool() {
+        return legacyconnector.v1_7_10.net.minecraft.util.Vec3Pool.INSTANCE;
+    }
+
     /** A default so that a mod's own pre-1.7 view of the world, which never had the method, answers from the block it names. */
     default boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue) {
         Block block = getBlock(x, y, z);

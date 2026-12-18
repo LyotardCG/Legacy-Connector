@@ -94,6 +94,7 @@ public final class NetworkBridge1122 {
                 IMessage reply = handler.onMessage(message, ctx);
                 if (reply != null) context.reply(encode(reply));
             } catch (Exception e) {
+                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy network message handler", type, e);
                 LOG.error("Legacy message {} on channel {} failed", type.getName(), name, e);
             }
         }

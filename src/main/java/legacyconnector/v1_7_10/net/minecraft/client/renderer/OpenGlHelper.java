@@ -1,6 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import org.kylepitcock.legacyconnector.compat.jdk.GlCompat;
 import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10 OpenGlHelper: texture units, separate blending, and the lightmap coordinates used as vertex light. */
@@ -11,7 +12,7 @@ public class OpenGlHelper {
     public static float lastBrightnessY;
     /**
      * True as on every machine 1.7.10 ran on: mods assume it (DragonAPI's shader registry returned null otherwise and its mods
-     * failed to load). Shader programs are emulated by GlCompat, compile "successfully" and draw nothing.
+     * failed to load). Shader programs are translated and run by GlCompat / LegacyPrograms.
      */
     public static boolean shadersSupported = true;
     public static boolean openGL21 = false;

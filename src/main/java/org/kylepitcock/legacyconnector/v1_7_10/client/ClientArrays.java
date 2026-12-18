@@ -37,6 +37,74 @@ public final class ClientArrays {
 
     private ClientArrays() {}
 
+    /** The id bound to {@code target} now (0 when none). */
+    public static int boundId(int target) {
+        return bound(target);
+    }
+
+    /** The in-memory contents of the emulated buffer {@code id}, or null. */
+    public static ByteBuffer contents(int id) {
+        return BUFFERS.get(id);
+    }
+
+    /** Whether the fixed-function array {@code array} (VERTEX_ARRAY, COLOR_ARRAY, ...) is enabled with data behind it. */
+    public static boolean hasArray(int array) {
+        Pointer p = pointer(array);
+        return p != null && p.enabled && source(p) != null;
+    }
+
+    /** Components per vertex of the fixed-function array {@code array}. */
+    public static int arraySize(int array) {
+        Pointer p = pointer(array);
+        return p == null ? 0 : p.size;
+    }
+
+    /** Component {@code component} of vertex {@code index} of the fixed-function array {@code array} (0 when out of range). */
+    public static float arrayValue(int array, int index, int component) {
+        Pointer p = pointer(array);
+        if (p == null || !p.enabled) return 0;
+        ByteBuffer src = source(p);
+        return src == null || component >= Math.max(1, p.size) ? 0 : read(p, src, index, component);
+    }
+
+    /** Indices of an element draw, from client memory ({@code indices}, positions as given) or the bound element buffer. */
+    public static int[] indicesOf(Buffer indices, int type) {
+        if (indices == null) return new int[0];
+        if (indices instanceof IntBuffer ib) {
+            int[] out = new int[ib.remaining()];
+            for (int i = 0; i < out.length; i++) out[i] = ib.get(ib.position() + i);
+            return out;
+        }
+        if (indices instanceof java.nio.ShortBuffer sb) {
+            int[] out = new int[sb.remaining()];
+            for (int i = 0; i < out.length; i++) out[i] = sb.get(sb.position() + i) & 0xFFFF;
+            return out;
+        }
+        if (indices instanceof ByteBuffer bb) {
+            int width = type == GL_UNSIGNED_INT ? 4 : type == GL_UNSIGNED_SHORT ? 2 : 1;
+            int n = bb.remaining() / width;
+            int[] out = new int[n];
+            for (int i = 0; i < n; i++) {
+                int at = bb.position() + i * width;
+                out[i] = width == 4 ? bb.getInt(at) : width == 2 ? bb.getShort(at) & 0xFFFF : bb.get(at) & 0xFF;
+            }
+            return out;
+        }
+        return new int[0];
+    }
+
+    /** Indices of an element draw read from the bound element buffer ({@code count} indices of {@code type} from {@code offset} bytes in). */
+    public static int[] indicesOf(int count, int type, long offset) {
+        ByteBuffer src = BUFFERS.get(boundElements);
+        if (src == null) return new int[0];
+        int width = type == GL_UNSIGNED_INT ? 4 : type == GL_UNSIGNED_SHORT ? 2 : 1;
+        ByteBuffer view = src.duplicate().order(src.order());
+        int start = (int) offset;
+        if (start < 0 || start > view.limit()) return new int[0];
+        view.position(start).limit(Math.min(view.limit(), start + count * width));
+        return indicesOf(view, type);
+    }
+
     public static boolean isEmulated(int id) {
         return id >= 0x40000000;
     }

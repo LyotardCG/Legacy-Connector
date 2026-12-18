@@ -22,6 +22,13 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /** The capabilities the item attached to this stack ({@code Item.initCapabilities}), made on first use. */
     private legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider mcc$capabilities;
     private boolean mcc$capabilitiesMade;
+    /** Phantom: the item's registry delegate (1.12 kept it on the stack). */
+    @Deprecated private legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<Item> delegate;
+
+    public static legacyconnector.v1_12_2.net.minecraftforge.registries.IRegistryDelegate<Item> mcc$get$delegate(ItemStack stack) {
+        Item item = stack.getItem();
+        return item == null ? null : item.delegate;
+    }
     /** Forge's decimal format for attribute tooltips. */
     public static final java.text.DecimalFormat DECIMALFORMAT = new java.text.DecimalFormat("#.##");
 

@@ -238,6 +238,28 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return cb().startBreak && cb().blockStartBreak(stack, pos, player);
     }
 
+    /** Elytra flight for a chest item a legacy library's interface says glides ({@link org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122}). */
+    @Override
+    public boolean canElytraFly(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) {
+        return glides(stack, entity, false);
+    }
+
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, int flightTicks) {
+        return glides(stack, entity, false);
+    }
+
+    private boolean glides(ItemStack stack, net.minecraft.world.entity.LivingEntity entity, boolean stopping) {
+        if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122.any()) return false;
+        try {
+            Boolean r = org.kylepitcock.legacyconnector.v1_12_2.bridge.ElytraProviders1122.flying(legacy,
+                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack), ItemCallbacks1122.living(entity), stopping);
+            return r != null && r;
+        } finally {
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.flushViews();
+        }
+    }
+
     /** Forge's Item.onEntitySwing: NeoForge's swing hook calls it with the swinging entity; true cancels the swing. */
     @Override
     public boolean onEntitySwing(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) { net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;

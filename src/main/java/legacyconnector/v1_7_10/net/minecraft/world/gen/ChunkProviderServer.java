@@ -76,16 +76,12 @@ public class ChunkProviderServer implements IChunkProvider {
     }
 
     /**
-     * Forge: loads the chunk now, from its save or by generating it (on the server thread; elsewhere only a loaded chunk is
-     * returned, since a worker waiting for the main thread's chunk cache could deadlock).
+     * Forge: loads the chunk now, from its save or by generating it. The layer loads and waits only inside one explicit action on the
+     * server thread ({@link World#mcc$mayLoadChunks}: a teleporter, a command, a player's packet); elsewhere a chunk nobody has
+     * loaded is the empty chunk, so per-tick code and events never stall the server, and a worker never waits on the main thread.
      */
     public Chunk originalLoadChunk(int x, int z) {
-        Chunk loaded = mcc$world.mcc$chunkOrNull(x, z);
-        if (loaded != null) return loaded;
-        if (mcc$world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level && level.getServer().isSameThread()) {
-            return new Chunk(mcc$world, level.getChunk(x, z));
-        }
-        return null;
+        return provideChunk(x, z);
     }
 
     public static List mcc$get$loadedChunks(ChunkProviderServer p) {

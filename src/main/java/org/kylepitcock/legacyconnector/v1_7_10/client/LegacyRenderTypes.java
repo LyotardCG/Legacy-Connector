@@ -85,6 +85,33 @@ public final class LegacyRenderTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false)), "WATER_MASK");
 
+    /** Untextured geometry with GL_BLEND off: drawn solid whatever its alpha (GL 1.x blends only while GL_BLEND is on). */
+    private static final RenderType UNTEXTURED_SOLID = create("legacyconnector_untextured_solid", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(NO_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    private static final RenderType UNTEXTURED_SOLID_NO_DEPTH = batchingClass(create("legacyconnector_untextured_solid_no_depth",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(NO_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEGACY_NO_DEPTH)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)), "WATER_MASK");
+
+    public static RenderType untexturedSolid() {
+        return UNTEXTURED_SOLID;
+    }
+
+    public static RenderType untexturedSolidNoDepth() {
+        return UNTEXTURED_SOLID_NO_DEPTH;
+    }
+
     /**
      * glBlendFunc(GL_SRC_ALPHA, GL_ONE) with a texture: additive light weighted by alpha (Thaumcraft's aura nodes, beams and
      * glows). The eyes type adds ONE, ONE and ignores alpha, so faint layers stacked into solid white.
@@ -184,6 +211,20 @@ public final class LegacyRenderTypes extends RenderType {
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL)
                     .createCompositeState(false)));
+
+    /** {@link #guiUnlit} with GL_BLEND off: texels drawn opaque (the shader still drops those below 0.1 alpha, the legacy alpha test's default). */
+    private static final Function<ResourceLocation, RenderType> GUI_UNLIT_SOLID = Util.memoize(texture -> create(
+            "legacyconnector_gui_unlit_solid", DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader))
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setTransparencyState(NO_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false)));
+
+    public static RenderType guiUnlitSolid(ResourceLocation texture) {
+        return GUI_UNLIT_SOLID.apply(texture);
+    }
 
     /** Unlit screen quads keep their original blend mode with legacy depth disabled. */
     private static final Function<ResourceLocation, RenderType> GUI_UNLIT_NO_DEPTH_BLEND = Util.memoize(texture -> guiUnlitNoDepthType(texture, true));

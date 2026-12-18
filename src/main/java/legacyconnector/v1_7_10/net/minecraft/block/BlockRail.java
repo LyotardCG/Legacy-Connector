@@ -19,7 +19,7 @@ public class BlockRail extends BlockRailBase {
 
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
-        if (blockIcon == null && mcc$vanilla != null) return mcc$vanillaIcon(meta >= 6 ? "rail_normal_turned" : "rail_normal");
+        if (mcc$ownIcon() == null && mcc$vanilla != null) return mcc$vanillaIcon(meta >= 6 ? "rail_normal_turned" : "rail_normal");
         return blockIcon;
     }
 }

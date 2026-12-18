@@ -115,7 +115,8 @@ public final class BlockAccessView implements IBlockAccess {
         }
         int packed = sky << 20 | Math.max(min, block) << 4;
         if (block > min) noteWorldLight(packed);
-        return packed;
+        // the view stands for 1.7.10's render cache (ChunkCache) here: the last thing of its method is a coremod place; light a hook raises is a glow
+        return CoremodSitesBlockRender.LIGHT_MIXED.listed() ? CoremodSitesBlockRender.light(this, x, y, z, packed) : packed;
     }
 
     /**

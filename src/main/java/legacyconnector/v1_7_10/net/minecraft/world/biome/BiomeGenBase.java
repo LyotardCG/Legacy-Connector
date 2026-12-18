@@ -531,7 +531,12 @@ public class BiomeGenBase {
 
     /** True for biomes created by legacy mods (generated as modern biomes by Legacy Connector). */
     public boolean mcc$isModBiome() {
-        return mcc$owner != null && (mcc$isUnlisted() || biomeID > 39 && (biomeID < 128 || biomeID > 167));
+        // a free id between the vanilla mutated ones is the mod's too (Shadow World's Labyrinth at 138 generated as plains), and so is a
+        // mutated vanilla id that a mod's own biome class took over (its Shadow Taiga at 130 and 132 generated as desert and flower forest);
+        // a mod class in a base vanilla id (0-39) replaces that vanilla biome and stays it
+        if (mcc$owner == null) return false;
+        if (mcc$isUnlisted() || !org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.isVanillaBiomeId(biomeID)) return true;
+        return biomeID >= 128 && !getClass().getName().startsWith("legacyconnector.");
     }
 
     private final boolean mcc$offList;

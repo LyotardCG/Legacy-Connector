@@ -176,6 +176,18 @@ public final class LegacyBiomes {
      * {@code #minecraft:is_overworld}, ...): a legacy biome joins every tag that contains the vanilla biome it is modelled on.
      */
     private static void contributeTags(Map<String, Supplier<byte[]>> out) {
+        Map<String, String> templates = new java.util.LinkedHashMap<>();
+        for (BiomeGenBase b : modBiomes()) {
+            // A biome in no BiomeManager list never generated in a default overworld (it belongs to a mod dimension, like one built on the
+            // plains template for it): it joins no vanilla or common tag, or the overworld's mob spawns, ores and structures that key on
+            // those tags would apply in the dimension too.
+            if (inBiomeManagerList(b)) templates.put(b.mcc$modernId().toString(), "minecraft:" + templateFor(b));
+        }
+        contributeTags(out, templates);
+    }
+
+    /** Biome tags for legacy biomes of any version: each modern biome id joins the tags of its vanilla template ({@code minecraft:plains}). */
+    public static void contributeTags(Map<String, Supplier<byte[]>> out, Map<String, String> templateOf) {
         boolean cache = org.kylepitcock.legacyconnector.core.LegacyConfig.perfBiomeJarCache();
         List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> keys = cache ? TAG_KEYS : null;
         if (keys == null) keys = biomeTagKeys();
@@ -445,7 +457,16 @@ public final class LegacyBiomes {
         long a = rand.nextLong() / 2L * 2L + 1L;
         long b = rand.nextLong() / 2L * 2L + 1L;
         rand.setSeed(chunkX * a + chunkZ * b ^ level.getSeed());
-        legacy.decorate(World.mcc$wrap(level), rand, chunkX << 4, chunkZ << 4);
+        // under the biome's mod lock, as its world generators run: a 1.7.10 biome has one decorator object that keeps the chunk it
+        // decorates in fields (currentWorld, chunk_X, chunk_Z). Two workers decorating the same biome at once (C2ME) made one
+        // decorate the other's region: both wrote the same chunk section ("Accessing PalettedContainer from multiple threads"),
+        // the chunk upgrade failed and the server waited for its spawn area for ever.
+        World world = World.mcc$wrap(level);
+        org.kylepitcock.legacyconnector.core.LegacyModLocks.generation(org.kylepitcock.legacyconnector.core.LegacyModLocks.of(legacy),
+                () -> {
+                    // coremod place BIOME_DECORATOR (ChunkProviderGenerate.populate's biome.decorate call): a hook that decorated leaves the biome's own out
+                    if (!CoremodSitesGen.biomeDecorator(legacy, world, rand, chunkX << 4, chunkZ << 4)) legacy.decorate(world, rand, chunkX << 4, chunkZ << 4);
+                });
         return true;
     }
 

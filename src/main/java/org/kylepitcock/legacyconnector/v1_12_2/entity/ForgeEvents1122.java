@@ -29,6 +29,9 @@ import org.slf4j.LoggerFactory;
  * fishing and critical hits. What 1.12 handlers decide (cancel, results, changed values) is carried back to the modern event.
  */
 public final class ForgeEvents1122 {
+    /** Set while a legacy mod's {@code Entity.changeDimension} runs: the travel then posts the legacy EntityTravelToDimensionEvent, as Forge 1.12 did. */
+    public static final ThreadLocal<Boolean> LEGACY_TRAVEL = new ThreadLocal<>();
+
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Events");
     private static final Map<Class<?>, Long> LAST_WARNING = new ConcurrentHashMap<>();
 
@@ -39,6 +42,7 @@ public final class ForgeEvents1122 {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 event " + event.getClass().getSimpleName() + " handler", null, e);
             long now = System.currentTimeMillis();
             Long last = LAST_WARNING.get(event.getClass());
             if (last == null || now - last > 60_000L) {

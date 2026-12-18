@@ -247,7 +247,10 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
 
     /** The angle (degrees) the view is turned to while sleeping: the bed's side the head lies on (0 when not in bed). */
     public float getBedOrientationInDegrees() {
-        var direction = mcc$player().getBedOrientation();
+        net.minecraft.core.Direction direction;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.BED_ORIENTATION)) {
+            direction = mcc$player().getBedOrientation();
+        }
         if (direction == null) return 0.0F;
         return switch (direction) {
             case SOUTH -> 90.0F;
@@ -681,7 +684,9 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
      * {@code setSpawn}: the bed becomes the spawn point (the modern game set it when the player lay down).
      */
     public void wakeUpPlayer(boolean immediately, boolean updateWorld, boolean setSpawn) {
-        if (mcc$player().isSleeping()) mcc$player().stopSleepInBed(immediately, updateWorld);
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.WAKE)) {
+            if (mcc$player().isSleeping()) mcc$player().stopSleepInBed(immediately, updateWorld);
+        }
     }
 
     /** Forge: the spawn point in the current dimension. */
@@ -714,7 +719,9 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     /** Copies what a respawned (or returning) player keeps from its previous entity (all of it when {@code keepEverything}). */
     public void clonePlayer(EntityPlayer old, boolean keepEverything) {
         if (old != null && mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp && old.mcc$player() instanceof net.minecraft.server.level.ServerPlayer o && sp != o) {
-            sp.restoreFrom(o, keepEverything);
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(sp, org.kylepitcock.legacyconnector.core.swap.SwapSlot.CLONE)) {
+                sp.restoreFrom(o, keepEverything);
+            }
         }
     }
 

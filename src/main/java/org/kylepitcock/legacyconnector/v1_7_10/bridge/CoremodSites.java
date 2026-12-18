@@ -198,7 +198,7 @@ public final class CoremodSites {
 
     /** The 40 levels above which the anvil refuses (container and screen). Values: none. */
     public static final Site ANVIL_MAX_COST = site("anvil maximum cost", new Class<?>[0],
-            "net/minecraft/inventory/ContainerRepair.func_82848_d()V#const:40", "net/minecraft/client/gui/GuiRepair.func_146979_b(II)V#const:40").returns(int.class);
+            "net/minecraft/inventory/ContainerRepair.func_82848_d()V#const:40", "net/minecraft/inventory/ContainerRepair.func_82848_d()V#const:40@2", "net/minecraft/client/gui/GuiRepair.func_146979_b(II)V#const:40").returns(int.class);
 
     /** EntityArrow.onUpdate, first thing. Values: the arrow (as an entity: a hook for arrows is only called with the legacy arrow class). */
     public static final Site ARROW_TICK = site("arrow tick", new Class<?>[] {ENTITY},
@@ -658,7 +658,11 @@ public final class CoremodSites {
                 : entity instanceof net.minecraft.world.entity.projectile.AbstractArrow ? GRAVITY_ARROW : null;
         if (site == null || !site.active()) return gravity;
         double constant = site == GRAVITY_LIVING ? 0.08 : site == GRAVITY_ITEM ? 0.03999999910593033 : 0.05;
-        Object[] values = {EntityBridge.wrap(entity)};
+        return scaleGravity(site, constant, gravity, EntityBridge.wrap(entity));
+    }
+
+    /** The modern gravity scaled by each hook's answer over the constant it stands in for (shared with the other legacy versions' sites). */
+    public static double scaleGravity(Site site, double constant, double gravity, Object... values) {
         for (Bound b : site.bound()) {
             if (!b.combiner && site.call(b, values) instanceof Number n) gravity *= n.doubleValue() / constant;
         }
@@ -943,9 +947,26 @@ public final class CoremodSites {
         return ((Number) STEP_DOWN.modify(1, EntityBridge.wrap(entity), collided, asked)).doubleValue();
     }
 
-    /** {@link #NOCLIP_MOVE}: whether a hook moved the entity. */
+    /**
+     * {@link #NOCLIP_MOVE}: whether a hook moved the entity. In 1.7.10 the replaced call was {@code boundingBox.offset(x, y, z)} inside
+     * {@code if (this.noClip)} and {@code Entity.moveEntity} set {@code posX/posY/posZ} from the moved box right after; mirror that when a hook
+     * offsets {@code boundingBox} without updating the modern position. Spectators are skipped because 1.7.10 had no spectator mode.
+     */
     public static boolean noClipMove(net.minecraft.world.entity.Entity entity, net.minecraft.world.phys.Vec3 move) {
-        return NOCLIP_MOVE.active() && NOCLIP_MOVE.stands(EntityBridge.wrap(entity), move.x, move.y, move.z);
+        if (entity.isSpectator() || !NOCLIP_MOVE.active()) return false;
+        var legacy = EntityBridge.wrap(entity);
+        var box = legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$boundingBox(legacy);
+        double oldMinX = box.minX, oldMinY = box.minY, oldMinZ = box.minZ;
+        double oldMaxX = box.maxX, oldMaxY = box.maxY, oldMaxZ = box.maxZ;
+        double oldX = entity.getX(), oldY = entity.getY(), oldZ = entity.getZ();
+        if (!NOCLIP_MOVE.stands(legacy, move.x, move.y, move.z)) return false;
+        if (entity.getX() == oldX && entity.getY() == oldY && entity.getZ() == oldZ
+                && (box.minX != oldMinX || box.minY != oldMinY || box.minZ != oldMinZ
+                        || box.maxX != oldMaxX || box.maxY != oldMaxY || box.maxZ != oldMaxZ)) {
+            entity.setPos((box.minX + box.maxX) * 0.5D, box.minY, (box.minZ + box.maxZ) * 0.5D);
+            legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$boundingBox(legacy);
+        }
+        return true;
     }
 
     /** {@link #CLOSEST_VULNERABLE}: the hook's player (or none) as the only element, or null when no hook answered. */
@@ -1391,6 +1412,7 @@ public final class CoremodSites {
             for (Bound b : s.hooks) replayed.put(b.name, true);
         }
         Map<String, Integer> missing = new TreeMap<>();
+        Map<String, Integer> handled = new TreeMap<>();
         int total = 0;
         Map<String, Boolean> seen = new HashMap<>();
         for (List<Listed> list : LISTED.values()) {
@@ -1463,7 +1485,8 @@ public final class CoremodSites {
                 LOG.debug("Coremod hook {}.{}{} was not found in the translated mod", className, l.name, l.desc);
                 return null;
             }
-            if (result != null && method.getReturnType() != result) {
+            // returns(Object.class): any reference type (a hook that builds an object of its own mod, e.g. an event to post)
+            if (result != null && (result == Object.class ? method.getReturnType().isPrimitive() || method.getReturnType() == void.class : method.getReturnType() != result)) {
                 LOG.debug("Coremod hook {}.{}{} returns {}, this place wants {}", className, l.name, l.desc, method.getReturnType(), result);
                 return null;
             }

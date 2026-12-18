@@ -105,12 +105,15 @@ public final class GlCompat {
     }
 
     public static void glShaderSourceARB(int shader, ByteBuffer source) {
+        glShaderSource(shader, source);
     }
 
     public static void glShaderSourceARB(int shader, CharSequence source) {
+        glShaderSource(shader, source);
     }
 
     public static void glCompileShaderARB(int shader) {
+        glCompileShader(shader);
     }
 
     public static int glGetObjectParameteriARB(int object, int pname) {

@@ -61,6 +61,10 @@ public class LanguageMap {
      * dye colours with {@code item.fireworksCharge.<colour>} (BuildCraft's "Red Pipe Wire"); 1.21 names them {@code color.minecraft.<colour>}.
      */
     public static String modernKey(String key) {
+        if (key != null && key.startsWith("effect.")) {
+            String effect = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.modernEffectKey(key);
+            return effect == null ? key : effect;
+        }
         if (key == null || !key.startsWith(FIREWORK_COLOUR)) return key;
         String colour = key.substring(FIREWORK_COLOUR.length());
         if (colour.equals("silver")) colour = "light_gray";
@@ -74,13 +78,15 @@ public class LanguageMap {
         if (!language.has(key)) {
             String alias = modernKey(key);
             if (!alias.equals(key) && language.has(alias)) return language.getOrDefault(alias);
+            String old = org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(language, key);
+            if (old != null) return old;
         }
         return language.getOrDefault(key);
     }
 
     public static boolean gameHasKey(String key) {
         var language = net.minecraft.locale.Language.getInstance();
-        return language.has(key) || language.has(modernKey(key));
+        return language.has(key) || language.has(modernKey(key)) || org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(language, key) != null;
     }
 
     public synchronized String translateKey(String key) {

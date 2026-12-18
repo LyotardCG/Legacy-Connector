@@ -29,7 +29,8 @@ import org.slf4j.LoggerFactory;
  * achievement page is a tab (a generated root advancement named after the page); achievements of no page, and those hung off vanilla
  * achievements, go to a tab of their own. Parent chains are kept; the criterion is {@code impossible} and awarded from
  * {@code EntityPlayer.addStat} when the legacy code earns the achievement ({@link #award}), so the advancement and the legacy record agree. The
- * legacy toast stays (the advancements neither toast nor announce).
+ * advancement shows the vanilla toast and chat announcement in place of 1.7.10's "Achievement get!" box; the tab roots, unlocked on
+ * joining, stay silent.
  */
 public final class Achievements1710 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Achievements1710");
@@ -91,7 +92,7 @@ public final class Achievements1710 {
             AchievementPage page = rootPages.get(root);
             Achievement first = page == null || page.getAchievements().isEmpty() ? mods.get(0) : page.getAchievements().get(0);
             JsonObject json = new JsonObject();
-            JsonObject display = display(first);
+            JsonObject display = display(first, false);
             display.addProperty("title", page == null ? "Legacy achievements" : page.getName());
             display.addProperty("description", page == null ? "Achievements of legacy mods" : "Achievements of " + page.getName());
             display.addProperty("background", "minecraft:textures/gui/advancements/backgrounds/stone.png");
@@ -107,7 +108,7 @@ public final class Achievements1710 {
         LOG.info("1.7.10 achievements: {} advancement(s) in {} tab(s) generated", count, roots.size());
     }
 
-    private static JsonObject display(Achievement a) {
+    private static JsonObject display(Achievement a, boolean announce) {
         var legacy = a.theItemStack;
         var stack = legacy == null || legacy.getItem() == null ? net.minecraft.world.item.ItemStack.EMPTY
                 : ItemBridge.toModern(legacy.getItem(), 1, legacy.getItemDamage());
@@ -117,13 +118,14 @@ public final class Achievements1710 {
         JsonObject d = new JsonObject();
         d.add("icon", iconJson);
         d.addProperty("frame", a.getSpecial() ? "goal" : "task");
-        d.addProperty("show_toast", false);
-        d.addProperty("announce_to_chat", false);
+        d.addProperty("show_toast", announce);
+        d.addProperty("announce_to_chat", announce);
         return d;
     }
 
     private static JsonObject advancement(Achievement a, ResourceLocation parent) {
-        JsonObject display = display(a);
+        // earning it pops the game's advancement toast and chat line, as 1.7.10 showed its achievement banner (the tab roots stay quiet)
+        JsonObject display = display(a, true);
         String key = a.getStatName() instanceof ChatComponentTranslation t ? t.getKey() : null;
         JsonObject title = new JsonObject();
         if (key != null) title.addProperty("translate", key);

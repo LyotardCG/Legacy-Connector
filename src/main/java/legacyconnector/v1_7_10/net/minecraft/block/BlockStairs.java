@@ -12,8 +12,30 @@ public class BlockStairs extends Block {
 
     public BlockStairs(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
-        this.field_150149_b = null;
-        this.field_150151_M = 0;
+        // 1.7.10 built each vanilla stair from its full block; mods read the pair back (stairs of a block, a stair's material)
+        String[] model = mcc$vanillaModel(info.legacyName());
+        this.field_150149_b = model == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla(model[0], Block.class);
+        this.field_150151_M = model == null ? 0 : Integer.parseInt(model[1]);
+    }
+
+    /** The full block and metadata 1.7.10 built a vanilla stair from ({@code {name, meta}}), or null for a name that is no vanilla stair. */
+    public static String[] mcc$vanillaModel(String legacyName) {
+        String name = legacyName.substring(legacyName.indexOf(':') + 1);
+        return switch (name) {
+            case "oak_stairs" -> new String[] {"planks", "0"};
+            case "spruce_stairs" -> new String[] {"planks", "1"};
+            case "birch_stairs" -> new String[] {"planks", "2"};
+            case "jungle_stairs" -> new String[] {"planks", "3"};
+            case "acacia_stairs" -> new String[] {"planks", "4"};
+            case "dark_oak_stairs" -> new String[] {"planks", "5"};
+            case "stone_stairs" -> new String[] {"cobblestone", "0"};
+            case "brick_stairs" -> new String[] {"brick_block", "0"};
+            case "stone_brick_stairs" -> new String[] {"stonebrick", "0"};
+            case "nether_brick_stairs" -> new String[] {"nether_brick", "0"};
+            case "sandstone_stairs" -> new String[] {"sandstone", "0"};
+            case "quartz_stairs" -> new String[] {"quartz_block", "0"};
+            default -> null;
+        };
     }
 
     protected BlockStairs(Block model, int modelMeta) {

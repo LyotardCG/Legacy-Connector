@@ -28,7 +28,7 @@ public class ContextCapabilities {
     public final boolean GL_ARB_draw_instanced = true, GL_EXT_draw_instanced = true, GL_APPLE_float_pixels = false;
     public final boolean GL_NV_fog_distance = false, GL_NV_texture_rectangle = false, GL_ATI_texture_float = false,
             GL_KHR_debug = true, GL_AMD_debug_output = false, GL_ARB_debug_output = true;
-    /** Buffer, sync and query features of the core 3.3+ context; shader-related ones stay off for the reason above. */
+    /** Buffer, sync and query features of the core 3.3+ context; shader-storage and separate-program features stay off (legacy GLSL has no such stages). */
     public final boolean GL_EXT_pixel_buffer_object = true, GL_ARB_copy_buffer = true, GL_ARB_draw_elements_base_vertex = true, GL_ARB_sync = true,
             GL_ARB_timer_query = true, GL_ARB_texture_storage = true, GL_ARB_base_instance = true, GL_ARB_multi_draw_indirect = true,
             GL_ARB_buffer_storage = false, GL_ARB_shader_storage_buffer_object = false, GL_APPLE_vertex_array_object = false,

@@ -100,6 +100,13 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
     }
 
     /** Switches the post-processing chain off and frees it. */
+    /**
+     * Draws the world: the modern renderer has drawn it already when legacy code gets here (a coremod hook that stands in for this call from
+     * {@code updateCameraAndRender} runs after the modern world draw, see CoremodSitesShader.RENDER_WORLD), so nothing is left to do.
+     */
+    public void renderWorld(float partialTicks, long finishTimeNano) {
+    }
+
     public void deactivateShader() {
         if (theShaderGroup != null) {
             theShaderGroup.deleteShaderGroup();

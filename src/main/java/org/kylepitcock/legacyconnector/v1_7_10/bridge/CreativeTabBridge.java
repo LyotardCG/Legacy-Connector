@@ -368,7 +368,10 @@ public final class CreativeTabBridge {
                 continue;
             }
             if (tab == null || tab.mcc$vanillaTab() == null) continue;
-            ResourceKey<CreativeModeTab> target = ResourceKey.create(Registries.CREATIVE_MODE_TAB, ResourceLocation.withDefaultNamespace(tab.mcc$vanillaTab()));
+            String tabId = tab.mcc$vanillaTab();
+            // a vanilla tab's path, or a modern mod's tab (namespace:path) a bridged library's legacy tab stands for
+            ResourceKey<CreativeModeTab> target = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
+                    tabId.indexOf(':') >= 0 ? ResourceLocation.parse(tabId) : ResourceLocation.withDefaultNamespace(tabId));
             if (!target.equals(key)) continue;
             List<Object> list = new ArrayList<>();
             try {

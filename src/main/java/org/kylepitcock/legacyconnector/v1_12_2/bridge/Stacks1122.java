@@ -212,7 +212,7 @@ public final class Stacks1122 {
                 if (bucket != null) return bucket;
                 // an item 1.12.2 never had (a post-1.12 vanilla item, a modern mod's): its legacy stand-in, so legacy code can hold, move and hand it back
                 standIn = true;
-                legacy = Vanilla1122.standIn(stack.getItem());
+                legacy = Vanilla1122.standIn(org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignBase("1.12.2", stack.getItem()));
             }
             meta = variant != null ? (Integer) variant[1] : 0;
         }

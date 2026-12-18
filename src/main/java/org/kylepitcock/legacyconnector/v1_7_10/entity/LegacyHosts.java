@@ -224,6 +224,14 @@ public final class LegacyHosts {
         }
     }
 
+    /** NeoForge's EntityType asks {@code trackDeltasSupplier} (a final field set by the builder) whether velocity updates are sent. */
+    private static void patchVelocity(EntityType<?> type, boolean velocity) throws ReflectiveOperationException {
+        java.lang.reflect.Field f = EntityType.class.getDeclaredField("trackDeltasSupplier");
+        f.setAccessible(true);
+        java.util.function.Predicate<EntityType<?>> p = t -> velocity;
+        f.set(type, p);
+    }
+
     private static void patchInt(EntityType<?> type, String field, int value) throws ReflectiveOperationException {
         java.lang.reflect.Field f = EntityType.class.getDeclaredField(field);
         f.setAccessible(true);
@@ -321,7 +329,16 @@ public final class LegacyHosts {
         LegacyHost previous = BINDING.get();
         BINDING.set(host);
         try {
-            Constructor<?> c = cls.getDeclaredConstructor(World.class);
+            Constructor<?> c;
+            try {
+                c = cls.getDeclaredConstructor(World.class);
+            } catch (NoSuchMethodException none) {
+                // weather effects (lightning bolts: Hardcore Ender Expansion's) were never made by EntityList and only have
+                // (World, x, y, z); the host's position is set after construction, as for any spawn packet
+                c = cls.getDeclaredConstructor(World.class, double.class, double.class, double.class);
+                c.setAccessible(true);
+                return (Entity) c.newInstance(World.mcc$wrap(level), 0D, 0D, 0D);
+            }
             c.setAccessible(true);
             return (Entity) c.newInstance(World.mcc$wrap(level));
         } catch (InvocationTargetException e) {
@@ -522,6 +539,7 @@ public final class LegacyHosts {
      */
     static boolean tickFailed(net.minecraft.world.entity.Entity host, Class<?> cls, Throwable t, int consecutive) {
         boolean client = host.level().isClientSide();
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 entity tick on the " + (client ? "client" : "server"), cls, t);
         if (LOGGED_TICK_FAILURES.add(cls.getName() + (client ? "@client:" : "@server:") + t.getClass().getName())) {
             LOG.error("Legacy entity {} failed while ticking on the {} (logged once)", cls.getName(), client ? "client" : "server", t);
         }

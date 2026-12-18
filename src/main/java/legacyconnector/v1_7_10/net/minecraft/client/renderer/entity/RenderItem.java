@@ -106,6 +106,19 @@ public class RenderItem extends Render {
         if (pose == null || buffers == null || mcc$worldIconDepth > 1) return;
         var modern = stack.mcc$displayStack();
         if (modern.isEmpty()) return;
+        if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyItemRenderer.isDrawingInventory(stack.getItem())) {
+            // an IItemRenderer drawing its own stack's plain icon first (it then adds overlays): not the renderer again
+            pose.pushPose();
+            try {
+                pose.translate(x + 8.0F, y + 8.0F, 8.5F + Math.max(0.0F, depth));
+                pose.scale(16.0F, -16.0F, 16.0F);
+                pose.translate(-0.5F, -0.5F, -0.5F);
+                org.kylepitcock.legacyconnector.v1_7_10.client.LegacyItemRenderer.drawPlainIcon(stack, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay());
+            } finally {
+                pose.popPose();
+            }
+            return;
+        }
         pose.pushPose();
         mcc$worldIconDepth++;
         try {

@@ -129,11 +129,34 @@ public class InventoryPlayer implements IInventory {
     }
 
     public NBTTagList writeToNBT(NBTTagList list) {
+        if (player == null) {
+            // detached (no player, so the modern save has no registry access): 1.7.10's own format, Slot 0-35 main, 100-103 armor
+            for (int i = 0; i < 40; i++) {
+                if (mcc$inv.getItem(i).isEmpty()) continue;
+                legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
+                tag.setByte("Slot", (byte) (i < 36 ? i : i - 36 + 100));
+                ItemStack.mcc$wrap(mcc$inv.getItem(i)).writeToNBT(tag);
+                list.appendTag(tag);
+            }
+            return list;
+        }
         mcc$inv.save(list.mcc$modern());
         return list;
     }
 
     public void readFromNBT(NBTTagList list) {
+        if (player == null) {
+            for (int i = 0; i < 40; i++) mcc$inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            for (int i = 0; i < list.tagCount(); i++) {
+                legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag = list.getCompoundTagAt(i);
+                int slot = tag.getByte("Slot") & 255;
+                ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
+                if (stack == null) continue;
+                if (slot < 36) mcc$inv.setItem(slot, stack.mcc$modern());
+                else if (slot >= 100 && slot < 104) mcc$inv.setItem(slot - 100 + 36, stack.mcc$modern());
+            }
+            return;
+        }
         mcc$inv.load(list.mcc$modern());
     }
 

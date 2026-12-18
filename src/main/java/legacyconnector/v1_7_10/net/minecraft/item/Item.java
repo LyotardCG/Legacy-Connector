@@ -48,6 +48,10 @@ public class Item {
 
     /** Non-null for wrappers of vanilla (or modern-only) items. */
     public org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo mcc$vanilla;
+    /** LC: the legacy id registered for this object, plus one (0: none yet); kept in step with the bridge's id table (lock-free idOf). */
+    public volatile int mcc$registeredIdPlusOne;
+    /** LC: a modern-only id, packed with the {@code IdCache} generation it was computed in (0: none). */
+    public volatile long mcc$modernIdCache;
 
     public Item() {
         this.mcc$vanilla = null;
@@ -59,7 +63,16 @@ public class Item {
         this.unlocalizedName = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, info.legacyName());
         this.iconString = info.legacyName();
         ItemBridge.initVanilla(this, info);
+        // what 1.7.10's own registration gave this item (stack sizes, durability and subtypes stay the modern item's: its stacks live in modern inventories)
+        this.mcc$row = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.item(info.legacyName());
+        if (mcc$row != null) {
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(CreativeTabs.class, mcc$row.tab()) instanceof CreativeTabs tab) this.tabToDisplayOn = tab;
+            this.bFull3D = mcc$row.full3D();
+        }
     }
+
+    /** 1.7.10's values for a vanilla item (VanillaObjects1710), or null. */
+    private org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.ItemRow mcc$row;
 
     /** Lets the bridge copy modern properties into a vanilla wrapper. */
     public void mcc$setVanillaProperties(int stackSize, int maxDamage, boolean subtypes) {
@@ -230,6 +243,9 @@ public class Item {
     public int getMaxDamage(ItemStack stack) {
         return getMaxDamage();
     }
+
+    /** Set by the layer: the item declares subtypes but its damage counts wear-like (ItemBridge.wornByDamage). */
+    public boolean mcc$damageCounter;
 
     public boolean isDamageable() {
         return maxDamage > 0 && !hasSubtypes;
@@ -603,6 +619,11 @@ public class Item {
     }
 
     // ------------------------------------------------------------------ rendering (client)
+
+    /** The icon {@code registerIcons} left in {@code itemIcon} (model generation falls back to it when the item's icon methods need a world). */
+    public final IIcon mcc$registeredItemIcon() {
+        return itemIcon;
+    }
 
     public IIcon getIconFromDamage(int damage) {
         // an index-based (1.4.7) item has no icon of its own: registerIcons would only have filled in a placeholder for it

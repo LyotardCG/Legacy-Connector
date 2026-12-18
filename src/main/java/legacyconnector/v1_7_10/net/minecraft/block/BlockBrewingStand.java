@@ -21,7 +21,7 @@ public class BlockBrewingStand extends BlockContainer {
 
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
-        return blockIcon != null ? blockIcon : mcc$vanillaIcon("brewing_stand");
+        return mcc$ownIcon() != null ? blockIcon : mcc$vanillaIcon("brewing_stand");
     }
 
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIconBrewingStandBase() {

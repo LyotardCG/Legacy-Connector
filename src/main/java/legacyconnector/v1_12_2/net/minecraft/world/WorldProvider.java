@@ -163,6 +163,20 @@ public abstract class WorldProvider {
         return nether;
     }
 
+    /**
+     * The dimension type's ambient light of this provider: the brightness of light level 0 in its table, as the Nether's 0.1 comes from its
+     * own table (Erebus lifts it to 0.1 too). Read off a provider that has no world yet; 0 when its table needs one.
+     */
+    public float mcc$ambientLight() {
+        try {
+            generateLightBrightnessTable();
+            float a = lightBrightnessTable != null && lightBrightnessTable.length > 0 ? lightBrightnessTable[0] : 0.0F;
+            return Float.isFinite(a) ? Math.max(0.0F, Math.min(1.0F, a)) : 0.0F;
+        } catch (RuntimeException | LinkageError e) {
+            return 0.0F;
+        }
+    }
+
     public float[] getLightBrightnessTable() {
         return lightBrightnessTable;
     }

@@ -21,8 +21,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Legacy {@code ICommand}s become Brigadier literals with one greedy string argument that is split on spaces,
- * which is exactly the {@code String[] args} the legacy command expects. Players who join afterwards receive
- * the updated command tree automatically.
+ * which is exactly the {@code String[] args} the legacy command expects; the argument suggests what the command's own
+ * {@code addTabCompletionOptions} returns. Players who join afterwards receive the updated command tree automatically.
  */
 public final class CommandBridge1710 {
     private CommandBridge1710() {}
@@ -129,6 +129,28 @@ public final class CommandBridge1710 {
             ctx.getSource().sendFailure(Component.literal("An error occurred while executing legacy command: " + e));
             return 0;
         }
+    }
+
+    /**
+     * The arguments with every legacy mod dimension's level key ({@code lotr:middle_earth}, or {@code legacyconnector:dim/100}) replaced
+     * by its legacy id (the vanilla ones too): commands that read a dimension number ({@code parseInt}) take its name too (docs/wiki/Name-Mappings.md).
+     */
+    static String[] dimensionIds(String[] args) {
+        String[] out = args;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].indexOf(':') <= 0) continue;
+            var location = net.minecraft.resources.ResourceLocation.tryParse(args[i].toLowerCase(java.util.Locale.ROOT));
+            Integer id = location == null ? null : switch (location.toString()) {
+                case "minecraft:overworld" -> Integer.valueOf(0);
+                case "minecraft:the_nether" -> Integer.valueOf(-1);
+                case "minecraft:the_end" -> Integer.valueOf(1); // boxed: the switch stays Integer, a null from idOf is no unboxing
+                default -> org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.idOf(location);
+            };
+            if (id == null) continue;
+            if (out == args) out = args.clone();
+            out[i] = Integer.toString(id);
+        }
+        return out;
     }
 
     static ICommandSender sender(CommandSourceStack source) {

@@ -35,6 +35,11 @@ public class GenLayerHills extends GenLayer {
         return b;
     }
 
+    /**
+     * As 1.7.10's {@code func_75904_a}: where the river noise says so, a biome becomes its mutated variant (id + 128, Sunflower Plains, Ice Spikes,
+     * ...); elsewhere one in three becomes its hills variant (a mutated hills variant on the noise lines), kept only inside the biome. Coremod places
+     * {@code CoremodSitesServer.MUTATION_TRY} (may it mutate) and {@code MUTATION_GET} (to which id) stand at both mutation tests.
+     */
     @Override
     public int[] getInts(int x, int z, int w, int h) {
         int pw = w + 2;

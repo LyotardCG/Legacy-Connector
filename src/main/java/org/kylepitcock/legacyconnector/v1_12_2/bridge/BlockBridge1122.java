@@ -14,6 +14,22 @@ import org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block;
 
 /** Turns 1.12.2 blocks registered through {@code RegistryEvent.Register<Block>} into modern blocks. */
 public final class BlockBridge1122 {
+
+    /** Whether the block's own class (not Block or BlockContainer) overrides hasTileEntity(IBlockState) or createTileEntity. */
+    private static boolean decidesTileEntity(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        try {
+            Class<?> has = block.getClass().getMethod("hasTileEntity", legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
+            Class<?> create = block.getClass().getMethod("createTileEntity", legacyconnector.v1_12_2.net.minecraft.world.World.class, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
+            return !isBase(has) || !isBase(create);
+        } catch (NoSuchMethodException | LinkageError e) {
+            return false;
+        }
+    }
+
+    private static boolean isBase(Class<?> c) {
+        return c == legacyconnector.v1_12_2.net.minecraft.block.Block.class || c == legacyconnector.v1_12_2.net.minecraft.block.BlockContainer.class;
+    }
+
     private static final Map<Block, net.minecraft.world.level.block.Block> MODERN = new IdentityHashMap<>();
 
     private BlockBridge1122() {}

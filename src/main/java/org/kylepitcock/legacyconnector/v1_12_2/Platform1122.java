@@ -194,6 +194,17 @@ public final class Platform1122 implements LegacyPlatform {
         boolean client = FMLEnvironment.dist.isClient();
         List<String[]> targets = new ArrayList<>();
         for (var a : found) targets.add(new String[] {a.clazz().getClassName(), a.memberName()});
+        // the mod class can live outside the mod's own jar (a package several jars carry is merged into one shared jar), where its scan
+        // does not reach: its own @SidedProxy fields are read from the class
+        Class<?> main = mod.instance != null ? mod.instance.getClass() : mod.mainClass;
+        if (main != null) {
+            for (Field f : main.getDeclaredFields()) {
+                if (!f.isAnnotationPresent(SidedProxy.class)) continue;
+                boolean known = false;
+                for (String[] t : targets) known |= t[0].equals(main.getName()) && t[1].equals(f.getName());
+                if (!known) targets.add(new String[] {main.getName(), f.getName()});
+            }
+        }
         for (var t : targets) {
             Class<?> owner;
             try {
@@ -335,17 +346,23 @@ public final class Platform1122 implements LegacyPlatform {
         LegacyModContainer1122.setActive(container);
         try {
             try {
+                org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the code before 1.12.2 registry event " + event.getClass().getSimpleName());
                 container.mcc$bus().post(event);
             } catch (RuntimeException | LinkageError e) {
+                org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (container bus " + event.getClass().getSimpleName() + ")");
                 LOG.warn("{}: a lifecycle listener on the container bus failed for {}: {}", mod.legacyId, event.getClass().getSimpleName(), e.toString());
             }
             for (Method m : handlers(mod.mainClass)) {
                 if (m.getParameterTypes()[0].isInstance(event)) {
                     m.setAccessible(true);
+                    org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + event.getClass().getSimpleName());
                     try {
                         m.invoke(Modifier.isStatic(m.getModifiers()) ? null : mod.instance, event);
                     } catch (java.lang.reflect.InvocationTargetException e) {
+                        org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + event.getClass().getSimpleName() + ")");
                         throw e.getCause() instanceof Exception ex ? ex : new RuntimeException(e.getCause());
+                    } finally {
+                        org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + event.getClass().getSimpleName() + ")");
                     }
                 }
             }
@@ -354,13 +371,18 @@ public final class Platform1122 implements LegacyPlatform {
                 if (!e.getKey().isInstance(event)) continue;
                 Method m = e.getValue();
                 m.setAccessible(true);
+                org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + event.getClass().getSimpleName());
                 try {
                     m.invoke(Modifier.isStatic(m.getModifiers()) ? null : mod.instance, event);
                 } catch (java.lang.reflect.InvocationTargetException ex) {
+                    org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + event.getClass().getSimpleName() + ")");
                     throw ex.getCause() instanceof Exception cause ? cause : new RuntimeException(ex.getCause());
+                } finally {
+                    org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + event.getClass().getSimpleName() + ")");
                 }
             }
         } finally {
+            org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("1.12.2 event " + event.getClass().getSimpleName());
             LegacyModContainer1122.setActive(null);
         }
     }
@@ -525,6 +547,7 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS));
+        injectObjectHolders(); // Forge posted the recipes event last, in init: recipe code reads the potion, sound and enchantment holders
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.RECIPES));
         // vanilla potion types are registry entries before any mod code runs (JSON recipe ingredients and constants name them)
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122R.registerVanillaPotionTypes();
@@ -700,6 +723,8 @@ public final class Platform1122 implements LegacyPlatform {
         StringBuilder sb = new StringBuilder();
         perMod.forEach((k, v) -> sb.append(' ').append(k).append('=').append(v[0]).append('/').append(v[1]));
         LOG.info("1.12.2 items/blocks per mod:{}", sb);
+        String unlisted = org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.unlistedSummary();
+        if (!unlisted.isEmpty()) LOG.info("1.12.2 block subtypes no creative tab lists, registered as items:{}", unlisted);
         String dbg = Flags.DEBUG_ITEMS.get();
         if (dbg != null) {
             StringBuilder ids = new StringBuilder();

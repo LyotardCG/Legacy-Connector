@@ -54,7 +54,6 @@ public abstract class EntityPlayer extends EntityLivingBase {
     @Deprecated
     public int xpCooldown;
     /** The distance walked until the next footstep sound (1.12 kept it in the entity; the modern game plays steps itself). */
-    public int nextStepDistance = 1;
     @Deprecated
     public double chasingPosX;
     @Deprecated
@@ -292,7 +291,9 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public boolean isSpectator() {
-        return mcc$player().isSpectator();
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
+            return mcc$player().isSpectator();
+        }
     }
 
     public boolean isCreative() {
@@ -354,7 +355,9 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     @Override
     public float getEyeHeight() {
-        return mcc$player().getEyeHeight();
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+            return mcc$player().getEyeHeight();
+        }
     }
 
     public float getDefaultEyeHeight() {
@@ -477,6 +480,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public void attackTargetEntityWithCurrentItem(Entity target) {
+        // coremod hook site (no-op unless listed): the sweep check of the game's attack (PlayerGame1122Mixin, CoremodSitesGame1122.SWEEPS)
         if (target != null && target.mcc$entity != null) mcc$player().attack(target.mcc$entity);
     }
 
@@ -532,7 +536,9 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public void wakeUpPlayer(boolean immediately, boolean updateWorldFlag, boolean setSpawn) {
-        mcc$player().stopSleepInBed(immediately, updateWorldFlag);
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.WAKE)) {
+            mcc$player().stopSleepInBed(immediately, updateWorldFlag);
+        }
     }
 
     public BlockPos getBedLocation() {
@@ -768,6 +774,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     /** Whether the player shows a skin layer (the client's skin customisation). */
     public boolean isWearing(EnumPlayerModelParts part) {
+        // coremod hook site (no-op unless listed): the game's isModelPartShown (PlayerGame1122Mixin, CoremodSitesGame1122.MODEL_PART_SHOWN)
         return part != null && mcc$player().isModelPartShown(part.mcc$modern());
     }
 
@@ -786,7 +793,10 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     /** The yaw a sleeping player faces in its bed (1.12: south 90, north 270, east 180, west 0). */
     public float getBedOrientationInDegrees() {
-        var d = mcc$player().getBedOrientation();
+        net.minecraft.core.Direction d;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.BED_ORIENTATION)) {
+            d = mcc$player().getBedOrientation();
+        }
         if (d == null) return 0.0F;
         return switch (d) {
             case SOUTH -> 90.0F;

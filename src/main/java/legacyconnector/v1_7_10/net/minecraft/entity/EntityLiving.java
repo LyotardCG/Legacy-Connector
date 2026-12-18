@@ -67,6 +67,11 @@ public abstract class EntityLiving extends EntityLivingBase {
         super(modern);
         this.tasks = new EntityAITasks();
         this.targetTasks = new EntityAITasks();
+        // tasks mods add to a modern mob (vanilla's, or another mod's) run as its goals
+        if (modern instanceof org.kylepitcock.legacyconnector.mixin.MobGoalsAccess goals) {
+            this.tasks.mcc$host(goals.legacyconnector$goals(), false);
+            this.targetTasks.mcc$host(goals.legacyconnector$targets(), true);
+        }
     }
 
     private Mob mcc$mob() {

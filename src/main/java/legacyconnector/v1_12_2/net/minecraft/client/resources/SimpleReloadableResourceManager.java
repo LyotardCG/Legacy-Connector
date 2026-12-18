@@ -16,8 +16,6 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  */
 public class SimpleReloadableResourceManager implements IReloadableResourceManager {
     private final List<IResourceManagerReloadListener> reloadListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** Alias retained for mods that reflected the earlier shim field. */
-    private final List<IResourceManagerReloadListener> listeners = reloadListeners;
     /** Per-domain pack stacks mods add their own packs to; lookups ask them first. */
     public final java.util.Map<String, FallbackResourceManager> domainResourceManagers = new java.util.concurrent.ConcurrentHashMap<>();
     public final legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer rmMetadataSerializer;
@@ -28,11 +26,25 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     public SimpleReloadableResourceManager(legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer serializer) {
         this.rmMetadataSerializer = serializer;
-        SERIALIZER = serializer;
+        Mcc.SERIALIZER = serializer;
     }
 
-    /** The serializer of the game's resource manager (sections mods registered); the lookups of {@link #find} answer metadata with it. */
-    private static volatile legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer SERIALIZER;
+    /**
+     * The layer's own state, kept out of this class's declared fields: 1.12 mods find fields of this class by type (IC2's resource profiles take
+     * the one {@code Map}, the domain managers, and give up when there are two), so the class declares only the fields 1.12's had.
+     */
+    private static final class Mcc {
+        /** The serializer of the game's resource manager (sections mods registered); the lookups of {@link #find} answer metadata with it. */
+        static volatile legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer SERIALIZER;
+        static final java.util.Map<Object, java.util.Map<String, java.util.Optional<java.util.Set<String>>>> NAMES =
+                java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+        /** The loader proves its own single-archive files; if unavailable, keep the full lookup. */
+        static final java.lang.reflect.Method ARCHIVE_NAMESPACE_CHECK = archiveNamespaceCheck();
+        static volatile ArchiveIndex ARCHIVE_INDEX;
+        /** Listeners told at the start of a reload, per manager (see {@link #mcc$reloading}). */
+        static final java.util.Map<SimpleReloadableResourceManager, Set<IResourceManagerReloadListener>> TOLD =
+                java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    }
 
     /** Whether a pack was added for one of its domains (not a 1.12 method). */
     public boolean mcc$has(IResourcePack pack) {
@@ -48,8 +60,18 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
     }
 
+    /** Lists a mod's own pack in its domains' stacks, as 1.12's reload did; the stacks' lookups skip it (the game serves those files). */
+    public void mcc$addModPack(IResourcePack pack) {
+        if (pack == null) return;
+        for (String domain : pack.getResourceDomains()) {
+            domainResourceManagers.computeIfAbsent(domain, d -> new FallbackResourceManager(rmMetadataSerializer)).mcc$addServed(pack);
+        }
+    }
+
     /** Listeners told at the start of this reload (see {@link #mcc$reloading}); the notification queued when they registered must not repeat it. */
-    private final Set<IResourceManagerReloadListener> toldBeforeStitch = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private Set<IResourceManagerReloadListener> toldBeforeStitch() {
+        return Mcc.TOLD.computeIfAbsent(this, k -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+    }
 
     @Override
     public void registerReloadListener(IResourceManagerReloadListener listener) {
@@ -64,10 +86,10 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
      * once the game has reloaded ({@link #mcc$reloaded}).
      */
     public void mcc$reloading() {
-        ARCHIVE_INDEX = null;
+        Mcc.ARCHIVE_INDEX = null;
         for (var l : reloadListeners) {
-            synchronized (toldBeforeStitch) {
-                toldBeforeStitch.add(l);
+            synchronized (toldBeforeStitch()) {
+                toldBeforeStitch().add(l);
             }
             notify(l, false);
         }
@@ -75,8 +97,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     /** Called after the game reloaded its resources. */
     public void mcc$reloaded() {
-        synchronized (toldBeforeStitch) {
-            toldBeforeStitch.clear();
+        synchronized (toldBeforeStitch()) {
+            toldBeforeStitch().clear();
         }
         for (var l : reloadListeners) notify(l, false);
     }
@@ -84,9 +106,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     private void notify(IResourceManagerReloadListener listener, boolean registration) {
         Runnable run = () -> {
             if (registration) {
-                synchronized (toldBeforeStitch) {
+                synchronized (toldBeforeStitch()) {
                     // the reload already told it, after which the state it rebuilds was filled: this stale call must not clear it
-                    if (toldBeforeStitch.contains(listener)) return;
+                    if (toldBeforeStitch().contains(listener)) return;
                 }
             }
             try {
@@ -193,9 +215,9 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     }
 
     private static boolean archiveMayContain(Object file, String namespace) {
-        if (ARCHIVE_NAMESPACE_CHECK == null) return true;
+        if (Mcc.ARCHIVE_NAMESPACE_CHECK == null) return true;
         try {
-            return (boolean) ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
+            return (boolean) Mcc.ARCHIVE_NAMESPACE_CHECK.invoke(null, file, namespace);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return true;
         }
@@ -280,7 +302,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         @Override
         @SuppressWarnings("unchecked")
         public <T extends legacyconnector.v1_12_2.net.minecraft.client.resources.data.IMetadataSection> T getMetadata(String sectionName) {
-            return mcmeta == null ? null : (T) legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer.mcc$parse(SERIALIZER, mcmeta, sectionName);
+            return mcmeta == null ? null : (T) legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer.mcc$parse(Mcc.SERIALIZER, mcmeta, sectionName);
         }
 
         @Override

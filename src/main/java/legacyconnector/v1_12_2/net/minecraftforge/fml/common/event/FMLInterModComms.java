@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.event;
 
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +66,17 @@ public class FMLInterModComms {
         return list == null ? com.google.common.collect.ImmutableList.of() : com.google.common.collect.ImmutableList.copyOf(list);
     }
 
+    /** A message a mod of another legacy version sent to {@code modId} (see CrossImc): a String, a modern CompoundTag or a modern ItemStack. */
+    public static void mcc$receive(String modId, String key, Object value, String sender) {
+        Object v = value;
+        if (value instanceof net.minecraft.nbt.CompoundTag tag) v = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(tag);
+        else if (value instanceof net.minecraft.world.item.ItemStack stack) v = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
+        if (v == null) return;
+        IMCMessage message = new IMCMessage(key, v);
+        message.sender = sender;
+        QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);
+    }
+
     public static List<IMCMessage> mcc$drain(String legacyId) {
         List<IMCMessage> list = QUEUE.remove(legacyId.toLowerCase(java.util.Locale.ROOT));
         return list == null ? new ArrayList<>() : list;
@@ -90,6 +102,11 @@ public class FMLInterModComms {
         IMCMessage(String key, Object value) {
             this.key = key;
             this.value = value;
+        }
+
+        /** FML: {@code private void setSender(ModContainer)}. */
+        private void setSender(ModContainer activeModContainer) {
+            this.sender = activeModContainer == null ? null : activeModContainer.getModId();
         }
 
         public String getSender() {

@@ -56,7 +56,11 @@ public class PlayerManager {
     public void addPlayer(EntityPlayerMP player) {
     }
 
+    /** Set when {@code updatePlayerPertinentChunks} ran (the modern game moves the player's chunk view; coremod hooks decide whether it does). */
+    public static final ThreadLocal<Boolean> MCC_UPDATED = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     public void updatePlayerPertinentChunks(EntityPlayerMP player) {
+        MCC_UPDATED.set(Boolean.TRUE);
     }
 
     public void filterChunkLoadQueue(EntityPlayerMP player) {

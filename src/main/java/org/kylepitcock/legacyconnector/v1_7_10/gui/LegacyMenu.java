@@ -58,6 +58,19 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     private boolean inClick;
 
+    /** 1.7.10's click mode of a modern click type. */
+    private static int legacyMode(ClickType type) {
+        return switch (type) {
+            case PICKUP -> 0;
+            case QUICK_MOVE -> 1;
+            case SWAP -> 2;
+            case CLONE -> 3;
+            case THROW -> 4;
+            case QUICK_CRAFT -> 5;
+            case PICKUP_ALL -> 6;
+        };
+    }
+
     /**
      * A stack a click used up stays behind as a stack of size 0. Modern screens draw it as nothing and the server, which sees it as empty
      * too, never resends the slot; but a mod GUI that draws slots and the mouse stack itself gets the legacy view of it and draws its icon
@@ -103,6 +116,7 @@ public class LegacyMenu extends AbstractContainerMenu {
             if (r.mainClass == null || r.mainClass.getModule() != cls.getModule() || r.mainClass.getClassLoader() != loader) continue;
             String v = r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : r.version;
             if ("1.2.5".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_2_5;
+            if ("1.7.2".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_7_2;
             if ("1.4.7".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_4_7;
             return null;
         }
@@ -155,8 +169,11 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     @Override
     public boolean canTakeItemForPickAll(net.minecraft.world.item.ItemStack stack, net.minecraft.world.inventory.Slot slot) {
-        if (slot instanceof LegacySlot legacySlot && (legacySlot.isAm2SpellBook() || preDragEra && isPhantom(legacySlot.legacy())
-                || !legacy.func_94530_a(ItemStack.mcc$wrap(stack), legacySlot.legacy()))) return false;
+        if (slot instanceof LegacySlot legacySlot) {
+            if (legacySlot.isAm2SpellBook() || preDragEra && isPhantom(legacySlot.legacy())) return false;
+            // 1.7.10's double-click collect asked the container (func_94530_a, "can merge slot"): a ghost-item grid opts out there
+            if (!stack.isEmpty() && !legacy.func_94530_a(ItemStack.mcc$wrap(stack), legacySlot.legacy())) return false;
+        }
         return super.canTakeItemForPickAll(stack, slot);
     }
 

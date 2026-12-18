@@ -110,6 +110,7 @@ public class TextureManager implements ITickable {
 
     /** The real GL id for an {@link #allocateAndSetupTexture} handle (the image is uploaded on first use, on the render thread); other ids unchanged. */
     public int mcc$resolve(int id) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) return org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id); // made on a loader thread
         if (id < 0x50000000 || id >= 0x60000000) return id;
         Integer real = mcc$uploaded.get(id);
         if (real != null) return real;
@@ -298,7 +299,7 @@ public class TextureManager implements ITickable {
 
     private boolean mcc$register(net.minecraft.client.renderer.texture.TextureManager manager, ResourceLocation location,
             net.minecraft.resources.ResourceLocation modern, ITextureObject texture) {
-        var wrapper = new org.kylepitcock.legacyconnector.v1_7_10.client.LegacyGlTexture(texture);
+        var wrapper = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyGlTexture.of(texture);
         try {
             manager.register(modern, wrapper);
         } catch (RuntimeException | LinkageError e) {

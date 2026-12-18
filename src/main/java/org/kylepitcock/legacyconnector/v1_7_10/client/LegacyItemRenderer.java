@@ -112,10 +112,17 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                 // 1.4.7/1.5.2 face renderers take tile indices of "the bound sheet" (RenderContext.sheet): one left by an earlier draw on this thread made
                 // Thermal Expansion 1.4.7's Machine Frame draw the vanilla terrain tile (sandstone, #248); with none they use the block's own file.
                 RenderContext.setSheet(ownSheet(view));
+                if (type != ItemRenderType.ENTITY) {
+                    // ForgeHooksClient.renderInventoryItem, RenderBiped/RenderPlayer and renderItemInFirstPerson set the stack's colour (pass 0) first:
+                    // a renderer that draws a tinted item without setting it (dyed or coloured variants) drew white
+                    int rgb = view.getItem().getColorFromItemStack(view, 0);
+                    RenderContext.color((rgb >> 16 & 255) / 255.0F, (rgb >> 8 & 255) / 255.0F, (rgb & 255) / 255.0F, 1.0F);
+                }
             } catch (RuntimeException | LinkageError e) {
                 logOnce(renderer.getClass().getName() + "#bind", e);
             }
             Object[] data;
+            boolean flatInventory = false;
             switch (type) {
                 case INVENTORY -> {
                     if (helper(renderer, type, view, ItemRendererHelper.INVENTORY_BLOCK)) {
@@ -171,6 +178,22 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
      * for locked suits in slots only, and were invisible when dropped, worn on a stand or held): the icon as a sprite one pixel
      * thick, where item/generated puts it.
      */
+    private static final ThreadLocal<Object> DRAWING = new ThreadLocal<>();
+
+    /**
+     * Whether an {@code IItemRenderer} is drawing a slot icon of this item right now. A renderer that draws its item's plain icon first through
+     * {@code RenderItem.renderItemIntoGUI(stack)} (Caveworld's tools, then a small base-tool icon and a level on top) meant the icon: in 1.7.10 that
+     * call did not ask the renderer again, so it must not here either (it drew the renderer's overlays again and never the icon).
+     */
+    public static boolean isDrawingInventory(legacyconnector.v1_7_10.net.minecraft.item.Item item) {
+        return item != null && DRAWING.get() == item;
+    }
+
+    /** The stack's plain icon in the 0..1 square of an item model (what a slot draws when no renderer is asked), for {@code RenderItem}'s self-draw. */
+    public static void drawPlainIcon(ItemStack view, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        renderIcon(view, pose, buffers, light, overlay);
+    }
+
     private static void renderIcon(ItemStack view, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var item = view.getItem();
         pose.pushPose();
@@ -227,6 +250,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             long before = RenderContext.quadCount();
             boolean debug = context == ItemDisplayContext.GUI && DEBUG_BOUNDS;
             if (debug) RenderContext.setBounds(new double[] {1e9, 1e9, 1e9, -1e9, -1e9, -1e9});
+            if (renderBlocks.useInventoryTint) legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$inventoryTint(block, view.getItemDamage(), 1.0F);
             itemBounds(block);
             handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
             if (debug) {
@@ -254,6 +278,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final boolean DEBUG_BOUNDS = Flags.DEBUG_ITEM_BOUNDS.on() || System.getenv("LC_DEBUG") != null;
 
     private static void logOnce(String renderer, Throwable e) {
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 item renderer", null, e);
         if (LOGGED.add(renderer)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").error("Legacy item renderer {} failed (logged once)", renderer, e);
     }
 

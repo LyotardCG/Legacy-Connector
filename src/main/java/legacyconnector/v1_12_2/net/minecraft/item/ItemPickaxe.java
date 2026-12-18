@@ -13,10 +13,27 @@ public class ItemPickaxe extends ItemTool {
     @Override
     public boolean canHarvestBlock(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         try {
-            return mcc$effective("pickaxe", state) && (toolMaterial == null ? 0 : toolMaterial.getHarvestLevel()) >= mcc$requiredLevel(state);
+            if (state == null) return false;
+            int level = toolMaterial == null ? 0 : toolMaterial.getHarvestLevel();
+            var block = state.getBlock();
+            // a block 1.12.2 never had (a modern one standing in): the modern mineable tag and tier
+            if (mcc$modernOnly(block)) return mcc$effective("pickaxe", state) && level >= mcc$requiredLevel(state);
+            // 1.12.2: obsidian needs diamond; diamond, emerald, gold and redstone need iron; iron and lapis need stone
+            if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.OBSIDIAN) return level == 3;
+            if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.DIAMOND_BLOCK || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.DIAMOND_ORE || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.EMERALD_ORE || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.EMERALD_BLOCK
+                    || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.GOLD_BLOCK || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.GOLD_ORE || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.REDSTONE_ORE || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.LIT_REDSTONE_ORE) return level >= 2;
+            if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.IRON_BLOCK || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.IRON_ORE || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.LAPIS_BLOCK || block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.LAPIS_ORE) return level >= 1;
+            var m = state.getMaterial();
+            return m == legacyconnector.v1_12_2.net.minecraft.block.material.Material.ROCK || m == legacyconnector.v1_12_2.net.minecraft.block.material.Material.IRON || m == legacyconnector.v1_12_2.net.minecraft.block.material.Material.ANVIL;
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+    }
+
+    /** A modern block with no 1.12.2 original (not in the vanilla table, not a legacy mod's block): its tags answer, not 1.12's rules. */
+    static boolean mcc$modernOnly(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        return block != null && block.mcc$vanilla == null && block.mcc$modern instanceof net.minecraft.world.level.block.Block
+                && !(block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block);
     }
 
     /** 1.12: every block of rock, iron or anvil material is mined at the tool material's speed, whatever tool the block names. */

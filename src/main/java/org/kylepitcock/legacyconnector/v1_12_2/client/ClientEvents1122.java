@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_12_2.client;
 
+import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -160,6 +161,7 @@ public final class ClientEvents1122 {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError ex) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 client event " + what + " handler", null, ex);
             if (FAILURES.merge(what + ex, 1, Integer::sum) == 1) LOG.warn("A legacy {} handler failed (reported once): {}", what, ex.toString());
             return false;
         }
@@ -180,6 +182,8 @@ public final class ClientEvents1122 {
     // ---------------------------------------------------------------- HUD
 
     private static boolean wantsHud() {
+        // 1.12's renderGameOverlay (and its events) was skipped while the HUD is hidden (F1)
+        if (Minecraft.getInstance().options.hideGui && Minecraft.getInstance().screen == null) return false;
         return wants(RenderGameOverlayEvent.Pre.class) || wants(RenderGameOverlayEvent.Post.class);
     }
 
@@ -476,7 +480,9 @@ public final class ClientEvents1122 {
             biped.leftArmPose = legacyPose(humanoid.leftArmPose);
             biped.rightArmPose = legacyPose(humanoid.rightArmPose);
         }
-        RenderContext.beginWorld(atCamera(e.getPoseStack(), at), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+        var cam = atCamera(e.getPoseStack(), at);
+        var before = new org.joml.Matrix4f(cam.last().pose());
+        RenderContext.beginWorld(cam, e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
         try {
             if (post(new RenderLivingEvent.Pre<>(living, renderer, partial, at[0], at[1], at[2]), "living render")) {
                 e.setCanceled(true);

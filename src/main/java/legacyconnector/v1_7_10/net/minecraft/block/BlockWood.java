@@ -25,7 +25,7 @@ public class BlockWood extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_150095_b == null) return super.getIcon(side, meta);
+        if (field_150095_b == null || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (meta < 0 || meta >= field_150095_b.length) meta = 0;
         return field_150095_b[meta];
     }
@@ -38,6 +38,13 @@ public class BlockWood extends Block {
     @Override
     public void getSubBlocks(Item item, CreativeTabs tab, List list) {
         for (int i = 0; i < field_150096_a.length; ++i) list.add(new ItemStack(item, 1, i));
+    }
+
+    @Override
+    public void mcc$fillMissingVanillaIcons() {
+        String[] names = new String[field_150096_a.length];
+        for (int i = 0; i < names.length; i++) names[i] = "planks_" + field_150096_a[i];
+        field_150095_b = mcc$fillIcons(field_150095_b, names);
     }
 
     @Override

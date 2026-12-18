@@ -41,6 +41,18 @@ public class ServerConfigurationManager {
         return true;
     }
 
+    /** Minecraft 1.7.2 name of {@link #getPlayerByUsername} (1.7.6 renamed it when player identity moved to UUIDs). */
+    public EntityPlayerMP getPlayerForUsername(String name) {
+        return getPlayerByUsername(name);
+    }
+
+    /** Minecraft 1.7.2: whether the player of that name is an operator (1.7.6 asks with the {@code GameProfile}, {@link #func_152596_g}). */
+    public boolean isPlayerOpped(String name) {
+        if (name == null) return false;
+        for (String op : getOppedPlayerNames()) if (op.equalsIgnoreCase(name)) return true;
+        return false;
+    }
+
     public EntityPlayerMP getPlayerByUsername(String name) {
         var p = mcc$server.mcc$modern().getPlayerList().getPlayerByName(name);
         return p == null ? null : (EntityPlayerMP) EntityBridge.wrap(p);

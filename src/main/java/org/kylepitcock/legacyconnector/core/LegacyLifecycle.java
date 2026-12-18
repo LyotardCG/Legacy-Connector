@@ -26,6 +26,11 @@ import org.slf4j.LoggerFactory;
  * postInit
  * loadComplete / IMC                       FMLCommonSetupEvent (main thread via enqueueWork)
  * </pre>
+ *
+ * <p>A hosted mod whose classes native 1.21.1 mods call (the loader's {@code legacyconnector.nativeCalled}) runs its postInit and loadComplete
+ * later, in {@code InterModEnqueueEvent}'s work queue: after every mod's common setup, where native mods register with the library as its
+ * 1.21.1 release allows (an API that closes registration at postInit, such as a driver registry, still takes them). What such a mod registers
+ * in postInit comes after the registries are frozen and is left out, counted as {@code late_registration} in the problems report.
  */
 public final class LegacyLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
@@ -254,10 +259,13 @@ public final class LegacyLifecycle {
             }
             boolean numericIds = mod.version.equals("1.6.4") || mod.version.equals("1.5.2") || mod.version.equals("1.4.7");
             String previousIds = numericIds ? legacyconnector.v1_6_4.net.minecraft.util.Ids.enter(mod.version, mod.mainClass == null ? null : mod.mainClass.getClassLoader(), mod.mainClass) : null;
+            org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + name);
             try {
                 if (mod.mainClass != null) thread.setContextClassLoader(mod.mainClass.getClassLoader());
                 phase.run(mod);
             } catch (Throwable t) {
+                // the failure must be logged: a mod that broke log4j's state on this thread would make that log call throw out of the phase
+                org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + name + ")");
                 String clash = foreignApiMismatch(mod, name, t);
                 if (clash != null) {
                     // The mod's integration code called the API of ANOTHER legacy mod in a shape that mod's loaded version does not have (a 1.6.4 mod

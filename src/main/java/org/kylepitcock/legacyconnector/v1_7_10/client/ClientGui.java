@@ -212,12 +212,27 @@ public final class ClientGui {
      * Progress bar values that arrived before their container was the player's open menu (IC2 sends its first values when it adds the
      * player as a listener, and sends a value again only when it changes: a dropped first value left a full BatBox showing 0).
      */
+    private static final java.util.Set<Class<?>> FAILED_BARS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A legacy container's updateProgressBar that throws (a Thaumcraft furnace container whose client tile was not found) loses that
+     * value only: thrown out of the payload handler it made NeoForge drop the connection ("Network Protocol Error"). Logged once per class.
+     */
+    private static void applyBar(LegacyMenu menu, int id, int value) {
+        try {
+            menu.legacy().updateProgressBar(id, value);
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILED_BARS.add(menu.legacy().getClass()))
+                LoggerFactory.getLogger("LegacyConnector/Gui").warn("Progress bar {} of {} failed; value dropped", id, menu.legacy().getClass().getName(), e);
+        }
+    }
+
     private static final java.util.ArrayDeque<int[]> PENDING_BARS = new java.util.ArrayDeque<>();
 
     public static void progressBar(int windowId, int id, int value) {
         var p = Minecraft.getInstance().player;
         if (p != null && p.containerMenu instanceof LegacyMenu menu && menu.containerId == windowId) {
-            menu.legacy().updateProgressBar(id, value);
+            applyBar(menu, id, value);
             return;
         }
         synchronized (PENDING_BARS) {
@@ -233,7 +248,7 @@ public final class ClientGui {
             all = PENDING_BARS.toArray(new int[0][]);
             PENDING_BARS.clear();
         }
-        for (int[] bar : all) if (bar[0] == windowId) menu.legacy().updateProgressBar(bar[1], bar[2]);
+        for (int[] bar : all) if (bar[0] == windowId) applyBar(menu, bar[1], bar[2]);
     }
 
     /** True if a class below the shim overrides the named method. */

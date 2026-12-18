@@ -210,6 +210,7 @@ public class ReflectionHelper {
                 // a plain field
             }
         }
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectGet(f, instance); // a field a legacy coremod added to the game class
         return f.get(instance);
     }
 
@@ -230,7 +231,8 @@ public class ReflectionHelper {
             if (java.lang.reflect.Modifier.isFinal(f.getModifiers()) && java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
                 org.kylepitcock.legacyconnector.core.StaticFields.set(f, value);
             } else {
-                f.set(instance, value);
+                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
+                else f.set(instance, value);
             }
         } catch (ReflectiveOperationException e) {
             throw new UnableToAccessFieldException(fieldNames, e);

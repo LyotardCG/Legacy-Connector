@@ -89,6 +89,7 @@ public final class RenderContext {
         VertexConsumer lineBuffer;
         boolean lineBufferDepth;
         float lineBufferWidth;
+        int lineBufferProgram;
         /** glLineWidth as the mod last set it, 0 if it set none. */
         float lineWidth;
         final Deque<Frame> frames = new ArrayDeque<>();

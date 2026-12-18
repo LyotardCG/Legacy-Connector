@@ -62,9 +62,15 @@ public final class ItemCallbacks {
         World world = World.mcc$wrap(ctx.getLevel());
         float hx = (float) (h.x - pos.getX()), hy = (float) (h.y - pos.getY()), hz = (float) (h.z - pos.getZ());
         int side = ctx.getClickedFace().get3DDataValue();
-        boolean done = first
-                ? legacy.onItemUseFirst(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz)
-                : legacy.onItemUse(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz);
+        boolean done;
+        AutoCloseable aim = org.kylepitcock.legacyconnector.core.ClickAim.begin(ctx.getPlayer(), h);
+        try {
+            done = first
+                    ? legacy.onItemUseFirst(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz)
+                    : legacy.onItemUse(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz);
+        } finally {
+            org.kylepitcock.legacyconnector.core.ClickAim.end(aim);
+        }
         return done ? InteractionResult.sidedSuccess(ctx.getLevel().isClientSide) : InteractionResult.PASS;
     }
 
@@ -229,6 +235,13 @@ public final class ItemCallbacks {
     }
 
     private static final java.util.Set<String> NAME_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /**
+     * Set while the load-time diagnostics read every item's name, before any world or player exists. 1.7.10 only built names in
+     * play, so names that read the client player (progression-gated names) or state a mod's init changes later fail there; the
+     * fallback name is used and the failure is not logged (a failure in play still is).
+     */
+    public static final ThreadLocal<Boolean> QUIET_NAMES = new ThreadLocal<>();
+    private static final java.util.Set<String> TOOLTIP_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.concurrent.atomic.AtomicInteger TOOLTIP_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -240,12 +253,14 @@ public final class ItemCallbacks {
         String name = new String(out.isEmpty() ? stack.getHoverName().getString() : out.get(0).getString());
         lines.add(name);
         try {
+            org.kylepitcock.legacyconnector.v1_7_10.client.ItemDrawHooks.before(view);
             legacy.addInformation(view, ClientPlayer.get(), lines, flag.isAdvanced());
         } catch (RuntimeException | LinkageError e) {
             // The creative search builds every tooltip before a world (and a player) exists, and mods dereference
             // both; a broken tooltip must never take the game down.
-            if (TOOLTIP_FAILURES.incrementAndGet() <= 5) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Tooltip of {} failed: {}", legacy, e.toString());
+            // once per item class with the stack (the failing code is often another mod's handler or hook, not the item's own)
+            if (QUIET_NAMES.get() == null && (TOOLTIP_FAILED.add(legacy.getClass().getName()) || TOOLTIP_FAILURES.incrementAndGet() <= 5)) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").warn("Tooltip of {} ({}) failed: {}", legacy, legacy.getClass().getName(), e.toString(), e);
             }
         }
         // 1.7.10's getItemToolTip drew every line below the name in grey (a formatting code in the line still wins)

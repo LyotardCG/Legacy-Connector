@@ -102,7 +102,8 @@ public final class FiskHeroesClient {
     // ------------------------------------------------------------------ camera
 
     private static void onCameraAngles(ViewportEvent.ComputeCameraAngles e) {
-        if (!enabled() || Minecraft.getInstance().player == null || e.getCamera().getEntity() != Minecraft.getInstance().player) return;
+        var player = Minecraft.getInstance().player;
+        if (!enabled() || player == null || player.isSpectator() || e.getCamera().getEntity() != player) return;
         try {
             CAMERA.identity();
             orient.invoke(null, renderProxy, (float) e.getPartialTick());

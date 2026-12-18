@@ -91,6 +91,10 @@ public abstract class TileEntity implements ICapabilityProvider {
     }
 
     public double getDistanceSq(double x, double y, double z) {
+        // both where they show in the world: a tile entity on a ship measures from the ship (see WorldPositions)
+        if (org.kylepitcock.legacyconnector.core.WorldPositions.active() && world != null) {
+            return org.kylepitcock.legacyconnector.core.WorldPositions.distanceSq(world.mcc$levelObject(), pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, x, y, z);
+        }
         double dx = pos.getX() + 0.5D - x;
         double dy = pos.getY() + 0.5D - y;
         double dz = pos.getZ() + 0.5D - z;
@@ -308,7 +312,6 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     @Override
     public boolean hasCapability(Capability<?> capability, EnumFacing facing) {
-        if (capability == null) return false;
         for (ICapabilityProvider p : mcc$caps().values()) {
             if (p.hasCapability(capability, facing)) return true;
         }
@@ -317,7 +320,6 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     @Override
     public <T> T getCapability(Capability<T> capability, EnumFacing facing) {
-        if (capability == null) return null;
         for (ICapabilityProvider p : mcc$caps().values()) {
             T t = p.getCapability(capability, facing);
             if (t != null) return t;

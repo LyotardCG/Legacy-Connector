@@ -45,6 +45,9 @@ public final class DeferredGenWrites {
     /** Stand-ins for the tile entities of deferred blocks, per position. */
     private static final Map<ServerLevel, Map<BlockPos, Object>> TILES = new ConcurrentHashMap<>();
 
+    /** The attach write that still counts, per position: one queued for a block that was replaced since is skipped. */
+    private static final Map<ServerLevel, Map<BlockPos, Consumer<BlockEntity>>> ATTACHES = new ConcurrentHashMap<>();
+
     private static final Map<ServerLevel, Map<Long, Queue<Write>>> PENDING = new ConcurrentHashMap<>();
     private static final AtomicInteger COUNT = new AtomicInteger();
     private static volatile boolean listening;
@@ -222,6 +225,8 @@ public final class DeferredGenWrites {
     private static final class Run {
         int depth;
         final java.util.List<Held> writes = new java.util.ArrayList<>();
+        /** Entities the run added to a generation region: the region's proto chunk saved them at once, before the generator was done with them. */
+        final java.util.List<Object[]> entities = new java.util.ArrayList<>();
     }
 
     private record Held(ServerLevel level, Write write) {}
@@ -242,6 +247,42 @@ public final class DeferredGenWrites {
         if (run == null || --run.depth > 0) return;
         RUN.remove();
         flush(run);
+        resaveEntities(run);
+    }
+
+    /**
+     * Remembers an entity a generator added through its region (1.7.10: {@code spawnEntityInWorld} during populate); a proto chunk saves an
+     * entity the moment it is added, so what the generator sets afterwards (The Queen's guard mode) would be lost. Outside a run it does nothing.
+     */
+    public static void entityAdded(net.minecraft.world.level.WorldGenLevel region, net.minecraft.world.entity.Entity entity) {
+        Run run = RUN.get();
+        if (run != null && run.entities.size() < 4096) run.entities.add(new Object[] {region, entity});
+    }
+
+    /** Saves the entities of the finished run again into their proto chunks (replacing the tag saved at the spawn). Never throws. */
+    private static void resaveEntities(Run run) {
+        for (Object[] r : run.entities) {
+            try {
+                var region = (net.minecraft.world.level.WorldGenLevel) r[0];
+                var e = (net.minecraft.world.entity.Entity) r[1];
+                if (e.isRemoved() || e.isPassenger()) continue;
+                var chunk = region.getChunk(e.blockPosition());
+                if (!(chunk instanceof net.minecraft.world.level.chunk.ProtoChunk proto)) continue;
+                var list = proto.getEntities();
+                java.util.UUID id = e.getUUID();
+                for (int i = 0; i < list.size(); i++) {
+                    var tag = list.get(i);
+                    if (tag.hasUUID("UUID") && tag.getUUID("UUID").equals(id)) {
+                        var fresh = new net.minecraft.nbt.CompoundTag();
+                        e.save(fresh);
+                        list.set(i, fresh);
+                        break;
+                    }
+                }
+            } catch (RuntimeException ex) {
+                // the chunk is gone or the entity cannot be saved: keep what the spawn saved
+            }
+        }
     }
 
     /** Drops the writes the current run made since the mark (a generator call that is undone). */
@@ -312,6 +353,12 @@ public final class DeferredGenWrites {
                     warnedFull |= full;
                     LOG.warn("Too many blocks placed by {} outside their chunks ({} of its own, {} of {} in all pending); further ones from it are dropped",
                             write.source, own == null ? 0 : own.get(), COUNT.get(), MAX);
+                }
+                // block() recorded the state before queueing: a dropped write must not leave it behind (nothing would ever remove it,
+                // and EndOverhaulManager's hundreds of thousands of dropped island blocks kept growing the map for the server's life)
+                if (write.state != null) {
+                    Map<BlockPos, BlockState> states = STATES.get(level);
+                    if (states != null) states.remove(write.pos, write.state);
                 }
                 return;
             }

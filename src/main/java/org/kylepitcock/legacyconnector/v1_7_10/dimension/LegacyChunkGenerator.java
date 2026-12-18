@@ -49,6 +49,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     private final String worldType;
     private volatile IChunkProvider legacy;
     private boolean failed;
+    /** Set while the mod's generator is being constructed (a constructor reading currentChunkProvider must not recurse). */
+    private boolean creating;
 
     public LegacyChunkGenerator(int dimension, BiomeSource biomeSource) {
         this(dimension, biomeSource, "");
@@ -407,10 +409,26 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return skip;
     }
 
-    /** The chunk manager's own monitor, held inside {@link LegacyGeneration#LOCK} (mods synchronize on it too). */
+    /** The chunk manager's own monitor, held inside {@link LegacyGeneration#monitor} (mods synchronize on it too). */
     private Object biomeLock(IChunkProvider provider) {
         var wp = LegacyDimensions.provider(dimension);
         return wp != null && wp.worldChunkMgr != null ? wp.worldChunkMgr : provider;
+    }
+
+    /**
+     * The structure sets of a mod dimension without the concentric-ring placements (the game's strongholds). Their 128 ring positions per
+     * level are found by sampling the biome source around each one (about a hundred thousand legacy biome lookups per level, all under
+     * the legacy generation lock), which every mod dimension of a pack ran at once when the server started: the spawn area waited
+     * behind them (26 s of a 22-dimension pack). 1.7.10 put no game strongholds into mod dimensions; a mod whose chunk provider builds
+     * strongholds still does from its own {@code populate}. The overworld of a legacy world type keeps them.
+     */
+    @Override
+    public net.minecraft.world.level.chunk.ChunkGeneratorStructureState createState(net.minecraft.core.HolderLookup<net.minecraft.world.level.levelgen.structure.StructureSet> lookup,
+            RandomState random, long seed) {
+        if (!worldType.isEmpty() || dimension == 0) return super.createState(lookup, random, seed);
+        return net.minecraft.world.level.chunk.ChunkGeneratorStructureState.createForFlat(random, seed, biomeSource, lookup.listElements()
+                .filter(set -> !(set.value().placement() instanceof net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement))
+                .map(set -> (net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.StructureSet>) set));
     }
 
     @Override

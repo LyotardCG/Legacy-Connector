@@ -74,6 +74,12 @@ public final class RecipeBridge {
     private static final Set<String> TAG_NAMES = new LinkedHashSet<>();
     /** The id each live recipe got in the last generated pack, by source (replaced as a whole on every generation). */
     private static volatile Map<Object, ResourceLocation> idOf = Map.of();
+    private static volatile Set<ResourceLocation> bridgedIds = Set.of();
+
+    /** True for the id of a recipe this bridge generated from a legacy registration. */
+    public static boolean isBridged(ResourceLocation id) {
+        return bridgedIds.contains(id);
+    }
     /** The JSON generated for each id in the last pack, to tell a recipe a data pack or KubeJS changed from the translation. */
     private static volatile Map<ResourceLocation, JsonObject> jsonOf = Map.of();
     /** {@link #state()} as the last generation saw it. */
@@ -110,6 +116,12 @@ public final class RecipeBridge {
     }
 
     public static synchronized IRecipe addShaped(ItemStack output, Object[] params, boolean mirrored) {
+        if (output == null) {
+            // a result that is not there (an item of a library the layer replaced and has no counterpart for): 1.7.10 threw at
+            // registration and took the rest of the mod's loading phase with it; the layer skips the recipe
+            LOG.warn("Ignoring legacy shaped recipe {}: its result is an item that does not exist", java.util.Arrays.toString(params));
+            return null;
+        }
         List<String> pattern = new ArrayList<>();
         Map<Character, Object> key = new LinkedHashMap<>();
         int i = 0;
@@ -330,11 +342,13 @@ public final class RecipeBridge {
                 ids.put(source, id);
                 jsons.put(id, json);
             } catch (RuntimeException e) {
+                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 recipe conversion", null, e);
                 LOG.warn("Could not translate legacy recipe {}: {}", spec, e.toString());
                 dropRecorded(spec, e.toString());
             }
         }
         idOf = ids;
+        bridgedIds = Set.copyOf(ids.values());
         jsonOf = jsons;
         if (removed > 0) LOG.info("Left out {} legacy recipe(s) removed from the legacy registries (scripts or mods)", removed);
         generateTags(out);
@@ -444,6 +458,42 @@ public final class RecipeBridge {
         o.addProperty("type", "legacyconnector:legacy_recipe");
         o.addProperty("index", c.index);
         return o;
+    }
+
+    /**
+     * Shaped crafting JSON ({@code minecraft:crafting_shaped}) for a legacy pattern (rows, then symbol/ingredient pairs), for bridges whose
+     * machine recipes embed a crafting grid (Forestry's carpenter); null when an ingredient cannot be expressed.
+     */
+    public static synchronized JsonObject shapedJson(ItemStack output, Object[] params) {
+        List<String> pattern = new ArrayList<>();
+        Map<Character, Object> key = new LinkedHashMap<>();
+        int i = 0;
+        if (params.length > 0 && params[0] instanceof String[] rows) {
+            pattern.addAll(List.of(rows));
+            i = 1;
+        } else {
+            while (i < params.length && params[i] instanceof String row) {
+                pattern.add(row);
+                i++;
+            }
+        }
+        for (; i + 1 < params.length; i += 2) if (params[i] instanceof Character c) key.put(c, params[i + 1]);
+        if (output == null || pattern.isEmpty()) return null;
+        try {
+            return shaped(new Shaped("", null, output.copy(), pattern, key, -1));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Ingredient JSON for a legacy ingredient (stack, item, block, ore name or list), or null; for other bridges' generated recipes. */
+    public static synchronized JsonElement ingredientJson(Object o) {
+        return ingredient(o);
+    }
+
+    /** Item stack JSON (id, count, components) for a legacy stack; throws for an empty or untranslated stack. */
+    public static JsonElement resultJson(ItemStack output) {
+        return result(output);
     }
 
     private static JsonObject shaped(Shaped s) {
@@ -609,6 +659,9 @@ public final class RecipeBridge {
         if (o instanceof Item item) return ingredient(new ItemStack(item, 1, OreDictionary.WILDCARD_VALUE));
         if (o instanceof Block block) return ingredient(new ItemStack(block, 1, OreDictionary.WILDCARD_VALUE));
         if (o instanceof List<?> list) {
+            // an ore list taken while vanilla tags were not bound yet (a mod's init) is empty: its name resolves now
+            String oreName = list.isEmpty() ? OreDictionary.oreNameOf(list) : null;
+            if (oreName != null) return ingredient(oreName);
             List<JsonElement> alternatives = new ArrayList<>();
             for (Object e : list) alternatives.add(ingredient(e));
             return org.kylepitcock.legacyconnector.core.recipe.IngredientAlternatives.of(alternatives);

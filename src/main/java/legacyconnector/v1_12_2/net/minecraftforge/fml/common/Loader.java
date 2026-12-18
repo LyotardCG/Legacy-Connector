@@ -153,7 +153,10 @@ public class Loader {
                 case "FML" -> "8.0.99.99";
                 case "mcp" -> "9.42";
                 case "Minecraft" -> "1.12.2";
-                default -> "1.0.0";
+                default -> {
+                    var record = LegacyMods.byLegacyId(k);
+                    yield record == null || record.modVersion() == null || record.modVersion().isBlank() ? "1.0.0" : record.modVersion();
+                }
             };
             DummyModContainer c = new DummyModContainer(md);
             c.mcc$source = new java.io.File(k.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
@@ -178,7 +181,7 @@ public class Loader {
             ModContainer c = super.get(key);
             if (c != null || !(key instanceof String s)) return c;
             for (var e : entrySet()) if (e.getKey().equalsIgnoreCase(s)) return e.getValue();
-            return null;
+            return isModLoaded(s) ? pseudo(s) : null; // a mod of another legacy version whose API links
         }
 
         @Override

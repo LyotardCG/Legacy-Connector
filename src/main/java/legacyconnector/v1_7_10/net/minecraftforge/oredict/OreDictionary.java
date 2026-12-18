@@ -24,8 +24,16 @@ public class OreDictionary {
     private static final List<String> idToName = new ArrayList<>();
     private static final Map<String, Integer> nameToId = new HashMap<>();
     private static final List<ArrayList<ItemStack>> idToStack = new ArrayList<>();
+    /** Forge's read-only views of the lists (getOres hands them out); the same lists here, as mods read either by reflection. */
+    private static final List<ArrayList<ItemStack>> idToStackUn = idToStack;
+    /** How many stacks registerOre put in each id's list: a list of another size was changed by a mod directly (see getOreIDs). */
+    private static final List<Integer> registeredCount = new ArrayList<>();
+    /** Ore ids per item object and metadata (-1: any metadata), what registerOre put in the lists; getOreIDs reads it. */
+    private static final Map<Item, Map<Integer, List<Integer>>> byItem = new HashMap<>();
     /** Forge's item-key to ore-ids map; mods that replace vanilla blocks read it by reflection. Key: item id | (damage + 1) << 16. */
     private static final Map<Integer, List<Integer>> stackToId = new HashMap<>();
+    /** Ore ids registered for an item at any metadata (see getOreIDs). */
+    private static final Map<Integer, java.util.Set<Integer>> itemToIds = new HashMap<>();
 
     static {
         OreDictBridge.registerVanillaDefaults();
@@ -38,6 +46,7 @@ public class OreDictionary {
             id = idToName.size() - 1;
             nameToId.put(name, id);
             idToStack.add(new ArrayList<>());
+            registeredCount.add(0);
         }
         return id;
     }
@@ -94,11 +103,22 @@ public class OreDictionary {
      */
     private static class UnmodifiableArrayList<E> extends ArrayList<E> {
         private final ArrayList<E> list;
+        /** The name this list was asked for (set by {@link #getOres(String)}): a copy taken while vanilla tags were still unbound can be asked again later. */
+        String oreName;
 
         UnmodifiableArrayList(ArrayList<E> list) {
             super(list);
             this.list = list;
         }
+    }
+
+    /**
+     * The ore name a list of {@link #getOres(String)} was made for, or null for any other list. Mods keep these lists in their recipes
+     * ({@code Object[]} inputs that held an ore name), and one made while mods were loading can be empty although the name has items by the
+     * time recipes are translated; the recipe bridge asks the name again then.
+     */
+    public static String oreNameOf(Object list) {
+        return list instanceof UnmodifiableArrayList<?> u ? u.oreName : null;
     }
 
     /** The shared empty result for unknown names ({@link #getOres(String, boolean)} without creating the entry). */

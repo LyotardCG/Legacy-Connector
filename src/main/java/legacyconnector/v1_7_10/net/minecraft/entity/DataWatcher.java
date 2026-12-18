@@ -226,6 +226,7 @@ public class DataWatcher {
             WatchableObject mine = watched.get(o.dataValueId);
             if (mine != null) mine.object = o.object;
         }
+        objectChanged = true; // 1.7.10 marked a list from the server as a change
     }
 
     public boolean getIsBlank() {
@@ -309,6 +310,10 @@ public class DataWatcher {
             if (o != null && java.util.Objects.equals(o.object, value)) continue;
             if (o == null) watched.put(id, new WatchableObject(typeOf(value), id, value));
             else o.object = value;
+            // 1.7.10's client set the changed flag when values came from the server: entities poll it in onUpdate and reload their own
+            // state from the watcher (Thermal Dynamics' duct transport reads its direction and path there; without it the rider was never
+            // carried along the duct on the client, only moved by the server's position updates, and never turned to face it)
+            objectChanged = true;
             // 1.7.10 told the entity about each value the server changed (minecarts and command carts react to it)
             if (owner != null) {
                 try {

@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.client.renderer;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import org.kylepitcock.legacyconnector.compat.jdk.GlCompat;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
@@ -55,59 +55,59 @@ public class OpenGlHelper extends legacyconnector.v1_7_10.net.minecraft.client.r
         net.minecraft.Util.getPlatform().openFile(file);
     }
 
-    // ------------------------------------------------------------------ uniforms (real programs only; see glGetUniformLocation)
+    // ------------------------------------------------------------------ uniforms (virtual locations, see GlCompat / LegacyPrograms)
 
     public static void glUniform1i(int location, int v0) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1i(location, v0);
+        GlCompat.glUniform1i(location, v0);
     }
 
     public static void glUniform1(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1iv(location, values);
+        GlCompat.glUniform1vi(location, values);
     }
 
     public static void glUniform1(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform1fv(location, values);
+        GlCompat.glUniform1vf(location, values);
     }
 
     public static void glUniform2(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform2iv(location, values);
+        GlCompat.glUniform2vi(location, values);
     }
 
     public static void glUniform2(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform2fv(location, values);
+        GlCompat.glUniform2vf(location, values);
     }
 
     public static void glUniform3(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform3iv(location, values);
+        GlCompat.glUniform3vi(location, values);
     }
 
     public static void glUniform3(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform3fv(location, values);
+        GlCompat.glUniform3vf(location, values);
     }
 
     public static void glUniform4(int location, IntBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform4iv(location, values);
+        GlCompat.glUniform4vi(location, values);
     }
 
     public static void glUniform4(int location, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniform4fv(location, values);
+        GlCompat.glUniform4vf(location, values);
     }
 
     public static void glUniformMatrix2(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix2fv(location, transpose, values);
+        GlCompat.glUniformMatrix2(location, transpose, values);
     }
 
     public static void glUniformMatrix3(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix3fv(location, transpose, values);
+        GlCompat.glUniformMatrix3(location, transpose, values);
     }
 
     public static void glUniformMatrix4(int location, boolean transpose, FloatBuffer values) {
-        if (RenderSystem.isOnRenderThread() && location >= 0) org.lwjgl.opengl.GL20.glUniformMatrix4fv(location, transpose, values);
+        GlCompat.glUniformMatrix4(location, transpose, values);
     }
 
+    /** Attribute locations of a legacy program: the translated shaders read fixed attributes, so a mod's own attribute has none (-1). */
     public static int glGetAttribLocation(int program, CharSequence name) {
-        if (!RenderSystem.isOnRenderThread() || !org.lwjgl.opengl.GL20.glIsProgram(program)) return -1;
-        return org.lwjgl.opengl.GL20.glGetAttribLocation(program, name);
+        return GlCompat.glGetAttribLocation(program, name);
     }
 
     // ------------------------------------------------------------------ buffer objects (the emulated ones of the GL15 shim)

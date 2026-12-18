@@ -213,6 +213,9 @@ public final class LegacyGeneratorStructures {
         final WorldGenRegion region;
         final ResourceLocation structure;
         final Observation outer;
+        /** The structure class building (LegacyStructureClasses), looked up at the first made block; null: the generator's own id. */
+        ResourceLocation sub;
+        boolean subChecked;
         int builds;
         int made;
         int solid;
@@ -368,8 +371,10 @@ public final class LegacyGeneratorStructures {
     private static void mark(Observation o) {
         WorldGenRegion region = o.region;
         ServerLevel level = region.getLevel();
-        if (!LegacyStructureRegistry.generatesIn(level, o.structure)) return; // no such set here (superflat, a mod dimension)
-        Structure structure = region.registryAccess().registry(Registries.STRUCTURE).map(r -> r.get(o.structure)).orElse(null);
+        // the structure class that built it, if it has an id, else the generator's own
+        ResourceLocation id = o.sub != null ? o.sub : o.structure;
+        if (!LegacyStructureRegistry.generatesIn(level, id)) return; // no such set here (superflat, a mod dimension)
+        Structure structure = region.registryAccess().registry(Registries.STRUCTURE).map(r -> r.get(id)).orElse(null);
         if (structure == null) return;
         BoundingBox box = new BoundingBox(o.minX, o.minY, o.minZ, o.maxX, o.maxY, o.maxZ);
         ChunkPos centre = region.getCenter();
@@ -392,10 +397,10 @@ public final class LegacyGeneratorStructures {
         }
         // StructureCheck (what /locate asks) keeps what it read of loaded chunks: refresh this one
         level.onStructureStartsAvailable(chunk);
-        LegacyStructureIndex.record(level, o.structure, (o.minX + o.maxX) >> 1, (o.minZ + o.maxZ) >> 1);
+        LegacyStructureIndex.record(level, id, (o.minX + o.maxX) >> 1, (o.minZ + o.maxZ) >> 1);
         int n = MARKS.incrementAndGet();
         if (n <= 5 || n % 500 == 0) {
-            LOG.info("Legacy structure {} recorded at {} {} {} ({} blocks; {} recorded so far)", o.structure, (o.minX + o.maxX) >> 1, o.minY,
+            LOG.info("Legacy structure {} recorded at {} {} {} ({} blocks; {} recorded so far)", id, (o.minX + o.maxX) >> 1, o.minY,
                     (o.minZ + o.maxZ) >> 1, o.builds, n);
         }
     }
@@ -409,6 +414,7 @@ public final class LegacyGeneratorStructures {
         private static final Set<ResourceLocation> SEEN = ConcurrentHashMap.newKeySet();
 
         static void failed(ResourceLocation id, Throwable e) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("recording legacy structure " + id, null, e);
             if (SEEN.add(id)) LOG.warn("Recording legacy structure {} failed (logged once): {}", id, e.toString());
         }
     }

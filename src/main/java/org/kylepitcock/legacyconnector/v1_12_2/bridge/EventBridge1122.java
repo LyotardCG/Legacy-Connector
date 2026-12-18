@@ -41,6 +41,7 @@ public final class EventBridge1122 {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError e) {
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 event " + event.getClass().getSimpleName() + " handler", null, e);
             long now = System.currentTimeMillis();
             Long last = LAST_WARNING.get(event.getClass());
             if (last == null || now - last > 60_000L) {

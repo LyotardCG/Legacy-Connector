@@ -13,6 +13,19 @@ public abstract class BlockLog extends BlockRotatedPillar {
         super(info);
     }
 
+    @Override
+    public void mcc$fillMissingVanillaIcons() {
+        if (mcc$vanilla == null) return;
+        String[] woods = mcc$vanilla.legacyName().endsWith("log2") ? new String[] {"acacia", "big_oak"} : new String[] {"oak", "spruce", "birch", "jungle"};
+        String[] sides = new String[woods.length], tops = new String[woods.length];
+        for (int i = 0; i < woods.length; i++) {
+            sides[i] = "log_" + woods[i];
+            tops[i] = "log_" + woods[i] + "_top";
+        }
+        field_150167_a = mcc$fillIcons(field_150167_a, sides);
+        field_150166_b = mcc$fillIcons(field_150166_b, tops);
+    }
+
     public BlockLog() {
         super(Material.wood);
         this.setHardness(2.0F);

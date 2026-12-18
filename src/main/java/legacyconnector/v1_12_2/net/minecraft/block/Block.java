@@ -8,6 +8,8 @@ import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry
 /** 1.12.2 {@code Block}: a registry entry with a material, hardness/resistance, light and a creative tab. */
 public class Block extends IForgeRegistryEntry.Impl<Block> {
     public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespacedDefaultedByKey<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Block> REGISTRY = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS, "air");
+    /** 1.12.2's key of the block registry's default entry (private there; the registration code reads it). */
+    private static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation AIR_ID = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("air");
     protected final Material material;
     /** MCP name of {@link #material}. */
     protected final Material blockMaterial;
@@ -19,6 +21,52 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     private CreativeTabs displayOnCreativeTab;
     /** The modern block registered for this one (set by the bridge). */
     public Object mcc$modern;
+    /**
+     * What 1.12.2's own block answered (org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122), for the shim's vanilla blocks only (set when
+     * Blocks binds them; null for every mod block): the base methods below answer from it before their defaults.
+     */
+    public org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row mcc$vanilla;
+
+    /** The metadata of a state of this block, for the vanilla table. */
+    protected final int mcc$vmeta(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.meta(this, state);
+    }
+
+    /** The metadata of the block at a position when it is this block (else 0), for the vanilla table. */
+    protected final int mcc$vmeta(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        try {
+            var st = world == null || pos == null ? null : world.getBlockState(pos);
+            return st != null && st.getBlock() == this ? org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.meta(this, st) : 0;
+        } catch (RuntimeException | LinkageError e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Makes this block one of the shim's vanilla blocks with 1.12.2's answers: the row of its 1.12 name, and the fields 1.12.2's
+     * constructor set (hardness, resistance, light, sound, name...), which mods also read directly.
+     */
+    public final void mcc$vanilla(org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row row) {
+        mcc$vanilla = row;
+        if (row == null) return;
+        Float f;
+        if ((f = row.decimal(0, "hardness")) != null) blockHardness = f;
+        if ((f = row.decimal(0, "resist")) != null) blockResistance = f;
+        if ((f = row.decimal(0, "slip")) != null) slipperiness = f;
+        Integer i;
+        if ((i = row.integer(0, "lightField")) != null) lightValue = i;
+        if ((i = row.integer(0, "opacityField")) != null) lightOpacity = i;
+        Boolean b;
+        if ((b = row.bool(0, "nbField")) != null) useNeighborBrightness = b;
+        if ((b = row.bool(0, "tick")) != null) needsRandomTick = b;
+        if ((b = row.bool(0, "stats")) != null) enableStats = b;
+        if ((b = row.bool(0, "translField")) != null) translucent = b;
+        if ((b = row.bool(0, "fullField")) != null) fullBlock = b;
+        SoundType sound = row.constant(0, "sound", SoundType.class);
+        if (sound != null) blockSoundType = sound;
+        String name = row.get("name");
+        if (name != null && name.startsWith("tile.")) unlocalizedName = name.substring("tile.".length());
+    }
     public static final legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB FULL_BLOCK_AABB = new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
     public static final legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB NULL_AABB = null;
 
@@ -313,40 +361,73 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
 
     public CreativeTabs getCreativeTab() {
+        if (displayOnCreativeTab == null && mcc$vanilla != null && mcc$vanilla.get("tab") != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.tab(mcc$vanilla.get("tab"));
         return displayOnCreativeTab;
     }
 
     public Material getMaterial(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(mcc$vmeta(state), "mat", Material.class);
+            if (v != null) return v;
+        }
         return material;
     }
 
     public int damageDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.integer(mcc$vmeta(state), "dmg");
+            if (v != null) return v;
+        }
         return 0;
     }
 
     public float getBlockHardness(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.World world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.decimal(mcc$vmeta(state), "hard");
+            if (v != null) return v;
+        }
         return blockHardness;
     }
 
     public int getLightValue(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.integer(mcc$vmeta(state), "light");
+            if (v != null) return v;
+        }
         return lightValue;
     }
 
     public boolean isOpaqueCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "opaque");
+            if (v != null) return v;
+        }
         return true;
     }
 
     public boolean isFullCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "full");
+            if (v != null) return v;
+        }
         return true;
     }
 
     /** Vanilla: a block whose default state is an opaque cube is a full block. */
     public boolean isFullBlock(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "fullBlock");
+            if (v != null) return v;
+        }
         return isOpaqueCube(getDefaultState());
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType getRenderType(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(mcc$vmeta(state), "render", legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.class);
+            if (v != null) return v;
+        }
         return legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL;
     }
 
@@ -356,6 +437,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public void getSubBlocks(CreativeTabs tab, legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> items) {
+        mcc$defaultSubBlocks(tab, items);
+    }
+
+    /** What {@link #getSubBlocks} does without an override: the target of a 1.11.2 mod's {@code super.getSubBlocks(item, tab, list)} (see Redirects1112). */
+    public final void mcc$defaultSubBlocks(CreativeTabs tab, legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> items) {
         items.add(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(this));
     }
 
@@ -442,6 +528,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** Whether a player may spawn inside the block (not solid, not liquid: signs, flowers). */
     public boolean canSpawnInBlock() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(0, "spawn");
+            if (v != null) return v;
+        }
         Material m = getMaterialLegacy();
         return !m.isSolid() && !m.isLiquid();
     }
@@ -504,6 +594,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public EnumOffsetType getOffsetType() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(0, "offset", EnumOffsetType.class);
+            if (v != null) return v;
+        }
         return EnumOffsetType.NONE;
     }
 
@@ -649,10 +743,19 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     // ------------------------------------------------------------------ drops
 
     public legacyconnector.v1_12_2.net.minecraft.item.Item getItemDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, java.util.Random rand, int fortune) {
+        if (mcc$vanilla != null && fortune == 0) {
+            String d = mcc$vanilla.get(mcc$vmeta(state), "drop");
+            if (d != null) return d.equals("=") ? legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(this)
+                    : d.equals("-") ? legacyconnector.v1_12_2.net.minecraft.init.Items.AIR : legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId(d);
+        }
         return legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(this);
     }
 
     public int quantityDropped(java.util.Random random) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.integer(0, "qtyr");
+            if (v != null) return v;
+        }
         return 1;
     }
 
@@ -661,6 +764,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public int quantityDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, int fortune, java.util.Random random) {
+        if (mcc$vanilla != null && fortune == 0) {
+            var v = mcc$vanilla.integer(mcc$vmeta(state), "qty");
+            if (v != null) return v;
+        }
         return quantityDroppedWithBonus(fortune, random);
     }
 
@@ -767,6 +874,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     @Deprecated
     protected boolean canSilkHarvest() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(0, "silk");
+            if (v != null) return v;
+        }
         return getDefaultState().isFullCube() && !hasTileEntity(getDefaultState());
     }
 
@@ -819,6 +930,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public boolean getUseNeighborBrightness(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "nb");
+            if (v != null) return v;
+        }
         return useNeighborBrightness;
     }
 
@@ -831,22 +946,42 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer getRenderLayer() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(0, "layer", legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer.class);
+            if (v != null) return v;
+        }
         return legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer.SOLID;
     }
 
     public boolean isCollidable() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(0, "collidable");
+            if (v != null) return v;
+        }
         return true;
     }
 
     public boolean canCollideCheck(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, boolean hitIfLiquid) {
+        if (mcc$vanilla != null && !hitIfLiquid) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "collide");
+            if (v != null) return v;
+        }
         return isCollidable();
     }
 
     public boolean canProvidePower(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "power");
+            if (v != null) return v;
+        }
         return false;
     }
 
     public boolean hasComparatorInputOverride(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "cmp");
+            if (v != null) return v;
+        }
         return false;
     }
 
@@ -855,6 +990,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public boolean requiresUpdates() {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(0, "upd");
+            if (v != null) return v;
+        }
         return true;
     }
 
@@ -922,28 +1061,66 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** Whether the top face is a full solid face (mobs stand on it). */
     public boolean isTopSolid(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "top");
+            if (v != null) return v;
+        }
         return state.getMaterial().isOpaque() && state.isFullCube();
     }
 
     public boolean isTranslucent(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "transl");
+            if (v != null) return v;
+        }
         return translucent;
     }
 
     public int getLightOpacity(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.integer(mcc$vmeta(state), "opacity");
+            if (v != null) return v;
+        }
         return lightOpacity;
     }
 
     public boolean isBlockNormalCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "bnormal");
+            if (v != null) return v;
+        }
         return state.getMaterial().blocksMovement() && state.isFullCube();
     }
 
     public boolean isNormalCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "normal");
+            if (v != null) return v;
+        }
         return state.getMaterial().isOpaque() && state.isFullCube() && !state.canProvidePower();
     }
 
     public boolean causesSuffocation(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(state), "suffoc");
+            if (v != null) return v;
+        }
         return material.blocksMovement() && getDefaultState().isFullCube();
     }
+
+    /** Whether a mod's block class (below the shim's own classes) declares world-dependent bounds: getBoundingBox or getCollisionBoundingBox. */
+    private static final ClassValue<Boolean> MCC_OWN_BOUNDS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if ((m.getName().equals("getBoundingBox") || m.getName().equals("getCollisionBoundingBox")) && m.getParameterCount() == 3
+                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class) return true;
+                }
+            }
+            return false;
+        }
+    };
 
     /** The box an entity collides with, offset to the position, added to the list when it meets the entity's box. */
     protected static void addCollisionBoxToList(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB entityBox,
@@ -990,6 +1167,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public float getAmbientOcclusionLightValue(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.decimal(mcc$vmeta(state), "ao");
+            if (v != null) return v;
+        }
         return state.isBlockNormalCube() ? 0.2F : 1.0F;
     }
 
@@ -998,10 +1179,19 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.block.material.MapColor getMapColor(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            Integer c = mcc$vanilla.integer(mcc$vmeta(state), "map");
+            if (c != null && c >= 0 && c < legacyconnector.v1_12_2.net.minecraft.block.material.MapColor.COLORS.length
+                    && legacyconnector.v1_12_2.net.minecraft.block.material.MapColor.COLORS[c] != null) return legacyconnector.v1_12_2.net.minecraft.block.material.MapColor.COLORS[c];
+        }
         return blockMapColor != null ? blockMapColor : material.getMaterialMapColor();
     }
 
     public legacyconnector.v1_12_2.net.minecraft.block.material.EnumPushReaction getPushReaction(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.constant(mcc$vmeta(state), "push", legacyconnector.v1_12_2.net.minecraft.block.material.EnumPushReaction.class);
+            if (v != null) return v;
+        }
         return material.getPushReaction();
     }
 
@@ -1017,6 +1207,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** Whether placing a block here replaces this one (by material: air, water, tall grass, snow layers...). */
     public boolean isReplaceable(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(world, pos), "replace");
+            if (v != null) return v;
+        }
         return world.getBlockState(pos).getMaterial().isReplaceable();
     }
 
@@ -1032,9 +1226,29 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return state;
     }
 
+    /** 1.12.2's box for the state when it depended on the state alone (the vanilla table's bb/cbb), empty for none, null when not known. */
+    private java.util.Optional<legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB> mcc$vanillaBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, String key) {
+        if (state == null || state.getBlock() != this) return null;
+        return mcc$vanilla.value(mcc$vmeta(state), key, Block::mcc$parseBox);
+    }
+
+    private static java.util.Optional<legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB> mcc$parseBox(String s) {
+        if (s.equals("-")) return java.util.Optional.empty();
+        String[] p = s.split(",");
+        if (p.length != 6) return null;
+        return java.util.Optional.of(new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]),
+                Double.parseDouble(p[3]), Double.parseDouble(p[4]), Double.parseDouble(p[5])));
+    }
+
     /** The outline box, relative to the block (a full cube, or the state-only bounds the block declares). */
     public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
             legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess source, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            var t = mcc$vanillaBox(state, "bb");
+            if (t != null) return t.orElse(FULL_BLOCK_AABB);
+            var v = org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.bounds(this, state, source, pos, false);
+            if (v != null) return v.orElse(FULL_BLOCK_AABB);
+        }
         var b = mcc$staticBounds(state);
         return b != null ? b : FULL_BLOCK_AABB;
     }
@@ -1042,6 +1256,12 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** The collision box, relative to the block (the outline box by default; null for none). */
     public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
             legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            var t = mcc$vanillaBox(state, "cbb");
+            if (t != null) return t.orElse(NULL_AABB);
+            var v = org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.bounds(this, state, world, pos, true);
+            if (v != null) return v.orElse(NULL_AABB);
+        }
         return getBoundingBox(state, world, pos);
     }
 
@@ -1055,6 +1275,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     public legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape getBlockFaceShape(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing face) {
+        if (mcc$vanilla != null && face != null) {
+            var faces = mcc$vanilla.value(mcc$vmeta(state), "face", org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaGeometry1122::faces);
+            if (faces != null) return faces[face.getIndex()];
+        }
         Boolean vanilla = org.kylepitcock.legacyconnector.v1_12_2.bridge.BlockFaces1122.vanillaSturdy(state, world, pos, face);
         return vanilla == null || vanilla ? legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.SOLID
                 : legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.UNDEFINED;
@@ -1193,6 +1417,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** Whether entities walk through the block (materials that do not block movement). */
     public boolean isPassable(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        if (mcc$vanilla != null) {
+            var v = mcc$vanilla.bool(mcc$vmeta(world, pos), "passable");
+            if (v != null) return v;
+        }
         return !getMaterialLegacy().blocksMovement();
     }
 
@@ -1213,11 +1441,14 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: weak (indirect) redstone power out of a side; none by default. */
     public int getWeakPower(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        // a vanilla block: the power of the modern state it stands for (a lever, a pressure plate, a button)
+        if (mcc$vanilla != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.power(this, state, world, pos, side, false);
         return 0;
     }
 
     public int getStrongPower(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        if (mcc$vanilla != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.power(this, state, world, pos, side, true);
         return 0;
     }
 

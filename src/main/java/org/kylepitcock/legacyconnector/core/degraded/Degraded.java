@@ -38,7 +38,22 @@ public final class Degraded {
     public static final String OTHER = "(other)";
     public static final String FILE = "legacyconnector-degraded.txt";
 
-    /** What kind of degradation; {@link #label} is the heading of the summary. */
+    /** The ledgers of the runtime diagnostics: each can be switched off with {@code diag.<name>} in {@code legacyconnector.properties}. */
+    public enum Ledger {
+        SWALLOWED("swallowed"), CENSUS("census"), WORLDGEN("worldgen"), RENDER("render");
+
+        public final String configName;
+
+        Ledger(String configName) {
+            this.configName = configName;
+        }
+    }
+
+    /**
+     * What kind of degradation; {@link #label} is the heading of the summary. Categories of a {@link Ledger} are the runtime diagnostics
+     * ledgers (default on, near-zero cost): they log at most {@code logLimit} lines in total (the rest is only in the report) and keep the
+     * stack of the first occurrence of each key.
+     */
     public enum Category {
         ASSET_CAP("asset generation cap hit"),
         ASSET_FALLBACK("asset fell back to a default"),
@@ -46,13 +61,48 @@ public final class Degraded {
         GL_EMULATION("GL call not emulated"),
         MIXIN("mixin not applied"),
         LEGACY_CALL("legacy call failed (fallback used)"),
+        SOFT_LINK("member missing in 1.21.1 answered by a stand-in (default / no-op / thrown)"),
         ID_CONFLICT("numeric id taken by another legacy mod (moved to a free id)"),
-        OTHER("other");
+        OTHER("other"),
+        // ledger 1: swallowed failures (the site logs a throttled line itself; the ledger adds count, first stack and mod)
+        SWALLOWED("exception swallowed by the layer (count, first stack)", Ledger.SWALLOWED, 0),
+        // ledger 2: runtime stub and miss census
+        STUB_HIT("call reached a stub or default return of the legacy API", Ledger.CENSUS, 3),
+        MISS_REFLECTION("reflection lookup by name that found nothing", Ledger.CENSUS, 3),
+        MISS_CLASS("legacy class lookup by name of an absent class", Ledger.CENSUS, 3),
+        MISS_NAME("lookup of an absent block, item, entity, sound, fluid or ore name", Ledger.CENSUS, 3),
+        EVENT_NEVER_POSTED("legacy event with subscribers that the layer never posted", Ledger.CENSUS, 0),
+        PACKET_DROPPED("legacy network packet dropped", Ledger.CENSUS, 3),
+        // ledger 3: world generation and spawn audit
+        GEN_WRITE("world generation: block writes applied, deferred or dropped", Ledger.WORLDGEN, 3),
+        GEN_TILE("world generation: tile entities attached or lost", Ledger.WORLDGEN, 3),
+        GEN_ENTITY("world generation: entities spawned or rejected", Ledger.WORLDGEN, 3),
+        GEN_FEATURE("world generation: generators and structures registered and run", Ledger.WORLDGEN, 3),
+        SPAWN_AUDIT("entity spawn attempts and rejections by rule", Ledger.WORLDGEN, 3),
+        // ledger 4: render audit
+        RENDER_EMPTY("renderer drew nothing (no vertices) on its first frames", Ledger.RENDER, 3),
+        RENDER_TEXTURE("renderer drew with a missing texture or an all-zero colour", Ledger.RENDER, 3),
+        MODEL_EMPTY("baked model with no quads or a missing texture", Ledger.RENDER, 3),
+        SHADER("legacy shader program problem (compile, link, uniform, sampler)", Ledger.RENDER, 3);
 
         public final String label;
+        /** The ledger this category belongs to, or null for the older, always-on categories. */
+        public final Ledger ledger;
+        /** Most log lines this category prints in a session (older categories: unlimited, one per key). */
+        public final int logLimit;
+        /** Whether the first occurrence keeps the caller's stack (counters of audits, whose call site is the audit itself, do not). */
+        final boolean stack;
+        final java.util.concurrent.atomic.AtomicInteger logged = new java.util.concurrent.atomic.AtomicInteger();
 
         Category(String label) {
+            this(label, null, Integer.MAX_VALUE);
+        }
+
+        Category(String label, Ledger ledger, int logLimit) {
             this.label = label;
+            this.ledger = ledger;
+            this.logLimit = logLimit;
+            this.stack = ledger == Ledger.SWALLOWED || ledger == Ledger.CENSUS;
         }
     }
 
@@ -61,6 +111,8 @@ public final class Degraded {
         public final String key;
         public final String message;
         final AtomicLong count = new AtomicLong();
+        /** The short stack of the first occurrence (ledger categories), or empty. */
+        volatile String detail = "";
 
         Entry(String key, String message) {
             this.key = key;
@@ -69,6 +121,10 @@ public final class Degraded {
 
         public long count() {
             return count.get();
+        }
+
+        public String detail() {
+            return detail;
         }
     }
 
@@ -165,6 +221,26 @@ public final class Degraded {
         return e == null ? 0 : e.count();
     }
 
+    /**
+     * {distinct keys, occurrences} of a category over every owner, counting only keys the filter accepts (null: all); keys past the
+     * per-owner cap count as one key and one occurrence each. The self-test summary ({@link LedgerSummary}) reads these.
+     */
+    public static long[] totals(Category category, java.util.function.Predicate<String> keyFilter) {
+        long keys = 0, n = 0;
+        for (Cell c : BY_CATEGORY[category.ordinal()].values()) {
+            for (Entry e : c.entries.values()) {
+                if (keyFilter != null && !keyFilter.test(e.key)) continue;
+                keys++;
+                n += e.count();
+            }
+            if (keyFilter == null) {
+                keys += c.overflow.get();
+                n += c.overflow.get();
+            }
+        }
+        return new long[] {keys, n};
+    }
+
     /** Distinct events plus overflowed ones over everything. */
     public static long totalEvents() {
         long t = 0;
@@ -192,6 +268,11 @@ public final class Degraded {
      * list when nothing was noted.
      */
     public static List<String> summaryLines(int perCategory) {
+        return summaryLines(perCategory, false);
+    }
+
+    /** As {@link #summaryLines(int)}; {@code detail} adds the first-occurrence stack of ledger entries under each key. */
+    public static List<String> summaryLines(int perCategory, boolean detail) {
         TreeMap<String, TreeMap<Category, Cell>> byOwner = new TreeMap<>();
         for (Category c : Category.values()) {
             for (Map.Entry<String, Cell> e : BY_CATEGORY[c.ordinal()].entrySet()) {
@@ -214,6 +295,7 @@ public final class Degraded {
                 for (Entry e : sorted) {
                     if (shown++ >= perCategory) break;
                     out.add("      " + e.key + " x" + e.count() + (e.message.isEmpty() ? "" : ": " + oneLine(e.message)));
+                    if (detail && !e.detail.isEmpty()) for (String d : e.detail.split("\n")) out.add("          " + d);
                 }
                 long more = (long) sorted.size() - Math.min(perCategory, sorted.size()) + cell.overflow.get();
                 if (more > 0) out.add("      ...(+" + more + " more)");

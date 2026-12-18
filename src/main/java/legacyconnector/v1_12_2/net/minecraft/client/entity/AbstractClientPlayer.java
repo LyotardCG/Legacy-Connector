@@ -12,7 +12,9 @@ public abstract class AbstractClientPlayer extends legacyconnector.v1_12_2.net.m
 
     @Override
     public boolean isSpectator() {
-        return mcc$player().isSpectator();
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
+            return mcc$player().isSpectator();
+        }
     }
 
     @Override
@@ -40,6 +42,13 @@ public abstract class AbstractClientPlayer extends legacyconnector.v1_12_2.net.m
     // ------------------------------------------------------------------ area R2b: tab list entry, cape, elytra, model parts
 
     /** The player's tab list entry (null when the server does not list them). */
+    /** Phantom: the tab-list entry (skin, cape, game mode), read through {@link #getPlayerInfo()}. */
+    @Deprecated private legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo playerInfo;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo mcc$get$playerInfo(AbstractClientPlayer p) {
+        return p.getPlayerInfo();
+    }
+
     protected legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo getPlayerInfo() {
         var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
         var info = connection == null ? null : connection.getPlayerInfo(mcc$player().getUUID());

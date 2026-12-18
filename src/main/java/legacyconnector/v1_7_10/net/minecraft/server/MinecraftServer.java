@@ -133,7 +133,9 @@ public class MinecraftServer implements ICommandSender, Runnable {
     public String getFolderName() {
         if (mcc$server == null) return "world";
         var root = mcc$server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
-        return root.getFileName() == null ? "world" : root.getFileName().toString();
+        // the same String every call, as the original returned its field: mods compare it with == to notice a new world (Ars Magica 2 rescanned
+        // every entity class on each server tick while it never matched)
+        return root.getFileName() == null ? "world" : root.getFileName().toString().intern();
     }
 
     public boolean isServerInOnlineMode() {

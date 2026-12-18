@@ -33,7 +33,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
  * while legacy world generators run (blocks are then read and written through the region only, and nothing reaches the live
  * level: no neighbour updates, sounds or entity searches). Coordinates are absolute, so legacy code sees the modern height range.
  */
-public class World implements IBlockAccess {
+public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider {
     private static final int LOADED_ENTITY_CAPACITY_LIMIT = 16_384;
     private final LevelAccessor access;
     private final Level level;
@@ -173,6 +173,7 @@ public class World implements IBlockAccess {
 
     /** Routes this thread's access to the level's world through a generation region until {@link #mcc$leaveRegion}; returns the previous one. */
     public static net.minecraft.world.level.WorldGenLevel mcc$enterRegion(net.minecraft.world.level.WorldGenLevel region) {
+        org.kylepitcock.legacyconnector.core.ServerWork.enter(); // a legacy chunk generator on this thread (see ServerWork)
         var previous = REGION.get();
         REGION.set(region);
         if (previous == null) REGIONS.incrementAndGet();
@@ -180,6 +181,7 @@ public class World implements IBlockAccess {
     }
 
     public static void mcc$leaveRegion(net.minecraft.world.level.WorldGenLevel previous) {
+        org.kylepitcock.legacyconnector.core.ServerWork.exit();
         if (previous == null) {
             if (REGION.get() != null) REGIONS.decrementAndGet();
             REGION.remove();
@@ -213,14 +215,37 @@ public class World implements IBlockAccess {
     private static final ThreadLocal<int[]> SHIFT = ThreadLocal.withInitial(() -> new int[2]);
 
     public static void mcc$enterShifted(int shift) {
+        org.kylepitcock.legacyconnector.core.worldgen.OreSpread.reset();
         SHIFT.get()[0] = shift;
+        SHIFTED_WRITES.remove();
+        SHIFTED_TILES.remove();
     }
 
     public static void mcc$leaveShifted() {
         SHIFT.get()[0] = 0;
+        SHIFTED_WRITES.remove();
+        SHIFTED_TILES.remove();
+    }
+
+    /**
+     * The non-ore writes the shifted pass refuses, kept for that pass only so the generator reads back what it wrote (a structure that sets a
+     * spawner and then fills its tile entity, ebwizardry's obelisks, logged a missing spawner on every rerun). Never placed in the world.
+     */
+    private static final ThreadLocal<java.util.HashMap<Long, BlockState>> SHIFTED_WRITES = new ThreadLocal<>();
+    /** Scratch tile entities of those writes (made by their block, discarded with the pass). */
+    private static final ThreadLocal<java.util.HashMap<Long, TileEntity>> SHIFTED_TILES = new ThreadLocal<>();
+    private static final int SHIFTED_WRITES_MAX = 1 << 16;
+
+    private static void recordShiftedWrite(net.minecraft.core.BlockPos p, BlockState state) {
+        var map = SHIFTED_WRITES.get();
+        if (map == null) SHIFTED_WRITES.set(map = new java.util.HashMap<>());
+        if (map.size() < SHIFTED_WRITES_MAX || map.containsKey(p.asLong())) map.put(p.asLong(), state);
+        var tiles = SHIFTED_TILES.get();
+        if (tiles != null) tiles.remove(p.asLong());
     }
 
     public static void mcc$setRefuseOres(boolean on) {
+        org.kylepitcock.legacyconnector.core.worldgen.OreSpread.reset();
         SHIFT.get()[1] = on ? 1 : 0;
     }
 
@@ -574,6 +599,11 @@ public class World implements IBlockAccess {
     }
 
     private BlockState mcc$stateInternal(net.minecraft.core.BlockPos p) {
+        var shiftedWrites = SHIFTED_WRITES.get();
+        if (shiftedWrites != null && shifted()) {
+            BlockState written = shiftedWrites.get(p.asLong());
+            if (written != null) return written;
+        }
         var outside = OUTSIDE_WRITES.get();
         if (outside != null) {
             BlockState written = outside.get(p.asLong());
@@ -633,8 +663,28 @@ public class World implements IBlockAccess {
         return mcc$readState(pos, true);
     }
 
+    /**
+     * Below the world, as 1.12 had it: a bedrock layer at the bottom and air under it. Legacy code scans down with no lower bound, ended
+     * only by that layer or by the air under it; a world without a floor (void or sky worlds, a moving contraption's sub-level) never
+     * ended a "while air" scan and froze the game. 0 = inside, 1 = the floor layer (legacy y -1, or one under the modern bottom with the
+     * deep world on), 2 = below it.
+     */
+    private int mcc$underWorld(BlockPos pos) {
+        int y = pos.getY();
+        if (!org.kylepitcock.legacyconnector.core.LegacyConfig.deepWorld1122()) return y >= 0 ? 0 : y == -1 ? 1 : 2;
+        var a = acc();
+        if (a == null) return 0;
+        int modern = modern(pos).getY(), min = a.getMinBuildHeight();
+        return modern >= min ? 0 : modern == min - 1 ? 1 : 2;
+    }
+
     private IBlockState mcc$readState(BlockPos pos, boolean internal) {
-        if (pos.getY() < 0 && !org.kylepitcock.legacyconnector.core.LegacyConfig.deepWorld1122()) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        int under = mcc$underWorld(pos);
+        if (under == 2) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        if (under == 1) {
+            IBlockState floor = StatesBridge1122.toLegacy(net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState());
+            return floor != null ? floor : org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        }
         BlockState read = internal ? mcc$stateInternal(modern(pos)) : mcc$state(modern(pos));
         if (read.is(net.minecraft.world.level.block.Blocks.DEEPSLATE) && shifted()) read = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
         IBlockState state = StatesBridge1122.toLegacy(read);
@@ -750,7 +800,10 @@ public class World implements IBlockAccess {
             deferOutsideRegion(p, modernState); // vanilla blocks of a template spill past the region like mod blocks
             return false;
         }
-        if (refusedByOrePartition(p, modernState)) return false;
+        if (refusedByOrePartition(p, modernState)) {
+            if (shifted()) recordShiftedWrite(p, modernState);
+            return false;
+        }
         if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(acc(), p, modernState)) return false;
         if (acc() instanceof net.minecraft.server.level.WorldGenRegion region) {
             boolean placed = region.setBlock(p, modernState, flags & ~1);
@@ -792,6 +845,8 @@ public class World implements IBlockAccess {
 
     @Override
     public boolean isAirBlock(BlockPos pos) {
+        int under = mcc$underWorld(pos);
+        if (under != 0) return under == 2;
         return mcc$state(modern(pos)).isAir();
     }
 
@@ -865,12 +920,16 @@ public class World implements IBlockAccess {
     }
 
     public boolean isBlockNormalCube(BlockPos pos, boolean _default) {
+        int under = mcc$underWorld(pos);
+        if (under != 0) return under == 1;
         var p = modern(pos);
         if (acc() == null || !isBlockLoaded(pos)) return _default;
         return mcc$state(p).isRedstoneConductor(acc(), p);
     }
 
     public boolean isBlockFullCube(BlockPos pos) {
+        int under = mcc$underWorld(pos);
+        if (under != 0) return under == 1;
         var p = modern(pos);
         return acc() != null && mcc$state(p).isCollisionShapeFullBlock(acc(), p);
     }
@@ -881,6 +940,8 @@ public class World implements IBlockAccess {
 
     @Override
     public boolean isSideSolid(BlockPos pos, EnumFacing side, boolean _default) {
+        int under = mcc$underWorld(pos);
+        if (under != 0) return under == 1;
         var p = modern(pos);
         if (acc() == null || !isBlockLoaded(pos)) return _default;
         return mcc$state(p).isFaceSturdy(acc(), p, side.mcc$modern());
@@ -1043,16 +1104,9 @@ public class World implements IBlockAccess {
 
     /** Boxes of the blocks colliding with {@code bb} (and the world border, as 1.12 added it). */
     public List<AxisAlignedBB> getCollisionBoxes(Entity entity, AxisAlignedBB bb) {
+        // one exit at the end, as in 1.12 (coremods patch the code before its single "return list")
         List<AxisAlignedBB> out = new ArrayList<>();
-        if (acc() == null) return out;
-        var box = bb.mcc$modern();
-        // a NaN or absurdly large box (a projectile with a broken velocity) would make the block iterator run effectively forever and hang the tick
-        if (!(box.getXsize() < 512.0D && box.getYsize() < 512.0D && box.getZsize() < 512.0D)
-                || Double.isNaN(box.minX) || Double.isNaN(box.minY) || Double.isNaN(box.minZ)) return out;
-        var modernEntity = entity == null ? null : entity.mcc$modern();
-        for (var shape : acc().getBlockCollisions(modernEntity, box)) {
-            for (var part : shape.toAabbs()) out.add(AxisAlignedBB.mcc$of(part));
-        }
+        mcc$collectCollisionBoxes(entity, bb, out);
         var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.world.GetCollisionBoxesEvent.class)) {
             try {
@@ -1062,6 +1116,18 @@ public class World implements IBlockAccess {
             }
         }
         return out;
+    }
+
+    private void mcc$collectCollisionBoxes(Entity entity, AxisAlignedBB bb, List<AxisAlignedBB> out) {
+        if (acc() == null) return;
+        var box = bb.mcc$modern();
+        // a NaN or absurdly large box (a projectile with a broken velocity) would make the block iterator run effectively forever and hang the tick
+        if (!(box.getXsize() < 512.0D && box.getYsize() < 512.0D && box.getZsize() < 512.0D)
+                || Double.isNaN(box.minX) || Double.isNaN(box.minY) || Double.isNaN(box.minZ)) return;
+        var modernEntity = entity == null ? null : entity.mcc$modern();
+        for (var shape : acc().getBlockCollisions(modernEntity, box)) {
+            for (var part : shape.toAabbs()) out.add(AxisAlignedBB.mcc$of(part));
+        }
     }
 
     /** Whether the block may be placed (replaceable target, no entity in the way unless skipped). */
@@ -1335,7 +1401,7 @@ public class World implements IBlockAccess {
 
     public void markChunkDirty(BlockPos pos, TileEntity te) {
         Level live = mcc$liveLevel();
-        if (live != null) live.blockEntityChanged(modern(pos));
+        if (live != null) org.kylepitcock.legacyconnector.core.ChunkSaveMarks.markIfLoaded(live, modern(pos)); // 1.12.2: loaded chunks only, never waits
     }
 
     public void notifyNeighborsOfStateChange(BlockPos pos, Block blockType, boolean updateObservers) {
@@ -1467,7 +1533,33 @@ public class World implements IBlockAccess {
             // in a generation region the block entity has no level yet: the generator's world makes the tile entity it fills
             return acc() instanceof net.minecraft.server.level.WorldGenRegion ? l.mcc$legacyForGeneration(this) : l.legacy();
         }
+        if (be == null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.blockView(this, acc(), p); // a note block, a flower pot
         return org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.view(this, be); // the game's own block entities
+    }
+
+    /** The scratch tile entity of a block the shifted pass wrote (and refused) at {@code p}, or null. */
+    private TileEntity shiftedTile(net.minecraft.core.BlockPos p, BlockPos pos) {
+        var writes = SHIFTED_WRITES.get();
+        if (writes == null || !shifted()) return null;
+        BlockState written = writes.get(p.asLong());
+        if (written == null) return null;
+        var tiles = SHIFTED_TILES.get();
+        if (tiles == null) SHIFTED_TILES.set(tiles = new java.util.HashMap<>());
+        TileEntity known = tiles.get(p.asLong());
+        if (known != null) return known;
+        try {
+            IBlockState state = StatesBridge1122.toLegacy(written);
+            var block = StatesBridge1122.legacyBlock(written);
+            if (state == null || block == null || !block.hasTileEntity(state)) return null;
+            TileEntity te = block.createTileEntity(this, state);
+            if (te == null) return null;
+            te.setWorld(this);
+            te.setPos(pos);
+            tiles.put(p.asLong(), te);
+            return te;
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     /**
@@ -1860,17 +1952,20 @@ public class World implements IBlockAccess {
 
     public EntityPlayer getClosestPlayer(double x, double y, double z, double distance, boolean spectator) {
         if (acc() == null) return null;
-        return legacyPlayer(acc().getNearestPlayer(x, y, z, distance, spectator));
+        // from where the point shows in the world (a block of a ship's plot: see WorldPositions)
+        var at = org.kylepitcock.legacyconnector.core.WorldPositions.project(mcc$levelObject(), x, y, z);
+        return legacyPlayer(acc().getNearestPlayer(at.x, at.y, at.z, distance, spectator));
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public EntityPlayer getClosestPlayer(double x, double y, double z, double distance, com.google.common.base.Predicate predicate) {
         EntityPlayer best = null;
         double bestDist = -1.0D;
+        var at = org.kylepitcock.legacyconnector.core.WorldPositions.project(mcc$levelObject(), x, y, z);
         for (EntityPlayer p : mcc$get$playerEntities(this)) {
             if (predicate != null && !predicate.apply(p)) continue;
             var m = p.mcc$player();
-            double d = m.distanceToSqr(x, y, z);
+            double d = m.distanceToSqr(at.x, at.y, at.z);
             if ((distance < 0.0D || d < distance * distance) && (bestDist == -1.0D || d < bestDist)) {
                 bestDist = d;
                 best = p;
@@ -2467,7 +2562,6 @@ public class World implements IBlockAccess {
     }
 
     public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability, EnumFacing facing) {
-        if (capability == null) return false;
         World owner = mcc$capsOwner();
         if (owner != this) return owner.hasCapability(capability, facing);
         for (var p : mcc$worldCaps().values()) {
@@ -2477,7 +2571,6 @@ public class World implements IBlockAccess {
     }
 
     public <T> T getCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<T> capability, EnumFacing facing) {
-        if (capability == null) return null;
         World owner = mcc$capsOwner();
         if (owner != this) return owner.getCapability(capability, facing);
         for (var p : mcc$worldCaps().values()) {

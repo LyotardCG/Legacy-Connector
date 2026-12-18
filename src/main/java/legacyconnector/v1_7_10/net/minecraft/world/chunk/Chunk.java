@@ -629,7 +629,25 @@ public class Chunk {
             mcc$storage = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[16];
             for (int i = 0; i < 16; i++) mcc$storage[i] = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4);
         }
+        // an index outside 0..15 (a block below y=0 of the modern world) is answered with a view of this chunk at that height
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.ChunkSections.remember(mcc$storage, i -> new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4));
         return mcc$storage;
+    }
+
+    /** Views onto the sections outside legacy heights 0-255 (index = y >> 4), made on first use. */
+    private legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[] mcc$outside;
+
+    /** The section at {@code index} (y >> 4) outside 0-15 where this chunk's world has blocks there, else null. */
+    public legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage mcc$sectionOutside(int index) {
+        if (mcc$blocks != null || modern == null) return null;
+        int y = index << 4;
+        int min = modern.getMinSection();
+        if (y < modern.getMinBuildHeight() || y >= modern.getMaxBuildHeight()) return null;
+        if (mcc$outside == null) mcc$outside = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[modern.getSectionsCount()];
+        int i = index - min;
+        var s = mcc$outside[i];
+        if (s == null) mcc$outside[i] = s = new legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, y);
+        return s;
     }
 
     public void setStorageArrays(legacyconnector.v1_7_10.net.minecraft.world.chunk.storage.ExtendedBlockStorage[] storage) {
@@ -642,9 +660,10 @@ public class Chunk {
         return new ChunkCoordIntPair(xPosition, zPosition);
     }
 
+    /** 1.7.10's slime chunk random, int overflow included (the products are int arithmetic there, as in the modern slime chunk check). */
     public Random getRandomWithSeed(long seed) {
-        return new Random(worldObj.getSeed() + (long) xPosition * xPosition * 4987142 + xPosition * 5947611L
-                + (long) zPosition * zPosition * 4392871L + zPosition * 389711L ^ seed);
+        int x = xPosition, z = zPosition;
+        return new Random(worldObj.getSeed() + (long) (x * x * 4987142) + (long) (x * 5947611) + (long) (z * z) * 4392871L + (long) (z * 389711) ^ seed);
     }
 
     public boolean getAreLevelsEmpty(int minY, int maxY) {

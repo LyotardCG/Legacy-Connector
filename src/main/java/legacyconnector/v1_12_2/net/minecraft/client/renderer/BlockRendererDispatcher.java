@@ -18,10 +18,12 @@ public class BlockRendererDispatcher {
     private static BlockRendererDispatcher instance;
     private final BlockModelShapes blockModelShapes;
     private final BlockModelRenderer blockModelRenderer;
+    private final BlockFluidRenderer fluidRenderer;
 
     public BlockRendererDispatcher(BlockModelShapes shapes, BlockColors colors) {
         blockModelShapes = shapes;
         blockModelRenderer = new BlockModelRenderer(colors);
+        fluidRenderer = new BlockFluidRenderer(colors);
     }
 
     /** The game's block renderer (Minecraft.getBlockRendererDispatcher()). */

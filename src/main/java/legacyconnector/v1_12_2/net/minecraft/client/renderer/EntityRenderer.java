@@ -14,6 +14,12 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
  * The world itself is drawn by the modern game; {@link #updateCameraAndRender} and {@link #renderWorld} do nothing.
  */
 public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
+    // 1.12's fog and boss-sky state (mods read and set them by reflection; the modern renderer keeps its own)
+    private float bossColorModifier;
+    private float bossColorModifierPrev;
+    private boolean cloudFog;
+    private float fogColor1;
+    private float fogColor2;
     private static EntityRenderer instance;
     public static boolean anaglyphEnable;
     public static int anaglyphField;

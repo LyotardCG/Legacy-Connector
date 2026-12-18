@@ -27,7 +27,7 @@ public class BlockSandStone extends Block {
 
     @Override
     public IIcon getIcon(int side, int meta) {
-        if (field_150158_M == null) return super.getIcon(side, meta);
+        if (field_150158_M == null || mcc$vanilla != null) return super.getIcon(side, meta); // a vanilla wrapper keeps the vanilla rule; the fields filled for it (VanillaIconFields) are only for mods that read them
         if (side == 1 || side == 0 && (meta == 1 || meta == 2)) return field_150159_b;
         if (side == 0) return field_150160_N;
         if (meta < 0 || meta >= field_150158_M.length) meta = 0;
@@ -44,6 +44,13 @@ public class BlockSandStone extends Block {
         list.add(new ItemStack(item, 1, 0));
         list.add(new ItemStack(item, 1, 1));
         list.add(new ItemStack(item, 1, 2));
+    }
+
+    @Override
+    public void mcc$fillMissingVanillaIcons() {
+        field_150158_M = mcc$fillIcons(field_150158_M, "sandstone_normal", "sandstone_carved", "sandstone_smooth");
+        if (field_150159_b == null) field_150159_b = mcc$vanillaIcon("sandstone_top");
+        if (field_150160_N == null) field_150160_N = mcc$vanillaIcon("sandstone_bottom");
     }
 
     @Override

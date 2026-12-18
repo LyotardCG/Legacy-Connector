@@ -51,6 +51,10 @@ public class ItemBlock extends Item {
         if (blockInstance != null && iconIndex >= 0 && mcc$vanilla == null && blockInstance.blockIndexInTexture >= 0 && blockInstance.mcc$vanilla == null) {
             return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
         }
+        // 1.7.10: the item's own icon when the block names one (getItemIconName: doors, beds, cakes; registered in the item atlas by
+        // registerIcons below), else the block's top face. Asking the block always gave LOTR's and Ganys' door items a block texture that
+        // does not exist (only the door's _lower/_upper halves do): missing textures in every slot
+        if (itemIcon != null && blockInstance != null && blockInstance.getItemIconName() != null) return itemIcon;
         return blockInstance == null ? super.getIconFromDamage(damage) : blockInstance.getIcon(1, damage);
     }
 
@@ -112,7 +116,7 @@ public class ItemBlock extends Item {
         String name = blockInstance.getUnlocalizedName();
         // vanilla's ItemMultiTexture/ItemColored/ItemCloth named every subtype ("tile.log.spruce"); mods key tables by that name
         String[] variants = mcc$variants(name);
-        if (variants != null && getClass() == ItemBlock.class) {
+        if (variants != null && (getClass() == ItemBlock.class || mcc$vanilla != null)) {
             int meta = stack == null ? 0 : stack.getItemDamage();
             return name + "." + variants[(meta & 15) % variants.length];
         }
@@ -153,7 +157,9 @@ public class ItemBlock extends Item {
 
     @Override
     public void getSubItems(Item item, CreativeTabs tab, List list) {
-        if (blockInstance != null) blockInstance.getSubBlocks(item, tab, list);
+        if (blockInstance != null && !org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.listForeignSubBlocks(this, blockInstance, item, tab, list)) {
+            blockInstance.getSubBlocks(item, tab, list);
+        }
         // an ItemBlock subclass that lists its own stacks through the Forge item hook (RedPower's ItemMicro: wires, tubes, covers, from its placers); only ever adds
         java.util.ArrayList<ItemStack> own = new java.util.ArrayList<>();
         addCreativeItems(own);

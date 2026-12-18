@@ -17,11 +17,34 @@ public class ItemBlock extends Item {
 
     @Override
     public String getUnlocalizedName() {
+        String vanilla = mcc$blockKey(-1);
+        if (vanilla != null) return vanilla;
         return block.getUnlocalizedName();
+    }
+
+    /**
+     * 1.12.2's key of a vanilla block item: the block's own key (ItemBlock asks its block), with the item's per-metadata suffix
+     * (tile.cloth.white) from the table. The table's item names were made from the block's key as the oracle registered them, so
+     * their prefix is rebased onto the block's key.
+     */
+    private String mcc$blockKey(int meta) {
+        String item = mcc$vanillaKey(meta);
+        if (block == null || block.mcc$vanilla == null) return item;
+        // 1.12's item was no ItemBlock (string, signs, doors, beds, redstone, repeaters, cauldrons...): its own item key, not the block's
+        // (string was tile.tripWire, so legacy name lookups found no translation)
+        String wide = mcc$vanillaKey(-1);
+        if (wide != null && wide.startsWith("item.")) return item != null ? item : wide;
+        String own = block.getUnlocalizedName();
+        if (meta < 0 || item == null) return own;
+        String prefix = mcc$vanillaKey(-1);
+        if (prefix != null && item.startsWith(prefix)) return own + item.substring(prefix.length());
+        return item;
     }
 
     @Override
     protected String defaultKey(ItemStack stack) {
+        String vanilla = stack == null ? null : mcc$blockKey(stack.getMetadata());
+        if (vanilla != null) return vanilla;
         return block.getUnlocalizedName();
     }
 
@@ -112,6 +135,7 @@ public class ItemBlock extends Item {
     @Override
     public void getSubItems(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs tab,
             legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> items) {
+        if (mcc$vanillaSubItems(tab, items)) return;
         if (isInCreativeTab(tab)) block.getSubBlocks(tab, items);
     }
 

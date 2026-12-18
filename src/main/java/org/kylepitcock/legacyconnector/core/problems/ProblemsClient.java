@@ -190,9 +190,26 @@ final class ProblemsClient {
 
     private static boolean usesMissingSprite(BakedModel model, Direction side, RandomSource random, ResourceLocation missingSprite) {
         for (var quad : model.getQuads(null, side, random)) {
-            if (isMissing(quad.getSprite(), missingSprite)) return true;
+            if (isMissing(quad.getSprite(), missingSprite) && !flat(quad)) return true;
         }
         return false;
+    }
+
+    /**
+     * A quad without area (the edge faces of a zero-thickness plane, which modelling tools often give the {@code #missing} texture): it draws nothing,
+     * so the missing texture on it is never seen.
+     */
+    private static boolean flat(net.minecraft.client.renderer.block.model.BakedQuad quad) {
+        int[] v = quad.getVertices();
+        int stride = v.length / 4;
+        if (stride < 3) return false;
+        float[][] p = new float[4][3];
+        for (int i = 0; i < 4; i++) for (int c = 0; c < 3; c++) p[i][c] = Float.intBitsToFloat(v[i * stride + c]);
+        // twice the area: the cross product of the two diagonals
+        float ax = p[2][0] - p[0][0], ay = p[2][1] - p[0][1], az = p[2][2] - p[0][2];
+        float bx = p[3][0] - p[1][0], by = p[3][1] - p[1][1], bz = p[3][2] - p[1][2];
+        float cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+        return cx * cx + cy * cy + cz * cz < 1.0e-10f;
     }
 
     private static boolean isMissing(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, ResourceLocation missingSprite) {

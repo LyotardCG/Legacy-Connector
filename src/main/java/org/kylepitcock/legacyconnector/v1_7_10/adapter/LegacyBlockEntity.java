@@ -350,6 +350,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             te.updateEntity();
         } catch (RuntimeException | LinkageError e) {
             tickFailed = true;
+            org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 tile entity tick", te, e);
             LoggerFactory.getLogger("LegacyConnector/TileEntity").error("Legacy tile entity {} at {} crashed while ticking; it will no longer tick",
                     te.getClass().getName(), worldPosition, e);
             if (org.kylepitcock.legacyconnector.core.perf.Perf.STATIC_TILE_ENTITIES) dropTicker();
@@ -491,6 +492,16 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylepitcock.le
             CompoundTag tag = new CompoundTag();
             tag.putString("mcc$channel", fml.channel());
             tag.putByteArray("mcc$fml", fml.mcc$bytes());
+            return tag;
+        }
+        var message = legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper.mcc$payloadOf(p);
+        if (message != null) {
+            // wrapper.getPacketFrom(message) (OpenModularTurrets' turret bases, Minechem's decomposer): the channel message goes along and the
+            // channel's client handler runs it, as FML handled that packet; it has no legacy wire format of its own
+            CompoundTag tag = new CompoundTag();
+            tag.putString("mcc$channel", message.channel());
+            tag.putInt("mcc$msgId", message.discriminator());
+            tag.putByteArray("mcc$msg", message.data());
             return tag;
         }
         if (p != null) {

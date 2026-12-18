@@ -61,6 +61,25 @@ public final class EntityBridge1122 {
         return modern == null ? null : ENTITIES.get(modern);
     }
 
+    /**
+     * Runs a legacy constructor of a mod class that extends a shim view class (the class swap): the shim's base constructor adopts {@code modern} instead of
+     * making a stand-in. Returns what the constructor made.
+     */
+    public static Object construct(net.minecraft.world.entity.Entity modern, java.util.concurrent.Callable<?> constructor) throws ReflectiveOperationException {
+        var previous = VIEW_BINDING.get();
+        VIEW_BINDING.set(modern);
+        try {
+            return constructor.call();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ReflectiveOperationException(e);
+        } finally {
+            if (previous != null) VIEW_BINDING.set(previous);
+            else VIEW_BINDING.remove();
+        }
+    }
+
     /** Called by the legacy constructors: the modern entity to view, if a view is being made on this thread (read once). */
     public static net.minecraft.world.entity.Entity takeViewBinding() {
         var m = VIEW_BINDING.get();

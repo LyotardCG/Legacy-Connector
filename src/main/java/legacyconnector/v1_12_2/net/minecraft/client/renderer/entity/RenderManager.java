@@ -243,6 +243,12 @@ public class RenderManager {
             m.put(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityHorse.class, new RenderHorse(this));
             m.put(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama.class, new RenderLlama(this));
             m.put(legacyconnector.v1_12_2.net.minecraft.entity.boss.EntityWither.class, new RenderWither(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityBlaze.class, new RenderBlaze(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntitySpider.class, new RenderSpider<>(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityCaveSpider.class, new RenderCaveSpider(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityEnderman.class, new RenderEnderman(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityShulker.class, new RenderShulker(this));
+            m.put(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntitySheep.class, new RenderSheep(this));
             // a mod arrow subclass nobody registered (Cavern's) went to the client as a plain arrow in 1.12
             m.put(legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityTippedArrow.class, new RenderTippedArrow(this));
             m.put(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class,new RenderEntityItem(this, legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderItem.mcc$instance()));
@@ -254,8 +260,22 @@ public class RenderManager {
             Render<? extends Entity> r = mcc$vanillaRenderers.get(c);
             if (r != null) return r;
         }
+        // 1.12 had a renderer for every vanilla mob; one without a port here (vex, illusioner, giant) answers a biped renderer, so mods
+        // adding layers to every vanilla mob renderer get a renderer, not null
+        if (cls != null && cls.getName().startsWith("legacyconnector.v1_12_2.net.minecraft.")
+                && legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.class.isAssignableFrom(cls)) {
+            if (mcc$bipedFallback == null) {
+                RenderBiped<legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving> biped =
+                        new RenderBiped<>(this, new legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped(), 0.5F);
+                biped.mcc$markBuiltIn();
+                mcc$bipedFallback = biped;
+            }
+            return mcc$bipedFallback;
+        }
         return null;
     }
+
+    private Render<? extends Entity> mcc$bipedFallback;
 
     public void cacheActiveRenderInfo(World worldIn, FontRenderer textRendererIn, Entity livingPlayerIn, Entity pointedEntityIn, GameSettings optionsIn, float partialTicks) {
         this.world = worldIn;
@@ -371,9 +391,22 @@ public class RenderManager {
             if (entity.mcc$entity != null) LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
         }
 
+        /**
+         * The texture the modern renderer draws the entity with, as 1.12's renderer for it answered (map and radar mods draw mob icons
+         * from it, and found no texture for any vanilla mob).
+         */
         @Override
         protected legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation getEntityTexture(Entity entity) {
-            return null;
+            net.minecraft.world.entity.Entity modern = entity == null ? null : entity.mcc$entity;
+            if (modern == null) return null;
+            try {
+                net.minecraft.client.renderer.entity.EntityRenderer<? super net.minecraft.world.entity.Entity> renderer =
+                        net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(modern);
+                net.minecraft.resources.ResourceLocation id = renderer == null ? null : renderer.getTextureLocation(modern);
+                return id == null ? null : new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(id.getNamespace(), id.getPath());
+            } catch (RuntimeException e) {
+                return null;
+            }
         }
     }
 }

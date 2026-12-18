@@ -19,8 +19,11 @@ public class ContainerWorkbench extends Container {
     private int posX;
     private int posY;
     private int posZ;
+    /** A view of a 1.21 crafting table menu ({@link #mcc$view}): no slots of its own, no recipe lookup of its own. */
+    private final boolean mcc$view;
 
     public ContainerWorkbench(InventoryPlayer inventory, World world, int x, int y, int z) {
+        this.mcc$view = false;
         this.worldObj = world;
         this.posX = x;
         this.posY = y;

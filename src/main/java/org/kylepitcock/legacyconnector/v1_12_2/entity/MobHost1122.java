@@ -129,16 +129,87 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
             if (cls != null) legacy = Hosts1122.construct(cls, this, level);
         }
         if (legacy != null) EntityBridge1122.bind(legacy, this);
-        if (legacy instanceof EntityLiving l && l.getNavigator() instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying flying) {
-            var control = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level);
-            var processor = flying.getNodeProcessor();
-            if (processor != null) {
-                control.setCanFloat(processor.getCanSwim());
-                control.setCanOpenDoors(processor.getCanOpenDoors());
-                control.setCanPassDoors(processor.getCanEnterDoors());
+        syncNavigation();
+    }
+
+    /** The legacy navigator the modern navigation was last chosen for. */
+    private Object boundNavigator;
+
+    /**
+     * Chooses the modern navigation for the legacy navigator, again whenever the mob replaces it (a mob that swaps between a ground and a
+     * swimming navigator as it enters and leaves water assigns {@code navigator} at runtime).
+     */
+    private void syncNavigation() {
+        if (!(legacy instanceof EntityLiving l)) return;
+        var legacyNav = l.getNavigator();
+        if (legacyNav == null || legacyNav == boundNavigator) return;
+        boolean first = boundNavigator == null;
+        boundNavigator = legacyNav;
+        var processor = legacyNav.getNodeProcessor();
+        var current = navigation;
+        switch (navigationKind(legacyNav, legacy)) {
+            case FLYING -> {
+                if (current instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation) return;
+                var control = new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, level());
+                if (processor != null) {
+                    control.setCanFloat(processor.getCanSwim());
+                    control.setCanOpenDoors(processor.getCanOpenDoors());
+                    control.setCanPassDoors(processor.getCanEnterDoors());
+                }
+                navigation = control;
             }
-            navigation = control;
+            case WATER -> {
+                if (!(current instanceof net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation)) {
+                    navigation = new net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation(this, level());
+                }
+            }
+            default -> {
+                if (!first && !(current instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) navigation = createNavigation(level());
+            }
         }
+        if (current != navigation && current != null) current.stop();
+    }
+
+    private enum NavigationKind { GROUND, FLYING, WATER }
+
+    /**
+     * The modern navigation that moves the mob like its 1.12 navigator: a swimmer's stays in water (a ground navigation clamps
+     * targets to the floor and refuses water nodes, so fish lay still on the bottom), a flyer's flies. A mod's own navigator that
+     * extends PathNavigate directly (not the ground one) is a swimmer when its node processor is, and otherwise a flyer when the mob
+     * floats (no gravity) or finds its nodes with a processor of its own: 1.12's ground walking lives in PathNavigateGround.
+     */
+    private static NavigationKind navigationKind(legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigate nav, Entity legacy) {
+        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying) return NavigationKind.FLYING;
+        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateSwimmer) return NavigationKind.WATER;
+        if (nav instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround) return NavigationKind.GROUND;
+        var processor = nav.getNodeProcessor();
+        if (processor instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.SwimNodeProcessor) return NavigationKind.WATER;
+        boolean floats;
+        try {
+            floats = legacy.hasNoGravity();
+        } catch (RuntimeException | LinkageError e) {
+            floats = false;
+        }
+        if (floats) return NavigationKind.FLYING;
+        if (processor != null && !(processor instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.WalkNodeProcessor)) return NavigationKind.FLYING;
+        return NavigationKind.GROUND;
+    }
+
+    /**
+     * Modern random strolls and spawn placement rate positions with this; 1.12 mobs rated them with {@code getBlockPathWeight} (fish
+     * prefer water, many mobs grass or darkness). Without this every water position of a fish scored 0 and was never picked.
+     */
+    @Override
+    public float getWalkTargetValue(net.minecraft.core.BlockPos pos, net.minecraft.world.level.LevelReader reader) {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature
+                && Hosts1122.overrides(legacy.getClass(), "getBlockPathWeight", legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class)) {
+            try {
+                return creature.getBlockPathWeight(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos));
+            } catch (RuntimeException | LinkageError e) {
+                Hosts1122.failed(legacy.getClass(), "getBlockPathWeight", e);
+            }
+        }
+        return super.getWalkTargetValue(pos, reader);
     }
 
     @Override
@@ -243,6 +314,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     @Override
     protected void customServerAiStep() {
+        syncNavigation();
         if (legacy instanceof EntityLiving l) l.mcc$serverAiStep();
     }
 

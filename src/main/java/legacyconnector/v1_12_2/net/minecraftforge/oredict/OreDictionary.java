@@ -32,6 +32,51 @@ public class OreDictionary {
 
     static {
         VanillaOres.register();
+        // modern ore blocks join the dictionary once tags are bound, as in the 1.7.10 one
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernOres1122.init();
+    }
+
+    /** Phantom: Forge's item key to ore ids table (key: item id, or item id | (damage + 1) << 16 for one damage). */
+    @Deprecated private static Map<Integer, List<Integer>> stackToId;
+
+    /**
+     * Live view: reads the ore lists each time; putting key -> ore ids registers the keyed stack under those ores (as a mod editing Forge's
+     * table meant), removing a key takes the stack off its ores.
+     */
+    public static Map<Integer, List<Integer>> mcc$get$stackToId() {
+        return org.kylepitcock.legacyconnector.core.LiveMaps.map(OreDictionary::mcc$stackTable, (key, ids) -> {
+            ItemStack stack = mcc$stackOfKey(key);
+            if (stack == null || ids == null) return;
+            for (Integer id : ids) if (id != null && id >= 0 && id < ID_TO_NAME.size()) registerOre(getOreName(id), stack);
+        }, key -> {
+            ItemStack stack = mcc$stackOfKey(key);
+            if (stack == null) return;
+            synchronized (OreDictionary.class) {
+                for (var list : idToStack) list.removeIf(s -> s != null && !s.isEmpty() && s.getItem() == stack.getItem() && s.getItemDamage() == stack.getItemDamage());
+            }
+        });
+    }
+
+    private static ItemStack mcc$stackOfKey(Integer key) {
+        if (key == null) return null;
+        var item = legacyconnector.v1_12_2.net.minecraft.item.Item.getItemById(key & 0xFFFF);
+        if (item == null) return null;
+        int meta = (key >>> 16) == 0 ? WILDCARD_VALUE : (key >>> 16) - 1;
+        return new ItemStack(item, 1, meta);
+    }
+
+    private static synchronized Map<Integer, List<Integer>> mcc$stackTable() {
+        Map<Integer, List<Integer>> out = new HashMap<>();
+        for (int oreId = 0; oreId < idToStack.size(); oreId++) {
+            for (ItemStack ore : idToStack.get(oreId)) {
+                if (ore == null || ore.isEmpty() || ore.getItem() == null) continue;
+                int item = legacyconnector.v1_12_2.net.minecraft.item.Item.getIdFromItem(ore.getItem());
+                int key = ore.getItemDamage() == WILDCARD_VALUE ? item : item | ((ore.getItemDamage() + 1) << 16);
+                List<Integer> ids = out.computeIfAbsent(key, k -> new ArrayList<>());
+                if (!ids.contains(oreId)) ids.add(oreId);
+            }
+        }
+        return out;
     }
 
     public static synchronized int getOreID(String name) {
@@ -121,6 +166,7 @@ public class OreDictionary {
             for (ItemStack have : idToStack.get(id)) if (ItemStack.areItemsEqual(have, ore)) return;
             idToStack.get(id).add(ore.copy());
         }
+        org.kylepitcock.legacyconnector.core.crossversion.CrossOreDict.changed("1.12.2");
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, ore));
     }
 

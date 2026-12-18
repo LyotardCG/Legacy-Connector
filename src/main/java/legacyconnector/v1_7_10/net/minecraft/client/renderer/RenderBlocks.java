@@ -389,8 +389,21 @@ public class RenderBlocks {
         return renderStandardBlockWithColorMultiplier(block, x, y, z, r, g, b);
     }
 
+    /** 1.7.10's renderBlockAsItem tinted the block by its render colour (grass excepted) before drawing it or calling its handler. */
+    public static void mcc$inventoryTint(Block block, int meta, float brightness) {
+        if (block == null || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass) return;
+        try {
+            int rgb = block.getRenderColor(meta);
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.color((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
+                    (rgb & 255) / 255.0F * brightness, 1.0F);
+        } catch (RuntimeException | LinkageError e) {
+            // a render colour that needs a world: untinted
+        }
+    }
+
     /** The six faces of the current bounds at the origin, with the block's icons for metadata {@code meta}. */
     public void renderBlockAsItem(Block block, int meta, float brightness) {
+        if (useInventoryTint) mcc$inventoryTint(block, meta, brightness);
         // FML: a render type with a rendering handler is drawn by its renderInventoryBlock (Thaumcraft's filled jar item
         // draws its glass this way); 1.7.10's cube renderer turned the block and centred it on the origin
         int renderType = block.getRenderType();
@@ -4433,10 +4446,10 @@ public class RenderBlocks {
             double d6 = 0.001F;
             if (this.renderAllFaces || flag) {
                 flag2 = true;
-                IIcon iicon = this.getBlockIconFromSideAndMetadata(block, 1, i1);
+                IIcon iicon = this.mcc$liquidIcon(block, 1, i1, i, j, k);
                 float f7 = (float)BlockLiquid.getFlowDirection(this.blockAccess, i, j, k, material);
                 if (f7 > -999.0F) {
-                    iicon = this.getBlockIconFromSideAndMetadata(block, 2, i1);
+                    iicon = this.mcc$liquidIcon(block, 2, i1, i, j, k);
                 }
 
                 d2 -= d6;
@@ -4512,7 +4525,7 @@ public class RenderBlocks {
                     l1++;
                 }
 
-                IIcon iicon1 = this.getBlockIconFromSideAndMetadata(block, k1 + 2, i1);
+                IIcon iicon1 = this.mcc$liquidIcon(block, k1 + 2, i1, i, j, k);
                 if (this.renderAllFaces || aboolean[k1]) {
                     double d9;
                     double d11;
@@ -4575,6 +4588,15 @@ public class RenderBlocks {
             this.renderMaxY = d1;
             return flag2;
         }
+    }
+
+    /** The icon of a liquid face: its metadata icon, or a coremod hook's world icon there (CoremodSitesBlockRender.LIQUID_ICON). */
+    private IIcon mcc$liquidIcon(Block block, int side, int meta, int x, int y, int z) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_ICON.listed()) {
+            IIcon icon = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidIcon(this, block, side, meta, x, y, z);
+            if (icon != null) return icon;
+        }
+        return this.getBlockIconFromSideAndMetadata(block, side, meta);
     }
 
     public float getLiquidHeight(int i, int j, int k, Material material) {

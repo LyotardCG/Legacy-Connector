@@ -143,6 +143,13 @@ final class ActualStateModels1122 {
             return data.derive().with(CHOSEN, chosen).build();
         }
 
+        /** Every model this one may draw. */
+        java.util.Collection<BakedModel> drawn() {
+            List<BakedModel> all = new java.util.ArrayList<>(byState.values());
+            all.add(originalModel);
+            return all;
+        }
+
         private BakedModel model(ModelData data) {
             BakedModel chosen = data == null ? null : data.get(CHOSEN);
             return chosen != null ? chosen : originalModel;

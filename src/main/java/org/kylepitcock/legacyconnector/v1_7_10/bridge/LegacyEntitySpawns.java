@@ -100,6 +100,11 @@ public final class LegacyEntitySpawns {
     }
 
     /** The modern biome a legacy biome generates as, or null. */
+    /** Whether a legacy biome id is one of 1.7.10's own biomes (0-39 and its mutated variants; 128-167 has gaps mods fill). */
+    public static boolean isVanillaBiomeId(int id) {
+        return VANILLA.containsKey(id);
+    }
+
     public static ResourceLocation modernBiome(BiomeGenBase biome) {
         if (biome == null) return null;
         if (biome.mcc$isModBiome()) return biome.mcc$modernId();
@@ -116,6 +121,64 @@ public final class LegacyEntitySpawns {
             if(common!=null&&biome.is(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME,ResourceLocation.parse(common))))return true;
         }
         return false;
+    }
+
+    /** The legacy creature types each mob class is listed under (filled when the spawn modifiers are generated; read by the spawn placement). */
+    private static final Map<Class<?>, Set<EnumCreatureType>> LISTED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether the mob class is on a spawn list of the given legacy creature type. */
+    public static boolean listedAs(Class<?> cls, EnumCreatureType type) {
+        Set<EnumCreatureType> t = LISTED.get(cls);
+        return t != null && t.contains(type);
+    }
+
+    /** Whether the mob class is on a spawn list of any other type than the given one. */
+    public static boolean listedOtherThan(Class<?> cls, EnumCreatureType type) {
+        Set<EnumCreatureType> t = LISTED.get(cls);
+        if (t == null) return false;
+        for (EnumCreatureType e : t) if (e != type) return true;
+        return false;
+    }
+
+    private static volatile boolean collected;
+
+    /**
+     * Every creature type each mob class is listed under (addSpawn, the vanilla biome lists, the mods' own biomes' lists) and its one modern
+     * category from that, once: the biome data and the spawn modifiers both file the mob under the type's category, so they must agree.
+     */
+    static synchronized void collectListed() {
+        if (collected) return;
+        collected = true;
+        Map<Class<?>, Set<EnumCreatureType>> listed = new java.util.HashMap<>();
+        List<EntityRegistry.Spawn> spawns = new ArrayList<>(EntityRegistry.mcc$spawns());
+        spawns.addAll(vanillaListAdditions(spawns));
+        for (EntityRegistry.Spawn s : spawns) {
+            if (s.weight() > 0 && s.type() != null) listed.computeIfAbsent(s.entityClass(), k -> new LinkedHashSet<>()).add(s.type());
+        }
+        for (BiomeGenBase b : LegacyBiomes.allModBiomes()) {
+            for (EnumCreatureType type : EnumCreatureType.values()) {
+                try {
+                    var list = b.getSpawnableList(type);
+                    if (list == null) continue;
+                    for (var e : list) if (e != null && e.itemWeight > 0 && e.entityClass != null) listed.computeIfAbsent(e.entityClass, k -> new LinkedHashSet<>()).add(type);
+                } catch (RuntimeException | LinkageError e) {
+                    // an unreadable list adds nothing
+                }
+            }
+        }
+        LISTED.putAll(listed);
+        listed.forEach((cls, types) -> {
+            LegacyHosts.Info info = LegacyHosts.info(cls);
+            if (info != null && !types.isEmpty()) adoptCategory(info.type(), chosenCategory(types, types.iterator().next()));
+        });
+    }
+
+    private static net.minecraft.world.entity.MobCategory chosenCategory(Set<EnumCreatureType> all, EnumCreatureType own) {
+        if (all == null || all.size() < 2) return own.mcc$modern();
+        for (EnumCreatureType t : new EnumCreatureType[] {EnumCreatureType.monster, EnumCreatureType.waterCreature, EnumCreatureType.creature, EnumCreatureType.ambient}) {
+            if (all.contains(t)) return t.mcc$modern();
+        }
+        return own.mcc$modern();
     }
 
     /** Writes exact ids and optional common-family tags, returning the generated tag reference. */

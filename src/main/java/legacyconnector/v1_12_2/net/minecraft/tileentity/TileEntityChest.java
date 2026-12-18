@@ -78,6 +78,7 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
 
     @Override
     public int getSizeInventory() {
+        // coremod hook site (no-op unless listed): the list's size is the hooks' chest size (see chestContents)
         return chestContents.size();
     }
 

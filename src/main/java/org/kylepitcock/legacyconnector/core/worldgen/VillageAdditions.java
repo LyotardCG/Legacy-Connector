@@ -111,13 +111,13 @@ public final class VillageAdditions {
      * The legacy buildings of one village, as the legacy getStructureVillageWeightedPieceList made them: every handler is asked for its
      * weight with the village's random (most give a random limit), and a building whose limit is 0 is left out of that village.
      */
-    private static List<Candidate> candidates(String type, Random rand) {
+    private static List<Candidate> candidates(String type, Random rand, net.minecraft.world.level.ChunkPos start) {
         List<Candidate> out = new ArrayList<>();
         for (LegacyVillageSource source : SOURCES) {
             if (!source.active()) continue;
             for (LegacyVillageSource.Building b : source.buildings(type)) {
                 try {
-                    var w = b.weigh(rand);
+                    var w = b.weigh(rand, start.x, start.z);
                     if (w != null && w.weight() > 0 && w.limit() > 0) out.add(new Candidate(b, w.weight(), w.limit()));
                 } catch (RuntimeException | LinkageError e) {
                     // left out of this village
@@ -146,7 +146,7 @@ public final class VillageAdditions {
         }
         if (streets.isEmpty()) return;
         Random rand = new Random(context.seed() ^ context.chunkPos().toLong() * 0x9E3779B97F4A7C15L);
-        List<Candidate> candidates = candidates(type, rand);
+        List<Candidate> candidates = candidates(type, rand, context.chunkPos());
         if (candidates.isEmpty()) {
             if (VILLAGES_LOGGED.getAndIncrement() < 20) LOG.info("{} village at chunk {}: {} houses, no legacy building rolled for it", type, context.chunkPos(), buildings);
             return;

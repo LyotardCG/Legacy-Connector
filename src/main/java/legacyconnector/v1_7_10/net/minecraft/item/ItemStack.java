@@ -110,7 +110,9 @@ public final class ItemStack {
         // A stack of size 0 is the empty modern stack, which has no damage: mods that name their subtypes build "new ItemStack(block, 0, meta)" keys
         // for LanguageRegistry.addName (Xycraft), and every subtype got the damage 0 name.
         if (count <= 0 && meta > 0) mcc$emptiedMeta = meta;
-        if (meta >= 0 && mcc$stack.is(net.minecraft.world.item.Items.POTION)) {
+        // the wildcard (OreDictionary.WILDCARD_VALUE) is no brewing value: it stays the wildcard (Thaumcraft's aspect lookup of
+        // new ItemStack(potion, 1, 32767) read back another value and recursed until the stack overflowed)
+        if (meta >= 0 && meta != Short.MAX_VALUE && mcc$stack.is(net.minecraft.world.item.Items.POTION)) {
             // a 1.7.10 potion is a damage value (the brewing bits): the modern potion with those effects
             var potion = org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710.stackOf(meta);
             if (!potion.isEmpty()) {
@@ -461,7 +463,11 @@ public final class ItemStack {
     public NBTTagList getEnchantmentTagList() {
         NBTTagCompound tag = getTagCompound();
         if (tag != null && tag.hasKey("ench", 9)) return tag.getTagList("ench", 10);
-        return ItemBridge.legacyEnchantments(mcc$stack);
+        NBTTagList modern = ItemBridge.legacyEnchantments(mcc$stack);
+        if (modern != null) return modern;
+        // 1.7.10 answered stackTagCompound.getTagList("ench", 10): an empty list for any stack with a tag, null only without one
+        // (mods check hasTagCompound() and then loop over the list)
+        return tag == null ? null : tag.getTagList("ench", 10);
     }
 
     /** Legacy {@code ench} tag entry; custom enchantments have no modern equivalent, so the tag is the source of truth. */

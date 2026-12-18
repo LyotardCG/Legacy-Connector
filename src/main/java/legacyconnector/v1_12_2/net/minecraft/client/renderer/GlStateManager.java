@@ -748,8 +748,8 @@ public class GlStateManager {
 
         public TexGenCoord(int coordIn, int capabilityIn) {
             coord = coordIn;
-            // fixed-function only: tracked, never applied
-            textureGen = new BooleanState(capabilityIn, false);
+            // GL_TEXTURE_GEN_S..Q: applied through GL11, which hands them to the render context's texgen emulation
+            textureGen = new BooleanState(capabilityIn);
         }
     }
 

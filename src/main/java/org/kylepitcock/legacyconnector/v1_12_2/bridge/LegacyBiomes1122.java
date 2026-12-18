@@ -81,6 +81,11 @@ public final class LegacyBiomes1122 {
             }
         }
         if (n > 0) LOG.info("1.12.2: generated {} mod biome(s)", n);
+        // as for 1.7.10: a biome of the default overworld joins every biome tag of its vanilla analog (is_overworld, has_structure/village_*,
+        // NeoForge's climate tags), so vanilla structures, spawns and other mods' biome modifiers reach it
+        Map<String, String> templates = new java.util.LinkedHashMap<>();
+        placed.forEach((id, analog) -> templates.put(id.toString(), "minecraft:" + analog));
+        if (!templates.isEmpty()) org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyBiomes.contributeTags(out, templates);
     }
 
     /**

@@ -749,6 +749,20 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     }
 
     /**
+     * A mob on a {@code waterCreature} spawn list spawns IN water: the game's rule that no liquid touches the new mob's box
+     * ({@code Mob.checkSpawnObstruction}) rejected every position of the ocean (Aquatic Abyss' fish never spawned naturally). Its own
+     * {@code getCanSpawnHere} decides about liquids, as in 1.7.10.
+     */
+    @Override
+    public boolean checkSpawnObstruction(net.minecraft.world.level.LevelReader level) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedAs(legacy.getClass(),
+                legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature)) {
+            return level.isUnobstructed(this);
+        }
+        return super.checkSpawnObstruction(level);
+    }
+
+    /**
      * Despawning goes through the legacy {@code despawnEntity}: a boss that overrides it with nothing (as 1.7.10's dragon did) is
      * never removed for being far from the players, one that calls super gets the game's rules.
      */

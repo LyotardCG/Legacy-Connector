@@ -28,4 +28,6 @@ public class ContextCapabilities {
     public final boolean GL_EXT_pixel_buffer_object = true, GL_ATI_meminfo = false, GL_NVX_gpu_memory_info = false;
     public final boolean GL_NV_fog_distance = false, GL_NV_texture_rectangle = false, GL_ATI_texture_float = false,
             GL_KHR_debug = true, GL_AMD_debug_output = false, GL_ARB_debug_output = true;
+    /** Rectangle textures (LWJGL 2 mods of 1.4.7/1.5.2 check for them before using GL_TEXTURE_RECTANGLE): reported absent, so they draw their 2D fallback. */
+    public final boolean GL_ARB_texture_rectangle = false, GL_EXT_texture_rectangle = false;
 }

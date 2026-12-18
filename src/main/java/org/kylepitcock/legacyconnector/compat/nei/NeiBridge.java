@@ -22,7 +22,39 @@ import org.slf4j.LoggerFactory;
  */
 public final class NeiBridge {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/NEI");
-    private static final Map<Class<?>, ICraftingHandler> CRAFTING = new LinkedHashMap<>();
+    private static final Map<Object, ICraftingHandler> CRAFTING = new LinkedHashMap<>();
+
+    /**
+     * A handler the layer builds for legacy classes that are not NEI handlers (a mod's own crafting manager): several share one handler
+     * class, so each is registered, named and presented after the class it shows ({@link #keyClass}).
+     */
+    public interface Owned {
+        Class<?> mcc$ownerClass();
+
+        /** Which of the owner's recipe sets this handler shows, when one class has several (null: its only one). */
+        default String mcc$ownerPart() {
+            return null;
+        }
+
+        /**
+         * The tables that craft this handler's recipes, for one that shows recipes of a mod's own tables (null: an ordinary handler, whose
+         * machine is matched by name). Empty: none of its lists is a table's, and it shows no category.
+         */
+        default List<net.minecraft.world.item.ItemStack> mcc$stations() {
+            return null;
+        }
+    }
+
+    /** The class a handler stands for: its own, or for an {@link Owned} handler the legacy class it shows. */
+    /** The handler's identity: its owner class, plus the recipe set for an owner with several. */
+    public static String keyName(Object handler) {
+        String part = handler instanceof Owned o ? o.mcc$ownerPart() : null;
+        return keyClass(handler).getName() + (part == null ? "" : "$" + part);
+    }
+
+    public static Class<?> keyClass(Object handler) {
+        return handler instanceof Owned o && o.mcc$ownerClass() != null ? o.mcc$ownerClass() : handler.getClass();
+    }
     private static final List<IUsageHandler> USAGE = new ArrayList<>();
     private static final List<ItemStack> HIDDEN = new ArrayList<>();
     private static boolean configsLoaded;
@@ -157,6 +189,16 @@ public final class NeiBridge {
 
     private NeiBridge() {}
 
+    /**
+     * Whether the NEI handlers go to EMI through the layer's own EMI plugin: EMI is installed and the JEI there, if any, is Too Many Recipe
+     * Viewers' JEI emulation on top of EMI (EMI has no per-item lookup, so through JEI's API the handlers that only answer "recipes of this
+     * item" would show nothing). With the real JEI, the JEI plugin serves JEI and, through EMI's own JEI support, EMI.
+     */
+    public static boolean emiNative() {
+        var mods = ModList.get();
+        return mods != null && mods.isLoaded("emi") && (!mods.isLoaded("jei") || mods.isLoaded("toomanyrecipeviewers"));
+    }
+
     private static final List<legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler> GUI_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public static void registerGuiHandler(legacyconnector.v1_7_10.codechicken.nei.api.INEIGuiHandler handler) {
@@ -202,7 +244,7 @@ public final class NeiBridge {
     }
 
     public static synchronized void registerCraftingHandler(ICraftingHandler handler) {
-        if (handler != null) CRAFTING.putIfAbsent(handler.getClass(), handler);
+        if (handler != null) CRAFTING.putIfAbsent(keyName(handler), handler);
     }
 
     public static synchronized void registerUsageHandler(IUsageHandler handler) {
@@ -246,6 +288,30 @@ public final class NeiBridge {
     }
 
     /** Runs every NEI*Config plugin once (client only, after legacy loading). */
+    /**
+     * With EMI as the recipe viewer and JEI plugins hosted by Too Many Recipe Viewers ({@link #emiNative()}), each NEI handler is shown by exactly one
+     * side: EMI natively, or, when EMI could not take it (its category could not be built), the JEI plugin through TMRV. Key names of the handlers
+     * routed to the JEI side; filled by the EMI plugin, which runs first.
+     */
+    private static final java.util.Set<String> ROUTED_TO_JEI = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
+    private static volatile boolean emiPluginRan;
+
+    public static void routeToJei(TemplateRecipeHandler handler) {
+        ROUTED_TO_JEI.add(keyName(handler));
+    }
+
+    public static boolean routedToJei(TemplateRecipeHandler handler) {
+        return ROUTED_TO_JEI.contains(keyName(handler));
+    }
+
+    public static void emiPluginRan() {
+        emiPluginRan = true;
+    }
+
+    public static boolean hasEmiPluginRun() {
+        return emiPluginRan;
+    }
+
     public static synchronized void loadConfigs() {
         if (configsLoaded) return;
         configsLoaded = true;
@@ -307,6 +373,7 @@ public final class NeiBridge {
                 for (ItemStack s : CATALYSTS.getOrDefault(handlerId(h), List.of())) catalysts.add(String.valueOf(s.mcc$modern()));
                 LOG.info("NEI DUMP {} ({}): {} recipe(s), {} with fluids, catalysts {}, first {}", h.getRecipeName(), h.getClass().getSimpleName(),
                         all.size(), fluids, catalysts, first);
+                if (all.isEmpty()) dumpLookups(h);
             }
             LOG.info("NEI DUMP crafting stations: {}", org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.find(
                     legacyconnector.v1_7_10.codechicken.nei.ItemList.items));
@@ -331,8 +398,29 @@ public final class NeiBridge {
             for (Object o : org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.legacyRegistry()) {
                 if (!(o instanceof legacyconnector.v1_7_10.net.minecraft.item.Item item)) continue;
                 try {
+                    // as NEI lists them: every item asked for its subtypes once per creative tab it is in (a block item without the
+                    // subtypes flag can still have them, and some blocks list theirs only for their own tab)
                     List<ItemStack> subs = new ArrayList<>();
-                    if (item.getHasSubtypes()) item.getSubItems(item, null, subs);
+                    java.util.Set<String> seen = new java.util.HashSet<>(); // a stack listed by several tabs once (NBT variants kept)
+                    legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs[] tabs;
+                    try {
+                        tabs = item.getCreativeTabs();
+                    } catch (RuntimeException | LinkageError e) {
+                        tabs = null;
+                    }
+                    // no tab first (what every item answers in full), then each of its tabs (blocks that list their subtypes per tab)
+                    List<legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs> asked = new ArrayList<>();
+                    asked.add(null);
+                    if (tabs != null) for (var t : tabs) if (t != null) asked.add(t);
+                    for (var tab : asked) {
+                        List<ItemStack> listed = new ArrayList<>();
+                        try {
+                            item.getSubItems(item, tab, listed);
+                        } catch (RuntimeException | LinkageError e) {
+                            continue;
+                        }
+                        for (ItemStack s : listed) if (s != null && s.getItem() != null && seen.add(System.identityHashCode(s.getItem()) + ":" + s.getItemDamage() + ":" + s.getTagCompound())) subs.add(s);
+                    }
                     if (subs.isEmpty()) subs.add(new ItemStack(item, 1, 0));
                     all.addAll(subs);
                 } catch (RuntimeException | LinkageError e) {
@@ -342,7 +430,7 @@ public final class NeiBridge {
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("Could not list the items for NEI's ItemList: {}", e.toString());
         }
-        legacyconnector.v1_7_10.codechicken.nei.ItemList.items = all;
+        legacyconnector.v1_7_10.codechicken.nei.ItemList.mcc$fill(all);
     }
 
     public static synchronized List<TemplateRecipeHandler> templateHandlers() {
@@ -370,7 +458,41 @@ public final class NeiBridge {
      * the transfer rectangles of its machine GUI, which is where handlers that extend the shaped handler (Traincraft's workbench,
      * assembly table, open hearth furnace) keep theirs. "fuel" lists burn times, not recipes.
      */
+    /**
+     * Scopes opened around the load-time listing of {@link #recipes}: JEI asks once, while the game loads, for recipes NEI asked for on
+     * every lookup, so a handler that shows only what the player has unlocked would list nothing. A compat scope can lift such a gate for
+     * the listing (live lookups keep it).
+     */
+    private static final List<java.util.function.Supplier<AutoCloseable>> LISTING_SCOPES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addListingScope(java.util.function.Supplier<AutoCloseable> scope) {
+        LISTING_SCOPES.add(scope);
+    }
+
     public static List<Recipe> recipes(TemplateRecipeHandler handler) {
+        List<AutoCloseable> open = new ArrayList<>();
+        for (var scope : LISTING_SCOPES) {
+            try {
+                AutoCloseable c = scope.get();
+                if (c != null) open.add(c);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("NEI listing scope failed to open", e);
+            }
+        }
+        try {
+            return listRecipes(handler);
+        } finally {
+            for (int i = open.size() - 1; i >= 0; i--) {
+                try {
+                    open.get(i).close();
+                } catch (Exception e) {
+                    LOG.debug("NEI listing scope failed to close", e);
+                }
+            }
+        }
+    }
+
+    private static List<Recipe> listRecipes(TemplateRecipeHandler handler) {
         List<Recipe> out = new ArrayList<>();
         java.util.LinkedHashMap<String, Object[]> ids = new java.util.LinkedHashMap<>();
         String overlay = handler.getOverlayIdentifier();
@@ -383,14 +505,40 @@ public final class NeiBridge {
         } catch (RuntimeException | LinkageError e) {
             // a handler whose transfer rectangles cannot be read lists only its overlay id
         }
-        NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
+        NeiRecipeIds recipeIds = new NeiRecipeIds(keyName(handler));
+        BLANK.remove(handler.getClass().getName());
+        listInto(handler, ids, recipeIds, out);
+        if (out.isEmpty()) {
+            // a handler that lists everything only for an id no GUI or overlay names (NEI reached it by looking up single items): the
+            // ids its own loadCraftingRecipes(String, Object...) compares against
+            java.util.LinkedHashMap<String, Object[]> more = new java.util.LinkedHashMap<>();
+            for (String id : lookupIds(handler.getClass())) if (!ids.containsKey(id)) more.put(id, new Object[0]);
+            listInto(handler, more, recipeIds, out);
+        }
+        Integer blank = BLANK.get(handler.getClass().getName());
+        if (blank != null) LOG.info("NEI handler {}: {} recipe(s) with no resolvable stack left out ({} listed)", handler.getClass().getName(), blank, out.size());
+        return out;
+    }
+
+    /** Recipes left out of a category because they had no slot at all, by handler class (logged once per handler). */
+    private static final Map<String, Integer> BLANK = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void listInto(TemplateRecipeHandler handler, Map<String, Object[]> ids, NeiRecipeIds recipeIds, List<Recipe> out) {
         for (var id : ids.entrySet()) {
             try {
                 TemplateRecipeHandler h = handler.newInstance();
                 h.loadCraftingRecipes(id.getKey(), id.getValue());
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
-                        for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
+                        for (Recipe r : recipesOf(h, i)) {
+                            // a recipe none of whose stacks resolved to an item (an ore name nothing registered, a stack of an absent mod) shows nothing
+                            // but the handler's frame: JEI listed it as a blank page
+                            if (r.inputs().isEmpty() && r.outputs().isEmpty() && r.others().isEmpty()) {
+                                BLANK.merge(handler.getClass().getName(), 1, Integer::sum);
+                                continue;
+                            }
+                            out.add(promote(handler, r).identifiedBy(recipeIds));
+                        }
                     } catch (RuntimeException | LinkageError e) {
                         // skip a broken recipe
                     }
@@ -399,8 +547,41 @@ public final class NeiBridge {
                 LOG.warn("NEI handler {} could not list its recipes for \"{}\": {}", handler.getClass().getName(), id.getKey(), e.toString());
             }
         }
+    }
+
+    /** The string constants of a handler's {@code loadCraftingRecipes(String, Object...)} (its class or the nearest that has one). */
+    private static List<String> lookupIds(Class<?> type) {
+        List<String> out = new ArrayList<>();
+        for (Class<?> c = type; c != null && c != TemplateRecipeHandler.class && c != Object.class; c = c.getSuperclass()) {
+            if (c.getName().startsWith("legacyconnector.") || c.getName().startsWith("org.kylepitcock.")) break;
+            byte[] bytes;
+            try (var in = c.getClassLoader() == null ? null : c.getClassLoader().getResourceAsStream(c.getName().replace('.', '/') + ".class")) {
+                if (in == null) continue;
+                bytes = in.readAllBytes();
+            } catch (Exception e) {
+                continue;
+            }
+            boolean[] found = new boolean[1];
+            new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (!descriptor.equals("(Ljava/lang/String;[Ljava/lang/Object;)V") || !name.equals("loadCraftingRecipes")) return null;
+                    found[0] = true;
+                    return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                        @Override
+                        public void visitLdcInsn(Object value) {
+                            if (value instanceof String id && !id.isBlank() && !LOOKUP_KINDS.contains(id) && !out.contains(id)) out.add(id);
+                        }
+                    };
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            if (found[0]) break;
+        }
         return out;
     }
+
+    /** NEI's lookup kinds: these ids need the stack or fluid looked up, never list everything. */
+    private static final java.util.Set<String> LOOKUP_KINDS = java.util.Set.of("item", "liquid", "fluid", "fuel");
 
     /**
      * A handler's getResult() may adjust the stack it shows ({@code PositionedStack.item}, the permutation drawn) without touching
@@ -545,6 +726,31 @@ public final class NeiBridge {
      * (what makes the item) or {@code loadUsageRecipes("item", stack)} (what uses it). Handlers without a recipe list of their
      * own, such as Chisel's, only answer these. Results are cached per handler, item and direction.
      */
+    /** The first failure of each handler's item lookups (handler class -> what it threw), for the NEI dump. */
+    private static final Map<String, Throwable> LOOKUP_FAILURES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The NEI dump of a handler without a recipe list: every item of the list asked once (recipes of, then uses of), as the viewers do. */
+    private static void dumpLookups(TemplateRecipeHandler h) {
+        long start = System.nanoTime();
+        int items = 0, made = 0, used = 0;
+        String firstMade = "-";
+        for (var legacy : legacyconnector.v1_7_10.codechicken.nei.ItemList.items) {
+            if (legacy == null) continue;
+            net.minecraft.world.item.ItemStack modern = legacy.mcc$modern();
+            if (modern.isEmpty()) continue;
+            items++;
+            List<Recipe> m = lookup(h, modern, false);
+            if (!m.isEmpty() && made == 0) firstMade = describe(m.get(0).inputs()) + " -> " + describe(m.get(0).outputs());
+            made += m.size();
+            used += lookup(h, modern, true).size();
+            if (System.nanoTime() - start > 30_000_000_000L) break;
+        }
+        Throwable t = LOOKUP_FAILURES.get(h.getClass().getName());
+        LOG.info("NEI DUMP   item lookups of {}: {} items asked in {} ms, {} recipe(s) making, {} using, first {}, first failure {}", h.getClass().getSimpleName(),
+                items, (System.nanoTime() - start) / 1_000_000, made, used, firstMade, t == null ? "none" : t.toString());
+        if (t != null) LOG.info("NEI DUMP   failure of {}", h.getClass().getSimpleName(), t);
+    }
+
     public static List<Recipe> lookup(TemplateRecipeHandler handler, net.minecraft.world.item.ItemStack stack, boolean usage) {
         if (stack == null || stack.isEmpty()) return List.of();
         String key = handler.getClass().getName() + (usage ? "|use|" : "|make|") + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
@@ -557,16 +763,18 @@ public final class NeiBridge {
             TemplateRecipeHandler h = handler.newInstance();
                         if (usage) h.loadUsageRecipes("item", legacy);
             else h.loadCraftingRecipes("item", legacy);
-            NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
+            NeiRecipeIds recipeIds = new NeiRecipeIds(keyName(handler));
             for (int i = 0; i < h.numRecipes(); i++) {
                 try {
                     for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
                 } catch (RuntimeException | LinkageError e) {
                     // skip a broken recipe
+                    LOOKUP_FAILURES.putIfAbsent(handler.getClass().getName(), e);
                 }
             }
         } catch (RuntimeException | LinkageError e) {
             // a handler that cannot answer for this item has no recipes for it
+            LOOKUP_FAILURES.putIfAbsent(handler.getClass().getName(), e);
         }
         LOOKUPS.put(key, out);
         return out;
@@ -591,7 +799,7 @@ public final class NeiBridge {
                 TemplateRecipeHandler h = handler.newInstance();
                 if (usage) h.loadUsageRecipes("liquid", legacy);
                 else h.loadCraftingRecipes("liquid", legacy);
-                NeiRecipeIds recipeIds = new NeiRecipeIds(handler.getClass());
+                NeiRecipeIds recipeIds = new NeiRecipeIds(keyName(handler));
                 for (int i = 0; i < h.numRecipes(); i++) {
                     try {
                         for (Recipe r : recipesOf(h, i)) out.add(promote(handler, r).identifiedBy(recipeIds));
@@ -614,7 +822,11 @@ public final class NeiBridge {
      * recipe type's namespace), its title and the machines that run its recipes (the category's icon and catalysts, may be
      * empty).
      */
-    public record Presentation(String namespace, String title, List<net.minecraft.world.item.ItemStack> catalysts) {}
+    public record Presentation(String namespace, String title, List<net.minecraft.world.item.ItemStack> catalysts, boolean listed) {
+        public Presentation(String namespace, String title, List<net.minecraft.world.item.ItemStack> catalysts) {
+            this(namespace, title, catalysts, true);
+        }
+    }
 
     private static final java.util.Set<String> STOP_WORDS = java.util.Set.of("recipe", "recipes", "handler", "nei", "the", "of", "and", "for",
             "with", "shaped", "shapeless", "usage", "usages", "uses", "tile", "item", "items", "block", "blocks", "name", "gui", "custom", "mod", "template");
@@ -622,10 +834,13 @@ public final class NeiBridge {
     private static final java.util.Set<String> MACHINE_WORDS = java.util.Set.of("table", "worktable", "workbench", "bench", "altar", "furnace",
             "machine", "crafter", "station", "press", "grinder", "crusher", "smelter", "forge", "anvil", "crucible", "infuser", "assembler",
             "extractor", "compressor", "macerator", "centrifuge", "mixer", "oven", "kiln", "cauldron", "matrix", "pedestal", "fabricator", "engineering");
+    /** Words every table of a set of tables shares: a recipe set's own station is found by its other words. */
+    private static final java.util.Set<String> GENERIC_STATION_WORDS = java.util.Set.of("crafting", "craft", "crafter", "smelting", "recipes");
     /** Legacy stacks of each namespace that may be a handler's machine (blocks first), built once from NEI's item list. */
     private static Map<String, List<Candidate>> candidates;
 
-    private record Candidate(net.minecraft.world.item.ItemStack stack, java.util.Set<String> words, boolean block) {}
+    /** {@code words}: of the shown name (scored); {@code idWords}: of the registry path (they only identify a set's own table). */
+    private record Candidate(net.minecraft.world.item.ItemStack stack, java.util.Set<String> words, java.util.Set<String> idWords, boolean block) {}
 
     /**
      * The mod, title and machines of a handler. Machines: what the mod registered as the handler's catalysts (NEI's
@@ -634,12 +849,14 @@ public final class NeiBridge {
      * The mod: the one whose classes the handler is in, else the machine's, else the one most of its recipes' results are from.
      */
     public static synchronized Presentation present(TemplateRecipeHandler handler, List<Recipe> recipes) {
+        if (handler instanceof Owned o && o.mcc$stations() != null) return presentTables(handler, o.mcc$stations());
         String title = title(handler);
-        String owner = ownerNamespace(handler.getClass());
+        Class<?> ownerType = keyClass(handler);
+        String owner = ownerNamespace(ownerType);
         List<net.minecraft.world.item.ItemStack> catalysts = new ArrayList<>();
         java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
         ids.add(handlerId(handler));
-        ids.add(handler.getClass().getName());
+        ids.add(ownerType.getName());
         for (String id : ids) {
             for (ItemStack s : CATALYSTS.getOrDefault(id, List.of())) {
                 try {
@@ -655,9 +872,11 @@ public final class NeiBridge {
             java.util.LinkedHashSet<String> namespaces = new java.util.LinkedHashSet<>();
             if (owner != null) namespaces.add(owner);
             // a jar with several mods (Thermal Expansion: core items, factory machines, energy, transport) keeps its machines in a sibling mod
-            namespaces.addAll(siblingNamespaces(handler.getClass(), owner));
+            namespaces.addAll(siblingNamespaces(ownerType, owner));
             if (resultNamespace != null && !resultNamespace.equals("minecraft")) namespaces.add(resultNamespace);
-            net.minecraft.world.item.ItemStack match = bestMatch(namespaces, title, handler.getClass().getSimpleName());
+            net.minecraft.world.item.ItemStack match = bestMatch(namespaces, title, ownerType.getSimpleName(), java.util.Set.of());
+            // no name matches: the block whose tile entity is named for the process ("Arcane Infusion": the Runic Matrix, TileInfusionMatrix)
+            if (match == null) match = tileMatch(namespaces, title);
             if (match != null) catalysts.add(match);
         }
         if (catalysts.isEmpty()) {
@@ -676,6 +895,111 @@ public final class NeiBridge {
         if (namespace == null) namespace = owner;
         if (namespace == null) namespace = resultNamespace != null && !resultNamespace.equals("minecraft") ? resultNamespace : "legacyconnector";
         return new Presentation(namespace, title, catalysts);
+    }
+
+    /**
+     * The block of a mod's table a recipe list of a class is named after ({@code highElvenRecipes}: the block with id
+     * {@code highelvencraftingtable}, shown as "Lindon Crafting Table"); null when no block of the mod is (the list is not a table's).
+     */
+    public static synchronized net.minecraft.world.item.ItemStack station(Class<?> owner, String title, String part) {
+        String ns = ownerNamespace(owner);
+        java.util.LinkedHashSet<String> namespaces = new java.util.LinkedHashSet<>();
+        if (ns != null) namespaces.add(ns);
+        namespaces.addAll(siblingNamespaces(owner, ns));
+        java.util.Set<String> required = new java.util.HashSet<>();
+        for (String w : words(title, true)) if (!GENERIC_STATION_WORDS.contains(w) && !MACHINE_WORDS.contains(w)) required.add(w);
+        return bestMatch(namespaces, title, part, required);
+    }
+
+    /**
+     * Recipes of a mod's own tables: a table's own recipes are titled as the game names the table; recipes several tables share are one
+     * category with all of them as machines, titled after the tables and their common name ("Haradric, Umbaric & Gulfen Crafting Tables").
+     */
+    private static Presentation presentTables(TemplateRecipeHandler handler, List<net.minecraft.world.item.ItemStack> stations) {
+        Class<?> ownerType = keyClass(handler);
+        String owner = ownerNamespace(ownerType);
+        String title = title(handler);
+        if (stations.isEmpty()) return new Presentation(owner != null ? owner : "legacyconnector", title, List.of(), false);
+        List<String[]> names = new ArrayList<>();
+        for (net.minecraft.world.item.ItemStack st : stations) {
+            String name;
+            try {
+                name = st.getHoverName().getString();
+            } catch (RuntimeException | LinkageError e) {
+                name = "";
+            }
+            names.add(name.isBlank() || name.contains(".name") ? new String[0] : name.trim().split("\\s+"));
+        }
+        if (stations.size() == 1) {
+            if (names.get(0).length > 0) title = String.join(" ", names.get(0));
+        } else {
+            String[] first = names.get(0);
+            int common = first.length;
+            for (String[] n : names) {
+                int k = 0;
+                while (k < common && k < n.length && n[n.length - 1 - k].equalsIgnoreCase(first[first.length - 1 - k])) k++;
+                common = k;
+            }
+            String mod = modName(ownerType);
+            if (common > 0) {
+                // named by its tables: "Haradric, Umbaric & Gulfen Crafting Tables"
+                String bench = String.join(" ", java.util.Arrays.copyOfRange(first, first.length - common, first.length));
+                List<String> own = new ArrayList<>();
+                for (String[] n : names) {
+                    String part = String.join(" ", java.util.Arrays.copyOfRange(n, 0, Math.max(0, n.length - common)));
+                    if (!part.isEmpty() && !own.contains(part)) own.add(part);
+                }
+                String tables = own.size() < 2 ? String.join("", own)
+                        : String.join(", ", own.subList(0, own.size() - 1)) + " & " + own.get(own.size() - 1);
+                String plural = bench.endsWith("s") ? bench : bench + "s";
+                title = tables.isEmpty() ? (mod != null ? mod + " " : "") + plural : tables + " " + plural;
+            } else {
+                // no common name ("Frozen Furnace", "Ice Oven"): all of them
+                List<String> all = new ArrayList<>();
+                for (String[] n : names) if (n.length > 0) all.add(String.join(" ", n));
+                if (all.size() >= 2) title = String.join(", ", all.subList(0, all.size() - 1)) + " & " + all.get(all.size() - 1);
+                else if (mod != null) title = mod + " " + title;
+            }
+        }
+        List<net.minecraft.world.item.ItemStack> catalysts = new ArrayList<>();
+        for (net.minecraft.world.item.ItemStack st : stations) catalysts.add(st.copyWithCount(1));
+        String ns = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(catalysts.get(0).getItem()).getNamespace();
+        return new Presentation(!ns.equals("minecraft") ? ns : owner != null ? owner : "legacyconnector", title, catalysts, true);
+    }
+
+    /**
+     * The tables of a handler showing one of a mod's own table recipe lists ({@link Owned#mcc$stations}); null for any other handler.
+     */
+    public static List<net.minecraft.world.item.ItemStack> tables(TemplateRecipeHandler handler) {
+        return handler instanceof Owned o ? o.mcc$stations() : null;
+    }
+
+    /** The shown name of the legacy mod a handler is of; null when unknown. */
+    public static String modNameOf(TemplateRecipeHandler handler) {
+        return modName(keyClass(handler));
+    }
+
+    /** The shown name of the legacy mod whose classes a class is in (as {@link #ownerNamespace} finds it). */
+    private static String modName(Class<?> type) {
+        try {
+            String best = null;
+            int bestLength = -1;
+            for (var c : legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.instance().getActiveModList()) {
+                Object mod = c.getMod();
+                if (mod == null || c.getModId() == null) continue;
+                Class<?> modType = mod.getClass();
+                boolean sameJar = type.getModule().isNamed() ? modType.getModule() == type.getModule() : modType.getClassLoader() == type.getClassLoader();
+                if (!sameJar) continue;
+                int length = commonPrefix(type.getName(), modType.getName());
+                if (length > bestLength) {
+                    bestLength = length;
+                    best = c.getName();
+                }
+            }
+            return best == null || best.isBlank() ? null : best;
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     /** The handler's {@code getRecipeName()}, translated when it is a translation key; the class name when it has none. */
@@ -775,32 +1099,37 @@ public final class NeiBridge {
      * The mod's stack whose name best matches a handler: shared significant words with the title count most, with the class
      * name less, words of the name that match neither count against it, a block wins a tie. Null without a shared word.
      */
-    private static net.minecraft.world.item.ItemStack bestMatch(java.util.Collection<String> namespaces, String title, String className) {
+    private static net.minecraft.world.item.ItemStack bestMatch(java.util.Collection<String> namespaces, String title, String className,
+                                                                java.util.Set<String> required) {
         if (namespaces.isEmpty()) return null;
         java.util.Set<String> titleWords = new java.util.HashSet<>(words(title, true));
         java.util.Set<String> classWords = new java.util.HashSet<>(words(className, true));
         if (titleWords.isEmpty() && classWords.isEmpty()) return null;
+        String gluedTitle = String.join("", words(title, true));
         Map<String, List<Candidate>> all = candidates();
         for (String ns : namespaces) {
             Candidate best = null;
             int bestScore = 0;
             for (Candidate c : all.getOrDefault(ns, List.of())) {
+                if (!required.isEmpty() && required.stream().noneMatch(r -> c.words().stream().anyMatch(w -> contains(w, r)) || c.idWords().stream().anyMatch(w -> contains(w, r)))) continue;
                 int score = 0, shared = 0;
                 for (String w : c.words()) {
-                    if (titleWords.contains(w)) {
-                        score += 10;
-                        shared++;
-                    } else if (classWords.contains(w)) {
-                        score += 4;
-                        shared++;
+                    // a registry path without separators ("nearharadcraftingtable") holds several of the title's words
+                    int inTitle = 0, inClass = 0;
+                    for (String t : titleWords) if (contains(w, t)) inTitle++;
+                    for (String t : classWords) if (!titleWords.contains(t) && contains(w, t)) inClass++;
+                    if (inTitle + inClass > 0) {
+                        score += 10 * inTitle + 4 * inClass;
+                        shared += inTitle + inClass;
                     } else {
                         score -= 2;
                     }
                 }
                 if (shared == 0) continue;
-                if (c.words().equals(titleWords)) score += 100;
+                // the title's words in order, glued, start a candidate's id word ("highelvencrafting": "highelvencraftingtable"): its exact table
+                if (c.words().equals(titleWords) || gluedTitle.length() >= 6 && c.idWords().stream().anyMatch(w -> w.startsWith(gluedTitle))) score += 100;
                 if (c.block()) score += 1;
-                for (String w : c.words()) if (MACHINE_WORDS.contains(w)) score += 3;
+                for (String w : c.words()) for (String m : MACHINE_WORDS) if (contains(w, m)) score += 3;
                 if (score > bestScore) {
                     bestScore = score;
                     best = c;
@@ -809,6 +1138,65 @@ public final class NeiBridge {
             if (best != null) return best.stack().copyWithCount(1);
         }
         return null;
+    }
+
+    /**
+     * The block of a mod whose tile entity's class is named for the handler's title, when no block or item name is: a machine's shown name
+     * often names the device ("Runic Matrix") while its tile class and the recipes name the process ("TileInfusionMatrix", "Arcane
+     * Infusion"). Scored by the title's words in the class name, its last word (the process: "infusion" of "Arcane Infusion") counting
+     * double; ties go to the first block listed. Only blocks of the given mods are asked, and only when names found nothing.
+     */
+    private static net.minecraft.world.item.ItemStack tileMatch(java.util.Collection<String> namespaces, String title) {
+        List<String> titleWords = words(title, true);
+        if (titleWords.isEmpty()) return null;
+        String head = titleWords.get(titleWords.size() - 1);
+        List<ItemStack> items = legacyconnector.v1_7_10.codechicken.nei.ItemList.items;
+        if (items == null) return null;
+        for (String ns : namespaces) {
+            net.minecraft.world.item.ItemStack best = null;
+            int bestScore = 0;
+            for (ItemStack s : items) {
+                try {
+                    if (!(s.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib)) continue;
+                    net.minecraft.world.item.ItemStack m = s.mcc$modern();
+                    if (m.isEmpty() || !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(m.getItem()).getNamespace().equals(ns)) continue;
+                    String tile = TILE_NAMES.computeIfAbsent(ib.mcc$block().getClass().getName() + "@" + s.getItemDamage(), k -> tileName(ib, s.getItemDamage()));
+                    if (tile.isEmpty()) continue;
+                    java.util.Set<String> tileWords = new java.util.HashSet<>(words(tile, true));
+                    int score = 0;
+                    for (String t : titleWords) if (tileWords.stream().anyMatch(w -> contains(w, t))) score += t.equals(head) ? 2 : 1;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = m.copyWithCount(1);
+                    }
+                } catch (RuntimeException | LinkageError e) {
+                    // the next block
+                }
+            }
+            if (best != null && bestScore >= 2) return best;
+        }
+        return null;
+    }
+
+    private static final Map<String, String> TILE_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The simple class name of the tile entity a block makes for a metadata, without its "Tile"/"TileEntity" prefix; "" for none. */
+    private static String tileName(legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib, int damage) {
+        try {
+            var block = ib.mcc$block();
+            int meta = ib.getMetadata(damage) & 15;
+            if (!block.hasTileEntity(meta)) return "";
+            Object te = block.createTileEntity(null, meta);
+            if (te == null) return "";
+            return te.getClass().getSimpleName().replaceFirst("^Tile(Entity)?", "");
+        } catch (RuntimeException | LinkageError e) {
+            return ""; // a tile entity that needs a world to be made
+        }
+    }
+
+    /** Whether a candidate's word is a title word or, glued from several, holds it (words of four letters and more). */
+    private static boolean contains(String word, String part) {
+        return word.equals(part) || part.length() >= 4 && word.length() > part.length() && word.contains(part);
     }
 
     private static Map<String, List<Candidate>> candidates() {
@@ -828,15 +1216,32 @@ public final class NeiBridge {
                     } catch (RuntimeException | LinkageError e) {
                         // nameless subtype
                     }
-                    if (name != null && !name.isBlank() && !name.contains(".name")) words.addAll(words(name.replaceAll("§.", ""), true));
-                    else words.addAll(words(key.getPath(), true));
+                    // the registry path apart: a table may be named for a place or people ("Lindon Crafting Table") while its id and
+                    // the recipe set keep the faction's name ("highelvencraftingtable", "highElvenRecipes")
+                    java.util.Set<String> idWords = new java.util.LinkedHashSet<>(words(key.getPath(), true));
+                    // an untranslated key ("tile.vat.name", "itemGroup.jewelryTab") is not a name
+                    if (name != null && !name.isBlank() && !name.contains(".name") && !(name.indexOf(' ') < 0 && name.indexOf('.') > 0))
+                        words.addAll(words(name.replaceAll("§.", ""), true));
+                    else words.addAll(idWords);
                     if (words.isEmpty()) continue;
                     boolean block = s.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
-                    out.computeIfAbsent(key.getNamespace(), k -> new ArrayList<>()).add(new Candidate(m.copyWithCount(1), words, block));
+                    out.computeIfAbsent(key.getNamespace(), k -> new ArrayList<>()).add(new Candidate(m.copyWithCount(1), words, idWords, block));
                 } catch (RuntimeException | LinkageError e) {
                     // an item that cannot be converted
                 }
             }
+        }
+        // items a mod keeps out of its creative tabs (and so out of NEI's list) can still be a table's block: matched by their registry path
+        java.util.Set<net.minecraft.world.item.Item> listed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (List<Candidate> l : out.values()) for (Candidate c : l) listed.add(c.stack().getItem());
+        for (var e : net.minecraft.core.registries.BuiltInRegistries.ITEM.entrySet()) {
+            net.minecraft.resources.ResourceLocation key = e.getKey().location();
+            List<Candidate> l = out.get(key.getNamespace());
+            if (l == null || listed.contains(e.getValue())) continue;
+            java.util.Set<String> words = new java.util.LinkedHashSet<>(words(key.getPath(), true));
+            if (words.isEmpty()) continue;
+            boolean block = e.getValue() instanceof net.minecraft.world.item.BlockItem;
+            l.add(new Candidate(new net.minecraft.world.item.ItemStack(e.getValue()), words, words, block));
         }
         candidates = out;
         return out;
@@ -855,4 +1260,133 @@ public final class NeiBridge {
         }
         return out;
     }
+
+    /**
+     * Vertical step per page position of a handler that lays its recipes out for NEI's page (see {@link #pageShift}), 0 for most. Keyed by the
+     * handler object: lookups reuse it.
+     */
+    private static final java.util.Map<TemplateRecipeHandler, Integer> PAGE_STEP = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * NEI drew several recipes of a handler on one page, each at its page position, and some handlers pack them closer than NEI spaced them:
+     * the recipe at position {@code k = index % recipiesPerPage} draws its background and places its stacks {@code k * step} pixels off
+     * (ChromatiCraft's handlers: {@code -24 * k}, three recipes 41 pixels apart). JEI gives each recipe a box of its own, so the second and
+     * third recipe of every page slid out of theirs (over the category header). The step is measured from the recipes themselves: the median
+     * top slot of each page position, used only when those medians lie exactly on one line through position 0, which nothing else produces.
+     */
+    public static void measurePageStep(TemplateRecipeHandler handler, List<Recipe> recipes) {
+        int perPage;
+        try {
+            perPage = handler.recipiesPerPage();
+        } catch (RuntimeException | LinkageError e) {
+            return;
+        }
+        if (perPage <= 1 || recipes.size() < 2) return;
+        List<List<Integer>> tops = new ArrayList<>();
+        for (int k = 0; k < perPage; k++) tops.add(new ArrayList<>());
+        for (Recipe r : recipes) {
+            int top = Integer.MAX_VALUE;
+            for (Slot sl : r.inputs()) top = Math.min(top, sl.y());
+            for (Slot sl : r.outputs()) top = Math.min(top, sl.y());
+            for (Slot sl : r.others()) top = Math.min(top, sl.y());
+            if (top != Integer.MAX_VALUE && r.index() >= 0) tops.get(r.index() % perPage).add(top);
+        }
+        if (tops.get(0).isEmpty() || tops.get(1).isEmpty()) return;
+        int base = median(tops.get(0));
+        int step = median(tops.get(1)) - base;
+        if (step == 0) return;
+        for (int k = 2; k < perPage; k++) {
+            if (!tops.get(k).isEmpty() && median(tops.get(k)) - base != k * step) return;
+        }
+        PAGE_STEP.put(handler, step);
+        LOG.info("NEI handler {} offsets its recipes by {} px per page position; each recipe is boxed back", handler.getClass().getName(), step);
+    }
+
+    private static int median(List<Integer> values) {
+        List<Integer> sorted = new ArrayList<>(values);
+        java.util.Collections.sort(sorted);
+        return sorted.get(sorted.size() / 2);
+    }
+
+    /** How far the handler moved this recipe for its NEI page position (see {@link #measurePageStep}). */
+    /** Fluid icons each recipe's handler drew last frame (see {@link #drawn}), in the handler's coordinates. */
+    private static final Map<Recipe, List<org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.Drawn>> FLUID_ICONS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** Sprite name of each fluid's still and flowing icon; rebuilt when fluids register or an icon was not stitched yet. */
+    private static volatile Map<String, legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid> fluidByIcon = Map.of();
+    private static volatile int fluidByIconCount = -1;
+    private static volatile long fluidByIconBuilt;
+
+    /**
+     * Keeps the fluid icons a handler drew for {@code recipe} (a machine's tank painted from the fluid's icon), so hovering them names the
+     * fluid. Many 1.7.10 handlers drew the tank and gave it no tooltip.
+     */
+    public static void drawn(Recipe recipe, List<org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.Drawn> icons) {
+        List<org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.Drawn> fluids = new ArrayList<>(2);
+        for (var d : icons) {
+            if (fluidOf(d.icon()) != null) fluids.add(d);
+        }
+        if (fluids.isEmpty()) FLUID_ICONS.remove(recipe);
+        else FLUID_ICONS.put(recipe, fluids);
+    }
+
+    /** The name of the fluid drawn under the mouse ({@code x, y} in the handler's coordinates), or an empty list. */
+    public static List<String> fluidTooltip(Recipe recipe, int x, int y) {
+        var icons = FLUID_ICONS.get(recipe);
+        if (icons == null) return List.of();
+        for (var d : icons) {
+            if (!d.contains(x, y)) continue;
+            var fluid = fluidOf(d.icon());
+            if (fluid == null) continue;
+            try {
+                String name = fluid.getLocalizedName();
+                return List.of(name == null || name.isEmpty() ? fluid.getName() : name);
+            } catch (RuntimeException | LinkageError e) {
+                return List.of(fluid.getName());
+            }
+        }
+        return List.of();
+    }
+
+    private static legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluidOf(legacyconnector.v1_7_10.net.minecraft.util.IIcon icon) {
+        String name;
+        try {
+            name = icon.mcc$modernName();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+        if (name == null) return null;
+        var fluid = fluidByIcon.get(name);
+        if (fluid != null) return fluid;
+        var all = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getRegisteredFluids();
+        long now = System.currentTimeMillis();
+        if (all.size() == fluidByIconCount && now - fluidByIconBuilt < 5000L) return null;
+        Map<String, legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid> map = new java.util.HashMap<>();
+        for (var f : all.values()) {
+            try {
+                for (var i : new legacyconnector.v1_7_10.net.minecraft.util.IIcon[] {f.getStillIcon(), f.getFlowingIcon()}) {
+                    String n = i == null ? null : i.mcc$modernName();
+                    if (n != null) map.putIfAbsent(n, f);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                // a fluid whose icons cannot be read is not found by its icon
+            }
+        }
+        fluidByIcon = map;
+        fluidByIconCount = all.size();
+        fluidByIconBuilt = now;
+        return map.get(name);
+    }
+
+    public static int pageShift(Recipe recipe) {
+        TemplateRecipeHandler h = recipe.handler();
+        Integer step = h == null ? null : PAGE_STEP.get(h);
+        if (step == null || recipe.index() < 0) return 0;
+        try {
+            return recipe.index() % h.recipiesPerPage() * step;
+        } catch (RuntimeException | LinkageError e) {
+            return 0;
+        }
+    }
+
 }

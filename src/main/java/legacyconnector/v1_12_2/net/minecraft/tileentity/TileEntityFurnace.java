@@ -230,7 +230,8 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
     public static int getItemBurnTime(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 0;
         var modern = Stacks1122.toModern(stack);
-        if (modern.isEmpty()) return 0;
+        // an item that never reached the registry (a mod's item that failed to register) has no data maps: it is no fuel
+        if (modern.isEmpty() || !modern.getItem().builtInRegistryHolder().isBound()) return 0;
         return modern.getBurnTime(net.minecraft.world.item.crafting.RecipeType.SMELTING);
     }
 

@@ -19,7 +19,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.config.Configuration;
 import net.minecraft.server.level.ServerLevel;
 
 /**
- * Forge's chunk loading tickets. Forced chunks are really kept loaded ({@link ServerLevel#setChunkForced}); a chunk
+ * Forge's chunk loading tickets. Forced chunks are really kept loaded (the level's forced chunks, without a synchronous load); a chunk
  * stays forced while any ticket holds it. Tickets of each level are saved with it (saved data, as Forge's forcedchunks.dat) and handed
  * back to their mod's {@link LoadingCallback} when the server has started: BuildCraft's quarry marks itself alive in that callback and
  * stalls without it. Per-mod limits come from {@code config/forgeChunkLoading.cfg}, as in Forge.
@@ -294,6 +294,21 @@ public class ForgeChunkManager {
         c.get("defaults", "playerTicketCount", 500);
         c.get("defaults", "dormantChunkCacheSize", 0);
         if (c.hasChanged()) c.save();
+    }
+
+    public static legacyconnector.v1_7_10.net.minecraftforge.common.config.ConfigCategory getDefaultsCategory() {
+        return getConfig().getCategory("defaults");
+    }
+
+    /** The category of a mod's own chunk loading limits, or null for an object that is no mod. */
+    public static legacyconnector.v1_7_10.net.minecraftforge.common.config.ConfigCategory getConfigFor(Object mod) {
+        var container = legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().findContainerFor(mod);
+        return container == null ? null : getConfig().getCategory(container.getModId());
+    }
+
+    public static void addConfigProperty(Object mod, String propertyName, String value, legacyconnector.v1_7_10.net.minecraftforge.common.config.Property.Type type) {
+        var category = getConfigFor(mod);
+        if (category != null) category.put(propertyName, new legacyconnector.v1_7_10.net.minecraftforge.common.config.Property(propertyName, value, type));
     }
 
     public static int getMaxTicketLengthFor(String modId) {

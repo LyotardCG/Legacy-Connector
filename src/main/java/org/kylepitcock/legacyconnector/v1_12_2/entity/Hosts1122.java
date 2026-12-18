@@ -426,6 +426,7 @@ public final class Hosts1122 {
      */
     static boolean tickFailed(net.minecraft.world.entity.Entity host, Class<?> cls, Throwable t, int consecutive) {
         boolean client = host.level().isClientSide();
+        org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 entity tick on the " + (client ? "client" : "server"), cls, t);
         if (LOGGED_TICK_FAILURES.add(cls.getName() + (client ? "@client:" : "@server:") + t.getClass().getName())) {
             LOG.error("1.12.2 entity {} failed while ticking on the {} (logged once)", cls.getName(), client ? "client" : "server", t);
         }

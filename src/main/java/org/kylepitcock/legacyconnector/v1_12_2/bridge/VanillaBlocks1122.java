@@ -39,6 +39,9 @@ public final class VanillaBlocks1122 {
             bind(b, modern);
             reverse(modern, b);
         }
+        // 1.12.2's own answers of the block (after bind: its hardness, resistance and light are 1.12.2's, not the modern block's)
+        var name = b.getRegistryName();
+        if (b.mcc$vanilla == null && name != null && "minecraft".equals(name.getNamespace())) b.mcc$vanilla(VanillaTable1122.block(name.getPath()));
         Registries1122.BLOCKS.registerVanilla(b);
         return b;
     }
@@ -60,6 +63,7 @@ public final class VanillaBlocks1122 {
     public static <T extends Item> T item(String field, String modernPath, T i) {
         String path = field.equals("POTIONITEM") ? "potion" : field.toLowerCase(java.util.Locale.ROOT);
         i.setRegistryName("minecraft", path);
+        i.mcc$vanilla(VanillaTable1122.item(path));
         ResourceLocation rl = ResourceLocation.withDefaultNamespace(modernPath == null ? path : modernPath);
         if (BuiltInRegistries.ITEM.containsKey(rl)) {
             var modern = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.ITEM, rl);

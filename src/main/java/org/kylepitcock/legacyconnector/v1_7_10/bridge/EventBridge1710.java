@@ -580,6 +580,17 @@ public final class EventBridge1710 {
         gameBus.addListener((LevelEvent.Load e) -> worldEvent(e.getLevel(), WorldEvent.Load::new));
         gameBus.addListener((LevelEvent.Unload e) -> worldEvent(e.getLevel(), WorldEvent.Unload::new));
         gameBus.addListener((LevelEvent.Save e) -> worldEvent(e.getLevel(), WorldEvent.Save::new));
+        gameBus.addListener((LevelEvent.CreateSpawnPosition e) -> {
+            if (!wants(forge(), WorldEvent.CreateSpawnPosition.class)) return;
+            World world = World.mcc$wrap(e.getLevel());
+            legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings;
+            try {
+                settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings(world.getWorldInfo());
+            } catch (RuntimeException ex) {
+                settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings();
+            }
+            if (forge().post(new WorldEvent.CreateSpawnPosition(world, settings))) e.setCanceled(true);
+        });
 
         // ---- Forge bus: entities
         gameBus.addListener((EntityJoinLevelEvent e) -> {
@@ -1318,7 +1329,7 @@ public final class EventBridge1710 {
      */
     private static boolean isTemplateDimension(net.minecraft.server.level.ServerLevel level) {
         Integer id = org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.idOf(level.dimension().location());
-        if (id == null || legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.isDimensionRegistered(id)) return false;
+        if (id == null || legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$registered(id)) return false;
         if (org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.providerBroken(id)) return true;
         try {
             var w = World.mcc$wrap(level);
@@ -1359,6 +1370,8 @@ public final class EventBridge1710 {
             case "cactus": return DamageSource.cactus;
             case "fall": return DamageSource.fall;
             case "outOfWorld": return DamageSource.outOfWorld;
+            // the /kill command: 1.7.10's dealt outOfWorld damage, which mods' damage guards (shields, death prevention) let through
+            case "genericKill": return DamageSource.outOfWorld;
             case "generic": return DamageSource.generic;
             case "magic": return DamageSource.magic;
             case "wither": return DamageSource.wither;
@@ -1460,5 +1473,45 @@ public final class EventBridge1710 {
     private static boolean mouseEventsInGame() {
         var mc = net.minecraft.client.Minecraft.getInstance();
         return mc.player != null && mc.level != null && mc.screen == null;
+    }
+
+    /**
+     * An empty bucket on a source block of a legacy fluid that no handler took: filled through Forge's {@code FluidContainerRegistry} (the
+     * filled bucket the fluid's mod registered for the empty bucket), the block drained through {@code IFluidBlock.drain} or removed. 1.7.10
+     * left this to each mod's own FillBucketEvent handler, and mods without one had buckets that only poured.
+     */
+    private static void mcc$fillFromLegacyFluid(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e, World world,
+            legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition mop) {
+        int x = mop.blockX, y = mop.blockY, z = mop.blockZ;
+        var state = e.getLevel().getBlockState(new net.minecraft.core.BlockPos(x, y, z));
+        if (!(state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter) || BlockBridge.legacyMeta(state) != 0) return;
+        legacyconnector.v1_7_10.net.minecraft.block.Block block = BlockBridge.legacyBlock(state);
+        legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluid = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.lookupFluidForBlock(block);
+        var fluidBlock = block instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.IFluidBlock fb ? fb : null;
+        if (fluid == null && fluidBlock != null) fluid = fluidBlock.getFluid();
+        if (fluid == null) return;
+        var filled = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidContainerRegistry.fillFluidContainer(
+                new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(fluid, 1000),
+                new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Items.bucket));
+        if (filled == null) return;
+        var player = e.getEntity();
+        var level = e.getLevel();
+        if (!level.isClientSide) {
+            if (fluidBlock != null) {
+                if (!fluidBlock.canDrain(world, x, y, z)) return;
+                fluidBlock.drain(world, x, y, z, true);
+            }
+            if (BlockBridge.legacyBlock(level.getBlockState(new net.minecraft.core.BlockPos(x, y, z))) == block) world.setBlockToAir(x, y, z);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), net.minecraft.sounds.SoundEvents.BUCKET_FILL,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
+        e.setCanceled(true);
+        e.setCancellationResult(net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide));
+        if (player.getAbilities().instabuild) return;
+        var modern = filled.mcc$modern();
+        var inHand = e.getItemStack();
+        inHand.shrink(1);
+        if (inHand.isEmpty()) player.setItemInHand(e.getHand(), modern);
+        else if (!player.getInventory().add(modern)) player.drop(modern, false);
     }
 }

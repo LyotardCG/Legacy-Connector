@@ -338,6 +338,18 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         return CLIENT ? legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors.mcc$instance() : null;
     }
 
+    // 1.12's color registries as fields (mods reach them by reflection); reads go to the live instances through the accessors
+    private legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors itemColors;
+    private legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors blockColors;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.renderer.color.ItemColors mcc$get$itemColors(Minecraft m) {
+        return m.getItemColors();
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors mcc$get$blockColors(Minecraft m) {
+        return m.getBlockColors();
+    }
+
     private legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer entityRendererObject;
     private legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal renderGlobalObject;
 
@@ -602,7 +614,12 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public void refreshResources() {
         if (resourceManager instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) {
             synchronized (defaultResourcePacks) {
-                for (var pack : defaultResourcePacks) if (!m.mcc$has(pack)) m.reloadResourcePack(pack);
+                java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> packs = defaultResourcePacks;
+                if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS.listed()) { // coremod hook site (no-op unless listed): hooks add packs to 1.12's working list
+                    packs = new java.util.ArrayList<>(defaultResourcePacks);
+                    org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS, packs);
+                }
+                for (var pack : packs) if (pack != null && !m.mcc$has(pack)) m.reloadResourcePack(pack);
             }
         }
         if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.refreshResources();

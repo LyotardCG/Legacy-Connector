@@ -236,6 +236,7 @@ public final class ScreenEvents1122 {
         } finally {
             openingFrom = null;
         }
+        if (!cancelled && legacy.getGui() == original && original instanceof ModernScreens1122.CreateWorldView view) view.mcc$applySelection();
         if (cancelled) {
             e.setCanceled(true);
         } else if (legacy.getGui() != original && !org.kylepitcock.legacyconnector.v1_7_10.client.ScreenGuard.broken(legacy.getGui()) && !(original instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection
@@ -488,14 +489,26 @@ public final class ScreenEvents1122 {
     }
 
     /** A legacy button added to a modern screen: drawn by the legacy code, its press announced as ActionPerformedEvent. */
-    private static final class ButtonWidget extends AbstractWidget {
+    private static final class ButtonWidget extends AbstractWidget implements org.kylepitcock.legacyconnector.client.LegacyWidgets.Added {
         private final GuiScreen view;
         private GuiButton button;
+        /** A button of an adopted subclass: pressed through its own actionPerformed, as the screen it came from did. */
+        private final boolean own;
+
+        @Override
+        public boolean mcc$shown() {
+            return visible && button != null && button.visible;
+        }
 
         ButtonWidget(GuiScreen view, GuiButton button) {
+            this(view, button, false);
+        }
+
+        ButtonWidget(GuiScreen view, GuiButton button, boolean own) {
             super(button.x, button.y, button.width, button.height, Component.literal(button.displayString == null ? "" : button.displayString));
             this.view = view;
             this.button = button;
+            this.own = own;
         }
 
         @Override
@@ -526,10 +539,21 @@ public final class ScreenEvents1122 {
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int mouseButton) {
             if (mouseButton != 0 || !button.mousePressed(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft(), (int) mouseX, (int) mouseY)) return false;
+            if (own) {
+                button.playPressSound(legacyconnector.v1_12_2.net.minecraft.client.audio.SoundHandler.mcc$INSTANCE);
+                try {
+                    view.mcc$actionPerformed(button);
+                } catch (RuntimeException | LinkageError ex) {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("{} failed to handle its button: {}", view.getClass().getName(), ex.toString());
+                }
+                return true;
+            }
             var pre = new GuiScreenEvent.ActionPerformedEvent.Pre(view, button, view.mcc$buttons());
+            var screen = net.minecraft.client.Minecraft.getInstance().screen;
             if (post(pre)) return true;
             pre.getButton().playPressSound(legacyconnector.v1_12_2.net.minecraft.client.audio.SoundHandler.mcc$INSTANCE);
-            post(new GuiScreenEvent.ActionPerformedEvent.Post(view, pre.getButton(), view.mcc$buttons()));
+            // Forge posted Post only while the screen was still open (a handler that opened another screen in Pre would reopen it)
+            if (net.minecraft.client.Minecraft.getInstance().screen == screen) post(new GuiScreenEvent.ActionPerformedEvent.Post(view, pre.getButton(), view.mcc$buttons()));
             return true;
         }
 

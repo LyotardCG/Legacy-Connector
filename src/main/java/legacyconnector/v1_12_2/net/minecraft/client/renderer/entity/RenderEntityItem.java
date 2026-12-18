@@ -34,7 +34,17 @@ public class RenderEntityItem extends Render<EntityItem> {
 
     @Override
     public void doRender(EntityItem entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (entity.mcc$entity != null) LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
+        var host = entity.mcc$entity;
+        if (host != null && !(host instanceof net.minecraft.world.entity.item.ItemEntity)) {
+            // a mod's subclass: the game's item renderer draws a stand-in with its stack, age and bob phase
+            var shown = new net.minecraft.world.entity.item.ItemEntity(host.level(), host.getX(), host.getY(), host.getZ(), entity.mcc$modernStack().copy());
+            shown.setId(host.getId());
+            shown.bobOffs = EntityItem.mcc$get$hoverStart(entity);
+            org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(shown, EntityItem.mcc$get$age(entity));
+            LegacyEntityRenderer1122.drawModern(shown, x, y, z, entityYaw, partialTicks);
+        } else if (host != null) {
+            LegacyEntityRenderer1122.drawModern(host, x, y, z, entityYaw, partialTicks);
+        }
         super.doRender(entity, x, y, z, entityYaw, partialTicks);
     }
 

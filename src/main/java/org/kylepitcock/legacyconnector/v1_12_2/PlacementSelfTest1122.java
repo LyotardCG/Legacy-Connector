@@ -64,7 +64,16 @@ public final class PlacementSelfTest1122 {
                 var s = b.getStateForPlacement(ctx);
                 if (s == null) return ": the block gave no placement state";
                 if (!s.canSurvive(level, ctx.getClickedPos())) return ": the state cannot survive (canBlockStay/canPlaceBlockAt)";
-                return ": getPlacementState was null (canPlace: collision or the player's own box)";
+                // name what is in the way: an entity in the block's space (a player-type one is not cleared), or the block's own shape
+                var space = s.getCollisionShape(level, ctx.getClickedPos()).isEmpty() ? null
+                        : s.getCollisionShape(level, ctx.getClickedPos()).bounds().move(ctx.getClickedPos());
+                List<String> in = new ArrayList<>();
+                if (space != null) {
+                    for (var e : level.getEntities((net.minecraft.world.entity.Entity) null, space, e -> e.blocksBuilding)) {
+                        in.add(e == player ? "the placing player " + e.getBoundingBox() : net.minecraft.world.entity.EntityType.getKey(e.getType()) + " " + e.getBoundingBox());
+                    }
+                }
+                return ": getPlacementState was null (canPlace: " + (in.isEmpty() ? "collision, nothing found in " + space : "obstructed by " + in) + ")";
             }
             return ": placed state " + state + " but the item refused (its own onItemUse/placeBlockAt)"
                     + (Flags.PLACEMENT_DIAG.get() != null ? legacyChecks(item, level, player, stack, ctx.getClickedPos()) : "");
@@ -104,8 +113,9 @@ public final class PlacementSelfTest1122 {
 
     private static void run(ServerLevel level) {
         var player = FakePlayerFactory.getMinecraft(level);
-        BlockPos spawn = level.getSharedSpawnPos();
-        BlockPos ground = new BlockPos(spawn.getX(), level.getMaxBuildHeight() - 40, spawn.getZ());
+        boolean voidLevel = level != level.getServer().overworld();
+        BlockPos spawn = voidLevel ? BlockPos.ZERO : level.getSharedSpawnPos();
+        BlockPos ground = new BlockPos(spawn.getX(), voidLevel ? 100 : level.getMaxBuildHeight() - 40, spawn.getZ());
         int placed = 0, total = 0;
         List<String> failing = new ArrayList<>();
         List<String> sneaking = new ArrayList<>();

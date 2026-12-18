@@ -9,7 +9,9 @@ public class TextureUtil {
     public static final DynamicTexture missingTexture = new DynamicTexture(16, 16);
 
     public static int glGenTextures() {
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return 0; // no GL context off the render thread: a native call aborts the JVM
+        // no GL context off the render thread (a native call aborts the JVM): a handle made into a texture on first use, as the GL
+        // context legacy init had would have done (PendingTextures)
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.generate();
         return GL11C.glGenTextures();
     }
 
@@ -133,6 +135,10 @@ public class TextureUtil {
     }
 
     public static void deleteTexture(int id) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) {
+            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.delete(id);
+            return;
+        }
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return; // no GL context off the render thread: a native call aborts the JVM
         GL11C.glDeleteTextures(id);
     }
@@ -168,13 +174,22 @@ public class TextureUtil {
 
     /** 1.6.4: uploads into the texture bound now. */
     public static void uploadTextureSub(int[] pixels, int width, int height, int x, int y, boolean blur, boolean clamp) {
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            int[] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
+            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
+            return;
+        }
         uploadTextureSub(GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), pixels, width, height, x, y, blur, clamp);
     }
 
     public static void uploadTextureSub(int id, int[] pixels, int width, int height, int x, int y, boolean blur, boolean clamp) {
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return; // no GL context off the render thread: a native call aborts the JVM
-        GL11C.glBindTexture(GL11C.GL_TEXTURE_2D, id);
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            int[] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
+            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
+            return;
+        }
+        id = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
+        com.mojang.blaze3d.platform.GlStateManager._bindTexture(id); // through the state cache: a raw bind left the modern renderer skipping its own next bind
         IntBuffer buffer = org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.ints(pixels);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ROW_LENGTH, 0);
         org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.unpackDefaults();
@@ -189,7 +204,11 @@ public class TextureUtil {
 
     /** Uploads precomputed mipmap levels ({@code levels[0]} is the full size image). */
     public static void uploadTextureMipmap(int[][] levels, int width, int height, int x, int y, boolean blur, boolean clamp) {
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return; // no GL context off the render thread: a native call aborts the JVM
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            int[][] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(levels);
+            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureMipmap(copy, width, height, x, y, blur, clamp)); // replayed with its texture bound
+            return;
+        }
         for (int level = 0; level < levels.length; level++) {
             int w = Math.max(1, width >> level);
             int h = Math.max(1, height >> level);

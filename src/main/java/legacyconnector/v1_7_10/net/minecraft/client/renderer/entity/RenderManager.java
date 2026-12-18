@@ -43,7 +43,11 @@ public class RenderManager {
             // 1.7.10's map held RenderPlayer for EntityPlayer; OpenBlocks swaps it for its own renderer at init
             if (cls == legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class) return RenderManager.instance.mcc$playerRenderer();
             java.util.function.Supplier<Render> factory = VANILLA.get(cls);
-            return factory == null ? null : vanilla.computeIfAbsent(cls, c -> factory.get());
+            return factory == null ? null : vanilla.computeIfAbsent(cls, c -> {
+                Render made = factory.get();
+                made.setRenderManager(RenderManager.instance);
+                return made;
+            });
         }
     }
 

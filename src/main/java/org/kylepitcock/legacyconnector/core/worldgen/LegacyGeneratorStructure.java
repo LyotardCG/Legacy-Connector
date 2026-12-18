@@ -28,7 +28,7 @@ public final class LegacyGeneratorStructure extends Structure {
         this.generator = generator;
     }
 
-    /** The id of the legacy generator's feature ({@code <mod>:legacy_worldgen/<generator>}). */
+    /** The id of the legacy generator's feature ({@code <mod>:legacy_worldgen/<generator>}), or {@code class:<name>} for a structure class. */
     public String generator() {
         return generator;
     }
