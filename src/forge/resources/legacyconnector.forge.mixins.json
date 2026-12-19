@@ -44,6 +44,7 @@
     "EntityMoveHookMixin",
     "FoodDataHookMixin1122",
     "LevelDatLegacyKeysMixin1122",
+    "LevelDatLegacyStemsMixin",
     "PlayerExhaustionHookMixin",
     "ShulkerBoxInsertHookMixin",
     "ShulkerBoxEntityInsertHookMixin",

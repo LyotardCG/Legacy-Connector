@@ -26,6 +26,7 @@ public final class FrameStallLog {
     private static final int STACK_DEPTH = 28;
 
     private static volatile long lastFrame;
+    private static volatile long lastTick;
     private static volatile boolean inWorld;
     private static volatile Thread renderThread;
     private static final AtomicInteger REPORTS = new AtomicInteger();
@@ -42,6 +43,10 @@ public final class FrameStallLog {
             inWorld = mc.level != null && mc.getOverlay() == null;
             lastFrame = System.nanoTime();
         });
+        // the integrated server stalls on its own (mobs freeze, "Can't keep up") while frames keep coming: watch its ticks too
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent e) -> {
+            if (e.phase == TickEvent.Phase.START) lastTick = System.nanoTime();
+        });
         Thread watcher = new Thread(() -> watch(limit * 1_000_000L), "LegacyConnector frame stall watch");
         watcher.setDaemon(true);
         watcher.setPriority(Thread.MIN_PRIORITY);
@@ -52,6 +57,11 @@ public final class FrameStallLog {
         while (REPORTS.get() < MAX_REPORTS) {
             try {
                 Thread.sleep(100);
+                long tick = lastTick;
+                if (tick != 0 && inWorld && !Minecraft.getInstance().isPaused() && System.nanoTime() - tick >= ARM_NANOS) {
+                    Thread server = serverThread();
+                    if (server != null) sampleServer(server, tick, limitNanos);
+                }
                 long frame = lastFrame;
                 Thread render = renderThread;
                 if (render == null || !inWorld || System.nanoTime() - frame < ARM_NANOS) continue;
@@ -82,6 +92,23 @@ public final class FrameStallLog {
         out.append("The client froze for ").append(stalled / 1_000_000).append(" ms (").append(samples).append(" samples every 10 ms after the first 250 ms).");
         top(out, "render thread", renderStacks, samples);
         if (server != null) top(out, "server thread", serverStacks, samples);
+        LOG.warn(out.toString());
+    }
+
+    private static void sampleServer(Thread server, long tick, long limitNanos) throws InterruptedException {
+        Map<String, Integer> stacks = new HashMap<>();
+        int samples = 0;
+        while (lastTick == tick && !Minecraft.getInstance().isPaused() && System.nanoTime() - tick < 60_000_000_000L) {
+            stacks.merge(describe(server.getStackTrace()), 1, Integer::sum);
+            samples++;
+            Thread.sleep(10);
+        }
+        long stalled = System.nanoTime() - tick;
+        // a paused game (menu open) stops ticks without a stall
+        if (stalled < limitNanos || !inWorld || Minecraft.getInstance().isPaused() || REPORTS.incrementAndGet() > MAX_REPORTS) return;
+        StringBuilder out = new StringBuilder();
+        out.append("The integrated server froze for ").append(stalled / 1_000_000).append(" ms (").append(samples).append(" samples every 10 ms after the first 250 ms).");
+        top(out, "server thread", stacks, samples);
         LOG.warn(out.toString());
     }
 
