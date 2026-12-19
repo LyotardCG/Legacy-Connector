@@ -623,3 +623,16 @@ mixins-unadapted (targets do not resolve on 1.20.1, not registered):
   ModelBakeryProgressMixin
   WindowTestHiddenMixin
   CameraLegacyOverrideMixin1710
+## 0.6.0 pending mixins (adapted 2026-12-19)
+Adapted to 1.20.1 and validated (dev server + dev client, mixin.debug.export, handler calls present): BaseSpawner, BedBlockGame1122, BurningTime
+(via ProtectionEnchantment.getFireAfterDampener), DoorBlockHook1122r9D, EnchantLevel (+ ItemStackSparesDamageHookMixin), EnchantRandomlyHookGame1122b,
+EntityCollisionBoxes1122, ItemEntityHook1122/r8C (gravity behind isNoGravity), LootModifierListMissingEntry, EnchantmentHelperGame1122,
+Attack/MobAttack/ArmorProtection hook mixins (replace EnchantmentHelperLegacyHookMixin and the damage parts of Game1122), EnchantmentHelperHook1122
+(doPostDamageEffects), EntityHook1122, PlayerKeepInventory, EnchantmentHelperHook, NaturalSpawnCheck, MinecartTrackFlags, PlayerSwapServer (+PlayerSwapRide),
+the camera, render, container, creative, language and GUI-section client mixins, ProgramLegacyGlsl.
+Not adapted: ItemStackOversizedResult and StatsCustomNamespace (not needed in 1.20.1: no strict component validation, makeCustomStat parses namespaces),
+ModelBakeryProgress (cosmetic loading bar), WindowTestHidden (dev tests only), ClientGuiSectionHudHook (Forge draws the HUD through its overlays),
+EntityHook1122 gravity part (no Entity.getGravity in 1.20.1), BaseRailWaterlogged1165 / BlockEntityTypeNoBlocks1165 / BetaSpawnStateAccess (out of scope).
+JEI 15 / Jade 11 bridges ported (compat/jei, compat/jade forge copies); LegacyInventoryJeiPlugin skipped (Beta 1.7.3 only). Jade 11 has no
+shouldRequestData: server data is always sent. Not tested in game.
+FrameStallLog ported (RenderTickEvent START): a client freeze over 1 s logs the render/server stacks as LegacyConnector/Stall.

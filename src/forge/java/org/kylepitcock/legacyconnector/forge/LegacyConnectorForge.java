@@ -25,7 +25,7 @@ import org.slf4j.Logger;
 
 /**
  * Forge 1.20.1 entry point: the wiring of the NeoForge {@code LegacyConnector} class, minus the parts not ported yet
- * (Beta 1.7.3, translated 1.16.5-1.20.1 mods, Create/Sable/Biolith compat, the dimension tour, the frame stall log and the
+ * (Beta 1.7.3, translated 1.16.5-1.20.1 mods, Create/Sable/Biolith compat, the dimension tour and the
  * autostop sprint, which needs 1.20.3's tick rate manager).
  */
 @Mod(LegacyConnectorForge.MOD_ID)
@@ -149,6 +149,8 @@ public final class LegacyConnectorForge {
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.Client1122.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.pack.ModernizedTextures.register();
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.StitchedAtlases.register(modBus);
+        // a client freeze longer than legacyconnector.frameStallMs is logged with the render and server thread stacks
+        if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.FrameStallLog.register();
         // LOWEST: legacy loading runs after every modern mod registered its own entries for that registry.
         modBus.addListener(EventPriority.LOWEST, LegacyLifecycle::onRegister);
         modBus.addListener(LegacyLifecycle::onCommonSetup);

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.client.event.RenderFrameEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.common.MinecraftForge;
 import org.kylepitcock.legacyconnector.core.flags.Flags;
 import org.slf4j.Logger;
@@ -35,7 +35,8 @@ public final class FrameStallLog {
     public static void register() {
         int limit = Flags.FRAME_STALL_MS.getInt(1000);
         if (limit <= 0) return;
-        MinecraftForge.EVENT_BUS.addListener((RenderFrameEvent.Pre e) -> {
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent e) -> {
+            if (e.phase != TickEvent.Phase.START) return;
             if (renderThread == null) renderThread = Thread.currentThread();
             Minecraft mc = Minecraft.getInstance();
             inWorld = mc.level != null && mc.getOverlay() == null;
