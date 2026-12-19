@@ -57,6 +57,12 @@ public class Locale {
         return I18n.format(key, format);
     }
 
+    /** 1.12: the raw translation, or the key itself; mods reach it by reflection (OreLib's LocaleUtil). */
+    private String translateKeyPrivate(String key) {
+        String own = mcc$fallbackProperties.get(key);
+        return own != null ? own : net.minecraft.locale.Language.getInstance().getOrDefault(key);
+    }
+
     public boolean hasKey(String key) {
         return I18n.hasKey(key);
     }

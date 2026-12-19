@@ -19,6 +19,8 @@ public class AnvilChunkLoader implements IChunkLoader {
     public AnvilChunkLoader(File chunkSaveLocationIn, legacyconnector.v1_12_2.net.minecraft.util.datafix.DataFixer dataFixerIn) {
         this.chunkSaveLocation = chunkSaveLocationIn;
         this.fixer = dataFixerIn;
+        // 1.12's AnvilSaveHandler.getChunkLoader made the dimension folder (mkdirs); mods write files into it (Ruins' position file)
+        if (chunkSaveLocationIn != null) chunkSaveLocationIn.mkdirs();
     }
 
     @Override

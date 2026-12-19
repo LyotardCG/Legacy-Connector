@@ -205,7 +205,16 @@ public final class LibraryBridges {
 
     /** Why a legacy jar is obsolete on 1.21.1 (all its mods are on the list) or switched off by the pack maker, or null. */
     public static String obsoleteReason(LegacyJar jar) {
-        if (!jar.hasMods()) return null;
+        if (!jar.hasMods()) {
+            // a coremod-only engine jar (MixinBooter) is known by its mcmod.info ids; its plugin must not run either
+            String reason = null;
+            for (String id : jar.containerModIds) {
+                EngineMod e = engineMod(id, jar);
+                if (e == null) return null;
+                reason = e.reason();
+            }
+            return reason;
+        }
         Set<String> skips = userSkips;
         if (!skips.isEmpty() && jar.mods.stream().allMatch(m -> skips.contains(m.legacyId.toLowerCase(Locale.ROOT)))) {
             return "switched off with mods.skip in config/legacyconnector.properties";
