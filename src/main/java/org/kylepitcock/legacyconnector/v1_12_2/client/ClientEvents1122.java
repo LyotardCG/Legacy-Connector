@@ -400,6 +400,7 @@ public final class ClientEvents1122 {
         }
         var buffers = mc.renderBuffers().bufferSource();
         // turned to the camera (only the event's model-view holds the camera rotation at this stage), from the legacy origin
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pushIdentityModelView();
         var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
@@ -410,6 +411,7 @@ public final class ClientEvents1122 {
             RenderShift1122.worldLast = false;
             RenderContext.end();
             buffers.endBatch();
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.popIdentityModelView();
             setCamera(cam);
             Particle.interpPosX = saved[0];
             Particle.interpPosY = saved[1];

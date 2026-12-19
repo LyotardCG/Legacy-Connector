@@ -72,6 +72,7 @@ public final class RenderEvents1710 {
         // Camera-relative and turned to the camera: at this stage neither the pose stack nor RenderSystem's model-view matrix
         // holds the camera rotation (only the event's model-view does), so everything legacy code drew here was unrotated
         // (Thaumcraft's particles and beams appeared turned by the camera's pitch and yaw, away from where they belong).
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pushIdentityModelView();
         var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
@@ -84,6 +85,7 @@ public final class RenderEvents1710 {
         } finally {
             RenderContext.end();
             buffers.endBatch();
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.popIdentityModelView();
             unpinEye();
         }
     }

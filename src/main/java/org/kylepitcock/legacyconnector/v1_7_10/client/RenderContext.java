@@ -741,6 +741,23 @@ public final class RenderContext {
         return pose;
     }
 
+    /**
+     * For RenderWorldLastEvent at AFTER_LEVEL: RenderSystem's model-view set to identity until {@link #popIdentityModelView}, so the
+     * pose from {@link #stagePose} is the event's whole matrix. Some packs' renderers (Embeddium/Oculus) leave the camera rotation in the
+     * system matrix at this stage, and the pose then lost it: SRParasites' moons stayed fixed on the screen.
+     */
+    public static void pushIdentityModelView() {
+        var stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.setIdentity();
+        RenderSystem.applyModelViewMatrix();
+    }
+
+    public static void popIdentityModelView() {
+        RenderSystem.getModelViewStack().popPose();
+        RenderSystem.applyModelViewMatrix();
+    }
+
     /** glLoadMatrix of a matrix read with {@link #readModelView}: strips the camera part again. */
     public static void loadModelViewMatrix(org.joml.Matrix4f m) {
         State s = st();
