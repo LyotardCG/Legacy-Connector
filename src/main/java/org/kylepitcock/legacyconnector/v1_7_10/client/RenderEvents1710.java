@@ -69,11 +69,11 @@ public final class RenderEvents1710 {
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;
         var buffers = mc.renderBuffers().bufferSource();
-        // Camera-relative and turned to the camera: at this stage neither the pose stack nor RenderSystem's model-view matrix
-        // holds the camera rotation (only the event's model-view does), so everything legacy code drew here was unrotated
+        // Camera-relative and turned to the camera: at this stage neither RenderSystem's model-view nor (on Forge 1.20.1) the event's
+        // pose stack holds the camera rotation, so it is rebuilt from the camera; without it everything legacy code drew here was unrotated
         // (Thaumcraft's particles and beams appeared turned by the camera's pitch and yaw, away from where they belong).
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pushIdentityModelView();
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.afterLevelPose(e.getCamera());
         if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         RenderContext.disableLightmap();

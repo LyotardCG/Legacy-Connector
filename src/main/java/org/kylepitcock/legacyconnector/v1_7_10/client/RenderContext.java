@@ -743,14 +743,25 @@ public final class RenderContext {
 
     /**
      * For RenderWorldLastEvent at AFTER_LEVEL: RenderSystem's model-view set to identity until {@link #popIdentityModelView}, so the
-     * pose from {@link #stagePose} is the event's whole matrix. Some packs' renderers (Embeddium/Oculus) leave the camera rotation in the
-     * system matrix at this stage, and the pose then lost it: SRParasites' moons stayed fixed on the screen.
+     * pose from {@link #afterLevelPose} is the whole view rotation, whatever a pack's renderer left in the system matrix.
      */
     public static void pushIdentityModelView() {
         var stack = RenderSystem.getModelViewStack();
         stack.pushPose();
         stack.setIdentity();
         RenderSystem.applyModelViewMatrix();
+    }
+
+    /**
+     * The camera's view rotation for drawing at {@code Stage.AFTER_LEVEL}: Forge 1.20.1 hands that stage the projection-side pose stack, not
+     * the one GameRenderer turned to the camera, so the rotation is rebuilt as GameRenderer.renderLevel applies it (pitch, then yaw + 180).
+     * Without it RenderWorldLastEvent drawings stayed fixed on the screen (SRParasites' moons).
+     */
+    public static PoseStack afterLevelPose(net.minecraft.client.Camera camera) {
+        PoseStack pose = new PoseStack();
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(camera.getXRot()));
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(camera.getYRot() + 180.0F));
+        return pose;
     }
 
     public static void popIdentityModelView() {
