@@ -560,18 +560,12 @@ kept-ours org/kylepitcock/legacyconnector/v1_7_10/dimension/RuntimeDimensions.ja
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/PlacementSelfTest1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/LegacyBiomes1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/ModernAccess1122.java
-excluded org/kylepitcock/legacyconnector/compat/botania/BotaniaFills.java (needs legacyconnector/v1_12_2/compat/botania/**)
-excluded org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixDependencyGate.java (needs the 0.6.0 LegacyModContainer1122 / evidence classes)
-excluded org/kylepitcock/legacyconnector/core/crossversion/CrossCalls.java (cross-version calls: port with CrossFills/CrossFold/CrossImc)
-excluded org/kylepitcock/legacyconnector/core/crossversion/CrossReflect.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/OracleScenarios.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/OracleMatrix.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/RenderOracle.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/RefDriver.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/RefGl.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/Convert1122.java
-jei-1.20.1 org/kylepitcock/legacyconnector/compat/jei/** (NEI->JEI bridge: not ported yet; JEI 15 API differs from JEI 19)
-jade-1.20.1 org/kylepitcock/legacyconnector/compat/jade/** (Waila->Jade bridge for 1.12.2: Jade 11 API differs from Jade 15; second pass)
 # v0.6.0 features left out or cut short on Forge 1.20.1 (shortcut comments in the code say how to finish each)
 shortcut tick-freeze SelfTestClock / CoremodSitesServer (1.20.1 has no tick rate manager: self tests and coremod freeze hooks do not freeze the world; autostop sprint skipped)
 shortcut sprite-animation CoremodSitesSprite.legacyAnimation (1.20.1 SpriteContents keeps no metadata: sprite hooks see no animation)
@@ -579,7 +573,7 @@ shortcut pathfindable 1.7.10 Block.getBlocksMovement (no world position passed)
 shortcut narrator-hotkey CoremodSitesR8C1122 (1.20.1 has no narrator hotkey option)
 skipped beta-deferred-gen DeferredGenWrites (Beta b1.7.3 not ported)
 skipped portal PlayerSwapEntityMixin (1.21 portal process)
-skipped wear-original-damage EventBridge1710.wearLegacyArmor (armor wear from the amount after reduction)
+shortcut wear-original-damage EventBridge1710.wearLegacyArmor (1.20.1 LivingDamageEvent has no original amount: wear uses the reduced amount)
 skipped loot-null-entries / jukebox songKey / recipe-button heuristic (1.21-only APIs)
 skipped crafting view cache LegacyCraftingRecipe (fresh view per call)
 skipped init Create/Sable/Biolith compat, DimensionTour, FrameStallLog, 1.16.5-1.20.1 pipelines, render oracle
@@ -636,3 +630,6 @@ EntityHook1122 gravity part (no Entity.getGravity in 1.20.1), BaseRailWaterlogge
 JEI 15 / Jade 11 bridges ported (compat/jei, compat/jade forge copies); LegacyInventoryJeiPlugin skipped (Beta 1.7.3 only). Jade 11 has no
 shouldRequestData: server data is always sent. Not tested in game.
 FrameStallLog ported (RenderTickEvent START): a client freeze over 1 s logs the render/server stacks as LegacyConnector/Stall.
+ThaumcraftFix 1.12.2 dependency gate ported (forge copies: Java 17 get(0), no FabricUtil). Forge's Mixin does not tag configs with a mod id, so the gate
+always rejects and the mod's own provider check runs (same as before the gate); the loader's rewrite no longer points at a missing class. Not tested in game.
+BotaniaFills and CrossCalls/CrossReflect were already in ported-sources (stale "excluded" lines removed).

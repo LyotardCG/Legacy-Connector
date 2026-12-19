@@ -5885,3 +5885,7 @@ org/kylepitcock/legacyconnector/compat/jade/LegacyConnectorJadePlugin.java
 org/kylepitcock/legacyconnector/compat/jade/LegacyJade1122.java
 org/kylepitcock/legacyconnector/compat/jade/LegacyJadeTop1122.java
 org/kylepitcock/legacyconnector/mixin/LevelDatLegacyStemsMixin.java
+org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixDependencyGate.java
+org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixCoreEvidence.java
+org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixMixinEvidence.java
+org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixRequestsEvidence.java
