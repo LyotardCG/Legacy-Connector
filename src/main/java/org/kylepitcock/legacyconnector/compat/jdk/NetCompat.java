@@ -40,9 +40,44 @@ public final class NetCompat {
         return connection;
     }
 
+    /**
+     * A mod that downloads while it renders (a skin fetched on the render thread for every new mob) freezes the game for the
+     * round trip each time. The body of an http(s) GET read through openStream is kept for a few minutes, so the same address
+     * answers at once the next time. shortcut: memory only, small bodies, fixed TTL; a real HTTP cache if a mod needs fresh data.
+     */
     public static InputStream openStream(URL url) throws IOException {
-        return openConnection(url).getInputStream();
+        String key = url.getProtocol().startsWith("http") ? url.toExternalForm() : null;
+        if (key == null) return openConnection(url).getInputStream();
+        long now = System.nanoTime();
+        Cached hit = BODIES.get(key);
+        if (hit != null && now - hit.time < CACHE_NANOS) return new java.io.ByteArrayInputStream(hit.body);
+        InputStream in = openConnection(url).getInputStream();
+        byte[] body;
+        try {
+            body = in.readNBytes(MAX_CACHED + 1);
+        } catch (IOException | RuntimeException e) {
+            in.close();
+            throw e;
+        }
+        // too big to keep: what was read, then the rest of the same stream
+        if (body.length > MAX_CACHED) return new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(body), in);
+        in.close();
+        if (BODIES.size() > 256) BODIES.clear();
+        BODIES.put(key, new Cached(body, now));
+        return new java.io.ByteArrayInputStream(body);
     }
+
+    /** {@code ImageIO.read(URL)}, through {@link #openStream} (same timeouts and cache). */
+    public static java.awt.image.BufferedImage read(URL url) throws IOException {
+        try (InputStream in = openStream(url)) {
+            return javax.imageio.ImageIO.read(in);
+        }
+    }
+
+    private record Cached(byte[] body, long time) {}
+    private static final Map<String, Cached> BODIES = new ConcurrentHashMap<>();
+    private static final long CACHE_NANOS = 10L * 60 * 1_000_000_000L;
+    private static final int MAX_CACHED = 4 << 20;
 
     private static void resolve(String host) throws IOException {
         if (host == null || host.isEmpty() || RESOLVED.containsKey(host)) return;

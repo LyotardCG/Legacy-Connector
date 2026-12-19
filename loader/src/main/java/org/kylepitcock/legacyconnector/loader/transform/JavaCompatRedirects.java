@@ -81,6 +81,7 @@ public final class JavaCompatRedirects {
         virtualToStatic("java/io/File", "getCanonicalFile", "()Ljava/io/File;", COMPAT + "FileCompat");
         virtualToStatic("java/net/URL", "openConnection", "()Ljava/net/URLConnection;", COMPAT + "NetCompat");
         virtualToStatic("java/net/URL", "openStream", "()Ljava/io/InputStream;", COMPAT + "NetCompat");
+        staticToStatic("javax/imageio/ImageIO", "read", "(Ljava/net/URL;)Ljava/awt/image/BufferedImage;", COMPAT + "NetCompat", "read");
         // Java 11 removed Unsafe.fieldOffset(Field) (deprecated since 1.7): the object or static field offset it gave (LibrarianLib's field access)
         virtualToStatic("sun/misc/Unsafe", "fieldOffset", "(Ljava/lang/reflect/Field;)I", COMPAT + "UnsafeCompat");
         // Java 20+: Thread.stop/suspend/resume throw UnsupportedOperationException.
