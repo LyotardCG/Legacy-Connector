@@ -340,7 +340,6 @@
     "MouseHandlerTestWindowMixin",
     "MinecraftEarlyPackProgressMixin",
     "Am2CameraPositionMixin",
-    "Am2MouseMixin",
     "Am2PlayerModelMixin",
     "ClientLevelViewHookMixin",
     "LightTextureBrightnessHookMixin",
