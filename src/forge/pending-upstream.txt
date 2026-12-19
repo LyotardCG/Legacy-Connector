@@ -69,7 +69,6 @@ kept-ours legacyconnector/v1_7_10/net/minecraft/world/World.java
 kept-ours legacyconnector/v1_7_10/net/minecraftforge/common/ForgeChunkManager.java
 kept-ours org/kylepitcock/legacyconnector/api/internal/AddonHost.java
 excluded org/kylepitcock/legacyconnector/client/LegacyArmorPose.java
-excluded org/kylepitcock/legacyconnector/client/LegacyConnectorClient.java
 excluded org/kylepitcock/legacyconnector/client/LegacyFov.java
 kept-ours org/kylepitcock/legacyconnector/client/SecondWorldView.java
 excluded org/kylepitcock/legacyconnector/client/hud/HudLayout.java
@@ -120,7 +119,6 @@ kept-ours org/kylepitcock/legacyconnector/core/network/LightRecheck.java
 kept-ours org/kylepitcock/legacyconnector/core/pack/GameResourcesFolderPack.java
 kept-ours org/kylepitcock/legacyconnector/core/pack/GeneratedPack.java
 kept-ours org/kylepitcock/legacyconnector/core/pack/ModernizedTextures.java
-excluded org/kylepitcock/legacyconnector/core/permission/NativePermissions.java
 excluded org/kylepitcock/legacyconnector/core/recipe/SameThings.java
 excluded org/kylepitcock/legacyconnector/core/report/ProbeCommand.java
 excluded org/kylepitcock/legacyconnector/core/report/ProbeKey.java
@@ -183,10 +181,8 @@ kept-ours org/kylepitcock/legacyconnector/v1_12_2/client/Models1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/client/ScreenEvents1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/client/Sprites1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/client/TintedGlint1122.java
-excluded org/kylepitcock/legacyconnector/v1_12_2/compat/StructureMarkers1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/FluidloggableBlock1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/FluidloggedBridge1122.java
-excluded org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/client/FluidloggableModels1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/AttributeView1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/EntityHost1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/entity/ForgeEvents1122.java
@@ -633,3 +629,8 @@ FrameStallLog ported (RenderTickEvent START): a client freeze over 1 s logs the 
 ThaumcraftFix 1.12.2 dependency gate ported (forge copies: Java 17 get(0), no FabricUtil). Forge's Mixin does not tag configs with a mod id, so the gate
 always rejects and the mod's own provider check runs (same as before the gate); the loader's rewrite no longer points at a missing class. Not tested in game.
 BotaniaFills and CrossCalls/CrossReflect were already in ported-sources (stale "excluded" lines removed).
+2026-12-19 last pass: LegacyConnectorClient (forge copy: ConfigScreenFactory; now registers the config screen and the legacy HUD layout),
+LegacyConnectorConfigScreen (1.20.1 list constructor), NativePermissions, FluidloggableModels1122 ported.
+Not ported, not applicable on Forge 1.20.1: Sable/DimensionTour (pack/dev tool), ConfigPacketSizes (1.20.5+ configuration phase),
+Quarantine (1.20.1 mods), StackHolders/StoredEnchantments1122/WrittenBooks1122/ComponentCarrier (1.20.5+ data components; 1.20.1 keeps NBT),
+StructureMarkers1122 (unreferenced upstream too).

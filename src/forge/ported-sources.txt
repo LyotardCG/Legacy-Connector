@@ -5889,3 +5889,7 @@ org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixDependencyGate.ja
 org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixCoreEvidence.java
 org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixMixinEvidence.java
 org/kylepitcock/legacyconnector/compat/thaumcraft/ThaumcraftFixRequestsEvidence.java
+org/kylepitcock/legacyconnector/client/LegacyConnectorClient.java
+org/kylepitcock/legacyconnector/core/permission/NativePermissions.java
+org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/client/FluidloggableModels1122.java
+org/kylepitcock/legacyconnector/client/LegacyConnectorConfigScreen.java
