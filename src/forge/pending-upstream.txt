@@ -634,3 +634,6 @@ LegacyConnectorConfigScreen (1.20.1 list constructor), NativePermissions, Fluidl
 Not ported, not applicable on Forge 1.20.1: Sable/DimensionTour (pack/dev tool), ConfigPacketSizes (1.20.5+ configuration phase),
 Quarantine (1.20.1 mods), StackHolders/StoredEnchantments1122/WrittenBooks1122/ComponentCarrier (1.20.5+ data components; 1.20.1 keeps NBT),
 StructureMarkers1122 (unreferenced upstream too).
+kept-ours review (2026-12-19): of the 148 kept-ours files upstream changed in 0.6.0, 83 already hold the whole 0.6.0 change; the other 65
+differ mainly by 1.21 data components / NeoForge-only events adapted to 1.20.1 NBT and Forge events. Gap found and closed: 1.12.2 ench ->
+Enchantments mirror (ItemStack.mcc$mirrorEnchantments). Not tested in game.
