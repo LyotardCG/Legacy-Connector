@@ -426,7 +426,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             {"comparator_unlit", "comparator"}, {"comparator_unlit_subtract", "comparator_subtract"},
             {"comparator_lit", "comparator_on"}, {"comparator_lit_subtract", "comparator_on_subtract"},
             // the vanilla models of single blocks 1.13 renamed (a mod table naming "enchanting_table_base" with its own top, side and bottom)
-            {"enchanting_table_base", "enchanting_table"}, {"anvil_undamaged", "anvil"}, {"anvil_slightly_damaged", "chipped_anvil"}, {"anvil_very_damaged", "damaged_anvil"}, {"farmland_dry", "farmland"}, {"hopper_down", "hopper"}, {"repeater_1tick", "repeater"}, {"end_portal_frame_empty", "end_portal_frame"},
+            {"enchanting_table_base", "enchanting_table"}, {"anvil_undamaged", "anvil"}, {"anvil_slightly_damaged", "chipped_anvil"}, {"anvil_very_damaged", "damaged_anvil"}, {"farmland_dry", "farmland"}, {"hopper_down", "hopper"}, {"end_portal_frame_empty", "end_portal_frame"},
     };
 
     /** Writes a model file of the old name that only names the renamed vanilla model as its parent. */
@@ -2660,7 +2660,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
             Map.entry("block/normal_rail_flat", "block/rail_flat"), Map.entry("block/normal_rail_curved", "block/rail_curved"),
             Map.entry("block/normal_rail_raised_ne", "block/template_rail_raised_ne"), Map.entry("block/normal_rail_raised_sw", "block/template_rail_raised_sw"),
             Map.entry("block/portal_ns", "block/nether_portal_ns"), Map.entry("block/portal_ew", "block/nether_portal_ew"),
-            Map.entry("block/enchanting_table_base", "block/enchanting_table"), Map.entry("block/anvil_undamaged", "block/anvil"), Map.entry("block/anvil_slightly_damaged", "block/chipped_anvil"), Map.entry("block/anvil_very_damaged", "block/damaged_anvil"), Map.entry("block/farmland_dry", "block/farmland"), Map.entry("block/hopper_down", "block/hopper"), Map.entry("block/repeater_1tick", "block/repeater"), Map.entry("block/end_portal_frame_empty", "block/end_portal_frame"));
+            Map.entry("block/enchanting_table_base", "block/enchanting_table"), Map.entry("block/anvil_undamaged", "block/anvil"), Map.entry("block/anvil_slightly_damaged", "block/chipped_anvil"), Map.entry("block/anvil_very_damaged", "block/damaged_anvil"), Map.entry("block/farmland_dry", "block/farmland"), Map.entry("block/hopper_down", "block/hopper"), Map.entry("block/end_portal_frame_empty", "block/end_portal_frame"));
 
     /** The 1.13+ name of a vanilla model path 1.12 had under another name ("block/half_slab" is "block/slab"), or null. */
     public static String renamedVanillaModel(String path) {
