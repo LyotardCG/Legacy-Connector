@@ -104,8 +104,11 @@ public final class ForgeBinPatches {
             return null;
         }
         try {
-            Object unpacker = pack200.getMethod("newUnpacker").invoke(null);
+            // the adapter from Pack200's own loader: Pack200.newUnpacker() looked it up on the class path, where Forge 1.20.1 has a second
+            // copy of Commons Compress, and the result was not an instance of this loader's Pack200$Unpacker (ClassCastException)
             Class<?> unpackerType = Class.forName(pack200.getName() + "$Unpacker", true, pack200.getClassLoader());
+            Object unpacker = Class.forName("org.apache.commons.compress.harmony.unpack200.Pack200UnpackerAdapter", true, pack200.getClassLoader())
+                    .getConstructor().newInstance();
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (JarOutputStream jar = new JarOutputStream(bytes)) {
                 unpackerType.getMethod("unpack", InputStream.class, JarOutputStream.class).invoke(unpacker, new ByteArrayInputStream(packed), jar);
