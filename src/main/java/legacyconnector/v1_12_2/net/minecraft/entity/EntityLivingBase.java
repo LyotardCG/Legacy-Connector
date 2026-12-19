@@ -124,7 +124,9 @@ public abstract class EntityLivingBase extends Entity {
     protected int activeItemStackUseCount;
 
     private legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap mcc$attributeMap;
-    private DamageSource mcc$lastDamageSource;
+    // 1.12 names: mods set them by reflection (Techguns' DamageSystem credits its own damage this way)
+    private DamageSource lastDamageSource;
+    private long lastDamageStamp;
 
     public EntityLivingBase(World world) {
         super(world);
@@ -535,7 +537,11 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (source != null) mcc$lastDamageSource = source;
+        if (source != null) {
+            lastDamageSource = source;
+            var w = mcc$get$world(this);
+            lastDamageStamp = w == null ? 0L : w.getTotalWorldTime();
+        }
         return super.attackEntityFrom(source, amount);
     }
 
@@ -997,7 +1003,7 @@ public abstract class EntityLivingBase extends Entity {
     public DamageSource getLastDamageSource() {
         var l = mcc$living();
         if (l != null && l.getLastDamageSource() != null) return DamageSource.mcc$of(l.getLastDamageSource());
-        return mcc$lastDamageSource;
+        return lastDamageSource;
     }
 
     public int getArrowCountInEntity() {

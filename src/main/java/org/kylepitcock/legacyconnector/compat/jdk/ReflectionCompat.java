@@ -547,7 +547,13 @@ public final class ReflectionCompat {
         return field.getType() == Object.class && field.getDeclaringClass().getName().endsWith(".ReflectionHelper$Dummy");
     }
 
+    /** ReflectionHelper's stand-in for a field the shim lacks (an Object): a primitive write to it is dropped, as the missing field had no effect. */
+    private static boolean placeholder(Field field) {
+        return field.getDeclaringClass().getName().equals("legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.ReflectionHelper$Dummy");
+    }
+
     public static void setInt(Field field, Object target, int value) throws IllegalAccessException {
+        if (placeholder(field)) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
@@ -589,6 +595,7 @@ public final class ReflectionCompat {
     }
 
     public static void setBoolean(Field field, Object target, boolean value) throws IllegalAccessException {
+        if (placeholder(field)) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
@@ -601,6 +608,7 @@ public final class ReflectionCompat {
     }
 
     public static void setLong(Field field, Object target, long value) throws IllegalAccessException {
+        if (placeholder(field)) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
@@ -614,6 +622,7 @@ public final class ReflectionCompat {
     }
 
     public static void setFloat(Field field, Object target, float value) throws IllegalAccessException {
+        if (placeholder(field)) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
@@ -627,6 +636,7 @@ public final class ReflectionCompat {
     }
 
     public static void setDouble(Field field, Object target, double value) throws IllegalAccessException {
+        if (placeholder(field)) return;
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
