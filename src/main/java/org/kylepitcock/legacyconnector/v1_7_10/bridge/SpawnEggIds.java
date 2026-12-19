@@ -36,7 +36,7 @@ public final class SpawnEggIds {
 
     /** The legacy entity id of a modern egg (the damage 1.7.10 gave it); -1 when its entity has no legacy id. */
     public static int legacyId(SpawnEggItem egg) {
-        return legacyIdOf(egg.getType(net.minecraft.world.item.ItemStack.EMPTY));
+        return legacyIdOf(egg.getType(null));
     }
 
     /** The legacy entity id of a modern entity type (vanilla mobs' 1.7.10 ids, mods' EntityList ids); -1 when it has none. */

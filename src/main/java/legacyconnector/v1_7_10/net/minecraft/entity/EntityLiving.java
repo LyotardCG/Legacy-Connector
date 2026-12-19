@@ -201,16 +201,14 @@ public abstract class EntityLiving extends EntityLivingBase {
             if (c.getName().startsWith("legacyconnector.v1_7_10.net.minecraft.entity.")) table = MCC_VANILLA_LOOT.get(c.getSimpleName());
         }
         if (table == null) return;
-        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
-                new net.minecraft.resources.ResourceLocation("entities/" + table));
-        var loot = level.getServer().reloadableRegistries().getLootTable(key);
+        var loot = level.getServer().getLootData().getLootTable(new net.minecraft.resources.ResourceLocation("entities/" + table));
         var source = host.getLastDamageSource() != null ? host.getLastDamageSource() : host.damageSources().generic();
         var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, host)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, host.position())
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE, source)
-                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ATTACKING_ENTITY, source.getEntity())
-                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity());
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.KILLER_ENTITY, source.getEntity())
+                .withOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_KILLER_ENTITY, source.getDirectEntity());
         if (recentlyHit && source.getEntity() instanceof net.minecraft.world.entity.player.Player player) {
             params = params.withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER, player).withLuck(player.getLuck());
         }

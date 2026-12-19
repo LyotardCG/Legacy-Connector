@@ -46,7 +46,7 @@ public final class LibraryCompat {
             GeneratedPack.addContributor(Backpacks.ASSETS);
             GeneratedPack.addRecipeContributor(SpeciesData.MUTATIONS);
             GeneratedPack.addRecipeContributor(ForestryRecipes.RECIPE_DATA);
-            modBus.addListener(net.minecraftforge.capabilities.RegisterCapabilitiesEvent.class, e -> {
+            modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.capabilities.RegisterCapabilitiesEvent.class, e -> {
                 if (ForestryBridge.active()) ApiaristArmor.registerCapabilities(e);
             });
             if (FMLEnvironment.dist.isClient()) Client.init(modBus);
@@ -55,7 +55,7 @@ public final class LibraryCompat {
 
     private static final class Client {
         static void init(IEventBus modBus) {
-            modBus.addListener(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item.class, Backpacks::registerItemColors);
+            modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.client.event.RegisterColorHandlersEvent.Item.class, Backpacks::registerItemColors);
         }
     }
 }

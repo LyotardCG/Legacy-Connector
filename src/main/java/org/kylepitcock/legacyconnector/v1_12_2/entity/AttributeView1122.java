@@ -49,16 +49,15 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
      * a second, permanent id, and the weapon's speed penalty stayed on the player.
      */
     private AttributeModifier legacy(net.minecraft.world.entity.ai.attributes.AttributeModifier m) {
-        return new AttributeModifier(uuidOf(m.id()), m.id().toString(), m.amount(), m.operation().ordinal())
-                .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.id()));
+        return new AttributeModifier(m.getId(), m.getName(), m.getAmount(), m.getOperation().toValue())
+                .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.getId()));
     }
 
     /** The applied modern modifier standing for this legacy UUID (own id first, then item-sourced ids), or null. */
     private net.minecraft.world.entity.ai.attributes.AttributeModifier find(UUID id) {
         var exact = modern.getModifier(id(id));
         if (exact != null) return exact;
-        for (var m : modern.getModifiers()) if (uuidOf(m.id()).equals(id)) return m;
-        return null;
+        return null; // Forge 1.20.1: modifiers are keyed by the legacy UUID itself
     }
 
     @Override
@@ -113,7 +112,7 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
         // a modifier the mod took off that was not its own (the held weapon's attack speed): put the original back, under its own id and as
         // transient as it was, not as a permanent copy that outlives the item (ItemGreatsword removes and re-applies them around a swing)
         var taken = takenOff(modifier.getID());
-        if (taken != null && taken.operation().ordinal() == modifier.getOperation() && taken.amount() == modifier.getAmount()) {
+        if (taken != null && taken.getOperation().toValue() == modifier.getOperation() && taken.getAmount() == modifier.getAmount()) {
             modern.addTransientModifier(taken);
             return;
         }
@@ -130,8 +129,10 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
     public void removeModifier(UUID id) {
         var m = find(id);
         if (m == null) return;
-        modern.removeModifier(m.id());
-        if (!m.id().getNamespace().equals("legacyconnector") && !m.id().getPath().startsWith("modifier/")) {
+        // Forge 1.20.1 ids carry no origin: a transient modifier (an item's, the held weapon's) is the one put back as it was
+        boolean transientOne = !ModernAccess1122.isPermanent(modern, m.getId());
+        modern.removeModifier(m.getId());
+        if (transientOne) {
             synchronized (TAKEN) {
                 TAKEN.computeIfAbsent(modern, k -> new java.util.HashMap<>()).put(id, m);
             }

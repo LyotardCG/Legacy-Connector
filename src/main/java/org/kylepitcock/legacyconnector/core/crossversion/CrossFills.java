@@ -93,7 +93,7 @@ public final class CrossFills {
             if (ok) fits.add(m);
         }
         if (fits.size() != 1) return null;
-        MethodHandle h = MethodHandles.publicLookup().unreflect(fits.getFirst()).asFixedArity(); // the caller passes a varargs array itself
+        MethodHandle h = MethodHandles.publicLookup().unreflect(fits.get(0)).asFixedArity(); // the caller passes a varargs array itself
         // the fill class knows the older mod's classes only as Object
         return h.asType(type);
     }

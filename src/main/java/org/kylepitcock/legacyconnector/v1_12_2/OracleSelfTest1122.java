@@ -315,14 +315,14 @@ public final class OracleSelfTest1122 {
             if (shown++ < 500) LOG.info("ORACLE MISMATCH {}", m.line);
         }
         try {
-            Files.writeString(server.getServerDirectory().resolve("oracle-report-1122.txt"), report.toString(), StandardCharsets.UTF_8);
+            Files.writeString(server.getServerDirectory().toPath().resolve("oracle-report-1122.txt"), report.toString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOG.warn("oracle report not written: {}", e.toString());
         }
         try {
             StringBuilder t = new StringBuilder();
             THROWS.forEach((key, trace) -> t.append("== ").append(key).append('\n').append(trace).append("\n\n"));
-            Files.writeString(server.getServerDirectory().resolve("oracle-throws-1122.txt"), t.toString(), StandardCharsets.UTF_8);
+            Files.writeString(server.getServerDirectory().toPath().resolve("oracle-throws-1122.txt"), t.toString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOG.warn("oracle throws not written: {}", e.toString());
         }
@@ -731,7 +731,7 @@ public final class OracleSelfTest1122 {
             }
         }
         try {
-            Files.writeString(server.getServerDirectory().resolve("oracle-vanilla-1122.tsv"), sb.toString(), StandardCharsets.UTF_8);
+            Files.writeString(server.getServerDirectory().toPath().resolve("oracle-vanilla-1122.tsv"), sb.toString(), StandardCharsets.UTF_8);
             LOG.info("ORACLE 1.12.2: vanilla table oracle-vanilla-1122.tsv: {} blocks, {} items", nb, ni);
         } catch (IOException ex) {
             LOG.warn("oracle table not written: {}", ex.toString());

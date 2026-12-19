@@ -63,7 +63,7 @@ public final class ModArrows1710 {
                 arrow.getPersistentData().putInt(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$KNOCKBACK, n.intValue());
             }
             Object fire = field(legacy, "fireDuration");
-            if (fire instanceof Number n && n.intValue() > 0 || legacy.isBurning()) arrow.igniteForSeconds(100.0F);
+            if (fire instanceof Number n && n.intValue() > 0 || legacy.isBurning()) arrow.setSecondsOnFire(100);
             Object pickup = field(legacy, "canBePickedUp");
             arrow.pickup = pickup instanceof Boolean b ? (b ? AbstractArrow.Pickup.ALLOWED : AbstractArrow.Pickup.DISALLOWED)
                     : pickup instanceof Number n ? AbstractArrow.Pickup.byOrdinal(Math.max(0, Math.min(2, n.intValue())))

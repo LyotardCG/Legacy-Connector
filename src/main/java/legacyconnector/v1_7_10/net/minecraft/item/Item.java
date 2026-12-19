@@ -564,7 +564,7 @@ public class Item {
     public int getMaxItemUseDuration(ItemStack stack) {
         if (mcc$vanillaShell() && stack != null) {
             try {
-                return stack.mcc$modern().getUseDuration();
+                return mcc$shellModern(stack).getUseDuration();
             } catch (RuntimeException e) {
                 return 0;
             }
@@ -733,7 +733,7 @@ public class Item {
             // potion effects, book authors, firework stars, map ids: the modern item's tooltip lines
             try {
                 var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
-                var modern = stack.mcc$modern();
+                var modern = mcc$shellModern(stack);
                 modern.getItem().appendHoverText(modern, null, lines,
                         advanced ? net.minecraft.world.item.TooltipFlag.ADVANCED : net.minecraft.world.item.TooltipFlag.NORMAL);
                 for (var line : lines) list.add(line.getString());

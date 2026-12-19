@@ -80,7 +80,7 @@ public final class ArrowAmmo1710 {
         }
         ItemStack ammo = used.ammo();
         if (ammo.is(net.minecraft.world.item.Items.ARROW) || !(ammo.getItem() instanceof ArrowItem arrowItem)) return null;
-        AbstractArrow made = arrowItem.createArrow(player.level(), ammo, player, player.getMainHandItem());
+        AbstractArrow made = arrowItem.createArrow(player.level(), ammo, player);
         if (made == null) return null;
         made.moveTo(plain.getX(), plain.getY(), plain.getZ(), plain.getYRot(), plain.getXRot());
         made.setDeltaMovement(plain.getDeltaMovement());

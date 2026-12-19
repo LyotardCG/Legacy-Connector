@@ -399,7 +399,7 @@ public class ForgeChunkManager {
      * floating islands, when its dimension first generates) held the server for seconds and let the watchdog kill it.
      */
     public static void mcc$setForced(ServerLevel level, int x, int z, boolean add) {
-        var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData.factory(), "chunks");
+        var data = level.getDataStorage().computeIfAbsent(net.minecraft.world.level.ForcedChunksSavedData::load, net.minecraft.world.level.ForcedChunksSavedData::new, "chunks");
         var pos = new net.minecraft.world.level.ChunkPos(x, z);
         boolean changed = add ? data.getChunks().add(pos.toLong()) : data.getChunks().remove(pos.toLong());
         if (!changed) return;

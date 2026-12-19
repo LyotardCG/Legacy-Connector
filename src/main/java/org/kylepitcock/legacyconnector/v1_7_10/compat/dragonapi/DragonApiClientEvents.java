@@ -62,17 +62,17 @@ public final class DragonApiClientEvents {
         else if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) pass = 1;
         else return;
         if (!ENTITY_RENDERING_LOOP.wanted()) return;
-        Event ev = ENTITY_RENDERING_LOOP.create(pass, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        Event ev = ENTITY_RENDERING_LOOP.create(pass, e.getPartialTick());
         if (ev == null) return;
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
         // 1.7.10's origin: the viewing player, also in third person (see RenderEvents1710.legacyOrigin)
-        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var origin = org.kylepitcock.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick());
         RenderManager.renderPosX = origin.x;
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;
         var buffers = mc.renderBuffers().bufferSource();
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getModelViewMatrix());
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         int previousPass = ForgeHooksClient.mcc$swapRenderPass(pass); // MinecraftForgeClient.getRenderPass(), as during renderEntities
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);

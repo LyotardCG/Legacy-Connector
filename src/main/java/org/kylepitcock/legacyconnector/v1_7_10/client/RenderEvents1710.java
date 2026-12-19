@@ -47,7 +47,7 @@ public final class RenderEvents1710 {
             // the camera, as 1.7.10 cached it every frame: legacy code draws world-space things relative to these (Fisk's
             // Heroes' tentacles, beams and trails were drawn as far from the player as the player is from the world origin)
             var cam = e.getCamera().getPosition();
-            pinEye(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+            pinEye(e.getCamera(), e.getPartialTick());
             RenderManager.renderPosX = cam.x;
             RenderManager.renderPosY = cam.y;
             RenderManager.renderPosZ = cam.z;
@@ -64,7 +64,7 @@ public final class RenderEvents1710 {
         }
         Minecraft mc = Minecraft.getInstance();
         var cam = e.getCamera().getPosition();
-        var origin = legacyOrigin(e.getCamera(), e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var origin = legacyOrigin(e.getCamera(), e.getPartialTick());
         RenderManager.renderPosX = origin.x;
         RenderManager.renderPosY = origin.y;
         RenderManager.renderPosZ = origin.z;
@@ -72,7 +72,7 @@ public final class RenderEvents1710 {
         // Camera-relative and turned to the camera: at this stage neither the pose stack nor RenderSystem's model-view matrix
         // holds the camera rotation (only the event's model-view does), so everything legacy code drew here was unrotated
         // (Thaumcraft's particles and beams appeared turned by the camera's pitch and yaw, away from where they belong).
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getModelViewMatrix());
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         RenderContext.disableLightmap();
@@ -118,6 +118,10 @@ public final class RenderEvents1710 {
     static void unpinEye() {
         var local = Minecraft.getInstance().player;
         if (local != null && EntityBridge.wrap(local) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP sp) sp.mcc$unpinEye();
+    }
+
+    private static org.joml.Matrix4f view(net.minecraft.client.Camera camera) {
+        return new org.joml.Matrix4f().rotationX((float) Math.toRadians(camera.getXRot())).rotateY((float) Math.toRadians(camera.getYRot() + 180.0F));
     }
 
     private static void onHighlight(RenderHighlightEvent.Block e) {

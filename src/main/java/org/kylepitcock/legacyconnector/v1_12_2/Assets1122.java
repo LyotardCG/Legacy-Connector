@@ -147,7 +147,12 @@ public final class Assets1122 implements GeneratedPack.Contributor {
 
     /** Whether a state location has only a stand-in model (see {@link #FALLBACK_STATES}). */
     public static boolean isStandIn(net.minecraft.client.resources.model.ModelResourceLocation location) {
-        return publishedFallbackStates.contains(location.id() + "#" + location.variant());
+        return publishedFallbackStates.contains(location.getNamespace() + ":" + location.getPath() + "#" + location.getVariant());
+    }
+
+    /** Forge 1.20.1 keys baked models by plain ResourceLocation; only model resource locations can be stand-ins. */
+    public static boolean isStandIn(ResourceLocation location) {
+        return location instanceof net.minecraft.client.resources.model.ModelResourceLocation m && isStandIn(m);
     }
 
     /** The block variants whose models come from the mods' custom model loaders. */

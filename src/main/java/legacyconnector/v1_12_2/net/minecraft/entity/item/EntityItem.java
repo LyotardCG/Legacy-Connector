@@ -211,7 +211,7 @@ public class EntityItem extends Entity {
         ItemStack mine = getItem(), theirs = other.getItem();
         int delayA = mcc$get$pickupDelay(this), delayB = mcc$get$pickupDelay(other), ageA = mcc$get$age(this), ageB = mcc$get$age(other);
         if (delayA == 32767 || delayB == 32767 || ageA == -32768 || ageB == -32768 || mine.isEmpty() || theirs.isEmpty()) return false;
-        if (!net.minecraft.world.item.ItemStack.isSameItemSameComponents(Stacks1122.toModern(mine), Stacks1122.toModern(theirs))) return false;
+        if (!net.minecraft.world.item.ItemStack.isSameItemSameTags(Stacks1122.toModern(mine), Stacks1122.toModern(theirs))) return false;
         if (theirs.getCount() < mine.getCount()) return other.combineItems(this);
         if (theirs.getCount() + mine.getCount() > theirs.getMaxStackSize()) return false;
         ItemStack merged = theirs.copy();

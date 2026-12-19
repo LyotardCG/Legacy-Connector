@@ -136,7 +136,7 @@ public class RenderChunk {
     public synchronized CompiledChunk getCompiledChunk() {
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section == null) return mcc$section == null ? mcc$detachedCompiled : CompiledChunk.DUMMY;
-        ChunkRenderDispatcher.CompiledChunk compiled = section.getCompiled();
+        ChunkRenderDispatcher.CompiledChunk compiled = section.getCompiledChunk();
         if (compiled == null || compiled == ChunkRenderDispatcher.CompiledChunk.UNCOMPILED) return CompiledChunk.DUMMY;
         if (compiled != mcc$seen) {
             CompiledChunk pending = mcc$pending;

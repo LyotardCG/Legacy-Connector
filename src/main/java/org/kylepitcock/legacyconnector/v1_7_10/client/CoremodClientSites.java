@@ -59,7 +59,7 @@ public final class CoremodClientSites {
         if (!(EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer legacy)) return;
         var renderer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.instance.mcc$playerRenderer();
         RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
-        RenderContext.bindTexture(player.getSkin().texture()); // renderItemInFirstPerson bound the skin before renderFirstPersonArm
+        RenderContext.bindTexture(player.getSkinTextureLocation()); // renderItemInFirstPerson bound the skin before renderFirstPersonArm
         try {
             if (CoremodSites.Client.FIRST_PERSON_ARM.cancels(renderer, legacy)) e.setCanceled(true);
         } catch (RuntimeException | LinkageError ex) {
@@ -93,7 +93,7 @@ public final class CoremodClientSites {
     public static void worldStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
         if (!CoremodSites.Client.BEFORE_PARTICLES.active() || handFailures > 5) return;
         var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource();
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getModelViewMatrix());
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         RenderContext.beginWorld(pose, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         try {
             CoremodSites.Client.BEFORE_PARTICLES.fire(e.getPartialTick());

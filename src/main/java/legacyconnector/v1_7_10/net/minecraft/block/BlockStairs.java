@@ -168,6 +168,19 @@ public class BlockStairs extends Block {
         return mcc$modModel() != null ? mcc$modModel().getMapColor(field_150151_M) : super.getMapColor(meta);
     }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
     // 1.7.10 stairs hand these to their model block (a mod's stairs of an ore, a soul sand or a machine block behave as it does). A vanilla
     // stair's model is a plain vanilla block and the stair itself acts natively, so its delegations only matter for resistance.
 

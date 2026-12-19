@@ -149,13 +149,24 @@ public class ForgeEventFactory {
     /** Fires the pickup check: -1 when a mod forbids the pickup, 1 when one forces it, 0 to pick up as usual. */
     public static int onItemPickup(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entityItem, EntityPlayer player) {
         var p = player(player);
-        if (p == null || entityItem == null || !(entityItem.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity item)) return 0;
+        if (p == null || entityItem == null) return 0;
+        if (!(entityItem.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity item)) {
+            // a mod's own item entity: there is no modern item entity to announce, legacy listeners are asked directly
+            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entityItem);
+            if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return -1;
+            return event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW ? 1 : 0;
+        }
         return net.minecraftforge.event.ForgeEventFactory.onItemPickup(item, p);
     }
 
     /** The extra ticks a mod gives an expiring item entity (a negative number lets it despawn). */
     public static int onItemExpire(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity, ItemStack item) {
-        if (entity == null || !(entity.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity modern)) return -1;
+        if (entity == null) return -1;
+        if (!(entity.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity modern)) {
+            int life = item == null || item.isEmpty() ? 6000 : item.getItem().getEntityLifespan(item, entity.getEntityWorld());
+            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.item.ItemExpireEvent(entity, life);
+            return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event) ? event.getExtraLife() : -1;
+        }
         return net.minecraftforge.event.ForgeEventFactory.onItemExpire(modern, modern.getItem());
     }
 

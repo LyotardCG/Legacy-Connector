@@ -20,8 +20,8 @@ public final class FluidloggableModels1122 {
     public static void register() {
         FluidloggedBridge1122.install(); // the client copies of the water doors hold (HeldFluids1122) need their receiver before a world loads
         net.minecraftforge.fml.ModList.get().getModContainerById(org.kylepitcock.legacyconnector.LegacyConnector.MOD_ID).ifPresent(container -> {
-            var bus = container.getEventBus();
-            if (bus != null) bus.addListener(EventPriority.LOWEST, ModelEvent.ModifyBakingResult.class, FluidloggableModels1122::onModifyBaking);
+            var bus = container instanceof net.minecraftforge.fml.javafmlmod.FMLModContainer fml ? fml.getEventBus() : null;
+            if (bus != null) bus.addListener(EventPriority.LOWEST, false, ModelEvent.ModifyBakingResult.class, FluidloggableModels1122::onModifyBaking);
         });
     }
 

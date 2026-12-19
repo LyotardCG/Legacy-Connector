@@ -70,7 +70,7 @@ public final class CoremodSitesRender {
                     + "#after:invokevirtual net/minecraft/client/renderer/WorldRenderer.func_78914_f()V");
 
     static {
-        if (CHUNK_PASS.listed()) MinecraftForge.EVENT_BUS.addListener(CoremodSitesRender::onLevelStage);
+        if (CHUNK_PASS.listed()) net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(CoremodSitesRender::onLevelStage);
     }
 
     /** Initialises the class (the start report counts these places; registers the chunk pass listener when a hook is listed). */
@@ -349,7 +349,7 @@ public final class CoremodSitesRender {
         if (!CHUNK_PASS.active()) return;
         var global = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().renderGlobal;
         if (global == null) return;
-        double partial = e.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double partial = e.getPartialTick();
         int previous = legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$swapRenderPass(pass);
         try {
             CHUNK_PASS.fire(global, pass, partial);

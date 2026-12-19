@@ -397,7 +397,7 @@ public final class BlockSelfTest {
             items++;
             for (var flag : new net.minecraft.world.item.TooltipFlag[] {net.minecraft.world.item.TooltipFlag.NORMAL, net.minecraft.world.item.TooltipFlag.ADVANCED}) {
                 try {
-                    new net.minecraft.world.item.ItemStack(item).getTooltipLines(net.minecraft.world.item.Item.TooltipContext.EMPTY, null, flag);
+                    new net.minecraft.world.item.ItemStack(item).getTooltipLines(null, flag);
                 } catch (Throwable t) {
                     failing++;
                     if (failing <= 30) out.append("\n  ").append(id).append(flag.isAdvanced() ? " (advanced): " : ": ").append(t.getClass().getSimpleName()).append(' ').append(String.valueOf(t.getMessage()).replace('\n', ' '));

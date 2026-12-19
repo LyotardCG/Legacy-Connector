@@ -48,7 +48,7 @@ public class TileEntityFlowerPot extends TileEntity implements org.kylepitcock.l
         if (level == null || pos == null) return;
         var block = level.getBlockState(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ())).getBlock();
         if (!(block instanceof net.minecraft.world.level.block.FlowerPotBlock pot)) return;
-        var plant = pot.getPotted();
+        var plant = pot.getContent();
         if (plant == null || plant == net.minecraft.world.level.block.Blocks.AIR) {
             flowerPotItem = null;
             flowerPotData = 0;

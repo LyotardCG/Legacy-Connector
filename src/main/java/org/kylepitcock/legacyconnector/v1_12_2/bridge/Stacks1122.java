@@ -268,6 +268,10 @@ public final class Stacks1122 {
         } else if (stack.getItem() instanceof Legacy1122BlockItem b) {
             legacy = b.legacy();
             meta = b.meta();
+        } else if (LaterVanilla1122.ITEMS.legacy(stack.getItem()) != null) {
+            // a vanilla item a mod's own plain item stands for (LaterVanilla1122): that mod item, so the mod's own checks match
+            legacy = LaterVanilla1122.ITEMS.legacy(stack.getItem());
+            meta = 0;
         } else {
             Object[] variant = Vanilla1122.legacyVariant(stack.getItem());
             legacy = variant != null ? (Item) variant[0] : Vanilla1122.legacyOf(stack.getItem());

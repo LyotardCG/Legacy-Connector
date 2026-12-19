@@ -12,8 +12,8 @@ public final class LegacyParticles {
     private LegacyParticles() {}
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(LegacyParticles::onTick);
-        MinecraftForge.EVENT_BUS.addListener(LegacyParticles::onRender);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyParticles::onTick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyParticles::onRender);
     }
 
     private static EffectRenderer effects() {
@@ -75,7 +75,7 @@ public final class LegacyParticles {
                 RenderContext.KIND_PARTICLES);
         try {
             RenderContext.setBlend(true);
-            float partialTicks = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            float partialTicks = event.getPartialTick();
             if (own) {
                 // as 1.7.10's EntityRenderer did: the renderer's own renderParticles and renderLitParticles, on the camera basis
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.ActiveRenderInfo.mcc$update(camera.getYRot(), camera.getXRot());

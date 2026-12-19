@@ -153,7 +153,7 @@ public final class BotaniaFills {
     }
 
     public static Object create(String name, List<?> recipes) {
-        if (recipes.isEmpty() || !(recipes.getFirst() instanceof ResourceLocation))
+        if (recipes.isEmpty() || !(recipes.get(0) instanceof ResourceLocation))
             return CrossReflect.create("vazkii.botania.common.lexicon.page.PageCraftingRecipe", name, recipes);
         return CrossReflect.create("vazkii.botania.common.lexicon.page.PageCraftingRecipe", name,
                 new PageRecipes(recipes.stream().map(r -> ((ResourceLocation) r).mcc$modern()).toList()));
@@ -267,7 +267,7 @@ public final class BotaniaFills {
     }
 
     private static boolean mcc$remote(World world) {
-        return world.mcc$levelObject() instanceof net.minecraft.world.level.Level l && l.isClientSide();
+        return (Object) world.mcc$levelObject() instanceof net.minecraft.world.level.Level l && l.isClientSide();
     }
 
     // ---- messages ----

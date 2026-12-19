@@ -1201,7 +1201,7 @@ public final class LegacyBlockCore {
         }
 
         private BlockGetter chunk(BlockPos pos) {
-            return level.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4) instanceof BlockGetter c ? c : null;
+            return level.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4);
         }
 
         @Override
@@ -1531,7 +1531,8 @@ public final class LegacyBlockCore {
     }
 
     private VoxelShape collisionShape(BlockState state, BlockGetter level, LevelAccessor viewed, BlockPos pos, CollisionContext context) {
-        if (collisionList && viewed instanceof LevelAccessor acc) {
+        if (collisionList && viewed != null) {
+            LevelAccessor acc = viewed;
             // Several boxes (machines, frames): collect what the legacy block adds for a mask around the block.
             java.util.List<Object> boxes = new java.util.ArrayList<>();
             AxisAlignedBB mask = AxisAlignedBB.getBoundingBox(pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, pos.getX() + 2, pos.getY() + 2, pos.getZ() + 2);
@@ -1552,7 +1553,8 @@ public final class LegacyBlockCore {
             }
             return shape;
         }
-        if (viewed instanceof LevelAccessor acc) {
+        if (viewed != null) {
+            LevelAccessor acc = viewed;
             AxisAlignedBB box;
             synchronized (legacy) {
                 try {

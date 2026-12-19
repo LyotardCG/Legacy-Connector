@@ -84,7 +84,7 @@ public final class CoremodSitesR8B1122 {
     /** The camera position of the section renderer (any thread), or null before a level is drawn. */
     public static Vec3 camera() {
         var renderer = Minecraft.getInstance().levelRenderer;
-        ChunkRenderDispatcher dispatcher = renderer == null ? null : renderer.getSectionRenderDispatcher();
+        ChunkRenderDispatcher dispatcher = renderer == null ? null : renderer.getChunkRenderDispatcher();
         return dispatcher == null ? null : dispatcher.getCameraPosition();
     }
 
@@ -352,7 +352,7 @@ public final class CoremodSitesR8B1122 {
                     ny = (float) read(bytes, base + normal, normalE, 1) * scale;
                     nz = (float) read(bytes, base + normal, normalE, 2) * scale;
                 }
-                builder.addVertex(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], argb, u, w, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+                builder.vertex(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], (argb >> 16 & 255) / 255.0F, (argb >> 8 & 255) / 255.0F, (argb & 255) / 255.0F, (argb >>> 24) / 255.0F, u, w, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
             }
         }
     }

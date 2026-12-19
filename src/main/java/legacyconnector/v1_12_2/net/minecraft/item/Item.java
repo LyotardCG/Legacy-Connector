@@ -754,6 +754,9 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (player == null || level == null) return null;
         var eye = player.getEyePosition();
         var end = eye.add(player.getViewVector(1.0F).scale(player.getBlockReach()));
+        Object[] hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.legacyItemRayTrace(worldIn, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(eye),
+                legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(end), useLiquids); // coremod hook site (no-op unless listed)
+        if (hooked != null) return hooked[0] instanceof legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult r ? r : null;
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE,
                 useLiquids ? net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY : net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;

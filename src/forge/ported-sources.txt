@@ -5862,3 +5862,7 @@ org/kylepitcock/legacyconnector/v1_7_10/entity/OracleSelfTest.java
 org/kylepitcock/legacyconnector/v1_7_10/entity/SelfTestClock.java
 org/kylepitcock/legacyconnector/v1_7_10/entity/VanillaArrows1710.java
 org/kylepitcock/legacyconnector/client/renderoracle/RenderTrace.java
+# 0.6.0: native permission nodes, fluidlogged models, TOP server data
+org/kylepitcock/legacyconnector/core/permission/**
+org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/client/**
+org/kylepitcock/legacyconnector/compat/top/TopServer1122.java

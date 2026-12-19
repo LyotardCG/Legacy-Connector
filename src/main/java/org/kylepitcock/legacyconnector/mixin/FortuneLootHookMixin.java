@@ -2,7 +2,6 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -21,9 +20,9 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ApplyBonusCount.class)
 public abstract class FortuneLootHookMixin {
     @WrapOperation(method = "run", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getItemEnchantmentLevel(Lnet/minecraft/core/Holder;Lnet/minecraft/world/item/ItemStack;)I"),
+            target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;getItemEnchantmentLevel(Lnet/minecraft/world/item/enchantment/Enchantment;Lnet/minecraft/world/item/ItemStack;)I"),
             require = 0)
-    private int legacyconnector$coremodFortune(Holder<Enchantment> enchantment, ItemStack tool, Operation<Integer> original, ItemStack stack, LootContext context) {
+    private int legacyconnector$coremodFortune(Enchantment enchantment, ItemStack tool, Operation<Integer> original, ItemStack stack, LootContext context) {
         int level = original.call(enchantment, tool);
         if (!CoremodSitesWorld.FORTUNE.listed()) return level;
         return CoremodSitesWorld.enchantLevel(enchantment, context.getParamOrNull(LootContextParams.THIS_ENTITY), level);

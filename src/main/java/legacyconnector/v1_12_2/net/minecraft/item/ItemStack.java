@@ -116,6 +116,31 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (b == null || b.isEmpty()) return;
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
         if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
+        var before = mcc$seenTag;
+        var current = b.getTag();
+        if (!java.util.Objects.equals(current == null || current.isEmpty() ? null : current, before == null || before.isEmpty() ? null : before)) {
+            // the stack's tag changed since this view read it (modern code, another view): only the keys the legacy code changed go over
+            // it, as the 1.7.10 view does; writing the whole stale tag put old values back (rerolled affixes, lost charges)
+            net.minecraft.nbt.CompoundTag merged = current == null ? new net.minecraft.nbt.CompoundTag() : current.copy();
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            if (before != null) keys.addAll(before.getAllKeys());
+            if (now != null) keys.addAll(now.getAllKeys());
+            for (String k : keys) {
+                net.minecraft.nbt.Tag mine = now == null ? null : now.get(k);
+                if (java.util.Objects.equals(before == null ? null : before.get(k), mine)) continue;
+                if (mine == null) merged.remove(k);
+                else merged.put(k, mine.copy());
+            }
+            now = merged.isEmpty() ? null : merged;
+            // in place: legacy code keeps the tag object it got from getTagCompound and goes on editing it
+            if (stackTagCompound == null) {
+                if (now != null) stackTagCompound = new NBTTagCompound(now.copy());
+            } else {
+                net.minecraft.nbt.CompoundTag back = stackTagCompound.mcc$modern();
+                for (String k : new java.util.ArrayList<>(back.getAllKeys())) if (!merged.contains(k)) back.remove(k);
+                for (String k : merged.getAllKeys()) if (!java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
+            }
+        }
         mcc$seenTag = now == null ? null : now.copy();
         b.setTag(now == null ? null : now.copy());
     }

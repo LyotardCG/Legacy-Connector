@@ -30,7 +30,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.ChunkWatchEvent;
-import net.minecraftforge.network.PacketDistributor;
+import org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor;
 import org.kylepitcock.legacyconnector.core.network.LegacyNetwork;
 import org.kylepitcock.legacyconnector.core.network.LegacyPayload;
 import org.slf4j.LoggerFactory;
@@ -214,7 +214,7 @@ public final class HeldFluids1122 {
         if (installed) return;
         installed = true;
         LegacyNetwork.registerReceiver(FAMILY, (payload, context) -> {
-            if (!context.flow().isClientbound()) return;
+            if (context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
             byte[] data = payload.data();
             context.enqueueWork(() -> {
                 var player = context.player();
@@ -222,10 +222,10 @@ public final class HeldFluids1122 {
             });
         });
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener(ChunkDataEvent.Load.class, HeldFluids1122::onLoad);
-        bus.addListener(ChunkDataEvent.Save.class, HeldFluids1122::onSave);
-        bus.addListener(ChunkWatchEvent.Watch.class, HeldFluids1122::onSent);
-        bus.addListener(ChunkEvent.Load.class, HeldFluids1122::onChunkLoad);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ChunkDataEvent.Load.class, HeldFluids1122::onLoad);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ChunkDataEvent.Save.class, HeldFluids1122::onSave);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ChunkWatchEvent.Watch.class, HeldFluids1122::onSent);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ChunkEvent.Load.class, HeldFluids1122::onChunkLoad);
     }
 
     private static void onLoad(ChunkDataEvent.Load event) {

@@ -139,7 +139,7 @@ public final class LegacySoundSystem1122 implements Library.Backend {
 
         @Override
         public WeighedSoundEvents resolve(net.minecraft.client.sounds.SoundManager manager) {
-            this.sound = new Sound(ID, ConstantFloat.of(1.0F), ConstantFloat.of(1.0F), 1, Sound.Type.FILE, true, false, (int) range());
+            this.sound = new Sound(ID.toString(), ConstantFloat.of(1.0F), ConstantFloat.of(1.0F), 1, Sound.Type.FILE, true, false, (int) range());
             return new WeighedSoundEvents(ID, null);
         }
 
@@ -148,7 +148,7 @@ public final class LegacySoundSystem1122 implements Library.Backend {
             return CompletableFuture.supplyAsync(() -> {
                 try {
                     InputStream in = url.openStream();
-                    return looping ? new LoopingAudioStream(JOrbisAudioStream::new, in) : new JOrbisAudioStream(in);
+                    return looping ? new LoopingAudioStream(OggAudioStream::new, in) : new OggAudioStream(in);
                 } catch (Exception e) {
                     LOGGER.warn("A legacy sound source could not be played from {}: {}", url, e.toString());
                     throw new java.util.concurrent.CompletionException(e);

@@ -15,7 +15,7 @@ public final class LegacyMusic {
     private LegacyMusic() {}
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(LegacyMusic::onTick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyMusic::onTick);
     }
 
     private static MusicTicker replaced() {

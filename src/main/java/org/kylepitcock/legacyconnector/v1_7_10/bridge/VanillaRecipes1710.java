@@ -45,10 +45,10 @@ public final class VanillaRecipes1710 {
             if (cachedFor == key) return cached;
             List<IRecipe> out = new ArrayList<>();
             int failed = 0;
-            for (RecipeHolder<CraftingRecipe> holder : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
+            for (CraftingRecipe holder : manager.getAllRecipesFor(RecipeType.CRAFTING)) {
                 // every crafting recipe the game has (vanilla, modern mods, data packs, mods of other legacy versions), except the ones legacy
                 // mods registered here: those are in the list already, as the mods' own objects
-                if (RecipeBridge.isBridged(holder.id()) || holder.value().getClass().getName().startsWith("org.kylepitcock.legacyconnector.")) continue;
+                if (RecipeBridge.isBridged(holder.getId()) || holder.getClass().getName().startsWith("org.kylepitcock.legacyconnector.")) continue;
                 try {
                     IRecipe view = view(holder, server.registryAccess());
                     if (view != null) out.add(view);

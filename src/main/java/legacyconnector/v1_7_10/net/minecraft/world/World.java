@@ -1715,6 +1715,8 @@ public class World implements IBlockAccess {
         return lvl();
     }
 
+
+
     @Override
     public int mcc$weakSignal(int x, int y, int z, int side) {
         BlockPos p = pos(x, y, z);
@@ -2105,16 +2107,20 @@ public class World implements IBlockAccess {
             var holder = org.kylepitcock.legacyconnector.core.ReadyChunks.holder(sl, cx, cz);
             if (holder != null) {
                 net.minecraft.world.level.chunk.ChunkAccess now = org.kylepitcock.legacyconnector.core.ReadyChunks.now(sl, cx, cz);
-                if (now == null) now = holder.getLatestChunk(); // a border chunk resting at an earlier status, as before
+                if (now == null) now = holder.getLastAvailable(); // a border chunk resting at an earlier status, as before
                 if (now != null) return mcc$view(now);
             }
             if (lvl() != mcc$liveLevel()) return null;
             var loaded = mcc$loadCold(sl, cx, cz);
             return loaded == null ? null : mcc$view(loaded);
         }
-        var access = lvl().getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
-        if (access == null && lvl() == mcc$liveLevel() && mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level && level.getServer().isSameThread()) {
-            access = level.getChunk(cx, cz);
+        net.minecraft.world.level.chunk.ChunkAccess access;
+        try {
+            access = lvl().getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
+        } catch (net.minecraft.ReportedException e) {
+            // a generation region asked for a chunk beyond its radius ("Exception generating new chunk"): not available, as for any unloaded chunk
+            // (OreSpawn's mosquito nests write into the neighbour of a chunk at the edge of the region)
+            access = null;
         }
         return access == null ? null : mcc$view(access);
     }

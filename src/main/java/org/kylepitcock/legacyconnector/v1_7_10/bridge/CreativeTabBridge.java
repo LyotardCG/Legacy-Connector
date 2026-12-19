@@ -164,7 +164,7 @@ public final class CreativeTabBridge {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static List<net.minecraft.world.item.ItemStack> unlistedContents(List<Item> items) {
-        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndTagSet();
         for (Item item : items) {
             List raw = new ArrayList();
             try {
@@ -265,7 +265,7 @@ public final class CreativeTabBridge {
             List raw = new ArrayList();
             tab.displayAllReleventItems(raw);
             int empty = 0, dup = 0, ok = 0;
-            java.util.Set<net.minecraft.world.item.ItemStack> seen = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+            java.util.Set<net.minecraft.world.item.ItemStack> seen = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndTagSet();
             List<String> samples = new ArrayList<>();
             for (Object o : raw) {
                 if (!(o instanceof ItemStack s) || !safeNonEmpty(s)) {
@@ -337,7 +337,7 @@ public final class CreativeTabBridge {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Creative tab {} failed to list items", tab.getTabLabel(), e);
         }
         // hashed by item and components, in listing order (a linear scan per stack took minutes on tabs listing tens of thousands of subtypes)
-        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndComponentsSet();
+        java.util.Set<net.minecraft.world.item.ItemStack> out = net.minecraft.world.item.ItemStackLinkedSet.createTypeAndTagSet();
         for (Object o : raw) {
             if (o instanceof ItemStack s && safeNonEmpty(s)) {
                 net.minecraft.world.item.ItemStack m = s.mcc$modern().copy();

@@ -42,6 +42,7 @@ public class Advancement {
         return holder.getRequirements();
     }
 
+
     public static Advancement mcc$of(net.minecraft.advancements.Advancement holder) {
         return holder == null ? null : new Advancement(holder);
     }
@@ -51,10 +52,12 @@ public class Advancement {
     }
 
     public ResourceLocation getId() {
+        if (holder == null) return id;
         return new ResourceLocation(holder.getId().getNamespace(), holder.getId().getPath());
     }
 
     public Advancement getParent() {
+        if (holder == null) return parent;
         return mcc$of(holder.getParent());
     }
 
@@ -67,19 +70,26 @@ public class Advancement {
     }
 
     public AdvancementRewards getRewards() {
+        if (holder == null) return rewards;
         return new AdvancementRewards(holder.getRewards());
     }
 
     public int getRequirementCount() {
+        if (holder == null) return requirements.length;
         return holder.getRequirements().length;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent getDisplayText() {
+        if (holder == null) {
+            return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(display != null && display.getTitle() != null
+                    ? display.getTitle().getUnformattedText() : String.valueOf(id));
+        }
         return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(holder.getChatComponent().getString());
     }
 
     /** How it shows in the advancements screen (null for a hidden-root or recipe advancement without display). */
     public DisplayInfo getDisplay() {
+        if (holder == null) return display;
         return DisplayInfo.mcc$of(holder.getDisplay());
     }
 

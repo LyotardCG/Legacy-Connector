@@ -399,14 +399,14 @@ public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Pr
     // ------------------------------------------------------------------ 1.12.2 methods the game asked the entity (HostForwards1122)
 
     @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
         HostForwards1122.added(legacy);
     }
 
     @Override
-    public void onRemovedFromLevel() {
-        super.onRemovedFromLevel();
+    public void onRemovedFromWorld() {
+        super.onRemovedFromWorld();
         HostForwards1122.removed(legacy);
     }
 

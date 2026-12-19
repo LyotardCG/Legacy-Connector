@@ -90,7 +90,7 @@ public final class PotionBridge {
         try {
             MobEffect effect = LegacyRegistrar.register(BuiltInRegistries.MOB_EFFECT, id, new LegacyMobEffect(potion));
             BlockBridge.aliasRenamed(BuiltInRegistries.MOB_EFFECT, numbered, id);
-            CUSTOM.put(potion.id, BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect));
+            CUSTOM.put(potion.id, effect);
         } catch (RuntimeException e) {
             LOG.warn("Could not register legacy potion {} ({}) as a modern effect: {}", potion.id, potion.getClass().getName(), e.toString());
         }
@@ -116,15 +116,15 @@ public final class PotionBridge {
             "potion.resistance", "potion.fireResistance", "potion.waterBreathing", "potion.invisibility", "potion.blindness", "potion.nightVision",
             "potion.hunger", "potion.weakness", "potion.poison", "potion.wither", "potion.healthBoost", "potion.absorption", "potion.saturation");
 
-    public static Holder<MobEffect> effect(int id) {
+    public static MobEffect effect(int id) {
         if (isVanilla(id)) return BY_ID.get(id);
         ensure(id);
-        Holder<MobEffect> h = CUSTOM.get(id);
+        MobEffect h = CUSTOM.get(id);
         if (h == null) throw new IllegalArgumentException("Unknown legacy potion id " + id);
         return h;
     }
 
-    public static Holder<MobEffect> effectOrNull(int id) {
+    public static MobEffect effectOrNull(int id) {
         if (isVanilla(id)) return BY_ID.get(id);
         ensure(id);
         return CUSTOM.get(id);
@@ -174,7 +174,7 @@ public final class PotionBridge {
     public static void addModifier(Potion potion, legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.IAttribute attribute,
             legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier modifier) {
         ensure(potion.id);
-        Holder<MobEffect> effect = CUSTOM.get(potion.id);
+        MobEffect effect = CUSTOM.get(potion.id);
         var target = legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.mcc$modern(attribute);
         if (effect == null || target == null) return;
         var op = switch (modifier.getOperation()) {
@@ -226,8 +226,8 @@ public final class PotionBridge {
         }
 
         @Override
-        public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-            if (removedEarlier(entity)) return true;
+        public void applyEffectTick(LivingEntity entity, int amplifier) {
+            if (removedEarlier(entity)) return;
             try {
                 if (EntityBridge.wrap(entity) instanceof EntityLivingBase living) potion.performEffect(living, amplifier);
             } catch (RuntimeException e) {
@@ -250,6 +250,8 @@ public final class PotionBridge {
             Long first = REMOVED.putIfAbsent(entity, now);
             return first != null && first != now;
         }
+
+
 
         @Override
         public boolean isInstantenous() {

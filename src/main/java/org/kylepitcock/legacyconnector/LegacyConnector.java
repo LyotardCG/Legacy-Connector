@@ -146,7 +146,7 @@ public final class LegacyConnector {
         BETA_ENTITIES.register(modBus);
         // what the mixin plugin found during class transforms (it must not load the report classes there)
         org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections();
-        modBus.addListener(net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent.class,
+        modBus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent.class,
                 e -> org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections());
         if (!Flags.FORGE1201_MODS.get("").isEmpty()) {
             org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.init(modBus);

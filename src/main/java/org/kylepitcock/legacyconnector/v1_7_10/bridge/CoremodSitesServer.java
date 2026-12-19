@@ -118,10 +118,6 @@ public final class CoremodSitesServer {
         pendingTick = () -> {
             if (ran[0]) return; // one tick per loop pass, however often the hook asks
             ran[0] = true;
-            if (frozenByHook) {
-                frozenByHook = false;
-                server.tickRateManager().setFrozen(false);
-            }
             tick.accept(hasTime);
         };
         try {
@@ -130,11 +126,8 @@ public final class CoremodSitesServer {
             pendingTick = previous;
         }
         if (ran[0]) return;
-        if (!server.tickRateManager().isFrozen()) {
-            frozenByHook = true;
-            server.tickRateManager().setFrozen(true);
-        }
-        tick.accept(hasTime); // frozen: connections, players and commands still run
+        // shortcut: Forge 1.20.1 cannot freeze the world, so a tick the legacy hook skipped still advances the levels; upgrade with a ServerLevel.tick guard if a mod relies on skipping
+        tick.accept(hasTime);
     }
 
     /** The shim server's {@code tick()}: runs the loop's tick a {@link #SERVER_TICK} hook stands in for; false when there is none (outside the hook). */

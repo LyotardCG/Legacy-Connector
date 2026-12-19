@@ -231,7 +231,7 @@ public final class OracleSelfTest {
             if (shown++ < 500) LOG.info("ORACLE MISMATCH {}", m.line);
         }
         try {
-            Files.writeString(server.getServerDirectory().resolve("oracle-report.txt"), report.toString(), StandardCharsets.UTF_8);
+            Files.writeString(server.getServerDirectory().toPath().resolve("oracle-report.txt"), report.toString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             LOG.warn("oracle report not written: {}", e.toString());
         }
@@ -288,7 +288,7 @@ public final class OracleSelfTest {
             }
         }
         try {
-            Files.writeString(server.getServerDirectory().resolve("oracle-vanilla-1710.tsv"), sb.toString(), StandardCharsets.UTF_8);
+            Files.writeString(server.getServerDirectory().toPath().resolve("oracle-vanilla-1710.tsv"), sb.toString(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
             LOG.warn("oracle table not written: {}", ex.toString());
         }

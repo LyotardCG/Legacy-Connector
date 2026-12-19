@@ -843,7 +843,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
         int good = 0, bad = 0;
         for (var effect : mc.player.getActiveEffects()) {
             if (!effect.showIcon()) continue;
-            if (effect.getEffect().value().isBeneficial()) good++;
+            if (effect.getEffect().isBeneficial()) good++;
             else bad++;
         }
         int n = Math.max(good, bad);
@@ -855,7 +855,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return 0;
         long s = mc.gameMode != null && mc.gameMode.canHurtPlayer() ? 1 : 2;
-        for (var effect : mc.player.getActiveEffects()) if (effect.showIcon()) s = s * 31 + (effect.getEffect().value().isBeneficial() ? 3 : 5);
+        for (var effect : mc.player.getActiveEffects()) if (effect.showIcon()) s = s * 31 + (effect.getEffect().isBeneficial() ? 3 : 5);
         return s;
     }
 

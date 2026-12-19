@@ -129,7 +129,7 @@ public final class MineTweakerHost1710 {
     private static synchronized void ensureListener() {
         if (listening) return;
         listening = true;
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, RegisterCommandsEvent.class,
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, RegisterCommandsEvent.class,
                 event -> COMMANDS.keySet().forEach(name -> attach(event.getDispatcher(), name)));
     }
 

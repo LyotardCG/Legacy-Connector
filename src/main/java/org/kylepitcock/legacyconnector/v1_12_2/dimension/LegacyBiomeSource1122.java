@@ -50,8 +50,8 @@ public class LegacyBiomeSource1122 extends BiomeSource {
         this.biomes = biomes;
     }
 
-    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC.codec() made saving fail). */
-    public static final com.mojang.serialization.Codec<LegacyBiomeSource1122> REGISTERED_CODEC = CODEC.codec();
+    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
+    public static final com.mojang.serialization.Codec<LegacyBiomeSource1122> REGISTERED_CODEC = CODEC;
 
     @Override
     protected com.mojang.serialization.Codec<? extends BiomeSource> codec() { return REGISTERED_CODEC;

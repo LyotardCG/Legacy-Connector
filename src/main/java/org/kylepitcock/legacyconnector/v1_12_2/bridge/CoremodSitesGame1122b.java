@@ -220,7 +220,7 @@ public final class CoremodSitesGame1122b {
     /** The stack limit after the hooks of a site, kept to 1-99 (a 1.21 stack cannot hold more, saving it would fail). */
     public static int stackLimit(Site site, int value) {
         if (!site.listed() || !site.active()) return value;
-        return site.replace(null) instanceof Number n ? Mth.clamp(n.intValue(), 1, net.minecraft.world.item.Item.ABSOLUTE_MAX_STACK_SIZE) : value;
+        return site.replace(null) instanceof Number n ? Mth.clamp(n.intValue(), 1, 64) : value;
     }
 
     // ---- villager trade

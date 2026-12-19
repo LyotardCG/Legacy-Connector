@@ -306,23 +306,23 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory, le
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
         var registries = server.registryAccess();
-        var tag = mcc$furnace.saveWithoutMetadata(registries);
+        var tag = mcc$furnace.saveWithoutMetadata();
         var items = net.minecraft.core.NonNullList.withSize(mcc$furnace.getContainerSize(), net.minecraft.world.item.ItemStack.EMPTY);
-        net.minecraft.world.ContainerHelper.loadAllItems(tag, items, registries);
+        net.minecraft.world.ContainerHelper.loadAllItems(tag, items);
         if (slot < 0 || slot >= items.size()) return;
         items.set(slot, stack);
         tag.remove("Items");
-        net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true, registries);
+        net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true);
         if (slot == 0) {
             net.minecraft.world.item.crafting.RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> type = mcc$furnace instanceof net.minecraft.world.level.block.entity.BlastFurnaceBlockEntity ? net.minecraft.world.item.crafting.RecipeType.BLASTING
                     : mcc$furnace instanceof net.minecraft.world.level.block.entity.SmokerBlockEntity ? net.minecraft.world.item.crafting.RecipeType.SMOKING
                     : net.minecraft.world.item.crafting.RecipeType.SMELTING;
-            int time = server.getRecipeManager().getRecipeFor(type, new net.minecraft.world.item.crafting.SingleRecipeInput(stack), server.overworld())
-                    .map(r -> r.value().getCookingTime()).orElse(200);
+            int time = server.getRecipeManager().getRecipeFor(type, new net.minecraft.world.SimpleContainer(stack), server.overworld())
+                    .map(r -> r.getCookingTime()).orElse(200);
             tag.putShort("CookTimeTotal", (short) time);
             tag.putShort("CookTime", (short) 0);
         }
-        mcc$furnace.loadWithComponents(tag, registries);
+        mcc$furnace.load(tag);
     }
 
     @Override

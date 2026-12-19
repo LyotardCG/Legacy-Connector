@@ -128,7 +128,7 @@ public final class CoremodSitesWorld {
         }
         if (TILL.listed()) {
             gameBus.addListener((net.minecraftforge.event.level.BlockEvent.BlockToolModificationEvent e) -> {
-                if (e.isSimulated() || e.getItemAbility() != net.minecraftforge.common.ItemAbilities.HOE_TILL || !(e.getLevel() instanceof ServerLevel level)) return;
+                if (e.isSimulated() || e.getToolAction() != net.minecraftforge.common.ToolActions.HOE_TILL || !(e.getLevel() instanceof ServerLevel level)) return;
                 BlockState result = e.getFinalState();
                 if (result == null || !result.is(net.minecraft.world.level.block.Blocks.FARMLAND) || !TILL.active()) return;
                 BlockPos pos = e.getPos();
@@ -505,7 +505,7 @@ public final class CoremodSitesWorld {
         int hooked = enchantLevel(FIRE_ASPECT, attacker, level);
         if (hooked == level) return;
         LivingEntity target = e.getEntity();
-        if (hooked > level) target.igniteForSeconds(hooked * 4);
+        if (hooked > level) target.setSecondsOnFire(hooked * 4);
         else target.setRemainingFireTicks(Math.min(target.getRemainingFireTicks(), hooked * 80));
     }
 
@@ -613,7 +613,10 @@ public final class CoremodSitesWorld {
         boolean has = tool.getEnchantmentLevel(silk) > 0;
         if (!(SILK_TOUCH.modify(0, has, legacy) instanceof Boolean wants) || wants == has) return tool;
         net.minecraft.world.item.ItemStack copy = tool.copy();
-        net.minecraft.world.item.enchantment.EnchantmentHelper.updateEnchantments(copy, m -> m.set(silk, wants ? 1 : 0));
+        var all = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(copy);
+        if (wants) all.put(silk, 1);
+        else all.remove(silk);
+        net.minecraft.world.item.enchantment.EnchantmentHelper.setEnchantments(all, copy);
         return copy;
     }
 
@@ -675,11 +678,11 @@ public final class CoremodSitesWorld {
         boolean dark = net.minecraft.world.entity.monster.Monster.isDarkEnoughToSpawn(sl, pos, mob.getRandom());
         if (!(SPAWN_LIGHT.modify(0, dark, legacy) instanceof Boolean hooked) || hooked == dark) return;
         if (!hooked) {
-            e.setResult(net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
+            e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         } else if (sl.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL
                 && net.minecraft.world.entity.Mob.checkMobSpawnRules(mobType(mob), sl, e.getSpawnType(), pos, mob.getRandom())
                 && mob.checkSpawnObstruction(sl)) {
-            e.setResult(net.minecraftforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.SUCCEED);
+            e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
         }
     }
 
@@ -912,9 +915,9 @@ public final class CoremodSitesWorld {
             Object[] a = ARMOR_PIECE.answer(legacy);
             if (a == null || !(a[0] instanceof Number n)) continue;
             double[] own = {0};
-            stack.forEachModifier(slot, (attribute, modifier) -> {
-                if (attribute.is(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR)
-                        && modifier.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) own[0] += modifier.amount();
+            stack.getAttributeModifiers(slot).forEach((attribute, modifier) -> {
+                if (attribute == net.minecraft.world.entity.ai.attributes.Attributes.ARMOR
+                        && modifier.getOperation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION) own[0] += modifier.getAmount();
             });
             delta += n.intValue() - own[0];
         }

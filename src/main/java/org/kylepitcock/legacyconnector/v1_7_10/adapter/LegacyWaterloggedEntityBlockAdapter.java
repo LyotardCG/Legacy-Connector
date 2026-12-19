@@ -35,7 +35,7 @@ public class LegacyWaterloggedEntityBlockAdapter extends LegacyEntityBlockAdapte
     }
 
     @Override
-    protected FluidState getFluidState(BlockState state) {
+    public FluidState getFluidState(BlockState state) {
         return LegacyWaterlogging.fluid(state, super.getFluidState(state));
     }
 
@@ -45,7 +45,7 @@ public class LegacyWaterloggedEntityBlockAdapter extends LegacyEntityBlockAdapte
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return LegacyWaterlogging.updated(state, super.updateShape(state, direction, neighbor, level, pos, neighborPos), level, pos);
     }
 }

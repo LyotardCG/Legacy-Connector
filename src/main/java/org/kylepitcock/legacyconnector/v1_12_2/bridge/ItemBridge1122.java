@@ -264,7 +264,7 @@ public final class ItemBridge1122 {
         ResourceLocation numbered = new ResourceLocation(base.getNamespace(), base.getPath() + "_" + meta);
         if (!numbered.equals(id) && !BuiltInRegistries.ITEM.containsKey(numbered) && !BuiltInRegistries.BLOCK.containsKey(numbered)) {
             try {
-                BuiltInRegistries.ITEM.addAlias(numbered, id);
+                org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.ITEM, numbered, id);
             } catch (IllegalArgumentException e) {
                 LOG.debug("Could not alias {} to {}: {}", numbered, id, e.getMessage());
             }

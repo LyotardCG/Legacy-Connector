@@ -96,12 +96,11 @@ public final class Brewing1710 {
     static int valueOf(ItemStack stack) {
         boolean splash = stack.is(Items.SPLASH_POTION);
         if (!splash && !stack.is(Items.POTION)) return -1;
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        // read in place (copyTag copied the whole tag to read one number; this runs for every potion stack's tag check)
-        if (data != null && data.contains(TAG)) return data.getUnsafe().getInt(TAG);
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents == null || contents.potion().isEmpty() || !contents.customEffects().isEmpty()) return -1;
-        Integer value = VALUE.get(contents.potion().get());
+        var data = stack.getTag();
+        if (data != null && data.contains(TAG)) return data.getInt(TAG);
+        Potion potion = PotionUtils.getPotion(stack);
+        if (potion == Potions.EMPTY || !PotionUtils.getCustomEffects(stack).isEmpty()) return -1;
+        Integer value = VALUE.get(potion);
         return value == null ? -1 : value | (splash ? SPLASH : 0);
     }
 
@@ -149,7 +148,7 @@ public final class Brewing1710 {
         boolean splash = (value & SPLASH) != 0;
         int plain = value & ~SPLASH;
         ItemStack stack = new ItemStack(splash ? Items.SPLASH_POTION : Items.POTION);
-        Holder<Potion> vanilla = VANILLA.get(plain);
+        Potion vanilla = VANILLA.get(plain);
         // only needed when the value is not a vanilla potion itself (it reads every potion's requirements)
         String signature = vanilla == null ? signature(plain) : null;
         if (vanilla == null) {

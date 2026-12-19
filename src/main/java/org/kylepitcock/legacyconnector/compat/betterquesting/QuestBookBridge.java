@@ -30,7 +30,7 @@ public final class QuestBookBridge {
     private QuestBookBridge() {}
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerAboutToStartEvent.class, e -> {
             if (!LegacyConfig.bridgeEnabled("betterquesting") || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("ftbquests")) return;
             try {
                 convert(FMLPaths.GAMEDIR.get(), new RuntimeItems());

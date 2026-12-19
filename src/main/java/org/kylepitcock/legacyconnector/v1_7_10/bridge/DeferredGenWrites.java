@@ -184,7 +184,7 @@ public final class DeferredGenWrites {
         LOG.info("Stand-in tile entity {} made for the deferred block {} at {}", made.getClass().getName(), state.getBlock(), key);
         long durable=0; // shortcut: Beta 1.7.3 is not built for Forge 1.20.1; restore when the Beta module is ported
         Object raced = tiles.putIfAbsent(key, made);
-        if (raced != null){if(reserved){org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenData.of(level).accepted(durable);COUNT.decrementAndGet();}return raced;}
+        if (raced != null){if(reserved){COUNT.decrementAndGet();} /* Forge 1.20.1: no Beta 1.7.3 host, so no Beta deferred data */return raced;}
         if (!intercepted) ATTACHES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(key, attach);
         add(level, new Write(key, null, -1, attach,intercepted,durable));
         return made;
@@ -457,7 +457,7 @@ public final class DeferredGenWrites {
             for (int i = 0; i < data.size(); i++) System.arraycopy(data.get(i), 0, flat, i * 4, 4);
             tag.putIntArray("writes", flat);
             java.nio.file.Files.createDirectories(f.getParent());
-            net.minecraft.nbt.NbtIo.writeCompressed(tag, f);
+            net.minecraft.nbt.NbtIo.writeCompressed(tag, f.toFile());
             SAVED.put(level, version);
         } catch (java.io.IOException | RuntimeException e) {
             LOG.warn("Could not save the pending generation writes of {}", level.dimension().location(), e);
@@ -468,7 +468,7 @@ public final class DeferredGenWrites {
         try {
             var f = file(level);
             if (!java.nio.file.Files.exists(f)) return;
-            var tag = net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var tag = net.minecraft.nbt.NbtIo.readCompressed(f.toFile());
             var lookup = level.holderLookup(net.minecraft.core.registries.Registries.BLOCK);
             var list = tag.getList("palette", 10);
             BlockState[] palette = new BlockState[list.size()];
@@ -607,8 +607,8 @@ public final class DeferredGenWrites {
                     Map<BlockPos, BlockState> states = STATES.get(level);
                     if (states != null) states.remove(w.pos, w.state);
                     BlockState placed = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$deepslateOre(level, w.state, w.pos, true);
-                    if(w.intercepted)org.kylepitcock.legacyconnector.vb1_7_3.BlockInterceptionB173.writeReplacement(level,w.pos,placed,WRITE_FLAGS,512);
-                    else level.setBlock(w.pos, placed, WRITE_FLAGS);
+                    /* Forge 1.20.1: no Beta 1.7.3 host (BlockInterceptionB173) */
+                    level.setBlock(w.pos, placed, WRITE_FLAGS);
                     refreshShapes(level, w.pos);
                 } else {
                     BlockState current = level.getBlockState(w.pos);

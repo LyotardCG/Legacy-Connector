@@ -25,7 +25,8 @@ import org.slf4j.Logger;
 
 /**
  * Forge 1.20.1 entry point: the wiring of the NeoForge {@code LegacyConnector} class, minus the parts not ported yet
- * (Beta 1.7.3, translated 1.20.1 mods, Create compat, the 1.7.10 client and Forge-event bridge).
+ * (Beta 1.7.3, translated 1.16.5-1.20.1 mods, Create/Sable/Biolith compat, the dimension tour, the frame stall log and the
+ * autostop sprint, which needs 1.20.3's tick rate manager).
  */
 @Mod(LegacyConnectorForge.MOD_ID)
 public final class LegacyConnectorForge {
@@ -60,7 +61,7 @@ public final class LegacyConnectorForge {
         BIOME_SOURCES.register("legacy_layers", () -> org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyLayeredBiomeSource.REGISTERED_CODEC);
         STRUCTURE_TYPES.register("legacy_generator_structure", () -> {
             net.minecraft.world.level.levelgen.structure.StructureType<org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructure> t =
-                    () -> org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructure.CODEC.codec();
+                    () -> org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructure.CODEC;
             org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructure.TYPE = t;
             return t;
         });
@@ -88,6 +89,12 @@ public final class LegacyConnectorForge {
         RegisterCapabilitiesEvent.install();
         org.kylepitcock.legacyconnector.core.network.LegacyNetwork.register();
         org.kylepitcock.legacyconnector.forge.compat.event.BlockDropsEvent.install(modBus);
+        // what the mixin plugin found during class transforms (it must not load the report classes there)
+        org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections();
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent e) -> org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin.recordDroppedInjections());
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.BreakingTool.register(); // LegacyItems.breakingTool for every block break
+        org.kylepitcock.legacyconnector.core.ExitWatchdog.install();
+        org.kylepitcock.legacyconnector.core.scripts.LegacyScripts.register(); // legacy pack scripts as data pack recipes and tags
 
         org.kylepitcock.legacyconnector.core.DirectMemoryGuard.start();
         org.kylepitcock.legacyconnector.core.LegacyLogFilter.install();
@@ -104,7 +111,15 @@ public final class LegacyConnectorForge {
         org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyCraftingRecipe.REGISTER.register(modBus);
         org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyRecipes1122.register(modBus);
         org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyShapedCraftingRecipe.SERIALIZER.getId(); // class init registers the serializer
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodChestLoot.SERIALIZER.getId(); // class init adds the serializer to the register
         org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.REGISTER.register(modBus);
+        org.kylepitcock.legacyconnector.core.emulation.LegacyEmulationLoot.REGISTER.register(modBus);
+        modBus.addListener(org.kylepitcock.legacyconnector.core.emulation.LegacyEmulation::onBuildTab);
+        // messages Forge 1.20.1 mods send to legacy mods, delivered at Forge's IMC phase
+        modBus.addListener(org.kylepitcock.legacyconnector.core.crossversion.CrossImc::deliverModern);
+        org.kylepitcock.legacyconnector.core.emulation.LegacyEmulation.init();
+        // legacy chunk loader tickets (ForgeChunkManager, all versions) are forced chunks of Forge's own manager
+        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.init();
         FEATURES.register(modBus);
         CHUNK_GENERATORS.register(modBus);
         BIOME_SOURCES.register(modBus);
@@ -133,10 +148,16 @@ public final class LegacyConnectorForge {
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_7_10.client.Client1710.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.v1_12_2.client.Client1122.register(modBus);
         if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.pack.ModernizedTextures.register();
+        if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.StitchedAtlases.register(modBus);
         // LOWEST: legacy loading runs after every modern mod registered its own entries for that registry.
         modBus.addListener(EventPriority.LOWEST, LegacyLifecycle::onRegister);
         modBus.addListener(LegacyLifecycle::onCommonSetup);
         modBus.addListener(LegacyLifecycle::onLoadComplete);
+        modBus.addListener(LegacyLifecycle::onInterModEnqueue);
+        // per-mod work that hooks the game itself (compat/mods)
+        org.kylepitcock.legacyconnector.compat.mods.ModHooks.install();
+        // library bridges under compat/ (generated pack parts, capabilities, client hooks)
+        org.kylepitcock.legacyconnector.compat.LibraryCompat.init(modBus);
         modBus.addListener(GeneratedPack::onAddPackFinders);
         modBus.addListener(org.kylepitcock.legacyconnector.core.pack.GameResourcesFolderPack::onAddPackFinders);
         modBus.addListener(org.kylepitcock.legacyconnector.v1_7_10.LegacyModPacks::onAddPackFinders);
@@ -165,6 +186,10 @@ public final class LegacyConnectorForge {
         });
         org.kylepitcock.legacyconnector.core.pack.LegacyRecipeSync.watch(org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge::changedSinceGenerate);
         org.kylepitcock.legacyconnector.core.pack.LegacyRecipeSync.watch(org.kylepitcock.legacyconnector.v1_12_2.bridge.RecipeBridge1122::changedSinceGenerate);
+        // last of the recipe contributors (opt-in, oreDictionary.sameThings): the same thing from different mods shares a tag, and the legacy recipes above take any of it
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.SameThings1710.register();
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.SameThings1122.register();
+        GeneratedPack.addRecipeContributor(org.kylepitcock.legacyconnector.core.recipe.SameThings::contribute);
 
         org.kylepitcock.legacyconnector.core.LevelReleases.register(game);
         org.kylepitcock.legacyconnector.core.WorldStateReset.register(game);
@@ -176,6 +201,29 @@ public final class LegacyConnectorForge {
         org.kylepitcock.legacyconnector.v1_7_10.compat.chromaticraft.ChromaDimensionBarriers.register(game);
         org.kylepitcock.legacyconnector.v1_12_2.entity.Entities1122.register(game);
         org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.register(game);
+        org.kylepitcock.legacyconnector.core.DimensionWeather.register(game);
+        // legacy commands and 1.12.2 permission nodes as Forge permission nodes (core/permission)
+        org.kylepitcock.legacyconnector.core.permission.NativePermissions.listen();
+        // renamed legacy biomes (core/NameMappings): their old ids resolve in the server's biome registry before any level reads a chunk
+        game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.NameMappings.addAliases(
+                org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, e.getServer().registryAccess().registryOrThrow(Registries.BIOME)));
+        // the names legacy content resolved to (core/NameMappings), for the player to look up instead of guessing numbers
+        game.addListener((net.minecraftforge.event.server.ServerStartedEvent e) -> {
+            try {
+                for (int id : legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$modDimensions().keySet())
+                    org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.id(id);
+            } catch (Throwable t) {
+                LOG.debug("legacy dimension names not decided", t);
+            }
+            try {
+                // subtypes whose names need the client's languages or a loaded world (core/LearnedNames)
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.learnSubtypeNames();
+            } catch (Throwable t) {
+                LOG.debug("subtype names not learned", t);
+            }
+            org.kylepitcock.legacyconnector.core.NameMappings.writeResolved(
+                    net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("legacyconnector").resolve("names.txt"));
+        });
         game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> {
             if (!e.getServer().isDedicatedServer()) return;
             // Legacy mods start non-daemon thread pools they never stop, which keep a stopped dedicated server's JVM alive.

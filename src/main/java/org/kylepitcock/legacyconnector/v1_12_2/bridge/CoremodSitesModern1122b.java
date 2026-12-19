@@ -268,7 +268,7 @@ public final class CoremodSitesModern1122b {
     /** {@link #BOOK_SUB_ITEMS}: true when the hooks' books were given to the tab (the game's own are then left out). */
     public static boolean enchantedBooks(CreativeModeTab.Output output, CreativeModeTab.TabVisibility visibility, boolean allLevels) {
         if (!BOOK_SUB_ITEMS.listed() || !BOOK_SUB_ITEMS.active()) return false;
-        Set<ItemStack> books = ItemStackLinkedSet.createTypeAndComponentsSet();
+        Set<ItemStack> books = ItemStackLinkedSet.createTypeAndTagSet();
         try {
             legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list =
                     legacyconnector.v1_12_2.net.minecraft.util.NonNullList.create();

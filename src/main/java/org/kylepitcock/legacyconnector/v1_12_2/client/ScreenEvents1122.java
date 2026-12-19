@@ -41,26 +41,26 @@ public final class ScreenEvents1122 {
     }
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onOpening);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onTickAfterScreens);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onInitPre);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onInit);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onEffectPanel);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPre);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPost);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onBackground);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressed);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressedPost);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseReleased);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseReleasedPost);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseScrolled);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyPressed);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyPressedPost);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyReleased);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTyped);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onButtonForPolling);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onFrameEnd);
-        MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTypedPost);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onOpening);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onTickAfterScreens);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onInitPre);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onInit);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onEffectPanel);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPre);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPost);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onBackground);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressed);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressedPost);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseReleased);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseReleasedPost);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseScrolled);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyPressed);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyPressedPost);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onKeyReleased);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTyped);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onButtonForPolling);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onFrameEnd);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onCharTypedPost);
         InputEvents1122.register();
     }
 
@@ -341,7 +341,7 @@ public final class ScreenEvents1122 {
     private static void followRecipeBook(Screen screen) {
         if (!(screen instanceof net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener listener)) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player == null || !(mc.player.containerMenu instanceof net.minecraft.world.inventory.RecipeBookMenu<?, ?> menu)) return;
+        if (mc.player == null || !(mc.player.containerMenu instanceof net.minecraft.world.inventory.RecipeBookMenu<?> menu)) return;
         if (listener.getRecipeBookComponent().isVisible() == mc.player.getRecipeBook().isOpen(menu.getRecipeBookType())) return;
         mc.tell(() -> {
             if (mc.screen == screen) screen.resize(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
@@ -503,8 +503,8 @@ public final class ScreenEvents1122 {
     }
 
     private static boolean recipeBookButton(net.minecraft.client.gui.components.AbstractButton w) {
-        return w instanceof net.minecraft.client.gui.components.ImageButton && Fields1122.get(net.minecraft.client.gui.components.ImageButton.class, w, "sprites")
-                == net.minecraft.client.gui.screens.recipebook.RecipeBookComponent.RECIPE_BUTTON_SPRITES;
+        // shortcut: 1.20.1's ImageButton keeps its texture in an obfuscated field, so the recipe book button is known by its 20x18 size; read the texture if another image button of that size is mistaken for it
+        return w instanceof net.minecraft.client.gui.components.ImageButton && w.getWidth() == 20 && w.getHeight() == 18;
     }
 
     /** One of the screen's own buttons, as a GuiButton the handlers can read, move, rename, hide or remove. */

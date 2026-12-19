@@ -161,7 +161,7 @@ public final class ProbeCommand {
             b.append("Tile entity: ").append(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType())).append(", ").append(ProbeText.classChain(be.getClass())).append('\n');
             legacy(b, "Legacy tile entity", be);
             try {
-                CompoundTag tag = be.saveWithFullMetadata(level.registryAccess());
+                CompoundTag tag = be.saveWithFullMetadata();
                 b.append("Tile entity NBT: ").append(ProbeText.truncate(tag.toString(), NBT_CHARS)).append('\n');
             } catch (RuntimeException | LinkageError e) {
                 b.append("Tile entity NBT: failed: ").append(e).append('\n');
@@ -193,7 +193,7 @@ public final class ProbeCommand {
         if (e instanceof LivingEntity le) {
             b.append("Attributes:");
             for (var inst : le.getAttributes().getSyncableAttributes()) {
-                b.append(' ').append(inst.getAttribute().getRegisteredName()).append('=').append(inst.getValue());
+                b.append(' ').append(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(inst.getAttribute())).append('=').append(inst.getValue());
             }
             b.append('\n');
         }
@@ -253,12 +253,12 @@ public final class ProbeCommand {
         legacy(b, "Legacy item", item);
         b.append("Damage: ").append(s.getDamageValue()).append('/').append(s.getMaxDamage()).append(", max stack ").append(s.getMaxStackSize()).append('\n');
         try {
-            b.append("Components: ").append(ProbeText.truncate(String.valueOf(s.getComponents()), NBT_CHARS)).append('\n');
+            b.append("Components: ").append(ProbeText.truncate(String.valueOf(s.getTag()), NBT_CHARS)).append('\n');
         } catch (RuntimeException | LinkageError e) {
             b.append("Components: failed: ").append(e).append('\n');
         }
         try {
-            var lines = s.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(player.level()), player, net.minecraft.world.item.TooltipFlag.ADVANCED);
+            var lines = s.getTooltipLines(player, net.minecraft.world.item.TooltipFlag.ADVANCED);
             b.append("Tooltip:\n");
             for (var l : lines) b.append("  ").append(l.getString()).append('\n');
         } catch (RuntimeException | LinkageError e) {

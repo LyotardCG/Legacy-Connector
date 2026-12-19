@@ -124,8 +124,8 @@ public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
         if (l != null) l.attachTo(level);
     }
 
-    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC.codec() made saving fail). */
-    public static final com.mojang.serialization.Codec<SwitchGenerator1122> REGISTERED_CODEC = CODEC.codec();
+    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
+    public static final com.mojang.serialization.Codec<SwitchGenerator1122> REGISTERED_CODEC = CODEC;
 
     @Override
     protected com.mojang.serialization.Codec<? extends ChunkGenerator> codec() { return REGISTERED_CODEC;

@@ -84,7 +84,7 @@ public final class TileViews1122 {
             if (be instanceof net.minecraft.world.level.block.entity.StructureBlockEntity s) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityStructure(s);
             if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityEnderChest();
             if (be instanceof net.minecraft.world.level.block.entity.DaylightDetectorBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityDaylightDetector();
-            if (be instanceof net.minecraft.world.level.block.entity.EnchantingTableBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityEnchantmentTable();
+            if (be instanceof net.minecraft.world.level.block.entity.EnchantmentTableBlockEntity) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityEnchantmentTable();
             if (be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
                 return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityChest(chest);
             }

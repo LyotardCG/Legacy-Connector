@@ -38,7 +38,7 @@ public final class HqmBridge {
     private HqmBridge() {}
 
     public static void register() {
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, ServerAboutToStartEvent.class, e -> {
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerAboutToStartEvent.class, e -> {
             if (!LegacyConfig.bridgeEnabled(NAME) || !org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("ftbquests")) return;
             try {
                 convert(FMLPaths.GAMEDIR.get(), new Runtime());

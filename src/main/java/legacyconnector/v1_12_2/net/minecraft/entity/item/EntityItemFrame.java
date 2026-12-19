@@ -73,7 +73,7 @@ public class EntityItemFrame extends EntityHanging {
             // building placing its frames) that waits for neighbouring chunks the same thread is still generating and hangs the server.
             // Only for a frame already in its world.
             var server = f.level().getServer();
-            f.setItem(Stacks1122.toModern(stack), f.isAddedToLevel() && (server == null || server.isSameThread()));
+            f.setItem(Stacks1122.toModern(stack), f.isAddedToWorld() && (server == null || server.isSameThread()));
             return;
         }
         mcc$item = stack == null ? ItemStack.EMPTY : stack.copy();

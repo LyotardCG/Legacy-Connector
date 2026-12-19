@@ -142,11 +142,11 @@ public final class CoremodSitesR8C1122 {
             boolean narratorChanged = DISPATCH_KEYS.listed() && DISPATCH_KEYS.active() && fireWatchingNarrator(mc);
             if (handled || narratorChanged || key != 48 || !Screen.hasControlDown()) return;
             boolean typing = mc.screen != null && mc.screen.getFocused() instanceof EditBox box && box.canConsumeInput();
-            if (typing || !mc.getNarrator().isActive() || !mc.options.narratorHotkey().get()) return;
+            if (typing || !mc.getNarrator().isActive()) return; // Forge 1.20.1: the narrator hotkey cannot be turned off
             boolean wasOff = mc.options.narrator().get() == NarratorStatus.OFF;
             mc.options.narrator().set(NarratorStatus.byId(mc.options.narrator().get().getId() + 1));
             mc.options.save();
-            if (mc.screen != null) mc.screen.updateNarratorStatus(wasOff);
+            if (mc.screen instanceof net.minecraft.client.gui.screens.SimpleOptionsSubScreen options) options.updateNarratorButton();
         } catch (RuntimeException | LinkageError e) {
             LOG.debug("Global keys of a legacy key event failed", e);
         }

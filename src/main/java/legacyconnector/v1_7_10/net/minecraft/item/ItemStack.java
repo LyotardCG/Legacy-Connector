@@ -427,22 +427,50 @@ public final class ItemStack {
             mcc$looseTag = tag;
             return;
         }
-        // a tag assigned whole replaces the stack's data (base null); its later edits merge like a view's
-        CustomData[] base = {null};
-        tag.mcc$setChangeListener(() -> mcc$writeTag(tag, base));
+        // a tag assigned whole replaces the stack's data (no source to merge against); its later edits merge like a view's
+        mcc$tagSource = null;
+        tag.mcc$setChangeListener(() -> mcc$writeTag(tag));
         mcc$tagView = tag;
-        mcc$writeTag(tag, base);
+        mcc$writeTag(tag);
     }
 
     private void mcc$writeTag(NBTTagCompound tag) {
         CompoundTag raw = tag.mcc$modern().copy();
         Integer meta = org.kylepitcock.legacyconnector.core.data.CompatComponents.get(mcc$stack);
+        CompoundTag current = mcc$stack.getTag() == null ? null : mcc$stack.getTag().copy();
+        if (current != null) current.remove(META_KEY);
+        // the stack's tag changed since this view matched it (the same stack written through another legacy stack object, or by modern
+        // code): only the keys this tag changed are written onto the current tag, and the tag is brought up to date, so a tag a mod held on
+        // to does not undo the others' changes (an item's random modifiers rolled once and marked done were lost and rolled again)
+        if (mcc$tagSource != null && !java.util.Objects.equals(current == null || current.isEmpty() ? null : current, mcc$tagSource.isEmpty() ? null : mcc$tagSource))
+            raw = mcc$merge(tag, mcc$tagSource, raw, current);
         mcc$tagSource = raw.copy();
         if (meta != null) raw.putInt(META_KEY, meta);
         mcc$stack.setTag(raw);
         if (tag.hasKey("CustomPotionEffects", 9)) org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710.syncCustomEffects(this);
         if (tag.hasKey("ench", 9)) ItemBridge.syncEnchantments(this, false);
         if (tag.hasKey("StoredEnchantments", 9)) ItemBridge.syncEnchantments(this, true);
+    }
+
+    /** The current tag with the top-level keys {@code own} changed against {@code base}; {@code tag}'s backing tag is updated to the result. */
+    private static CompoundTag mcc$merge(NBTTagCompound tag, CompoundTag base, CompoundTag own, CompoundTag current) {
+        CompoundTag merged = current == null ? new CompoundTag() : current.copy();
+        java.util.Set<String> keys = new java.util.HashSet<>(base.getAllKeys());
+        keys.addAll(own.getAllKeys());
+        for (String k : keys) {
+            net.minecraft.nbt.Tag mine = own.get(k);
+            if (java.util.Objects.equals(base.get(k), mine)) continue;
+            if (mine == null) merged.remove(k);
+            else merged.put(k, mine.copy());
+        }
+        CompoundTag back = tag.mcc$modern();
+        for (String k : merged.getAllKeys()) {
+            if (!java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
+        }
+        for (String k : new java.util.ArrayList<>(back.getAllKeys())) {
+            if (!merged.contains(k)) back.remove(k);
+        }
+        return merged;
     }
 
     /** AM2's inscription slot already holds a written book, so finish that stack in place. */

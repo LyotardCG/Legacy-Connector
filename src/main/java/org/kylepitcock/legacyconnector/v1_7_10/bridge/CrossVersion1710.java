@@ -72,10 +72,7 @@ public final class CrossVersion1710 {
                 var s = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(modern);
                 if (s == null || s.getItem() == null) return modern;
                 var out = ItemBridge.toModern(s.getItem(), modern.getCount(), damage);
-                var data = modern.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-                if (data != null) out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, data);
-                var name = modern.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
-                if (name != null) out.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name);
+                if (modern.getTag() != null) out.setTag(modern.getTag().copy()); // Forge 1.20.1: the custom name is in the tag
                 return out;
             }
         });

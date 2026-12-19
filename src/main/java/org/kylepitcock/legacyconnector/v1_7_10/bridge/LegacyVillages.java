@@ -14,7 +14,7 @@ public final class LegacyVillages {
         if (registered) return;
         registered = true;
         // the element type saves and loads the legacy pieces of a village with the world
-        net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType<LegacyVillagePoolElement> type = () -> LegacyVillagePoolElement.CODEC.codec();
+        net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType<LegacyVillagePoolElement> type = () -> LegacyVillagePoolElement.CODEC;
         org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar.register(net.minecraft.core.registries.BuiltInRegistries.STRUCTURE_POOL_ELEMENT,
                 new net.minecraft.resources.ResourceLocation("legacyconnector", "legacy_village_building"), type);
         LegacyVillagePoolElement.TYPE = type;

@@ -154,14 +154,12 @@ public class GameSettings {
 
     public static boolean mcc$get$showDebugInfo(GameSettings s) {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return false;
-        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
-        return overlay != null && overlay.showDebugScreen();
+        return net.minecraft.client.Minecraft.getInstance().options.renderDebug; // Forge 1.20.1: the F3 flag is an option
     }
 
     public static void mcc$set$showDebugInfo(GameSettings s, boolean v) {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
-        var overlay = net.minecraft.client.Minecraft.getInstance().getDebugOverlay();
-        if (overlay != null && overlay.showDebugScreen() != v) overlay.toggleOverlay();
+        net.minecraft.client.Minecraft.getInstance().options.renderDebug = v;
     }
 
     /** Phantom: view bobbing. */

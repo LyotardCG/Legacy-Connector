@@ -88,7 +88,7 @@ final class CrossFold {
     private static boolean step(Step s, List<Class<?>> from, int i, List<Class<?>> to, int j, List<Step> out) {
         out.add(s);
         if (match(from, i + s.takes, to, j + s.gives, out)) return true;
-        out.removeLast();
+        out.remove(out.size() - 1);
         return false;
     }
 

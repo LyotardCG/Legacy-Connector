@@ -75,11 +75,13 @@ public final class LegacyRecipes1122 {
         return false;
     }
 
-    /** The registry by name: a crafting grid asks every delegating recipe, so a scan of the registry per question is too slow. */
+    /**
+     * The registry by name: a crafting grid asks every delegating recipe, so a scan of the registry per question is too slow. Kept as text: 1.12
+     * names may hold characters a 1.21 ResourceLocation rejects (a track mod's {@code mod:spike#1$1}).
+     */
     private static final java.util.Map<String, IRecipe> BY_NAME = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static IRecipe legacy(ResourceLocation name) {
-        String id = name.toString();
+    private static IRecipe legacy(String id) {
         IRecipe known = BY_NAME.get(id);
         if (known != null && Registries1122.RECIPES.containsValue(known)) return known;
         BY_NAME.clear();
@@ -89,26 +91,83 @@ public final class LegacyRecipes1122 {
         return BY_NAME.get(id);
     }
 
-    /** The grid as the legacy code expects it: a crafting table's 3x3 (or larger), the trimmed input in its upper left. */
-    private static InventoryCrafting grid(CraftingContainer input) {
+    /**
+     * The grid as the legacy code expects it: a crafting table's 3x3 (or larger). Forge 1.20.1 hands recipes the whole grid (1.21 the trimmed
+     * input, which upstream slides over the 3x3), so the stacks keep their own columns as in 1.12. {@code subst} swaps grouped items (see
+     * {@link #SUBSTITUTED}).
+     */
+    private static InventoryCrafting grid(CraftingContainer input, java.util.Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> subst) {
         InventoryCrafting grid = new InventoryCrafting((Container) null, Math.max(3, input.getWidth()), Math.max(3, input.getHeight()));
         for (int y = 0; y < input.getHeight(); y++) {
             for (int x = 0; x < input.getWidth(); x++) {
-                grid.setInventorySlotContents(x + y * grid.getWidth(), Stacks1122.fromModern(input.getItem(x + y * input.getWidth())));
+                ItemStack s = input.getItem(x + y * input.getWidth());
+                var to = s.isEmpty() || subst == null ? null : subst.get(s.getItem());
+                if (to != null) {
+                    ItemStack moved = new ItemStack(to, s.getCount());
+                    if (s.getTag() != null) moved.setTag(s.getTag().copy());
+                    s = moved;
+                }
+                grid.setInventorySlotContents(x + y * grid.getWidth(), Stacks1122.fromModern(s));
             }
         }
         return grid;
     }
 
-    private static void failed(ResourceLocation name, Throwable e) {
+    private static void failed(String name, Throwable e) {
         if (failures++ < 5 || failures % 500 == 0) LOG.warn("The 1.12.2 recipe {} failed ({} so far): {}", name, failures, e.toString());
     }
 
-    private static boolean matches(ResourceLocation name, CraftingContainer input, Level level) {
+    /**
+     * Items an addon's group stands in for ({@code LegacyRecipes.sameThing}), per recipe, from the last match that needed them: the recipe's
+     * displayed ingredients take the group, but its matching is the mod's own code, so a grouped item is handed to it as the member it
+     * accepts. Result and leftovers are computed from the same substitution.
+     */
+    private static final java.util.Map<String, java.util.Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item>> SUBSTITUTED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Most substitutions tried per match (a grid of several grouped items multiplies the choices). */
+    private static final int MAX_SUBSTITUTIONS = 64;
+
+    private static boolean matches(String name, CraftingContainer input, Level level) {
+        if (matchesAsIs(name, input, null, level)) {
+            SUBSTITUTED.remove(name);
+            return true;
+        }
+        if (input.isEmpty() || !org.kylepitcock.legacyconnector.api.internal.RecipeRewrites.anyGroup()) return false;
+        // the grouped items of the grid, each with the members it may stand for
+        List<net.minecraft.world.item.Item> grouped = new java.util.ArrayList<>();
+        List<List<net.minecraft.world.item.Item>> choices = new java.util.ArrayList<>();
+        for (int i = 0; i < input.getContainerSize(); i++) {
+            var item = input.getItem(i).getItem();
+            if (input.getItem(i).isEmpty() || grouped.contains(item)) continue;
+            var others = org.kylepitcock.legacyconnector.api.internal.RecipeRewrites.sameAs(item);
+            if (others.isEmpty()) continue;
+            grouped.add(item);
+            List<net.minecraft.world.item.Item> options = new java.util.ArrayList<>();
+            options.add(item);
+            options.addAll(others);
+            choices.add(options);
+        }
+        if (grouped.isEmpty()) return false;
+        int[] pick = new int[grouped.size()];
+        for (int tried = 0; tried < MAX_SUBSTITUTIONS; tried++) {
+            // next combination (the first, all items as they are, already failed)
+            int k = 0;
+            while (k < pick.length && ++pick[k] == choices.get(k).size()) pick[k++] = 0;
+            if (k == pick.length) return false;
+            java.util.Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> subst = new java.util.HashMap<>();
+            for (int i = 0; i < pick.length; i++) if (pick[i] != 0) subst.put(grouped.get(i), choices.get(i).get(pick[i]));
+            if (matchesAsIs(name, input, subst, level)) {
+                SUBSTITUTED.put(name, java.util.Map.copyOf(subst));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesAsIs(String name, CraftingContainer input, java.util.Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> subst, Level level) {
         IRecipe r = legacy(name);
         if (r == null || input.isEmpty()) return false;
         try {
-            InventoryCrafting grid = grid(input);
+            InventoryCrafting grid = grid(input, subst);
             if (!r.matches(grid, WorldBridge1122.wrap(level))) return false;
             var out = r.getCraftingResult(grid);
             return out != null && !out.isEmpty();
@@ -118,12 +177,13 @@ public final class LegacyRecipes1122 {
         }
     }
 
-    private static ItemStack assemble(ResourceLocation name, CraftingContainer input) {
+    private static ItemStack assemble(String name, CraftingContainer input) {
         IRecipe r = legacy(name);
         if (r == null) return ItemStack.EMPTY;
         try {
-            var out = r.getCraftingResult(grid(input));
-            return out == null ? ItemStack.EMPTY : Stacks1122.toModern(out).copy();
+            var out = r.getCraftingResult(grid(input, SUBSTITUTED.get(name)));
+            // an addon's result swap (LegacyRecipes.resultAs), as the displayed recipe shows it
+            return out == null ? ItemStack.EMPTY : org.kylepitcock.legacyconnector.api.internal.RecipeRewrites.swapped(Stacks1122.toModern(out).copy());
         } catch (RuntimeException | LinkageError e) {
             failed(name, e);
             return ItemStack.EMPTY;
@@ -131,9 +191,9 @@ public final class LegacyRecipes1122 {
     }
 
     private static final class Shaped extends ShapedRecipe {
-        private final ResourceLocation name;
+        private final String name;
 
-        Shaped(ShapedRecipe from, ResourceLocation name) {
+        Shaped(ShapedRecipe from, String name) {
             super(from.getId(), from.getGroup(), from.category(), from.getWidth(), from.getHeight(), from.getIngredients(),
                     from.getResultItem(RegistryAccess.EMPTY));
             this.name = name;
@@ -156,9 +216,9 @@ public final class LegacyRecipes1122 {
     }
 
     private static final class Shapeless extends ShapelessRecipe {
-        private final ResourceLocation name;
+        private final String name;
 
-        Shapeless(ShapelessRecipe from, ResourceLocation name) {
+        Shapeless(ShapelessRecipe from, String name) {
             super(from.getId(), from.getGroup(), from.category(), from.getResultItem(RegistryAccess.EMPTY), from.getIngredients());
             this.name = name;
         }
@@ -181,9 +241,9 @@ public final class LegacyRecipes1122 {
 
     /** Special, so recipe books and viewers leave it to the mod's own JEI wrappers (1.12 JEI did not show unknown recipe classes either). */
     private static final class Custom extends net.minecraft.world.item.crafting.CustomRecipe {
-        private final ResourceLocation name;
+        private final String name;
 
-        Custom(ResourceLocation id, ResourceLocation name) {
+        Custom(ResourceLocation id, String name) {
             super(id, CraftingBookCategory.MISC);
             this.name = name;
         }
@@ -203,7 +263,7 @@ public final class LegacyRecipes1122 {
             IRecipe r = legacy(name);
             if (r == null) return super.getRemainingItems(input);
             try {
-                InventoryCrafting grid = grid(input);
+                InventoryCrafting grid = grid(input, SUBSTITUTED.get(name));
                 var left = r.getRemainingItems(grid);
                 NonNullList<ItemStack> out = NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
                 for (int y = 0; y < input.getHeight(); y++) {
@@ -230,8 +290,9 @@ public final class LegacyRecipes1122 {
         }
     }
 
-    private static ResourceLocation legacyName(JsonObject json) {
-        return new ResourceLocation(GsonHelper.getAsString(json, "legacy"));
+    /** Kept as text: 1.12 names may hold characters a ResourceLocation rejects (a track mod's {@code mod:spike#1$1}). */
+    private static String legacyName(JsonObject json) {
+        return GsonHelper.getAsString(json, "legacy");
     }
 
     private static final class CustomSerializer implements RecipeSerializer<Custom> {
@@ -240,11 +301,11 @@ public final class LegacyRecipes1122 {
         }
 
         @Override public Custom fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
-            return new Custom(id, buf.readResourceLocation());
+            return new Custom(id, buf.readUtf());
         }
 
         @Override public void toNetwork(FriendlyByteBuf buf, Custom recipe) {
-            buf.writeResourceLocation(recipe.name);
+            buf.writeUtf(recipe.name);
         }
     }
 
@@ -256,12 +317,12 @@ public final class LegacyRecipes1122 {
 
         @Override public Shaped fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
             ShapedRecipe base = RecipeSerializer.SHAPED_RECIPE.fromNetwork(id, buf);
-            return new Shaped(base, buf.readResourceLocation());
+            return new Shaped(base, buf.readUtf());
         }
 
         @Override public void toNetwork(FriendlyByteBuf buf, Shaped recipe) {
             RecipeSerializer.SHAPED_RECIPE.toNetwork(buf, recipe);
-            buf.writeResourceLocation(recipe.name);
+            buf.writeUtf(recipe.name);
         }
     }
 
@@ -272,12 +333,12 @@ public final class LegacyRecipes1122 {
 
         @Override public Shapeless fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
             ShapelessRecipe base = RecipeSerializer.SHAPELESS_RECIPE.fromNetwork(id, buf);
-            return new Shapeless(base, buf.readResourceLocation());
+            return new Shapeless(base, buf.readUtf());
         }
 
         @Override public void toNetwork(FriendlyByteBuf buf, Shapeless recipe) {
             RecipeSerializer.SHAPELESS_RECIPE.toNetwork(buf, recipe);
-            buf.writeResourceLocation(recipe.name);
+            buf.writeUtf(recipe.name);
         }
     }
 

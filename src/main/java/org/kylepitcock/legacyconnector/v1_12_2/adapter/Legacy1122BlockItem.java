@@ -281,11 +281,11 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
 
     /** The enchanting table offers an enchantment as the item's canApplyAtEnchantingTable says, when the mod answers it itself. */
     @Override
-    public boolean isPrimaryItemFor(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+    public boolean canApplyAtEnchantingTable(ItemStack stack, net.minecraft.world.item.enchantment.Enchantment enchantment) {
         if (cb().enchantTable) {
-            Boolean r = cb().enchantingTable(stack, enchantment);
+            Boolean r = cb().enchantingTable(stack, net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.wrapAsHolder(enchantment));
             if (r != null) return r;
         }
-        return super.isPrimaryItemFor(stack, enchantment);
+        return super.canApplyAtEnchantingTable(stack, enchantment);
     }
 }

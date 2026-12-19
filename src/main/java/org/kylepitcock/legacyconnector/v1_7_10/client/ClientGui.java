@@ -19,6 +19,13 @@ import org.slf4j.LoggerFactory;
 public final class ClientGui {
     private ClientGui() {}
 
+    /**
+     * Plain screens (no container) a client GUI handler returned for a GUI the server opened with a container: FML showed whatever the
+     * client handler returned and kept the server's window id on the player's open container, so the menu stays and the mod's own screen is
+     * shown over it (a class-selection screen opened from a block); before, an empty container screen was drawn instead.
+     */
+    private static final java.util.Map<Object, GuiScreen> PLAIN = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     public static void onRegisterScreens(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> net.minecraft.client.gui.screens.MenuScreens.register(GuiBridge.menuType(), ClientGui::screenFor));
     }

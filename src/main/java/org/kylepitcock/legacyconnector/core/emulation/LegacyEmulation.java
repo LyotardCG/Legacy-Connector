@@ -281,21 +281,12 @@ public final class LegacyEmulation {
     /** Creative tabs: no vanilla copper; no raw materials (and the game's raw ore blocks) without raw ores. */
     public static void onBuildTab(BuildCreativeModeTabContentsEvent event) {
         if (!NO_COPPER && !NO_RAW_ORES) return;
-        // the entry sets are read-only views: collect, then remove through the event
-        List<ItemStack> parent = new ArrayList<>(), search = new ArrayList<>();
-        for (ItemStack s : event.getParentEntries()) if (hidden(s)) parent.add(s);
-        for (ItemStack s : event.getSearchEntries()) if (hidden(s)) search.add(s);
-        for (ItemStack s : parent) {
+        // Forge 1.20.1: one entry map for both the tab and the search; collect, then remove
+        List<ItemStack> hide = new ArrayList<>();
+        for (var entry : event.getEntries()) if (hidden(entry.getKey())) hide.add(entry.getKey());
+        for (ItemStack s : hide) {
             try {
-                event.remove(s, search.remove(s) ? net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS
-                        : net.minecraft.world.item.CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
-            } catch (RuntimeException e) {
-                LOG.debug("creative tab {}: {} not removed", event.getTabKey().location(), s);
-            }
-        }
-        for (ItemStack s : search) {
-            try {
-                event.remove(s, net.minecraft.world.item.CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+                event.getEntries().remove(s);
             } catch (RuntimeException e) {
                 LOG.debug("creative tab {}: {} not removed", event.getTabKey().location(), s);
             }

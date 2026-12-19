@@ -117,7 +117,7 @@ public class Potion {
      * potions acted in {@code performEffect}/{@code affectEntity} (healing, poison, wither, hunger, instant health and harm), which mods
      * call themselves (custom splash potions, wands); the modern effect does the same work.
      */
-    private net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> mcc$vanillaEffect() {
+    private net.minecraft.world.effect.MobEffect mcc$vanillaEffect() {
         if (getClass() != Potion.class || !org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.isVanilla(id)) return null;
         return org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(id);
     }
@@ -125,14 +125,14 @@ public class Potion {
     public void performEffect(EntityLivingBase entity, int amplifier) {
         var effect = mcc$vanillaEffect();
         if (effect == null || entity == null || entity.mcc$entity == null || entity.mcc$living().level().isClientSide) return;
-        effect.value().applyEffectTick(entity.mcc$living(), amplifier);
+        effect.applyEffectTick(entity.mcc$living(), amplifier);
     }
 
     public void affectEntity(EntityLivingBase source, EntityLivingBase target, int amplifier, double potency) {
         var effect = mcc$vanillaEffect();
         if (effect == null || target == null || target.mcc$entity == null || target.mcc$living().level().isClientSide) return;
         net.minecraft.world.entity.Entity src = source == null || source.mcc$entity == null ? null : source.mcc$living();
-        effect.value().applyInstantenousEffect(src, src, target.mcc$living(), amplifier, potency);
+        effect.applyInstantenousEffect(src, src, target.mcc$living(), amplifier, potency);
     }
 
     /** Forge hook: draws extra things over this effect's row in the inventory (nothing by default). */
@@ -142,7 +142,7 @@ public class Potion {
     /** Instant health and harm (1.7.10's PotionHealth) for the vanilla potions, from the modern effect. */
     public boolean isInstant() {
         var effect = mcc$vanillaEffect();
-        return effect != null && effect.value().isInstantenous();
+        return effect != null && effect.isInstantenous();
     }
 
     public boolean isReady(int duration, int amplifier) {

@@ -625,6 +625,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
 
 
+
     public static int mcc$get$ticksExisted(Entity e) {
         var m = e.mcc$entity;
         return m != null ? m.tickCount : e.mcc$local_ticksExisted;
@@ -2125,9 +2126,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         if (pos == null) return;
         // a class swap's override reached the game's portal call: replay it with the arguments of the dispatch
         var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
-        if (pending != null && pending[2] instanceof net.minecraft.world.level.block.Portal portal && pending[3] instanceof net.minecraft.core.BlockPos mp) {
+        net.minecraft.core.BlockPos mp = pending == null ? null : pending[2] instanceof net.minecraft.core.BlockPos p2 ? p2 : pending[3] instanceof net.minecraft.core.BlockPos p3 ? p3 : null;
+        if (mp != null) {
             try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
-                mcc$entity.setAsInsidePortal(portal, mp);
+                mcc$entity.handleInsidePortal(mp); // Forge 1.20.1: the portal call takes the position only
             }
             return;
         }

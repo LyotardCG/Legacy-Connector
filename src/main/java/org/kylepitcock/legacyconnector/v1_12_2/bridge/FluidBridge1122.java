@@ -258,7 +258,7 @@ public final class FluidBridge1122 {
      * refill their air while {@code inWater} and drowned in the dimension's swamp water, which is not vanilla water here.
      */
     public static boolean isWaterType(FluidType type) {
-        return type == net.minecraftforge.common.MinecraftForgeMod.WATER_TYPE.value() || WATER_LIKE.contains(type);
+        return type == net.minecraftforge.common.ForgeMod.WATER_TYPE.get() || WATER_LIKE.contains(type);
     }
 
     /** Whether the entity is in water in 1.12 terms (see {@link #isWaterType}). */
@@ -365,7 +365,7 @@ public final class FluidBridge1122 {
         // the stack's tag rides along (Thermal's potion fluid keeps the potion in it): a recipe viewer or a modern tank that took the
         // stack without it showed every potion in the default colour and the tanks in the world as water
         if (stack.tag != null && !stack.tag.mcc$modern().isEmpty())
-            out.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(stack.tag.mcc$modern().copy()));
+            out.setTag(stack.tag.mcc$modern().copy());
         return out;
     }
 
@@ -374,10 +374,10 @@ public final class FluidBridge1122 {
         var legacy = legacyOf(stack.getFluid());
         if (legacy == null) legacy = standIn(stack.getFluid());
         if (legacy == null) return null;
-        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        var data = stack.getTag();
         if (data == null || data.isEmpty()) return new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount());
         return new legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack(legacy, stack.getAmount(),
-                new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(data.copyTag()));
+                new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(data.copy()));
     }
 
     private static final Map<String, Fluid> STAND_IN_FLUIDS = new HashMap<>();

@@ -83,8 +83,8 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         legacy();
     }
 
-    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC.codec() made saving fail). */
-    public static final com.mojang.serialization.Codec<LegacyChunkGenerator1122> REGISTERED_CODEC = CODEC.codec();
+    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
+    public static final com.mojang.serialization.Codec<LegacyChunkGenerator1122> REGISTERED_CODEC = CODEC;
 
     @Override
     protected com.mojang.serialization.Codec<? extends ChunkGenerator> codec() { return REGISTERED_CODEC;
@@ -262,6 +262,12 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
     public IChunkGenerator legacyGenerator() {
         return legacy();
     }
+
+
+
+
+
+
 
     /** The mod's chunk generator (created once, from the provider of the dimension's level). */
     private synchronized IChunkGenerator legacy() {

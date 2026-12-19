@@ -88,7 +88,8 @@ public final class Hosting {
     }
 
     public static Holder<MobEffect> effect(int id, LegacyVersion version) {
-        return shim1710(version) ? PotionBridge.effectOrNull(id) : null;
+        var effect = shim1710(version) ? PotionBridge.effectOrNull(id) : null;
+        return effect == null ? null : net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
     }
 
     public static ItemStack breakingTool(Player player) {

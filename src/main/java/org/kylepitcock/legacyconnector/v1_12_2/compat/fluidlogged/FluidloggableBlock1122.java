@@ -58,12 +58,12 @@ public class FluidloggableBlock1122 extends Legacy1122PlainBlock implements Simp
     }
 
     @Override
-    protected net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
+    public net.minecraft.world.level.material.FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(WATERLOGGED)) level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
     }
@@ -82,7 +82,7 @@ public class FluidloggableBlock1122 extends Legacy1122PlainBlock implements Simp
      * state it replaces itself with (a metadata change), unless the bridge itself drained it.
      */
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
         super.onPlace(state, level, pos, oldState, moving);
         if (level.isClientSide || state.getValue(WATERLOGGED) || FluidloggedBridge1122.explicit()) return;
         boolean water = oldState.is(this) ? oldState.getValue(WATERLOGGED) : oldState.getFluidState().isSourceOfType(Fluids.WATER);
@@ -93,8 +93,8 @@ public class FluidloggableBlock1122 extends Legacy1122PlainBlock implements Simp
     }
 
     @Override
-    public boolean canPlaceLiquid(Player player, BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
-        return SimpleWaterloggedBlock.super.canPlaceLiquid(player, level, pos, state, fluid) && accepts(level, pos, state);
+    public boolean canPlaceLiquid(BlockGetter level, BlockPos pos, BlockState state, Fluid fluid) {
+        return SimpleWaterloggedBlock.super.canPlaceLiquid(level, pos, state, fluid) && accepts(level, pos, state);
     }
 
     /** A bucket or flowing source fills the block: the legacy onFluidChange may handle it (SUCCESS) or refuse (FAIL). */
@@ -110,7 +110,7 @@ public class FluidloggableBlock1122 extends Legacy1122PlainBlock implements Simp
 
     /** A bucket or sponge drains the block: the legacy onFluidChange (drain) may handle or refuse it. */
     @Override
-    public ItemStack pickupBlock(Player player, LevelAccessor level, BlockPos pos, BlockState state) {
+    public ItemStack pickupBlock(LevelAccessor level, BlockPos pos, BlockState state) {
         if (!state.getValue(WATERLOGGED)) return ItemStack.EMPTY;
         if (!level.isClientSide()) {
             EnumActionResult result = callback(level, pos, state, FluidState.EMPTY);
@@ -121,7 +121,7 @@ public class FluidloggableBlock1122 extends Legacy1122PlainBlock implements Simp
         }
         ItemStack[] out = new ItemStack[1];
         FluidloggedBridge1122.explicitly(() -> {
-            out[0] = SimpleWaterloggedBlock.super.pickupBlock(player, level, pos, state);
+            out[0] = SimpleWaterloggedBlock.super.pickupBlock(level, pos, state);
             return true;
         });
         return out[0];

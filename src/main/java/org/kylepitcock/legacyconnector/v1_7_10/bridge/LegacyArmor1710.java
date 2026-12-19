@@ -23,29 +23,4 @@ public final class LegacyArmor1710 {
     public static float afterPoints(float damage, int points) {
         return damage * (25 - Math.min(25, Math.max(0, points))) / 25.0F;
     }
-
-    /**
-     * Forge 1.20.1 has no damage container: the game applies the armor formula to the amount LivingHurtEvent leaves. Scale that amount so
-     * the formula's result matches the formula run with only the armor points the legacy pieces did not bring.
-     * shortcut: the formula is not linear in damage, so the scale factor is taken at {@code amount} (exact for toughness 0 sets below the
-     * cap), upgrade if Forge gets a pre-armor damage hook.
-     */
-    static float excludeFromModernArmor(float amount, LivingEntity living) {
-        AttributeInstance armor = living.getAttribute(Attributes.ARMOR);
-        if (armor == null || amount <= 0.0F) return amount;
-        float full = (float) armor.getValue();
-        float legacy = 0.0F;
-        for (var slot : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD,
-                net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
-            var stack = living.getItemBySlot(slot);
-            if (stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter
-                    && stack.getItem() instanceof net.minecraft.world.item.ArmorItem piece) legacy += piece.getDefense();
-        }
-        if (legacy <= 0.0F || full <= 0.0F) return amount;
-        float toughness = (float) living.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        float withAll = CombatRules.getDamageAfterAbsorb(amount, full, toughness);
-        if (withAll <= 0.0F) return amount;
-        float modernOnly = CombatRules.getDamageAfterAbsorb(amount, Math.max(0.0F, full - legacy), toughness);
-        return amount * modernOnly / withAll;
-    }
 }

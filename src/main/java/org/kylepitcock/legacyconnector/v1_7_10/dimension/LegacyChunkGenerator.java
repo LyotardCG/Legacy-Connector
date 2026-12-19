@@ -70,7 +70,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     public static boolean generatedInMemory(net.minecraft.world.level.Level level, int chunkX, int chunkZ) {
         if (!(level instanceof net.minecraft.server.level.ServerLevel server) || !isLegacy(server)) return false;
         var holder = org.kylepitcock.legacyconnector.core.ReadyChunks.holder(server, chunkX, chunkZ);
-        return holder != null && holder.getChunkIfPresentUnchecked(net.minecraft.world.level.chunk.ChunkStatus.NOISE) != null;
+        return holder != null && holder.getFutureIfPresentUnchecked(net.minecraft.world.level.chunk.ChunkStatus.NOISE).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null) != null;
     }
 
     /** Whether a level's terrain comes from a legacy chunk provider. */
@@ -103,8 +103,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return worldType;
     }
 
-    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC.codec() made saving fail). */
-    public static final com.mojang.serialization.Codec<LegacyChunkGenerator> REGISTERED_CODEC = CODEC.codec();
+    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
+    public static final com.mojang.serialization.Codec<LegacyChunkGenerator> REGISTERED_CODEC = CODEC;
 
     @Override
     protected com.mojang.serialization.Codec<? extends ChunkGenerator> codec() { return REGISTERED_CODEC;

@@ -148,13 +148,8 @@ public final class CoremodSitesSprite {
 
     /** 1.7.10's animation section of a loaded sprite: the modern section's frames as an explicit list (strip index, time), null without animation. */
     private static AnimationMetadataSection legacyAnimation(net.minecraft.client.renderer.texture.SpriteContents contents, int w, int h, int frames) {
-        var section = contents.metadata().getSection(net.minecraft.client.resources.metadata.animation.AnimationMetadataSection.SERIALIZER).orElse(null);
-        if (section == null) return null;
-        int time = section.getDefaultFrameTime();
-        List<AnimationFrame> list = new ArrayList<>();
-        section.forEachFrame((index, frameTime) -> list.add(new AnimationFrame(index, frameTime)));
-        if (list.isEmpty()) for (int i = 0; i < frames; i++) list.add(new AnimationFrame(i));
-        return new AnimationMetadataSection(list, w, h, time);
+        // shortcut: Forge 1.20.1's SpriteContents keeps no metadata section, so sprite hooks see no animation; read the .mcmeta again if a hook needs it
+        return null;
     }
 
     /** (strip index, time) of each listed frame, to see whether a hook changed the list in place. */

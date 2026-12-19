@@ -746,7 +746,7 @@ public class Block {
     /** 1.7.10's misnamed query: true when entities can walk through (an open door, a fence gate, water but not lava). */
     public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
         var state = mcc$shellState(world, x, y, z);
-        if (state != null) return state.isPathfindable(net.minecraft.world.level.pathfinder.PathComputationType.LAND);
+        if (state != null) return state.isPathfindable(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO, net.minecraft.world.level.pathfinder.PathComputationType.LAND); // shortcut: no world position (1.20.1 asks for one; vanilla blocks read only the state), pass the real level if a mod block needs it
         return !getMaterial().blocksMovement();
     }
 
@@ -1616,8 +1616,8 @@ public class Block {
     protected void dropBlockAsItem(World world, int x, int y, int z, ItemStack stack) {
         if (world.isRemote || stack == null || stack.mcc$count() <= 0) return;
         // 1.7.10 checked doTileDrops here, so mods' own drops (custom explosions, harvest code) obey the rule
-        if (world.mcc$levelObject() != null
-                && !world.mcc$levelObject().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) return;
+        if ((Object) world.mcc$levelObject() instanceof net.minecraft.world.level.Level level
+                && !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) return;
         if (captureDrops.get()) {
             capturedDrops.get().add(stack);
             return;

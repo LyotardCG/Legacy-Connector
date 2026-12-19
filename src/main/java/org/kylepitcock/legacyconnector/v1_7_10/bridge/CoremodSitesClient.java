@@ -186,7 +186,7 @@ public final class CoremodSitesClient {
         ResourceLocation id = ResourceLocation.tryBuild(location.getResourceDomain(), location.getResourcePath());
         if (id == null) return null;
         return MUSIC_BY_LOCATION.computeIfAbsent(id + "|" + type.getMinDelay() + "|" + type.getMaxDelay(), k -> {
-            Holder<SoundEvent> event = BuiltInRegistries.SOUND_EVENT.getHolder(id).<Holder<SoundEvent>>map(h -> h)
+            Holder<SoundEvent> event = BuiltInRegistries.SOUND_EVENT.getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.SOUND_EVENT, id)).<Holder<SoundEvent>>map(h -> h)
                     .orElseGet(() -> Holder.direct(SoundEvent.createVariableRangeEvent(id)));
             return new Music(event, Math.max(0, type.getMinDelay()), Math.max(0, type.getMaxDelay()), false);
         });

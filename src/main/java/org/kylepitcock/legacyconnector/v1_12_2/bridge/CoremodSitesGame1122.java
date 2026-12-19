@@ -364,7 +364,7 @@ public final class CoremodSitesGame1122 {
         boolean treasure = false;
         java.util.Map<String, Holder<net.minecraft.world.item.enchantment.Enchantment>> known = new java.util.HashMap<>();
         for (var h : possible) {
-            if (h.is(net.minecraft.tags.EnchantmentTags.TREASURE)) treasure = true;
+            if (h.value().isTreasureOnly()) treasure = true;
             h.unwrapKey().ifPresent(k -> known.put(k.location().toString(), h));
         }
         Object[] a = TABLE_CANDIDATES.answer(level, Stacks1122.view(stack), treasure);
@@ -373,7 +373,7 @@ public final class CoremodSitesGame1122 {
         for (Object o : list) {
             if (!(o instanceof legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentData data)) continue;
             var holder = modernEnchantment(data.enchantment, known);
-            if (holder != null && data.enchantmentLevel > 0) out.add(new net.minecraft.world.item.enchantment.EnchantmentInstance(holder, data.enchantmentLevel));
+            if (holder != null && data.enchantmentLevel > 0) out.add(new net.minecraft.world.item.enchantment.EnchantmentInstance(holder.value(), data.enchantmentLevel));
         }
         return out;
     }
@@ -385,11 +385,11 @@ public final class CoremodSitesGame1122 {
     public static boolean removeIncompatible(List<net.minecraft.world.item.enchantment.EnchantmentInstance> list,
             net.minecraft.world.item.enchantment.EnchantmentInstance chosen) {
         if (!REMOVE_INCOMPATIBLE.listed() || !REMOVE_INCOMPATIBLE.active()) return false;
-        var chosenLegacy = legacyEnchantment(chosen.enchantment);
+        var chosenLegacy = legacyEnchantment(net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.wrapAsHolder(chosen.enchantment));
         if (chosenLegacy == null) return false;
         List<legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentData> legacy = new ArrayList<>(list.size());
         for (var e : list) {
-            var l = legacyEnchantment(e.enchantment);
+            var l = legacyEnchantment(net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.wrapAsHolder(e.enchantment));
             if (l == null) return false;
             legacy.add(new legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentData(l, e.level));
         }
@@ -408,7 +408,7 @@ public final class CoremodSitesGame1122 {
     public static float creatureDamage(net.minecraft.world.item.ItemStack tool, net.minecraft.world.entity.Entity target,
             net.minecraft.world.damagesource.DamageSource source, float damage) {
         // 1.12 asked for the bonus only when a player or mob struck with the held weapon (not for projectiles)
-        if (!CREATURE_DAMAGE.listed() || source == null || !source.isDirect() || target == null || !CREATURE_DAMAGE.active()) return damage;
+        if (!CREATURE_DAMAGE.listed() || source == null || source.isIndirect() || target == null || !CREATURE_DAMAGE.active()) return damage;
         var kind = EntityBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living ? living.getCreatureAttribute()
                 : legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.UNDEFINED;
         return CREATURE_DAMAGE.modify(0, damage, Stacks1122.view(tool), kind) instanceof Number n ? n.floatValue() : damage;
@@ -561,8 +561,8 @@ public final class CoremodSitesGame1122 {
         }
         var legacyStack = Stacks1122.view(stack);
         var item = legacyStack.getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFood f ? f : null;
-        int hunger = food.nutrition();
-        float modifier = food.nutrition() > 0 ? food.saturation() / (2.0F * food.nutrition()) : 0.0F;
+        int hunger = food.getNutrition();
+        float modifier = food.getSaturationModifier(); // Forge 1.20.1 keeps the legacy modifier itself
         eat(legacyconnector.v1_12_2.net.minecraft.util.FoodStats.mcc$of(data), data, item, legacyStack, legacyPlayer, hunger, modifier, original, data::eat);
     }
 
@@ -718,7 +718,7 @@ public final class CoremodSitesGame1122 {
         try {
             var d = entity.getDimensions(entity.getPose());
             if (entity instanceof net.minecraft.world.entity.LivingEntity living && living.getScale() > 0.0F && living.getScale() != 1.0F) d = d.scale(1.0F / living.getScale());
-            entitySize(legacy, d.width(), d.height());
+            entitySize(legacy, d.width, d.height);
         } finally {
             IN_SIZE.remove();
         }

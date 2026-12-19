@@ -44,6 +44,13 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier>
+            getDefaultAttributeModifiers(net.minecraft.world.entity.EquipmentSlot slot) {
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.defaultModifiers(legacy, slot);
+    }
+
+    @Override
     public InteractionResult useOn(UseOnContext context) {
         return ItemCallbacks.useOn(legacy, context, false);
     }
@@ -191,6 +198,8 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
         if (a == net.minecraftforge.common.ToolActions.SHOVEL_DIG || a == net.minecraftforge.common.ToolActions.SHOVEL_FLATTEN) return "shovel";
         if (a == net.minecraftforge.common.ToolActions.HOE_DIG || a == net.minecraftforge.common.ToolActions.HOE_TILL) return "hoe";
         if (a == net.minecraftforge.common.ToolActions.SWORD_DIG) return "sword";
+        // 1.21's sweep attack: a legacy sword sweeps like a vanilla one (items.modernCombat)
+        if (a == net.minecraftforge.common.ToolActions.SWORD_SWEEP && org.kylepitcock.legacyconnector.core.LegacyConfig.modernWeaponCombat()) return "sword";
         if (a == net.minecraftforge.common.ToolActions.SHEARS_DIG || a == net.minecraftforge.common.ToolActions.SHEARS_HARVEST) return "shears";
         return null;
     }
@@ -247,10 +256,10 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
 
     /** 1.7.10 coremods' answer to "does this enchantment fit the item" ({@code CoremodSitesWorld.ENCHANT_VALID}), else the game's. */
     @Override
-    public boolean supportsEnchantment(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+    public boolean canApplyAtEnchantingTable(ItemStack stack, net.minecraft.world.item.enchantment.Enchantment enchantment) {
         Boolean hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.ENCHANT_VALID.listed()
-                ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.enchantValid(stack, enchantment) : null;
-        return hooked != null ? hooked : super.supportsEnchantment(stack, enchantment);
+                ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.enchantValid(stack, net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.wrapAsHolder(enchantment)) : null;
+        return hooked != null ? hooked : super.canApplyAtEnchantingTable(stack, enchantment);
     }
 
     /** Forge's {@code Item.isBookEnchantable(stack, book)}: the anvil asks the item whether the book may be applied. */

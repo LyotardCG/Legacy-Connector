@@ -56,7 +56,7 @@ public final class ModelLoaderProgress {
     }
 
     private static String name(Object model) {
-        if (model instanceof net.minecraft.client.resources.model.ModelResourceLocation mrl) return mrl.id().toString();
+        if (model instanceof net.minecraft.client.resources.model.ModelResourceLocation mrl) return mrl.toString();
         if (model instanceof ResourceLocation rl) return rl.toString();
         return String.valueOf(model);
     }

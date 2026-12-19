@@ -305,7 +305,7 @@ public class MinecraftServer implements ICommandSender, Runnable {
     public long[] tickTimeArray;
 
     public static long[] mcc$get$tickTimeArray(MinecraftServer s) {
-        long[] times = s.mcc$server == null ? null : s.mcc$server.getTickTimesNanos();
+        long[] times = s.mcc$server == null ? null : s.mcc$server.tickTimes;
         return times != null && times.length >= 100 ? times : new long[100];
     }
 

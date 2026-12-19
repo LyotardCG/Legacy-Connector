@@ -206,7 +206,7 @@ legacyForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.compilerArgs += ['-Xmaxerrs', '100000']
+    options.compilerArgs += ['-Xmaxerrs', '100000', '-Xmaxwarns', '100000']
 }
 
 // Forge reads the mixin configs of a mod jar from its manifest (the legacyForge.mixin block only feeds the dev runs)

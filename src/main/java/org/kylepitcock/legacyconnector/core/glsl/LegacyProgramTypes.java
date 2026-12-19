@@ -40,7 +40,7 @@ public final class LegacyProgramTypes {
         LegacyPrograms.geometryWith(p);
         return TYPES.computeIfAbsent(new Key(base, p.id(), alphaRef), k -> {
             RenderType wrapper = new RenderType(base + "/legacy_program_" + k.program(), base.format(), base.mode(), base.bufferSize(),
-                    base.affectsCrumbling(), base.sortOnUpload(), () -> {
+                    base.affectsCrumbling(), base.sortOnUpload, () -> {
                         base.setupRenderState();
                         LegacyPrograms.Program prog = LegacyPrograms.program(k.program());
                         if (prog != null && prog.usable()) {

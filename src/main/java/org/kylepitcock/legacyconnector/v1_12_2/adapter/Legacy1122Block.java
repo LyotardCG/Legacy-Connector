@@ -29,8 +29,8 @@ public interface Legacy1122Block extends Legacy1122BlockHostBase, net.minecraft.
         Legacy1122BlockCore core = mcc$core();
         return core != null && core.worldShaped();
     }
-
     IntegerProperty META = Legacy1122BlockCore.META;
+
 
     /**
      * Whether the block's or item's class declares the method below the base class: the mod's own classes and the shim's vanilla

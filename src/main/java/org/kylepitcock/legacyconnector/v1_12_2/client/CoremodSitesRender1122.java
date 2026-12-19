@@ -253,7 +253,7 @@ public final class CoremodSitesRender1122 {
     /** The legacy player renderer of a modern player's skin model (null before the legacy render manager exists). */
     public static RenderPlayer playerRenderer(AbstractClientPlayer player) {
         try {
-            boolean slim = player.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+            boolean slim = player.getModelName().equals("slim");
             return RenderManager.mcc$instance().getSkinMap().get(slim ? "slim" : "default");
         } catch (RuntimeException | LinkageError e) {
             failed("player renderer", e);
@@ -485,7 +485,7 @@ public final class CoremodSitesRender1122 {
         RenderPlayer renderer = playerRenderer(player);
         if (renderer == null || !(EntityBridge1122.wrap(player) instanceof legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer view)) return;
         RenderContext.beginWorld(pose, buffers, light, OverlayTexture.NO_OVERLAY);
-        RenderContext.bindTexture(player.getSkin().texture()); // renderArm bound the skin before drawing
+        RenderContext.bindTexture(player.getSkinTextureLocation()); // renderArm bound the skin before drawing
         try {
             site.fire(renderer, view, right ? legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide.RIGHT : legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide.LEFT);
         } catch (RuntimeException | LinkageError e) {

@@ -306,12 +306,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
-    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state) {
+    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state, boolean isClient) {
         Legacy1122BlockCore c = core;
         if (c == null) {
             return false;
         }
-        return c.isValidBonemealTarget(level, pos, state);
+        return c.isValidBonemealTarget(level, pos, state, isClient);
     }
 
     @Override

@@ -22,6 +22,6 @@ public interface IOreDictEntry extends IIngredient {
     default boolean isEmpty() { return OreDictionary.getOres(getName()).isEmpty(); }
     default IItemStack getFirstItem() {
         List<IItemStack> items = getItems();
-        return items.isEmpty() ? null : items.getFirst();
+        return items.isEmpty() ? null : items.get(0);
     }
 }

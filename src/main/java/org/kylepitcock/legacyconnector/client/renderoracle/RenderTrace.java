@@ -39,9 +39,7 @@ public final class RenderTrace {
                 else if (a instanceof double[] d) sb.append(java.util.Arrays.toString(d.length > 16 ? java.util.Arrays.copyOf(d, 16) : d));
                 else if (a instanceof int[] n) sb.append(java.util.Arrays.toString(n.length > 16 ? java.util.Arrays.copyOf(n, 16) : n));
                 else if (a instanceof byte[] n) sb.append("byte[").append(n.length).append(']');
-                else if (a instanceof RefDriver.BufferDraw b) sb.append("vertices(mode ").append(b.mode()).append(", ")
-                        .append(b.pos() == null ? 0 : b.pos().length / 3).append(b.color() != null ? ", colour" : "").append(b.uv() != null ? ", uv" : "")
-                        .append(b.unsupported() != null ? ", " + b.unsupported() : "").append(')');
+                // Forge 1.20.1: the render oracle (RefDriver) is not part of the port
                 else if (a != null && a.getClass().getName().startsWith("legacyconnector.")) sb.append(a.getClass().getSimpleName()).append('@').append(Integer.toHexString(System.identityHashCode(a)));
                 else sb.append(a);
             }

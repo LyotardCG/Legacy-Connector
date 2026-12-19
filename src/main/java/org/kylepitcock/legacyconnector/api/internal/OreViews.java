@@ -68,7 +68,7 @@ public final class OreViews {
 
     private static void add(List<ItemStack> out, ItemStack modern) {
         if (modern == null || modern.isEmpty()) return;
-        for (ItemStack have : out) if (ItemStack.isSameItemSameComponents(have, modern)) return;
+        for (ItemStack have : out) if (ItemStack.isSameItemSameTags(have, modern)) return;
         out.add(modern);
     }
 

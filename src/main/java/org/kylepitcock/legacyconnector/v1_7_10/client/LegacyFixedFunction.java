@@ -205,7 +205,7 @@ final class LegacyFixedFunction {
         Ff ff = key.ff();
         String name = base + "/legacy_ff_" + ff.alphaFunc() + "_" + ff.alphaRef() + "_fog" + ff.fogMode() + (ff.tex() == null ? "" : "_proj" + Integer.toHexString(ff.tex().hashCode()));
         RenderType wrapper = new RenderType(name, base.format(), base.mode(),
-                base.bufferSize(), base.affectsCrumbling(), base.sortOnUpload(), () -> {
+                base.bufferSize(), base.affectsCrumbling(), base.sortOnUpload, () -> {
                     base.setupRenderState();
                     ShaderInstance shader = SHADERS[ff.kind().program];
                     if (shader == null) return;

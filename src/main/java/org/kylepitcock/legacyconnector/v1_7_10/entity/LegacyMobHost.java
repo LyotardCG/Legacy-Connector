@@ -384,6 +384,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         if (!isDeadOrDying() && !isRemoved()) discard();
     }
 
+
     @Override
     public void die(DamageSource source) {
         EntityLivingBase l = living();

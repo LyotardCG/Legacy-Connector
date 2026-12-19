@@ -100,6 +100,23 @@ public final class LegacyLifecycle {
         return sb.toString().trim();
     }
 
+    /** The registry order Forge 1.20.1's GameData.postRegisterEvents fires RegisterEvent in. */
+    @SuppressWarnings("unchecked")
+    private static java.util.Set<ResourceLocation> registrationOrder() {
+        try {
+            var f = net.minecraftforge.registries.RegistryManager.class.getDeclaredField("registries");
+            f.setAccessible(true);
+            var keys = new java.util.HashSet<>(((java.util.Map<ResourceLocation, ?>) f.get(net.minecraftforge.registries.RegistryManager.ACTIVE)).keySet());
+            keys.addAll(net.minecraftforge.registries.RegistryManager.getVanillaRegistryKeys());
+            var ordered = new java.util.LinkedHashSet<>(net.minecraft.core.MappedRegistry.getKnownRegistries());
+            ordered.retainAll(keys);
+            ordered.addAll(keys.stream().sorted(ResourceLocation::compareNamespaced).toList());
+            return ordered;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read Forge registry order", e);
+        }
+    }
+
     public static void onRegister(RegisterEvent event) {
         ResourceLocation last = null;
         for (ResourceLocation rl : registrationOrder()) last = rl;
@@ -107,6 +124,16 @@ public final class LegacyLifecycle {
         ran = true;
         registrationOpen = true;
         org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the registry events before legacy mod loading");
+        // Forge 1.20.1 locks each registry once its own RegisterEvent is over (NeoForge keeps all of them open for the whole window);
+        // legacy mods register into every registry from here, so the ones already done are reopened for the legacy loading only.
+        var reopened = new java.util.ArrayList<net.minecraftforge.registries.ForgeRegistry<?>>();
+        for (var key : net.minecraft.core.registries.BuiltInRegistries.REGISTRY.keySet()) {
+            net.minecraftforge.registries.ForgeRegistry<?> reg = net.minecraftforge.registries.RegistryManager.ACTIVE.getRegistry(key);
+            if (reg != null && reg.isLocked()) {
+                reg.unfreeze();
+                reopened.add(reg);
+            }
+        }
         try {
             runLoading();
         } finally {
@@ -165,7 +192,7 @@ public final class LegacyLifecycle {
 
     private static void renameRegistryBars() {
         ResourceLocation last = null;
-        for (ResourceLocation rl : GameData.getRegistrationOrder()) last = rl;
+        for (ResourceLocation rl : registrationOrder()) last = rl;
         if (last == null) return;
         String name = last.toString();
         for (var meter : net.minecraftforge.fml.loading.progress.StartupNotificationManager.getCurrentProgress()) {
@@ -311,6 +338,11 @@ public final class LegacyLifecycle {
         }
         LOG.info("Ran the postInit and loadComplete of {} after the native mods' common setup", mods);
     }
+
+
+
+
+
 
     public static void onLoadComplete(FMLLoadCompleteEvent event) {
         int real = FAILED.size() - CLIENT_ONLY.size();

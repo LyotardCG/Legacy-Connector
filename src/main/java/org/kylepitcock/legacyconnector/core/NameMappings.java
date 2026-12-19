@@ -481,7 +481,7 @@ public final class NameMappings {
         aliases(kind).forEach((old, now) -> {
             if (registry.containsKey(old)) return;
             try {
-                registry.addAlias(old, now);
+                org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(registry, old, now);
             } catch (IllegalArgumentException e) {
                 LOG.debug("{} alias {} -> {} not added: {}", kind.file, old, now, e.getMessage());
             }

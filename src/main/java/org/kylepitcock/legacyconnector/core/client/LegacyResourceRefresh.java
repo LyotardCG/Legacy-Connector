@@ -32,7 +32,7 @@ public final class LegacyResourceRefresh {
         Minecraft mc = Minecraft.getInstance();
         // asked while the game is still starting (mod construction, init): the first reload has not finished yet and reads
         // every pack the mod has added by then, so a second full reload would only cost its time again
-        if (mc == null || !mc.isGameLoadFinished()) return;
+        if (mc == null || mc.getOverlay() instanceof net.minecraft.client.gui.screens.LoadingOverlay) return; // Forge 1.20.1: still loading while its overlay shows
         pending = true;
         mc.execute(LegacyResourceRefresh::listen);
     }

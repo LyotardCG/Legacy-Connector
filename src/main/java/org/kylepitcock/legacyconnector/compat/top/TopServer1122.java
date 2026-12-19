@@ -49,7 +49,7 @@ public final class TopServer1122 {
     }
 
     public static boolean appliesToEntity(net.minecraft.world.entity.Entity modern) {
-        return modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122 && EntityBridge1122.wrap(modern) instanceof Entity e
+        return modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122 && (Object) EntityBridge1122.wrap(modern) instanceof Entity e
                 && TopBridge1122.appliesToEntity(e);
     }
 
@@ -73,7 +73,7 @@ public final class TopServer1122 {
     }
 
     public static CompoundTag entityData(Player player, Level level, net.minecraft.world.entity.Entity modern, Vec3 hit) {
-        if (!(EntityBridge1122.wrap(modern) instanceof Entity entity) || !TopBridge1122.appliesToEntity(entity)) return null;
+        if (!((Object) EntityBridge1122.wrap(modern) instanceof Entity entity) || !TopBridge1122.appliesToEntity(entity)) return null;
         try {
             EntityPlayer legacyPlayer = EntityBridge1122.wrap(player) instanceof EntityPlayer p ? p : null;
             var world = WorldBridge1122.wrap(level);
@@ -104,7 +104,7 @@ public final class TopServer1122 {
             if (stack == null || stack.isEmpty()) return null;
             net.minecraft.world.item.ItemStack modern = Stacks1122.toModern(stack);
             if (modern.isEmpty()) return null;
-            Tag tag = modern.save(registries);
+            Tag tag = modern.save(new CompoundTag());
             return tag instanceof CompoundTag c ? c : null;
         }
     }

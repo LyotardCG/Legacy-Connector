@@ -200,8 +200,8 @@ public final class VillageAdditions {
     private static int beard(StructurePiecesBuilder builder, Structure.GenerationContext context, List<BoundingBox> streets, List<BoundingBox> added) {
         if (LegacyMarkerPiece.TYPE == null) return 0;
         List<BoundingBox> area = new ArrayList<>();
-        for (BoundingBox b : streets) area.add(b.inflatedBy(AREA_MARGIN, 0, AREA_MARGIN));
-        for (BoundingBox b : added) area.add(b.inflatedBy(1, 0, 1));
+        for (BoundingBox b : streets) area.add(new BoundingBox(b.minX() - AREA_MARGIN, b.minY(), b.minZ() - AREA_MARGIN, b.maxX() + AREA_MARGIN, b.maxY(), b.maxZ() + AREA_MARGIN));
+        for (BoundingBox b : added) area.add(new BoundingBox(b.minX() - 1, b.minY(), b.minZ() - 1, b.maxX() + 1, b.maxY(), b.maxZ() + 1));
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (BoundingBox b : area) {
             minX = Math.min(minX, b.minX());

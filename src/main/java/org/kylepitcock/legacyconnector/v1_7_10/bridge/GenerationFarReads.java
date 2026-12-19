@@ -10,6 +10,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 
 /**
@@ -76,11 +77,11 @@ public final class GenerationFarReads {
         try {
             var holder = org.kylepitcock.legacyconnector.core.ReadyChunks.holder(level, pos.getX() >> 4, pos.getZ() >> 4);
             if (holder != null) {
-                var chunk = holder.getChunkIfPresent(ChunkStatus.FULL);
+                var chunk = holder.getFutureIfPresent(ChunkStatus.FULL).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
                 if (chunk != null) return chunk.getBlockState(pos);
                 // a chunk past NOISE holds the real terrain (and, past SURFACE, its top blocks); reading it costs nothing
-                ChunkAccess proto = holder.getChunkIfPresentUnchecked(ChunkStatus.NOISE);
-                if (proto != null && proto.getPersistedStatus().isOrAfter(ChunkStatus.NOISE)) return proto.getBlockState(pos);
+                ChunkAccess proto = holder.getFutureIfPresentUnchecked(ChunkStatus.NOISE).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
+                if (proto != null && proto.getStatus().isOrAfter(ChunkStatus.NOISE)) return proto.getBlockState(pos);
             }
             AtomicReferenceArray<Column> table = table(level);
             // one column per 4x4 noise cell, taken at the cell's centre

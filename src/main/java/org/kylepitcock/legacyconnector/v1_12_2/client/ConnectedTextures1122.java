@@ -66,7 +66,20 @@ final class ConnectedTextures1122 {
     static void register(net.minecraftforge.eventbus.api.IEventBus modBus) {
         if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("continuity")) return;
         listening = true;
-        modBus.addListener((net.minecraftforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(SOURCE, Tiles.TYPE));
+        // Forge 1.20.1 has no sprite source registration event: the type goes into SpriteSources' private table (its only BiMap field)
+        try {
+            for (var f : net.minecraft.client.renderer.texture.atlas.SpriteSources.class.getDeclaredFields()) {
+                if (f.getType() != com.google.common.collect.BiMap.class) continue;
+                f.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                var types = (com.google.common.collect.BiMap<ResourceLocation, SpriteSourceType>) f.get(null);
+                types.putIfAbsent(SOURCE, Tiles.TYPE);
+                return;
+            }
+            listening = false;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            listening = false;
+        }
     }
 
     static boolean sourceRegistered() {
@@ -76,7 +89,7 @@ final class ConnectedTextures1122 {
     /** Adds every tile to the block atlas; the sprite is named like the file. */
     static final class Tiles implements SpriteSource {
         private static final Tiles INSTANCE = new Tiles();
-        static final SpriteSourceType TYPE = new SpriteSourceType(MapCodec.unit(INSTANCE));
+        static final SpriteSourceType TYPE = new SpriteSourceType(com.mojang.serialization.Codec.unit(INSTANCE));
 
         @Override
         public void run(ResourceManager manager, Output output) {
@@ -91,7 +104,7 @@ final class ConnectedTextures1122 {
     }
 
     /** Wraps the baked models of legacy blocks that draw a texture with tiles. */
-    static void wrap(Map<ModelResourceLocation, BakedModel> models, java.util.function.Function<ResourceLocation, TextureAtlasSprite> sprites) {
+    static void wrap(Map<ResourceLocation, BakedModel> models, java.util.function.Function<ResourceLocation, TextureAtlasSprite> sprites) {
         if (!listening) return;
         Map<TextureAtlasSprite, Rule> rules = rules(sprites);
         if (rules.isEmpty()) return;

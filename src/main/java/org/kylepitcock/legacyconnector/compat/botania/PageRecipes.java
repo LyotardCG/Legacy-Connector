@@ -48,7 +48,7 @@ final class PageRecipes extends AbstractList<IRecipe> {
             if (level == null || page.level == level) return;
             List<IRecipe> out = new ArrayList<>();
             for (ResourceLocation id : page.ids) {
-                var recipe = level.getRecipeManager().byKey(id).map(net.minecraft.world.item.crafting.RecipeHolder::value).orElse(null);
+                var recipe = level.getRecipeManager().byKey(id).orElse(null);
                 if (!(recipe instanceof net.minecraft.world.item.crafting.CraftingRecipe)) continue;
                 List<ItemStack> inputs = new ArrayList<>();
                 for (var ingredient : recipe.getIngredients()) inputs.add(ingredient.getItems().length == 0 ? null : stack(ingredient.getItems()[0]));

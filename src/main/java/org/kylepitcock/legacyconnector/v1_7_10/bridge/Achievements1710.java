@@ -206,7 +206,7 @@ public final class Achievements1710 {
         try {
             var server = sp.getServer();
             if (server == null) return false;
-            var holder = server.getAdvancements().get(idOf(a));
+            var holder = server.getAdvancements().getAdvancement(idOf(a));
             return holder != null && !sp.getAdvancements().getOrStartProgress(holder).isDone();
         } catch (RuntimeException e) {
             return false;
@@ -222,14 +222,12 @@ public final class Achievements1710 {
             var server = sp.getServer();
             if (server == null) return false;
             var holder = server.getAdvancements().getAdvancement(idOf(a));
-            if (holder == null) return false;
-            sp.getAdvancements().award(holder, CRITERION);
-            return true;
+            return holder != null && !sp.getAdvancements().getOrStartProgress(holder).isDone();
         } catch (RuntimeException e) {
-            LOG.debug("Cannot award the advancement of {}: {}", a.statId, e.toString());
             return false;
         }
     }
+
 
     /** Whether an advancement is one generated from a legacy achievement (not a tab root). */
     public static boolean isAchievement(ResourceLocation id) {

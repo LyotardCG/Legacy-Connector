@@ -222,12 +222,12 @@ public class Legacy1122PlainBlock extends net.minecraft.world.level.block.Block 
     }
 
     @Override
-    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state) {
+    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state, boolean isClient) {
         Legacy1122BlockCore c = core;
         if (c == null) {
             return false;
         }
-        return c.isValidBonemealTarget(level, pos, state);
+        return c.isValidBonemealTarget(level, pos, state, isClient);
     }
 
     @Override

@@ -34,8 +34,11 @@ public final class LegacyMixinRegistration {
      * one failing injection is a fatal apply error, so it is left out.
      */
     public static void addConfiguration(String config) {
-        if (!alreadyRegistered(config)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin")
-                .info("Legacy mixin config {} was not translated (none of its mixins apply here); not registered", config);
+        if (!alreadyRegistered(config)) skipped(config);
+    }
+
+    private static void skipped(String config) {
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Mixin").info("Legacy mixin config {} was not translated (none of its mixins apply here); not registered", config);
     }
 
     public static void addConfigurations(String... configs) {

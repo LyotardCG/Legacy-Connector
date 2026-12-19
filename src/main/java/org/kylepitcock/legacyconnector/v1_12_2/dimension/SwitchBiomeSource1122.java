@@ -16,7 +16,7 @@ import net.minecraft.world.level.biome.Climate;
 public class SwitchBiomeSource1122 extends BiomeSource {
     public static final Codec<SwitchBiomeSource1122> CODEC = RecordCodecBuilder.create(i -> i.group(
             BiomeSource.CODEC.fieldOf("vanilla").forGetter(s -> s.vanilla),
-            LegacyBiomeSource1122.CODEC.codec().fieldOf("legacy").forGetter(s -> s.legacy)).apply(i, SwitchBiomeSource1122::new));
+            LegacyBiomeSource1122.CODEC.fieldOf("legacy").forGetter(s -> s.legacy)).apply(i, SwitchBiomeSource1122::new));
 
     final BiomeSource vanilla;
     final LegacyBiomeSource1122 legacy;
@@ -26,8 +26,8 @@ public class SwitchBiomeSource1122 extends BiomeSource {
         this.legacy = legacy;
     }
 
-    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC.codec() made saving fail). */
-    public static final com.mojang.serialization.Codec<SwitchBiomeSource1122> REGISTERED_CODEC = CODEC.codec();
+    /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
+    public static final com.mojang.serialization.Codec<SwitchBiomeSource1122> REGISTERED_CODEC = CODEC;
 
     @Override
     protected com.mojang.serialization.Codec<? extends BiomeSource> codec() { return REGISTERED_CODEC;

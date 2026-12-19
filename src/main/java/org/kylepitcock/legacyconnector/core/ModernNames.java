@@ -165,7 +165,7 @@ public final class ModernNames {
 
     private static boolean addAlias(Registry<?> registry, ResourceLocation from, ResourceLocation to) {
         try {
-            registry.addAlias(from, to);
+            org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(registry, from, to);
             return true;
         } catch (RuntimeException e) {
             LOG.debug("Could not alias {} to {}: {}", from, to, e.toString());

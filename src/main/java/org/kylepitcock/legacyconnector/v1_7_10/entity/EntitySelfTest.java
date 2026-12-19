@@ -50,7 +50,7 @@ public final class EntitySelfTest {
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.ExplosionEvent.Detonate e) -> {
             if (!e.getAffectedBlocks().isEmpty()) {
                 var source = e.getExplosion().getDirectSourceEntity();
-                var c = e.getExplosion().center();
+                var c = e.getExplosion().getPosition();
                 String key = (source == null ? "no entity" : EntityType.getKey(source.getType()).toString()) + " in " + e.getLevel().dimension().location()
                         + " near chunk " + ((int) Math.floor(c.x) >> 4) + "," + ((int) Math.floor(c.z) >> 4);
                 synchronized (EXPLOSIONS) {
@@ -161,6 +161,11 @@ public final class EntitySelfTest {
                 e.moveTo(x + 0.5, y, z + 0.5, 0, 0);
                 if (e instanceof net.minecraft.world.entity.Mob mob) {
                     mob.finalizeSpawn(level, level.getCurrentDifficultyAt(e.blockPosition()), MobSpawnType.COMMAND, null, null);
+                }
+                // a mod's 1.12.2 item entity without a stack is dead once loaded, as in 1.12.2: the test drops one that holds something
+                if (legacyOf(e) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item && item.getItem().isEmpty()) {
+                    item.setItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(
+                            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE)));
                 }
                 // a mod's 1.12.2 item entity without a stack is dead once loaded, as in 1.12.2: the test drops one that holds something
                 if (legacyOf(e) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item && item.getItem().isEmpty()) {

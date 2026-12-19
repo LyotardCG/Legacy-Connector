@@ -26,7 +26,7 @@ public final class ReadyChunks {
 
     public static LevelChunk now(ServerLevel level, int cx, int cz) {
         var holder = holder(level, cx, cz);
-        if (holder != null && holder.getFullChunk() instanceof LevelChunk chunk) return chunk;
+        if (holder != null && (Object) holder.getFullChunk() instanceof LevelChunk chunk) return chunk;
         try {
             return level.getChunkSource().getChunkNow(cx, cz);
         } catch (RuntimeException e) {

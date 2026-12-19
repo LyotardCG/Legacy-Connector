@@ -325,7 +325,7 @@ public final class BlockBridge {
         var sound = s.getSoundType();
         if (block instanceof net.minecraft.world.level.block.LeavesBlock) return Material.leaves;
         if (block instanceof net.minecraft.world.level.block.SpreadingSnowyDirtBlock) return Material.grass;
-        if (block instanceof net.minecraft.world.level.block.ColoredFallingBlock || path.endsWith("sand") && !path.contains("stone")) return Material.sand;
+        if (block instanceof net.minecraft.world.level.block.SandBlock || path.endsWith("sand") && !path.contains("stone")) return Material.sand;
         if (sound == net.minecraft.world.level.block.SoundType.WOOL) return Material.cloth;
         if (path.equals("dirt") || path.equals("coarse_dirt") || path.equals("podzol") || path.equals("farmland") || path.equals("dirt_path")
                 || path.equals("rooted_dirt")) {
@@ -473,12 +473,12 @@ public final class BlockBridge {
 
     /** Old id -> renamed id in a registry (a renamed legacy block or item, core/NameMappings): existing worlds and recipes resolve. */
     static void aliasRenamed(net.minecraft.core.Registry<?> registry, ResourceLocation old, ResourceLocation now) {
-        if (!aliasable(old, now, registry::containsKey, registry::resolve)) return;
+        if (!aliasable(old, now, registry::containsKey, id -> org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.resolve(registry, id))) return;
         // a block of that id gets its own item under it later: an alias would hand that item's id to this one (core/NameMappings moves a
         // subtype aside when its numbered id is another block's)
         if (registry == BuiltInRegistries.ITEM && BuiltInRegistries.BLOCK.containsKey(old)) return;
         try {
-            registry.addAlias(old, now);
+            org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(registry, old, now);
         } catch (RuntimeException e) {
             // never fail a registration over an alias (NeoForge 21.1.222 throws IllegalStateException for a loop)
             LOG.warn("Could not alias {} to {}: {}", old, now, e.getMessage());
@@ -939,44 +939,6 @@ public final class BlockBridge {
             try {
                 c.setAccessible(true);
                 return (ItemBlock) c.newInstance(byId);
-            } catch (ReflectiveOperationException e) {
-                LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
-                return null;
-            }
-        }
-        // FML 1.6.4's registerBlock(block, itemClass, name) tried the item's (int) constructor and then (int, Block): an ItemBlock subclass that
-        // needs its block declares (int id, Block block, extra args...).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != full.length + 1 || p[0] != int.class || !box(p[1]).isInstance(block)) continue;
-            Object[] withId = new Object[p.length];
-            withId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
-            System.arraycopy(full, 0, withId, 1, full.length);
-            boolean fits = true;
-            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : box(p[i]).isInstance(withId[i]);
-            if (!fits) continue;
-            try {
-                c.setAccessible(true);
-                return (ItemBlock) c.newInstance(withId);
-            } catch (ReflectiveOperationException e) {
-                LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
-                return null;
-            }
-        }
-        // FML 1.6.4's registerBlock(block, itemClass, name) tried the item's (int) constructor and then (int, Block): an ItemBlock subclass that
-        // needs its block declares (int id, Block block, extra args...).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != full.length + 1 || p[0] != int.class || !box(p[1]).isInstance(block)) continue;
-            Object[] withId = new Object[p.length];
-            withId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
-            System.arraycopy(full, 0, withId, 1, full.length);
-            boolean fits = true;
-            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : box(p[i]).isInstance(withId[i]);
-            if (!fits) continue;
-            try {
-                c.setAccessible(true);
-                return (ItemBlock) c.newInstance(withId);
             } catch (ReflectiveOperationException e) {
                 LOG.error("Could not construct item block {} for {}", cls.getName(), block, e);
                 return null;

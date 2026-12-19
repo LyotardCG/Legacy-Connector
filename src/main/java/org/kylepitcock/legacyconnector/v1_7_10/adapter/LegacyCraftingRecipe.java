@@ -61,6 +61,7 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
                 return true;
             }
         };
+        net.minecraft.core.NonNullList<ItemStack> items = net.minecraft.core.NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
         for (int i = 0; i < items.size(); i++) items.set(i, input.getItem(i));
         return new InventoryCrafting(new TransientCraftingContainer(menu, input.getWidth(), input.getHeight(), items));
     }

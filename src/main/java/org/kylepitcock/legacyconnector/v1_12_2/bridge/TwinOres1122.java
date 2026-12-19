@@ -258,8 +258,8 @@ public final class TwinOres1122 {
     private static void skipped(ResourceLocation id) {
         try {
             ResourceLocation twin = id.withSuffix("_deepslate");
-            if (!BuiltInRegistries.BLOCK.containsKey(twin)) BuiltInRegistries.BLOCK.addAlias(twin, id);
-            if (!BuiltInRegistries.ITEM.containsKey(twin) && BuiltInRegistries.ITEM.containsKey(id)) BuiltInRegistries.ITEM.addAlias(twin, id);
+            if (!BuiltInRegistries.BLOCK.containsKey(twin)) org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.BLOCK, twin, id);
+            if (!BuiltInRegistries.ITEM.containsKey(twin) && BuiltInRegistries.ITEM.containsKey(id)) org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.ITEM, twin, id);
         } catch (RuntimeException e) {
             // an alias is a courtesy to old worlds, never a reason to fail a registration
         }

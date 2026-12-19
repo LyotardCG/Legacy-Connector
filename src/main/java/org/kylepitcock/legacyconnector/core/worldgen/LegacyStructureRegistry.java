@@ -73,7 +73,7 @@ public final class LegacyStructureRegistry {
         if (registered || !enabled() || !LegacyLifecycle.isRegistrationOpen()) return;
         registered = true;
         try {
-            StructureType<LegacyStructure> type = () -> LegacyStructure.CODEC.codec();
+            StructureType<LegacyStructure> type = () -> LegacyStructure.CODEC;
             LegacyRegistrar.register(BuiltInRegistries.STRUCTURE_TYPE, new ResourceLocation("legacyconnector", "legacy_structure"), type);
             LegacyStructure.TYPE = type;
             StructurePieceType.ContextlessType piece = LegacyStructurePiece::new;

@@ -54,11 +54,11 @@ public final class NativePermissions {
     public static synchronized void listen() {
         if (listening || !enabled()) return;
         listening = true;
-        MinecraftForge.EVENT_BUS.addListener(PermissionGatherEvent.Nodes.class, NativePermissions::gather);
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, PermissionGatherEvent.Nodes.class, NativePermissions::gather);
         if (org.kylepitcock.legacyconnector.core.flags.Flags.PERMISSION_SELF_TEST.on()) {
             declare("legacyconnector.selftest.level2", "self test", p -> p.hasPermissions(2));
             declare("legacyconnector.selftest.level0", "self test", p -> true);
-            MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.event.server.ServerStartedEvent.class, e -> selfTest(e.getServer()));
+            MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerStartedEvent.class, e -> selfTest(e.getServer()));
         }
     }
 
@@ -70,8 +70,8 @@ public final class NativePermissions {
             var opProfile = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("lc-op".getBytes(StandardCharsets.UTF_8)), "lcop");
             var userProfile = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("lc-user".getBytes(StandardCharsets.UTF_8)), "lcuser");
             server.getPlayerList().op(opProfile);
-            var op = new ServerPlayer(server, level, opProfile, net.minecraft.server.level.ClientInformation.createDefault());
-            var user = new ServerPlayer(server, level, userProfile, net.minecraft.server.level.ClientInformation.createDefault());
+            var op = new ServerPlayer(server, level, opProfile);
+            var user = new ServerPlayer(server, level, userProfile);
             Object[][] cases = {
                     {"op level2", op, "legacyconnector.selftest.level2", true}, {"user level2", user, "legacyconnector.selftest.level2", false},
                     {"op level0", op, "legacyconnector.selftest.level0", true}, {"user level0", user, "legacyconnector.selftest.level0", true}};

@@ -598,6 +598,15 @@ public final class EventBridge1710 {
             drawn = drawn > 1.0F ? 1.0F : drawn * drawn;
             e.setNewFovModifier(e.getNewFovModifier() * (1.0F - drawn * 0.15F));
         });
+        // 1.21's bow zoom (vanilla gives it to its own bow only): a legacy bow narrows the view while drawn, by vanilla's formula
+        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, (net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
+            var p = e.getPlayer();
+            if (!p.isUsingItem() || !(p.getUseItem().getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter)
+                    || !(adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBow)) return;
+            float drawn = p.getTicksUsingItem() / 20.0F;
+            drawn = drawn > 1.0F ? 1.0F : drawn * drawn;
+            e.setNewFovModifier(e.getNewFovModifier() * (1.0F - drawn * 0.15F));
+        });
         gameBus.addListener((net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.FOVUpdateEvent.class)) return;
             if (!(player(e.getPlayer()) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP)) return;
@@ -665,11 +674,11 @@ public final class EventBridge1710 {
         // lava, drowning or mobs) take their share before the modern armour maths runs on what is left.
         // 1.7.10 sword blocking: a player blocking with a legacy item (EnumAction.block) takes (1 + damage) / 2 of any damage armour can stop,
         // from every side, after LivingHurtEvent and before armour; modern would turn the item into a shield that stops frontal hits whole
-        gameBus.addListener((LivingIncomingDamageEvent e) -> legacyBlock(e));
-        gameBus.addListener((net.minecraftforge.event.entity.living.LivingShieldBlockEvent e) -> {
-            if (legacyBlocking(e.getEntity())) e.setBlocked(false);
+        gameBus.addListener((net.minecraftforge.event.entity.living.LivingHurtEvent e) -> legacyBlock(e));
+        gameBus.addListener((net.minecraftforge.event.entity.living.ShieldBlockEvent e) -> {
+            if (legacyBlocking(e.getEntity())) e.setCanceled(true);
         });
-        gameBus.addListener((LivingIncomingDamageEvent e) -> specialArmor(e));
+        gameBus.addListener((net.minecraftforge.event.entity.living.LivingHurtEvent e) -> specialArmor(e));
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingDamageEvent e) -> wearLegacyArmor(e));
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent e) -> {
             if (!wants(forge(), LivingDeathEvent.class)) return;
@@ -1068,7 +1077,7 @@ public final class EventBridge1710 {
         try {
             var renderer = legacyRenderPlayer();
             if (player instanceof net.minecraft.client.player.AbstractClientPlayer skinned) {
-                org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.bindTexture(skinned.getSkin().texture()); // renderSpecials ran with the skin bound
+                org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.bindTexture(skinned.getSkinTextureLocation()); // renderSpecials ran with the skin bound
             }
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Pre(legacy, renderer, partial, x, y, z));
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Post(legacy, renderer, partial, x, y, z));
@@ -1172,7 +1181,7 @@ public final class EventBridge1710 {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent.class)) return;
             if (!mouseEventsInGame()) return;
             // LWJGL 2 coordinates (origin bottom left), as Mouse.getX/getY: mods compare them with displayHeight - y (DragonAPI's popup button)
-            int wheel = (int) Math.signum(e.getScrollDeltaY()) * 120;
+            int wheel = (int) Math.signum(e.getScrollDelta()) * 120;
             var event = new legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent(legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getX(),
                     legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getY(), 0, 0,
                     wheel, -1, false);
@@ -1478,6 +1487,32 @@ public final class EventBridge1710 {
     public static float legacyArmorPoints(net.minecraft.world.entity.LivingEntity living) {
         float points = 0;
         for (var slot : ARMOR_SLOTS) {
+            if (living.getItemBySlot(slot).getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter
+                    && adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor armor) points += armor.damageReduceAmount;
+        }
+        return points;
+    }
+
+    /** Entities whose current hit had its legacy armour applied by the legacy formula ({@link #specialArmor}): the modern maths leaves those points out once. */
+    private static final java.util.Set<net.minecraft.world.entity.LivingEntity> PLAIN_HIT = java.util.Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap());
+
+    /** Read by LivingEntityLegacyArmorMixin: whether this hit's legacy armour was already applied (and forgets it). */
+    public static boolean takePlainHit(net.minecraft.world.entity.LivingEntity living) {
+        return PLAIN_HIT.remove(living);
+    }
+
+    /**
+     * 1.7.10 wore down every armor piece by a quarter of the damage (at least 1) on any hit armor applies to; the modern game wears down
+     * only {@code ArmorItem}s, which a legacy armor item (an adapter) is not, so mods' armor (IC2's bronze, Thaumcraft's thaumium) never
+     * lost durability. {@code ISpecialArmor} pieces take theirs in {@link #specialArmor} (Forge's {@code damageArmor} of the piece).
+     */
+    private static void wearLegacyArmor(net.minecraftforge.event.entity.living.LivingDamageEvent e) {
+        if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player player) || player.level().isClientSide()) return;
+        var source = e.getSource();
+        // shortcut: 1.20.1 has no original-damage getter here; the hit's amount before armour is read as the final amount, so wear is lower behind strong armour; capture it in specialArmor if that matters
+        if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_ARMOR) || e.getAmount() <= 0.0F) return;
+        int amount = Math.max(1, (int) (e.getAmount() / 4.0F));
+        for (var slot : ARMOR_SLOTS) {
             var stack = player.getItemBySlot(slot);
             if (stack.isEmpty() || stack.getItem() instanceof net.minecraft.world.item.ArmorItem || !stack.isDamageableItem()
                     || !(stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter)
@@ -1485,16 +1520,30 @@ public final class EventBridge1710 {
                     || adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraftforge.common.ISpecialArmor) continue;
             // the legacy armor rule wore these out in ApplyArmor
             if (org.kylepitcock.legacyconnector.core.LegacyConfig.legacyArmor() && ((legacyconnector.v1_7_10.net.minecraft.item.ItemArmor) adapter.legacyItem()).damageReduceAmount > 0) continue;
-            if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && stack.has(net.minecraft.core.component.DataComponents.FIRE_RESISTANT)) continue;
-            stack.hurtAndBreak(cappedWear(stack, amount), player, slot);
+            if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && stack.getItem().isFireResistant()) continue;
+            stack.hurtAndBreak(cappedWear(stack, amount), player, p -> p.broadcastBreakEvent(slot));
         }
-        return points;
     }
 
     /** At most the wear that can still matter: enough to break the stack even if Unbreaking spared every point it could (per-point loops stay short). */
     public static int cappedWear(net.minecraft.world.item.ItemStack stack, int amount) {
         long left = (long) stack.getMaxDamage() - stack.getDamageValue() + 1;
         return (int) Math.max(1, Math.min(amount, left * 4));
+    }
+
+    /** A player using a legacy item whose use action is {@code block} (a 1.7.10 sword held up). */
+    private static boolean legacyBlocking(net.minecraft.world.entity.LivingEntity living) {
+        if (!(living instanceof net.minecraft.world.entity.player.Player player) || !player.isUsingItem()) return false;
+        var stack = player.getUseItem();
+        return !stack.isEmpty() && (stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter
+                || stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockItemAdapter)
+                && stack.getUseAnimation() == net.minecraft.world.item.UseAnim.BLOCK;
+    }
+
+    private static void legacyBlock(net.minecraftforge.event.entity.living.LivingHurtEvent e) {
+        if (e.isCanceled() || e.getAmount() <= 0.0F || !legacyBlocking(e.getEntity())) return;
+        if (legacySource(e.getSource()).isUnblockable()) return;
+        e.setAmount((1.0F + e.getAmount()) * 0.5F);
     }
 
     /** Applies the 1.7.10 armour a living entity wears to incoming damage, as Forge 1.7.10's ApplyArmor (1.7.10 slots: 0 boots .. 3 helmet). */
@@ -1521,7 +1570,10 @@ public final class EventBridge1710 {
             float left = legacyconnector.v1_7_10.net.minecraftforge.common.ISpecialArmor.ArmorProperties.ApplyArmor(victim, worn,
                     legacySource(e.getSource()), e.getAmount());
             if (left <= 0.0F) e.setCanceled(true);
-            else e.setAmount(plain ? LegacyArmor1710.excludeFromModernArmor(left, living) : left);
+            else {
+                e.setAmount(left);
+                if (plain) PLAIN_HIT.add(living);
+            }
         } catch (RuntimeException | LinkageError ex) {
             if (specialArmorFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Events").error("ISpecialArmor of {} failed", living, ex);
         }

@@ -233,6 +233,17 @@ public abstract class Entity implements ICommandSender {
         this.dataWatcher = new DataWatcher(this);
         dataWatcher.addObject(0, Byte.valueOf((byte) 0));
         dataWatcher.addObject(1, Short.valueOf((short) 300));
+        // a class swap's mod subclass of a vanilla entity class: a view of the existing modern entity
+        var viewed = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding();
+        if (viewed != null) {
+            this.mcc$entity = viewed;
+            try {
+                entityInit();
+            } catch (RuntimeException | LinkageError e) {
+                // a vanilla class's data keys are not needed by a view
+            }
+            return;
+        }
         // A host constructing this legacy entity, or a new host for an entity a mod constructs itself.
         org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost host = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.takeBinding();
         // An exact vanilla class (new EntityGhast(world)) is a view of the real modern entity.
@@ -1289,6 +1300,13 @@ public abstract class Entity implements ICommandSender {
     }
 
     public void setInPortal() {
+        // only the class swap replays it: the game's portal call, with the arguments of the dispatch that reached the mod's override
+        var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
+        net.minecraft.core.BlockPos pos = pending == null ? null : pending[2] instanceof net.minecraft.core.BlockPos p2 ? p2 : pending[3] instanceof net.minecraft.core.BlockPos p3 ? p3 : null;
+        if (pos == null) return;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
+            mcc$entity.handleInsidePortal(pos); // Forge 1.20.1: the portal call takes the position only
+        }
     }
 
     public void setInWeb() {
@@ -1300,14 +1318,16 @@ public abstract class Entity implements ICommandSender {
 
     public Vec3 getLookVec() {
         if (mcc$entity == null) return Vec3.createVectorHelper(0, 0, 1);
-        var v = mcc$entity.getLookAngle();
+        var v = org.kylepitcock.legacyconnector.core.ClickAim.look(mcc$entity);
+        if (v == null) v = mcc$entity.getLookAngle();
         return Vec3.createVectorHelper(v.x, v.y, v.z);
     }
 
     /** The look direction, interpolated by the partial tick (1.0 = current). */
     public Vec3 getLook(float partialTick) {
         if (mcc$entity == null) return Vec3.createVectorHelper(0, 0, 1);
-        var v = mcc$entity.getViewVector(partialTick);
+        var v = org.kylepitcock.legacyconnector.core.ClickAim.look(mcc$entity);
+        if (v == null) v = mcc$entity.getViewVector(partialTick);
         return Vec3.createVectorHelper(v.x, v.y, v.z);
     }
 
@@ -1315,6 +1335,14 @@ public abstract class Entity implements ICommandSender {
      * Data 1.7.10's vanilla spawn packet carried for this entity besides FML's (a fireball's acceleration and shooter); read back on the client by
      * {@link #mcc$readSpawnExtra}. Nothing by default.
      */
+    /**
+     * A modern caller (another mod's shield or wall, through the host's {@code onHit}) reports that this projectile hit something: the
+     * projectile's own impact code runs ({@code onImpact} of throwables and fireballs, an arrow's hit). False: this entity has no impact code.
+     */
+    public boolean mcc$impact(legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition hit) {
+        return false;
+    }
+
     public void mcc$writeSpawnExtra(io.netty.buffer.ByteBuf buf) {
     }
 
@@ -1359,11 +1387,17 @@ public abstract class Entity implements ICommandSender {
     }
 
     public float getEyeHeight() {
-        return mcc$entity == null ? 1.62F : mcc$entity.getEyeHeight();
+        if (mcc$entity == null) return 1.62F;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+            return mcc$entity.getEyeHeight();
+        }
     }
 
     public boolean isSneaking() {
-        return mcc$entity != null && mcc$entity.isShiftKeyDown();
+        if (mcc$entity == null) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
+            return mcc$entity.isShiftKeyDown();
+        }
     }
 
     public void setSneaking(boolean sneaking) {

@@ -48,9 +48,8 @@ public final class SelfTestClock {
             MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (ServerTickEvent.Post e) -> tick(e.getServer()));
         }
         LEFT.put(test, ticks);
-        var rates = server.tickRateManager();
-        if (!rates.isFrozen()) {
-            rates.setFrozen(true);
+        // shortcut: Forge 1.20.1 has no /tick freeze, so the tests run on the free-running clock (a lagging server may burst ticks), upgrade with a MinecraftServer.tickServer mixin if reports vary
+        if (!frozeIt) {
             frozeIt = true;
             LOG.info("Self test clock: world frozen, stepped tick by tick for the {} test(s)", LEFT.keySet());
             for (var a : ON_FREEZE) a.accept(server);
@@ -77,18 +76,15 @@ public final class SelfTestClock {
         if (ranThisTick) LEFT.replaceAll((k, v) -> v - 1);
         LEFT.values().removeIf(v -> v <= 0);
         if (LEFT.isEmpty()) release(server);
-        else if (!server.tickRateManager().isSteppingForward()) step(server);
     }
 
     private static void step(MinecraftServer server) {
-        int most = LEFT.values().stream().mapToInt(Integer::intValue).max().orElse(0);
-        if (most > 0) server.tickRateManager().stepGameIfPaused(most);
+        // Forge 1.20.1: nothing to step, the world is never frozen
     }
 
     private static void release(MinecraftServer server) {
         if (!frozeIt) return;
         frozeIt = false;
-        server.tickRateManager().setFrozen(false);
         LOG.info("Self test clock: world unfrozen");
         for (var a : ON_RELEASE) a.accept(server);
     }

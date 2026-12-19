@@ -607,6 +607,33 @@ public final class LegacyHosts {
      * {@code checkSpawnRules}): vanilla's darkness rule on top of it kept every monster that overrides that method from ever spawning in
      * light (mods' NPCs, glowing creatures, whole lit dimensions). Without a placement NeoForge lets them spawn inside blocks and in the air.
      */
+    /**
+     * A water-creature position needs no block to stand on: {@code Mob.checkMobSpawnRules} asks the block below to be a valid spawn
+     * floor, which is false for every water cell above the sea floor (the spawner draws its height over the whole column), so a fish
+     * could only appear in the one layer touching the floor.
+     */
+    private static boolean inListedWater(EntityType<?> type, net.minecraft.world.level.LevelAccessor level, net.minecraft.core.BlockPos pos) {
+        Info i = BY_TYPE.get(type);
+        return i != null && level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                && org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedAs(i.legacyClass(),
+                        legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature);
+    }
+
+    private static final net.minecraft.world.entity.SpawnPlacements.Type LEGACY_PLACEMENT = net.minecraft.world.entity.SpawnPlacements.Type.create("LEGACYCONNECTOR_LEGACY", (level, pos, type) -> {
+        Info i = BY_TYPE.get(type);
+        boolean ground = net.minecraft.world.level.NaturalSpawner.isSpawnPositionOk(net.minecraft.world.entity.SpawnPlacements.Type.ON_GROUND, level, pos, type);
+        if (i == null) return ground;
+        Class<?> cls = i.legacyClass();
+        var water = legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType.waterCreature;
+        if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedAs(cls, water)
+                && !(type.getCategory() == MobCategory.WATER_CREATURE && !org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedOtherThan(cls, water))) {
+            return ground;
+        }
+        boolean inWater = level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                && !level.getBlockState(pos.above()).isRedstoneConductor(level, pos.above());
+        return inWater || (ground && org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.listedOtherThan(cls, water));
+    });
+
     public static void onSpawnPlacements(net.minecraftforge.event.entity.SpawnPlacementRegisterEvent event) {
         for (EntityType<?> type : allTypes()) {
             Info i = BY_TYPE.get(type);
@@ -614,10 +641,10 @@ public final class LegacyHosts {
             boolean monster = i.kind() == Kind.MONSTER;
             @SuppressWarnings({"unchecked", "rawtypes"})
             EntityType<? extends net.minecraft.world.entity.Mob> mobType = (EntityType) type;
-            event.register(mobType, monster ? net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND : LEGACY_PLACEMENT, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            event.register(mobType, monster ? net.minecraft.world.entity.SpawnPlacements.Type.ON_GROUND : LEGACY_PLACEMENT, net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     (t, level, reason, pos, random) -> (!monster || level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL)
                             && (inListedWater(t, level, pos) || net.minecraft.world.entity.Mob.checkMobSpawnRules(t, level, reason, pos, random)),
-                    net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE);
+                    net.minecraftforge.event.entity.SpawnPlacementRegisterEvent.Operation.REPLACE);
         }
     }
 
@@ -661,7 +688,7 @@ public final class LegacyHosts {
 
                 @Override
                 public boolean stands() {
-                    return part.mcc$entity == null || !part.mcc$entity.isAddedToLevel();
+                    return part.mcc$entity == null || !part.mcc$entity.isAddedToWorld();
                 }
 
                 @Override
