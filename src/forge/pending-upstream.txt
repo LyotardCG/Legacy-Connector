@@ -572,3 +572,54 @@ dev-tool org/kylepitcock/legacyconnector/client/renderoracle/RefGl.java
 dev-tool org/kylepitcock/legacyconnector/client/renderoracle/Convert1122.java
 jei-1.20.1 org/kylepitcock/legacyconnector/compat/jei/** (NEI->JEI bridge: not ported yet; JEI 15 API differs from JEI 19)
 jade-1.20.1 org/kylepitcock/legacyconnector/compat/jade/** (Waila->Jade bridge for 1.12.2: Jade 11 API differs from Jade 15; second pass)
+# v0.6.0 features left out or cut short on Forge 1.20.1 (shortcut comments in the code say how to finish each)
+shortcut tick-freeze SelfTestClock / CoremodSitesServer (1.20.1 has no tick rate manager: self tests and coremod freeze hooks do not freeze the world; autostop sprint skipped)
+shortcut sprite-animation CoremodSitesSprite.legacyAnimation (1.20.1 SpriteContents keeps no metadata: sprite hooks see no animation)
+shortcut pathfindable 1.7.10 Block.getBlocksMovement (no world position passed)
+shortcut narrator-hotkey CoremodSitesR8C1122 (1.20.1 has no narrator hotkey option)
+skipped beta-deferred-gen DeferredGenWrites (Beta b1.7.3 not ported)
+skipped portal PlayerSwapEntityMixin (1.21 portal process)
+skipped wear-original-damage EventBridge1710.wearLegacyArmor (armor wear from the amount after reduction)
+skipped loot-null-entries / jukebox songKey / recipe-button heuristic (1.21-only APIs)
+skipped crafting view cache LegacyCraftingRecipe (fresh view per call)
+skipped init Create/Sable/Biolith compat, DimensionTour, FrameStallLog, 1.16.5-1.20.1 pipelines, render oracle
+mixins-unadapted (targets do not resolve on 1.20.1, not registered):
+  LootModifierListMissingEntryMixin
+  DoorBlockHook1122r9DMixin
+  ItemEntityHook1122r8CMixin
+  EnchantRandomlyHookGame1122bMixin
+  BedBlockGame1122Mixin
+  EnchantmentHelperGame1122Mixin
+  EntityHook1122Mixin
+  EntityCollisionBoxes1122Mixin
+  ItemEntityHook1122Mixin
+  EnchantmentHelperHook1122Mixin
+  BaseRailWaterlogged1165Mixin
+  ItemStackOversizedResultMixin
+  BetaSpawnStateAccess
+  PlayerKeepInventoryHookMixin
+  BaseSpawnerHookMixin
+  EnchantmentHelperLegacyHookMixin
+  EnchantLevelHookMixin
+  BurningTimeHookMixin
+  NaturalSpawnCheckHookMixin
+  MinecartTrackFlagsHookMixin
+  StatsCustomNamespaceMixin
+  PlayerSwapServerMixin
+  BlockEntityTypeNoBlocks1165Mixin
+  ProgramLegacyGlslMixin
+  CameraHook1122r8AMixin
+  LevelRendererHook1122r8AMixin
+  ClientLanguageHookRender1122bMixin
+  LivingEntityRendererRender1122Mixin
+  CameraHookModern1122Mixin
+  ClientBreakToolHookMixin
+  ClientContainerSlotHookMixin
+  ClientLivingRenderHookMixin
+  ClientGuiCreativeHookMixin
+  ClientGuiSectionGameRendererHookMixin
+  ClientGuiSectionHudHookMixin
+  ClientGuiSectionOverlayHookMixin
+  ModelBakeryProgressMixin
+  WindowTestHiddenMixin
+  CameraLegacyOverrideMixin1710

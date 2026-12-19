@@ -33,13 +33,9 @@ public final class OpaqueNativeLootEntry extends LootEntry {
     static OpaqueNativeLootEntry create(LootPoolEntryContainer entry, String name, boolean syntheticName)
             throws ReflectiveOperationException {
         int weight = 1, quality = 0;
-        if (entry instanceof LootPoolSingletonContainer) {
-            var w = LootPoolSingletonContainer.class.getDeclaredField("weight");
-            var q = LootPoolSingletonContainer.class.getDeclaredField("quality");
-            w.setAccessible(true);
-            q.setAccessible(true);
-            weight = w.getInt(entry);
-            quality = q.getInt(entry);
+        if (entry instanceof LootPoolSingletonContainer single) { // Forge 1.20.1: fields opened by the access transformer
+            weight = single.weight;
+            quality = single.quality;
         }
         return new OpaqueNativeLootEntry(entry, name, weight, quality, syntheticName);
     }

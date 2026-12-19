@@ -148,9 +148,8 @@ public final class Loot1122 {
 
     @SuppressWarnings("unchecked")
     private static List<LootPoolEntryContainer> entries(net.minecraft.world.level.storage.loot.LootPool pool) throws ReflectiveOperationException {
-        var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
-        f.setAccessible(true);
-        return (List<LootPoolEntryContainer>) f.get(pool);
+        // Forge 1.20.1: an array opened by the access transformer (NeoForge 1.21.1: a List read by name)
+        return java.util.Arrays.asList(pool.entries);
     }
 
     /**
@@ -243,17 +242,8 @@ public final class Loot1122 {
     }
 
     private static void setEntries(net.minecraft.world.level.storage.loot.LootPool pool, List<LootPoolEntryContainer> entries) throws ReflectiveOperationException {
-        var f = net.minecraft.world.level.storage.loot.LootPool.class.getDeclaredField("entries");
-        f.setAccessible(true);
-        try {
-            f.set(pool, entries);
-        } catch (IllegalAccessException e) {
-            // final field: through Unsafe
-            var u = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-            u.setAccessible(true);
-            var unsafe = (sun.misc.Unsafe) u.get(null);
-            unsafe.putObject(pool, unsafe.objectFieldOffset(f), entries);
-        }
+        // Forge 1.20.1: a non-final array opened by the access transformer
+        pool.entries = entries.toArray(new LootPoolEntryContainer[0]);
     }
 
     /** Adds a legacy entry to a modern pool (a mod editing a vanilla or data pack table in the load event). */

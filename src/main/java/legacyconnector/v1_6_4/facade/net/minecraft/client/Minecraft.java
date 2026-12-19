@@ -36,7 +36,7 @@ public final class Minecraft {
     /** 1.4.7 {@code isDebugInfoEnabled()}: whether the F3 overlay is on. */
     public static boolean isDebugInfoEnabled(legacyconnector.v1_7_10.net.minecraft.client.Minecraft self) {
         var settings = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(self);
-        return settings != null && settings.showDebugInfo;
+        return settings != null && legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$showDebugInfo(settings);
     }
 
     /** 1.6.4 {@code Minecraft.pointedEntityLiving}: the crosshair's entity when it is a living one (the shim keeps one pointed entity), else null. */

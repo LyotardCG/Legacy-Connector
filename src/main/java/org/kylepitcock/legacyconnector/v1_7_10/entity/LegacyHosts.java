@@ -231,9 +231,9 @@ public final class LegacyHosts {
         }
     }
 
-    /** NeoForge's EntityType asks {@code trackDeltasSupplier} (a final field set by the builder) whether velocity updates are sent. */
+    /** Forge 1.20.1's EntityType asks {@code velocityUpdateSupplier} (a final field set by the builder) whether velocity updates are sent. */
     private static void patchVelocity(EntityType<?> type, boolean velocity) throws ReflectiveOperationException {
-        java.lang.reflect.Field f = EntityType.class.getDeclaredField("trackDeltasSupplier");
+        java.lang.reflect.Field f = EntityType.class.getDeclaredField("velocityUpdateSupplier");
         f.setAccessible(true);
         java.util.function.Predicate<EntityType<?>> p = t -> velocity;
         f.set(type, p);

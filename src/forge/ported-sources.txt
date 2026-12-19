@@ -5866,3 +5866,4 @@ org/kylepitcock/legacyconnector/client/renderoracle/RenderTrace.java
 org/kylepitcock/legacyconnector/core/permission/**
 org/kylepitcock/legacyconnector/v1_12_2/compat/fluidlogged/client/**
 org/kylepitcock/legacyconnector/compat/top/TopServer1122.java
+org/kylepitcock/legacyconnector/mixin/AdvancementAnnouncementAchievementMixin.java
