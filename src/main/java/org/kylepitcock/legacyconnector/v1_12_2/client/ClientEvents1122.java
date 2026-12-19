@@ -369,6 +369,9 @@ public final class ClientEvents1122 {
 
     // ---------------------------------------------------------------- world rendering
 
+    private static long diagLast;
+    private static int diagCount;
+
     private static void onStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
         if (e.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) {
             setCamera(e.getCamera().getPosition());
@@ -400,6 +403,14 @@ public final class ClientEvents1122 {
         }
         var buffers = mc.renderBuffers().bufferSource();
         // turned to the camera (only the event's model-view holds the camera rotation at this stage), from the legacy origin
+        // shortcut: temporary diagnostic for SRParasites' moons fixed on screen (2026-12-19); remove once the cause is known
+        if (System.nanoTime() - diagLast > 20_000_000_000L && diagCount < 6) {
+            diagLast = System.nanoTime();
+            diagCount++;
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldLastDiag").info("camera yaw {} pitch {}; event model-view {}; system model-view {}",
+                    e.getCamera().getYRot(), e.getCamera().getXRot(), e.getPoseStack().last().pose(),
+                    com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+        }
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pushIdentityModelView();
         var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
