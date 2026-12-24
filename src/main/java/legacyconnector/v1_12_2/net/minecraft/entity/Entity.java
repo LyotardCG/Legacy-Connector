@@ -1090,6 +1090,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                 // A JSON-looking legacy name is still literal text. Never modify the caller's tag.
                 modernTag.putString("CustomName", new com.google.gson.JsonPrimitive(tag.getString("CustomName")).toString());
             }
+            legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.IAttribute.mcc$modernize(modernTag);
             var stack = mcc$nbtStack();
             stack.push(new EntityNbtContext(this, tag, modernTag));
             try {

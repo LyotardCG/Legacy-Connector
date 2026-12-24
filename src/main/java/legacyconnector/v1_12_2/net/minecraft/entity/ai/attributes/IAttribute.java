@@ -31,8 +31,8 @@ public interface IAttribute {
             case "generic.armor" -> "generic.armor";
             case "generic.armorToughness" -> "generic.armor_toughness";
             case "generic.luck" -> "generic.luck";
-            case "generic.reachDistance" -> "player.block_interaction_range";
-            case "horse.jumpStrength" -> "generic.jump_strength";
+            case "generic.reachDistance" -> "forge:block_reach";
+            case "horse.jumpStrength" -> "horse.jump_strength";
             case "zombie.spawnReinforcements" -> "zombie.spawn_reinforcements";
             case "forge.swimSpeed" -> "forge:swim_speed";
             default -> null;
@@ -40,6 +40,21 @@ public interface IAttribute {
         if (modern == null) return null;
         var id = modern.indexOf(':') >= 0 ? new net.minecraft.resources.ResourceLocation(modern) : new net.minecraft.resources.ResourceLocation(modern);
         return net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getOptional(id).orElse(null);
+    }
+
+    /** Entity data saved by 1.12 (structure templates): its "Attributes" get the modern names and modifier ids, which the modern entity would drop. */
+    static void mcc$modernize(net.minecraft.nbt.CompoundTag entityData) {
+        for (var a : entityData.getList("Attributes", 10)) {
+            var attribute = (net.minecraft.nbt.CompoundTag) a;
+            var modern = mcc$modernByName(attribute.getString("Name"));
+            if (modern != null) attribute.putString("Name", net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(modern).toString());
+            for (var m : attribute.getList("Modifiers", 10)) {
+                var modifier = (net.minecraft.nbt.CompoundTag) m;
+                if (!modifier.hasUUID("UUID") && modifier.contains("UUIDMost", 99)) {
+                    modifier.putUUID("UUID", new java.util.UUID(modifier.getLong("UUIDMost"), modifier.getLong("UUIDLeast")));
+                }
+            }
+        }
     }
 
     /** The vanilla attribute constants (SharedMonsterAttributes.MAX_HEALTH, ...) for the synthesized classes declaring them, by "owner.field". */
