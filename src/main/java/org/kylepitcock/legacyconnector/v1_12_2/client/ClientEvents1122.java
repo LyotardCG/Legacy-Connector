@@ -375,14 +375,26 @@ public final class ClientEvents1122 {
             return;
         }
         if (e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL || !wants(RenderWorldLastEvent.class)) return;
-        Minecraft mc = Minecraft.getInstance();
         float partial = e.getPartialTick();
-        var cam = e.getCamera().getPosition();
-        // 1.12 drew this event relative to the view entity's interpolated feet (the camera transform held the eye height and the third-person
+        drawFromFeet(e.getCamera(), partial, () -> {
+            RenderShift1122.worldLast = true;
+            try {
+                post(new RenderWorldLastEvent(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$renderGlobal(legacyMc()), partial), "RenderWorldLastEvent");
+            } finally {
+                RenderShift1122.worldLast = false;
+            }
+        });
+    }
+
+    /** Runs a legacy world drawing of a late level stage (AFTER_WEATHER, AFTER_LEVEL) in 1.12's frame: turned to the camera, from the view entity's feet. */
+    public static void drawFromFeet(net.minecraft.client.Camera camera, float partial, Runnable draw) {
+        Minecraft mc = Minecraft.getInstance();
+        var cam = camera.getPosition();
+        // 1.12 drew RenderWorldLastEvent relative to the view entity's interpolated feet (the camera transform held the eye height and the third-person
         // distance), and handlers subtract that position themselves (Techguns' particles take lastTickPos + (pos - lastTickPos) * partial):
         // relative to the eye, everything they drew was an eye height too high
         var origin = cam;
-        var viewer = e.getCamera().getEntity();
+        var viewer = camera.getEntity();
         if (viewer != null) {
             origin = new net.minecraft.world.phys.Vec3(net.minecraft.util.Mth.lerp(partial, viewer.xOld, viewer.getX()),
                     net.minecraft.util.Mth.lerp(partial, viewer.yOld, viewer.getY()), net.minecraft.util.Mth.lerp(partial, viewer.zOld, viewer.getZ()));
@@ -401,14 +413,12 @@ public final class ClientEvents1122 {
         var buffers = mc.renderBuffers().bufferSource();
         // turned to the camera (rebuilt: Forge 1.20.1's AFTER_LEVEL pose stack holds no camera rotation), from the legacy origin
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pushIdentityModelView();
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.afterLevelPose(e.getCamera());
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.afterLevelPose(camera);
         pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         try {
-            RenderShift1122.worldLast = true;
-            post(new RenderWorldLastEvent(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$renderGlobal(legacyMc()), partial), "RenderWorldLastEvent");
+            draw.run();
         } finally {
-            RenderShift1122.worldLast = false;
             RenderContext.end();
             buffers.endBatch();
             org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.popIdentityModelView();

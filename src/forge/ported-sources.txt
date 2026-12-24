@@ -2836,6 +2836,7 @@ org/kylepitcock/legacyconnector/v1_12_2/client/Sprites1122.java
 org/kylepitcock/legacyconnector/v1_12_2/client/VanillaOverrideRenderer1122.java
 org/kylepitcock/legacyconnector/v1_12_2/client/VariantModel1122.java
 org/kylepitcock/legacyconnector/v1_12_2/compat/OrbBoomPasses1122.java
+org/kylepitcock/legacyconnector/v1_12_2/compat/srparasites/SrpBlizzard1122.java
 org/kylepitcock/legacyconnector/v1_12_2/compat/srparasites/SrpStationary1122.java
 org/kylepitcock/legacyconnector/v1_12_2/dimension/Dimensions1122.java
 org/kylepitcock/legacyconnector/v1_12_2/dimension/LegacyBiomeSource1122.java
@@ -5727,6 +5728,7 @@ org/kylepitcock/legacyconnector/mixin/compat/SodiumSliceHeldFluidMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/ThermalDuctSubtypeMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/UniDictIeIntegrationGuardMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/UniversalTweaksDimensionUnloadMixin.java
+org/kylepitcock/legacyconnector/mixin/compat/SrpBlizzardSkyMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/ZenNativePackageTraversalMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/ZenNativeShimUpcastMixin.java
 org/kylepitcock/legacyconnector/mixin/compat/ZenNativeWrapperCasterMixin.java

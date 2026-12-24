@@ -339,6 +339,7 @@
     "ClientPacketListenerHookModern1122Mixin",
     "LightTextureHook1122Mixin",
     "LevelRendererWeatherHook1122Mixin",
+    "compat.SrpBlizzardSkyMixin",
     "LocalPlayerElytraHook1122Mixin",
     "ClientBlockChangeHookMixin",
     "ClientChatHookMixin",
