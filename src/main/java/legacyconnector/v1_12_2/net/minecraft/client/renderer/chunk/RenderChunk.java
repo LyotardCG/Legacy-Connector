@@ -37,6 +37,11 @@ public class RenderChunk {
     private int mcc$frameIndex = -1;
     /** Detached: the compiled chunk legacy code set. */
     private CompiledChunk mcc$detachedCompiled = CompiledChunk.DUMMY;
+    /** Detached: 1.12's update flags (a new chunk needs its first compile). */
+    private volatile boolean mcc$detachedDirty = true;
+    private volatile boolean mcc$detachedImmediate;
+    /** Detached and outside the game's grid: the section compiled and drawn for it in a second view. Render thread. */
+    private org.kylepitcock.legacyconnector.client.DetachedSection mcc$own;
     /** A view: the last compiled section seen and its view; a compile's fresh compiled chunk waiting for the section it produced. */
     private ChunkRenderDispatcher.CompiledChunk mcc$seen;
     private CompiledChunk mcc$seenView;
@@ -78,6 +83,57 @@ public class RenderChunk {
         return mcc$index;
     }
 
+    /**
+     * Phantom: the section's box in the world ({@link #mcc$get$boundingBox}): the 1.21 section's box for a view, the box at the position
+     * legacy code gave a detached chunk ({@link #setPosition}).
+     */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB boundingBox;
+
+    public static legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB mcc$get$boundingBox(RenderChunk rc) {
+        ChunkRenderDispatcher.RenderChunk section = rc.mcc$section();
+        if (section != null) {
+            net.minecraft.world.phys.AABB b = section.getBoundingBox();
+            return new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
+        }
+        BlockPos p = rc.mcc$detachedPosition;
+        return new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(p.getX(), p.getY(), p.getZ(), p.getX() + 16, p.getY() + 16, p.getZ() + 16);
+    }
+
+    /** The box follows the section's position; setting it does nothing (1.12 set it only from setPosition). */
+    public static void mcc$set$boundingBox(RenderChunk rc, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB box) {
+    }
+
+    /**
+     * Phantom: the 1.12 compile task of this chunk while one is queued or running ({@link #mcc$get$compileTask}). The 1.21 game compiles its
+     * sections in its own tasks, which are no 1.12 task: null, which 1.12 code reads as "no compile in flight" (it may ask for one).
+     */
+    @Deprecated
+    public ChunkCompileTaskGenerator compileTask;
+
+    public static ChunkCompileTaskGenerator mcc$get$compileTask(RenderChunk rc) {
+        return null;
+    }
+
+    public static void mcc$set$compileTask(RenderChunk rc, ChunkCompileTaskGenerator task) {
+    }
+
+    /**
+     * 1.12 freed the chunk's vertex buffers and stopped its compile. A view's section belongs to the game (its buffers stay); a detached chunk
+     * loses what legacy code compiled into it.
+     */
+    public void deleteGlResources() {
+        if (mcc$section == null) {
+            synchronized (this) {
+                mcc$detachedCompiled = CompiledChunk.DUMMY;
+            }
+            if (mcc$own != null) {
+                if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) mcc$releaseOwn();
+                else com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(this::mcc$releaseOwn);
+            }
+        }
+    }
+
     public BlockPos getPosition() {
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section == null) return mcc$detachedPosition;
@@ -96,6 +152,7 @@ public class RenderChunk {
             // coremod hook site (no-op unless listed)
             if (CoremodSitesR8B1122.SECTION_MOVED.listed() && CoremodSitesR8B1122.SECTION_MOVED.active()) CoremodSitesR8B1122.SECTION_MOVED.fire(this, x, y, z);
             mcc$detachedPosition.setPos(x, y, z);
+            if (mcc$own != null) mcc$own.moveTo(x, y, z);
         }
     }
 
@@ -158,23 +215,62 @@ public class RenderChunk {
     }
 
     public void setNeedsUpdate(boolean immediate) {
+        if (mcc$section == null) {
+            mcc$detachedImmediate |= immediate;
+            mcc$detachedDirty = true;
+            org.kylepitcock.legacyconnector.client.DetachedSection own = mcc$own;
+            if (own != null) own.markDirty();
+            return;
+        }
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section != null) section.setDirty(immediate);
     }
 
     public void clearNeedsUpdate() {
+        if (mcc$section == null) {
+            mcc$detachedDirty = false;
+            mcc$detachedImmediate = false;
+            return;
+        }
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         if (section != null) section.setNotDirty();
     }
 
     public boolean needsUpdate() {
+        if (mcc$section == null) return mcc$detachedDirty;
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         return section != null && section.isDirty();
     }
 
     public boolean needsImmediateUpdate() {
+        if (mcc$section == null) return mcc$detachedDirty && mcc$detachedImmediate;
         ChunkRenderDispatcher.RenderChunk section = mcc$section();
         return section != null && section.isDirty() && section.isDirtyFromPlayer();
+    }
+
+    /**
+     * Detached: the section compiled and drawn for this chunk in a second view while it is outside the game's grid (made on first use, render
+     * thread); null for a view of a game section.
+     */
+    public org.kylepitcock.legacyconnector.client.DetachedSection mcc$own() {
+        if (mcc$section != null) return null;
+        if (mcc$own == null) {
+            mcc$own = org.kylepitcock.legacyconnector.client.DetachedSection.create(this, mcc$detachedPosition.getX(), mcc$detachedPosition.getY(),
+                    mcc$detachedPosition.getZ());
+        }
+        return mcc$own;
+    }
+
+    /** Detached: the section made for this chunk, if any. */
+    public org.kylepitcock.legacyconnector.client.DetachedSection mcc$ownIfAny() {
+        return mcc$own;
+    }
+
+    /** Detached: frees the section made for this chunk (its place is in the game's grid now, or the chunk was freed). Render thread. */
+    public void mcc$releaseOwn() {
+        org.kylepitcock.legacyconnector.client.DetachedSection own = mcc$own;
+        mcc$own = null;
+        if (own != null) own.release();
     }
 
     /** 1.12: starts a layer's buffer (quads in the block format) with its origin at the section's corner. */

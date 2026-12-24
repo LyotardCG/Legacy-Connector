@@ -1,0 +1,4 @@
+# Forge 1.10.2 -> 1.11.2 class renames, on top of forward/1.11.2/class-renames.tsv (old<TAB>new, internal names). A 1.10.2 jar is translated as a 1.12.2 jar (LegacyVersion.V1_10_2, a source version).
+# Targets are checked against legacy/1.12.2/hierarchy.txt by Forward1102Test. Classes later versions removed are not listed (they are synthesized).
+# 1.11 made the nested banner pattern enum a top-level class
+net/minecraft/tileentity/TileEntityBanner$EnumBannerPattern	net/minecraft/tileentity/BannerPattern

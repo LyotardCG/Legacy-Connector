@@ -1,0 +1,34 @@
+# The Aether 1.20.1 title screens: its own menu draws Forge's title-screen update mark (an AetherModUpdateIndicator, a Forge
+# TitleScreenModUpdateIndicator subclass, which NeoForge 1.21.1 dropped: the layer's stand-in), and its vanilla-left menu reads 1.20.1's
+# TitleScreen.warningLabel through an accessor (gone in 1.21.1: answered with null, no label). Both used to throw on every frame.
+mods: 1.20.1 aether-1.20.1-1.5.2-neoforge
+mods: 1.20.1 curios-forge-5.14.1
+title
+wait 20
+# menus are picked through Cumulus (the library swaps any title screen for its active menu; its menu option is off by default, and a menu shows only while the active-menu option names it)
+expect ^menus on$ :: (function(){Java.type('com.aetherteam.cumulus.CumulusConfig').CLIENT.enable_menu_api.set(true);return 'menus on';})()
+expect ^aether menu$ :: (function(){Java.type('com.aetherteam.cumulus.CumulusConfig').CLIENT.active_menu.set('aether:the_aether');var H=Java.type('com.aetherteam.cumulus.client.CumulusClient').MENU_HELPER;var m=Java.type('com.aetherteam.aether.api.AetherMenus').THE_AETHER.get();H.setActiveMenu(m);mc.setScreen(H.applyMenu(m));return 'aether menu';})()
+wait 5
+expect AetherTitleScreen :: mc.screen.getClass().getName()
+shot aether1201-title-menu
+# the menu fades its buttons in: they show after a few seconds (wait counts ticks)
+wait 300
+shot aether1201-title-menu-15s
+expect ^vanilla left$ :: (function(){Java.type('com.aetherteam.cumulus.CumulusConfig').CLIENT.active_menu.set('aether:minecraft_left');var H=Java.type('com.aetherteam.cumulus.client.CumulusClient').MENU_HELPER;var m=Java.type('com.aetherteam.aether.api.AetherMenus').MINECRAFT_LEFT.get();H.setActiveMenu(m);mc.setScreen(H.applyMenu(m));return 'vanilla left';})()
+wait 5
+expect VanillaLeftTitleScreen :: mc.screen.getClass().getName()
+shot aether1201-title-left
+# Cumulus Menus (nested in the Aether) themes the menus by writing 1.20.1's menu textures through static @Mutable accessors: Screen.BACKGROUND_LOCATION and
+# CreateWorldScreen.LIGHT_DIRT_BACKGROUND / HEADER_SEPERATOR / FOOTER_SEPERATOR. 1.21.1 removed those fields, so the setters were soft-linked no-ops and
+# the themed menus kept vanilla's textures. The accessors now store into MenuBackgrounds1201, and the layer draws the stored textures where 1.21.1 draws the
+# menu background, the world creation background and the separators. Steps: apply a theme made of the Aether's own textures through Cumulus's API, read
+# what the accessors stored, open the world creation screen and theme it again (Cumulus puts its active theme back when a menu
+# opens; the pack's is vanilla), screenshot, then reset the theme to vanilla.
+expect ^theme bg=aether:textures/gui/title/options_background\.png dirt=aether:textures/gui/title/light_sentry_background\.png header=aether:textures/gui/title/header_separator\.png footer=aether:textures/gui/title/footer_separator\.png$ :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');var B=Java.type('com.aetherteam.cumulus.api.Menu$Background');var bg=new B().regularBackground(RL.parse('aether:textures/gui/title/options_background.png')).darkBackground(RL.parse('aether:textures/gui/title/light_sentry_background.png')).headerSeparator(RL.parse('aether:textures/gui/title/header_separator.png')).footerSeparator(RL.parse('aether:textures/gui/title/footer_separator.png'));B.apply(bg);var M=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.MenuBackgrounds1201');return 'theme bg='+M.menuBackgroundLocation()+' dirt='+M.lightDirtBackground()+' header='+M.headerSeparator()+' footer='+M.footerSeparator();})()
+expect ^opened CreateWorldScreen$ :: (function(){Java.type('net.minecraft.client.gui.screens.worldselection.CreateWorldScreen').openFresh(mc,mc.screen);var RL=Java.type('net.minecraft.resources.ResourceLocation');var B=Java.type('com.aetherteam.cumulus.api.Menu$Background');B.apply(new B().regularBackground(RL.parse('aether:textures/gui/title/options_background.png')).darkBackground(RL.parse('aether:textures/gui/title/light_sentry_background.png')).headerSeparator(RL.parse('aether:textures/gui/title/header_separator.png')).footerSeparator(RL.parse('aether:textures/gui/title/footer_separator.png')));return 'opened '+(mc.screen==null?'none':mc.screen.getClass().getSimpleName());})()
+wait 40
+expect ^state level=null dirt=aether:textures/gui/title/light_sentry_background\.png$ :: (function(){var M=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.MenuBackgrounds1201');return 'state level='+(mc.level==null?'null':'set')+' dirt='+M.writtenLightDirt();})()
+shot cumulus-create-world
+wait 40
+expect ^reset bg=minecraft:textures/gui/menu_background\.png header=minecraft:textures/gui/header_separator\.png drawn=minecraft:textures/gui/header_separator\.png$ :: (function(){var B=Java.type('com.aetherteam.cumulus.api.Menu$Background');B.reset();var M=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.MenuBackgrounds1201');var S=Java.type('net.minecraft.client.gui.screens.Screen');mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.TitleScreen'))());return 'reset bg='+M.menuBackgroundLocation()+' header='+M.headerSeparator()+' drawn='+M.headerSeparatorOr(S.HEADER_SEPARATOR);})()
+logabsent TitleScreenModUpdateIndicator|getWarningLabel|TitleScreen\$WarningLabel|SoftLinkException|cumulus_menus: member missing in 1.21.1

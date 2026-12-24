@@ -75,6 +75,8 @@ public final class ClientEvents1122 {
         bus.addListener(ClientEvents1122::onBossBar);
         bus.addListener(ClientEvents1122::onStage);
         bus.addListener(ClientEvents1122::onHighlight);
+        // after the legacy highlight event: a handler that drew its own outline has canceled it
+        bus.addListener(ClientEvents1122::onSelectedBox);
         bus.addListener(ClientEvents1122::onLivingPre);
         bus.addListener(ClientEvents1122::onLivingPost);
         bus.addListener(ClientEvents1122::onPlayerPre);
@@ -95,6 +97,8 @@ public final class ClientEvents1122 {
         bus.addListener(ClientEvents1122::onSoundSource);
         bus.addListener(ClientEvents1122::onStreamingSource);
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> tickMusic());
+        // packets an item's onBlockStartBreak sent outside a prediction still go out
+        bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> org.kylepitcock.legacyconnector.v1_12_2.bridge.StartBreak1122.flush());
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> postPushOut());
         // Forge 1.20.1 has no SelectMusicEvent: drop vanilla's music sounds (plain SimpleSoundInstance; legacy ones are a subclass) while a mod's ticker owns the music
         bus.addListener((net.minecraftforge.client.event.sound.PlaySoundEvent e) -> {
@@ -139,15 +143,16 @@ public final class ClientEvents1122 {
     /** Posts and reports a failing handler once per kind of failure; returns whether the event was cancelled. */
 
     /**
-     * A handler of a mod with a shifted deep-layer generator draws what that pass computed (legacy y, the floor at 0): moved down by the
-     * dimension's floor so it lines up with the blocks the pass placed (CustomOreGen's wireframes were 64 blocks above their veins).
+     * A handler of a mod with a shifted deep-layer generator that draws what that pass computed (legacy y, the floor at 0): moved down by the
+     * dimension's floor so it lines up with the blocks the pass placed. Only mods {@link RenderShift1122#shiftsWorldLast} names (none in the
+     * generic layer): other mods with shifted generators draw live positions there (Embers' particles were 64 blocks under the ground).
      * Returns whether a matrix was pushed, to be undone by {@link #exitOwner}.
      */
     public static boolean enterOwner(Object container) {
         if (!RenderShift1122.worldLast || !(container instanceof org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 c)) return false;
         var level = Minecraft.getInstance().level;
-        if (level == null || level.getMinBuildHeight() >= 0
-                || !org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.hasShiftedGenerator(c.getModId())) return false;
+        if (level == null || level.getMinBuildHeight() >= 0 || !RenderShift1122.shiftsWorldLast(c.getModId(),
+                org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldGenBridge1122.hasShiftedGenerator(c.getModId()))) return false;
         RenderContext.push();
         RenderContext.translate(0, level.getMinBuildHeight(), 0);
         return true;
@@ -458,6 +463,21 @@ public final class ClientEvents1122 {
         }
     }
 
+    /** A block whose mod overrides {@code getSelectedBoundingBox}: the outline is that box, as 1.12 drew it (the modern one is the shape). */
+    private static void onSelectedBox(net.minecraftforge.client.event.RenderHighlightEvent.Block e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        var pos = e.getTarget().getBlockPos();
+        var state = mc.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockHostBase host)) return;
+        var box = host.mcc$core().mcc$selectedBox(state, mc.level, pos);
+        if (box == null) return;
+        var cam = e.getCamera().getPosition();
+        net.minecraft.client.renderer.LevelRenderer.renderLineBox(e.getPoseStack(), e.getMultiBufferSource().getBuffer(net.minecraft.client.renderer.RenderType.lines()),
+                box.move(-cam.x, -cam.y, -cam.z), 0.0F, 0.0F, 0.0F, 0.4F);
+        e.setCanceled(true);
+    }
+
     /** The entity's position relative to the camera, as 1.12's renderers got it. */
     private static double[] relative(net.minecraft.world.entity.Entity entity, float partial) {
         var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -493,23 +513,29 @@ public final class ClientEvents1122 {
         }
         var cam = atCamera(e.getPoseStack(), at);
         var before = new org.joml.Matrix4f(cam.last().pose());
+        org.joml.Matrix4f left;
+        org.joml.Matrix3f leftNormal;
         RenderContext.beginWorld(cam, e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
         try {
             if (post(new RenderLivingEvent.Pre<>(living, renderer, partial, at[0], at[1], at[2]), "living render")) {
                 e.setCanceled(true);
                 return;
             }
+            // what the Pre handlers left, read before the name-tag event (its handlers push their own label transforms, which 1.12 applied to
+            // the label only) and before RenderContext.end(), which pops every matrix a handler left pushed
+            left = new org.joml.Matrix4f(cam.last().pose());
+            leftNormal = new org.joml.Matrix3f(cam.last().normal());
             if (wants(RenderLivingEvent.Specials.Pre.class)) post(new RenderLivingEvent.Specials.Pre<>(living, renderer, at[0], at[1], at[2]), "living specials");
         } finally {
             RenderContext.end();
         }
         // Forward any matrix transform a RenderLivingEvent.Pre handler left on the stack (e.g. GlStateManager.pushMatrix + scale/translate
         // for entity resizing) onto the modern PoseStack, and pop it in onLivingPost.
-        boolean pushed = !cam.last().pose().equals(before, 1e-5f);
+        boolean pushed = !left.equals(before, 1e-5f);
         if (pushed) {
             e.getPoseStack().pushPose();
-            e.getPoseStack().last().pose().set(cam.last().pose()).translate((float) at[0], (float) at[1], (float) at[2]);
-            e.getPoseStack().last().normal().set(cam.last().normal());
+            e.getPoseStack().last().pose().set(left).translate((float) at[0], (float) at[1], (float) at[2]);
+            e.getPoseStack().last().normal().set(leftNormal);
         }
         LIVING_POSE_PUSHED.push(pushed);
         if (biped != null && humanoid != null) {

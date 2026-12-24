@@ -1,0 +1,16 @@
+# 1.20.1 ResourceLocationArgument.getItemModifier(context, name) (B2 G3-6, c08efc5d6): item modifiers are the reloadable ITEM_MODIFIER
+# registry in 1.21.1; with no row "/curios replace ... from entity-vanilla <source> <slot> <modifier>" failed. A world datapack adds
+# lc:named (set_name) and gives players a ring slot (a bare Curios assigns none). Curios rebuilds a joined player's slots after /reload
+# only from the slots it already had (its readTag skips an empty list), so the step first resets the player's curios inventory through
+# Curios' own ICuriosItemHandler.reset(). The command then copies the held diamond into the ring slot through lc:named: the stored
+# item carries the name, and an unknown modifier id is still refused.
+mods: 1.20.1 curios-forge-5.14.1
+wait 40
+expect ^PACK ok$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var LR=Java.type('net.minecraft.world.level.storage.LevelResource');var F=Java.type('java.nio.file.Files');var d=server.getWorldPath(LR.DATAPACK_DIR).resolve('lcmod');F.createDirectories(d.resolve('data/lc/item_modifier'));F.writeString(d.resolve('pack.mcmeta'),'{"pack":{"pack_format":48,"description":"lc"}}');F.createDirectories(d.resolve('data/lc/curios/entities'));F.writeString(d.resolve('data/lc/curios/entities/lc_player.json'),'{"entities":["player"],"slots":["ring"]}');F.writeString(d.resolve('data/lc/item_modifier/named.json'),'{"function":"minecraft:set_name","name":"LC modified","target":"custom_name"}');return 'PACK ok';}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,15);k++){o+=' | '+st[k];}return o;}}})).get()
+cmd /reload
+wait 40
+cmd /datapack enable "file/lcmod"
+wait 20
+cmd /item replace entity @s weapon.mainhand with minecraft:diamond
+wait 10
+expect ^CURIO n=1 item=minecraft:diamond name=LC modified unknown=refused$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var p=server.getPlayerList().getPlayers().get(0);var src=server.createCommandSourceStack().withEntity(p).withPermission(4);var disp=server.getCommands().getDispatcher();Java.type('top.theillusivec4.curios.api.CuriosApi').getCuriosInventory(p).resolve().get().reset();var n=disp.execute('curios replace ring 0 '+p.getScoreboardName()+' from entity-vanilla '+p.getScoreboardName()+' weapon.mainhand lc:named',src);var bad='ok';try{disp.execute('curios replace ring 0 '+p.getScoreboardName()+' from entity-vanilla '+p.getScoreboardName()+' weapon.mainhand lc:missing',src);bad='accepted';}catch(e){bad='refused';}var io=Java.type('top.theillusivec4.curios.api.CuriosApi').getCuriosInventory(p).resolve();if(!io.isPresent())return 'CURIO n='+n+' noinventory unknown='+bad;var inv=io.get();var ho=inv.getStacksHandler('ring');if(!ho.isPresent())return 'CURIO n='+n+' nohandler '+inv.getCurios().keySet()+' unknown='+bad;var st=ho.get().getStacks().getStackInSlot(0);return 'CURIO n='+n+' item='+st.getItem()+' name='+st.getHoverName().getString()+' unknown='+bad;}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,15);k++){o+=' | '+st[k];}return o;}}})).get()

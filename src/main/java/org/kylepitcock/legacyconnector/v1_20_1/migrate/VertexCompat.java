@@ -52,14 +52,46 @@ public final class VertexCompat {
         return c.setOverlay(packedOverlay);
     }
 
+    /**
+     * A legacy caller ends each vertex with {@code endVertex()} after the normal. On a 1.20.1 mod's own consumer, {@code setNormal} is the bridge that
+     * also ends the vertex (for 1.21.1 callers, which end none), so the vertex would be ended twice (a consumer writing into memory it sized for the
+     * vertex count overflows halfway): the mod's own {@code normal(FFF)} is called, and the caller's {@link #endVertex} ends the vertex once.
+     */
     public static VertexConsumer normal(VertexConsumer c, float x, float y, float z) {
+        java.lang.invoke.MethodHandle own = c == null ? null : MOD_NORMAL.get(c.getClass()).orElse(null);
+        if (own != null) {
+            try {
+                return (VertexConsumer) own.invoke(c, x, y, z);
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable t) {
+                throw new IllegalStateException(t);
+            }
+        }
         return c.setNormal(x, y, z);
     }
 
     public static VertexConsumer normal(VertexConsumer c, Matrix3f normalMatrix, float x, float y, float z) {
         Vector3f v = normalMatrix.transform(x, y, z, new Vector3f());
-        return c.setNormal(v.x(), v.y(), v.z());
+        return normal(c, v.x(), v.y(), v.z());
     }
+
+    /** A 1.20.1 mod consumer's own {@code normal(FFF)}, when it also has its own {@code endVertex()} (see {@link #normal(VertexConsumer, float, float, float)}). */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> MOD_NORMAL = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            if (MOD_END_VERTEX.get(type).isEmpty()) return java.util.Optional.empty();
+            try {
+                java.lang.reflect.Method m = type.getMethod("normal", float.class, float.class, float.class);
+                String n = m.getDeclaringClass().getName();
+                if (!VertexConsumer.class.isAssignableFrom(m.getReturnType()) || n.startsWith("net.minecraft.") || n.startsWith("com.mojang.")
+                        || n.startsWith("net.neoforged.") || n.startsWith("org.kylepitcock.")) return java.util.Optional.empty();
+                return java.util.Optional.of(java.lang.invoke.MethodHandles.publicLookup().unreflect(m));
+            } catch (NoSuchMethodException | IllegalAccessException | RuntimeException e) {
+                return java.util.Optional.empty();
+            }
+        }
+    };
 
     private static final java.util.Map<VertexConsumer, int[]> DEFAULT_COLORS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private static volatile boolean anyDefaultColor;

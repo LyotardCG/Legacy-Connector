@@ -27,6 +27,8 @@ public class LegacyMenu extends AbstractContainerMenu {
     /** Whether the legacy container class overrides slotClick: every click then goes through it (it may swallow or rewrite them). */
     private final boolean overridesSlotClick;
     private boolean inSlotClick;
+    /** Whether the legacy container class overrides retrySlotClick: shift-clicks then run 1.7.10's algorithm, which calls it (see {@link #legacyQuickMove}). */
+    private final boolean overridesRetrySlotClick;
     /** The container comes from a Minecraft 1.4.7 (or 1.2.5) mod: its slotClick knows only the click modes 0 to 3. */
     private final boolean preDragEra;
 
@@ -36,6 +38,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         this.clientGui = clientGui;
         this.player = playerInventory.player;
         this.overridesSlotClick = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "slotClick", int.class, int.class, int.class, EntityPlayer.class);
+        this.overridesRetrySlotClick = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "retrySlotClick", int.class, int.class, boolean.class, EntityPlayer.class);
         this.preDragEra = isPreDragEraClass(legacy.getClass());
         legacy.windowId = windowId;
         legacy.mcc$menu = this;
@@ -99,6 +102,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         if (slotId >= 0 && slotId < slots.size() && getSlot(slotId) instanceof LegacySlot slot
                 && slot.isAm2SpellBook() && swapAm2SpellBook(slot, button, type, player)) return;
         if (!overridesSlotClick || inSlotClick || mustRunModern(preDragEra, type)) {
+            if (type == ClickType.QUICK_MOVE && legacyQuickMove(slotId, button, player)) return;
             super.clicked(slotId, button, type, player);
             return;
         }
@@ -116,6 +120,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         for (var r : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
             if (r.mainClass == null || r.mainClass.getModule() != cls.getModule() || r.mainClass.getClassLoader() != loader) continue;
             String v = r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : r.version;
+            if ("1.3.2".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_3_2;
             if ("1.2.5".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_2_5;
             if ("1.7.2".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_7_2;
             if ("1.4.7".equals(v)) return org.kylepitcock.legacyconnector.api.LegacyVersion.V1_4_7;
@@ -138,7 +143,7 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     /** 1.4.7 and older containers have no click modes 4 (throw), 5 (drag split, arrived in 1.5) and 6 (collect). */
     static boolean isPreDragEra(org.kylepitcock.legacyconnector.api.LegacyVersion version) {
-        return version == org.kylepitcock.legacyconnector.api.LegacyVersion.V1_4_7 || version == org.kylepitcock.legacyconnector.api.LegacyVersion.V1_2_5;
+        return version == org.kylepitcock.legacyconnector.api.LegacyVersion.V1_4_7 || version == org.kylepitcock.legacyconnector.api.LegacyVersion.V1_2_5 || version == org.kylepitcock.legacyconnector.api.LegacyVersion.V1_3_2;
     }
 
     /**
@@ -197,8 +202,24 @@ public class LegacyMenu extends AbstractContainerMenu {
         }
     }
 
+    /**
+     * A shift-click of a container that overrides {@code retrySlotClick}, as 1.2.5 to 1.7.10's {@code Container.slotClick} ran it: one
+     * {@code transferStackInSlot}, then, while the slot still holds the item that moved, {@code retrySlotClick} (by default another shift-click
+     * of the slot, which is how vanilla repeated the transfer). Containers override it to stop the repeat or do it their own way; the
+     * modern loop (repeat {@code quickMoveStack} while it moves the same item) never called it. Returns false when the modern loop should run.
+     */
+    private boolean legacyQuickMove(int slotId, int button, Player player) {
+        if (!overridesRetrySlotClick || slotId < 0 || slotId >= slots.size()) return false;
+        var slot = getSlot(slotId);
+        if (!slot.mayPickup(player)) return true;
+        var moved = quickMoveStack(player, slotId);
+        if (!moved.isEmpty() && slot.hasItem() && slot.getItem().getItem() == moved.getItem()) legacy.retrySlotClick(slotId, button, true, legacyPlayer(player));
+        return true;
+    }
+
     /** The modern click algorithm, for {@code Container.slotClick} to fall back to. */
     public void mcc$modernClick(int slotId, int button, int mode, EntityPlayer legacyPlayer) {
+        if (mode == 1 && legacyQuickMove(slotId, button, player)) return;
         var types = ClickType.values();
         super.clicked(slotId, button, mode >= 0 && mode < types.length ? types[mode] : ClickType.PICKUP, player);
     }

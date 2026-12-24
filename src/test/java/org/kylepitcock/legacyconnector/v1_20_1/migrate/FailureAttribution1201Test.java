@@ -32,6 +32,31 @@ class FailureAttribution1201Test {
         assertEquals("NullPointerException: boom", FailureAttribution1201.describe(new IllegalStateException("outer", new NullPointerException("boom"))));
     }
 
+    private static StackTraceElement frame(String module, String cls) {
+        return new StackTraceElement("TRANSFORMER", module, "1", cls, "m", "F.java", 1);
+    }
+
+    private static <T extends Throwable> T raisedAt(T t, StackTraceElement... frames) {
+        t.setStackTrace(frames);
+        return t;
+    }
+
+    /**
+     * A native mod's optional compat looks a member of another mod up by name and logs the failure itself: the legacy mod whose code was running further
+     * down the stack (it first touched the class with that compat) is not blamed. A missing implementation, or a lookup by Minecraft code, still counts.
+     */
+    @Test
+    void aNativeModsOwnFailedLookupIsNotTheLegacyModsMissingApi() {
+        StackTraceElement jdk = new StackTraceElement("java.lang.invoke.MemberName$Factory", "resolve", null, 1);
+        StackTraceElement iris = frame("iris", "net.example.shadows.ShadowRenderer");
+        StackTraceElement legacy = frame("legacymod", "legacy.mod.SkyRenderer");
+        Throwable lookup = raisedAt(new NoSuchMethodException("no such method"), jdk, iris, legacy);
+        lookup.initCause(raisedAt(new NoSuchMethodError("x.Y.z()V"), jdk, jdk, iris, legacy));
+        assertTrue(FailureAttribution1201.lookupFailedInNativeMod(lookup));
+        assertFalse(FailureAttribution1201.lookupFailedInNativeMod(raisedAt(new NoSuchMethodError("x"), frame("minecraft", "net.minecraft.A"), legacy)));
+        assertFalse(FailureAttribution1201.lookupFailedInNativeMod(raisedAt(new AbstractMethodError("x"), iris, legacy)));
+    }
+
     @Test
     void noTranslatedModOnTheStackBlamesNobody() {
         // frames of this test run on the app class loader, not FML's TRANSFORMER: no mod is named (a native mod is not either, see ModOwners1201)

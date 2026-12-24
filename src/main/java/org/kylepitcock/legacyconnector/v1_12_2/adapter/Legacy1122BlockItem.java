@@ -6,7 +6,8 @@ import net.minecraft.world.level.block.Block;
 
 /** The modern item of a 1.12.2 ItemBlock: places its modern block. */
 public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
-    private final Item legacy;
+    /** Volatile: a registry override rebinds it ({@link #mcc$rebind}). */
+    private volatile Item legacy;
     private final int meta;
 
     public Legacy1122BlockItem(Item legacy, Block block, Properties properties) {
@@ -28,6 +29,20 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
         return legacy;
     }
 
+    /** A registry override (1.12's ForgeRegistry) put another legacy item where this one's was: this modern item now runs it. */
+    public void mcc$rebind(Item replacement) {
+        this.legacy = replacement;
+        this.callbacks = null;
+        this.placementState = null;
+    }
+
+    @Override
+    public String getDescriptionId(ItemStack stack) {
+        // as Legacy1122Item: the stack's own key (an ItemBlock that adds the mod's namespace, a subtype's key); else the block's, as vanilla
+        String key = Legacy1122Item.stackKey(legacy, stack);
+        return key != null ? key : super.getDescriptionId(stack);
+    }
+
     @Override
     public net.minecraft.network.chat.Component getName(ItemStack stack) {
         net.minecraft.network.chat.Component name = ItemNames1122.name(legacy, stack, meta);
@@ -37,6 +52,7 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
     /** A mod ItemBlock with its own placement code places through it; otherwise the modern placement with the legacy placement state. */
     @Override
     public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        if (cb().placeOnSide && !cb().placeOnSide(context)) return net.minecraft.world.InteractionResult.FAIL;
         return cb().use ? cb().use(context) : super.useOn(context);
     }
 
@@ -102,7 +118,7 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
 
     // ------------------------------------------------------------------ hooks the legacy item overrides (see ItemCallbacks1122)
 
-    private ItemCallbacks1122 callbacks;
+    private volatile ItemCallbacks1122 callbacks;
 
     private ItemCallbacks1122 cb() {
         var c = callbacks;
@@ -181,6 +197,22 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
     public net.minecraft.world.InteractionResult interactLivingEntity(ItemStack stack, net.minecraft.world.entity.player.Player player,
             net.minecraft.world.entity.LivingEntity target, net.minecraft.world.InteractionHand hand) {
         return cb().interact ? cb().interact(stack, player, target, hand) : super.interactLivingEntity(stack, player, target, hand);
+    }
+
+    @Override
+    public net.minecraft.network.chat.Component getHighlightTip(ItemStack stack, net.minecraft.network.chat.Component displayName) {
+        return cb().highlightTip ? cb().highlightTip(stack, displayName) : super.getHighlightTip(stack, displayName);
+    }
+
+    /** The legacy item's own font for this stack (Forge's getFontRenderer), or null for the game's. */
+    public legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer mcc$fontRenderer(ItemStack stack) {
+        return cb().fontRenderer ? cb().fontRenderer(stack) : null;
+    }
+
+    @Override
+    public String getCreatorModId(ItemStack stack) {
+        String id = cb().creatorModId ? cb().creatorModId(stack) : null;
+        return id != null ? id : super.getCreatorModId(stack);
     }
 
     @Override

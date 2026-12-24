@@ -1,5 +1,6 @@
-# Thaumcraft 4 with its libraries
-1.7.10 Thaumcraft-1.7.10-4.2.3.5
-1.7.10 Baubles
-1.7.10 CodeChickenCore-1.7.10
-1.7.10 CodeChickenLib-1.7.10
+# Thaumcraft 4 with its libraries. Exact file names (picker.py pins them). blocks_ok 81 of 84 is TC4's own behaviour: its flux gas (x2) and
+# pure fluid blocks decay within the 60-tick self test window (same on base 9f63a0df4).
+1.7.10 Thaumcraft-1.7.10-4.2.3.5.jar
+1.7.10 Baubles-1.7.10-1.0.1.10.jar
+1.7.10 CodeChickenCore-1.7.10-1.0.7.47-universal.jar
+1.7.10 CodeChickenLib-1.7.10-1.1.3.138-universal.jar

@@ -23,6 +23,11 @@ public final class Ids {
         return RESERVED.contains(id) ? id + "_legacy" : id;
     }
 
+    /** Whether {@code id} is one of the ids legacy mods must not take ({@link #RESERVED}). */
+    public static boolean reserved(String id) {
+        return RESERVED.contains(id);
+    }
+
     /** Ids of modern mods that legacy mods must not take; see the loader's {@code LegacyModDecl.RESERVED}. */
     private static final java.util.Set<String> RESERVED = java.util.Set.of("computercraft", "journeymap");
 

@@ -1,5 +1,6 @@
 """Forge/FML hook shape check: methods of the Forge universal jar of a version vs the shim index.
 usage: forgegap.py <ver> <universal jar>"""
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import sys, re, subprocess, zipfile, pathlib, collections
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ver, jar = sys.argv[1], sys.argv[2]

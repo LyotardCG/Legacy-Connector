@@ -26,6 +26,20 @@ public final class VillageSelfTest {
 
     private static void run(MinecraftServer server) {
         var log = LoggerFactory.getLogger("LegacyConnector/VillageTest");
+        // generating and scanning a dozen villages takes ~40 s; with no legacy village handler there is nothing of a mod to find in them
+        // (the summary line keeps its shape, all zeros, for the suite metrics; -Dlegacyconnector.villageTestAlways=true runs it anyway)
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers().isEmpty()
+                && !org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyVillages1122.anyHandler()
+                && !org.kylepitcock.legacyconnector.core.flags.Flags.VILLAGE_TEST_ALWAYS.on()) {
+            log.info("VILLAGE TEST SUMMARY: 0 villages, 0 legacy pieces, 0 blocks of mods in them, 0 overlapping, 0 away from a street, 0 vanilla buildings (skipped: no legacy village handler registered)");
+            return;
+        }
+        for (var h : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyVillageAdditions.buildsVanillaPiece(h)) {
+                log.info("VILLAGE TEST: handler {} adds vanilla's own piece {}: the modern village keeps its own layout, so it builds nothing and the test does not wait for it",
+                        h.getClass().getName(), h.getComponentClass().getSimpleName());
+            }
+        }
         ServerLevel level = server.overworld();
         BlockPos found = level.findNearestMapStructure(StructureTags.VILLAGE, level.getSharedSpawnPos(), 60, false);
         if (found == null) {
@@ -91,7 +105,7 @@ public final class VillageSelfTest {
         java.util.Set<Long> seen = new java.util.HashSet<>();
         BlockPos origin = level.getSharedSpawnPos();
         BlockPos at = first;
-        int villages = 0, pieces = 0, modBlocks = 0, overlaps = 0, streetless = 0, vanillaPieces = 0;
+        int villages = 0, pieces = 0, modBlocks = 0, modBlocksInBoxes = 0, overlaps = 0, streetless = 0, vanillaPieces = 0;
         int[][] steps = {{2500, 0}, {0, 2500}, {-2500, 0}, {0, -2500}, {2500, 2500}, {-2500, -2500}, {2500, -2500}, {-2500, 2500}};
         // six villages, and on until every registered handler has built something (at most 14 villages)
         java.util.Set<String> built = new java.util.HashSet<>();
@@ -153,25 +167,48 @@ public final class VillageSelfTest {
                 var grown = new net.minecraft.world.level.levelgen.structure.BoundingBox(box.minX() - 1, box.minY() - 8, box.minZ() - 1, box.maxX() + 1, box.maxY() + 8, box.maxZ() + 1);
                 for (var s : streets) if (s.intersects(grown)) beside = true;
                 int overlapping = 0;
-                for (var o : all) if (o != p && o.getBoundingBox().intersects(box)) overlapping++;
+                java.util.List<String> overlapped = new java.util.ArrayList<>();
+                for (var o : all) {
+                    if (o == p || !o.getBoundingBox().intersects(box)) continue;
+                    // the water tiles under a village with legacy buildings (VillageAdditions.beard) place nothing: only their box
+                    // guides the terrain adaptation, so a building over them overlaps nothing
+                    if (o instanceof org.kylepitcock.legacyconnector.core.worldgen.LegacyMarkerPiece) continue;
+                    overlapping++;
+                    var ob = o.getBoundingBox();
+                    String what = o instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece ope ? ope.getElement().toString() : o.getClass().getSimpleName();
+                    if (overlapped.size() < 8) overlapped.add(what + " " + ob.minX() + " " + ob.minY() + " " + ob.minZ() + " to " + ob.maxX() + " " + ob.maxY() + " " + ob.maxZ());
+                }
+                if (overlapping > 0) log.info("VILLAGE TEST: {} overlaps: {}", element, overlapped);
                 pieces++;
-                for (int n : ns.values()) modBlocks += n;
+                int inBox = 0;
+                for (int n : ns.values()) inBox += n;
+                modBlocksInBoxes += inBox;
+                // the blocks the piece set itself (the box at the end also holds what neighbouring chunks' features wrote into it, which depends
+                // on the order chunks generate in); the box count when the piece was placed before the count started (an older world)
+                int own = org.kylepitcock.legacyconnector.core.worldgen.VillagePieceCount.placed(pe.getPosition(), pe.getRotation());
+                modBlocks += own >= 0 ? own : inBox;
                 overlaps += overlapping;
                 if (!beside) streetless++;
                 if (solid < 120) log.info("VILLAGE TEST: sparse piece {}: blocks {}", element, census);
-                log.info("VILLAGE TEST: village at {} {}: {} box {} {} {} to {} {} {}: {} solid blocks, mods {}, beside a street {}, overlapping pieces {}",
-                        at.getX(), at.getZ(), element, box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(), solid, ns, beside, overlapping);
+                log.info("VILLAGE TEST: village at {} {}: {} box {} {} {} to {} {} {}: {} solid blocks, mods {}, own {}, beside a street {}, overlapping pieces {}",
+                        at.getX(), at.getZ(), element, box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(), solid, ns, own, beside, overlapping);
             }
         }
         for (String m : missing(built)) log.info("VILLAGE TEST: handler {} built nothing in {} villages", m, villages);
+        log.info("VILLAGE TEST: blocks of mods in the legacy pieces' boxes at the end (with neighbouring chunks' features): {}", modBlocksInBoxes);
         log.info("VILLAGE TEST SUMMARY: {} villages, {} legacy pieces, {} blocks of mods in them, {} overlapping, {} away from a street, {} vanilla buildings",
                 villages, pieces, modBlocks, overlaps, streetless, vanillaPieces);
     }
 
-    /** The registered village creation handlers none of whose buildings is among the elements seen so far. */
+    /**
+     * The registered village creation handlers none of whose buildings is among the elements seen so far. Handlers that add one of vanilla's
+     * own 1.7.10 pieces are left out: the layer does not add those to the modern village ({@code LegacyVillageAdditions.buildsVanillaPiece}),
+     * so waiting for them only visits the most villages every time.
+     */
     private static java.util.List<String> missing(java.util.Set<String> built) {
         java.util.List<String> out = new java.util.ArrayList<>();
         for (var h : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyVillageAdditions.buildsVanillaPiece(h)) continue;
             String key = org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyVillagePoolElement.key(h);
             boolean seen = false;
             for (String e : built) if (e.contains("[" + key + " in ")) seen = true;

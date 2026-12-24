@@ -57,6 +57,43 @@ class Forward152GapsTest {
         }
     }
 
+    /** 1.4.7 / 1.5.2 bucket placement with the fizz position as doubles goes to the shim's (World, x, y, z) form. */
+    @Test
+    void bucketPlacementWithDoublesIsRedirected() {
+        for (LegacyVersion v : List.of(LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {
+            String[] rule = ForwardMembers.forVersion(v).callRules().get("net/minecraft/item/ItemBucket.tryPlaceContainedLiquid(Lnet/minecraft/world/World;DDDIII)Z");
+            assertNotNull(rule, v + " has no bucket redirect");
+            assertEquals("static", rule[4]);
+        }
+    }
+
+    /**
+     * The rail shape helper: 1.4.7 RailLogic and 1.5.2 / 1.6.4 BlockBaseRailLogic are the shim's inner BlockRailBase.Rail; its refresh is
+     * func_150655_a, and 1.4.7's constructor (a BlockRail first) takes the rail as the outer BlockRailBase.
+     */
+    @Test
+    void railLogicOfEveryEraIsTheShimsRail() {
+        String rail = "net/minecraft/block/BlockRailBase$Rail";
+        assertEquals(rail, org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.map(LegacyVersion.V1_4_7, "net/minecraft/src/RailLogic"));
+        assertEquals(rail, org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.map(LegacyVersion.V1_5_2, "net/minecraft/block/BlockBaseRailLogic"));
+        assertEquals(rail, org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.map(LegacyVersion.V1_6_4, "net/minecraft/block/BlockBaseRailLogic"));
+        assertTrue(hasMethod(rail, "func_150655_a", "(ZZ)V"));
+        assertEquals("func_150655_a", ForwardMembers.forVersion(LegacyVersion.V1_4_7).method("net/minecraft/src/RailLogic", "refreshTrackShape", "(ZZ)V", null));
+        for (LegacyVersion v : List.of(LegacyVersion.V1_6_4, LegacyVersion.V1_5_2))
+            assertEquals("func_150655_a", ForwardMembers.forVersion(v).method("net/minecraft/block/BlockBaseRailLogic", "func_94511_a", "(ZZ)V", null), v.toString());
+        String[] ctor = ForwardMembers.forVersion(LegacyVersion.V1_4_7).constructorRules()
+                .get(rail + ".<init>(Lnet/minecraft/block/BlockRail;Lnet/minecraft/world/World;III)V");
+        assertNotNull(ctor);
+        assertEquals("(Lnet/minecraft/block/BlockRailBase;Lnet/minecraft/world/World;III)V", ctor[3]);
+        assertEquals("args", ctor[4]);
+    }
+
+    /** 1.4.7's second explosion source reads the one 1.5 kept (the shim's DamageSource.explosion). */
+    @Test
+    void secondExplosionSourceIsTheExplosionSource() {
+        assertEquals("explosion", ForwardMembers.forVersion(LegacyVersion.V1_4_7).field("net/minecraft/util/DamageSource", "explosion2", null));
+    }
+
     @Test
     void constructorAndCallRulesAreLoaded() {
         for (LegacyVersion v : List.of(LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {

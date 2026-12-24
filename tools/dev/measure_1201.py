@@ -10,6 +10,7 @@ attributed). Result per mod: failed (phase of the last run it was in, first line
 "1.20.1 content registered" line) or constructed (no content registered). Written to <out>/<suite>.json and printed as a table.
 The jars are copied from the read-only folders by verify.sh; nothing is written back.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json, os, pathlib, re, socket, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

@@ -1,0 +1,58 @@
+# Issue 674 (Extrabiomes XL 3.16.4, 1.7.10): a mod's door (a BlockDoor subclass) was a full 1x1x2 block that never opened, its fence
+# gate item was drawn as a plank cube, and its dyes worked only where modern code reads the c:dyes tags (shulker boxes). The door and the
+# gate are placed with the player's own right-click; the door has 1.7.10's 3/16 shape and opens on right-click; the mod's dyes dye wool
+# (Forge 1.7.10's ore recipes); a 2x2 redwood grown with bone meal stands on its sapling columns. Shot: the gate item in hand and in the hotbar.
+mods: 1.7.10 extrabiomesxl_1.7.10-3.16.4
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /fill -8 149 -8 8 149 8 minecraft:grass_block
+cmd /fill -8 150 -8 8 175 8 minecraft:air
+cmd /tp @s 0.5 150 -1.5 0 60
+wait 40
+expect ^gave .*door :: (function(){var r='?';server.executeBlocking(function(){try{var LS=Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var p=server.getPlayerList().getPlayers().get(0);var st=(function(){var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var S=Java.type('net.minecraft.world.item.ItemStack');var it=BR.ITEM.keySet().iterator();var hit=null;while(it.hasNext()){var k=it.next();if(String(k.getNamespace()).toLowerCase().indexOf('extrabiomes')>=0&&String(k.getPath()).toLowerCase().indexOf('door')>=0){hit=k;break;}}return new S(BR.ITEM.get(hit),4);})();p.getInventory().setItem(0,st);r='gave '+BR.ITEM.getKey(st.getItem())+' x'+st.getCount();}catch(e){r='error '+e;}});return r;})()
+slot 0
+wait 5
+use
+wait 10
+expect door_\S+ shape AABB\[0.0, 0.0, 0.0\] -> \[1.0, 1.0, 0.1875\] \| 0,151,-1=door_\S+ shape AABB\[0.0, 0.0, 0.0\] -> \[1.0, 1.0, 0.1875\] :: (function(){var a=String((function(){var BP=Java.type('net.minecraft.core.BlockPos');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var l=server.overworld();var o=[];for(var y=150;y<=151;y++)for(var x=-1;x<=1;x++)for(var z=-1;z<=1;z++){var s=l.getBlockState(new BP(x,y,z));if(!s.isAir())o.push(x+','+y+','+z+'='+BR.BLOCK.getKey(s.getBlock()).getPath()+' shape '+s.getShape(l,new BP(x,y,z)).bounds());}return 'placed '+(o.join(' | ')||'nothing');})());log.info('PROBE674 '+a);return a;})()
+cmd /tp @s 0.5 150 -2.5 0 35
+wait 10
+slot 8
+wait 5
+use
+wait 10
+expect 0,150,-1=door_\S+ shape AABB\[\S+, 0.0, 0.0\] -> \[\S+, 1.0, 1.0\] :: (function(){var a=String((function(){var BP=Java.type('net.minecraft.core.BlockPos');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var l=server.overworld();var o=[];for(var y=150;y<=151;y++)for(var x=-1;x<=1;x++)for(var z=-1;z<=1;z++){var s=l.getBlockState(new BP(x,y,z));if(!s.isAir())o.push(x+','+y+','+z+'='+BR.BLOCK.getKey(s.getBlock()).getPath()+' shape '+s.getShape(l,new BP(x,y,z)).bounds());}return 'placed '+(o.join(' | ')||'nothing');})());log.info('PROBE674 '+a);return a;})()
+expect ^gave .*gate :: (function(){var r='?';server.executeBlocking(function(){try{var LS=Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var p=server.getPlayerList().getPlayers().get(0);var st=(function(){var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var S=Java.type('net.minecraft.world.item.ItemStack');var it=BR.ITEM.keySet().iterator();var hit=null;while(it.hasNext()){var k=it.next();if(String(k.getNamespace()).toLowerCase().indexOf('extrabiomes')>=0&&String(k.getPath()).toLowerCase().indexOf('gate')>=0){hit=k;break;}}return new S(BR.ITEM.get(hit),4);})();p.getInventory().setItem(1,st);r='gave '+BR.ITEM.getKey(st.getItem())+' x'+st.getCount();}catch(e){r='error '+e;}});return r;})()
+cmd /tp @s 3.5 150 -1.5 0 60
+wait 10
+slot 1
+wait 5
+use
+wait 10
+expect fencegate_\S+ shape AABB\[0.0, 0.0, 0.375\] -> \[1.0, 1.0, 0.625\] :: (function(){var a=String((function(){var BP=Java.type('net.minecraft.core.BlockPos');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var l=server.overworld();var o=[];for(var y=150;y<=151;y++)for(var x=2;x<=4;x++)for(var z=-1;z<=1;z++){var s=l.getBlockState(new BP(x,y,z));if(!s.isAir())o.push(x+','+y+','+z+'='+BR.BLOCK.getKey(s.getBlock()).getPath()+' shape '+s.getShape(l,new BP(x,y,z)).bounds());}return 'placed '+(o.join(' | ')||'nothing');})());log.info('PROBE674 '+a);return a;})()
+cmd /tp @s 1.5 151 -5.5 0 20
+wait 20
+shot door-and-gate
+expect DYE_BLACK=black_wool DYE_BLUE=blue_wool DYE_BROWN=brown_wool :: (function(){var a=String((function(){var E=Java.type('extrabiomes.lib.Element');var LS=Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var S=Java.type('net.minecraft.world.item.ItemStack');var CI=Java.type('net.minecraft.world.item.crafting.CraftingInput');var RT=Java.type('net.minecraft.world.item.crafting.RecipeType');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var L=Java.type('java.util.List');var l=server.overworld();var o=[];var names=['DYE_BLACK','DYE_BLUE','DYE_BROWN','DYE_WHITE'];for(var i=0;i<names.length;i++){var el=E[names[i]];if(!el.isPresent()){o.push(names[i]+' absent');continue;}var d=LS.mcc$toModern(el.get());var h=server.getRecipeManager().getRecipeFor(RT.CRAFTING,CI.of(2,1,L.of(d,new S(I.WHITE_WOOL))),l);o.push(names[i]+'='+(h.isPresent()?BR.ITEM.getKey(h.get().value().assemble(CI.of(2,1,L.of(d,new S(I.WHITE_WOOL))),l.registryAccess()).getItem()).getPath():'none'));}return 'dyes '+o.join(' ');})());log.info('PROBE674 '+a);return a;})()
+expect ^planted :: (function(){var r='?';server.executeBlocking(function(){try{var E=Java.type('extrabiomes.lib.Element');var W=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World');var w=W.mcc$wrap(server.overworld());var st=E.SAPLING_REDWOOD.get();var b=st.getItem().mcc$block();for(var dx=0;dx<2;dx++)for(var dz=0;dz<2;dz++)w.setBlock(4+dx,150,4+dz,b,st.getItemDamage(),3);r='planted';}catch(e){r='error '+e;}});return r;})()
+expect ^gave bone meal :: (function(){var r='?';server.executeBlocking(function(){var I=Java.type('net.minecraft.world.item.Items');var S=Java.type('net.minecraft.world.item.ItemStack');var p=server.getPlayerList().getPlayers().get(0);p.getInventory().setItem(2,new S(I.BONE_MEAL,64));r='gave bone meal';});return r;})()
+cmd /tp @s 4.5 151.6 2.5 0 50
+wait 10
+slot 2
+wait 5
+use
+wait 5
+use
+wait 5
+use
+wait 5
+use
+wait 5
+use
+wait 5
+use
+wait 20
+expect 150:\.\.\.\.\.LL\.\.LL\.\.\.\.\. 151:\.\.\.\.\.LL\.\.LL :: (function(){var BP=Java.type('net.minecraft.core.BlockPos');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var l=server.overworld();var o=[];for(var y=149;y<=155;y++){var row=[];for(var x=3;x<=6;x++)for(var z=3;z<=6;z++){var s=l.getBlockState(new BP(x,y,z));var p=BR.BLOCK.getKey(s.getBlock()).getPath();row.push(s.isAir()?'.':(p.indexOf('log')>=0?'L':(p.indexOf('dirt')>=0?'D':(p.indexOf('grass')>=0?'G':(p.indexOf('sapling')>=0?'S':'?')))));}o.push(y+':'+row.join(''));}var a='bonemeal '+o.join(' ');log.info('PROBE674 '+a);return a;})()
+cmd /tp @s 0.5 152 -12 0 5
+wait 40
+shot redwood-grown

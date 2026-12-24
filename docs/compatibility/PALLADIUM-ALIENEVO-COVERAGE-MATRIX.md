@@ -36,7 +36,7 @@ This inventory was grouped from exact original archive paths; each path remains 
 | Surface | Exact path group | Class/resource files | Compatibility review |
 |---|---|---:|---|
 | UI screens and overlays | `net/threetag/palladium/client/screen/`, `client/gui/`, `client/overlay/` | 64 classes | GUI list/screen/accessory/tailoring/widget adapters are inventoried; layout, scrolling, hitboxes, narration and custom AlienEvo panel remain runtime proof. |
-| Skin lookup and skin rendering | client class paths containing `skin` | 6 classes | `PlayerSkinFetcher1201` and `PalladiumCorePlayerSkin1201` are source-backed; lookup/cache/dynamic texture behavior remains runtime proof. |
+| Skin lookup and skin rendering | client class paths containing `skin` | 6 classes | Covered by the generic translations (the 1.20.1 `SkinManager` callback API, `LegacySkins`; `AddLayers.getSkins`/`getSkin(String)`, `ClientCompat`); the Palladium-specific passes were removed. Scenario `palladium1201-gecko-skin` loads a skin by player name. |
 | Models and renderers | `net/threetag/palladium/client/renderer/`, `client/model/` | 95 classes | Rotation, SuitStand, TrailSegment, BodyPart, render-layer, and GeckoLib compatibility adapters are inventoried; non-weapon rendering remains runtime proof. |
 | Animation APIs and classes | class paths containing `animation` or `animat` | 39 classes | Palladium animation/flight/player-animation and GeckoLib KubeJS integration surfaces are inventoried; GeckoLib-gated mixins and Player Animator dependency are listed separately. |
 | Animation resource paths | paths containing `/animations/` or `/animation/` | 18 files | Preserved in the full archive manifest; resource links and playback require fresh translated-artifact/game evidence. |
@@ -267,7 +267,7 @@ Palladium’s mixin plugin probes bytecode without loading candidate classes; it
 | Flight tick | `PalladiumFlightHandler1201` changes private `EntityDimensions.height` field access to public accessor | Tick an active flight ability repeatedly |
 | PalladiumCore overlays | Existing Forge overlay shim plus `PalladiumCoreOverlay1201` validator | Confirm ability bar/wheel HUD renders |
 | Lightning strike mixin | `PalladiumCoreLightningBoltMixin1201` declares exact shift allowance | Fresh report has no shift warning; mixin/event works |
-| Skin fetching | `PalladiumPlayerSkinFetcher1201`, `PalladiumCorePlayerSkin1201` | Skin lookup and dynamic rendering in world |
+| Skin fetching | generic (`LegacySkins`, `ClientCompat.getSkins`/`getSkin`) | Skin lookup and dynamic rendering in world (scenario `palladium1201-gecko-skin`) |
 | Addon packs | `PalladiumAddonPackManager1201` and resource adapter | Discover/list/enable AlienEvo/AFOMNI; real data/resources/scripts register |
 | GUI lists/screens | Selection/Powers/Accessory/Tailoring/Widget adapters | hitboxes, scroll, clipping, narration, layout at varied sizes |
 | Selector | `PalladiumMixinCompat1201` | positive and negated selector with real registered power |

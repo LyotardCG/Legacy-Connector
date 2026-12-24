@@ -94,10 +94,13 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
 
     /** Switches the post-processing chain off and frees it. */
     /**
-     * Draws the world: the modern renderer has drawn it already when legacy code gets here (a coremod hook that stands in for this call from
-     * {@code updateCameraAndRender} runs after the modern world draw, see CoremodSitesShader.RENDER_WORLD), so nothing is left to do.
+     * Draws the world from the render view entity into the bound framebuffer. The game draws its own view itself (a coremod hook that stands in
+     * for this call from {@code updateCameraAndRender} runs after the modern world draw, see CoremodSitesShader.RENDER_WORLD, and gets nothing to
+     * do here), so a mod calls this for a view of its own (a camera, a portal) into its framebuffer: {@code SecondView1710}, which draws it with
+     * the game's renderer and leaves the main view as it was.
      */
     public void renderWorld(float partialTicks, long finishTimeNano) {
+        org.kylepitcock.legacyconnector.v1_7_10.client.SecondView1710.renderWorld(partialTicks);
     }
 
     public void deactivateShader() {

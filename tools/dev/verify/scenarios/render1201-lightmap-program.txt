@@ -1,0 +1,8 @@
+# 1.20.1's position_tex_lightmap_color program and GameRenderer.getPositionTexLightmapColorShader (both gone in 1.20.5; the vertex format stayed):
+# the layer loads its copy with 1.20.1's attribute order and the alpha blending 1.20.1's program file asked for. This checks the program compiled
+# and is the 1.20.1 instance (a failed load falls back to the 1.16.5 instance of the same files, a plain ShaderInstance).
+# Any 1.20.1 mod enables the 1.20.1 client hooks. Jars: <test jars>.
+mods: 1.20.1 citadel-2.6.3-1.20.1
+wait 40
+expect ^lightmap=Blending attrs=\[Position, UV0, UV2, Color\] name=legacyconnector:position_tex_lightmap_color_1201$ :: (function(){try{var P=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.PositionTexLightmapColorClient1201');var sh=P.get();return 'lightmap='+sh.getClass().getSimpleName()+' attrs='+sh.getVertexFormat().getElementAttributeNames()+' name='+sh.getName();}catch(e){return 'error '+e;}})()
+logabsent Could not load the 1.20.1 position_tex_lightmap_color shader

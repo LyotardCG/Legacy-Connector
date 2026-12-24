@@ -259,7 +259,7 @@ public class RenderGlobal {
     }
 
     /** {@link #damagedBlocks}: the modern renderer's blocks being broken, as 1.7.10 progress entries (read only). */
-    private static final class DamagedBlocks extends java.util.AbstractMap<Integer, DestroyBlockProgress> {
+    private static final class DamagedBlocks extends java.util.HashMap<Integer, DestroyBlockProgress> {  // a HashMap: mods cast the field to one
         private static java.lang.reflect.Field field;
         private static boolean failed;
 
@@ -295,6 +295,31 @@ public class RenderGlobal {
                 for (var p : new java.util.ArrayList<>(modern.values())) out.put(p.getId(), legacy(p));
             }
             return out.entrySet();
+        }
+
+        @Override
+        public java.util.Collection<DestroyBlockProgress> values() {
+            return new java.util.ArrayList<>(entrySet().stream().map(Entry::getValue).toList());
+        }
+
+        @Override
+        public java.util.Set<Integer> keySet() {
+            return new java.util.LinkedHashSet<>(entrySet().stream().map(Entry::getKey).toList());
+        }
+
+        @Override
+        public int size() {
+            return entrySet().size();
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return entrySet().isEmpty();
+        }
+
+        @Override
+        public boolean containsKey(Object key) {
+            return get(key) != null;
         }
 
         @Override

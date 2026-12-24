@@ -1,0 +1,17 @@
+# Fisk's Superheroes 1.7.10 moves the model GuiInventory.drawEntityOnScreen draws right after the scale (glTranslatef(0, yOffset - 1.62, 0)); 1.7.10
+# then moved it by the entity's yOffset (1.62 only for the local client player: EntityPlayer's constructor set it, EntityPlayerMP and EntityOtherPlayerMP
+# set 0). Place: CoremodSites.Client.INVENTORY_ENTITY_LIFT, added to the post-scale model translation of 1.21's renderEntityInInventoryFollowsAngle
+# (InventoryScreenEntityHookMixin). Checks: the place holds the hook; the local player's legacy view has yOffset 1.62 and is lifted 0; a pig (yOffset 0)
+# is lifted -1.62, as 1.7.10 with the mod drew it; the inventory shot shows the player in its box.
+mods: 1.7.10 FiskHeroes-1.7.10-2.4.0
+cmd /fill -4 148 -4 4 148 8 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^place true$ :: "place "+Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client").INVENTORY_ENTITY_LIFT.active()
+expect ^player yOffset 1\.62 lift 0\.00 pig -1\.62$ :: (function(){var r="";mc.executeBlocking(function(){try{var K=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),B=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge"),T=Java.type("net.minecraft.world.entity.EntityType");var pig=T.PIG.create(mc.level);r="player yOffset "+B.wrap(mc.player).yOffset.toFixed(2)+" lift "+K.inventoryLift(mc.player,100,120).toFixed(2)+" pig "+K.inventoryLift(pig,100,120).toFixed(2);}catch(e){r="player error "+e;}});return r;})()
+cmd /gamemode survival
+wait 10
+inv
+wait 10
+shot fisk-inventory
+logabsent A coremod hook failed \(inventory entity lift

@@ -31,7 +31,7 @@ class LockTest(unittest.TestCase):
     def hold(self, text):
         os.mkdir(self.slot)
         if text is not None:
-            pathlib.Path(self.slot, "owner").write_text(text)
+            pathlib.Path(self.slot, "owner").write_text(text, encoding="utf-8")
 
     def test_dead_owner_is_reclaimed(self):
         self.hold("corpus_run_1201 pid %d in /x\n" % dead_pid())
@@ -46,7 +46,7 @@ class LockTest(unittest.TestCase):
     def test_slot_without_owner_or_of_another_tool_is_kept(self):
         self.hold(None)
         self.assertFalse(cr.reclaim_dead(self.slot))
-        pathlib.Path(self.slot, "owner").write_text("verify.sh pid %d\n" % dead_pid())
+        pathlib.Path(self.slot, "owner").write_text("verify.sh pid %d\n" % dead_pid(), encoding="utf-8")
         self.assertFalse(cr.reclaim_dead(self.slot))
         self.assertTrue(os.path.isdir(self.slot))
 
@@ -56,7 +56,7 @@ class LockTest(unittest.TestCase):
         cr.LOCKS = [self.slot]
         try:
             self.assertEqual(self.slot, cr.take_lock())
-            self.assertIn("pid %d " % os.getpid(), pathlib.Path(self.slot, "owner").read_text())
+            self.assertIn("pid %d " % os.getpid(), pathlib.Path(self.slot, "owner").read_text(encoding="utf-8"))
         finally:
             cr.LOCKS = old
             cr.release_lock()

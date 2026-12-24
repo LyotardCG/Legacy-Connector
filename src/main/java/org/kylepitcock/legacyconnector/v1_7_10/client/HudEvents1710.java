@@ -103,7 +103,7 @@ public final class HudEvents1710 {
             org.joml.Matrix4f move = null;
             if (type != null && wants(RenderGameOverlayEvent.Pre.class) && drawnForMode(type)) {
                 preTransform = null;
-                if (post(e.getGuiGraphics(), e.getPartialTick(), type, false)) {
+                if (postWithRows(e.getGuiGraphics(), e.getPartialTick(), type, false)) {
                     e.setCanceled(true);
                     return;
                 }
@@ -125,8 +125,29 @@ public final class HudEvents1710 {
             }
             ElementType type = LAYERS.get(e.getOverlay().id());
             if (type != null && drawnForMode(type)) advanceStack(type);
-            if (type != null && wants(RenderGameOverlayEvent.Post.class) && drawnForMode(type)) post(e.getGuiGraphics(), e.getPartialTick(), type, true);
+            if (type != null && wants(RenderGameOverlayEvent.Post.class) && drawnForMode(type)) postWithRows(e.getGuiGraphics(), e.getPartialTick(), type, true);
         });
+    }
+
+    /**
+     * 1.7.10's GuiIngameForge drew the status rows (health, armour, food, air) BEFORE the hotbar, so a handler of the HOTBAR event saw
+     * {@code left_height}/{@code right_height} already raised by them; the modern hotbar layer comes first. a hero mod's charge bars sit
+     * {@code height - left_height} above the hotbar and landed on the experience bar and the slots. The rows are counted in for the HOTBAR event and
+     * taken out again, the modern layers count them as they draw.
+     */
+    private static boolean postWithRows(GuiGraphics graphics, float partial, ElementType type, boolean after) {
+        if (type != ElementType.HOTBAR) return post(graphics, partial, type, after);
+        int left = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height;
+        int right = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height;
+        try {
+            for (ElementType row : new ElementType[] {ElementType.HEALTH, ElementType.ARMOR, ElementType.FOOD, ElementType.AIR}) {
+                if (drawnForMode(row)) advanceStack(row);
+            }
+            return post(graphics, partial, type, after);
+        } finally {
+            legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height = left;
+            legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height = right;
+        }
     }
 
     /**
@@ -146,7 +167,9 @@ public final class HudEvents1710 {
                 legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += rows * rowHeight;
                 if (rowHeight != 10) legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += 10 - rowHeight;
             }
-            case ARMOR -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += 10;
+            case ARMOR -> {
+                if (player.getArmorValue() > 0) legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += 10; // renderArmor drew (and counted) its row only with armour on
+            }
             case FOOD -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += 10;
             case AIR -> {
                 if (player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply()) {

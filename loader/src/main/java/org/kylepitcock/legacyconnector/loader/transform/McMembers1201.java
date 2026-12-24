@@ -142,6 +142,33 @@ public final class McMembers1201 {
         return m.get(owner);
     }
 
+    private static SoftReference<Map<String, Set<String>>> publicFinalIndex = new SoftReference<>(null);
+
+    /**
+     * The public final fields ({@code name:desc}) a game class declares ({@code mc-public-final-fields.txt.gz}, {@code tools/dev/gen_mc_final_fields.py}; the
+     * other finals are in {@link #hidden}, marked {@code #f}); empty when it has none.
+     */
+    public static synchronized Set<String> publicFinalFields(String owner) {
+        if (testOverride != null) return Set.of();
+        Map<String, Set<String>> m = publicFinalIndex.get();
+        if (m == null) {
+            m = new HashMap<>();
+            try (InputStream raw = ForwardStage.D_1201.open("mc-public-final-fields.txt.gz")) {
+                if (raw != null) {
+                    BufferedReader r = new BufferedReader(new InputStreamReader(new GZIPInputStream(raw), StandardCharsets.UTF_8));
+                    for (String l = r.readLine(); l != null; l = r.readLine()) {
+                        int tab = l.indexOf('\t');
+                        if (tab > 0) m.put(l.substring(0, tab), split(l.substring(tab + 1)));
+                    }
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("Corrupt mc-public-final-fields.txt.gz", e);
+            }
+            publicFinalIndex = new SoftReference<>(m);
+        }
+        return m.getOrDefault(owner, Set.of());
+    }
+
     /** Test hook: replaces the index (class to members); null restores the real one. */
     static synchronized void setForTests(Map<String, Members> classes) {
         testOverride = classes;

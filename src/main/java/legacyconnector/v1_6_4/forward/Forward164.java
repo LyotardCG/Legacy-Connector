@@ -45,6 +45,15 @@ public final class Forward164 {
         repository.func_148527_a(entries == null ? new java.util.ArrayList() : new java.util.ArrayList(java.util.Arrays.asList(entries)));
     }
 
+    private static final java.util.Map<Object, legacyconnector.v1_6_4.net.minecraft.network.NetworkListenThread> LISTEN_THREADS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** 1.6.4 {@code server.getNetworkThread()}: the server's connection handler list (one per server, a live view over its players' handlers). */
+    public static legacyconnector.v1_6_4.net.minecraft.network.NetworkListenThread getNetworkThread(Object server) {
+        var s = (legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer) server;
+        return LISTEN_THREADS.computeIfAbsent(s, k -> new legacyconnector.v1_6_4.net.minecraft.network.NetworkListenThread(s));
+    }
+
     /** 1.6.4 {@code minecraft.getLogAgent()} / {@code server.getLogAgent()}: the agent writing to FML's {@code java.util.logging} logger. */
     public static legacyconnector.v1_6_4.net.minecraft.logging.ILogAgent getLogAgent(Object minecraftOrServer) {
         return legacyconnector.v1_6_4.net.minecraft.logging.LogAgent.world();
@@ -174,7 +183,7 @@ public final class Forward164 {
             byte[] bytes = new byte[length];
             in.readFully(bytes);
             if (stack != null) {
-                net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(new java.io.ByteArrayInputStream(bytes));
+                net.minecraft.nbt.CompoundTag tag = org.kylepitcock.legacyconnector.core.network.PeerNbt.readCompressed(bytes);
                 stack.setTagCompound(new NBTTagCompound(tag));
             }
         }

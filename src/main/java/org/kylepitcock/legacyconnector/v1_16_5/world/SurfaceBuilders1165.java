@@ -22,6 +22,13 @@ public final class SurfaceBuilders1165 {
             ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("legacyconnector", "surface_builder_1165"));
     private static final Map<String, SurfaceBuilder1165> BY_ID = new ConcurrentHashMap<>();
     private static volatile boolean posted;
+    /** The layer's registry of 1.16 surface builders: the event's, and {@code ForgeRegistries.SURFACE_BUILDERS} / {@code Registry.SURFACE_BUILDER}. */
+    private static final MappedRegistry<Object> OWN = new MappedRegistry<>(KEY, com.mojang.serialization.Lifecycle.stable());
+
+    /** The layer's surface builder registry (mods that register into it directly, outside the event, land here too). */
+    public static MappedRegistry<Object> own() {
+        return OWN;
+    }
 
     private SurfaceBuilders1165() {}
 
@@ -30,7 +37,7 @@ public final class SurfaceBuilders1165 {
     public static void post(Collection<String> modIds) {
         if (posted) return;
         posted = true;
-        MappedRegistry<Object> own = new MappedRegistry<>(KEY, com.mojang.serialization.Lifecycle.stable());
+        MappedRegistry<Object> own = OWN;
         ForgeRegistryWrapper registry = new ForgeRegistryWrapper(own);
         Buses1182.postEach(modIds, () -> new RegistryEvent.Register(KEY.location(), SurfaceBuilder1165.class, registry),
                 "RegistryEvent.Register<SurfaceBuilder>");
@@ -45,6 +52,7 @@ public final class SurfaceBuilders1165 {
     /** The builder registered as {@code id} ({@code minecraft:<name>}: the vanilla one), or null. */
     public static SurfaceBuilder1165 get(String id) {
         SurfaceBuilder1165 b = BY_ID.get(id);
+        if (b == null && OWN.get(ResourceLocation.tryParse(id)) instanceof SurfaceBuilder1165 registered) b = registered;
         if (b == null && id.startsWith("minecraft:")) b = SurfaceBuilder1165.vanilla(id.substring(10));
         return b;
     }

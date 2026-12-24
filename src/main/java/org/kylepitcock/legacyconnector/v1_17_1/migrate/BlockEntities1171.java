@@ -59,7 +59,25 @@ public final class BlockEntities1171 {
             }
             return null;
         }
-        return new ClientboundBlockEntityDataPacket(pos.immutable(), type, tag == null ? new CompoundTag() : tag);
+        CompoundTag data = tag == null ? new CompoundTag() : tag;
+        // the packet's number (the block entity's own: 1.16/1.17's onDataPacket tells its updates apart by it) travels in the tag, see getType
+        if (id != 0) {
+            data = data.copy();
+            data.putInt(TYPE_KEY, id);
+        }
+        return new ClientboundBlockEntityDataPacket(pos.immutable(), type, data);
+    }
+
+    /** The tag key that carries the number of a 1.16/1.17 block entity data packet ({@link #dataPacket}); 0 when absent. */
+    private static final String TYPE_KEY = "legacyconnector:packet_type";
+
+    /**
+     * {@code packet.getType()} with 1.17's int result: the number the packet was built with ({@link #dataPacket}). 1.18's packet names the block entity
+     * type instead; the number rides in its tag (only when it is not 0, so most packets' tags are untouched). 0 for a packet built without one.
+     */
+    public static int getType(ClientboundBlockEntityDataPacket packet) {
+        CompoundTag tag = packet.getTag();
+        return tag != null ? tag.getInt(TYPE_KEY) : 0;
     }
 
     private static BlockEntityType<?> loadedType(Level hint, BlockPos pos) {

@@ -111,13 +111,19 @@ public final class Round5Compat {
     public static LegacyPortalInfo createPortalInfo(net.minecraft.server.level.ServerLevel level, net.minecraft.BlockUtil.FoundRectangle rect,
             net.minecraft.core.Direction.Axis axis, net.minecraft.world.phys.Vec3 relative, net.minecraft.world.entity.Entity entity,
             net.minecraft.world.phys.Vec3 speed, float yRot, float xRot) {
+        return createPortalInfo(level, rect, axis, relative, entity, entity.getDimensions(entity.getPose()), speed, yRot, xRot);
+    }
+
+    /** The same with the arriving entity's size given (1.19.2 passed only the size: {@code entity} may then be null). */
+    public static LegacyPortalInfo createPortalInfo(net.minecraft.server.level.ServerLevel level, net.minecraft.BlockUtil.FoundRectangle rect,
+            net.minecraft.core.Direction.Axis axis, net.minecraft.world.phys.Vec3 relative, net.minecraft.world.entity.Entity entity,
+            net.minecraft.world.entity.EntityDimensions dims, net.minecraft.world.phys.Vec3 speed, float yRot, float xRot) {
         net.minecraft.core.BlockPos corner = rect.minCorner;
         net.minecraft.world.level.block.state.BlockState state = level.getBlockState(corner);
         net.minecraft.core.Direction.Axis portalAxis = state.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS)
                 .orElse(net.minecraft.core.Direction.Axis.X);
         double width = rect.axis1Size;
         double height = rect.axis2Size;
-        net.minecraft.world.entity.EntityDimensions dims = entity.getDimensions(entity.getPose());
         int turn = axis == portalAxis ? 0 : 90;
         net.minecraft.world.phys.Vec3 newSpeed = axis == portalAxis ? speed : new net.minecraft.world.phys.Vec3(speed.z, speed.y, -speed.x);
         double along = dims.width() / 2.0 + (width - dims.width()) * relative.x();
@@ -129,9 +135,28 @@ public final class Round5Compat {
         return new LegacyPortalInfo(pos, newSpeed, yRot + turn, xRot);
     }
 
-    /** {@code WalkNodeEvaluator.getBlockPathTypeStatic(getter, pos)}. APPROXIMATION: the block's own path type, without the danger/neighbour checks. */
+    /**
+     * {@code WalkNodeEvaluator.getBlockPathTypeStatic(getter, pos)} (1.16-1.20.1): 1.21.1's {@code getPathTypeStatic(context, pos)} step for step on the
+     * getter (that one needs a mob for its context): the block's own type; open air over the block below takes that block's type (walkable over a
+     * solid block, a damage type over fire, honey, powder snow, ...); walkable ground gets the neighbours' dangers ({@link PathfinderCompat1201#checkNeighbourBlocks}).
+     * The position is left where the checks put it, as 1.16's was.
+     */
     public static net.minecraft.world.level.pathfinder.PathType blockPathTypeStatic(net.minecraft.world.level.BlockGetter getter, net.minecraft.core.BlockPos.MutableBlockPos pos) {
-        return net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos);
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        net.minecraft.world.level.pathfinder.PathType type = net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos);
+        if (type != net.minecraft.world.level.pathfinder.PathType.OPEN || y < getter.getMinBuildHeight() + 1) return type;
+        net.minecraft.world.level.pathfinder.PathType below = net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos.set(x, y - 1, z));
+        pos.set(x, y, z);
+        return switch (below) {
+            case OPEN, WATER, LAVA, WALKABLE -> net.minecraft.world.level.pathfinder.PathType.OPEN;
+            case DAMAGE_FIRE -> net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE;
+            case DAMAGE_OTHER -> net.minecraft.world.level.pathfinder.PathType.DAMAGE_OTHER;
+            case STICKY_HONEY -> net.minecraft.world.level.pathfinder.PathType.STICKY_HONEY;
+            case POWDER_SNOW -> net.minecraft.world.level.pathfinder.PathType.DANGER_POWDER_SNOW;
+            case DAMAGE_CAUTIOUS -> net.minecraft.world.level.pathfinder.PathType.DAMAGE_CAUTIOUS;
+            case TRAPDOOR -> net.minecraft.world.level.pathfinder.PathType.DANGER_TRAPDOOR;
+            default -> PathfinderCompat1201.checkNeighbourBlocks(getter, pos, net.minecraft.world.level.pathfinder.PathType.WALKABLE);
+        };
     }
 
     /** {@code TheEndGatewayBlockEntity.canEntityTeleport(entity)}. */

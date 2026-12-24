@@ -42,6 +42,18 @@ public abstract class BlockEntityForgeCapsMixin implements Caps1201.Holder1201, 
         CapsSave1201.load(this, tag);
     }
 
+    /** Forge 1.20.1's setRemoved() invalidated the block entity's capabilities: a vanilla class with put-back invalidateCaps() runs it. */
+    @Inject(method = "setRemoved", at = @At("RETURN"))
+    private void legacyconnector$invalidateCaps(CallbackInfo ci) {
+        if ((Object) this instanceof org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyCapsLifecycle1201 l) l.legacyconnector$invalidateCaps();
+    }
+
+    /** Forge 1.20.1's clearRemoved() revived them. */
+    @Inject(method = "clearRemoved", at = @At("RETURN"))
+    private void legacyconnector$reviveCaps(CallbackInfo ci) {
+        if ((Object) this instanceof org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyCapsLifecycle1201 l) l.legacyconnector$reviveCaps();
+    }
+
     /** Forge 1.20.1's game objects were capability providers: this one is one again, answering through the layer (see {@link Caps1201#objectGetCapability}). */
     @Override
     public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {

@@ -29,6 +29,12 @@ public final class VanillaLangKeys {
         return has.test(to) ? get.apply(to) : null;
     }
 
+    /** The modern key of an old vanilla key 1.21.1 renamed ({@code item.apple.name} -> {@code item.minecraft.apple}), or null. */
+    public static String modern(String key) {
+        String to = key == null ? null : KEYS.get(key);
+        return to == null || to.startsWith("=") ? null : to;
+    }
+
     public static String text(net.minecraft.locale.Language lang, String key) {
         return text(key, lang::has, k -> lang.getOrDefault(k, k));
     }

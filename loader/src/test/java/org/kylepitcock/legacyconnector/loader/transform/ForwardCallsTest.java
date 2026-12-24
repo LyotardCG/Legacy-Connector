@@ -106,6 +106,17 @@ class ForwardCallsTest {
     }
 
     @Test
+    void railLogicOf147IsBuiltAsTheShimsInnerRail() {
+        // new RailLogic(rail, world, x, y, z) after the class rename: the rail block becomes the outer BlockRailBase of BlockRailBase.Rail
+        String rail = P + "net/minecraft/block/BlockRailBase$Rail";
+        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, rail, "<init>",
+                "(L" + P + "net/minecraft/block/BlockRail;L" + P + "net/minecraft/world/World;III)V"));
+        assertEquals(1, ForwardCalls.apply(node, new Hierarchy(ShimIndex.empty(), null, Map.of(), LegacyVersion.V1_4_7), LegacyVersion.V1_4_7));
+        List<String> out = body(node);
+        assertEquals("183 " + rail + ".<init>(L" + P + "net/minecraft/block/BlockRailBase;L" + P + "net/minecraft/world/World;III)V", out.get(out.size() - 1));
+    }
+
+    @Test
     void unnamedTagConstructorsDropTheName() {
         // new NBTTagString("n", "v"): [name, value] -> [value]
         ClassNode node = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, P + "net/minecraft/nbt/NBTTagString", "<init>", "(Ljava/lang/String;Ljava/lang/String;)V"),

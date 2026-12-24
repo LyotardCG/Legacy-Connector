@@ -85,7 +85,13 @@ public final class LegacyRendererOverrides {
         if (entity != net.minecraft.client.Minecraft.getInstance().player || overriddenRenderer() == null) return 0.0;
         var legacy = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(entity);
         // 1.7.10's orientCamera translated by yOffset - 1.62 and read the eye position as posY - that: a smaller yOffset (Legends' giants subtract their size) lifts the eyes
-        return legacy == null ? 0.0 : 1.62F - legacy.yOffset;
+        if (legacy == null) return 0.0;
+        double raise = 1.62F - legacy.yOffset;
+        // 1.7.10's camera read posY and yOffset only, never Forge's eyeHeight field; the modern camera starts at the modern eye, which the size bridge
+        // already moved for a mod's eyeHeight. A mod that sizes the player through both (eyeHeight for the game, yOffset for the camera) would lift
+        // the camera twice: the change already in the modern eye is taken out again.
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) raise -= player.mcc$appliedEyeChange();
+        return raise;
     }
 
     /**

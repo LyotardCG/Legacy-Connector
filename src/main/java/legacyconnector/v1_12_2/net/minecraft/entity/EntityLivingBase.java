@@ -139,7 +139,7 @@ public abstract class EntityLivingBase extends Entity {
         }
         // the base value, not the overridable setHealth: mods mirror health into data keys they only add later in their constructor
         if (mcc$entity instanceof LivingEntity l && mcc$hosted()) l.setHealth(l.getMaxHealth());
-        this.preventEntitySpawning = true;
+        mcc$set$preventEntitySpawning(this, true);
     }
 
     protected EntityLivingBase(LivingEntity modern) {
@@ -494,11 +494,32 @@ public abstract class EntityLivingBase extends Entity {
         if (l != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurtByPlayerTime(l, v);
     }
 
+    /** Per-entity values of 1.12's maxHurtResistantTime that differ from 20 (the modern hurt always starts a 20-tick window). */
+    private static final java.util.Map<LivingEntity, Integer> MAX_HURT_RESISTANT = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     public static int mcc$get$maxHurtResistantTime(EntityLivingBase e) {
-        return 20;
+        LivingEntity l = e.mcc$living();
+        Integer v = l == null ? null : MAX_HURT_RESISTANT.get(l);
+        return v == null ? 20 : v;
     }
 
     public static void mcc$set$maxHurtResistantTime(EntityLivingBase e, int v) {
+        LivingEntity l = e.mcc$living();
+        if (l == null) return;
+        if (v == 20) MAX_HURT_RESISTANT.remove(l);
+        else MAX_HURT_RESISTANT.put(l, Math.max(0, v));
+    }
+
+    /** The window a full hit starts: a mod's maxHurtResistantTime, else {@code ticks} (the modern 20). */
+    public static int mcc$hurtWindow(LivingEntity l, int ticks) {
+        Integer v = MAX_HURT_RESISTANT.isEmpty() ? null : MAX_HURT_RESISTANT.get(l);
+        return v != null ? v : ticks;
+    }
+
+    /** 1.12: a second hit inside the window only deals its excess while the window is past half of maxHurtResistantTime. */
+    public static float mcc$hurtWindowHalf(LivingEntity l, float half) {
+        Integer v = MAX_HURT_RESISTANT.isEmpty() ? null : MAX_HURT_RESISTANT.get(l);
+        return v != null ? v / 2.0F : half;
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer mcc$get$attackingPlayer(EntityLivingBase e) {
@@ -532,8 +553,82 @@ public abstract class EntityLivingBase extends Entity {
         if (h != null) h.mcc$superAiStep();
     }
 
-    /** EntityLiving runs the AI here; the base does nothing (players). */
+    /**
+     * The AI step (a mob's tasks, navigation and controls; a player's arm swing and head turn), as 1.12's onLivingUpdate ran it where the
+     * entity's movement is decided here. A mod whose onLivingUpdate leaves out the super call runs it itself. The modern serverAiStep.
+     */
     protected void updateEntityActionState() {
+        LivingEntity l = mcc$living();
+        if (l != null && l.isEffectiveAi()) mcc$modernStep("serverAiStep");
+    }
+
+    /** Phantom: the block position frost walking last ran at (the modern lastPos; mods running their own walking enchantments use it). */
+    @Deprecated
+    private legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos prevBlockpos;
+
+    private static java.lang.reflect.Field lastPosField;
+
+    private static java.lang.reflect.Field lastPos() {
+        if (lastPosField == null) {
+            try {
+                var f = LivingEntity.class.getDeclaredField("lastPos");
+                f.setAccessible(true);
+                lastPosField = f;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        }
+        return lastPosField;
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos mcc$get$prevBlockpos(EntityLivingBase e) {
+        LivingEntity l = e.mcc$living();
+        var f = lastPos();
+        try {
+            var p = l == null || f == null ? null : (net.minecraft.core.BlockPos) f.get(l);
+            return p == null ? null : new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(p.getX(), p.getY(), p.getZ());
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            return null;
+        }
+    }
+
+    public static void mcc$set$prevBlockpos(EntityLivingBase e, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos value) {
+        LivingEntity l = e.mcc$living();
+        var f = lastPos();
+        try {
+            if (l != null && f != null) f.set(l, value == null ? null : new net.minecraft.core.BlockPos(value.getX(), value.getY(), value.getZ()));
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            // the modern position stays
+        }
+    }
+
+    private static final java.util.Map<String, java.util.Optional<java.lang.reflect.Method>> MODERN_STEPS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Runs one of the modern living entity's own protected update steps (its override included: a mob's, a player's). Nothing without a
+     * modern entity. Unchecked failures of the step are passed on, as the legacy call would have thrown them.
+     */
+    private void mcc$modernStep(String name) {
+        LivingEntity l = mcc$living();
+        if (l == null) return;
+        var method = MODERN_STEPS.computeIfAbsent(name, n -> {
+            try {
+                var found = LivingEntity.class.getDeclaredMethod(n);
+                found.setAccessible(true);
+                return java.util.Optional.of(found);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return java.util.Optional.empty();
+            }
+        }).orElse(null);
+        if (method == null) return;
+        try {
+            method.invoke(l);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error err) throw err;
+        } catch (IllegalAccessException e) {
+            // not reachable after setAccessible
+        }
     }
 
     public boolean attackEntityFrom(DamageSource source, float amount) {
@@ -622,6 +717,11 @@ public abstract class EntityLivingBase extends Entity {
 
     protected boolean canDropLoot() {
         return !isChild();
+    }
+
+    /** For the hosts (HostForwards1122): the mod's {@code canDropLoot}. */
+    public final boolean mcc$canDropLoot() {
+        return canDropLoot();
     }
 
     protected int getExperiencePoints(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
@@ -746,7 +846,14 @@ public abstract class EntityLivingBase extends Entity {
         collideWithEntity(other);
     }
 
+    /** Pushes and is pushed by the entities it overlaps (the modern pushEntities: same cramming rule, same push). */
     protected void collideWithNearbyEntities() {
+        mcc$modernStep("pushEntities");
+    }
+
+    /** For the hosts (HostForwards1122): the mod's {@code collideWithNearbyEntities}. */
+    public final void mcc$collideWithNearbyEntities() {
+        collideWithNearbyEntities();
     }
 
     @Override
@@ -765,6 +872,11 @@ public abstract class EntityLivingBase extends Entity {
         map.registerAttribute(SharedMonsterAttributes.MOVEMENT_SPEED);
         map.registerAttribute(SharedMonsterAttributes.ARMOR);
         map.registerAttribute(SharedMonsterAttributes.ARMOR_TOUGHNESS);
+    }
+
+    /** The attribute map if one was made already (no map is made). */
+    public legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap mcc$attributeMapIfMade() {
+        return mcc$attributeMap;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap getAttributeMap() {
@@ -910,8 +1022,10 @@ public abstract class EntityLivingBase extends Entity {
         return getHealth() <= 0.0F;
     }
 
+    /** The modern entity's own answer (armour stands are not); a legacy entity overrides this. */
     public boolean canBeHitWithPotion() {
-        return true;
+        var l = mcc$living();
+        return l == null || l.isAffectedByPotions();
     }
 
     public boolean attackable() {
@@ -1026,7 +1140,9 @@ public abstract class EntityLivingBase extends Entity {
         if (l != null) l.swing(mcc$hand(hand), true);
     }
 
+    /** Advances the arm swing animation (the modern updateSwingTime: swing time, swinging flag, attack anim). */
     protected void updateArmSwingProgress() {
+        mcc$modernStep("updateSwingTime");
     }
 
     public void renderBrokenItemStack(ItemStack stack) {
@@ -1182,8 +1298,9 @@ public abstract class EntityLivingBase extends Entity {
         }, stack == null ? ItemStack.EMPTY : stack);
     }
 
+    /** 1.12: {@code getItemStackFromSlot(hand)}, so an entity that keeps its equipment itself (an override) answers with the stack it keeps, one object. */
     public ItemStack getHeldItem(EnumHand hand) {
-        return mcc$slotView(hand == EnumHand.OFF_HAND ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        return getItemStackFromSlot(hand == EnumHand.OFF_HAND ? EntityEquipmentSlot.OFFHAND : EntityEquipmentSlot.MAINHAND);
     }
 
     public ItemStack getHeldItemMainhand() {
@@ -1195,16 +1312,25 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void setHeldItem(EnumHand hand, ItemStack stack) {
-        mcc$slotPut(hand == EnumHand.OFF_HAND ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+        setItemStackToSlot(hand == EnumHand.OFF_HAND ? EntityEquipmentSlot.OFFHAND : EntityEquipmentSlot.MAINHAND, stack);
     }
 
     public ItemStack getItemStackFromSlot(EntityEquipmentSlot slot) {
-        return slot == null ? ItemStack.EMPTY : mcc$slotView(mcc$slot(slot));
+        if (slot == null) return ItemStack.EMPTY;
+        return mcc$ownSlots(() -> mcc$slotView(mcc$slot(slot)));
+    }
+
+    /** The shim's own slot access: a legacy override of the equipment accessors is not asked again from inside its super call. */
+    private <T> T mcc$ownSlots(java.util.function.Supplier<T> access) {
+        return mcc$living() instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.MobHost1122 h ? h.mcc$ownSlots(access) : access.get();
     }
 
     @Override
     public void setItemStackToSlot(EntityEquipmentSlot slot, ItemStack stack) {
-        if (slot != null) mcc$slotPut(mcc$slot(slot), stack);
+        if (slot != null) mcc$ownSlots(() -> {
+            mcc$slotPut(mcc$slot(slot), stack);
+            return null;
+        });
     }
 
     /** Phantom: redirected to {@link #mcc$get$handInventory} (main hand, off hand: a live view of the entity's equipment). */
@@ -1294,6 +1420,11 @@ public abstract class EntityLivingBase extends Entity {
     @Override
     public Iterable<ItemStack> getHeldEquipment() {
         return mcc$get$handInventory(this);
+    }
+
+    /** 1.8: the stack in use for a duration (a bow drawn): the main hand's use. */
+    public void setItemInUse(ItemStack stack, int duration) {
+        setActiveHand(EnumHand.MAIN_HAND);
     }
 
     public void setActiveHand(EnumHand hand) {

@@ -1,0 +1,16 @@
+# Fisk's Superheroes 1.7.10 passes each read of the attack and use keys in Minecraft.runTick through hooks that answer the key that counts (some heroes
+# swap the mouse buttons: ASMHooksClient.invertMouseKeys), and the creative inventory's mouse wheel turn through a hook (it cycles the suit pack filter
+# while the pointer is on its button). Places: CoremodSites.Client.ATTACK_KEY / USE_KEY (the keyAttack and keyUse reads of 1.21's handleKeybinds) and
+# CoremodSitesClientGui.CREATIVE_SCROLL (the vertical scroll of the creative screen's mouseScrolled). Checks: the places hold the hooks; with the mod's
+# swap on, the attack read answers the use key and the other way round, off it answers each key itself; a wheel notch over the creative inventory
+# (one pack, no filter button) stays a notch.
+mods: 1.7.10 FiskHeroes-1.7.10-2.4.0
+wait 40
+expect ^places true true true$ :: (function(){var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),G=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui");return "places "+C.ATTACK_KEY.active()+" "+C.USE_KEY.active()+" "+G.CREATIVE_SCROLL.active();})()
+expect ^swapped true true plain true true$ :: (function(){var r="";mc.executeBlocking(function(){try{var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),F=Java.type("com.fiskmods.heroes.asm.ASMHooksClient");var o=mc.options;F.invertMouseKeys=true;var a=C.clickKey(C.ATTACK_KEY,o.keyAttack)===o.keyUse,b=C.clickKey(C.USE_KEY,o.keyUse)===o.keyAttack;F.invertMouseKeys=false;var c=C.clickKey(C.ATTACK_KEY,o.keyAttack)===o.keyAttack,d=C.clickKey(C.USE_KEY,o.keyUse)===o.keyUse;r="swapped "+a+" "+b+" plain "+c+" "+d;}catch(e){r="keys error "+e;}});return r;})()
+expect ^opened$ :: (function(){mc.executeBlocking(function(){mc.setScreen(new (Java.type("net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen"))(mc.player,mc.player.connection.enabledFeatures(),false));});return "opened";})()
+wait 10
+expect ^scroll 1\.00$ :: (function(){var r="";mc.executeBlocking(function(){try{var G=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui");r="scroll "+G.creativeScroll(mc.screen,1.0).toFixed(2);}catch(e){r="scroll error "+e;}});return r;})()
+shot fisk-creative
+expect ^closed$ :: (function(){mc.executeBlocking(function(){mc.setScreen(null);});return "closed";})()
+logabsent A coremod hook failed \((attack key|use key|creative inventory mouse wheel)

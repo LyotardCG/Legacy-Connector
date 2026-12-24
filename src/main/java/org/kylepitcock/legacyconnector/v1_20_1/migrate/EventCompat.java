@@ -14,7 +14,7 @@ import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 /**
  * Forge 1.20.1 event accessors whose NeoForge 1.21.1 counterparts changed shape (called through {@code mc-calls.tsv}):
  * game events and attributes became registry holders, and the eye height moved into {@link EntityDimensions}.
- * Found by the contributor kentvillamor08's target-API verifier run on a real 1.20.1 mod.
+ * Found by a contributor's target-API verifier run on a real 1.20.1 mod.
  */
 public final class EventCompat {
     private EventCompat() {}

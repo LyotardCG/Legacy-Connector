@@ -49,7 +49,9 @@ public final class EnumLookups {
         int changed = 0;
         Map<String, String> twins = new HashMap<>();
         for (ClassNode node : nodes.values()) {
-            for (MethodNode m : node.methods) {
+            // a copy: a call to a lookup of the SAME class adds the twin to this list while it is walked (ConcurrentModificationException,
+            // which ended the whole translation of a mod set)
+            for (MethodNode m : new java.util.ArrayList<>(node.methods)) {
                 if (m.instructions == null || m.instructions.size() == 0 || m.name.startsWith(TWIN_PREFIX)) continue;
                 for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC) continue;

@@ -71,6 +71,23 @@ public final class Members1201Compat {
         }
     }
 
+    /**
+     * 1.16.5-1.20.1 {@code Mob.enchantSpawnedWeapon(random, chance)} (1.16.5-1.18.2 without the random: the mob's own): the main-hand item, if any,
+     * is enchanted with probability {@code 0.25 * chance} at level {@code 5 + chance * random(18)}, the old rule (1.21.1's takes a difficulty and a
+     * provider).
+     */
+    public static void enchantSpawnedWeapon(net.minecraft.world.entity.Mob mob, net.minecraft.util.RandomSource random, float chance) {
+        net.minecraft.world.item.ItemStack stack = mob.getMainHandItem();
+        if (!stack.isEmpty() && random.nextFloat() < 0.25F * chance) {
+            mob.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, MiscCompat.enchantItem(random, stack, (int) (5.0F + chance * (float) random.nextInt(18)), false));
+        }
+    }
+
+    /** The same without the random (1.16.5-1.18.2): the mob's own. */
+    public static void enchantSpawnedWeapon(net.minecraft.world.entity.Mob mob, float chance) {
+        enchantSpawnedWeapon(mob, mob.getRandom(), chance);
+    }
+
     /** 1.20.1 {@code CrossbowItem.getShotPitches(random)}: the three pitches of a multishot volley. */
     public static float[] crossbowShotPitches(net.minecraft.util.RandomSource random) {
         boolean high = random.nextBoolean();
@@ -87,12 +104,21 @@ public final class Members1201Compat {
         return !state.isAir() || entity.isFallFlying();
     }
 
-    /** 1.20.1 {@code LivingEntity.removeSoulSpeed()}: soul speed is an enchantment location effect now; the next location update removes it. */
+    /**
+     * 1.20.1 {@code LivingEntity.removeSoulSpeed()}: soul speed is an enchantment location effect now; the next location update removes it. On an entity
+     * whose class overrides the soul speed methods (a super call) it ends the enchantment's active effects ({@link LegacySoulSpeed}).
+     */
     public static void removeSoulSpeed(net.minecraft.world.entity.LivingEntity entity) {
+        if (LegacySoulSpeed.overridden(entity)) LegacySoulSpeed.removeNative(entity);
     }
 
     /** 1.20.1 {@code LivingEntity.tryAddSoulSpeed()}: runs the location-changed enchantment effects, which add or remove soul speed in 1.21.1. */
     public static void tryAddSoulSpeed(net.minecraft.world.entity.LivingEntity entity) {
+        // an entity whose class overrides the soul speed methods (a super call): the soul speed enchantment's effects alone
+        if (LegacySoulSpeed.overridden(entity)) {
+            LegacySoulSpeed.addNative(entity);
+            return;
+        }
         if (entity.level() instanceof net.minecraft.server.level.ServerLevel level) {
             net.minecraft.world.item.enchantment.EnchantmentHelper.runLocationChangedEffects(level, entity);
         }
@@ -103,6 +129,26 @@ public final class Members1201Compat {
             net.minecraft.network.codec.StreamDecoder<net.minecraft.network.FriendlyByteBuf, T> reader) {
         int id = buf.readVarInt();
         return id == 0 ? net.minecraft.core.Holder.direct(reader.decode(buf)) : map.byIdOrThrow(id - 1);
+    }
+
+    /** 1.19.2-1.20.4 {@code buf.writeEither(value, leftWriter, rightWriter)}: a boolean (left) and the side's value, as vanilla wrote it. */
+    public static <L, R> void writeEither(net.minecraft.network.FriendlyByteBuf buf, com.mojang.datafixers.util.Either<L, R> value,
+            net.minecraft.network.codec.StreamEncoder<net.minecraft.network.FriendlyByteBuf, L> left,
+            net.minecraft.network.codec.StreamEncoder<net.minecraft.network.FriendlyByteBuf, R> right) {
+        value.ifLeft(l -> {
+            buf.writeBoolean(true);
+            left.encode(buf, l);
+        }).ifRight(r -> {
+            buf.writeBoolean(false);
+            right.encode(buf, r);
+        });
+    }
+
+    /** 1.19.2-1.20.4 {@code buf.readEither(leftReader, rightReader)}: the counterpart of {@link #writeEither}. */
+    public static <L, R> com.mojang.datafixers.util.Either<L, R> readEither(net.minecraft.network.FriendlyByteBuf buf,
+            net.minecraft.network.codec.StreamDecoder<net.minecraft.network.FriendlyByteBuf, L> left,
+            net.minecraft.network.codec.StreamDecoder<net.minecraft.network.FriendlyByteBuf, R> right) {
+        return buf.readBoolean() ? com.mojang.datafixers.util.Either.left(left.decode(buf)) : com.mojang.datafixers.util.Either.right(right.decode(buf));
     }
 
     /** 1.20.1 {@code FriendlyByteBuf.writeId(map, holder, writer)}. */
@@ -218,5 +264,57 @@ public final class Members1201Compat {
      */
     public static float throwableGravity(net.minecraft.world.entity.projectile.ThrowableProjectile projectile) {
         return (float) projectile.getGravity();
+    }
+
+    /** 1.20.1 {@code Mob.lootTable} read through a mod's accessor: the mob's own loot table set on it (1.21.1 keeps a resource key), null when none is. */
+    public static net.minecraft.resources.ResourceLocation mobLootTable(net.minecraft.world.entity.Mob mob) {
+        return mob.lootTable == null ? null : mob.lootTable.location();
+    }
+
+    /** 1.20.1 {@code Mob.lootTable} written through a mod's accessor (a loot table name; 1.21.1 keeps a resource key). */
+    public static void mobSetLootTable(net.minecraft.world.entity.Mob mob, net.minecraft.resources.ResourceLocation table) {
+        mob.lootTable = table == null ? null : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, table);
+    }
+
+    /**
+     * Forge 1.20.1 {@code FireBlock.tryCatchFire(level, pos, chance, random, age, face)} (Forge's name of the burn-out step, a mod's invoker): 1.21.1
+     * names the same method, same parameters, {@code checkBurnOut}.
+     */
+    public static void fireTryCatchFire(net.minecraft.world.level.block.FireBlock fire, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            int chance, net.minecraft.util.RandomSource random, int age, net.minecraft.core.Direction face) {
+        fire.checkBurnOut(level, pos, chance, random, age, face);
+    }
+
+    /**
+     * 1.20.1 {@code BoatItem.getBoat(level, hit)} (a mod's invoker): 1.21.1 also takes the item stack and player to apply the stack's entity data and name;
+     * a stack of the item itself and no player, so the boat is made as 1.20.1 made it.
+     */
+    public static net.minecraft.world.entity.vehicle.Boat boatItemGetBoat(net.minecraft.world.item.BoatItem item, net.minecraft.world.level.Level level,
+            net.minecraft.world.phys.HitResult hit) {
+        return item.getBoat(level, hit, new net.minecraft.world.item.ItemStack(item), null);
+    }
+
+    /** 1.20.1 {@code BlockBehaviour.drops} (the loot table id) written through a mod's accessor: 1.21.1 keeps the loot table key. */
+    public static void blockSetDrops(net.minecraft.world.level.block.state.BlockBehaviour block, net.minecraft.resources.ResourceLocation table) {
+        block.drops = table == null ? null : net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, table);
+    }
+
+    /** 1.20.1 {@code BlockBehaviour.drops} read through a mod's accessor: the loot table key's id (null while the block has not asked for it yet, as then). */
+    public static net.minecraft.resources.ResourceLocation blockDrops(net.minecraft.world.level.block.state.BlockBehaviour block) {
+        return block.drops == null ? null : block.drops.location();
+    }
+
+    /**
+     * 1.20.1 {@code SuspiciousStewItem.listPotionEffects(stack, consumer)} (private static, a mod's invoker): each effect of the stew, as an effect
+     * instance; 1.21.1 keeps them in the stack's suspicious stew effects component.
+     */
+    public static void suspiciousStewEffects(net.minecraft.world.item.ItemStack stack, java.util.function.Consumer<net.minecraft.world.effect.MobEffectInstance> consumer) {
+        for (net.minecraft.world.item.component.SuspiciousStewEffects.Entry e : stack.getOrDefault(net.minecraft.core.component.DataComponents.SUSPICIOUS_STEW_EFFECTS,
+                net.minecraft.world.item.component.SuspiciousStewEffects.EMPTY).effects()) consumer.accept(e.createEffectInstance());
+    }
+
+    /** 1.20.1 {@code AbstractCauldronBlock.interactions} (the item map) read through a mod's accessor: 1.21.1 wraps the same map in a named record. */
+    public static java.util.Map<net.minecraft.world.item.Item, net.minecraft.core.cauldron.CauldronInteraction> cauldronInteractions(net.minecraft.world.level.block.AbstractCauldronBlock block) {
+        return block.interactions.map();
     }
 }

@@ -95,6 +95,13 @@ class ChunkOreView1122Test {
         assertEquals(true, partition.invoke(null, bedrock, ore, false));
         assertEquals(true, partition.invoke(null, bedrock, air, true));
         assertEquals(false, partition.invoke(null, bedrock, air, false));
+        // a block with a block entity is no ore: the normal pass keeps it where the generator put it, the shifted pass does not (#339)
+        var spawner = net.minecraft.world.level.block.Blocks.SPAWNER.defaultBlockState();
+        var stone = net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState();
+        assertEquals(false, partition.invoke(null, stone, spawner, false));
+        assertEquals(true, partition.invoke(null, stone, spawner, true));
+        assertEquals(false, partition.invoke(null, bedrock, spawner, false));
+        assertEquals(true, partition.invoke(null, bedrock, spawner, true));
     }
 
     @Test void ordinaryAndPrimerReadsDoNotUseGeneratorView() {

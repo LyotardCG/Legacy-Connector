@@ -1,0 +1,14 @@
+# 1.16.5 raw GL11.glClipPlane and glEnable(GL_CLIP_PLANE0) (glClipPlane is gone from the core profile: LWJGL aborted the JVM): the plane is kept
+# in eye space and drawn by the fixed-function programs of 1.16 render types (GlFixed1165, RenderTypes1165.configure). Mahou Tsukai's
+# ClipWrappedRenderLayer sets a clip plane in its setup and switches it off in its clear: the scenario runs both around the solid render type.
+# During the setup the plane must be on for the programs and off for GL (no clip distance a 1.21.1 shader does not write), GL must report no
+# error, and after the clear no plane is on.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh gl1165-clip-plane
+mods: 1.16.5 mahoutsukai-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 90
+wait 40
+expect ^clip gl 0 on true gl-side false after false$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var GL11=Java.type('org.lwjgl.opengl.GL11'); var RT=Java.type('net.minecraft.client.renderer.RenderType'); var C=K.forName('stepsword.mahoutsukai.render.ClipWrappedRenderLayer', true, L); var D=Java.type('double'); var ctor=C.getConstructor(Java.type('boolean').class, D.class, D.class, D.class, D.class, D.class, D.class, RT.class); var layer=ctor.newInstance(true, 0.0, 64.0, 0.0, 0.0, 90.0, 1.0, RT.solid()); while (GL11.glGetError()!=0) {} var F=K.forName('org.kylepitcock.legacyconnector.v1_16_5.migrate.GlFixed1165', true, L); layer.setupRenderState(); var on=F.getMethod('clip').invoke(null) != null; var glSide=GL11.glIsEnabled(0x3000); var err=GL11.glGetError(); layer.clearRenderState(); var after=F.getMethod('clip').invoke(null) != null; return 'clip gl ' + err + ' on ' + on + ' gl-side ' + glSide + ' after ' + after; })()
+logabsent FATAL ERROR in native method

@@ -63,30 +63,77 @@ public final class ModernSmelting {
                 if (outItem == null) continue;
                 int count = result.isJsonObject() && result.getAsJsonObject().has("count") ? result.getAsJsonObject().get("count").getAsInt() : 1;
                 float xp = recipe.has("experience") ? recipe.get("experience").getAsFloat() : 0.0F;
-                List<JsonElement> options = new ArrayList<>();
-                JsonElement ingredient = recipe.get("ingredient");
-                if (ingredient != null && ingredient.isJsonArray()) ingredient.getAsJsonArray().forEach(options::add);
-                else if (ingredient != null) options.add(ingredient);
-                for (JsonElement option : options) {
-                    if (!option.isJsonObject()) continue;
-                    List<Item> inputs = new ArrayList<>();
-                    String item = string(option.getAsJsonObject(), "item");
-                    if (item != null) {
-                        Item i = item(item);
-                        if (i != null) inputs.add(i);
-                    }
-                    String tag = string(option.getAsJsonObject(), "tag");
-                    if (tag != null) {
-                        ResourceLocation rl = ResourceLocation.tryParse(tag);
-                        if (rl != null) expand(rl, tags, inputs, new LinkedHashSet<>());
-                    }
-                    for (Item in : inputs) {
-                        if (seen.add(in)) out.add(new Entry(in, new ItemStack(outItem, count), xp));
-                    }
+                for (Item in : inputs(recipe.get("ingredient"), tags)) {
+                    if (seen.add(in)) out.add(new Entry(in, new ItemStack(outItem, count), xp));
                 }
             }
         } catch (RuntimeException | LinkageError e) {
             // without the vanilla pack the legacy entries stay
+        }
+        return List.copyOf(out);
+    }
+
+    /** The items a recipe ingredient (an item, a tag or a list of them) takes, tags expanded from {@code tags}. */
+    static List<Item> inputs(JsonElement ingredient, Map<ResourceLocation, JsonObject> tags) {
+        List<JsonElement> options = new ArrayList<>();
+        if (ingredient != null && ingredient.isJsonArray()) ingredient.getAsJsonArray().forEach(options::add);
+        else if (ingredient != null) options.add(ingredient);
+        List<Item> inputs = new ArrayList<>();
+        for (JsonElement option : options) {
+            if (!option.isJsonObject()) continue;
+            String item = string(option.getAsJsonObject(), "item");
+            if (item != null) {
+                Item i = item(item);
+                if (i != null) inputs.add(i);
+            }
+            String tag = string(option.getAsJsonObject(), "tag");
+            if (tag != null) {
+                ResourceLocation rl = ResourceLocation.tryParse(tag);
+                if (rl != null) expand(rl, tags, inputs, new LinkedHashSet<>());
+            }
+        }
+        return inputs;
+    }
+
+    /** The cooking recipe types: the modern furnace and its variants, which all stand for 1.7.10's one furnace. */
+    public static final Set<String> COOKING = Set.of("minecraft:smelting", "minecraft:blasting", "minecraft:smoking", "minecraft:campfire_cooking");
+
+    /** One vanilla cooking recipe: its id, its file, and the ids of the items its ingredient takes (tags expanded). */
+    public record Cooking(ResourceLocation id, JsonObject json, List<String> inputs) {}
+
+    private static final class CookingHolder {
+        static final List<Cooking> RECIPES = readCooking();
+    }
+
+    /** Every cooking recipe of the vanilla pack. Never null. */
+    public static List<Cooking> cooking() {
+        return CookingHolder.RECIPES;
+    }
+
+    private static List<Cooking> readCooking() {
+        List<Cooking> out = new ArrayList<>();
+        try {
+            var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
+            Map<ResourceLocation, JsonObject> files = new java.util.LinkedHashMap<>();
+            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
+                try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
+                    JsonElement json = JsonParser.parseReader(in);
+                    if (json.isJsonObject() && COOKING.contains(string(json.getAsJsonObject(), "type"))) {
+                        String path = id.getPath(); // recipe/<path>.json
+                        files.put(new ResourceLocation(id.getNamespace(), path.substring("recipe/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                    }
+                } catch (IOException | RuntimeException e) {
+                    // an unreadable recipe is left out
+                }
+            });
+            Map<ResourceLocation, JsonObject> tags = tagFiles(pack);
+            for (var e : files.entrySet()) {
+                List<String> ids = new ArrayList<>();
+                for (Item i : inputs(e.getValue().get("ingredient"), tags)) ids.add(BuiltInRegistries.ITEM.getKey(i).toString());
+                out.add(new Cooking(e.getKey(), e.getValue(), List.copyOf(ids)));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // without the vanilla pack nothing can be overridden
         }
         return List.copyOf(out);
     }

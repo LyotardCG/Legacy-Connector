@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.v1_19_2.migrate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CookingBookCategory;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
@@ -36,6 +38,23 @@ class RecipeIdsDuringLoad1201Test {
         SmeltingRecipe r = recipe();
         RecipeCompat.rememberId(r, ResourceLocation.parse("kubejs:smelt"));
         assertEquals(ResourceLocation.parse("kubejs:smelt"), RecipeCompat.getId(r));
+    }
+
+    /**
+     * A 1.16.5 mod (Immersive Engineering) reads the manager's recipes during the first data load and keys a map by each one's getId(): the recipes the
+     * layer lists keep their ids, also with no server current (the server answered null, the client a shared placeholder twice: a duplicate key).
+     */
+    @Test
+    void recipesReadFromAManagerKeepTheirIdsWithoutAServer() {
+        RecipeManager manager = new RecipeManager(RegistryAccess.EMPTY);
+        manager.replaceRecipes(java.util.List.of(new RecipeHolder<>(ResourceLocation.parse("mod:first"), recipe()),
+                new RecipeHolder<>(ResourceLocation.parse("mod:second"), recipe())));
+        java.util.Set<ResourceLocation> ids = new java.util.HashSet<>();
+        for (Recipe<?> r : RecipeCompat.getRecipes(manager)) ids.add(RecipeCompat.getId(r));
+        assertEquals(java.util.Set.of(ResourceLocation.parse("mod:first"), ResourceLocation.parse("mod:second")), ids);
+        for (Object r : RecipeCompat.getAllRecipesFor(manager, RecipeType.SMELTING)) {
+            assertNotEquals(null, RecipeCompat.getId((Recipe<?>) r));
+        }
     }
 
     @Test

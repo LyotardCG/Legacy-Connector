@@ -1,0 +1,11 @@
+# Minecraft Transit Railway alone. Its mapping library's chunk holder builds a whole chunk with 1.16's long LevelChunk constructor (level, pos, biomes,
+# upgrade data, block and fluid tick lists, inhabited time, sections, post-load step); 1.21.1's long constructor takes its own tick containers and as
+# many sections as the level has (LevelChunks1165.newChunk). The holder is called with a section holding stone at 1.16 section index 4: the chunk
+# has it at height 64 (the level's own section index) and empty sections elsewhere. Run quiet and off the system drive, e.g.
+#   SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh mtr1165-chunk
+mods: 1.16.5 MTR-forge-4.0.5+1.16.5
+cmd /gamemode creative @s
+wait 100
+expect ^chunk stone at 64, [1-9][0-9]* sections, below air$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var L=server.overworld(); var S=Java.type('net.minecraft.world.level.chunk.LevelChunkSection'); var R=Java.type('net.minecraft.core.registries.Registries'); var B=Java.type('net.minecraft.world.level.block.Blocks'); var BP=Java.type('net.minecraft.core.BlockPos'); var sec=new S(L.registryAccess().registryOrThrow(R.BIOME)); sec.setBlockState(0, 0, 0, B.STONE.defaultBlockState()); var arr=new (Java.type('net.minecraft.world.level.chunk.LevelChunkSection[]'))(16); arr[4]=sec; var WC=Java.type('org.mtr.mapping.holder.WorldChunk'); var wc=new WC(new (Java.type('org.mtr.mapping.holder.World'))(L), new (Java.type('org.mtr.mapping.holder.ChunkPos'))(new (Java.type('net.minecraft.world.level.ChunkPos'))(1000, 1000)), null, null, null, null, 0, arr, null); var c=wc.data; var at=c.getBlockState(new BP(16000, 64, 16000)); var below=c.getBlockState(new BP(16000, 0, 16000)); return 'chunk ' + (at.is(B.STONE) ? 'stone' : String(at)) + ' at 64, ' + c.getSections().length + ' sections, below ' + (below.isAir() ? 'air' : String(below)); } })).get(); })()
+logabsent NoSuchMethodError
+logabsent SoftLinkException

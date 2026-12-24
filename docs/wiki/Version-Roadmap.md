@@ -37,6 +37,7 @@ Released on 2026-11-17 (milestone: Minecraft 1.2.5 on by default). The condition
 | 1.19.2 | measured 2026-11-16 ([estimate](Legacy-1.19.2-Estimate.md)): tables only 1.5 to 2 days; link parity with 1.20.1 6 to 8 days with five agents; Alpha 10 to 14 days |
 | 1.18.2, 1.16.5 | Measured 2026-11-24 ([1.18.2](Legacy-1.18.2-Estimate.md), [1.16.5](Legacy-1.16.5-Estimate.md)): 1.18.2 about 14 to 18 agent-days (4 to 5 days wall-clock) after 1.19.2; 1.16.5 about 35 to 50 agent-days (10 to 14 days wall-clock) after 1.18.2, 71 to 96 from nothing |
 | 1.2.5 | 2 to 3 days (a different layer; the original estimate, started 2026-11-16, see [Legacy 1.2.5](Legacy-1.2.5.md) for what is done) |
+| 1.13.2 | measured 2026-12-21 ([estimate](Legacy-1.13.2-Estimate.md)): cheap only as one generated-table stage in front of 1.14.4 (12 to 17 agent-days, about 15 to 25 percent of the 1.14.4 stage); about 110 real Forge jars on Modrinth, 1,492 Forge projects on CurseForge (1.13 family); no Mojang mappings exist for 1.13.2; not started |
 | Fabric 1.20.1 via Sinytra Connector | 3 to 5 days after Forge 1.20.1 works, if the corpus justifies it |
 
 Always in parallel: keep the layer able to follow newer NeoForge/Minecraft host versions (1.21.4 and later). That is not a legacy version but it decides
@@ -44,7 +45,7 @@ whether any of the above keeps working.
 
 ## Not planned
 
-- **1.8 to 1.11.2:** were out of scope (decision of 2026-10-25); **pulled forward by the maintainer on 2026-12-13**, in the order 1.11.2 -> 1.10.2 -> 1.9.4 -> 1.8.9, one at a time, each as a forward layer over the 1.12.2 shim ([1.11.2 estimate](Legacy-1.11.2-Estimate.md), [1.11.2 status](Legacy-1.11.2.md)).
+- **1.8 to 1.11.2:** were out of scope (decision of 2026-10-25); **pulled forward by the maintainer on 2026-12-13**, in the order 1.11.2 -> 1.10.2 -> 1.9.4 -> 1.8.9, one at a time, each as a forward layer over the 1.12.2 shim ([1.11.2 estimate](Legacy-1.11.2-Estimate.md), [1.11.2 status](Legacy-1.11.2.md), 1.8.9 started 2026-12-21: [1.8.9 estimate](Legacy-1.8.9-Estimate.md), [1.8.9 status](Legacy-1.8.9.md); [1.10.2 status](Legacy-1.10.2.md), [1.9.4 status](Legacy-1.9.4.md), started 2026-12-21).
 - **Beta, Alpha, 1.0 to 1.1 (ModLoader/jar-mod era):** most mods patch `minecraft.jar` itself (replaced vanilla classes), which cannot be translated as a standalone jar.
   Exception, started on request (2026-11-06): **Beta 1.7.3** ModLoader / Forge 1.0 mods, whose standalone mods (IndustrialCraft 2,
   RedPower, NetherCraft, Portal Gun, Minefactory Renewed) translate: [Legacy b1.7.3](Legacy-b1.7.3.md). Its `ModLoader`/`BaseMod` emulation

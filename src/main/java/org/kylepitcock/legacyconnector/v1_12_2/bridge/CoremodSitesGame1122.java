@@ -691,9 +691,14 @@ public final class CoremodSitesGame1122 {
 
     /** Container.getMaxStackSize of the game's chests and container minecarts (1.21's default limit is 99, 1.12's constant 64). */
     public static int containerStackLimit(Object container) {
-        if (container instanceof net.minecraft.world.level.block.entity.ChestBlockEntity) return size(CHEST_STACK_LIMIT, 99);
-        if (container instanceof net.minecraft.world.entity.vehicle.AbstractMinecartContainer) return size(CART_STACK_LIMIT, 99);
-        return 99;
+        return containerStackLimit(container, 99);
+    }
+
+    /** As above; {@code inherited} is what the container answers without a hook (Container's default, which other mods may have changed). */
+    public static int containerStackLimit(Object container, int inherited) {
+        if (container instanceof net.minecraft.world.level.block.entity.ChestBlockEntity) return size(CHEST_STACK_LIMIT, inherited);
+        if (container instanceof net.minecraft.world.entity.vehicle.AbstractMinecartContainer) return size(CART_STACK_LIMIT, inherited);
+        return inherited;
     }
 
     // ---- entities and players
@@ -763,6 +768,68 @@ public final class CoremodSitesGame1122 {
         Object legacy = EntityBridge1122.wrap(player);
         Object[] a = legacy == null ? null : SWEEPS.answer(legacy, Stacks1122.view(stack));
         return a != null && Boolean.TRUE.equals(a[0]);
+    }
+
+    // ---- flight and turning
+
+    private static final String PLAYER_CLASS = MC + "entity/player/EntityPlayer.";
+
+    /**
+     * EntityPlayer.updateSize and getEyeHeight, the elytra test: the hooks answer whether the player flies (lying flat, low box and eyes). 1.21 takes both
+     * from the pose, which Player.updatePlayerPose chooses with the same test. Values: player, whether vanilla says fall flying.
+     */
+    public static final Site FLIGHT_CHECK = CoremodSites.site("player flying pose", new Class<?>[] {PLAYER, boolean.class},
+            PLAYER_CLASS + "func_184808_cD()V#after:invokevirtual net/minecraft/entity/player/EntityPlayer.func_184613_cA()Z",
+            PLAYER_CLASS + "func_70047_e()F#after:invokevirtual net/minecraft/entity/player/EntityPlayer.func_184613_cA()Z").returns(boolean.class);
+
+    /** {@link #FLIGHT_CHECK}: the hooks' answer, or vanilla's. */
+    public static boolean flying(net.minecraft.world.entity.player.Player player, boolean fallFlying) {
+        if (!FLIGHT_CHECK.active()) return fallFlying;
+        Object legacy = EntityBridge1122.wrap(player);
+        return legacy != null && FLIGHT_CHECK.modify(1, legacy, fallFlying) instanceof Boolean b ? b : fallFlying;
+    }
+
+    /**
+     * EntityPlayer.addMovementStat, the branch of a player in the air (not elytra flying, not in water or on a ladder), before the distance test: the
+     * hooks see the move. 1.21: ServerPlayer.checkMovementStatistics, the same branch (its 25 cm test). Values: player, the move.
+     */
+    public static final Site FLOWN = CoremodSites.site("distance flown", new Class<?>[] {PLAYER, double.class, double.class, double.class},
+            PLAYER_CLASS + "func_71000_j(DDD)V#after:istore 7").plain();
+
+    /** {@link #FLOWN}. */
+    public static void flown(net.minecraft.world.entity.player.Player player, double dx, double dy, double dz) {
+        if (!FLOWN.active()) return;
+        Object legacy = EntityBridge1122.wrap(player);
+        if (legacy != null) FLOWN.fire(legacy, dx, dy, dz);
+    }
+
+    /** Entity.turn (the mouse turning the view), last thing: the hooks see the turn. Values: the entity, the yaw change. */
+    public static final Site TURN = CoremodSites.site("entity turned by the mouse", new Class<?>[] {ENTITY, float.class}, MC + "entity/Entity.func_70082_c(FF)V#tail");
+
+    /** {@link #TURN}. */
+    public static void turned(net.minecraft.world.entity.Entity entity, double yaw) {
+        if (!TURN.active()) return;
+        Object legacy = EntityBridge1122.wrap(entity);
+        if (legacy != null) TURN.fire(legacy, (float) yaw);
+    }
+
+    /**
+     * EntityLivingBase.updateDistance, the body turning toward the head (wrapDegrees and the 75 degree limit): a hook turns the body itself. 1.21:
+     * LivingEntity.tickHeadTurn, whose return keeps 1.12's rule (the walk animation runs backwards while the head faces back). Values: the entity, the
+     * yaw the body turns toward.
+     */
+    public static final Site BODY_TURN = CoremodSites.site("body turned toward the head", new Class<?>[] {LIVING, float.class},
+            MC + "entity/EntityLivingBase.func_110146_f(FF)F#replace:func_76142_g(F)F").returns(void.class);
+
+    /** {@link #BODY_TURN}: the walk animation step after a hook turned the body, or null when none did (vanilla's turn runs). */
+    public static Float bodyTurned(net.minecraft.world.entity.LivingEntity entity, float yaw, float animStep) {
+        if (!BODY_TURN.active()) return null;
+        Object legacy = EntityBridge1122.wrap(entity);
+        if (legacy == null) return null;
+        float head = net.minecraft.util.Mth.wrapDegrees(entity.getYRot()
+                - (entity.yBodyRot + net.minecraft.util.Mth.wrapDegrees(yaw - entity.yBodyRot) * 0.3F));
+        if (!BODY_TURN.stands(legacy, yaw)) return null;
+        return head < -90.0F || head >= 90.0F ? -animStep : animStep;
     }
 
     // ---- world

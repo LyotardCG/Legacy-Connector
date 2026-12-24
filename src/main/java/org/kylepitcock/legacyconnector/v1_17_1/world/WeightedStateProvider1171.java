@@ -32,6 +32,8 @@ public final class WeightedStateProvider1171 extends WeightedStateProvider {
             synchronized (own.entries) {
                 own.entries.add(state, weight);
                 own.list = own.entries.build();
+                // the game's own list too, which its codec writes (the provider is written as data with the biome or feature it is in)
+                ((WeightedStateProvider) own).weightedList = own.list;
             }
             return own;
         }

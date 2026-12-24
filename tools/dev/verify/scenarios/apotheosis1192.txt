@@ -1,0 +1,28 @@
+# Apotheosis 1.19.2 with Placebo: one client for every check of this mod set (sections below).
+# Run: SEARCH_EXTRA=<atm8 pack mods folder> tools/dev/verify-client.sh apotheosis1192
+mods: 1.19.2 Placebo-1.19.2
+mods: 1.19.2 Apotheosis-1.19.2
+world: minecraft:flat
+
+# --- table-views (was apotheosis1192-table-views)
+# A 1.19.2 mod that overwrites EnchantmentHelper.getAvailableEnchantmentResults at the default priority: the layer's enchanting-table view
+# mixin (priority 1100) must not stop the game when the class loads (first player tick), and the table still offers enchantments.
+wait 40
+expect ^TABLE sword=[1-9][0-9]* book=[1-9][0-9]*$ :: (function(){var EH=Java.type('net.minecraft.world.item.enchantment.EnchantmentHelper');var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var RK=Java.type('net.minecraft.core.registries.Registries');var reg=server.registryAccess().registryOrThrow(RK.ENCHANTMENT);function n(it){var l=EH.getAvailableEnchantmentResults(30,new IS(it),reg.holders());return l.size();}var r='TABLE sword='+n(I.DIAMOND_SWORD)+' book='+n(I.BOOK);log.info('SCENARIO '+r);return r;})()
+logabsent (?i)cannot inject into .*getAvailableEnchantmentResults|MixinApplyError
+
+# --- tooltip-markers (was apotheosis1192-tooltip-markers)
+# 1.19.2 tooltip markers around the attribute block: a mod injects a marker line before 1.20.1's shouldShowInTooltip(MODIFIERS) check and one after
+# the next hasTag() check, then rebuilds the lines between them in its tooltip event. In 1.21.1 both points sit around AttributeUtil.addAttributeTooltips
+# (S rows). A sword's tooltip keeps its attribute lines and shows no marker text.
+wait 40
+cmd /give @s minecraft:diamond_sword
+wait 10
+expect ^SWORD markers=0 attack=true .*$ :: (function(){var C=Java.type('net.minecraft.world.item.Item$TooltipContext');var F=Java.type('net.minecraft.world.item.TooltipFlag');var inv=mc.player.getInventory().items;var st=null;for(var k=0;k<inv.size();k++){if(!inv.get(k).isEmpty()){st=inv.get(k);break;}}if(st==null)return 'SWORD none';var lines=st.getTooltipLines(C.of(mc.level),mc.player,F.NORMAL);var all=[];var markers=0;var attack=false;for(var i=0;i<lines.size();i++){var t=lines.get(i).getString();all.push(t);if(t.indexOf('APOTH')>=0||t.indexOf('MARKER')>=0)markers++;if(t.indexOf('Attack Damage')>=0)attack=true;}var r='SWORD markers='+markers+' attack='+attack+' ~ '+all.join(' | ');log.info('SCENARIO '+r);return r;})()
+logabsent (?i)Exception.*apotheosis.*tooltip
+# Apotheosis 1.19.2 writes a potion's attribute lines itself (a Redirect of the attribute list's isEmpty in PotionUtils.addPotionTooltip). The layer's
+# put-back of that method keeps the mixin and the potion items' tooltips go through it: one header, the mod's lines (7a65a03b5).
+wait 60
+expect ^hooked=true header=1 :: (function(){var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var DC=Java.type('net.minecraft.core.component.DataComponents');var PC=Java.type('net.minecraft.world.item.alchemy.PotionContents');var P=Java.type('net.minecraft.world.item.alchemy.Potions');var TC=Java.type('net.minecraft.world.item.Item$TooltipContext');var TF=Java.type('net.minecraft.world.item.TooltipFlag');var H=Java.type('org.kylepitcock.legacyconnector.mixinplugin.LegacyHookTargets');Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils').getColor(new IS(I.POTION));var s=new IS(I.POTION);s.set(DC.POTION_CONTENTS,new PC(P.STRENGTH));var l=s.getTooltipLines(TC.of(mc.level),mc.player,TF.NORMAL);var t=[];for(var i=0;i<l.size();i++)t.push(l.get(i).getString());var hk=H.hooked('org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPotionUtils','addPotionTooltip','(Lnet/minecraft/world/item/ItemStack;Ljava/util/List;F)V');var hdr=0;for(var j=0;j<t.length;j++)if(t[j].indexOf('When Applied')>=0||t[j].indexOf('When Drank')>=0)hdr++;var r='hooked='+hk+' header='+hdr+' lines='+t.join(' | ');log.info('POTIONTIP '+r);return r;})()
+logabsent PotionUtilsMixin[^\n]*(fail|could not|Invalid|not applied)
+logabsent InvalidInjectionException

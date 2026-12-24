@@ -10,6 +10,33 @@ import sun.misc.Unsafe;
 
 /** Verifies {@link ItemRenderer#mcc$isItemToRenderOverridden()} detects reflective overrides of {@code itemToRender}. */
 class ItemRendererOverrideTest {
+    // the renderer reads the client only on a client dist, so this test runs on the server side. FMLEnvironment.dist is copied from FMLLoader
+    // once, when FMLEnvironment first loads: set FMLLoader's CLIENT first, as the other tests do, so this test never fixes it at null for later ones.
+    private static net.neoforged.api.distmarker.Dist before;
+
+    @org.junit.jupiter.api.BeforeAll
+    static void serverSide() throws Exception {
+        var loaderDist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        loaderDist.setAccessible(true);
+        if (loaderDist.get(null) == null) loaderDist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        before = net.neoforged.fml.loading.FMLEnvironment.dist;
+        setEnvironmentDist(net.neoforged.api.distmarker.Dist.DEDICATED_SERVER);
+    }
+
+    @org.junit.jupiter.api.AfterAll
+    static void restoreSide() throws Exception {
+        setEnvironmentDist(before);
+    }
+
+    @SuppressWarnings("removal")
+    private static void setEnvironmentDist(net.neoforged.api.distmarker.Dist d) throws Exception {
+        var uf = Unsafe.class.getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        Unsafe u = (Unsafe) uf.get(null);
+        var field = net.neoforged.fml.loading.FMLEnvironment.class.getDeclaredField("dist");
+        u.putObjectVolatile(u.staticFieldBase(field), u.staticFieldOffset(field), d);
+    }
+
     @Test
     void detectsReflectiveItemToRenderOverride() throws Exception {
         ItemRenderer ir = new ItemRenderer();

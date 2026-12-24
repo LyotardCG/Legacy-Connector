@@ -1,4 +1,51 @@
-# #336 Galacticraft 1.12.2: spawn eggs in the creative tab, Space Race Manager button, Mars sky after teleport, reload on Mars keeps you there
+# #336 Galacticraft 1.12.2: dimension helpers listed; client: the Moon sky at the surface, in a pocket at y 43 and in an open pit (sky reported below the player), the planet selection screen, a lander braked with Space onto the Moon, the Galaxy Map and the mouse moving over it with no button held (the map must not follow)
 mods: 1.12.2 Galacticraft-1.12.2-4.0.6
 wait 20
 expect ok :: (function(){server.executeBlocking(function(){try{var W=Java.type("micdoodle8.mods.galacticraft.core.util.WorldUtil");var ms=W.class.getMethods();var s="";for(var i=0;i<ms.length;i++){var n=ms[i].getName();if(n.indexOf("teleport")>=0||n.indexOf("Dimension")>=0||n.indexOf("Provider")>=0||n.indexOf("registerPlanet")>=0)s+=ms[i].toString().replace(/micdoodle8\.mods\.galacticraft\.|net\.minecraft\./g,"")+"; ";}log.info("GCWU "+s);}catch(e){log.info("GCWU-ERR "+e);}});return "ok";})()
+creative
+expect ^MOON :: (function(){var r='';server.executeBlocking(function(){try{var GR=Java.type('micdoodle8.mods.galacticraft.api.galaxies.GalaxyRegistry');var id=null,nm=null;[GR.getRegisteredPlanets(),GR.getRegisteredMoons()].forEach(function(m){m.values().forEach(function(b){if(id==null&&String(b.getName()).toLowerCase()=='moon'){id=b.getDimensionID();nm=b.getName();}});});if(id==null){r='no body moon';return;}var before={};server.getAllLevels().forEach(function(l){before[String(l.dimension().location())]=1;});Java.type('legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager').initDimension(id);var lv=null;server.getAllLevels().forEach(function(l){var k=String(l.dimension().location());if(lv==null&&(k.indexOf('moon')>=0||!before[k]))lv=l;});var p=server.getPlayerList().getPlayers().get(0);if(lv==null){var ks=[];server.getAllLevels().forEach(function(l){ks.push(String(l.dimension().location()));});r='no level for '+nm+' ('+id+') in '+ks.join(' ');return;}p.teleportTo(lv,0.5,150,0.5,0,0);p.getAbilities().flying=true;p.onUpdateAbilities();r='MOON '+nm+' '+id+' '+lv.dimension().location();}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 120
+expect ^SURFACE :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var HM=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types');var h=lv.getHeight(HM.MOTION_BLOCKING,8,8);p.connection.teleport(8.5,h+1,8.5,0,0);r='SURFACE y='+h;}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 60
+look 0 5
+shot gc-moon-surface
+expect ^POCKET :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var BP=Java.type('net.minecraft.core.BlockPos'),B=Java.type('net.minecraft.world.level.block.Blocks'),HM=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types');for(var x=-4;x<=4;x++)for(var z=-4;z<=4;z++)for(var y=43;y<=46;y++)lv.setBlock(new BP(x,y,z),B.AIR.defaultBlockState(),2);var h=lv.getHeight(HM.MOTION_BLOCKING,0,0);for(var x=6;x<=16;x++)for(var z=-5;z<=5;z++)for(var y=43;y<=h+2;y++)lv.setBlock(new BP(x,y,z),B.AIR.defaultBlockState(),2);p.addEffect(new (Java.type('net.minecraft.world.effect.MobEffectInstance'))(Java.type('net.minecraft.world.effect.MobEffects').NIGHT_VISION,99999,0,false,false));p.connection.teleport(0.5,43,0.5,0,0);r='POCKET surface='+h+' floor='+lv.getBlockState(new BP(0,42,0));}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 60
+look 0 0
+shot gc-moon-y43
+look 0 75
+shot gc-moon-y43-down
+expect ^PIT :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);p.connection.teleport(11.5,44,0.5,-90,0);r='PIT';}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 30
+look -90 0
+shot gc-moon-pit-y44
+look -90 70
+shot gc-moon-pit-y44-down
+look -90 -60
+shot gc-moon-pit-y44-up
+expect ^SELECT :: (function(){var r='';mc.executeBlocking(function(){try{var G=Java.type('micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection');var GR=Java.type('micdoodle8.mods.galacticraft.api.galaxies.GalaxyRegistry');var l=new (Java.type('java.util.ArrayList'))();[GR.getRegisteredPlanets(),GR.getRegisteredMoons()].forEach(function(m){m.values().forEach(function(b){if(b.getReachable())l.add(b);});});Java.type('legacyconnector.v1_12_2.net.minecraft.client.Minecraft').getMinecraft().displayGuiScreen(new G(false,l,true));r='SELECT '+l.size()+' '+mc.screen;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+wait 40
+shot gc-planet-select
+expect ^CLOSED :: (function(){mc.executeBlocking(function(){mc.setScreen(null);});return 'CLOSED '+mc.screen;})()
+wait 10
+expect ^LANDER :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);p.setGameMode(Java.type('net.minecraft.world.level.GameType').SURVIVAL);p.getAbilities().flying=false;p.onUpdateAbilities();p.connection.teleport(0.5,250,0.5,0,60);var lp=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122').wrap(p);var L=new (Java.type('micdoodle8.mods.galacticraft.core.entities.EntityLander'))(lp);Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122').wrap(p.serverLevel()).spawnEntity(L);r='LANDER '+p.getVehicle();}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+forcekey 57 on
+wait 60
+expect ^LANDY riding :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var v=p.getVehicle();r='LANDY '+(v==null?'on foot y='+p.getY():'riding '+v.getType()+' y='+v.getY()+' vy='+v.getDeltaMovement().y);}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+expect ^CAMERA :: (function(){var r='CAMERA '+mc.options.getCameraType();log.info('GCSTEP '+r);return r;})()
+shot gc-lander-descent
+wait 300
+forcekey 57 off
+expect ^LANDY riding .* vy=0 :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var v=p.getVehicle();r='LANDY '+(v==null?'on foot y='+p.getY():'riding '+v.getType()+' y='+v.getY()+' vy='+v.getDeltaMovement().y);}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+shot gc-lander-landed
+expect ^MAP :: (function(){var r='';mc.executeBlocking(function(){try{var G=Java.type('micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection');Java.type('legacyconnector.v1_12_2.net.minecraft.client.Minecraft').getMinecraft().displayGuiScreen(new G(true,null,true));r='MAP '+mc.screen;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+wait 40
+expect ^MAPAT :: (function(){var r='';mc.executeBlocking(function(){try{var s=mc.screen;var find=function(o){var c=o.getClass();while(c!=null){try{var f=c.getDeclaredField('translation');f.setAccessible(true);return f.get(o);}catch(e){}c=c.getSuperclass();}return null;};var v=find(s);var lf=s.getClass().getDeclaredFields();for(var i=0;v==null&&i<lf.length;i++){lf[i].setAccessible(true);var o=lf[i].get(s);if(o!=null&&typeof o==='object'&&o.getClass)v=find(o);}r=v==null?'no map in '+s:'MAPAT '+v.x+','+v.y;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+shot gc-galaxy-map
+mouse 100 100
+mouse 200 40
+mouse 320 20
+wait 20
+expect ^MAPAT 0(\.0)?,0(\.0)? :: (function(){var r='';mc.executeBlocking(function(){try{var s=mc.screen;var find=function(o){var c=o.getClass();while(c!=null){try{var f=c.getDeclaredField('translation');f.setAccessible(true);return f.get(o);}catch(e){}c=c.getSuperclass();}return null;};var v=find(s);var lf=s.getClass().getDeclaredFields();for(var i=0;v==null&&i<lf.length;i++){lf[i].setAccessible(true);var o=lf[i].get(s);if(o!=null&&typeof o==='object'&&o.getClass)v=find(o);}r=v==null?'no map in '+s:'MAPAT '+v.x+','+v.y;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+shot gc-galaxy-map-moved
+logabsent Exception in rendering|failed to draw

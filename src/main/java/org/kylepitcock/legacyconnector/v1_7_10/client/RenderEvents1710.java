@@ -26,6 +26,8 @@ public final class RenderEvents1710 {
     public static void register() {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(RenderEvents1710::onStage);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(RenderEvents1710::onHighlight);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent.Pre e) ->
+                legacyconnector.v1_7_10.net.minecraft.client.shader.ShaderGroup.mcc$newFrame());
         // legacy code reads the movement keys as plain fields of thePlayer.movementInput: mirror them before the client tick handlers run
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> {
             var local = Minecraft.getInstance().player;
@@ -58,6 +60,35 @@ public final class RenderEvents1710 {
         }
         if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && CoremodSites.Client.BEFORE_PARTICLES.listed()) CoremodClientSites.worldStage(e);
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        try {
+            worldLast(e);
+        } finally {
+            runPostChain(e.getPartialTick());
+        }
+    }
+
+    /**
+     * The post-processing chain legacy code put on {@code EntityRenderer.theShaderGroup} (often by writing the field directly):
+     * 1.7.10 ran it over the finished world every frame. It runs after the world and RenderWorldLastEvent,
+     * as there; the first-person hand, which 1.7.10 drew before the chain, is drawn after it here.
+     */
+    private static void runPostChain(float partialTicks) {
+        var legacy = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var renderer = legacy == null ? null : legacy.entityRenderer;
+        var group = renderer == null ? null : renderer.getShaderGroup();
+        if (group == null) return;
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        com.mojang.blaze3d.systems.RenderSystem.resetTextureMatrix();
+        try {
+            group.loadShaderGroup(partialTicks);
+        } finally {
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        }
+    }
+
+    private static void worldLast(RenderLevelStageEvent e) {
         if (!MinecraftForge.EVENT_BUS.mcc$hasListeners(RenderWorldLastEvent.class)) {
             unpinEye();
             return;

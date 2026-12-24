@@ -18,6 +18,8 @@ net/minecraftforge/client/event/ScreenEvent$InitScreenEvent	net/minecraftforge/c
 net/minecraftforge/client/event/ScreenEvent$InitScreenEvent$Pre	net/minecraftforge/client/event/ScreenEvent$Init$Pre	hand
 net/minecraftforge/client/event/ScreenEvent$InitScreenEvent$Post	net/minecraftforge/client/event/ScreenEvent$Init$Post	hand
 net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent	net/minecraftforge/client/event/ScreenEvent$Render	hand
+# Forge 41 renamed the effect list size event; its result (compact or not) is a flag since then (GuiEvents1182.onPotionSize)
+net/minecraftforge/client/event/ScreenEvent$PotionSizeEvent	net/minecraftforge/client/event/ScreenEvent$RenderInventoryMobEffects	hand
 net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent$Pre	net/minecraftforge/client/event/ScreenEvent$Render$Pre	hand
 net/minecraftforge/client/event/ScreenEvent$DrawScreenEvent$Post	net/minecraftforge/client/event/ScreenEvent$Render$Post	hand
 net/minecraftforge/client/event/ScreenEvent$BackgroundDrawnEvent	net/minecraftforge/client/event/ScreenEvent$BackgroundRendered	hand
@@ -179,10 +181,15 @@ net/minecraftforge/client/event/RenderGameOverlayEvent$BossInfo	org/kylepitcock/
 net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$ElementType	hand
 # Forge 40 registry delegates (entry.delegate): one delegate per entry
 net/minecraftforge/registries/IRegistryDelegate	org/kylepitcock/legacyconnector/v1_18_2/migrate/RegistryDelegate1182	hand
+# Forge 36-40 registry add callback: onAdd without the entry's ResourceKey (Forge 41 added it)
+net/minecraftforge/registries/IForgeRegistry$AddCallback	org/kylepitcock/legacyconnector/v1_18_2/migrate/AddCallback1182	hand
 # Forge 40 model loader API (Forge 41: IGeometryLoader / IUnbakedGeometry / IGeometryBakingContext, registered in ModelEvent.RegisterGeometryLoaders)
 net/minecraftforge/client/model/ModelLoaderRegistry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ModelLoaderRegistry1182	hand
 net/minecraftforge/client/model/IModelLoader	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelLoader1182	hand
 net/minecraftforge/client/model/IModelConfiguration	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelConfiguration1182	hand
+# Forge 36-40 DynamicBucketModel (Forge 41 renamed it DynamicFluidContainerModel and dropped the tint flag): a stand-in geometry that bakes the
+# modern model with the same flags (a mod builds one inside its own bucket model)
+net/minecraftforge/client/model/DynamicBucketModel	org/kylepitcock/legacyconnector/v1_18_2/client/model/DynamicBucketModel1182	hand
 net/minecraftforge/client/model/geometry/IModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometry1182	hand
 net/minecraftforge/client/model/geometry/ISimpleModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ISimpleModelGeometry1182	hand
 net/minecraftforge/client/model/geometry/IModelGeometryPart	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometryPart1182	hand
@@ -193,3 +200,54 @@ net/minecraftforge/resource/PathResourcePack	net/minecraftforge/resource/PathPac
 net/minecraftforge/event/world/StructureSpawnListGatherEvent	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureSpawnListGatherEvent1182	hand
 # Forge 1.18.2's effect icon renderer (Forge 1.19: IClientMobEffectExtensions): a stand-in so effect classes holding one load on both sides
 net/minecraftforge/client/EffectRenderer	org/kylepitcock/legacyconnector/v1_18_2/client/EffectRenderer1182	hand
+net/minecraftforge/client/model/SeparatePerspectiveModel	net/minecraftforge/client/model/SeparateTransformsModel	hand
+net/minecraftforge/client/model/SeparatePerspectiveModel$BakedModel	net/minecraftforge/client/model/SeparateTransformsModel$Baked	hand
+net/minecraftforge/client/model/SeparatePerspectiveModel$Loader	net/minecraftforge/client/model/SeparateTransformsModel$Loader	hand
+# mc1165-tooling: Forge 36-40's unchecked registry entry base, like ForgeRegistryEntry itself (RegistryEntry1182Pass adds the entry methods)
+net/minecraftforge/registries/ForgeRegistryEntry$UncheckedRegistryEntry	java/lang/Object	hand
+# ATM 7 lane (2026-12-18): Forge 36 to 40 client model pipeline, render handlers and events that Forge 41 removed; the layer classes of stage A1
+# (forward/1.16.5/forge-classes.tsv) already implement them, and Forge 40 kept their API, so 1.18.2 jars get the same rows
+net/minecraftforge/client/ISkyRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/ISkyRenderHandler1165	hand
+net/minecraftforge/client/IWeatherParticleRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherParticleRenderHandler1165	hand
+net/minecraftforge/client/IWeatherRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherRenderHandler1165	hand
+net/minecraftforge/client/model/BakedItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165	hand
+net/minecraftforge/client/model/BakedItemModel$BakedGuiItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165$BakedGuiItemModel	hand
+net/minecraftforge/client/model/BlockModelConfiguration	org/kylepitcock/legacyconnector/v1_16_5/client/model/BlockModelConfiguration1165	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel$Builder	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165$Builder	hand
+net/minecraftforge/client/model/ItemTextureQuadConverter	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemTextureQuadConverter1165	hand
+net/minecraftforge/client/model/PerspectiveMapWrapper	org/kylepitcock/legacyconnector/v1_16_5/client/model/PerspectiveMapWrapper1165	hand
+net/minecraftforge/client/model/QuadTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/model/QuadTransformer1165	hand
+net/minecraftforge/client/model/geometry/IMultipartModelGeometry	org/kylepitcock/legacyconnector/v1_16_5/client/model/IMultipartModelGeometry1165	hand
+net/minecraftforge/client/model/obj/OBJLoader	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJLoader1165	hand
+net/minecraftforge/client/model/obj/OBJModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelGroup	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelGroup	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelMesh	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelMesh	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelObject	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelObject	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelSettings	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelSettings	hand
+net/minecraftforge/client/model/pipeline/BakedQuadBuilder	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/BakedQuadBuilder1165	hand
+net/minecraftforge/client/model/pipeline/IVertexConsumer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/IVertexConsumer1165	hand
+net/minecraftforge/client/model/pipeline/IVertexProducer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/IVertexProducer1165	hand
+net/minecraftforge/client/model/pipeline/LightUtil	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/LightUtil1165	hand
+net/minecraftforge/client/model/pipeline/QuadGatheringTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/QuadGatheringTransformer1165	hand
+net/minecraftforge/client/model/pipeline/TRSRTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/TRSRTransformer1165	hand
+net/minecraftforge/client/model/pipeline/VertexTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/VertexTransformer1165	hand
+net/minecraftforge/event/entity/PlaySoundAtEntityEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/PlaySoundAtEntity1165	hand
+net/minecraftforge/event/entity/player/UseHoeEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/UseHoeEvent1165	hand
+# ATM 7 lane (2026-12-18): Forge 37 to 40 lookups of the client render properties (Forge 41: IClientItemExtensions.of, ...), and Forge 36 to 40's
+# composite model state, both removed in Forge 41
+net/minecraftforge/client/RenderProperties	org/kylepitcock/legacyconnector/v1_18_2/client/RenderProperties1182	hand
+net/minecraftforge/client/model/CompositeModelState	org/kylepitcock/legacyconnector/v1_18_2/client/model/CompositeModelState1182	hand
+# Forge 39/40 model helpers that Forge 41 renamed or closed: SimpleModelState (Forge 36: SimpleModelTransform) and ItemLayerModel with its public
+# constructors and static quad helpers; the Forge 36 stand-ins cover both
+net/minecraftforge/client/model/SimpleModelState	org/kylepitcock/legacyconnector/v1_16_5/client/model/SimpleModelTransform1165	hand
+net/minecraftforge/client/model/ItemLayerModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemLayerModel1165	hand
+# Forge 40's deprecated slider widget: the same class as Forge 36's
+net/minecraftforge/client/gui/widget/Slider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165	hand
+net/minecraftforge/client/gui/widget/Slider$ISlider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165$ISlider	hand
+# Forge 40's fog density event (NeoForge has none): the Forge 36 stand-in, posted from the fog event
+net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	org/kylepitcock/legacyconnector/v1_16_5/client/FogDensity1165	hand
+# Forge 40's ScreenEvent.PotionShiftEvent, removed in Forge 41 when the inventory stopped moving aside for effects: a never-posted stand-in
+net/minecraftforge/client/event/ScreenEvent$PotionShiftEvent	org/kylepitcock/legacyconnector/v1_18_2/client/PotionShift1182	hand
+# Forge 40's ModelLoadingException, removed in Forge 41: the same unchecked exception
+net/minecraftforge/client/model/ModelLoadingException	org/kylepitcock/legacyconnector/v1_18_2/client/model/ModelLoadingException1182	hand

@@ -1,0 +1,29 @@
+# 1.16 Widget.narrate() and nextNarration (gone in 1.17) called by a mod widget's own render (1.16.5 Controlling's sort button, which copies 1.16's
+# Widget.render): drawn without the mouse over it nothing is said and nothing changes; hovered with a narration due (nextNarration in the past) it is
+# said and nextNarration goes back to Long.MAX_VALUE, as 1.16 did (ScreenFields1165.narrate). The narrator is set to system messages for the check.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh narration1165-controlling
+# Controlling 7.0.0.12-7.0.0.28 have that button (GuiNewControls$3 extends Button, overrides render and calls narrate/nextNarration). 7.0.0.29 makes
+# its sort button a plain Button (its $3 is a switch map; no class of the jar calls narrate), so the jar is pinned; controlling1165-sort covers 7.0.0.29.
+mods: 1.16.5 Controlling-7.0.0.28
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+wait 20
+# Controlling replaces the key binding screen with its own
+js mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.options.controls.KeyBindsScreen'))(null, mc.options)); "opened"
+wait 30
+expect GuiNewControls :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+shot narration1165-controls
+expect ^widget$ :: (function(){ var w=null; mc.screen.children().forEach(function(c){ if (/GuiNewControls\$3$/.test(String(c.getClass().getName())) && c instanceof Java.type('net.minecraft.client.gui.components.AbstractWidget') && w == null) w=c; }); return w == null ? 'none' : 'widget'; })()
+js (function(){ mc.options.narrator().set(Java.type('net.minecraft.client.NarratorStatus').SYSTEM); return String(mc.options.narrator().get()); })()
+# the sort button (GuiNewControls$3; the two checkboxes before it never narrate)
+# drawn far from the mouse: not hovered, nothing due, nothing said
+expect ^not hovered 9223372036854775807$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); var A=Java.type('net.minecraft.client.gui.components.AbstractWidget'); var w=null; mc.screen.children().forEach(function(c){ if (/GuiNewControls\$3$/.test(String(c.getClass().getName())) && c instanceof A && w == null) w=c; }); var g=new (Java.type('net.minecraft.client.gui.GuiGraphics'))(mc, mc.renderBuffers().bufferSource()); w.render(g, -1000, -1000, 0); g.flush(); return (w.isHovered() ? 'hovered ' : 'not hovered ') + F.nextNarration(w); })()
+# hovered twice (the first draw notices the mouse), then a narration due: the next draw says it and clears the time
+expect ^hovered said 9223372036854775807$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); var A=Java.type('net.minecraft.client.gui.components.AbstractWidget'); var w=null; mc.screen.children().forEach(function(c){ if (/GuiNewControls\$3$/.test(String(c.getClass().getName())) && c instanceof A && w == null) w=c; }); var g=new (Java.type('net.minecraft.client.gui.GuiGraphics'))(mc, mc.renderBuffers().bufferSource()); var x=w.getX() + 2, y=w.getY() + 2; w.render(g, x, y, 0); w.render(g, x, y, 0); F.setNextNarration(w, 1); w.render(g, x, y, 0); g.flush(); return (w.isHovered() ? 'hovered ' : 'not hovered ') + (F.nextNarration(w) == 1 ? 'not said ' : 'said ') + F.nextNarration(w); })()
+# a narration not yet due stays queued (drawn hovered once first: moving onto the button queues one itself, as 1.16 did)
+expect ^queued$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); var A=Java.type('net.minecraft.client.gui.components.AbstractWidget'); var w=null; mc.screen.children().forEach(function(c){ if (/GuiNewControls\$3$/.test(String(c.getClass().getName())) && c instanceof A && w == null) w=c; }); var g=new (Java.type('net.minecraft.client.gui.GuiGraphics'))(mc, mc.renderBuffers().bufferSource()); w.render(g, w.getX() + 2, w.getY() + 2, 0); var due=Java.type('net.minecraft.Util').getMillis() + 600000; F.setNextNarration(w, due); w.render(g, w.getX() + 2, w.getY() + 2, 0); g.flush(); return F.nextNarration(w) == due ? 'queued' : 'changed ' + F.nextNarration(w); })()
+js mc.options.narrator().set(Java.type('net.minecraft.client.NarratorStatus').OFF); mc.setScreen(null); "closed"
+logabsent NoSuchMethodError
+logabsent NoSuchFieldError

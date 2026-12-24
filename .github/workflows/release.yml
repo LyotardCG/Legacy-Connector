@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: master
+          ref: ${{ github.ref }} # master, or a release-x.y.z branch chosen under "Use workflow from" (a small fix release)
           fetch-depth: 0
 
       - name: Work out the version

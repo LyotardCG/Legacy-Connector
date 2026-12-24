@@ -7,6 +7,7 @@ Reads the runtime diagnostics ledgers (logs/legacyconnector-degraded.txt, the "D
 miss census, world generation audit, render audit, GL/shader notes) and prints, per legacy mod, a score and the entries that made it, plus the
 "Runtime problems" counts of legacyconnector-report.txt and the probe files of the bundle. Plain text out; no file is written.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import re
 import sys
 import zipfile

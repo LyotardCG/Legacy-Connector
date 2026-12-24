@@ -1,0 +1,13 @@
+# Minecraft 1.16.5 JavaScript coremods (Forge 36 coremods.json scripts on NeoForge 1.21.1's coremod engine, JsCoremods1201): ATM 6 mods whose
+# scripts patch game classes, with their required libraries. ForgeEndertech's scripts load a shared file with ASMAPI.loadFile; a script that fails
+# stops the coremod scan of the whole pack (the ATM 6 client never
+# opened its window; a client run with ForgeEndertech alone reached the world once its loaded file was converted). Jars: the ATM 6 pack's mods folder (gitignored test-mods-1165/), never committed.
+1.16.5 ForgeEndertech-1.16.5
+1.16.5 HammerLib-1.16.5
+1.16.5 Placebo-1.16.5
+1.16.5 Apotheosis-1.16.5
+1.16.5 observerlib-1.16.5
+1.16.5 curios-forge-1.16.5
+1.16.5 astralsorcery-1.16-1.16.5
+1.16.5 sounddeviceoptions
+1.16.5 twilightforest-1.16.5

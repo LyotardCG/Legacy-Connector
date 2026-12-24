@@ -1,0 +1,80 @@
+# ATM7 (1.18.2) client UI mods in a real window: toasts through ToastControl and AdvancementPlaques (the layer's 1.18.2 toast component instances,
+# Toasts1192), item tooltips framed by Legendary Tooltips on Iceberg, and hosted JEI's ingredient list beside the survival inventory (JEI starts at
+# login: the client's tags update comes again after it, ClientTagsAfterLogin1201), and JEED's effect entries in that list while effects are active
+# (with the vanilla effect icons beside the inventory). The jars are the user's (gitignored); run quiet, off the system drive:
+#   JAR_ROOT=<folder with run-perfmods> SEARCH_EXTRA="<ATM7 jar folder>" VERIFY_CLIENT_DIR=<data drive>/verify-client tools/dev/verify-client.sh atm7ui1182
+mods: 1.18.2 jei-1.18.2-9.7.2.1001
+mods: 1.18.2 Iceberg-1.18.2-forge-1.0.49
+mods: 1.18.2 LegendaryTooltips-1.18.2-1.3.1
+mods: 1.18.2 Prism-1.18.2-1.0.1
+mods: 1.18.2 jeed-1.18.2-1.11
+mods: 1.18.2 Placebo-1.18.2-6.6.7
+mods: 1.18.2 ToastControl-1.18.2-6.0.3
+mods: 1.18.2 AdvancementPlaques-1.18.2-1.4.5.1
+mods: 1.18.2 Botania-1.18.2-435
+mods: 1.18.2 Patchouli-1.18.2-71.1
+mods: 1.18.2 curios-forge-1.18.2-5.0.9.2
+mods: 1.18.2 Mantle-1.18.2-1.9.50
+mods: 1.18.2 TConstruct-1.18.2-3.6.4.113
+world: minecraft:flat
+wait 100
+expect ^jei iceberg legendarytooltips prism toastcontrol advancementplaques botania jeed$ :: ['jei','iceberg','legendarytooltips','prism','toastcontrol','advancementplaques','botania','jeed'].filter(function(m){ return Java.type('net.neoforged.fml.ModList').get().isLoaded(m); }).join(' ')
+# down to the ground before survival (the harness leaves the player in the air)
+cmd /tp @s 0.5 -60 0.5
+wait 40
+# Tinkers' gold cast recipes listed every material for a plain part stack only when that stack had a tag (JEI: CompoundTag.merge on null); the
+# plain stacks of the bow grip cast's part ingredient, with what the layer answers for their tag and their components
+js (function(){ var RL=Java.type('net.minecraft.resources.ResourceLocation'); var r=mc.level.getRecipeManager().byKey(RL.parse('tconstruct:smeltery/casts/gold_casts/bow_grip')); if (!r.isPresent()) return 'no recipe'; var rec=r.get().value(); var out=[String(rec.getClass().getName())]; var N=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt'); var I=Java.type('net.minecraft.world.item.crafting.Ingredient'); var c=rec.getClass(); while (c != null) { var fs=c.getDeclaredFields(); for (var i=0; i<fs.length; i++) { var f=fs[i]; try { f.setAccessible(true); var v=f.get(rec); if (!(v instanceof I) || !String(v.getClass().getName()).contains('Material')) continue; var m=v.getClass().getDeclaredMethod('getPlainMatchingStacks'); m.setAccessible(true); var st=m.invoke(v); for (var j=0; j<st.length; j++) out.push(f.getName() + '[' + j + '] ' + st[j] + ' hasTag=' + N.hasTag(st[j]) + ' tag=' + N.getTag(st[j]) + ' patch=' + st[j].getComponentsPatch()); } catch (e) { out.push(f.getName() + ' ' + e); } } c=c.getSuperclass(); } return out.join(' | '); })()
+cmd /gamemode survival @s
+cmd /time set day
+wait 20
+expect ^alive$ :: mc.player.isAlive() ? 'alive' : 'dead'
+# toasts: an advancement (AdvancementPlaques draws it as a plaque, ToastControl places and times the rest) and a recipe unlock
+cmd /advancement revoke @s everything
+cmd /recipe take @s *
+wait 20
+cmd /advancement grant @s only minecraft:story/root
+wait 15
+js (function(){ var M=Java.type('java.lang.reflect.Modifier'); var t=mc.getToasts(); var out=[String(t.getClass().getName())]; var c=t.getClass(); while (c != null) { var fs=c.getDeclaredFields(); for (var i=0; i<fs.length; i++) { var f=fs[i]; if (M.isStatic(f.getModifiers())) continue; try { f.setAccessible(true); var v=f.get(t); var n='null'; if (v != null) { if (v instanceof Java.type('java.util.Collection')) n='size ' + v.size(); else if (v.getClass().isArray()) n='len ' + Java.type('java.lang.reflect.Array').getLength(v); else n=String(v).substring(0,40); } out.push(f.getName() + '=' + n); } catch (e) { out.push(f.getName() + '=?'); } } c=c.getSuperclass(); } return out.join(' '); })()
+shot atm7ui-advancement-toast
+cmd /recipe give @s minecraft:furnace
+wait 15
+shot atm7ui-recipe-toast
+# a vanilla system toast added directly: tells the toast component apart from the advancement and recipe triggers
+js (function(){ var ST=Java.type('net.minecraft.client.gui.components.toasts.SystemToast'); var C=Java.type('net.minecraft.network.chat.Component'); ST.add(mc.getToasts(), ST.SystemToastId.PERIODIC_NOTIFICATION, C.literal('Scenario toast'), C.literal('drawn by the toast component')); return 'system toast added'; })()
+wait 10
+js (function(){ var M=Java.type('java.lang.reflect.Modifier'); var t=mc.getToasts(); var out=[String(t.getClass().getName())]; var c=t.getClass(); while (c != null) { var fs=c.getDeclaredFields(); for (var i=0; i<fs.length; i++) { var f=fs[i]; if (M.isStatic(f.getModifiers())) continue; try { f.setAccessible(true); var v=f.get(t); var n='null'; if (v != null) { if (v instanceof Java.type('java.util.Collection')) n='size ' + v.size(); else if (v.getClass().isArray()) n='len ' + Java.type('java.lang.reflect.Array').getLength(v); else n=String(v).substring(0,40); } out.push(f.getName() + '=' + n); } catch (e) { out.push(f.getName() + '=?'); } } c=c.getSuperclass(); } return out.join(' '); })()
+shot atm7ui-system-toast
+expect ^toasts ok$ :: (function(){ var t=mc.getToasts(); return t == null ? 'no toast component' : 'toasts ok'; })()
+wait 120
+# tooltips: an epic item (Legendary Tooltips frames by rarity) and a Botania ingot, in the survival inventory at GUI scale 1, where JEI's list has room
+js (function(){ mc.options.guiScale().set(1); mc.resizeDisplay(); return 'gui scale ' + mc.getWindow().getGuiScale(); })()
+cmd /clear @s
+cmd /give @s minecraft:enchanted_golden_apple
+cmd /give @s botania:manasteel_ingot
+# JEED: two effects, so the inventory draws their icons and JEI lists JEED's effect entries
+cmd /effect give @s minecraft:speed 600 1
+cmd /effect give @s minecraft:regeneration 600 0
+wait 20
+inv
+wait 100
+expect (?i)InventoryScreen :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+# JEI's own state, reported only (its internal API differs between JEI versions): the shot is the check
+expect ^jei list 1 :: (function(){ try { var rt=Java.type('mezz.jei.Internal').getRuntime(); if (rt != null && rt.isPresent) rt = rt.isPresent() ? rt.get() : null; if (rt == null) return 'no jei runtime'; var o=rt.getIngredientListOverlay(); var C=o.getClass(); function f(n){ var x=C.getDeclaredField(n); x.setAccessible(true); return x.get(o); } var wc=f('worldConfig'); var gp=f('guiProperties'); var scr=mc.screen; return 'jei list ' + (o.isListDisplayed() ? 1 : 0) + ' overlay ' + wc.isOverlayEnabled() + ' props ' + (gp == null ? 'null' : gp.getScreenClass().getName() + ' ' + gp.getGuiLeft() + ',' + gp.getGuiTop() + ' ' + gp.getGuiXSize() + 'x' + gp.getGuiYSize()) + ' room ' + f('hasRoom') + ' current ' + (scr == null ? 'none' : scr.getClass().getName()) + ' screen ' + mc.getWindow().getGuiScaledWidth() + 'x' + mc.getWindow().getGuiScaledHeight(); } catch (e) { return 'jei probe: ' + e; } })()
+js (function(){ try { var rt=Java.type('mezz.jei.Internal').getRuntime(); if (rt != null && rt.isPresent) rt = rt.isPresent() ? rt.get() : null; if (rt == null) return 'no jei runtime'; var o=rt.getIngredientListOverlay(); function g(obj, n){ var x=obj.getClass().getDeclaredField(n); x.setAccessible(true); return x.get(obj); } var h=g(o, 'guiScreenHelper'); var m=g(h, 'guiScreenHandlers'); var keys=[]; var it=m.keySet().iterator(); while (it.hasNext()) keys.push(it.next().getName()); var r='jei handlers ' + m.size() + ' [' + keys.join(',') + ']'; try { var gp=h.getGuiProperties(mc.screen); r += ' direct ' + (gp == null ? 'null' : gp.getGuiLeft() + ',' + gp.getGuiTop()); } catch (e) { r += ' direct threw ' + e; } try { o.updateScreen(mc.screen, false); r += ' after update ' + (o.isListDisplayed() ? 1 : 0); } catch (e) { r += ' update threw ' + e; } return r; } catch (e) { return 'jei handlers probe: ' + e; } })()
+js (function(){ var s=mc.screen; var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var slot=null; s.getMenu().slots.forEach(function(x){ if (slot == null && String(R.ITEM.getKey(x.getItem().getItem())) == 'minecraft:enchanted_golden_apple') slot=x; }); if (slot == null) return 'no apple slot'; var w=mc.getWindow(); var gx=(s.getGuiLeft() + slot.x + 8) * w.getGuiScale(); var gy=(s.getGuiTop() + slot.y + 8) * w.getGuiScale(); Java.type('org.lwjgl.glfw.GLFW').glfwSetCursorPos(w.getWindow(), gx, gy); var L=Java.type('java.lang.Long').TYPE, D=Java.type('java.lang.Double').TYPE; var mv=Java.type('net.minecraft.client.MouseHandler').class.getDeclaredMethod('onMove', L, D, D); mv.setAccessible(true); mv.invoke(mc.mouseHandler, w.getWindow(), gx, gy); return 'hover ' + gx + ' ' + gy; })()
+wait 40
+shot atm7ui-epic-tooltip-jei
+js (function(){ var s=mc.screen; var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var slot=null; s.getMenu().slots.forEach(function(x){ if (slot == null && String(R.ITEM.getKey(x.getItem().getItem())) == 'botania:manasteel_ingot') slot=x; }); if (slot == null) return 'no ingot slot'; var w=mc.getWindow(); var gx=(s.getGuiLeft() + slot.x + 8) * w.getGuiScale(); var gy=(s.getGuiTop() + slot.y + 8) * w.getGuiScale(); var L=Java.type('java.lang.Long').TYPE, D=Java.type('java.lang.Double').TYPE; var mv=Java.type('net.minecraft.client.MouseHandler').class.getDeclaredMethod('onMove', L, D, D); mv.setAccessible(true); mv.invoke(mc.mouseHandler, w.getWindow(), gx, gy); return 'hover ' + gx + ' ' + gy; })()
+wait 40
+shot atm7ui-ingot-tooltip
+# JEED's effect entries: the ingredient types JEI knows (JEED adds one for effects), reported; the inventory shot shows the effect icons
+js (function(){ try { var rt=Java.type('mezz.jei.Internal').getRuntime(); if (rt != null && rt.isPresent) rt = rt.isPresent() ? rt.get() : null; if (rt == null) return 'no jei runtime'; var m=rt.getIngredientManager(); var out=[]; m.getRegisteredIngredientTypes().forEach(function(t){ out.push(String(t.getUid ? t.getUid() : t.getIngredientClass().getSimpleName()) + '=' + m.getAllIngredients(t).size()); }); return 'jei ingredient types ' + out.join(' '); } catch (e) { return 'jei types: ' + e; } })()
+expect ^effects 2$ :: 'effects ' + mc.player.getActiveEffects().size()
+shot atm7ui-effects-jeed
+js mc.setScreen(null); "closed"
+wait 10
+logabsent A Screen is opening but JEI hasn't started yet
+logabsent ToastControl.*(Exception|Error)
+logabsent Soft-linked symbol executed.*Toast
+logabsent callCreateLootContext

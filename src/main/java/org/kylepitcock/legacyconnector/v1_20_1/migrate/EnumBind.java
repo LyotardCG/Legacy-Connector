@@ -41,6 +41,37 @@ public final class EnumBind {
         return null;
     }
 
+    private static volatile Map<String, String> originalNames;
+
+    /**
+     * The name the mod passed for a constant whose name the loader rewrote to its declared field ({@code EnumExtensions1201.NAMES} in each translated
+     * jar), or null when the field is the mod's own name. Forge's constant answered that name from {@code name()}.
+     */
+    public static String originalName(Class<?> type, String field) {
+        Map<String, String> names = originalNames;
+        if (names == null) originalNames = names = readOriginalNames();
+        return names.get(type.getName().replace('.', '/') + "\t" + field);
+    }
+
+    private static Map<String, String> readOriginalNames() {
+        Map<String, String> out = new ConcurrentHashMap<>();
+        net.neoforged.fml.ModList mods = net.neoforged.fml.ModList.get();
+        if (mods == null) return out;
+        for (net.neoforged.neoforgespi.language.IModFileInfo info : mods.getModFiles()) {
+            java.nio.file.Path p = info.getFile().findResource("META-INF", "legacyconnector", "enum-names.tsv");
+            if (!java.nio.file.Files.isRegularFile(p)) continue;
+            try {
+                for (String line : java.nio.file.Files.readAllLines(p)) {
+                    String[] cols = line.split("\t");
+                    if (cols.length == 3) out.putIfAbsent(cols[0] + "\t" + cols[1], cols[2]);
+                }
+            } catch (java.io.IOException | RuntimeException ex) {
+                // a damaged list only loses its names: the constants answer their declared field
+            }
+        }
+        return out;
+    }
+
     /** {@code "modid:name"} as the loader names its declared constant ({@code MODID_name}, other characters as {@code _}), or null for another name. */
     static String namespacedField(String name) {
         int colon = name == null ? -1 : name.indexOf(':');

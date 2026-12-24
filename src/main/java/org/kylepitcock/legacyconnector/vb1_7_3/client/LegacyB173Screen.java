@@ -17,6 +17,8 @@ import org.slf4j.LoggerFactory;
  */
 public class LegacyB173Screen extends AbstractContainerScreen<LegacyB173Menu> {
     private final HandledScreen gui;
+    /** The original screen this one shows, or null when the server draws it. */
+    public HandledScreen mcc$gui() { return gui; }
     private boolean failed;
     private int pendingKey = -1;
     private boolean backgroundPrepared;
@@ -146,7 +148,7 @@ public class LegacyB173Screen extends AbstractContainerScreen<LegacyB173Menu> {
      * goods through {@code player.inventory}). Beta had one player object; here the view's changes are written to the native player on the
      * server thread, bounded so a stalled server cannot hang the screen.
      */
-    private static void commitPlayer() {
+    public static void commitPlayer() {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
         var server = minecraft.getSingleplayerServer();
         if (server == null || minecraft.player == null) return;

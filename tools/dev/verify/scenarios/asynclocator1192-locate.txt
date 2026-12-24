@@ -1,0 +1,8 @@
+# Async Locator 1.19.2 answers /locate off the server thread and reports through LocateCommand.showLocateResult(source, result, from, found, key,
+# absoluteY); 1.19.4 added the search time (1.21.1 only logs it). The call threw, so /locate printed nothing. A batch B row passes Duration.ZERO:
+# the result reaches chat, and the game's log line, written by that very method, says "took 0 ms" (vanilla's own /locate measures real time).
+mods: 1.19.2 async-locator-forge-1.19.2
+wait 40
+cmd /locate structure minecraft:village_plains
+wait 400
+expect ^LOCATE Locating element minecraft:village_plains took 0 ms :: (function(){try{var s=java.nio.file.Files.readString(java.nio.file.Path.of('logs/latest.log'));var i=s.indexOf('Locating element minecraft:village_plains took ');return i<0?'NOLOG':'LOCATE '+s.substring(i,i+60).split('\n')[0];}catch(x){return 'ERR '+x;}})()

@@ -1,4 +1,5 @@
 # union of the ATM 9 1.20.1 suites that reach the self test (1, 3, 5, 6, 7, stable): the set of the real-client session
+# parts: atm9-1201-1 atm9-1201-3 atm9-1201-5 atm9-1201-6 atm9-1201-7 atm9-1201-stable
 1.20.1 [forge]ctov-3.4.14.jar
 1.20.1 lithostitched-forge-1.20.1-1.4.11.jar
 1.20.1 absentbydesign-1.20.1-1.9.0.jar

@@ -39,6 +39,14 @@ public final class ChunkGenerators1192 {
         return BuiltinRegistries1192.<StructureSet>standIn(Registries.STRUCTURE_SET);
     }
 
+    /**
+     * A 1.19.2 generator's read of its own {@code structureSets} field (its codec's getter, its placement code): the same stand-in registry
+     * {@link #commonCodec} gives, which answers from the world's registry.
+     */
+    public static Registry<StructureSet> structureSets(Object generator) {
+        return structureSets();
+    }
+
     /** {@code ChunkGenerator.commonCodec(instance)}. */
     public static <T extends ChunkGenerator> Products.P1<RecordCodecBuilder.Mu<T>, Registry<StructureSet>> commonCodec(RecordCodecBuilder.Instance<T> instance) {
         Registry<StructureSet> sets = structureSets();

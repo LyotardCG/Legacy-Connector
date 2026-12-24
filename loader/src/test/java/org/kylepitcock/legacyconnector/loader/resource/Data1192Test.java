@@ -258,6 +258,46 @@ class Data1192Test {
     }
 
     @Test
+    void aTextureFolderOrFileNameStartTheCodeCompletesListsItsSprites() {
+        Map<String, byte[]> in = new LinkedHashMap<>();
+        in.put("assets/m/textures/part/cable/core/covered/red.png", png(16, 16));
+        in.put("assets/m/textures/part/cable/core/covered/blue.png", png(16, 16));
+        in.put("assets/m/textures/part/cable/core/covered/deep/x.png", png(16, 16)); // a subfolder: not directly in it
+        in.put("assets/m/textures/part/cable/smart/channels_1.png", png(16, 16));
+        in.put("assets/m/textures/part/cable/smart/channels_2.png", png(16, 16));
+        in.put("assets/m/textures/part/cable/smart/other.png", png(16, 16));
+        in.put("assets/m/textures/part/cable/glass/a.png", png(16, 16));
+        in.put("assets/m/textures/part/sheet/big.png", png(1024, 1024));          // too big to be a sprite
+        in.put("assets/m/textures/gui/widgets/w.png", png(16, 16));               // bound directly
+        byte[] code = classWithStrings("part/cable/core/covered", "m:part/cable/smart/channels_", "part/sheet/", "gui/widgets/", "part/absent/");
+        Map<String, byte[]> out = Data1192.convertAll(in, List.of(code, concat("part/cable/glass/\u0001")), new DataConverter1201.Stats());
+        same("""
+                {"sources":[{"type":"single","resource":"m:part/cable/core/covered/blue"},{"type":"single","resource":"m:part/cable/core/covered/red"},
+                 {"type":"single","resource":"m:part/cable/glass/a"},{"type":"single","resource":"m:part/cable/smart/channels_1"},
+                 {"type":"single","resource":"m:part/cable/smart/channels_2"}]}
+                """, atlasOf(out));
+    }
+
+    /** A class whose one method concatenates with an invokedynamic recipe, as javac 9+ compiles {@code "a/" + x}. */
+    private static byte[] concat(String recipe) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "m/Concat", null, "java/lang/Object", null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_STATIC, "name", "(Ljava/lang/String;)Ljava/lang/String;", null, null);
+        mv.visitCode();
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitInvokeDynamicInsn("makeConcatWithConstants", "(Ljava/lang/String;)Ljava/lang/String;",
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/StringConcatFactory", "makeConcatWithConstants",
+                        "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;",
+                        false),
+                recipe);
+        mv.visitInsn(Opcodes.ARETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    @Test
     void pngSizeReadsTheHeader() {
         int[] s = Data1192.pngSize(png(16, 48));
         assertEquals(16, s[0]);

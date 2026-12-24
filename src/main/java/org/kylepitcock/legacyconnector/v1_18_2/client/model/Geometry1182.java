@@ -25,8 +25,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A Forge 1.18.2 {@link IModelGeometry1182} as a NeoForge {@link IUnbakedGeometry}. It is baked with no bakery (null); its bakery calls reach the baker of
- * the bake in progress ({@code v1_19_2.client.model.Bakery1192}, forward stage C rows).
+ * A Forge 1.18.2 {@link IModelGeometry1182} as a NeoForge {@link IUnbakedGeometry}. It is baked with the bakery its baker belongs to ({@code Bakery1192.bakeryOf}); its bakery
+ * calls reach the baker of the bake in progress ({@code v1_19_2.client.model.Bakery1192}, forward stage C rows).
  */
 public final class Geometry1182 implements IUnbakedGeometry<Geometry1182> {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/1.18.2");
@@ -39,6 +39,11 @@ public final class Geometry1182 implements IUnbakedGeometry<Geometry1182> {
         this.legacy = legacy;
     }
 
+    /** A legacy geometry as NeoForge's (a mod setting a model's custom geometry in code: Forge 36's {@code BlockModelConfiguration.setCustomGeometry}). */
+    public static Geometry1182 of(IModelGeometry1182<?> legacy) {
+        return legacy != null ? new Geometry1182(legacy) : EMPTY;
+    }
+
     public IModelGeometry1182<?> legacy() {
         return legacy;
     }
@@ -49,7 +54,8 @@ public final class Geometry1182 implements IUnbakedGeometry<Geometry1182> {
         if (legacy == null) return fallbackModel(context, spriteGetter, overrides);
         try {
             BakedModel baked = org.kylepitcock.legacyconnector.v1_19_2.client.model.Bakery1192.with(baker,
-                    () -> legacy.bake(new Configuration(context), null, spriteGetter, modelState, overrides, location(context)));
+                    () -> legacy.bake(new Configuration(context), org.kylepitcock.legacyconnector.v1_19_2.client.model.Bakery1192.bakeryOf(baker), spriteGetter,
+                            modelState, overrides, location(context)));
             return baked != null ? baked : fallbackModel(context, spriteGetter, overrides);
         } catch (Throwable t) {
             if (LOGGED_FAILURES.add(legacy.getClass().getName() + ":bake:" + t.getClass().getName())) {
@@ -108,6 +114,11 @@ public final class Geometry1182 implements IUnbakedGeometry<Geometry1182> {
             this.context = context;
         }
 
+        /** The NeoForge baking context this configuration reads (a stand-in of a Forge geometry bakes its modern counterpart with it). */
+        IGeometryBakingContext context() {
+            return context;
+        }
+
         @Override
         public UnbakedModel getOwnerModel() {
             return context instanceof BlockGeometryBakingContext block ? block.owner : null;
@@ -150,7 +161,7 @@ public final class Geometry1182 implements IUnbakedGeometry<Geometry1182> {
 
         @Override
         public ModelState getCombinedTransform() {
-            return new SimpleModelState(context.getRootTransform());
+            return org.kylepitcock.legacyconnector.v1_16_5.client.model.PerspectiveTransforms1165.combined(context); // with a Forge 36-40 per display context "transform"
         }
 
         @Override

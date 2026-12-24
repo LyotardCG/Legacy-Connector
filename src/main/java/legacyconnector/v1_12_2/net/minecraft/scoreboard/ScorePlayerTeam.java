@@ -15,9 +15,25 @@ public class ScorePlayerTeam extends Team {
         this.team = team;
     }
 
+    /**
+     * The view of a modern team, the same object for as long as anything holds it: 1.12's scoreboard kept one {@code ScorePlayerTeam} per
+     * team, and mods compare teams with {@code ==} ({@code getTeam(a) == getTeam(b)} decides who is an ally). The view is held weakly, so
+     * the cache keeps neither the view nor the team alive.
+     */
     public static ScorePlayerTeam mcc$of(net.minecraft.world.scores.PlayerTeam team) {
-        return team == null ? null : new ScorePlayerTeam(team);
+        if (team == null) return null;
+        synchronized (VIEWS) {
+            var ref = VIEWS.get(team);
+            ScorePlayerTeam view = ref == null ? null : ref.get();
+            if (view == null) {
+                view = new ScorePlayerTeam(team);
+                VIEWS.put(team, new java.lang.ref.WeakReference<>(view));
+            }
+            return view;
+        }
     }
+
+    private static final java.util.Map<net.minecraft.world.scores.PlayerTeam, java.lang.ref.WeakReference<ScorePlayerTeam>> VIEWS = new java.util.WeakHashMap<>();
 
     public net.minecraft.world.scores.PlayerTeam mcc$modern() {
         return team;

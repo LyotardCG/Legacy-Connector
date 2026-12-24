@@ -1,0 +1,19 @@
+# 1.17-1.19.4's GameRenderer.getBlockShader / getNewEntityShader (the block and new_entity core programs) are gone since 1.20: a 1.19.2 mod's
+# reference to them (here a method reference handed to RenderSystem.setShader for its book pages) answers the layer's programs of the same
+# formats instead of null.
+mods: 1.19.2 hexerei-0.3.3.1
+wait 40
+expect SHADERS block=legacyconnector:block newEntity=legacyconnector:new_entity modCalls=true oldGetter=false :: try{var C=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.RemovedCoreShadersClient1201');var b=C.block();var n=C.newEntity();var cl=Java.type('net.joefoxe.hexerei.data.books.PageDrawing').class.getClassLoader();var s=cl.getResourceAsStream('net/joefoxe/hexerei/data/books/PageDrawing.class');var bytes=s==null?null:s.readAllBytes();var txt=bytes==null?'':new (Java.type('java.lang.String'))(bytes,'ISO-8859-1');'SHADERS block='+b.getName()+' newEntity='+n.getName()+' modCalls='+(txt.indexOf('RemovedCoreShadersClient1201')>=0)+' oldGetter='+(txt.indexOf('getNewEntityShader')>=0||txt.indexOf('m_172826_')>=0);}catch(e){'ERR '+e;}
+# The mod's Book of Shadows altar with the book open: the altar renderer draws the pages' items, bookmarks and fluids with the new_entity program.
+cmd /gamemode creative
+cmd /time set noon
+cmd /setblock 0 100 0 hexerei:book_of_shadows_altar
+cmd /tp @s 0.5 101 -1.5 0 50
+cmd /item replace entity @s weapon.mainhand with hexerei:book_of_shadows
+wait 20
+use
+wait 20
+# a second click with the empty hand opens the book
+use
+wait 60
+shot hexerei1192-altar

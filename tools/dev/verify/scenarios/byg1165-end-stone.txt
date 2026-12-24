@@ -1,0 +1,25 @@
+# Oh The Biomes You'll Go 1.3.5 (1.16.5) alone. Its MixinBlocks hooks Blocks.register and, for end_stone, registers its own block (EndStoneGrowable)
+# and returns that instead of vanilla's. Vanilla had already built its plain end stone Block: never registered, harmless in 1.16, but on 1.21.1 its
+# intrusive holder failed the block registry's freeze ("Some intrusive holders were not registered") and the whole ATM6 pack with it. The layer
+# notes a register call whose hook answers another block (BlocksReplacedRegistrationMixin, ReplacedRegistrations) and the freeze leaves the
+# replaced one out. The game must reach the world with BYG's end stone in the registry.
+# Then BYG's mod loading, which failed for four more causes, all generic:
+# - accessor StructureAccess reads 1.16's Structure.STEP: declared on the stand-in StructureFeature1171 (Mixin does not look at a superclass's fields);
+# - accessor setter of 1.16's FillerBlockType.NETHERRACK, now a static final of a layer class: marked @Mutable like setters into game classes;
+# - BYGPaths calls ShovelItemAccess, which byg.mixins.json does not list (an illegal classload on 1.21.1's Mixin): unlisted accessors are listed;
+# - its biome config reads BIOME.getKey(BIOME.getOrThrow(Biomes.BEACH)) before a world: the game's own biome, named by its id.
+# The meadow path check shows the load-complete work (BYGPaths) ran.
+# Run quiet and off the system drive, e.g.
+#   SEARCH_EXTRA="<test jars>/test-mods-1165/modrinth <test jars>/test-mods-1165/atm6" VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh byg1165-end-stone
+mods: 1.16.5 byg-1.3.5
+world: minecraft:flat
+wait 40
+expect ^end_stone EndStoneGrowable$ :: (function(){ var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var b=B.BLOCK.get(Java.type('net.minecraft.resources.ResourceLocation').withDefaultNamespace('end_stone')); return 'end_stone ' + b.getClass().getSimpleName(); })()
+logabsent Some intrusive holders were not registered
+logabsent freezes with [0-9]+ object\(s\) built and never registered
+expect ^meadow path byg:meadow_grass_path$ :: (function(){ var R=Java.type('net.minecraft.resources.ResourceLocation'); var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var f=Java.type('net.minecraft.world.item.ShovelItem').class.getDeclaredField('FLATTENABLES'); f.setAccessible(true); var s=f.get(null).get(B.BLOCK.get(R.fromNamespaceAndPath('byg','meadow_grass_block'))); return 'meadow path ' + (s == null ? 'none' : B.BLOCK.getKey(s.getBlock())); })()
+logabsent Legacy 1.16.5 mod 'byg' cannot run here
+logabsent Legacy 1.16.5 mod byg threw
+logabsent InvalidAccessorException
+logabsent Illegal classload request for accessor mixin

@@ -1,0 +1,9 @@
+# A 1.20.1 library's accessor interface into a class the layer replaces with a stand-in (BufferBuilder, hosted as CompatBufferBuilder): its accessor is
+# forwarded to the stand-in as a default method, and Mixin refuses an interface mixin with default methods into a class ("CompatBufferBuilder is not an
+# interface"), so the stand-in never got the interface and the library's cast failed. The accessor is now an @Invoker of the stand-in's own method, so the mixin stays an accessor mixin.
+mods: 1.20.1 create-1.20.1-6.0.6
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect ^carried true :: (function(){var A=Java.type('net.createmod.ponder.mixin.client.accessor.BufferBuilderAccessor');var B=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.CompatBufferBuilder');return 'carried '+A.class.isAssignableFrom(B.class);})()
+logabsent CompatBufferBuilder is not an interface
+expect ^count -?[0-9]+ :: (function(){var B=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.CompatBufferBuilder');var b=new B(256);return 'count '+b.catnip$getVertices();})()

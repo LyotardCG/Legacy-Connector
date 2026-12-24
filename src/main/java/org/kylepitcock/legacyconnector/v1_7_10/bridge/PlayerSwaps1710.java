@@ -120,6 +120,12 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
             case BRIGHTNESS -> "getBrightnessForRender";
             case CLONE -> "clonePlayer";
             case PORTAL -> "setInPortal";
+            case TRAVEL -> "moveEntityWithHeading";
+            case JUMP -> "jump";
+            case LADDER -> "isOnLadder";
+            case ACTION_STATE -> "updateEntityActionState";
+            case EXHAUSTION -> "addExhaustion";
+            case MOVEMENT_STAT -> "addMovementStat";
         };
     }
 
@@ -127,7 +133,10 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
     protected int arity(SwapSlot slot) {
         return switch (slot) {
             case MOVE -> 3;
+            case EXHAUSTION -> 1;
+            case MOVEMENT_STAT -> 3;
             case WAKE -> 3;
+            case TRAVEL -> 2;
             case KNOCKBACK -> 4;
             case HURT -> 2;
             case DISMOUNT, MOUNT -> 1;
@@ -180,9 +189,20 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
             case CLONE -> ((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) view).clonePlayer(
                     (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) EntityBridge.wrap((net.minecraft.world.entity.Entity) a), (Boolean) b);
             case PORTAL -> view.setInPortal();
+            case TRAVEL -> {
+                var input = (net.minecraft.world.phys.Vec3) a;
+                ((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) view).moveEntityWithHeading((float) input.x, (float) input.z);
+            }
+            case JUMP -> legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase.mcc$swapJump((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) view);
+            case LADDER -> {
+                return ((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) view).isOnLadder();
+            }
+            case ACTION_STATE -> legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase.mcc$swapActionState((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) view);
             case SERVER_WORLD -> {
                 return ((legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) view).isClientWorld();
             }
+            case EXHAUSTION -> ((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) view).addExhaustion((Float) a);
+            case MOVEMENT_STAT -> ((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) view).addMovementStat((Double) a, (Double) b, (Double) c);
             default -> {
                 return PlayerSwapRuntime.NOT_HANDLED;
             }

@@ -51,4 +51,29 @@ class JeiHolderRows1201Test implements Opcodes {
         assertEquals("org/kylepitcock/legacyconnector/v1_20_1/migrate/JeiCompat", call.owner);
         assertEquals("hideRecipes", call.name);
     }
+
+    /** JEI 19's lookup of a vanilla type streams holders; a 1.20.1 plugin casts each element to the recipe, so the stream goes through the helper. */
+    @Test
+    void recipeLookupStreamGoesThroughTheHolderHelper() {
+        String lookup = "mezz/jei/api/recipe/IRecipeLookup";
+        ClassNode c = new ClassNode();
+        c.version = V17;
+        c.access = ACC_PUBLIC;
+        c.name = "test/Plugin";
+        c.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "all", "(L" + lookup + ";)Ljava/util/stream/Stream;", null, null);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEINTERFACE, lookup, "get", "()Ljava/util/stream/Stream;", true));
+        m.instructions.add(new InsnNode(ARETURN));
+        c.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(c);
+        Mc1201Migration.apply(c, h);
+        MethodInsnNode call = null;
+        for (AbstractInsnNode in : m.instructions) if (in instanceof MethodInsnNode x) call = x;
+        assertEquals("org/kylepitcock/legacyconnector/v1_20_1/migrate/JeiCompat", call.owner);
+        assertEquals("lookupStream", call.name);
+        assertEquals(INVOKESTATIC, call.getOpcode());
+        assertEquals("(L" + lookup + ";)Ljava/util/stream/Stream;", call.desc);
+    }
 }

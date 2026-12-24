@@ -1,0 +1,72 @@
+# 1.16.5 GL 1.x state drawn by the layer, seen through the mods' own draws (ClientArrays1165, RawGl1165, GameLights):
+#  - Armourer's Workshop: a sword skin built the way a player builds one (an armourer block, skin cubes in its building space, the menu's save:
+#    WorldUtils.saveSkinFromWorld + SkinLoader.saveSkin), held in hand. AW draws skins from its own vertex buffers
+#    (VertexFormatElement.setupBufferState + GL15.glDrawElements, raw GL15 matrices).
+#  - Paladin furniture: its GLText (the text of its resource generation overlay: raw GL20 program, matrices, glVertexPointer/glTexCoordPointer
+#    on its own buffer, glDrawArrays), drawn on the HUD with the mod's own calls.
+#  - Immersive Engineering: a revolver with the "ikelos" shader, whose "circuit" layer sets GL_LIGHT1's diffuse to (0.5, 0.2, 0) in its render
+#    type's setup: the layer draws orange-tinted, untinted before the light state was kept.
+# Look at the shots (compare with a run of a build without these changes).
+# 2026-12-19 on integration 5fe1897ef: the GLText shot passes (also under Iris); the revolver draws as a missing model (IE's
+# ModifyBakingResult handler reads sprites before the atlas exists, so its OBJ item models do not bake) and placing the armourer crashes
+# (ArmourerBlock.newBlockEntity has no bridge): both load losses, so those shots wait for their fixes.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA="<folder with the Modrinth 1.16.5 jars>" VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh gl1165-mod-draws
+mods: 1.16.5 armourersworkshop-forge-1.16.5
+mods: 1.16.5 paladin-furniture-mod-1.5.1-forge-mc1.16.5
+mods: 1.16.5 ImmersiveEngineering-1.16.5-5.0.7
+cmd /fill -6 148 -12 6 148 6 minecraft:stone
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+# --- Paladin furniture GLText on the HUD (its own calls), white text
+expect ^armed$ :: var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var G=C.forName('com.unlikepaladin.pfm.client.screens.overlay.GLText',true,L).static;var t=G.gltCreateText();G.gltSetText(t,'PFM GLText 123');var ev=Java.type('net.neoforged.neoforge.client.event.RenderGuiEvent$Post').class;Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').NORMAL,false,ev,function(e){var g=G.shared();var w=mc.getWindow();g.gltViewport(w.getWidth(),w.getHeight());var c=g.gltBeginDraw();g.gltColor(1,1,1,1);g.gltDrawText2D(t,40,40,3);c.close();});'armed'
+wait 20
+shot gl1165-pfm-gltext
+# --- Immersive Engineering: revolver with the ikelos shader (its circuit layer tints GL_LIGHT1)
+cmd /clear @s
+cmd /item replace entity @s hotbar.0 with immersiveengineering:revolver[custom_data={"IE:Shader":{id:"immersiveengineering:shader",Count:1b,tag:{shader_name:"immersiveengineering:ikelos"}}}]
+slot 0
+wait 60
+expect ^shader :: var s=mc.player.getMainHandItem();'shader '+s.getItem()+' '+s.get(Java.type('net.minecraft.core.component.DataComponents').CUSTOM_DATA)
+shot gl1165-ie-revolver
+wait 15
+shot gl1165-ie-revolver-b
+# --- Armourer's Workshop (run on the server thread: Level.getBlockEntity answers null elsewhere): build and save a sword skin on the server, put it in the hand
+cmd /setblock 0 150 -8 armourers_workshop:armourer
+wait 10
+expect ^saved :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();function T(n){return C.forName(n,true,L).static;}var BP=Java.type('net.minecraft.core.BlockPos');var RL=Java.type('net.minecraft.resources.ResourceLocation');var REG=Java.type('net.minecraft.core.registries.BuiltInRegistries');var lvl=server.overworld();var be=lvl.getBlockEntity(new BP(0,150,-8));if(be==null){var bs=lvl.getBlockState(new BP(0,150,-8));throw 'no block entity; state '+bs+' hasBE '+bs.hasBlockEntity()+' block '+bs.getBlock().getClass().getName()+' newBE '+bs.getBlock().newBlockEntity(new BP(0,150,-8),bs);}var ST=T('moe.plushie.armourers_workshop.core.skin.SkinTypes');var PT=T('moe.plushie.armourers_workshop.core.skin.part.SkinPartTypes');var WU=T('moe.plushie.armourers_workshop.builder.other.WorldUtils');be.setSkinType(ST.ITEM_SWORD);var tr=be.transform();var r=WU.getResolvedBuildingSpace(PT.ITEM_SWORD);var cube=REG.BLOCK.get(RL.parse('armourers_workshop:skin-cube')).defaultBlockState();var PC=T('moe.plushie.armourers_workshop.core.skin.texture.SkinPaintColor');var OD=T('moe.plushie.armourers_workshop.core.utils.OpenDirection');var cx=r.x+(r.width>>1),cz=r.z+(r.depth>>1),n=0;for(var y=0;y<Math.min(r.height,10);y++){for(var dx=-1;dx<=1;dx++){var p=tr.mul(cx+dx,r.y+y,cz);lvl.setBlock(p,cube,3);var cb=lvl.getBlockEntity(p);var vals=OD.values();for(var i=0;i<vals.length;i++)cb.setColor(vals[i],PC.of((y<3?0xFF3060FF:0xFFE0E0E0)|0));n++;}}var skin=WU.saveSkinFromWorld(lvl,tr,be.skinProperties(),ST.ITEM_SWORD,be.paintData());var id=T('moe.plushie.armourers_workshop.core.skin.SkinLoader').getInstance().saveSkin('',skin);var SD=T('moe.plushie.armourers_workshop.core.skin.SkinDescriptor');var st=new SD(id,ST.ITEM_SWORD).asItemStack();var pl=server.getPlayerList().getPlayers().get(0);pl.getInventory().setItem(1,st);out='saved '+id+' cubes '+n+' space '+r}catch(x){out='error: '+x;}});out
+slot 1
+wait 60
+expect ^aw rendered :: 'aw rendered '+(mc.player.getMainHandItem().isEmpty()?'empty':mc.player.getMainHandItem().getItem())
+shot gl1165-aw-skin
+# the same held skin from the front (third person). The tall blue and grey column behind the player is the skin's build: skin-cube blocks at
+# the armourer, not the held skin, which draws at the right hand with AW's own transforms (small, hanging down; not compared with 1.16).
+expect ^front :: mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);'front'
+wait 20
+shot gl1165-aw-skin-front
+expect ^first :: mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').FIRST_PERSON);'first'
+# the same skin as an item in the world a little in front of the camera (the perspective pass: AW's own buffers under the world's matrices)
+expect ^dropped :: var out='not run';server.executeBlocking(function(){try{var pl=server.getPlayerList().getPlayers().get(0);var st=pl.getMainHandItem().copy();var IE=Java.type('net.minecraft.world.entity.item.ItemEntity');var lk=pl.getLookAngle();var e=new IE(pl.level(),pl.getX()+lk.x*1.2,pl.getEyeY()-0.25+lk.y*1.2,pl.getZ()+lk.z*1.2,st,0,0,0);e.setNoGravity(true);e.setNeverPickUp();pl.level().addFreshEntity(e);out='dropped';}catch(x){out='error: '+x;}});out
+wait 20
+shot gl1165-aw-skin-dropped
+cmd /kill @e[type=minecraft:item]
+# --- the IE revolver large in front of the camera (item display, fixed context): ikelos layer on the left, a plain revolver on the right.
+# Last, as on integration af8b78a6a drawing it in the world leaves the pose stack unbalanced ("Pose stack not empty", the client exits).
+cmd /execute at @s anchored eyes run summon minecraft:item_display ^0.45 ^ ^1.6 {item:{id:"immersiveengineering:revolver",count:1,components:{"minecraft:custom_data":{"IE:Shader":{id:"immersiveengineering:shader",Count:1b,tag:{shader_name:"immersiveengineering:ikelos"}}}}},item_display:"fixed",billboard:"center",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,0.8f,0.8f]}}
+cmd /execute at @s anchored eyes run summon minecraft:item_display ^-0.45 ^ ^1.6 {item:{id:"immersiveengineering:revolver",count:1},item_display:"fixed",billboard:"center",transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.8f,0.8f,0.8f]}}
+slot 5
+wait 40
+shot gl1165-ie-revolver-display
+wait 10
+shot gl1165-ie-revolver-display-b
+wait 10
+shot gl1165-ie-revolver-display-c
+wait 10
+shot gl1165-ie-revolver-display-d
+cmd /kill @e[type=minecraft:item_display]
+logabsent client-side vertex arrays of a 1.16 mod could not be drawn
+logabsent Could not make the fixed-function shader

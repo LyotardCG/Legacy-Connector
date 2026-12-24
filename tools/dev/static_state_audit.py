@@ -16,6 +16,7 @@ Usage: python tools/dev/static_state_audit.py [--summary] [--out FILE]
 Review `none` rows by hand; add a justified entry to tools/dev/agent-tasks/static-state-reviewed.tsv
 (class<TAB>field<TAB>verdict<TAB>reason) to record a world-independent field (shown as verdict in the TSV).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import os
 import re
 import sys

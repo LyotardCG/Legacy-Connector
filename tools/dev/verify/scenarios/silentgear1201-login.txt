@@ -1,0 +1,14 @@
+# Forge 1.20.1's Ingredient.getSerializer() is public, as Forge's was: Silent Gear's material sync, written while the player logs in, calls it
+# directly. With the put-back private the call threw IllegalAccessError inside the login exchange, the configuration task never finished and the
+# player never joined (seen in a whole ATM9 pack run). The step checks that the player is in the world, that the method is public on Ingredient,
+# that the sync payload was not left out, and that no linkage error is in the log.
+mods: 1.20.1 silent-gear-1.20.1
+mods: 1.20.1 silent-lib-1.20.1
+# Curios too: Silent Gear's optional Curios support ships a GameTest holder (gametest/CuriosGameTests) that names Curios types, and a dev
+# client runs with GameTests on, so without Curios NeoForge's GameTest scan fails with NoClassDefFoundError before the world (a player's game,
+# GameTests off, never reads that class)
+mods: 1.20.1 curios-forge-5.14.1
+wait 20
+expect ^joined public=true$ :: (function(){var p=mc.player;var m=Java.type('net.minecraft.world.item.crafting.Ingredient').class.getMethod('getSerializer');return (p==null?'no player':'joined')+' public='+java.lang.reflect.Modifier.isPublic(m.getModifiers());})()
+expect ^sync sent$ :: (function(){var log=java.nio.file.Files.readString(java.nio.file.Paths.get('logs/latest.log'));return log.indexOf('was not sent: writing it failed')>=0?'sync left out':'sync sent';})()
+logabsent IllegalAccessError|NoSuchMethodError|AbstractMethodError|IncompatibleClassChangeError|ClassCastException|Login payloads could not be sent

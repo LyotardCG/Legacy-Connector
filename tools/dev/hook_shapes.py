@@ -1,5 +1,6 @@
 """Enumerate overridable legacy methods whose 1.7.10 counterpart has another descriptor and no bridge/rename row.
 usage: hookgap.py <ver> -> prints candidate lines: class name desc | 1.7.10 candidates"""
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import sys, re, pathlib, collections
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 R = ROOT / "loader/src/main/resources/legacyconnector"

@@ -21,6 +21,11 @@ public final class CoremodState {
         if (part != null && owner != null) OWNERS.put(part, owner);
     }
 
+    /** The game object {@code part} belongs to (see {@link #owner}), or null. */
+    public static Object ownerOf(Object part) {
+        return part == null ? null : OWNERS.get(key(part));
+    }
+
     /**
      * An added object field of type {@code type} (internal name, legacy or already relocated). A coremod that adds a back reference to a part ({@code FoodStats.player}) fills
      * it through a constructor it adds and has the owner call; those are not applied, so a field nothing wrote yet reads as the part's owner when the owner

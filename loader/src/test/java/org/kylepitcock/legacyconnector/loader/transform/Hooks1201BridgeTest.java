@@ -106,6 +106,34 @@ class Hooks1201BridgeTest implements Opcodes {
     }
 
     @Test
+    void aBlockModelSubclassBakingItsOwnQuadsIsAskedThroughTheFiveArgumentBake() {
+        String model = "net/minecraft/client/renderer/block/model/BlockModel";
+        String head = "(Lnet/minecraft/client/resources/model/ModelBaker;L" + model + ";Ljava/util/function/Function;Lnet/minecraft/client/resources/model/ModelState;";
+        String ret = ")Lnet/minecraft/client/resources/model/BakedModel;";
+        String old = head + "Lnet/minecraft/resources/ResourceLocation;Z" + ret, now = head + "Z" + ret;
+        ClassNode node = cls("test/OwnQuadsModel", model);
+        MethodNode bake = method(node, ACC_PUBLIC, "bake", old);
+        // a fallback to the vanilla bake: super.bake(baker, owner, sprites, state, location, guiLight)
+        for (int i = 0; i <= 5; i++) bake.instructions.add(new VarInsnNode(ALOAD, i));
+        bake.instructions.add(new VarInsnNode(ILOAD, 6));
+        bake.instructions.add(new MethodInsnNode(INVOKESPECIAL, model, "bake", old, false));
+        bake.instructions.add(new InsnNode(ARETURN));
+        bake.maxStack = 7;
+        bake.maxLocals = 7;
+        apply(node);
+        // 1.21.1's bakery calls the five-argument bake: it reaches the model's own, with the owner model's name as the location 1.20.1 passed
+        MethodNode bridge = bridge(node, "bake", now, "bake");
+        assertEquals(old, call(bridge, node.name, "bake").desc);
+        MethodInsnNode name = call(bridge, MIGRATE + "MixinTargetClientCompat", "modelNameOf");
+        assertNotNull(name, "the location must be the owner model's name");
+        assertEquals("(L" + model + ";)Lnet/minecraft/resources/ResourceLocation;", name.desc);
+        // the model's super call goes to BlockModel's own five-argument bake, never back through the bridge
+        MethodInsnNode sup = call(bake, model, "bake");
+        assertEquals(INVOKESPECIAL, sup.getOpcode());
+        assertEquals(now, sup.desc);
+    }
+
+    @Test
     void getUseDurationGainsTheUserParameterTheOldMethodDoesNotTake() {
         ClassNode node = overriding("net/minecraft/world/item/Item", "getUseDuration", "(L" + STACK + ";)I", IRETURN);
         apply(node);

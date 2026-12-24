@@ -15,6 +15,7 @@ reachable from the load roots, i.e. code that runs while the game starts and so 
 
 `analyse_load_path(jar_path, symbols)` is the API: returns {(kind, symbol): "load" | "runtime" | "dead" | "unknown"} plus {(kind, symbol): [holder methods]}.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, re, struct, sys, zipfile
 
 REGISTRY_EVENT = re.compile(r"(Register|Setup|InterMod|Config|ReloadListener|Registry|CreativeModeTab|EntityAttribute|ParticleFactory|"
@@ -36,6 +37,19 @@ _OPLEN.update({0xa9: 1, 0xaa: -1, 0xab: -1})
 for _op in range(0xac, 0xb2): _OPLEN[_op] = 0
 for _op in range(0xb2, 0xb9): _OPLEN[_op] = 2
 _OPLEN.update({0xb9: 4, 0xba: 4, 0xbb: 2, 0xbc: 1, 0xbd: 2, 0xbe: 0, 0xbf: 0, 0xc0: 2, 0xc1: 2, 0xc2: 0, 0xc3: 0, 0xc4: -1, 0xc5: 3, 0xc6: 2, 0xc7: 2, 0xc8: 4, 0xc9: 4})
+
+# The layer's SoftLink1201 replaces a reference 1.21.1 cannot link by a call to its runtime with the symbol as a string constant ("owner.name(desc)ret @ holder",
+# "owner.name:desc @ holder", or the bare symbol): in a translated jar that string is all that is left of the reference.
+_MARKER = re.compile(r"^([A-Za-z_$][\w$/]*)\.([^.(:\s]+)(\(.*|:.*)$")
+
+
+def marker_ref(s):
+    """(kind, owner, name, desc) of a soft-link marker string, or None."""
+    m = _MARKER.match(s.split(" @ ", 1)[0])
+    if not m or "/" not in m.group(1):
+        return None
+    owner, name, rest = m.groups()
+    return ("method", owner, name, rest) if rest.startswith("(") else ("field", owner, name, rest[1:])
 
 
 def parse_class(b):
@@ -95,15 +109,17 @@ def parse_class(b):
     p += 6 + 2 * ni
     nf = u16(p)
     p += 2
+    fdescs = []
     for _ in range(nf):              # fields
+        fdescs.append(utf(u16(p + 4)))
         _, p = attrs(p + 6)
     nmeth = u16(p)
     p += 2
     raw = []
     for _ in range(nmeth):           # methods
-        nm, ds = utf(u16(p + 2)), utf(u16(p + 4))
+        acc, nm, ds = u16(p), utf(u16(p + 2)), utf(u16(p + 4))
         al, p2 = attrs(p + 6)
-        raw.append((nm, ds, al))
+        raw.append((nm, ds, al, acc))
         p = p2
     cattrs, p = attrs(p)
     bootstrap = []
@@ -120,8 +136,8 @@ def parse_class(b):
             mod = True
 
     methods = {}
-    for nm, ds, al in raw:
-        m = {"refs": set(), "handles": set(), "news": set(), "events": [], "subscribe": False}
+    for nm, ds, al, acc in raw:
+        m = {"refs": set(), "handles": set(), "news": set(), "classes": set(), "events": [], "subscribe": False, "access": acc}
         methods[(nm, ds)] = m
         for an, st, ln in al:
             if an in ("RuntimeVisibleAnnotations", "RuntimeInvisibleAnnotations"):
@@ -144,6 +160,7 @@ def parse_class(b):
                     o, mn, md = member(u16(q + 1))
                     kind = "field" if op <= 0xb5 else "method"
                     m["refs"].add((kind, o, mn, md))
+                    m["classes"].add(o)
                     if op in (0xb2, 0xb3, 0xb8):
                         m["news"].add(o)
                 elif op == 0xba:
@@ -160,6 +177,21 @@ def parse_class(b):
                                     m["news"].add(o)
                 elif op == 0xbb:
                     m["news"].add(cls(u16(q + 1)))
+                    m["classes"].add(cls(u16(q + 1)))
+                elif op in (0xbd, 0xc0, 0xc1, 0xc5):   # anewarray, checkcast, instanceof, multianewarray: the class the code uses
+                    c = cls(u16(q + 1))
+                    if c:
+                        m["classes"].add(re.sub(r"^\[+L(.+);$", r"\1", c))
+                elif op in (0x12, 0x13):   # ldc / ldc_w of a soft-link marker: the reference the layer stood in for
+                    k = b[q + 1] if op == 0x12 else u16(q + 1)
+                    e = cp[k] if k < len(cp) else None
+                    if e and e[0] == 8:
+                        r = marker_ref(utf(e[1]))
+                        if r:
+                            m["refs"].add(r)
+                            m["classes"].add(r[1])
+                    elif e and e[0] == 7:
+                        m["classes"].add(cls(k))
                 if ol == -1:
                     if op == 0xaa:
                         q0 = q + 1
@@ -178,7 +210,8 @@ def parse_class(b):
         if m["subscribe"]:
             pars = re.findall(r"L([^;]+);", ds.split(")")[0])
             m["events"] = pars
-    return {"name": this, "sup": sup, "ifs": [x for x in ifs if x], "mod": mod, "methods": methods}
+    strings = {utf(e[1]) for e in cp if e and e[0] == 8}
+    return {"name": this, "sup": sup, "ifs": [x for x in ifs if x], "mod": mod, "methods": methods, "fdescs": fdescs, "strings": strings}
 
 
 def load_jar(path):
@@ -288,10 +321,108 @@ def analyse_load_path(jar_path, symbols):
     return verdict, holders
 
 
+ACC_STATIC = 0x0008
+
+
+def dead_symbols(jar_path, symbols, cl=None):
+    """The symbols that sit only in dead code: every method of the jar holding one is a static method (not a class initializer) that no method of the jar
+    calls or references (invoke, method handle). Nothing in the jar can run it; another jar or reflection still could, so this is a structural verdict
+    like the rest of the rating. A symbol no method holds is not in the result."""
+    cl = cl if cl is not None else load_jar(jar_path)
+    subs = collections.defaultdict(set)
+    for c, d in cl.items():
+        for s in [d["sup"]] + d["ifs"]:
+            if s:
+                subs[s].add(c)
+    called = set()   # (owner, name, desc) of every method reference in the jar
+    for d in cl.values():
+        for m in d["methods"].values():
+            called.update((o, mn, md) for k, o, mn, md in m["refs"] if k == "method")
+            called.update(m["handles"])
+
+    def referenced(c, nm, ds):
+        todo, seen = [c], set()
+        while todo:   # a static method is called through its class or a subclass of it
+            x = todo.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            if (x, nm, ds) in called:
+                return True
+            todo.extend(subs.get(x, ()))
+        return False
+
+    def dead(c, nm, ds):
+        m = cl[c]["methods"].get((nm, ds))
+        return m is not None and m["access"] & ACC_STATIC and nm != "<clinit>" and not referenced(c, nm, ds)
+    out = set()
+    for kind, sym in symbols:
+        if kind == "class":
+            continue
+        owner, rest = sym.split(".", 1)
+        hs = []
+        for o in alt(owner):
+            for c, d in cl.items():
+                for key, m in d["methods"].items():
+                    for k2, o2, mn, md in m["refs"]:
+                        if o2 == o and ((k2 == "method" and rest == mn + md) or (k2 == "field" and rest.split(":", 1)[0] == mn)):
+                            hs.append((c, key[0], key[1]))
+        if hs and all(dead(*h) for h in hs):
+            out.add((kind, sym))
+    return out
+
+
+ACC_PRIVATE = 0x0002
+
+
+def private_dead_symbols(jar_path, symbols, cl=None):
+    """The symbols (classes too) whose only holders are private methods that nothing in the jar can reach: no invoke, no method handle (lambdas, method
+    references, other bootstrap arguments), and no string constant naming the method anywhere in the jar (reflection by name). A class symbol counts only
+    when no field type and no descriptor of a method outside those dead methods names it either. An annotation for the site, not a rating: reflection
+    built from parts of names or another jar could still reach such a method."""
+    cl = cl if cl is not None else load_jar(jar_path)
+    called, strings = set(), set()
+    for d in cl.values():
+        strings |= d.get("strings", set())
+        for m in d["methods"].values():
+            called.update((o, mn, md) for k, o, mn, md in m["refs"] if k == "method")
+            called.update(m["handles"])
+
+    def dead(c, nm, ds):
+        m = cl[c]["methods"].get((nm, ds))
+        return (m is not None and m["access"] & ACC_PRIVATE and nm not in ("<init>", "<clinit>") and (c, nm, ds) not in called
+                and nm not in strings)
+    out = set()
+    for kind, sym in symbols:
+        holders, other = [], False
+        if kind == "class":
+            names = alt(sym)
+            pat = re.compile("L(" + "|".join(re.escape(x) for x in names) + ");")
+            for c, d in cl.items():
+                if any(pat.search(fd) for fd in d.get("fdescs", ())):
+                    other = True
+                for (nm, ds), m in d["methods"].items():
+                    if names & m["classes"]:
+                        holders.append((c, nm, ds))
+                    elif pat.search(ds):
+                        other = True   # a descriptor of a method that does not use the class in its code still names it
+        else:
+            owner, rest = sym.split(".", 1)
+            for o in alt(owner):
+                for c, d in cl.items():
+                    for key, m in d["methods"].items():
+                        for k2, o2, mn, md in m["refs"]:
+                            if o2 == o and ((k2 == "method" and rest == mn + md) or (k2 == "field" and rest.split(":", 1)[0] == mn)):
+                                holders.append((c, key[0], key[1]))
+        if holders and not other and all(dead(*h) for h in holders):
+            out.add((kind, sym))
+    return out
+
+
 def main():
     jar, symfile = sys.argv[1], sys.argv[2]
     syms = []
-    for line in (sys.stdin if symfile == "-" else open(symfile)):
+    for line in (sys.stdin if symfile == "-" else open(symfile, encoding="utf-8")):
         p = line.rstrip("\n").split("\t")
         if len(p) >= 2 and p[-2] in ("class", "method", "field"):
             syms.append((p[-2], p[-1]))

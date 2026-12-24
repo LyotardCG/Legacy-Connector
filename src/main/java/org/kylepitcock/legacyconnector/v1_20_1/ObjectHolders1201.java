@@ -144,8 +144,12 @@ public final class ObjectHolders1201 {
     }
 
     private static boolean enchantment(Holder h) {
-        if (!h.field.getType().isAssignableFrom(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class)) return false;
-        if (h.registry.isEmpty()) return h.field.getType() == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class;
+        Class<?> t = h.field.getType();
+        // a field typed with the mod's own enchantment class (Apotheosis 1.16.5's HELL_INFUSION is a HellInfusionEnchantment) is an enchantment
+        // holder too: Forge 36 picked the registry by the field type's supertypes
+        boolean own = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class.isAssignableFrom(t);
+        if (!own && !t.isAssignableFrom(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.class)) return false;
+        if (h.registry.isEmpty()) return own;
         ResourceLocation name = ResourceLocation.tryParse(h.registry);
         return name != null && name.equals(net.minecraft.core.registries.Registries.ENCHANTMENT.location());
     }
@@ -181,6 +185,17 @@ public final class ObjectHolders1201 {
 
     private static Map<Class<?>, Registry<?>> byType;
 
+    /** Adds the layer's registry {@code legacyconnector:<path>} for entries of {@code type} when both exist (spelled out: no class initialized). */
+    private static void layerRegistry(Map<Class<?>, Registry<?>> m, String type, String path) {
+        Registry<?> r = BuiltInRegistries.REGISTRY.get(ResourceLocation.fromNamespaceAndPath("legacyconnector", path));
+        if (r == null) return;
+        try {
+            m.put(Class.forName(type, false, ObjectHolders1201.class.getClassLoader()), r);
+        } catch (ClassNotFoundException e) {
+            // not in this build
+        }
+    }
+
     private static Map<Class<?>, Registry<?>> byType() {
         if (byType == null) {
             Map<Class<?>, Registry<?>> m = new LinkedHashMap<>();
@@ -212,6 +227,10 @@ public final class ObjectHolders1201 {
             m.put(net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacerType.class, BuiltInRegistries.FOLIAGE_PLACER_TYPE);
             m.put(net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType.class, BuiltInRegistries.TREE_DECORATOR_TYPE);
             m.put(net.minecraft.world.level.levelgen.feature.trunkplacers.TrunkPlacerType.class, BuiltInRegistries.TRUNK_PLACER_TYPE);
+            // the layer's registries for Forge 36/37's decorators and block placer types (no 1.21.1 registry): a 1.16 mod's holder of its own
+            // decorator ({@code @ObjectHolder("mod:name") Placement}) names no registry either
+            layerRegistry(m, "org.kylepitcock.legacyconnector.v1_17_1.world.FeatureDecorator1171", "decorator_1171");
+            layerRegistry(m, "org.kylepitcock.legacyconnector.v1_17_1.world.BlockPlacerType1171", "block_placer_type_1171");
             byType = m;
         }
         return byType;

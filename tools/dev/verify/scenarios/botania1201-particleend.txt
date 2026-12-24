@@ -1,0 +1,30 @@
+# 1.20.1 ParticleRenderType.end(Tesselator): 1.20.1's particle engine called it after drawing a type's particles, and mod types reset there the
+# state their begin set. Botania's see-through wisps disable depth testing in begin and enable it again in end. 1.21.1 draws the builder itself
+# and has no end, so depth testing stayed off after them. B3 G-4: the type's own end runs after the engine's draw
+# (ParticleEngineLegacyEnd1201Mixin, Round10ClientCompat.flushParticleEnd). With a see-through wisp in the engine, the particles are rendered
+# on the render thread; afterwards depth testing is on again.
+mods: 1.20.1 Botania-1.20.1-450-FORGE
+mods: 1.20.1 Patchouli-1.20.1
+mods: 1.20.1 curios-forge-5.14.1
+wait 40
+expect ^WISPEND drawn=[1-9][0-9]* depth=true$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var RS=Java.type('com.mojang.blaze3d.systems.RenderSystem');var W=Java.type('vazkii.botania.client.fx.WispParticleData');var p=mc.player.position();for(var i=0;i<4;i++)mc.level.addParticle(W.wisp(0.5,1,0,0,false),p.x,p.y+1.5,p.z+2,0,0,0);mc.particleEngine.tick();var n=mc.particleEngine.countParticles();RS.enableDepthTest();var pred=new (Java.type('java.util.function.Predicate'))({test:function(t){return true;}});mc.particleEngine.render(mc.gameRenderer.lightTexture(),mc.gameRenderer.getMainCamera(),0,null,pred);var G=Java.type('java.lang.Class').forName('com.mojang.blaze3d.platform.GlStateManager');var fd=G.getDeclaredField('DEPTH');fd.setAccessible(true);var d=fd.get(null);var fm=d.getClass().getDeclaredField('mode');fm.setAccessible(true);var m=fm.get(d);var fe=m.getClass().getDeclaredField('enabled');fe.setAccessible(true);return 'WISPEND drawn='+n+' depth='+fe.get(m);}catch(e){return 'ERR '+e;}}})).get()
+logabsent end\(Tesselator\) of particle render type .* failed
+# Reported (Botania 1.20.1): the lexicon's petal apothecary pages show the result but not the petals, and the flower pouch draws its empty-slot
+# previews offset from the slots. Steps: the lexicon's own recipe component lists the endoflame recipe's petals; the lexicon page and the pouch
+# screen are screenshotted (on 586855b67: the petals circle the apothecary, the pouch's faded previews sit in their slots).
+cmd /advancement grant @s everything
+wait 20
+expect ^petals n=4 botania:brown_petal,botania:brown_petal,botania:red_petal,botania:light_gray_petal$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var C=Java.type('vazkii.botania.client.patchouli.component.RotatingRecipeComponent');var c=new C();var cls=C.class;var f1=cls.getDeclaredField('recipeType');f1.setAccessible(true);f1.set(c,'petal_apothecary');var f2=cls.getDeclaredField('recipeName');f2.setAccessible(true);f2.set(c,'botania:petal_apothecary/endoflame');var m=cls.getDeclaredMethod('makeIngredients');m.setAccessible(true);var l=m.invoke(c);var out=[];for(var i=0;i<l.size();i++){var its=l.get(i).getItems();out.push(its.length>0?String(its[0].getItem()):'none');}return 'petals n='+l.size()+' '+out.join(',');}catch(x){return 'petals error '+x;}}})).get()
+expect ^book .*GuiBookEntry.*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');Java.type('vazkii.patchouli.api.PatchouliAPI').get().openBookEntry(RL.parse('botania:lexicon'),RL.parse('botania:generating_flowers/endoflame'),3);return 'book '+mc.screen;}catch(x){return 'book error '+x;}}})).get()
+wait 20
+shot botania1201-lexicon-endoflame
+expect ^closed$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){mc.setScreen(null);return 'closed';}})).get()
+cmd /clear @s
+cmd /give @s botania:flower_bag
+cmd /give @s botania:white_petal 5
+slot 0
+wait 10
+expect ^used .*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){return 'used '+mc.gameMode.useItem(mc.player,Java.type('net.minecraft.world.InteractionHand').MAIN_HAND);}})).get()
+wait 20
+expect ^pouch FlowerPouchGui left=[0-9]+ top=[0-9]+$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var s=mc.screen;return s==null?'pouch none':'pouch '+s.getClass().getSimpleName()+' left='+s.getGuiLeft()+' top='+s.getGuiTop();}})).get()
+shot botania1201-pouch

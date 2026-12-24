@@ -94,7 +94,7 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
 - The release contains no jar inside the jar. The runtime mod, the legacy libraries and the coremod API jars are stored as plain entries with an
   index (`gradle/embed-jar.gradle`), and the loader (`EmbeddedJar`) assembles each jar in `.legacyconnector/cache` when it needs it. `bundleJar` fails
   if a nested archive slips in. TerraBlender is a required dependency and Pehkui an optional one, not bundled.
-- Bundled libraries (Scala 2.11 + akka, typesafe config, Trove, vecmath, javax.activation) are not jar-in-jar entries
+- Bundled libraries (Scala 2.11 + akka, Scala 2.10, typesafe config, Trove, vecmath, javax.activation, lzma, argo, commons-codec where the game lacks it, netty-codec-http: the HTTP codec of the netty-all that 1.12.2-1.16.5 shipped) are not jar-in-jar entries
   (those always enter the game module layer and clash with modern mods bundling the same packages, e.g. ScalableCatsForce's Scala 2.13:
   `ResolutionException: Modules X and Y export package scala.annotation`). `BundledLibraries` hands a library group to FML only when a legacy
   jar references it and no other jar of the mods folder (or jar nested in one) has a package of it; another Trove/config/activation then serves
@@ -107,7 +107,12 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
   `<id>_legacy` (the id check reads the modern jar's `neoforge.mods.toml`, tab or space indented), so a 1.12.2 CodeChickenLib in `mods/1.12.2/` runs next to the
   1.21.1 one.
 - Coremods: their plugins are constructed and set up as FML did (construct all, then `getASMTransformerClass` /
-  `injectData` / setup hook by sorting index; mod containers count as loaded mods). Their class transformers run over
+  `injectData` / setup hook by sorting index; mod containers count as loaded mods). A coremod jar without `@Mod` whose plugin names, as a constant,
+  a `DummyModContainer` subclass that stores a constant into `ModMetadata.modId` (Player API's `PlayerAPIContainer`) is listed as that mod, as FML
+  1.7.10 listed it (`CoreModContainers`): the translated jar gets a `neoforge.mods.toml` entry whose entrypoint does nothing (the plugin still builds
+  and registers its container itself, `registerBus` included), so it is a mod file and NeoForge registers the mixins generated for what its
+  transformers add to Minecraft's classes; other mods' `required-after` on the id is met. Its version is the constant stored into `ModMetadata.version`, or, when the container stores a static String field there, that field's `ConstantValue` or the one constant its static initializer stores (Player API: 1.4); otherwise `0.0.0-legacy`. A legacy `@Mod` or a modern mod of the pack with the
+  same id wins (logged: "the coremod container ... is not listed as a mod"); any other coremod jar stays a game library. Their class transformers run over
   the legacy mod classes before translation, in a stand-in LaunchWrapper class loader with the legacy FML API, so
   coremods that patch *mod* classes work: CoFH `@Strippable`, AE2 `@Integration`, OpenMods, Steve's Addons, patcher
   mods fixing other mods' API mismatches.
@@ -137,6 +142,11 @@ and isolated (today: the DragonAPI crafting/smelting hooks in `CoremodHooks`).
   it uses; 1.7.10: mod classes only, since the 1.7.10 engine patches are what 1.21 does natively). The config is renamed to `legacyconnector.legacy.*`, made
   optional, and loses its refmap, `minVersion` and plugin. A plugin's `getMixins()` is not run; every `@Mixin` class of the config's package that the json does
   not list is a candidate instead, and the target check keeps those whose target mod is installed (what such plugins decide).
+  Configs a mod switches with annotated config fields (a booter library's `@MixinConfig` class, `@MixinConfig.MixinToggle` and
+  `@MixinConfig.CompatHandling` fields; `MixinToggleConfigs`) are decided the way that library decides them: the field's `B:` line in
+  `config/<name>.cfg`, else its default, and off when a compat-handled mod is present or absent against the field's wish. A config switched
+  off is left out of the translated jar; the `B:` lines are part of the translation cache key, so changing a switch translates the jar again.
+  Before this, every such config whose targets existed was applied, including patches the player never turned on.
   A jar that only declares mixin configs (Mixin's `TweakClass`, no `@Mod`, no coremod: 1.7.10 mods split this way to load their mixins after their
   coremod) is skipped like any tweaker, and its configs are given to the jar that holds the config's mixin package (`MixinOnlyJars`).
 - Client calls from common code (`ClientOnlyMethodGuard`): 1.7.10 mods called client helpers from code that runs on both sides (a projectile's trail

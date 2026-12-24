@@ -103,7 +103,7 @@ final class ModTicksClientB173 {
     }
     private static List<Consumer<GuiGraphics>> capture(net.minecraft.world.entity.player.Player nativePlayer,Options options){
         var commands=new ArrayList<Consumer<GuiGraphics>>();var original=new TickMinecraft();
-        original.world=legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(nativePlayer.level());
+        legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(original,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(nativePlayer.level()));
         original.displayWidth=options.width;original.displayHeight=options.height;original.paused=options.paused;
         original.options.hideHud=options.hide;original.options.thirdPerson=options.thirdPerson;original.options.guiScale=options.scale;
         original.currentScreen=options.screen?new legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen():null;
@@ -135,6 +135,7 @@ final class ModTicksClientB173 {
     }
     private static void drawQuad(GuiGraphics graphics,List<RendererContextB173.Vertex> vertices,org.joml.Matrix4f matrix,
             net.minecraft.resources.ResourceLocation texture,int color,RendererContextB173.Style style,float sx,float sy){
+        if(!RawTexturesClientB173.prepare(texture))return;
         double minX=Double.POSITIVE_INFINITY,minY=minX,maxX=Double.NEGATIVE_INFINITY,maxY=maxX,minU=1,minV=1,maxU=0,maxV=0;
         for(var vertex:vertices){var p=matrix.transformPosition(new org.joml.Vector3f((float)vertex.x(),(float)vertex.y(),(float)vertex.z()));
             minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);

@@ -363,13 +363,14 @@ public class World implements IBlockAccess {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof World other)) return false;
-        Level mine = mcc$fullLevel();
-        return mine != null && mine == other.mcc$fullLevel();
+        // the level's identity only (no blocks are read): a mod keying a map by world during chunk generation does not reach the real level
+        Level mine = mcc$levelObject();
+        return mine != null && mine == other.mcc$levelObject();
     }
 
     @Override
     public int hashCode() {
-        Level level = mcc$fullLevel();
+        Level level = mcc$levelObject();
         return level != null ? System.identityHashCode(level) : System.identityHashCode(this);
     }
 
@@ -738,7 +739,7 @@ public class World implements IBlockAccess {
      * past the chunks being decorated).
      */
     private boolean unloaded(int x, int z) {
-        if (lvl() instanceof net.minecraft.server.level.WorldGenRegion region) return !region.hasChunk(x >> 4, z >> 4);
+        if (lvl() instanceof net.minecraft.server.level.WorldGenRegion region) return !org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x >> 4, z >> 4);
         if (!(lvl() instanceof net.minecraft.server.level.ServerLevel sl) || mcc$chunkReady(sl, x >> 4, z >> 4)) return false;
         if (MCC_LOAD_ON_READ.get() == Boolean.TRUE && sl.getServer().isSameThread()) {
             // inside a teleporter's placeInPortal: 1.7.10 loaded (and generated) the chunk a block read touched, which is how a portal search
@@ -799,6 +800,17 @@ public class World implements IBlockAccess {
     }
 
     /** A read of a populator more than one chunk from the one it decorates ({@code GenerationFarReads}); null for any other read. */
+    /**
+     * The block a deferred write will put at {@code (x, y, z)} when this world is a generation region and the position lies past the chunks
+     * it can write (the chunk views of radius 2 to 8 read the region's proto chunks, which do not hold those writes yet); null otherwise.
+     */
+    public BlockState mcc$pendingFarWrite(int x, int y, int z) {
+        if (!(lvl() instanceof net.minecraft.server.level.WorldGenRegion region)) return null;
+        var center = region.getCenter();
+        if (Math.abs((x >> 4) - center.x) <= 1 && Math.abs((z >> 4) - center.z) <= 1) return null;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.pendingState(region.getLevel(), new BlockPos(x, y, z));
+    }
+
     private BlockState mcc$farGenState(int x, int y, int z) {
         if (!(lvl() instanceof net.minecraft.server.level.WorldGenRegion region)) return null;
         var center = region.getCenter();
@@ -1072,6 +1084,7 @@ public class World implements IBlockAccess {
             return false; // into a modern structure
         }
         state = mcc$pairDoorHalves(p, state);
+        state = mcc$pairChests(p, state, flags);
         // a waterloggable block written into water holds it (a generator's stairs in the sea, a mod's ladder placed underwater), as modern placement does
         state = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyWaterlogging.inWater(state, genLevel, p);
         // 1.7.10 (Chunk.func_150807_a) did nothing and returned false for the block and metadata already there. The modern call would get the
@@ -1149,6 +1162,53 @@ public class World implements IBlockAccess {
                         block.getClass().getName(), e);
             }
         }
+    }
+
+
+    /**
+     * 1.7.10 chests had no pairing state: two chests of one block side by side were one double chest (a generator's two {@code setBlock(..., chest, 0, 2)}
+     * calls, Rubber Ducky Pond's chests). A modern chest holds the pairing as {@code type}, so the second lone chest placed next to a lone one is
+     * written as the other half of a pair, both facing the way 1.7.10's {@code onBlockAdded} oriented them (see {@link org.kylepitcock.legacyconnector.core.LegacyChestJoin}).
+     * The partner is written first, without shape updates, in the world and in a generation region alike.
+     */
+    private BlockState mcc$pairChests(BlockPos p, BlockState state, int flags) {
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) return state;
+        try {
+            var joined = org.kylepitcock.legacyconnector.core.LegacyChestJoin.join(p, state, this::mcc$readForPairing);
+            if (joined == null) return state;
+            mcc$writePartner(joined, flags);
+            return joined.self();
+        } catch (RuntimeException e) {
+            return state;
+        }
+    }
+
+    /** A legacy metadata write (a chest turned) must not split a pair: the halves turn together or stay. */
+    private BlockState mcc$keepChestPair(BlockPos p, BlockState current, BlockState next, int flags) {
+        if (!(current.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) || next.getBlock() != current.getBlock()
+                || !current.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE)
+                || current.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+            return next;
+        }
+        try {
+            var joined = org.kylepitcock.legacyconnector.core.LegacyChestJoin.reorient(p, current,
+                    next.getValue(net.minecraft.world.level.block.ChestBlock.FACING), this::mcc$readForPairing);
+            if (joined == null) return next;
+            if (joined.partner() != mcc$readForPairing(joined.partnerPos())) mcc$writePartner(joined, flags);
+            return joined.self();
+        } catch (RuntimeException e) {
+            return next;
+        }
+    }
+
+    private BlockState mcc$readForPairing(BlockPos q) {
+        return outsideRegion(q) ? null : lvl().getBlockState(q);
+    }
+
+    private void mcc$writePartner(org.kylepitcock.legacyconnector.core.LegacyChestJoin.Joined joined, int flags) {
+        int partnerFlags = (flags & ~net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS) | net.minecraft.world.level.block.Block.UPDATE_CLIENTS
+                | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE;
+        lvl().setBlock(joined.partnerPos(), joined.partner(), partnerFlags);
     }
 
     /**
@@ -1249,7 +1309,9 @@ public class World implements IBlockAccess {
         }
         BlockState current = lvl().getBlockState(p);
         // a metadata change (a stair turned, a trapdoor opened) keeps the water of a waterlogged block
-        BlockState next = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyWaterlogging.inWater(mcc$pairDoorHalves(p, BlockBridge.withMeta(current, meta)), lvl(), p);
+        BlockState next = BlockBridge.withMeta(current, meta);
+        next = mcc$keepChestPair(p, current, next, flags);
+        next = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyWaterlogging.inWater(mcc$pairDoorHalves(p, next), lvl(), p);
         if (next == current) return false;
         if (!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(lvl(), p, next)) return false;
         return lvl().setBlock(p, next, flags);
@@ -1359,7 +1421,7 @@ public class World implements IBlockAccess {
     private int modernSurface(int x, int z, Heightmap.Types type) {
         LevelAccessor level = lvl();
         if (level instanceof net.minecraft.server.level.WorldGenRegion region) {
-            if (!region.hasChunk(x >> 4, z >> 4)) return region.getSeaLevel();
+            if (!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x >> 4, z >> 4)) return region.getSeaLevel();
             BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
             boolean floor = type == Heightmap.Types.OCEAN_FLOOR;
             boolean noLeaves = floor || type == Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
@@ -2087,7 +2149,15 @@ public class World implements IBlockAccess {
     private legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk mcc$view(net.minecraft.world.level.chunk.ChunkAccess access) {
         McChunkView last = mcc$lastView;
         if (last != null && last.access() == access) return last.view();
+        // a loaded chunk keeps its view while it lives (mods key weak maps by the Chunk object: see ChunkViewAnchor); only when a coremod asks for it
+        var anchor = access instanceof org.kylepitcock.legacyconnector.core.ChunkViewAnchor a
+                && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.CHANGE_ALLOWED.listed() ? a : null;
+        if (anchor != null && anchor.mcc$anchoredView() instanceof legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk kept && kept.worldObj == this) {
+            mcc$lastView = new McChunkView(access, kept);
+            return kept;
+        }
         var view = new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(this, access);
+        if (anchor != null) anchor.mcc$anchorView(view);
         mcc$lastView = new McChunkView(access, view);
         return view;
     }
@@ -2149,7 +2219,7 @@ public class World implements IBlockAccess {
         // a generation region only hands out the chunks of its own radius at their generation status: report exactly those, so that
         // chunkExists/provideChunk agree (Mystcraft asks the provider for each chunk that exists and dereferences it)
         if (lvl() instanceof net.minecraft.server.level.WorldGenRegion region) {
-            return region.hasChunk(cx, cz) && region.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false) != null;
+            return org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, cx, cz) && region.getChunk(cx, cz, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false) != null;
         }
         return lvl() instanceof ServerLevel sl ? mcc$chunkReady(sl, cx, cz) : lvl().hasChunk(cx, cz);
     }
@@ -2405,9 +2475,38 @@ public class World implements IBlockAccess {
 
     public void playAuxSFXAtEntity(EntityPlayer player, int type, int x, int y, int z, int data) {
         if (type == 1005 && data == 0) org.kylepitcock.legacyconnector.v1_7_10.bridge.Records1710.stopLoose(lvl(), pos(x, y, z));
+        if (type == 1003 && playToggleSound(x, y, z)) return;
         int[] modern = org.kylepitcock.legacyconnector.v1_7_10.bridge.LevelEvents1710.toModern(lvl(), type, data);
         if (modern == null) return;
         lvl().levelEvent(player == null ? null : player.mcc$player(), modern[0], pos(x, y, z), modern[1]);
+    }
+
+    /**
+     * 1.7.10 effect 1003 ("door toggled"): doors, fence gates and trapdoors all play it. The modern game dropped that level event (each block
+     * plays its own sound), so the open or close sound is played here, by block kind and by the open bit (4) of the block's metadata (the
+     * upper half of a door answers through its lower half). Wood sounds, as every 1.7.10 door but the iron one that nothing toggles by hand.
+     */
+    private boolean playToggleSound(int x, int y, int z) {
+        Level level = mcc$liveLevel();
+        if (level == null || level.isClientSide()) return level != null;
+        Block block = getBlock(x, y, z);
+        int meta = getBlockMetadata(x, y, z);
+        net.minecraft.sounds.SoundEvent sound;
+        if (block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockFenceGate) {
+            boolean open = (meta & 4) != 0;
+            sound = open ? net.minecraft.sounds.SoundEvents.FENCE_GATE_OPEN : net.minecraft.sounds.SoundEvents.FENCE_GATE_CLOSE;
+        } else if (block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockTrapDoor) {
+            boolean open = (meta & 4) != 0;
+            sound = open ? net.minecraft.sounds.SoundEvents.WOODEN_TRAPDOOR_OPEN : net.minecraft.sounds.SoundEvents.WOODEN_TRAPDOOR_CLOSE;
+        } else if (block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockDoor) {
+            if ((meta & 8) != 0) meta = getBlockMetadata(x, y - 1, z);
+            boolean open = (meta & 4) != 0;
+            sound = open ? net.minecraft.sounds.SoundEvents.WOODEN_DOOR_OPEN : net.minecraft.sounds.SoundEvents.WOODEN_DOOR_CLOSE;
+        } else {
+            return false;
+        }
+        level.playSound(null, pos(x, y, z), sound, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, level.getRandom().nextFloat() * 0.1F + 0.9F);
+        return true;
     }
 
     public void spawnParticle(String name, double x, double y, double z, double vx, double vy, double vz) {
@@ -2677,7 +2776,6 @@ public class World implements IBlockAccess {
         return f;
     }
 
-    /** How many levels the sky light is darkened by the time of day and weather (0 at noon .. 11 at night). */
     /** Phantom: how much darker than full daylight the sky is (0 by day, 11 at night). */
     @Deprecated
     public int skylightSubtracted;
@@ -2686,8 +2784,9 @@ public class World implements IBlockAccess {
         return w.lvl().getSkyDarken();
     }
 
-    /** Not kept: the level works it out again every tick, as 1.7.10's did. */
+    /** Kept until the level works it out again next tick, as 1.7.10's did. */
     public static void mcc$set$skylightSubtracted(World w, int v) {
+        org.kylepitcock.legacyconnector.core.SkyDarken.set(w.mcc$liveLevel(), v);
     }
 
     public int calculateSkylightSubtracted(float partial) {
@@ -2872,12 +2971,9 @@ public class World implements IBlockAccess {
         scheduleBlockUpdate(x, y, z, block, delay);
     }
 
-    /** Runs one tick of the entity now (the modern level's own entity tick, on the server thread). */
+    /** Runs one tick of the entity now (1.7.10: updateEntityWithOptionalForce(entity, true)). */
     public void updateEntity(Entity entity) {
-        if (entity == null || entity.mcc$entity == null || entity.mcc$entity.isRemoved()) return;
-        if (!(mcc$liveLevel() instanceof ServerLevel level) || entity.mcc$entity.level() != level || !level.getServer().isSameThread()) return;
-        if (entity.mcc$entity.isPassenger()) return; // ridden entities tick with their vehicle
-        level.guardEntityTick(level::tickNonPassenger, entity.mcc$entity);
+        updateEntityWithOptionalForce(entity, true);
     }
 
     /** Tile entities added in bulk (a chunk's, after a move): each joins the world at its position. */
@@ -3077,7 +3173,8 @@ public class World implements IBlockAccess {
                         new net.minecraft.resources.ResourceLocation(id))).ifPresent(holders::add);
             }
             if (holders.isEmpty()) return null;
-            var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(holders), pos(x, y, z), 100, false);
+            var found = org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.locateNatively(() -> level.getChunkSource().getGenerator()
+                    .findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(holders), pos(x, y, z), 100, false));
             if (found == null) return null;
             BlockPos at = found.getFirst();
             return new ChunkPosition(at.getX(), legacyY(at.getY()), at.getZ());
@@ -3219,7 +3316,9 @@ public class World implements IBlockAccess {
         return level.addFreshEntity(bolt);
     }
 
+    /** The legacy entity update; see {@link org.kylepitcock.legacyconnector.core.EntityUpdates}. */
     public void updateEntityWithOptionalForce(Entity entity, boolean force) {
+        if (entity != null) org.kylepitcock.legacyconnector.core.EntityUpdates.tick(entity.mcc$entity, force);
     }
 
     public void updateAllPlayersSleepingFlag() {
@@ -3318,7 +3417,30 @@ public class World implements IBlockAccess {
         return inside;
     }
 
+    /**
+     * The view distance in chunks (1.7.10's func_152379_p, abstract there): the server's view distance on a server world, the client's
+     * render distance on a client world. Mods call it by reflection to size work done around players.
+     */
+    protected int getRenderDistanceChunks() {
+        if (mcc$liveLevel() instanceof ServerLevel s) return s.getServer().getPlayerList().getViewDistance();
+        if (isRemote) return legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$renderDistanceChunks(null);
+        return 8;
+    }
+
+    /**
+     * 1.7.10 put the tile entity on the world's ticking list. A mod that moves a block with its tile entity sets the block at the new place
+     * (which makes a fresh tile entity there), gives its own tile entity the new coordinates and adds it here, so the moved one, with its
+     * state, kept ticking. The layer ticks a tile entity through the block entity at its position: the moved one replaces an empty slot or
+     * a tile entity of its own class there (a fresh copy), and so is also the one saved. A tile entity of another class there is kept.
+     */
     public void addTileEntity(legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity tile) {
+        if (tile == null || tile.isInvalid()) return;
+        BlockPos p = pos(tile.xCoord, tile.yCoord, tile.zCoord);
+        if (outsideRegion(p) || lvl().isOutsideBuildHeight(p)) return;
+        if (tile.worldObj == null) tile.worldObj = this;
+        legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity there = TileEntityBridge.legacyAt(this, p);
+        if (there == tile) return;
+        if (there == null || there.getClass() == tile.getClass()) TileEntityBridge.setAt(this, p, tile);
     }
 
     public int getBlockLightOpacity(int x, int y, int z) {
@@ -3425,8 +3547,30 @@ public class World implements IBlockAccess {
         return getCurrentMoonPhaseFactor();
     }
 
+    /**
+     * The share of sample points of the box that see {@code origin} without a block in between, as 1.7.10 counted the exposure of an
+     * entity to an explosion (mods' own explosions, grenades and blasts scale their damage and push by it: through a wall the
+     * answer is 0, behind cover it is partial).
+     */
     public float getBlockDensity(legacyconnector.v1_7_10.net.minecraft.util.Vec3 origin, AxisAlignedBB box) {
-        return 1.0F;
+        if (origin == null || box == null) return 1.0F;
+        double stepX = 1.0D / ((box.maxX - box.minX) * 2.0D + 1.0D);
+        double stepY = 1.0D / ((box.maxY - box.minY) * 2.0D + 1.0D);
+        double stepZ = 1.0D / ((box.maxZ - box.minZ) * 2.0D + 1.0D);
+        int seen = 0;
+        int total = 0;
+        for (float fx = 0.0F; fx <= 1.0F; fx = (float) (fx + stepX)) {
+            for (float fy = 0.0F; fy <= 1.0F; fy = (float) (fy + stepY)) {
+                for (float fz = 0.0F; fz <= 1.0F; fz = (float) (fz + stepZ)) {
+                    double x = box.minX + (box.maxX - box.minX) * fx;
+                    double y = box.minY + (box.maxY - box.minY) * fy;
+                    double z = box.minZ + (box.maxZ - box.minZ) * fz;
+                    if (rayTraceBlocks(legacyconnector.v1_7_10.net.minecraft.util.Vec3.createVectorHelper(x, y, z), origin) == null) seen++;
+                    total++;
+                }
+            }
+        }
+        return total == 0 ? 1.0F : (float) seen / (float) total;
     }
 
     public void makeFireworks(double x, double y, double z, double motionX, double motionY, double motionZ, legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {

@@ -113,11 +113,6 @@ public final class Round13Compat {
         return owner == null ? null : owner.left().orElse(null);
     }
 
-    /** {@code new BeaconBeamSection(float[] rgb)}: the colour as one RGB int in 1.21.1. */
-    public static BeaconBlockEntity.BeaconBeamSection newBeamSection(float[] rgb) {
-        return new BeaconBlockEntity.BeaconBeamSection(rgbToInt(rgb));
-    }
-
     /** {@code BeaconBeamSection.getColor()}: 1.20.1 answered red, green, blue as 0-1 floats. */
     public static float[] beamColor(BeaconBlockEntity.BeaconBeamSection section) {
         int c = section.getColor();

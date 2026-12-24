@@ -29,4 +29,20 @@ class MouseButtonsTest {
         assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("BUTTON+1"));
         assertEquals(-1, legacyconnector.v1_12_2.org.lwjgl.input.Mouse.getButtonIndex("button1"));
     }
+
+    /** The test harness's "forcebutton 2 on": legacy Mouse.isButtonDown answers true for that button only, until it is released. */
+    @Test void aForcedButtonReadsAsHeldUntilReleased() {
+        try {
+            MouseButtons.force(2, true);
+            MouseButtons.force(42, true);
+            assertTrue(MouseButtons.forced(2));
+            assertFalse(MouseButtons.forced(1));
+            assertFalse(MouseButtons.forced(42));
+            assertTrue(legacyconnector.v1_7_10.org.lwjgl.input.Mouse.isButtonDown(2));
+            assertTrue(legacyconnector.vb1_7_3.org.lwjgl.input.Mouse.isButtonDown(2));
+        } finally {
+            MouseButtons.force(2, false);
+        }
+        assertFalse(MouseButtons.forced(2));
+    }
 }

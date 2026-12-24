@@ -12,13 +12,14 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkDirection;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent;
+import legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange;
 import legacyconnector.v1_20_1.net.minecraftforge.network.PacketDistributor;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.event.RegisterPayloadHandlersEvent;
-import org.kylepitcock.legacyconnector.forge.compat.network.IPayloadContext;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
  * Forge 1.20.1's {@code SimpleChannel} over NeoForge 1.21.1's payload system. A channel is one payload type (the channel's name as its id); a message is
@@ -52,6 +53,18 @@ public class SimpleChannel {
         // new ClientboundCustomPayloadPacket(name, buffer): Forge's wire format, the message index first
         legacyconnector.v1_20_1.net.minecraftforge.network.RawChannels.registerWire(name,
                 wire -> wire.length == 0 ? null : new Payload(wire[0] & 0xFF, java.util.Arrays.copyOfRange(wire, 1, wire.length)));
+        LoginExchange.receiver(name, this::receiveLogin);
+        LoginExchange.source(new LoginExchange.Source() {
+            @Override
+            public boolean active() {
+                return !loginMessages.isEmpty();
+            }
+
+            @Override
+            public List<LoginExchange.Outgoing> payloads(boolean isLocal) {
+                return loginPayloads(isLocal);
+            }
+        });
         synchronized (CHANNELS) {
             CHANNELS.add(this);
         }
@@ -88,50 +101,51 @@ public class SimpleChannel {
         return name;
     }
 
+    private static final org.kylepitcock.legacyconnector.core.network.PeerNames UNKNOWN_LOGIN = new org.kylepitcock.legacyconnector.core.network.PeerNames();
+
     // ---- login messages ---------------------------------------------------------------------------------------------------
 
     /**
-     * A message type Forge 1.20.1 sent while the client logged in ({@code markAsLoginPacket} / {@code buildLoginPacketList}): the server built the messages
-     * with the generator and the client's consumer (usually {@code HandshakeHandler.indexFirst}) answered them. NeoForge 1.21.1 has no login-phase custom
-     * messages; the configuration phase is its counterpart, so {@link #registerLoginTasks} sends them there.
+     * A message type Forge sent while the client logged in ({@code markAsLoginPacket} / {@code buildLoginPacketList}): the server built the messages with
+     * the generator and the client's consumer (usually {@code HandshakeHandler.indexFirst}) answered them. NeoForge 1.21.1 has no login-phase custom
+     * messages; the configuration phase is its counterpart, where {@link LoginExchange} sends them with their indices ({@link #loginPayloads}).
+     * {@code needsResponse} is false for a type built with {@code noResponse()}: the server does not wait for an answer to it.
      */
-    record LoginMessage(IndexedMessageCodec.MessageHandler<?> handler, Function<Boolean, ? extends List<?>> generator, BiConsumer<Object, Integer> indexSetter) {}
+    record LoginMessage(IndexedMessageCodec.MessageHandler<?> handler, Function<Boolean, ? extends List<?>> generator, boolean needsResponse) {}
 
     private final List<LoginMessage> loginMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** The {@code loginIndex} setters of the message types that have one: a decoded login message (or answer) gets the index it travelled with. */
+    private final Map<IndexedMessageCodec.MessageHandler<?>, BiConsumer<Object, Integer>> loginIndexSetters = new ConcurrentHashMap<>();
+
+    void addLoginMessage(IndexedMessageCodec.MessageHandler<?> handler, Function<Boolean, ? extends List<?>> generator, boolean needsResponse) {
+        loginMessages.add(new LoginMessage(handler, generator, needsResponse));
+    }
 
     @SuppressWarnings("unchecked")
-    void addLoginMessage(IndexedMessageCodec.MessageHandler<?> handler, Function<Boolean, ? extends List<?>> generator, BiConsumer<?, Integer> indexSetter) {
-        loginMessages.add(new LoginMessage(handler, generator, (BiConsumer<Object, Integer>) indexSetter));
+    void addLoginIndexSetter(IndexedMessageCodec.MessageHandler<?> handler, BiConsumer<?, Integer> setter) {
+        loginIndexSetters.put(handler, (BiConsumer<Object, Integer>) setter);
     }
 
     /**
-     * Called by the runtime on {@link net.minecraftforge.network.event.RegisterConfigurationTasksEvent} (once per connecting client): one configuration
-     * task per channel with login messages. The task sends every generated message (the index a mod reads with its {@code loginIndex} getter is set first) and
-     * then finishes at once; the client's answers (Forge waited for them) arrive in the configuration or play phase and go to the mod's consumers as usual.
+     * The login messages of one connection in Forge's order (message types by registration, each type's generated list in order). The index the exchange
+     * gives a message is set with its {@code loginIndex} setter before it is encoded, as Forge's server copy got it.
      */
-    public static void registerLoginTasks(net.minecraftforge.network.event.RegisterConfigurationTasksEvent event) {
-        List<SimpleChannel> channels;
-        synchronized (CHANNELS) {
-            channels = new ArrayList<>(CHANNELS);
-        }
-        for (SimpleChannel c : channels) {
-            if (!c.loginMessages.isEmpty()) event.register(c.new LoginTask(event.getListener()));
-        }
-    }
-
-    /** The messages of one connection, in Forge's order: message types by registration, each type's generated list in order. */
-    List<Payload> loginPayloads(boolean isLocal) {
-        List<Payload> out = new ArrayList<>();
-        int index = 0;
+    List<LoginExchange.Outgoing> loginPayloads(boolean isLocal) {
+        List<LoginExchange.Outgoing> out = new ArrayList<>();
         for (LoginMessage m : loginMessages) {
             List<?> generated = m.generator().apply(isLocal);
             if (generated == null) continue;
             for (Object o : generated) {
                 Object message = loginMessageOf(o);
                 if (message == null) continue;
-                if (m.indexSetter() != null) m.indexSetter().accept(message, index);
-                index++;
-                out.add(new Payload(m.handler(), message));
+                String context = o instanceof org.apache.commons.lang3.tuple.Pair<?, ?> p ? String.valueOf(p.getLeft())
+                        : o instanceof com.mojang.datafixers.util.Pair<?, ?> p ? String.valueOf(p.getFirst()) : message.getClass().getName();
+                IndexedMessageCodec.MessageHandler<?> handler = m.handler();
+                out.add(new LoginExchange.Outgoing(name, context, m.needsResponse(), index -> {
+                    BiConsumer<Object, Integer> setter = loginIndexSetters.get(handler);
+                    if (setter != null) setter.accept(message, index);
+                    return new Payload(handler, message).wireBytes();
+                }));
             }
         }
         return out;
@@ -144,33 +158,27 @@ public class SimpleChannel {
         return element;
     }
 
-    private final class LoginTask implements net.minecraftforge.network.configuration.ICustomConfigurationTask {
-        private final net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener listener;
-        private final net.minecraft.server.network.ConfigurationTask.Type taskType;
-
-        LoginTask(net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener listener) {
-            this.listener = listener;
-            this.taskType = new net.minecraft.server.network.ConfigurationTask.Type(name.getNamespace() + ":" + name.getPath() + "/legacy_login");
+    /**
+     * A login message (or the answer to one) {@link LoginExchange} carried to this channel: decoded by every channel of the name that knows its index, given
+     * the index it travelled with, and handled with a context that answers under that index.
+     */
+    void receiveLogin(FriendlyByteBuf buf, int loginIndex, IPayloadContext ctx) {
+        int index = buf.readUnsignedByte();
+        boolean known = false;
+        for (SimpleChannel c : siblings()) {
+            IndexedMessageCodec.MessageHandler<?> h = c.byIndex.get(index);
+            if (h == null) continue;
+            known = true;
+            NetworkEvent.Context context = new NetworkEvent.Context(ctx, loginIndex);
+            h.checkDirection(context);
+            Object message = h.decode(new FriendlyByteBuf(buf.duplicate()));
+            BiConsumer<Object, Integer> setter = c.loginIndexSetters.get(h);
+            if (setter != null) setter.accept(message, loginIndex);
+            String direction = ctx.flow().isServerbound() ? "serverbound" : "clientbound";
+            c.logFlightTrace("login-payload-received", message, direction);
+            h.handle(message, context);
         }
-
-        @Override
-        public void run(java.util.function.Consumer<CustomPacketPayload> sender) {
-            try {
-                // a client without this channel (another mod set) gets nothing, as Forge skipped channels the client did not have
-                if (listener.hasChannel(type)) {
-                    for (Payload p : loginPayloads(listener.getConnection().isMemoryConnection())) sender.accept(p);
-                }
-            } catch (RuntimeException e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector").warn("Login messages of channel {} could not be sent: {}", name, e.toString());
-            } finally {
-                listener.finishCurrentTask(taskType);
-            }
-        }
-
-        @Override
-        public net.minecraft.server.network.ConfigurationTask.Type type() {
-            return taskType;
-        }
+        if (!known && UNKNOWN_LOGIN.first(name + " " + index)) org.slf4j.LoggerFactory.getLogger("LegacyConnector").warn("Login message with unknown index {} on channel {} dropped", index, name);
     }
 
     // ---- registration with NeoForge ---------------------------------------------------------------------------------------
@@ -182,15 +190,30 @@ public class SimpleChannel {
         /** A message the mod encoded itself ({@code buildPacket}): index and bytes are written as they are. */
         final byte[] raw;
         final int rawIndex;
+        /**
+         * The message as {@code send} encoded it (without the index), or null: Forge 1.20.1 encoded a message once when it was sent and the receiver
+         * always decoded its own copy, even in single player. A message that writes a buffer it holds ({@code writeBytes} drains the source) gave the
+         * second encoder of the same message an empty buffer, and a message handed across a memory connection unencoded reached the client with the
+         * buffer the encoder had drained (a machine screen whose open packet carries the machine's position did not open).
+         */
+        final byte[] sent;
+
+        /** The registries of the packet buffer a message was left undecoded from ({@link #decode}), or null. */
+        net.minecraft.core.RegistryAccess registries;
 
         /** The packet buffer kept alive for the handler, or null. */
         volatile io.netty.buffer.ByteBuf heldBuffer;
 
         Payload(IndexedMessageCodec.MessageHandler<?> handler, Object message) {
+            this(handler, message, null);
+        }
+
+        Payload(IndexedMessageCodec.MessageHandler<?> handler, Object message, byte[] sent) {
             this.handler = handler;
             this.message = message;
             this.raw = null;
             this.rawIndex = 0;
+            this.sent = sent;
         }
 
         Payload(int index, byte[] raw) {
@@ -198,6 +221,7 @@ public class SimpleChannel {
             this.message = null;
             this.raw = raw;
             this.rawIndex = index;
+            this.sent = null;
         }
 
         @Override
@@ -215,7 +239,8 @@ public class SimpleChannel {
                     buf.writeBytes(raw);
                 } else {
                     buf.writeByte(handler.index);
-                    handler.encode(message, buf);
+                    if (sent != null) buf.writeBytes(sent);
+                    else handler.encode(message, buf);
                 }
                 byte[] out = new byte[buf.readableBytes()];
                 buf.readBytes(out);
@@ -257,16 +282,13 @@ public class SimpleChannel {
         registered = true;
         // a second channel of the same name (see siblings): the first one's payload type carries its messages too
         List<SimpleChannel> siblings = siblings();
-        if (siblings.get(0) != this) {
-            if (!loginMessages.isEmpty()) siblings.get(0).loginMessages.addAll(loginMessages);
-            return;
-        }
+        if (siblings.get(0) != this) return;
         StreamCodec<FriendlyByteBuf, Payload> codec = StreamCodec.of(this::encode, this::decode);
-        // A channel with login messages (markAsLoginPacket / buildLoginPacketList; added by then: NeoForge fires this event after the setup events) is also
-        // registered for the configuration phase, where those messages travel (registerLoginTasks), as Forge 1.20.1 sent them during login. Every other
-        // channel stays play-only, so a join through a proxy or from a client without the mod sees no extra configuration-phase channel.
+        // A channel with login messages (markAsLoginPacket / buildLoginPacketList, on it or a sibling; added by then: NeoForge fires this event after the
+        // setup events) is also registered for the configuration phase, where its login exchange happens (LoginExchange), as Forge sent them during login.
+        // Every other channel stays play-only, so a join through a proxy or from a client without the mod sees no extra configuration-phase channel.
         var registrar = event.registrar(version).optional();
-        if (loginMessages.isEmpty()) registrar.playBidirectional(type, codec, this::handle);
+        if (siblings.stream().allMatch(c -> c.loginMessages.isEmpty())) registrar.playBidirectional(type, codec, this::handle);
         else registrar.commonBidirectional(type, codec, this::handle);
     }
 
@@ -277,7 +299,8 @@ public class SimpleChannel {
             return;
         }
         buf.writeByte(payload.handler.index);
-        payload.handler.encode(payload.message, buf);
+        if (payload.sent != null) buf.writeBytes(payload.sent);
+        else payload.handler.encode(payload.message, buf);
     }
 
     Payload decode(FriendlyByteBuf buf) {
@@ -290,6 +313,14 @@ public class SimpleChannel {
         }
         IndexedMessageCodec.MessageHandler<?> h = byIndex.get(index);
         if (h == null) throw new IllegalStateException("Unknown message index " + index + " on channel " + name);
+        // a message with a direction stays bytes until the direction it came in is known (handle): Forge checked it before the mod's decoder ran
+        if (h.direction != null) {
+            byte[] bytes = new byte[buf.readableBytes()];
+            buf.readBytes(bytes);
+            Payload waiting = new Payload(h, null, bytes);
+            if (buf instanceof net.minecraft.network.RegistryFriendlyByteBuf registry) waiting.registries = registry.registryAccess();
+            return waiting;
+        }
         // Forge decoded on the network thread with the buffer retained and released it after the handler: a decoder may keep the buffer and retain() it
         // later (SpectreLib's config sync does). NeoForge releases the buffer when this decode returns, so it is held until the handler is done.
         FriendlyByteBuf view = PacketBufferLifetime.payloadView(buf);
@@ -307,15 +338,21 @@ public class SimpleChannel {
         return payload;
     }
 
-    private void handle(Payload payload, IPayloadContext ctx) {
+    void handle(Payload payload, IPayloadContext ctx) {
         if (payload.handler == null && payload.raw != null) {
             handleShared(payload, ctx);
             return;
         }
+        NetworkEvent.Context context = new NetworkEvent.Context(ctx);
+        payload.handler.checkDirection(context);
+        if (payload.sent != null) {
+            // not decoded yet: the sender's own payload (a memory connection), or a message whose direction had to be known first
+            payload = received(payload);
+        }
         String direction = ctx.flow().isServerbound() ? "serverbound" : "clientbound";
         logFlightTrace("payload-received", payload.message, direction);
         try {
-            payload.handler.handle(payload.message, new NetworkEvent.Context(ctx));
+            payload.handler.handle(payload.message, context);
         } finally {
             PacketBufferLifetime.release(payload.heldBuffer, payload.heldBuffer != null);
         }
@@ -329,6 +366,7 @@ public class SimpleChannel {
             IndexedMessageCodec.MessageHandler<?> h = c.byIndex.get(payload.rawIndex);
             if (h == null) continue;
             known = true;
+            h.checkDirection(new NetworkEvent.Context(ctx));
             FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.wrappedBuffer(payload.raw));
             c.handle(c.new Payload(h, h.decode(buf)), ctx);
         }
@@ -361,7 +399,8 @@ public class SimpleChannel {
     public <MSG> IndexedMessageCodec.MessageHandler<MSG> registerMessage(int index, Class<MSG> messageType, BiConsumer<MSG, FriendlyByteBuf> encoder,
             Function<FriendlyByteBuf, MSG> decoder, BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer, Optional<NetworkDirection> direction) {
         logFlightTrace("message-registered-index-" + index, messageType, "registry");
-        IndexedMessageCodec.MessageHandler<MSG> h = new IndexedMessageCodec.MessageHandler<>(index, messageType, encoder, decoder, consumer);
+        IndexedMessageCodec.MessageHandler<MSG> h = new IndexedMessageCodec.MessageHandler<>(index, messageType, encoder, decoder, consumer,
+                direction == null ? null : direction.orElse(null));
         byIndex.put(index, h);
         byClass.put(messageType, h);
         return h;
@@ -372,14 +411,34 @@ public class SimpleChannel {
     }
 
     public <MSG> MessageBuilder<MSG> messageBuilder(Class<MSG> type, int id, NetworkDirection direction) {
-        return new MessageBuilder<>(this, type, id);
+        MessageBuilder<MSG> builder = new MessageBuilder<>(this, type, id);
+        builder.direction = direction;
+        return builder;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private Payload wrap(Object msg) {
+    Payload wrap(Object msg) {
         IndexedMessageCodec.MessageHandler<?> h = byClass.get(msg.getClass());
         if (h == null) throw new IllegalArgumentException("Message " + msg.getClass().getName() + " is not registered on channel " + name);
-        return new Payload(h, msg);
+        // encoded once, now, as Forge's send did (see Payload.sent)
+        FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            h.encode(msg, buf);
+            byte[] bytes = new byte[buf.readableBytes()];
+            buf.readBytes(bytes);
+            return new Payload(h, msg, bytes);
+        } finally {
+            buf.release();
+        }
+    }
+
+    /** The message a receiver decodes from what {@link #wrap} encoded. */
+    Payload received(Payload sent) {
+        var bytes = io.netty.buffer.Unpooled.wrappedBuffer(sent.sent);
+        FriendlyByteBuf buf = sent.registries == null ? new FriendlyByteBuf(bytes) : new net.minecraft.network.RegistryFriendlyByteBuf(bytes, sent.registries);
+        Object message = sent.handler.decode(buf);
+        PacketBufferLifetime.reportLeftover(buf, String.valueOf(name), message);
+        return new Payload(sent.handler, message);
     }
 
     /** {@code channel.encodeMessage(msg, buffer)}: writes the message the way {@code send} would and returns its index (for {@code NetworkDirection.buildPacket}). */
@@ -392,7 +451,7 @@ public class SimpleChannel {
 
     public void sendToServer(Object message) {
         logFlightTrace("sendToServer", message, "client-to-server");
-        org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(wrap(message));
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(wrap(message));
     }
 
     public void send(PacketDistributor.PacketTarget target, Object message) {
@@ -411,15 +470,18 @@ public class SimpleChannel {
 
     public <MSG> void reply(MSG message, NetworkEvent.Context context) {
         logFlightTrace("reply", message, context.getDirection().name());
-        context.mcc$delegate().reply(wrap(message));
+        // the answer to a login message travels under that message's index (Forge's login reply used its transaction id)
+        if (context.mcc$loginIndex() >= 0) LoginExchange.reply(context.mcc$delegate(), context.mcc$loginIndex(), name, wrap(message).wireBytes());
+        else context.mcc$delegate().reply(wrap(message));
     }
 
     public net.minecraft.network.protocol.Packet<?> toVanillaPacket(Object message, NetworkDirection direction) {
         return new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(wrap(message));
     }
 
+    /** Forge 1.20.1's answer from the connection's channel list: whether the other side has this channel (NeoForge negotiates the payload types the same way). */
     public boolean isRemotePresent(net.minecraft.network.Connection manager) {
-        return true;
+        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, name);
     }
 
     /** {@code channel.messageBuilder(Msg.class, id).encoder(..).decoder(..).consumerMainThread(..).add()}. */
@@ -432,6 +494,9 @@ public class SimpleChannel {
         private BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer;
         private Function<Boolean, ? extends List<?>> loginPackets;
         private BiConsumer<MSG, Integer> loginIndexSetter;
+        private boolean needsResponse = true;
+        /** The direction the message may arrive in, or null for any. */
+        private NetworkDirection direction;
 
         MessageBuilder(SimpleChannel channel, Class<MSG> type, int id) {
             this.channel = channel;
@@ -479,7 +544,7 @@ public class SimpleChannel {
 
         /**
          * A login message whose list is one instance made with the type's no-argument constructor (Forge's default generator). A list the mod gives with
-         * {@link #buildLoginPacketList} is kept. Sent in the configuration phase ({@link SimpleChannel#registerLoginTasks}).
+         * {@link #buildLoginPacketList} is kept. Sent in the configuration phase ({@link LoginExchange}).
          */
         public MessageBuilder<MSG> markAsLoginPacket() {
             if (loginPackets == null) {
@@ -496,7 +561,7 @@ public class SimpleChannel {
             return this;
         }
 
-        /** The setter is called with the message's position in the login sequence before it is sent (the getter is the mod's own business). */
+        /** The setter is called with the message's login index: on the server's copy before it is sent, on a decoded one with the index it came with. */
         public MessageBuilder<MSG> loginIndex(Function<MSG, Integer> getter, BiConsumer<MSG, Integer> setter) {
             this.loginIndexSetter = setter;
             return this;
@@ -508,13 +573,16 @@ public class SimpleChannel {
             return this;
         }
 
+        /** Forge 1.20.1: the server does not wait for an answer to this type's login messages. */
         public MessageBuilder<MSG> noResponse() {
+            this.needsResponse = false;
             return this;
         }
 
         public void add() {
-            IndexedMessageCodec.MessageHandler<MSG> h = channel.registerMessage(id, type, encoder, decoder, consumer);
-            if (loginPackets != null) channel.addLoginMessage(h, loginPackets, loginIndexSetter);
+            IndexedMessageCodec.MessageHandler<MSG> h = channel.registerMessage(id, type, encoder, decoder, consumer, Optional.ofNullable(direction));
+            if (loginIndexSetter != null) channel.addLoginIndexSetter(h, loginIndexSetter);
+            if (loginPackets != null) channel.addLoginMessage(h, loginPackets, needsResponse);
         }
     }
 }

@@ -1,0 +1,18 @@
+# 1.15.2 -> 1.16.5 (forward stage A0). Columns as in forward/1.20.1/mc-bridges.tsv (owner, old name, old descriptor, new name, new descriptor, argument map,
+# result adapter, remember). A bridge here gives a 1.15 override its 1.16 shape; the later stages' bridges then take that method on to 1.21.1 (bridges
+# are added in stage order, and a later row finds the method an earlier one added).
+# --- GUI: 1.16 passed a PoseStack first (the 1.19.2 stage's bridges make the GuiGraphics form and remember the frame for Gui1152's drawing)
+net/minecraft/client/gui/components/Renderable	render	(IIF)V	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	1,2,3	-	-
+net/minecraft/client/gui/components/AbstractWidget	render	(IIF)V	render	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	1,2,3	-	-
+net/minecraft/client/gui/components/AbstractWidget	renderButton	(IIF)V	renderButton	(Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	1,2,3	-	-
+net/minecraft/client/gui/components/AbstractWidget	renderBg	(Lnet/minecraft/client/Minecraft;II)V	renderBg	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/Minecraft;II)V	1,2,3	-	-
+net/minecraft/client/gui/components/AbstractWidget	renderToolTip	(II)V	renderToolTip	(Lcom/mojang/blaze3d/vertex/PoseStack;II)V	1,2	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderBg	(FII)V	renderBg	(Lcom/mojang/blaze3d/vertex/PoseStack;FII)V	1,2,3	-	-
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderLabels	(II)V	renderLabels	(Lcom/mojang/blaze3d/vertex/PoseStack;II)V	1,2	-	-
+# --- block entities: 1.16 passed the block state to load
+net/minecraft/world/level/block/entity/BlockEntity	load	(Lnet/minecraft/nbt/CompoundTag;)V	load	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)V	1	-	-
+# --- items: 1.15's interactEnemy (renamed interactLivingEntity by the SRG rows) answered a boolean, 1.16 a result
+net/minecraft/world/item/Item	interactLivingEntity	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;)Z	interactLivingEntity	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	0,1,2,3	org/kylepitcock/legacyconnector/v1_15_2/migrate/Misc1152.interactionResult	-
+# --- features: 1.15 placed into an IWorld, 1.16 into an ISeedReader (WorldGenLevel, which is a LevelAccessor)
+net/minecraft/world/level/levelgen/feature/Feature	place	(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/chunk/ChunkGenerator;Ljava/util/Random;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/feature/configurations/FeatureConfiguration;)Z	place	(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;Ljava/util/Random;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/feature/configurations/FeatureConfiguration;)Z	0,1,2,3,4	-	-
+net/minecraft/world/entity/Mob	mobInteract	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z	mobInteract	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	0,1	org/kylepitcock/legacyconnector/v1_15_2/migrate/Misc1152.interactionResult	-

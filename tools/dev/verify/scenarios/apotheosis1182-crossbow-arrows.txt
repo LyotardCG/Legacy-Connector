@@ -1,0 +1,13 @@
+# A 1.18.2 mod that hooks the static CrossbowItem.shootProjectile right after getArrow built the arrow (locals: the firework flag, the projectile) and
+# marks the extra arrows of its multi-shot enchantment as not to be picked up. 1.21.1 builds the projectile before and hands it to the instance
+# shootProjectile: the S row moves the hook to its head, for arrows only, with the locals from the parameters. A survival player fires a loaded
+# crossbow whose stack says it fires extra shots, then one that does not: the first arrow is creative-only pickup, the second one is not.
+# Run: SEARCH_EXTRA=<folder with the 1.18.2 jars> tools/dev/verify-client.sh apotheosis1182-crossbow-arrows
+mods: 1.18.2 Placebo-1.18.2
+mods: 1.18.2 Apotheosis-1.18.2
+world: minecraft:flat
+wait 40
+cmd /gamemode survival
+wait 5
+expect ^XBOW marked=CREATIVE_ONLY plain=ALLOWED$ :: (function(){var out='not run';server.executeBlocking(function(){try{var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var DC=Java.type('net.minecraft.core.component.DataComponents');var CD=Java.type('net.minecraft.world.item.component.CustomData');var CP=Java.type('net.minecraft.world.item.component.ChargedProjectiles');var CT=Java.type('net.minecraft.nbt.CompoundTag');var H=Java.type('net.minecraft.world.InteractionHand');var AA=Java.type('net.minecraft.world.entity.projectile.AbstractArrow');var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();function shoot(shots){var st=new IS(I.CROSSBOW);var t=new CT();t.putInt('shots',shots);st.set(DC.CUSTOM_DATA,CD.of(t));st.set(DC.CHARGED_PROJECTILES,CP.of(new IS(I.ARROW)));p.setItemInHand(H.MAIN_HAND,st);st.getItem().performShooting(lv,p,H.MAIN_HAND,st,3.15,1.0,null);var l=lv.getEntitiesOfClass(AA.class,p.getBoundingBox().inflate(16));var r='none';for(var i=0;i<l.size();i++){r=''+l.get(i).pickup;l.get(i).discard();}return r;}out='XBOW marked='+shoot(1)+' plain='+shoot(0);}catch(e){out='error '+e;}});log.info('SCENARIO '+out);return out;})()
+logabsent (?i)cannot inject into .*shootProjectile|InvalidInjectionException.*CrossbowItem|apoth_markArrows.*(failed|Invalid)

@@ -81,7 +81,17 @@ public final class LibraryBridges {
             org.kylepitcock.legacyconnector.loader.compat.CompatLibraryBridges.BRIDGES.stream()).toList();
 
     /** One row of {@code engine-mods.tsv}: a mod that only makes sense on its own engine (see {@link #engineMods()}). */
-    public record EngineMod(String id, Set<String> versions, List<String> names, String replacement, String reason) {}
+    public record EngineMod(String id, Set<String> versions, List<String> names, String replacement, String reason, List<ConfigCarry> carry) {
+        public EngineMod(String id, Set<String> versions, List<String> names, String replacement, String reason) {
+            this(id, versions, names, replacement, reason, List.of());
+        }
+    }
+
+    /**
+     * A config file of a skipped engine mod that its native replacement reads under another name ({@code engine-mods.tsv}, 6th column
+     * {@code <native mod id>:<file>><file>}, paths relative to config/): Oculus keeps the shader pack choice in oculus.properties, Iris in iris.properties.
+     */
+    public record ConfigCarry(String nativeModId, String from, String to) {}
 
     /**
      * Mods that only make sense on their own engine or launcher (performance/bug-fix patches, ID extenders, mixin loaders, profilers, renderer
@@ -101,7 +111,17 @@ public final class LibraryBridges {
                 if (c.length < 5) continue;
                 String id = c[0].trim().toLowerCase(Locale.ROOT);
                 List<String> names = c[2].isBlank() ? List.of() : List.of(c[2].split("\\|"));
-                out.put(id, new EngineMod(id, Set.of(c[1].trim().split(",")), names, c[3].trim(), c[4].trim()));
+                List<ConfigCarry> carry = new ArrayList<>();
+                if (c.length > 5) {
+                    for (String item : c[5].split(",")) {
+                        item = item.trim();
+                        int colon = item.indexOf(':'), arrow = item.indexOf('>');
+                        if (colon <= 0 || arrow <= colon + 1 || arrow == item.length() - 1) continue;
+                        carry.add(new ConfigCarry(item.substring(0, colon).trim().toLowerCase(Locale.ROOT), item.substring(colon + 1, arrow).trim(),
+                                item.substring(arrow + 1).trim()));
+                    }
+                }
+                out.put(id, new EngineMod(id, Set.of(c[1].trim().split(",")), names, c[3].trim(), c[4].trim(), List.copyOf(carry)));
             }
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
@@ -203,29 +223,148 @@ public final class LibraryBridges {
         return ENGINE_MODS.keySet();
     }
 
-    /** Why a legacy jar is obsolete on 1.21.1 (all its mods are on the list) or switched off by the pack maker, or null. */
-    public static String obsoleteReason(LegacyJar jar) {
-        if (!jar.hasMods()) {
-            // a coremod-only engine jar (MixinBooter) is known by its mcmod.info ids; its plugin must not run either
-            String reason = null;
-            for (String id : jar.containerModIds) {
-                EngineMod e = engineMod(id, jar);
-                if (e == null) return null;
-                reason = e.reason();
+    /** Engine-mod jars a loading mod requires: hosted as plain libraries (see {@link #hostEngineLibraries}). */
+    private static final Set<LegacyJar> HOSTED_ENGINE_LIBRARIES = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * An engine mod that a mod of the set declares as a required dependency ({@code required-after:...}) is hosted as a library: its classes,
+     * API and {@code @Mod} load, so the dependent mod links and its calls into it run, while everything that patches the game stays off: its
+     * coremod plugin and transformers, its mixin configs, its tweaker and its access transformer. Repeated until no new jar joins (a hosted
+     * library's own required dependencies count). Returns the jars hosted this way, each noted and logged.
+     */
+    public static synchronized List<LegacyJar> hostEngineLibraries(List<LegacyJar> legacy) {
+        HOSTED_ENGINE_LIBRARIES.clear();
+        Set<String> wanted = new java.util.HashSet<>();
+        List<LegacyJar> hosted = new ArrayList<>();
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (LegacyJar j : legacy) {
+                if (obsoleteReason(j) != null) continue;
+                for (LegacyModDecl m : j.mods) {
+                    for (LegacyDependencies.Dep d : LegacyDependencies.parse(m.dependencies)) {
+                        if (d.required()) wanted.add(d.id().toLowerCase(Locale.ROOT));
+                    }
+                }
             }
-            return reason;
+            for (LegacyJar j : legacy) {
+                if (HOSTED_ENGINE_LIBRARIES.contains(j) || engineReason(j) == null || userSkipped(j)) continue;
+                if (modIds(j).stream().noneMatch(id -> wanted.contains(id.toLowerCase(Locale.ROOT)))) continue;
+                String shared = org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.sharedPackage(classPackages(j));
+                if (shared != null) {
+                    // its native build is installed: hosting the copy would put two modules exporting one package in the layer (the game does not
+                    // start), and the dependent mod's calls reach the native build's classes of the same names; the dependency counts as satisfied
+                    String note = "engine mod not hosted as a library although a mod requires it: a native mod of the mods folder holds its package "
+                            + shared.replace('/', '.') + " (two modules cannot export one package); the dependent mod links against that native build";
+                    if (!j.notes.contains(note)) j.notes.add(note);
+                    continue;
+                }
+                List<String> off = new ArrayList<>();
+                if (j.coreModClass != null && !j.coreModClass.isBlank()) off.add("coremod " + j.coreModClass);
+                if (j.mixinConfigs != null && !j.mixinConfigs.isBlank()) off.add("mixins " + j.mixinConfigs);
+                if (j.tweakClass != null && !j.tweakClass.isBlank()) off.add("tweaker " + j.tweakClass);
+                if (j.accessTransformer != null && !j.accessTransformer.isBlank()) off.add("access transformer " + j.accessTransformer);
+                j.coreModClass = null;
+                j.coreModContainsMod = false;
+                j.mixinConfigs = null;
+                j.tweakClass = null;
+                j.accessTransformer = null;
+                String note = "engine mod hosted as a library because a mod requires it: its classes and API load, its game patches stay off"
+                        + (off.isEmpty() ? "" : " (" + String.join(", ", off) + ")");
+                j.notes.add(note);
+                HOSTED_ENGINE_LIBRARIES.add(j);
+                hosted.add(j);
+                grew = true;
+            }
         }
+        return hosted;
+    }
+
+    /** The packages of the jar's classes (internal names); empty when it cannot be read. */
+    static Set<String> classPackages(LegacyJar jar) {
+        Set<String> out = new HashSet<>();
+        if (jar.path == null || !Files.isRegularFile(jar.path)) return out;
+        try (ZipFile zip = new ZipFile(jar.path.toFile())) {
+            for (var en = zip.entries(); en.hasMoreElements(); ) {
+                String n = en.nextElement().getName();
+                int at = n.lastIndexOf('/');
+                if (n.endsWith(".class") && at > 0 && !n.startsWith("META-INF/")) out.add(n.substring(0, at));
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // unreadable: nothing to compare
+        }
+        return out;
+    }
+
+    private static boolean userSkipped(LegacyJar jar) {
         Set<String> skips = userSkips;
-        if (!skips.isEmpty() && jar.mods.stream().allMatch(m -> skips.contains(m.legacyId.toLowerCase(Locale.ROOT)))) {
-            return "switched off with mods.skip in config/legacyconnector.properties";
-        }
+        return jar.hasMods() && !skips.isEmpty() && jar.mods.stream().allMatch(m -> skips.contains(m.legacyId.toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * The jar's mod ids: its {@code @Mod} ids, or for a coremod with no {@code @Mod} class the ids of its mcmod.info, which FML gave the
+     * coremod's mod container (an engine mod built that way is on the list by that id).
+     */
+    private static List<String> modIds(LegacyJar jar) {
+        if (jar.hasMods()) return jar.mods.stream().map(m -> m.legacyId).toList();
+        // a ModLauncher service jar without mod metadata goes by its manifest id (MixinBootstrap, SerializationIsBad)
+        if (!jar.transformationServices.isEmpty() && jar.serviceId != null) return List.of(jar.serviceId);
+        if (jar.coreModClass != null && !jar.coreModClass.isBlank()) return jar.containerModIds;
+        return List.of();
+    }
+
+    /** The engine-mod reason when every mod of the jar is on the engine list, else null. */
+    private static String engineReason(LegacyJar jar) {
         String reason = null;
-        for (LegacyModDecl m : jar.mods) {
-            EngineMod e = engineMod(m.legacyId, jar);
+        for (String id : modIds(jar)) {
+            EngineMod e = engineMod(id, jar);
             if (e == null) return null;
             reason = e.reason();
         }
         return reason;
+    }
+
+    /** Why a legacy jar is obsolete on 1.21.1 (all its mods are on the list) or switched off by the pack maker, or null. */
+    public static String obsoleteReason(LegacyJar jar) {
+        if (HOSTED_ENGINE_LIBRARIES.contains(jar)) return null;
+        if (userSkipped(jar)) return "switched off with mods.skip in config/legacyconnector.properties";
+        return engineReason(jar);
+    }
+
+    /**
+     * Copies the config files of the engine mods that are skipped to the name their installed native replacement reads (6th column of
+     * engine-mods.tsv), so the pack's settings carry over (Oculus' shader pack choice to Iris). Only when the replacement is installed, the
+     * old file exists and the new one does not: the player's own settings for the replacement are never overwritten. Returns one line per copy.
+     */
+    public static List<String> carryEngineConfigs(List<LegacyJar> legacy, Path configDir) {
+        return carryEngineConfigs(legacy, configDir, lastModern);
+    }
+
+    static List<String> carryEngineConfigs(List<LegacyJar> legacy, Path configDir, Set<String> modern) {
+        List<String> out = new ArrayList<>();
+        Set<String> done = new java.util.HashSet<>();
+        for (LegacyJar j : legacy) {
+            if (HOSTED_ENGINE_LIBRARIES.contains(j) || userSkipped(j) || engineReason(j) == null) continue;
+            for (String id : modIds(j)) {
+                EngineMod e = engineMod(id, j);
+                if (e == null) continue;
+                for (ConfigCarry c : e.carry()) {
+                    if (!modern.contains(c.nativeModId()) || !done.add(c.from() + ">" + c.to())) continue;
+                    Path from = configDir.resolve(c.from()).normalize(), to = configDir.resolve(c.to()).normalize();
+                    if (!from.startsWith(configDir.normalize()) || !to.startsWith(configDir.normalize())) continue;
+                    if (!Files.isRegularFile(from) || Files.exists(to)) continue;
+                    try {
+                        if (to.getParent() != null) Files.createDirectories(to.getParent());
+                        Files.copy(from, to);
+                        out.add((e.names().isEmpty() ? e.id() : e.names().get(0)) + " is not loaded; its config/" + c.from() + " was copied to config/" + c.to()
+                                + " for the installed " + c.nativeModId());
+                    } catch (java.io.IOException ex) {
+                        out.add("could not copy config/" + c.from() + " to config/" + c.to() + ": " + ex);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     private LibraryBridges() {}
@@ -250,10 +389,7 @@ public final class LibraryBridges {
         // only a legacy CodeChickenLib counts: packs like ATM10 ship the modern one (CodeChickenLib-1.21.1-...), which legacy code cannot
         // use. A 1.12.2 one counts too (CodeChickenLib-1.12.2-3.2.3.358-universal.jar): without it, mods built on the real library
         // (a BakingVertexBuffer passed where a BufferBuilder is expected) linked against the synthesized stand-in and failed to verify
-        boolean realCcl = hasLegacyJarNamed(modsDir, "codechickenlib") || hasJarNamed(modsDir.resolve("1.7.10"), "codechickenlib")
-                || hasJarNamed(modsDir.resolve("1.12.2"), "codechickenlib")
-                // 1.6.4 / 1.5.2: CodeChickenCore's DepLoader downloaded CodeChickenLib into mods/<minecraft version>/
-                || hasJarNamed(modsDir.resolve("1.6.4"), "codechickenlib") || hasJarNamed(modsDir.resolve("1.5.2"), "codechickenlib");
+        boolean realCcl = realCodeChickenLib(modsDir);
         for (Bridge b : KNOWN) {
             if (!enabled(config, b)) continue;
             if ("codechicken/lib/".equals(b.apiRoot) && realCcl) continue;
@@ -263,10 +399,51 @@ public final class LibraryBridges {
                 out.add(b);
                 continue;
             }
-            if (b.modernModId == null || modern.contains(b.modernModId)
+            // CodeChickenLib's API is the layer's own stand-in whenever no real library is there (the check above), with or without JEI: legacy
+            // mods that used it went looking for it through ChickenBones' DepLoader, which no longer downloads it, and died on a missing class
+            if (b.modernModId == null || modern.contains(b.modernModId) || "codechicken/lib/".equals(b.apiRoot)
                     || b.legacyModId != null && forced.contains(b.legacyModId.toLowerCase(Locale.ROOT))) out.add(b);
         }
         return out;
+    }
+
+    /**
+     * A real legacy CodeChickenLib is installed: in mods/ (named for a legacy version) or in a legacy version's folder, including the source versions hosted
+     * as 1.12.2 (mods/1.11.2/, 1.10.2, 1.9.4, 1.8.9; CodeChickenLib-1.11.2 stood in for by the NEI bridge's synthesized API made BrandonsCore fail verification).
+     */
+    static boolean realCodeChickenLib(Path modsDir) {
+        if (hasLegacyJarNamed(modsDir, "codechickenlib")) return true;
+        for (String folder : List.of("1.7.10", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.6.4", "1.5.2")) {
+            // 1.6.4 / 1.5.2: CodeChickenCore's DepLoader downloaded CodeChickenLib into mods/<minecraft version>/
+            if (hasJarNamed(modsDir.resolve(folder), "codechickenlib")) return true;
+        }
+        // by content, so a renamed jar counts: a legacy CodeChickenLib holds its mod class and has no NeoForge/Forge 1.13+ mod metadata
+        if (!Files.isDirectory(modsDir)) return false;
+        try (Stream<Path> top = Files.list(modsDir)) {
+            for (Path entry : (Iterable<Path>) top::iterator) {
+                if (Files.isDirectory(entry)) {
+                    if (!entry.getFileName().toString().matches("1\\.\\d+(\\.\\d+)?")) continue;
+                    try (Stream<Path> inner = Files.list(entry)) {
+                        for (Path jar : (Iterable<Path>) inner::iterator) if (isLegacyCodeChickenLib(jar)) return true;
+                    }
+                } else if (isLegacyCodeChickenLib(entry)) {
+                    return true;
+                }
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        return false;
+    }
+
+    private static boolean isLegacyCodeChickenLib(Path jar) {
+        if (!jar.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar") || !Files.isRegularFile(jar)) return false;
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+            return zip.getEntry("codechicken/lib/CodeChickenLib.class") != null
+                    && zip.getEntry("META-INF/neoforge.mods.toml") == null && zip.getEntry("META-INF/mods.toml") == null;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** True if a jar in the mods folder starts with {@code prefix} and names a legacy Minecraft version (case-insensitive). */
@@ -274,7 +451,7 @@ public final class LibraryBridges {
         if (!Files.isDirectory(modsDir)) return false;
         try (Stream<Path> files = Files.list(modsDir)) {
             return files.map(f -> f.getFileName().toString().toLowerCase(Locale.ROOT))
-                    .anyMatch(n -> n.startsWith(prefix) && (n.contains("1.7.10") || n.contains("1.12.2") || n.contains("1.6.4")
+                    .anyMatch(n -> n.startsWith(prefix) && (n.contains("1.7.10") || n.contains("1.12.2") || n.contains("1.11.2") || n.contains("1.10.2") || n.contains("1.9.4") || n.contains("1.8.9") || n.contains("1.6.4")
                             || n.contains("1.5.2") || n.contains("1.4.7")) && n.endsWith(".jar"));
         } catch (IOException e) {
             return false;
@@ -317,6 +494,7 @@ public final class LibraryBridges {
         Set<String> ids = new HashSet<>();
         java.util.Map<String, Path> jarById = new java.util.HashMap<>();
         java.util.List<Path> nativeJars = new java.util.ArrayList<>();
+        java.util.List<Path> libraryJars = new java.util.ArrayList<>();
         if (!Files.isDirectory(modsDir)) return ids;
         try (Stream<Path> files = Files.list(modsDir)) {
             for (Path p : files.filter(f -> f.toString().endsWith(".jar")).toList()) {
@@ -325,7 +503,12 @@ public final class LibraryBridges {
                     if (LegacyApiProviders.keptOut(p)) continue;
                     if (e == null) {
                         // a native library jar without metadata of its own (Kotlin for Forge 5: its mod and language loader are nested jars)
-                        if (zip.getEntry("META-INF/mods.toml") == null) nestedModIds(zip, ids);
+                        if (zip.getEntry("META-INF/mods.toml") == null) {
+                            nestedModIds(zip, ids);
+                            // a NeoForge language provider that is a plain library jar (Scalable Cats Force: the Scala library itself): no mod ids, but
+                            // translated code links against its classes, and a frame merging two of them (Some and None$) needs their chain
+                            if (zip.getEntry(Forge1201Holdbacks.LANGUAGE_SERVICE) != null) libraryJars.add(p);
+                        }
                         continue;
                     }
                     nativeJars.add(p);
@@ -343,7 +526,9 @@ public final class LibraryBridges {
         } catch (IOException ignored) {
             // no mods folder access
         }
-        org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.setJars(nativeJars);
+        java.util.List<Path> classJars = new java.util.ArrayList<>(nativeJars);
+        classJars.addAll(libraryJars);
+        org.kylepitcock.legacyconnector.loader.transform.NativeClasses1201.setJars(classJars);
         nativeJarById = java.util.Map.copyOf(jarById);
         NATIVE_ASSETS.clear();
         return ids;

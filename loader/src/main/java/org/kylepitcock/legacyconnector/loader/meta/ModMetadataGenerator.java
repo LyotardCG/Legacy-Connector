@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.kylepitcock.legacyconnector.loader.LegacyJar;
 import org.kylepitcock.legacyconnector.loader.LegacyModDecl;
@@ -43,6 +44,20 @@ public final class ModMetadataGenerator {
         return l == null || l.contains(target);
     }
 
+    private static volatile java.util.Map<String, String> hostedVersions;
+
+    /** The Minecraft version (source version, {@code LegacyVersion.id()}) of each legacy mod being loaded, by its modern id. */
+    public static void setHostedVersions(java.util.Map<String, String> versionsByModernId) {
+        hostedVersions = java.util.Map.copyOf(versionsByModernId);
+    }
+
+    /** The Minecraft version of the legacy build of {@code modernId} being loaded ({@code "1.16.5"}, ...), or {@code "-"} when none is (or nothing is known). */
+    public static String hostedVersionAnswer(String modernId) {
+        java.util.Map<String, String> h = hostedVersions;
+        String v = h == null ? null : h.get(modernId);
+        return v == null ? "-" : v;
+    }
+
     public static String entrypointName(LegacyModDecl decl) {
         return "legacyconnector/generated/" + decl.fmlId() + "/LegacyModEntrypoint";
     }
@@ -54,9 +69,11 @@ public final class ModMetadataGenerator {
         sb.append("loaderVersion=\"[1,)\"\n");
         sb.append("license=").append(q("Unknown (legacy " + jar.version.id() + " mod)")).append('\n');
         sb.append("showAsResourcePack=false\n\n");
+        // a coremod jar without @Mod lists its plugin's mod container (LegacyJar.containerMod)
+        List<LegacyModDecl> listed = jar.hasMods() || jar.containerMod == null ? jar.mods : List.of(jar.containerMod);
         Set<String> ids = new HashSet<>();
-        for (LegacyModDecl mod : jar.mods) ids.add(mod.fmlId());
-        for (LegacyModDecl mod : jar.mods) {
+        for (LegacyModDecl mod : listed) ids.add(mod.fmlId());
+        for (LegacyModDecl mod : listed) {
             sb.append("[[mods]]\n");
             sb.append("modId=").append(q(mod.fmlId())).append('\n');
             sb.append("version=").append(q(sanitizeVersion(mod.version))).append('\n');
@@ -137,6 +154,7 @@ public final class ModMetadataGenerator {
      * {@code LegacyBootstrap.construct(version, legacyId, mainClass, modBus, container)}.
      */
     public static byte[] entrypointClass(LegacyJar jar, LegacyModDecl mod) {
+        if (mod.containerOnly) return containerEntrypointClass(mod);
         String name = entrypointName(mod);
         ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, name, null, "java/lang/Object", null);
@@ -153,6 +171,27 @@ public final class ModMetadataGenerator {
         mv.visitLdcInsn(mod.legacyId);
         mv.visitLdcInsn(mod.mainClass.replace('/', '.'));
         mv.visitMethodInsn(Opcodes.INVOKESTATIC, BOOTSTRAP, "construct", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", false);
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    /**
+     * The entrypoint of a coremod's mod container listed as a mod ({@code LegacyJar.containerMod}): it does nothing. The coremod's plugin builds
+     * and registers the container itself at startup ({@code CoreModPlugins}), as FML 1.7.10 did; no legacy lifecycle runs for it.
+     */
+    static byte[] containerEntrypointClass(LegacyModDecl mod) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, entrypointName(mod), null, "java/lang/Object", null);
+        AnnotationVisitor av = cw.visitAnnotation("Lnet/neoforged/fml/common/Mod;", true);
+        av.visit("value", mod.fmlId());
+        av.visitEnd();
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        mv.visitCode();
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
         mv.visitInsn(Opcodes.RETURN);
         mv.visitMaxs(0, 0);
         mv.visitEnd();

@@ -13,6 +13,9 @@ import org.objectweb.asm.tree.analysis.*;
 /**
  * Offline linkage audit of a translated mod set against the real class path it runs on.
  * args: <platform list file: jars/dirs, one per line> <mod jar dir> <out dir>
+ * Jars the loader never loads (every mod id of the jar is an engine mod of loader/.../engine-mods.tsv for the jar's Minecraft version, as the loader
+ * matches them) are left out and listed in <out>/not-loaded.tsv; -Daudit.engineMods=<tsv> names another list, -Daudit.engineMods=none keeps every jar.
+ * The jar's version is -Daudit.mc=<version,...> (the whole set), else the mcversion of its mcmod.info; when neither is known the id alone decides.
  * Checks every class of the mod jars (and their nested jars):
  *  A  a concrete class leaves an abstract method unimplemented          (AbstractMethodError)
  *  B  a method/field reference resolves to nothing                       (NoSuchMethodError / NoSuchFieldError)
@@ -21,6 +24,8 @@ import org.objectweb.asm.tree.analysis.*;
  *  D  code outside a mixin package names a class of a mixin package      (IllegalClassLoadError)
  *  E  referenced classes found nowhere                                   (NoClassDefFoundError; soft dependencies too: informational)
  * Mixins: the members and interfaces of every @Mixin class are added to its targets before checking.
+ * A class several mod jars contain (a shaded API) is taken from the jar whose copy of its package declares the most members, as the loader's
+ * SplitPackageResolver keeps it.
  */
 public class LinkAudit {
     static final class C {
@@ -53,8 +58,24 @@ public class LinkAudit {
                 if (old == null || Files.getLastModifiedTime(p).compareTo(Files.getLastModifiedTime(old)) > 0) newest.put(base, p);
             }
         }
+        Map<String, String[]> engine = engineMods();
+        Set<String> setVersions = auditVersions();
+        List<String> notLoaded = new ArrayList<>();
+        for (Iterator<Path> it = newest.values().iterator(); it.hasNext(); ) {
+            Path p = it.next();
+            Set<String> ids = modIds(p);
+            Set<String> versions = setVersions.isEmpty() ? mcVersions(p) : setVersions;
+            if (ids.isEmpty() || !ids.stream().allMatch(id -> engineRow(engine, id, versions) != null)) continue;
+            List<String> reasons = new ArrayList<>();
+            for (String id : ids) reasons.add(id + ": " + engineRow(engine, id, versions)[1]);
+            notLoaded.add(p.getFileName() + "\t" + String.join(",", ids) + "\t" + String.join("; ", reasons));
+            it.remove();
+        }
+        Files.write(out.resolve("not-loaded.tsv"), notLoaded);
         for (Path p : newest.values()) load(p, true);
-        System.err.println("classes: " + classes.size() + ", mod jars: " + newest.size());
+        int richer = resolveSplitPackages();
+        System.err.println("classes: " + classes.size() + ", mod jars: " + newest.size() + ", left out (engine mods, never loaded): " + notLoaded.size()
+                + ", classes in more than one mod jar: " + modCopies.size() + " (" + richer + " taken from the richer copy of their package, as the loader)");
         applyMixins();
         applyAts();
         List<String> rowsA = Collections.synchronizedList(new ArrayList<>()), rowsB = Collections.synchronizedList(new ArrayList<>()),
@@ -92,6 +113,93 @@ public class LinkAudit {
         } else if (Files.exists(p) && p.toString().endsWith(".jar")) {
             loadJar(Files.readAllBytes(p), p.getFileName().toString(), mod);
         }
+    }
+
+    /**
+     * The engine-mod row of a mod id for a jar of one of {@code versions}, or null. As the loader (LibraryBridges.engineMod), a row applies only to the
+     * Minecraft versions it lists: the 1.7.10 Botania addon "alfheim" is a content mod, the 1.12.2 lighting engine of the same id is not. When the jar's
+     * version is unknown (no -Daudit.mc, no mcversion in mcmod.info), the id alone decides.
+     */
+    static String[] engineRow(Map<String, String[]> engine, String id, Set<String> versions) {
+        String[] row = engine.get(id);
+        if (row == null) return null;
+        if (versions.isEmpty()) return row;
+        for (String v : row[0].split(",")) if (versions.contains(v.strip())) return row;
+        return null;
+    }
+
+    /** -Daudit.mc=<version,...>: the Minecraft versions of every jar of the set (as hosted: 1.7.10, 1.12.2, 1.20.1, or the source version); empty if unset. */
+    static Set<String> auditVersions() {
+        Set<String> out = new TreeSet<>();
+        for (String v : System.getProperty("audit.mc", "").split(",")) if (!v.isBlank()) out.add(v.strip());
+        return out;
+    }
+
+    static final Pattern MCVERSION = Pattern.compile("\"mcversion\"\\s*:\\s*\"([^\"]+)\"");
+
+    /** The Minecraft versions a jar's mcmod.info names (1.7.10 / 1.12.2 era jars), or empty. */
+    static Set<String> mcVersions(Path jar) {
+        Set<String> out = new TreeSet<>();
+        try (ZipFile z = new ZipFile(jar.toFile())) {
+            ZipEntry info = z.getEntry("mcmod.info");
+            if (info == null) return out;
+            Matcher m = MCVERSION.matcher(new String(z.getInputStream(info).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+            while (m.find()) if (m.group(1).matches("\\d+\\.\\d+(\\.\\d+)?")) out.add(m.group(1));
+        } catch (IOException ex) {
+            System.err.println("cannot read the Minecraft version of " + jar.getFileName() + ": " + ex);
+        }
+        return out;
+    }
+
+    /** id -> {versions, reason} of every engine mod (engine-mods.tsv: id TAB versions TAB names TAB replacement TAB reason); empty with -Daudit.engineMods=none. */
+    static Map<String, String[]> engineMods() throws IOException {
+        String spec = System.getProperty("audit.engineMods", "loader/src/main/resources/legacyconnector/engine-mods.tsv");
+        Map<String, String[]> out = new HashMap<>();
+        if (spec.equals("none")) return out;
+        Path f = Path.of(spec);
+        if (!Files.exists(f)) {
+            System.err.println("engine mod list " + f + " not found (run from the repository root or pass -Daudit.engineMods): every jar is audited");
+            return out;
+        }
+        for (String line : Files.readAllLines(f)) {
+            if (line.isBlank() || line.startsWith("#")) continue;
+            String[] c = line.split("\t", -1);
+            if (c.length >= 5) out.put(c[0].trim().toLowerCase(Locale.ROOT), new String[] {c[1].trim(), c[4].trim()});
+        }
+        return out;
+    }
+
+    static final Pattern MODS_HEADER = Pattern.compile("^\\s*\\[\\[\\s*mods\\s*]]");
+    static final Pattern TABLE_HEADER = Pattern.compile("^\\s*\\[");
+    static final Pattern MOD_ID = Pattern.compile("^\\s*modId\\s*=\\s*[\"']([^\"']+)[\"']");
+    static final Pattern MCMOD_ID = Pattern.compile("\"modid\"\\s*:\\s*\"([^\"]+)\"");
+
+    /** The jar's own mod ids: modId of the [[mods]] blocks of (neoforge.)mods.toml (the dependency blocks name other mods), else mcmod.info. */
+    static Set<String> modIds(Path jar) {
+        Set<String> ids = new TreeSet<>();
+        try (ZipFile z = new ZipFile(jar.toFile())) {
+            for (String name : List.of("META-INF/neoforge.mods.toml", "META-INF/mods.toml")) {
+                ZipEntry e = z.getEntry(name);
+                if (e == null) continue;
+                boolean inMods = false;
+                for (String line : new String(z.getInputStream(e).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                    if (TABLE_HEADER.matcher(line).find()) inMods = MODS_HEADER.matcher(line).find();
+                    else if (inMods) {
+                        Matcher m = MOD_ID.matcher(line);
+                        if (m.find()) ids.add(m.group(1).toLowerCase(Locale.ROOT));
+                    }
+                }
+                if (!ids.isEmpty()) return ids;
+            }
+            ZipEntry info = z.getEntry("mcmod.info");
+            if (info != null) {
+                Matcher m = MCMOD_ID.matcher(new String(z.getInputStream(info).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                while (m.find()) ids.add(m.group(1).toLowerCase(Locale.ROOT));
+            }
+        } catch (IOException ex) {
+            System.err.println("cannot read mod ids of " + jar.getFileName() + ": " + ex);
+        }
+        return ids;
     }
 
     static void loadJar(byte[] jar, String label, boolean mod) throws IOException {
@@ -187,7 +295,40 @@ public class LinkAudit {
         c.mixinTargets = targets;
         if (mod) c.bytes = b;
         // first wins for platform; a mod class replaces a platform copy only when none exists
-        classes.merge(name, c, (o, n) -> o);
+        if (mod) packageMembers.computeIfAbsent(packageOf(name), k -> new ConcurrentHashMap<>()).merge(source, c.methods.size() + c.fields.size(), Integer::sum);
+        C old = classes.putIfAbsent(name, c);
+        // two mod jars with the same class (a shaded API): the game keeps one copy per package, the richest (resolveSplitPackages)
+        if (old != null && old.mod && mod) modCopies.computeIfAbsent(name, k -> Collections.synchronizedList(new ArrayList<>(List.of(old)))).add(c);
+    }
+
+    /** Every copy of a class that more than one mod jar contains (the first loaded copy included). */
+    static final Map<String, List<C>> modCopies = new ConcurrentHashMap<>();
+
+    /**
+     * As the loader's SplitPackageResolver: of a package that several mod jars contain, the copy of the jar whose classes in that package declare the
+     * most fields and methods wins (DragonAPI's old shaded AE2 API must not shadow AE2's own); classes only the other copies have stay as loaded.
+     */
+    static int resolveSplitPackages() {
+        int moved = 0;
+        for (List<C> copies : modCopies.values()) {
+            for (C c : copies) {
+                Map<String, Integer> r = packageMembers.get(packageOf(c.name));
+                C current = classes.get(c.name);
+                if (current != c && r.getOrDefault(c.source, 0) > r.getOrDefault(current.source, 0)) {
+                    classes.put(c.name, c);
+                    moved++;
+                }
+            }
+        }
+        return moved;
+    }
+
+    /** package -> mod jar (source label) -> fields and methods its classes of that package declare (every copy loaded). */
+    static final Map<String, Map<String, Integer>> packageMembers = new ConcurrentHashMap<>();
+
+    static String packageOf(String internalName) {
+        int slash = internalName.lastIndexOf('/');
+        return slash < 0 ? "" : internalName.substring(0, slash);
     }
 
     /** Adds each @Mixin class's own members and interfaces to its targets (accessor/invoker methods become concrete there). */

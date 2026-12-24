@@ -89,19 +89,47 @@ public class BlockRendererDispatcher {
         return blockModelRenderer;
     }
 
+    /** 1.8: the model of a state at a position (the 1.8 blocks' state is already the actual one). */
+    public IBakedModel getModelFromBlockState(IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, BlockPos pos) {
+        return getModelForState(state);
+    }
+
     public IBakedModel getModelForState(IBlockState state) {
         return blockModelShapes.getModelForState(state);
+    }
+
+    /**
+     * Whether the caller's GL state is one the modern block renderer cannot reproduce: a legacy shader program bound, the depth test off,
+     * or blending with a translucent colour. Such a model block takes 1.12.2's own path ({@link BlockModelRenderer#renderModelBrightness}),
+     * which draws through the tessellator with that state; any other block keeps the modern renderer (its lighting and render types).
+     */
+    private static boolean mcc$underLegacyState(IBlockState state) {
+        if (state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return false;
+        return org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.currentUsable() != null || !RenderContext.depthTest()
+                || (RenderContext.blendEnabled() && RenderContext.colorAlpha() < 1.0F);
     }
 
     /** Draws a block at the current matrix (corner at the origin, turned a quarter as vanilla did) with the game's block renderer. */
     @SuppressWarnings("deprecation")
     public void renderBlockBrightness(IBlockState state, float brightness) {
+        if (state != null && mcc$underLegacyState(state)) {
+            // 1.12.2 drew a model block through the tessellator, under the caller's GL state: a structure preview drawn see-through
+            // (a bound shader program fading it, depth test off so it shows over the real blocks) stayed see-through and on top
+            try {
+                IBakedModel model = getModelForState(state);
+                if (model != null) blockModelRenderer.renderModelBrightness(model, state, brightness, true);
+            } catch (RuntimeException e) {
+                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+            }
+            return;
+        }
         var pose = RenderContext.pose();
         if (pose == null || state == null) return;
+        // vanilla turned the model a quarter about y WITHOUT undoing it (callers offset for it, and a renderer that draws the block twice, as
+        // vanilla TNT does for its flash after a translate(0, 0, 1), relies on the second quarter turn): the turn stays on the matrix
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
         pose.pushPose();
         try {
-            // vanilla turned the model a quarter about y (callers offset for it)
-            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90.0F));
             var modern = StatesBridge1122.toModern(state);
             net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(modern, pose, RenderContext.buffers(), RenderContext.vertexLight(),
                     RenderContext.overlay());

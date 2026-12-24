@@ -117,6 +117,7 @@ public final class Stacks1122 {
 
     /** A string with section-sign formatting codes as a styled component. */
     public static net.minecraft.network.chat.Component legacyText(String text) {
+        if (org.kylepitcock.legacyconnector.core.PrivateUseColors.has(text)) return org.kylepitcock.legacyconnector.core.PrivateUseColors.decode(text);
         if (text.indexOf('§') < 0) return net.minecraft.network.chat.Component.literal(text);
         var root = net.minecraft.network.chat.Component.empty();
         net.minecraft.network.chat.Style style = net.minecraft.network.chat.Style.EMPTY;
@@ -251,6 +252,19 @@ public final class Stacks1122 {
         }
     }
 
+    /**
+     * A recipe's item that no 1.12.2 mod registered, named as the 1.12.2 release of another version's mod names it ({@code botania:managlasspane}
+     * for 1.7.10 Botania's {@code manaGlassPane}): that item's stack, or null.
+     */
+    public static ItemStack foreign(String name, int data, int count) {
+        var id = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name);
+        var modern = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.foreignStack("1.12.2", id.getNamespace(), id.getResourcePath(),
+                data == 32767 ? 0 : data);
+        if (modern.isEmpty()) return null;
+        ItemStack out = fromModern(modern.copyWithCount(Math.max(1, count)));
+        return out == null || out.isEmpty() ? null : out;
+    }
+
     public static ItemStack fromModern(net.minecraft.world.item.ItemStack stack) {
         if (stack == null || stack.isEmpty()) return ItemStack.EMPTY;
         Item legacy;
@@ -322,6 +336,17 @@ public final class Stacks1122 {
         if (item instanceof Legacy1122Item i) return i.meta();
         if (item instanceof Legacy1122BlockItem b) return b.meta();
         return -1;
+    }
+
+    /** The registries saved stacks are written with: the running server's, else the client level's, else the built-in ones. */
+    public static net.minecraft.core.HolderLookup.Provider registries() {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null) return server.registryAccess();
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist != null && net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
+            var client = StacksClient1122.registries();
+            if (client != null) return client;
+        }
+        return net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(net.minecraft.core.registries.BuiltInRegistries.REGISTRY);
     }
 
 }

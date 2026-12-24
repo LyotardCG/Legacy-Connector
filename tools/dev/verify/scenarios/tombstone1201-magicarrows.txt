@@ -1,0 +1,9 @@
+# ATM9 census row 8: JEI's ingredient list reported Tombstone's nine magic arrows (minecraft:tipped_arrow with CustomPotionColor and
+# enchanted_arrow) as broken: Tombstone's own mixin names such an arrow from PotionUtils.getCustomEffects(stack.getTag()).get(0), and the stack's
+# legacy tag view does not hold the effects (setCustomEffects keeps them in the potion contents component), so the list was empty. The tag
+# overload now answers the stack's effects for its own tag view. This reads every enchanted arrow of the creative tabs (its tab and search: 18)
+# in the running client: each carries its effect, and naming it (the mixin) does not throw.
+mods: 1.20.1 tombstone-1.20.1-9.0.9
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^arrows 18 empty 0 names failed 0 :: (function(){try{var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var T=Java.type('net.minecraft.world.item.CreativeModeTabs');T.tryRebuildTabContents(mc.player.connection.enabledFeatures(),true,mc.level.registryAccess());var DC=Java.type('net.minecraft.core.component.DataComponents');var n=0,empty=0,bad=0,det=[],tabs=[];var it=R.CREATIVE_MODE_TAB.entrySet().iterator();while(it.hasNext()){var e=it.next();var id=e.getKey().location().toString();var items=e.getValue().getDisplayItems();var s=items.iterator();while(s.hasNext()){var st=s.next();if(R.ITEM.getKey(st.getItem()).toString()!='minecraft:tipped_arrow')continue;var cd=st.get(DC.CUSTOM_DATA);if(cd==null||cd.toString().indexOf('enchanted_arrow')<0)continue;n++;var pc=st.get(DC.POTION_CONTENTS);var c=0;if(pc!=null){var ef=pc.getAllEffects().iterator();while(ef.hasNext()){ef.next();c++;}}if(c==0)empty++;var nm;try{nm=st.getHoverName().getString();}catch(y){nm='NAMEERR '+y;bad++;}if(id=='minecraft:search')continue;det.push(c+' '+nm);}}return 'arrows '+n+' empty '+empty+' names failed '+bad+' | '+det.join(' ; ');}catch(x){var e=x;while(e.getCause&&e.getCause()!=null)e=e.getCause();return 'err '+e;}})()

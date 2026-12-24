@@ -111,6 +111,7 @@ only symbols of other mods or libraries are missing.
 | Stage 1 (tables, SRG-id detection) | 324 | 45 | 11 | **56** (14.8%) | 4,215 / 879 |
 | Stages 1 to 4 merged (stand-ins, client, data and worldgen; 2026-12-14) | 324 | 77 | 56 | **133** (35.1%) | |
 | Later 1.19.2 work merged (2026-12-16, before ATM 8 batch 1) | - | 102 | 90 | **192** (50.7%) | |
+| ATM 8 batches, common-gaps lane, survey that names the native mods installed beside the set (2026-12-16) | - | 136 | 68 | **204** (53.8%) | |
 
 The most frequent symbols still unresolved after the merge (jars): `ItemRenderer.renderStatic` (55), `TextureAtlasStitchEvent.Pre` (55),
 `CraftingContainer(menu, w, h)` (44), `SoundEvents.UI_BUTTON_CLICK` (41), `BuiltinRegistries` (39), `NbtUtils.readBlockState(CompoundTag)` (31),

@@ -74,6 +74,18 @@ public abstract class EntityPlayer extends EntityLivingBase {
     private legacyconnector.v1_12_2.net.minecraft.util.FoodStats mcc$food;
     private legacyconnector.v1_12_2.net.minecraft.util.CooldownTracker mcc$cooldowns;
 
+    /** Phantom: 1.12's double-tap-jump window for toggling flight, the modern player's {@code jumpTriggerTime}. */
+    @Deprecated
+    private int flyToggleTimer;
+
+    public static int mcc$get$flyToggleTimer(EntityPlayer player) {
+        return player.mcc$entity instanceof org.kylepitcock.legacyconnector.mixin.PlayerJumpTriggerAccess p ? p.legacyconnector$jumpTriggerTime() : 0;
+    }
+
+    public static void mcc$set$flyToggleTimer(EntityPlayer player, int ticks) {
+        if (player.mcc$entity instanceof org.kylepitcock.legacyconnector.mixin.PlayerJumpTriggerAccess p) p.legacyconnector$setJumpTriggerTime(ticks);
+    }
+
     public EntityPlayer(World world, GameProfile profile) {
         super(world);
         mcc$standIn(world, profile);
@@ -193,12 +205,18 @@ public abstract class EntityPlayer extends EntityLivingBase {
         if (p.mcc$entity instanceof Player m) m.experienceProgress = v;
     }
 
+    /**
+     * 1.12.2's eyeHeight is the stored standing eye height that getEyeHeight() starts from (then lowers for sneaking and sleeping), not getEyeHeight()
+     * itself: player classes that override getEyeHeight read this field, so asking getEyeHeight() here would call them back without end.
+     */
     public static float mcc$get$eyeHeight(EntityPlayer p) {
-        return p.getEyeHeight();
+        if (p.mcc$entity == null) return p.getDefaultEyeHeight();
+        float stored = org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedEyeHeight(p.mcc$entity);
+        return Float.isNaN(stored) ? p.mcc$entity.getEyeHeight(net.minecraft.world.entity.Pose.STANDING) : stored;
     }
 
     public static void mcc$set$eyeHeight(EntityPlayer p, float v) {
-        if (p.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyEntitySize1122.setEyeHeight(p.mcc$entity, v);
+        if (p.mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyEntitySizes.setEyeHeight(p.mcc$entity, v);
     }
 
     public static int mcc$get$xpCooldown(EntityPlayer p) {
@@ -321,6 +339,18 @@ public abstract class EntityPlayer extends EntityLivingBase {
     @Override
     protected boolean isPlayer() {
         return true;
+    }
+
+    /** Ticks before a player can use a portal again (1.12.2: 10; other entities 300). */
+    @Override
+    public int getPortalCooldown() {
+        return 10;
+    }
+
+    /** Ticks a player stands in a portal before it takes them: 1 when damage is off (creative), else 80. */
+    @Override
+    public int getMaxInPortalTime() {
+        return PlayerCapabilities.mcc$get$disableDamage(mcc$get$capabilities(this)) ? 1 : 80;
     }
 
     public boolean canAttackPlayer(EntityPlayer other) {
@@ -705,13 +735,23 @@ public abstract class EntityPlayer extends EntityLivingBase {
         }
     }
 
+    /** Containers mods put in place of a player's inventory container (the modern inventory menu is final). */
+    private static final java.util.Map<Player, legacyconnector.v1_12_2.net.minecraft.inventory.Container> INVENTORY_CONTAINERS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     public static legacyconnector.v1_12_2.net.minecraft.inventory.Container mcc$get$inventoryContainer(EntityPlayer p) {
         Player m = p.mcc$player();
-        return m == null ? null : org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu);
+        if (m == null) return null;
+        var own = INVENTORY_CONTAINERS.isEmpty() ? null : INVENTORY_CONTAINERS.get(m);
+        return own != null ? own : org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu);
     }
 
+    /** A mod's own container is what legacy code reads as the player's inventory container from then on (null restores the menu's). */
     public static void mcc$set$inventoryContainer(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.inventory.Container v) {
-        // the inventory menu belongs to the modern player
+        Player m = p.mcc$player();
+        if (m == null) return;
+        if (v == null || v == org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu)) INVENTORY_CONTAINERS.remove(m);
+        else INVENTORY_CONTAINERS.put(m, v);
     }
 
     public static BlockPos mcc$get$bedLocation(EntityPlayer p) {
@@ -728,16 +768,39 @@ public abstract class EntityPlayer extends EntityLivingBase {
         return p.getFoodStats();
     }
 
+    /** A mod's own food stats become the player's food data (keeping the current levels), as 1.12's field write did. */
     public static void mcc$set$foodStats(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.util.FoodStats v) {
-        // the food data belongs to the modern player
+        Player m = p.mcc$player();
+        if (v == null || m == null || !(m instanceof org.kylepitcock.legacyconnector.mixin.PlayerFoodDataAccess access)) return;
+        var data = v.mcc$modern();
+        if (data != m.getFoodData()) {
+            net.minecraft.nbt.CompoundTag now = new net.minecraft.nbt.CompoundTag();
+            m.getFoodData().addAdditionalSaveData(now);
+            data.readAdditionalSaveData(now);
+            access.legacyconnector$setFoodData(data);
+        }
+        p.mcc$food = v;
     }
 
     public static int mcc$get$sleepTimer(EntityPlayer p) {
         return p.getSleepTimer();
     }
 
+    private static final java.lang.invoke.VarHandle SLEEP_COUNTER = mcc$sleepCounter();
+
+    private static java.lang.invoke.VarHandle mcc$sleepCounter() {
+        try {
+            return java.lang.invoke.MethodHandles.privateLookupIn(net.minecraft.world.entity.player.Player.class, java.lang.invoke.MethodHandles.lookup())
+                    .findVarHandle(net.minecraft.world.entity.player.Player.class, "sleepCounter", int.class);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The modern player's sleep counter (mods reset it to keep a player asleep or to wake them sooner). */
     public static void mcc$set$sleepTimer(EntityPlayer p, int v) {
-        // counted by the modern player while it sleeps
+        var player = p.mcc$player();
+        if (player != null && SLEEP_COUNTER != null) SLEEP_COUNTER.set(player, v);
     }
 
     /** Awards a statistic (vanilla statistics count as their modern ones; a mod's own statistic has no modern counter). */
@@ -746,8 +809,17 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public void addStat(legacyconnector.v1_12_2.net.minecraft.stats.StatBase stat, int amount) {
+        // a 1.11.2 mod's achievement: recorded and its generated advancement awarded
+        if (stat instanceof legacyconnector.v1_12_2.net.minecraft.stats.Achievement achievement) {
+            org.kylepitcock.legacyconnector.v1_11_2.bridge.Achievements1112.earn(mcc$player(), achievement);
+            return;
+        }
         var modern = stat == null ? null : stat.mcc$modern();
         if (modern != null && mcc$player() != null) mcc$player().awardStat(modern, amount);
+        else if (modern == null && stat != null && mcc$player() instanceof net.minecraft.server.level.ServerPlayer) {
+            // a mod's own statistic has no modern counterpart: counted on the player (read back through the stat file)
+            legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManager.mcc$add(mcc$player(), stat, amount);
+        }
     }
 
     public void takeStat(legacyconnector.v1_12_2.net.minecraft.stats.StatBase stat) {
@@ -766,6 +838,18 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     public void displayVillagerTradeGui(legacyconnector.v1_12_2.net.minecraft.entity.IMerchant merchant) {
         org.kylepitcock.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayVillagerTradeGui(this, merchant);
+    }
+
+    /** Phantom: the ender chest inventory ({@link #getInventoryEnderChest}). */
+    @Deprecated
+    protected legacyconnector.v1_12_2.net.minecraft.inventory.InventoryEnderChest enderChest;
+
+    public static legacyconnector.v1_12_2.net.minecraft.inventory.InventoryEnderChest mcc$get$enderChest(EntityPlayer p) {
+        return p.getInventoryEnderChest();
+    }
+
+    public static void mcc$set$enderChest(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.inventory.InventoryEnderChest v) {
+        if (v != null) p.mcc$enderChest = v;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.inventory.InventoryEnderChest getInventoryEnderChest() {

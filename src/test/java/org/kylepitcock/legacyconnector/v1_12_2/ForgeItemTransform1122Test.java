@@ -73,6 +73,36 @@ class ForgeItemTransform1122Test {
         for (int i = 0; i < 3; i++) near(0.33, d.getAsJsonObject("ground").getAsJsonArray("scale"), i);
     }
 
+    /** The display section, read back the way vanilla applies it, gives the same matrix as the Forge transform. */
+    private static void sameMatrix(String forgeView, JsonObject section) {
+        org.joml.Matrix4f want = Assets1122.trsr(JsonParser.parseString(forgeView).getAsJsonObject());
+        org.joml.Matrix4f got = Assets1122.displayMatrix(section);
+        for (int c = 0; c < 4; c++) {
+            for (int r = 0; r < 4; r++) assertEquals(want.get(c, r), got.get(c, r), 2e-3, forgeView + " -> " + section);
+        }
+    }
+
+    @Test
+    void rotationsAtNinetyDegreesAboutYKeepTheirOtherTurn() {
+        // Thermal Innovation's Fluxbore: y -90 then z 25 in first person, x 90, y -90, z 45 in third person. At y = +-90 the XYZ angles are in
+        // gimbal lock; the decomposition gave z 180 instead of 25 and the drill was drawn turned towards the camera, filling half the screen.
+        String first = "{\"rotation\":[{\"y\":-90},{\"z\":25}],\"translation\":[0,0.15,0.12],\"scale\":[0.68,0.68,0.68]}";
+        String third = "{\"rotation\":[{\"x\":90},{\"y\":-90},{\"z\":45}],\"translation\":[0,0.35,0.1],\"scale\":[0.85,0.85,0.85]}";
+        JsonObject d = display("{\"firstperson_righthand\":" + first + ",\"thirdperson_righthand\":" + third + "}");
+        sameMatrix(first, d.getAsJsonObject("firstperson_righthand"));
+        sameMatrix(third, d.getAsJsonObject("thirdperson_righthand"));
+        JsonArray rot = d.getAsJsonObject("firstperson_righthand").getAsJsonArray("rotation");
+        near(0, rot, 0);
+        near(-90, rot, 1);
+        near(25, rot, 2);
+        // the other gimbal pole and ordinary rotations round-trip too
+        for (String view : new String[] {"{\"rotation\":[{\"y\":90},{\"x\":30}]}", "{\"rotation\":[{\"z\":-40},{\"y\":90},{\"x\":10}],\"scale\":0.5}",
+                "{\"rotation\":[{\"x\":75},{\"y\":45}],\"translation\":[0,0.15,0]}", "{\"rotation\":[{\"x\":-20},{\"y\":200},{\"z\":-35}]}",
+                "{\"rotation\":[{\"y\":-89.9995},{\"z\":60}]}"}) {
+            sameMatrix(view, display("{\"gui\":" + view + "}").getAsJsonObject("gui"));
+        }
+    }
+
     @Test
     void aFullyNamedInventoryVariantDrawsTheItem() {
         // a machine block of three cubes whose defaults name a block preset and whose inventory variant scales it to one block (as Forge drew it)

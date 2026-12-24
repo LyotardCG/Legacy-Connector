@@ -12,6 +12,7 @@ Registrate and Flywheel packages with the Minecraft class renames (mc-classes.ts
 Step 3 prints a summary per package and per kind; `gen_create_tables_1201.py` turns diff.tsv into forward/1.20.1/lib-*.tsv rows.
 Nothing here is typed from memory: every row comes from the two jars.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, os, pathlib, subprocess, sys, zipfile
 
 KEEP = ("ponder", "registrate", "flywheel", "catnip")

@@ -91,7 +91,7 @@ public final class LegacyLootDeserializers {
     }
 
     /** The 1.20.1 item tag (SNBT) the components of {@code set_components} give a stack, or null when they give none. */
-    static String componentsTag(JsonObject components) {
+    public static String componentsTag(JsonObject components) {
         try {
             RegistryAccess registries = MigrateContext.registries();
             DataComponentPatch patch = DataComponentPatch.CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, registries), components).result().orElse(null);
@@ -123,10 +123,16 @@ public final class LegacyLootDeserializers {
         builder.registerTypeHierarchyAdapter(type, new CodecAdapter<>(codec));
     }
 
-    /** {@code Deserializers.createFunctionSerializer()}: functions on top of the condition serializer. */
+    /**
+     * {@code Deserializers.createFunctionSerializer()}: pool entries, functions and NBT providers on top of the condition serializer (as in 1.18.2 to
+     * 1.20.1: mods read single loot entries with it, Mantle's {@code add_entry} loot modifier for one).
+     */
     public static GsonBuilder createFunctionSerializer() {
         GsonBuilder b = createConditionSerializer();
+        add(b, LootPoolEntryContainer.class, LootPoolEntries.CODEC);
         add(b, LootItemFunction.class, LootItemFunctions.ROOT_CODEC);
+        add(b, net.minecraft.world.level.storage.loot.providers.nbt.NbtProvider.class,
+                net.minecraft.world.level.storage.loot.providers.nbt.NbtProviders.CODEC);
         return b;
     }
 
@@ -139,16 +145,20 @@ public final class LegacyLootDeserializers {
         add(b, IntRange.class, IntRange.CODEC);
         add(b, LootItemCondition.class, LootItemCondition.DIRECT_CODEC);
         add(b, NumberProvider.class, NumberProviders.CODEC);
+        // the range type itself, as 1.16's builder had it (RandomValueBounds is UniformGenerator): a number is a fixed range, not a constant provider
+        b.registerTypeAdapter(net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class,
+                new org.kylepitcock.legacyconnector.v1_16_5.migrate.RandomValueBoundsSerializer1165());
+        add(b, net.minecraft.world.level.storage.loot.providers.score.ScoreboardNameProvider.class,
+                net.minecraft.world.level.storage.loot.providers.score.ScoreboardNameProviders.CODEC);
         add(b, LootContext.EntityTarget.class, LootCompat.ENTITY_TARGET);
         return b;
     }
 
-    /** {@code Deserializers.createLootTableSerializer()}: loot tables, pools and entries on top of the function serializer. */
+    /** {@code Deserializers.createLootTableSerializer()}: loot tables and pools on top of the function serializer. */
     public static GsonBuilder createLootTableSerializer() {
         GsonBuilder b = createFunctionSerializer();
         add(b, LootTable.class, LootTable.DIRECT_CODEC);
         add(b, LootPool.class, LootPool.CODEC);
-        add(b, LootPoolEntryContainer.class, LootPoolEntries.CODEC);
         return b;
     }
 }

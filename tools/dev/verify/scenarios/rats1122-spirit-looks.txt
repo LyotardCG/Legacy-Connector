@@ -1,0 +1,18 @@
+# 1.12.2 model boxes drawn with lighting off (the rule of #567's blade core, Rendering.md "Lighting off"): Rats' Ratlantean Spirit turns
+# GL lighting off and draws its model blended (ModelRatlanteanSpirit). With lighting off GL drew every face unshaded; the boxes take the unlit
+# normal, so no face is darker than the others. A still spirit at night, in front of the player (a hostile mob: not on peaceful). Judge the shot against 1.12.2.
+mods: 1.12.2 rats-3.2.14-1.12.2
+mods: 1.12.2 llibrary-1.7.20-1.12.2
+wait 40
+cmd /time set 18000
+cmd /gamemode creative
+cmd /difficulty easy
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 160 6 minecraft:air
+cmd /tp @s 0.5 149 0.5 0 10
+expect ^SPIRIT [a-z0-9_]+:[a-z0-9_]*spirit[a-z0-9_]*$ :: (function(){var BI=Java.type("net.minecraft.core.registries.BuiltInRegistries");var it=BI.ENTITY_TYPE.keySet().iterator();while(it.hasNext()){var k=it.next();if(k.getNamespace()=="rats"&&k.getPath().indexOf("spirit")>=0){var r="SPIRIT "+k;log.info(r);return r;}}return "SPIRIT none";})()
+cmd /summon rats:ratlantean_spirit 0.5 149.5 3.5 {NoAI:1b,PersistenceRequired:1b,NoGravity:1b}
+wait 40
+expect ^NEAR [1-9] :: (function(){var p=server.getPlayerList().getPlayers().get(0);var l=p.level().getEntities(p,p.getBoundingBox().inflate(8));var n=0;for(var i=0;i<l.size();i++){if(String(Java.type("net.minecraft.core.registries.BuiltInRegistries").ENTITY_TYPE.getKey(l.get(i).getType())).indexOf("spirit")>=0)n++;}var r="NEAR "+n;log.info(r);return r;})()
+shot looks-spirit
+logabsent A coremod hook failed

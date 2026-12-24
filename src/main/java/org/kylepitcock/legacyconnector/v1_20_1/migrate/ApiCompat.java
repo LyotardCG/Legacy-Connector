@@ -136,11 +136,6 @@ public final class ApiCompat {
         return Round4Compat.readFluidStack(buf);
     }
 
-    /** {@code new FluidStack(FluidStack, int)}. */
-    public static FluidStack fluidCopy(FluidStack stack, int amount) {
-        return stack.copyWithAmount(amount);
-    }
-
     private static boolean warnedNullFluid;
 
     /**
@@ -187,6 +182,39 @@ public final class ApiCompat {
 
     /** {@code BlockEntity.reviveCaps()}, {@code Entity.invalidateCaps()}, {@code Entity.reviveCaps()}: capabilities have no lifecycle of their own any more. */
     public static void noCapsLifecycle(Object receiver) {}
+
+    private static volatile java.lang.reflect.Method upgradeHoverHook;
+    private static volatile boolean upgradeHoverHookFailed;
+
+    /**
+     * 1.20.1 {@code ArmorTrim.appendUpgradeHoverText(stack, registryAccess, lines)} called by a mod: the stack's trim lines (upgrade title, pattern,
+     * material), then the put-back method of the same name (private static, as Mixin adds statics; {@code ArmorTrimUpgradeHoverLegacy1201Mixin}),
+     * which runs mods' injections into it, as the 1.20.1 method did after its own lines.
+     */
+    public static void appendUpgradeHoverText(ItemStack stack, net.minecraft.core.RegistryAccess registryAccess, java.util.List<net.minecraft.network.chat.Component> lines) {
+        net.minecraft.world.item.armortrim.ArmorTrim trim = stack.get(DataComponents.TRIM);
+        if (trim != null) {
+            trim.addToTooltip(net.minecraft.world.item.Item.TooltipContext.of(registryAccess), lines::add, net.minecraft.world.item.TooltipFlag.NORMAL);
+        }
+        java.lang.reflect.Method m = upgradeHoverHook;
+        if (m == null && !upgradeHoverHookFailed) {
+            try {
+                m = net.minecraft.world.item.armortrim.ArmorTrim.class.getDeclaredMethod("appendUpgradeHoverText", ItemStack.class,
+                        net.minecraft.core.RegistryAccess.class, java.util.List.class);
+                m.setAccessible(true);
+                upgradeHoverHook = m;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                upgradeHoverHookFailed = true;
+            }
+        }
+        if (m == null) return;
+        try {
+            m.invoke(null, stack, registryAccess, lines);
+        } catch (ReflectiveOperationException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error err) throw err;
+        }
+    }
 
     // ------------------------------------------------------------------ hooks that moved
 
@@ -365,13 +393,26 @@ public final class ApiCompat {
     /** The legacy grower behind each {@code TreeGrower} made for a sapling: asked for its feature when the tree grows (see {@code TreeGrowerLegacyMixin}). */
     private static final java.util.Map<net.minecraft.world.level.block.grower.TreeGrower, LegacyTreeGrower> LEGACY_GROWERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
+    private static final net.minecraft.world.level.block.grower.TreeGrower NO_GROWER = new net.minecraft.world.level.block.grower.TreeGrower(
+            "legacy_none", java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty());
+
     /** {@code new SaplingBlock(AbstractTreeGrower, props)}: a {@code TreeGrower} that asks the old grower for its feature key when a tree grows. */
     public static net.minecraft.world.level.block.grower.TreeGrower saplingGrower(LegacyTreeGrower grower) {
+        // a sapling made without a grower grows its trees itself (it overrides advanceTree; the old SaplingBlock only kept the null): one that grows none
+        if (grower == null) return NO_GROWER;
+        net.minecraft.world.level.block.grower.TreeGrower host = grower.legacyconnector$hostGrower();
+        if (host != null) return host;   // one of the game's own growers (1.16's OakTree and the like): the game's grower itself
         net.minecraft.world.level.block.grower.TreeGrower made = new net.minecraft.world.level.block.grower.TreeGrower(
                 "legacy_" + grower.getClass().getName().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_"), java.util.Optional.empty(), java.util.Optional.empty(),
                 java.util.Optional.empty());
         LEGACY_GROWERS.put(made, grower);
         return made;
+    }
+
+    /** The legacy grower a sapling's {@code TreeGrower} was made for, or null for a grower of the game or of a 1.21.1 mod. */
+    @javax.annotation.Nullable
+    public static LegacyTreeGrower legacyGrower(net.minecraft.world.level.block.grower.TreeGrower grower) {
+        return grower == null ? null : LEGACY_GROWERS.get(grower);
     }
 
     /** Called by the mixin of {@code TreeGrower.getConfiguredFeature}: true when the grower is a legacy one and the answer is set. */
@@ -400,6 +441,19 @@ public final class ApiCompat {
         if (info == null) info = same;
         net.minecraft.world.level.portal.DimensionTransition transition = transition(level, info);
         return teleporter.placeEntity(entity, current, level, entity.getYRot(), repositioned -> entity.changeDimension(transition));
+    }
+
+    /**
+     * Forge's {@code ITeleporter.getPortalInfo(entity, destWorld, defaultPortalInfo)} on a {@code PortalForcer} (vanilla's implemented the teleporter with
+     * the default, which answers {@code defaultPortalInfo.apply(destWorld)}): a forcer that is a legacy teleporter answers itself, so a mod's override
+     * still decides (Create asks the level's forcer where a track portal leads).
+     */
+    public static LegacyPortalInfo portalForcerInfo(net.minecraft.world.level.portal.PortalForcer forcer, Entity entity, net.minecraft.server.level.ServerLevel destWorld,
+            java.util.function.Function<net.minecraft.server.level.ServerLevel, LegacyPortalInfo> defaultPortalInfo) {
+        if ((Object) forcer instanceof legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter teleporter) {
+            return teleporter.getPortalInfo(entity, destWorld, defaultPortalInfo);
+        }
+        return defaultPortalInfo.apply(destWorld);
     }
 
     private static net.minecraft.world.level.portal.DimensionTransition transition(net.minecraft.server.level.ServerLevel level, LegacyPortalInfo info) {
@@ -543,4 +597,14 @@ public final class ApiCompat {
 
     /** {@code EnchantmentHelper.doPostHurtEffects(victim, attacker)}: thorns and friends run inside {@code hurt} in 1.21.1. */
     public static void doPostHurtEffects(LivingEntity victim, Entity attacker) {}
+    /**
+     * Forge 1.20.1's {@code LoadingFailedException.getErrors()} (the class is NeoForge's {@code ModLoadingException} now, which holds issues): one
+     * exception per issue, as Forge listed one per failed mod. A mod that reads the client mod loader's error (null while loading went well) checks this.
+     */
+    public static java.util.List<net.neoforged.fml.ModLoadingException> loadingErrors(net.neoforged.fml.ModLoadingException failure) {
+        java.util.List<net.neoforged.fml.ModLoadingException> out = new java.util.ArrayList<>();
+        if (failure == null) return out;
+        for (net.neoforged.fml.ModLoadingIssue issue : failure.getIssues()) out.add(new net.neoforged.fml.ModLoadingException(issue));
+        return out;
+    }
 }

@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.registries.callback.AddCallback;
-import net.minecraftforge.registries.callback.BakeCallback;
-import net.minecraftforge.registries.callback.ClearCallback;
+import net.neoforged.neoforge.registries.callback.AddCallback;
+import net.neoforged.neoforge.registries.callback.BakeCallback;
+import net.neoforged.neoforge.registries.callback.ClearCallback;
 
 /**
  * Forge 1.20.1's {@code RegistryBuilder}. Collects the settings and applies them to NeoForge's builder
@@ -21,6 +21,9 @@ public class RegistryBuilder<T> {
     private final List<IForgeRegistry.AddCallback<T>> add = new ArrayList<>();
     private final List<IForgeRegistry.ClearCallback<T>> clear = new ArrayList<>();
     private final List<IForgeRegistry.BakeCallback<T>> bake = new ArrayList<>();
+    /** Forge's create callbacks: NeoForge has none, so they run once when the registry is declared ({@link #mcc$runCreate}). */
+    private final List<IForgeRegistry.CreateCallback<T>> create = new ArrayList<>();
+    private boolean created;
 
     /** {@code RegistryBuilder.of()}: a builder without a name yet (a {@code DeferredRegister.makeRegistry} supplies the key). */
     public static <T> RegistryBuilder<T> of() {
@@ -89,17 +92,31 @@ public class RegistryBuilder<T> {
         return this;
     }
 
+    /** Forge 36's tag folder ({@link #tagFolder}), or null. */
+    private String tagFolder;
+
     /**
-     * Forge 36's {@code tagFolder(folder)}: tags of a mod's own registry read from {@code tags/<folder>}. A NeoForge registry has tags under its own
-     * name ({@code tags/<namespace>/<path>}), so the folder is not kept: such tags are not read unless the folder matches.
+     * Forge 36's {@code tagFolder(folder)}: tags of a mod's own registry read from {@code tags/<folder>}. A NeoForge registry reads tags under its own
+     * name ({@code tags/<namespace>/<path>}); the folder is recorded when the registry is made ({@link #mcc$runCreate}) and its tag loader reads both
+     * ({@link org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165}).
      */
     public RegistryBuilder<T> tagFolder(String folder) {
+        this.tagFolder = folder;
         return this;
     }
 
     public RegistryBuilder<T> add(IForgeRegistry.AddCallback<T> cb) {
         add.add(cb);
         return this;
+    }
+
+    /** Forge 36-40's add callback (no ResourceKey; the loader renames it, AddCallback1182). */
+    public RegistryBuilder<T> add(org.kylepitcock.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
+        return add((IForgeRegistry.AddCallback<T>) (owner, stage, id, key, obj, oldObj) -> cb.onAdd(owner, stage, id, obj, oldObj));
+    }
+
+    public RegistryBuilder<T> onAdd(org.kylepitcock.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
+        return add(cb);
     }
 
     public RegistryBuilder<T> add(IForgeRegistry.ClearCallback<T> cb) {
@@ -113,6 +130,7 @@ public class RegistryBuilder<T> {
     }
 
     public RegistryBuilder<T> add(IForgeRegistry.CreateCallback<T> cb) {
+        create.add(cb);
         return this;
     }
 
@@ -184,9 +202,23 @@ public class RegistryBuilder<T> {
         return registryName;
     }
 
+    /**
+     * Records the registry's old tag folder, if any, and runs the create callbacks once, on the registry's handle. Forge ran them when it made the registry. Mods use them to keep side maps
+     * ({@link IForgeRegistryInternal#setSlaveMap}), which are stored by registry key, so the handle needs no live registry yet.
+     * That covers data pack registries too, which have no static registry here.
+     */
+    public synchronized void mcc$runCreate(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
+        if (created || key == null) return;
+        created = true;
+        org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
+        ForgeRegistryWrapper<T> handle = new ForgeRegistryWrapper<>(key);
+        for (var cb : create) cb.onCreate(handle, RegistryManager.ACTIVE);
+    }
+
     /** The NeoForge builder with this builder's settings. */
-    public net.minecraftforge.registries.RegistryBuilder<T> mcc$toNeo(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
-        var b = new net.minecraftforge.registries.RegistryBuilder<T>(key);
+    public net.neoforged.neoforge.registries.RegistryBuilder<T> mcc$toNeo(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
+        org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
+        var b = new net.neoforged.neoforge.registries.RegistryBuilder<T>(key);
         if (defaultKey != null) b.defaultKey(defaultKey);
         if (maxId >= 0) b.maxId(maxId);
         b.sync(sync);

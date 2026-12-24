@@ -1,0 +1,11 @@
+# DivineRPG alone: its tool and armour materials make their repair ingredients from registry fields at class load, some still null then (Forge 36 made
+# an empty stack of a null item and the ingredient left it out; MiddleCompat.ingredientOf does). With the material class loading, its items, trades
+# and biome features register. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh divinerpg1165-register
+mods: 1.16.5 DivineRPG-1.8
+cmd /gamemode creative @s
+wait 100
+expect ^divinerpg items [1-9][0-9][0-9] :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var n=0; var it=Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.keySet().iterator(); while (it.hasNext()) { if (String(it.next().getNamespace()) == 'divinerpg') n++; } return 'divinerpg items ' + n; } })).get(); })()
+logabsent because "item" is null
+logabsent because "feature" is null
+logabsent Value must be within range

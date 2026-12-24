@@ -242,6 +242,7 @@ public final class LegacyRecipes1122 {
     /** Special, so recipe books and viewers leave it to the mod's own JEI wrappers (1.12 JEI did not show unknown recipe classes either). */
     private static final class Custom extends net.minecraft.world.item.crafting.CustomRecipe {
         private final String name;
+        private volatile NonNullList<Ingredient> ingredients;
 
         Custom(ResourceLocation id, String name) {
             super(id, CraftingBookCategory.MISC);
@@ -279,9 +280,58 @@ public final class LegacyRecipes1122 {
             }
         }
 
+        /**
+         * The recipe's own ingredients ({@code IRecipe.getIngredients}), as the stacks each one shows, for what reads a recipe's ingredients
+         * (recipe scripts' input filters, recipe viewers); matching stays the legacy recipe's.
+         */
+        @Override
+        public NonNullList<Ingredient> getIngredients() {
+            NonNullList<Ingredient> list = ingredients;
+            if (list != null) return list;
+            list = NonNullList.create();
+            IRecipe r = legacy(name);
+            try {
+                if (r != null) for (var in : r.getIngredients()) {
+                    if (in == null) continue;
+                    List<ItemStack> shown = new java.util.ArrayList<>();
+                    for (var stack : in.getMatchingStacks()) {
+                        ItemStack modern = Stacks1122.toModern(stack);
+                        if (!modern.isEmpty()) shown.add(modern.copy());
+                    }
+                    if (!shown.isEmpty()) list.add(ShownStacks.of(shown));
+                }
+            } catch (RuntimeException | LinkageError e) {
+                failed(name, e);
+            }
+            ingredients = list;
+            return list;
+        }
+
+        /** The legacy recipe's output ({@code IRecipe.getRecipeOutput}), for output filters and recipe viewers. */
+        @Override
+        public ItemStack getResultItem(net.minecraft.core.RegistryAccess registries) {
+            IRecipe r = legacy(name);
+            if (r == null) return ItemStack.EMPTY;
+            try {
+                var out = r.getRecipeOutput();
+                return out == null ? ItemStack.EMPTY : Stacks1122.toModern(out).copy();
+            } catch (RuntimeException | LinkageError e) {
+                failed(name, e);
+                return ItemStack.EMPTY;
+            }
+        }
+
+        /** The recipe's own answer ({@code IRecipe.canFit}): the recipe book shows a 3x3 recipe in the 2x2 grid only when it fits. */
         @Override
         public boolean canCraftInDimensions(int width, int height) {
-            return true;
+            IRecipe r = legacy(name);
+            if (r == null) return true;
+            try {
+                return r.canFit(width, height);
+            } catch (RuntimeException | LinkageError e) {
+                failed(name, e);
+                return true;
+            }
         }
 
         @Override

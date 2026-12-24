@@ -10,7 +10,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 public class ItemBlock extends Item {
-    protected final Block blockInstance;
+    /** Not final: a mod that replaced the block in the registry points its item block at the replacement (as by reflection in 1.7.10). */
+    protected Block blockInstance;
 
     public ItemBlock(Block block) {
         this.blockInstance = block;
@@ -24,6 +25,11 @@ public class ItemBlock extends Item {
 
     public Block mcc$block() {
         return blockInstance;
+    }
+
+    /** A registry swap replaced the block: this item places (and names, and colours by) the replacement from now on. */
+    public void mcc$setBlock(Block block) {
+        this.blockInstance = block;
     }
 
     /** As 1.7.10: the block's own inventory colour (leaves, grass), what tints the held and dropped item. */
@@ -79,6 +85,11 @@ public class ItemBlock extends Item {
         if (!player.canPlayerEdit(x, y, z, side, stack)) return false;
         if (y >= world.mcc$maxBuildHeight() - 1 && blockInstance.getMaterial().isSolid()) return false;
         if (!world.canPlaceEntityOnSide(blockInstance, x, y, z, false, side, player, stack)) return false;
+        // a 1.7.10 coremod's "may the block go here" (a box of another block reaching into the space keeps it out)
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.PLACE_ALLOWED.listed()
+                && !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.placeAllowed(stack, player, world, blockInstance, x, y, z, side)) {
+            return false;
+        }
         int meta = getMetadata(stack.getItemDamage());
         int placedMeta = blockInstance.onBlockPlaced(world, x, y, z, side, hitX, hitY, hitZ, meta);
         if (placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, placedMeta)) {

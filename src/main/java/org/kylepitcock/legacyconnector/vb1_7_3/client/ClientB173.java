@@ -58,6 +58,7 @@ public final class ClientB173 implements MenusB173.Client {
         AnimatedTexturesB173.register(modBus);
         BlockColorsB173.register(modBus);
         ModTicksClientB173.install();
+        org.kylepitcock.legacyconnector.compat.b173.TooManyItemsPanelB173.install();
         PlayerInventoryClientB173.install();
         MobClientB173.register(modBus);
         modBus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->

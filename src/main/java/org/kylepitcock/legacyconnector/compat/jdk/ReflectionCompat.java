@@ -26,6 +26,8 @@ public final class ReflectionCompat {
 
     private static void afterFieldWrite(Field field, Object target) {
         if (target instanceof FieldSync sync) sync.mcc$afterFieldWrite(field);
+        // a replaced enum values array: drop the constants Class cached from the old one
+        EnumFieldCompat.afterWrite(field);
     }
     private static final Unsafe UNSAFE;
     /** Stand-in returned for {@code Field.class.getDeclaredField("modifiers")}. */
@@ -196,6 +198,8 @@ public final class ReflectionCompat {
             }
             java.lang.reflect.Method notch = notchMethod(owner, name, true, types);
             if (notch != null) return notch;
+            java.lang.reflect.Method forward = forwardMethod(owner, name, true, types);
+            if (forward != null) return forward;
             java.lang.reflect.Method near = shimNear(owner, name, true, types);
             if (near != null) return near;
             throw e;
@@ -358,6 +362,14 @@ public final class ReflectionCompat {
         return name.length() <= 3 && !name.isEmpty();
     }
 
+    /**
+     * A b1.7.3 game class (shim or synthesized) by its obfuscated or readable Beta name ({@code Minecraft.class.getDeclaredField("a")} for the
+     * instance), through Beta's own field list.
+     */
+    private static Field betaField(Class<?> owner, String name) {
+        return null; // Forge 1.20.1 port: no Beta 1.7.3 layer
+    }
+
     private static Field notchField(Class<?> owner, String name, boolean declared) {
         if (!maybeNotch(name)) return null;
         String mcp = NotchNames.field(owner, name);
@@ -368,6 +380,29 @@ public final class ReflectionCompat {
         } catch (NoSuchFieldException e) {
             return null;
         }
+    }
+
+    /** A field a 1.6.4-or-older mod names by its own version's name on a class or field 1.7.10 renamed (NotchNames.forwardField). */
+    private static Field forwardField(Class<?> owner, String name, boolean declared) {
+        String now = NotchNames.forwardField(owner, name);
+        if (now == null) return null;
+        try {
+            return declared ? owner.getDeclaredField(now) : owner.getField(now);
+        } catch (NoSuchFieldException e) {
+            return null;
+        }
+    }
+
+    /** A method a 1.6.4-or-older mod names by its own version's name on a class or method 1.7.10 renamed (NotchNames.forwardMethods). */
+    private static java.lang.reflect.Method forwardMethod(Class<?> owner, String name, boolean declared, Class<?>[] types) {
+        for (String now : NotchNames.forwardMethods(owner, name)) {
+            try {
+                return declared ? owner.getDeclaredMethod(now, types) : owner.getMethod(now, types);
+            } catch (NoSuchMethodException next) {
+                // another candidate
+            }
+        }
+        return null;
     }
 
     private static java.lang.reflect.Method notchMethod(Class<?> owner, String name, boolean declared, Class<?>[] types) {
@@ -397,6 +432,10 @@ public final class ReflectionCompat {
             }
             Field notch = notchField(owner, name, true);
             if (notch != null) return notch;
+            Field forward = forwardField(owner, name, true);
+            if (forward != null) return forward;
+            Field beta = betaField(owner, name);
+            if (beta != null) return beta;
             // a field a legacy coremod's transformer added to this game class: a stand-in over the per-object coremod state
             Field added = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflect(owner, name, true);
             if (added != null) return added;
@@ -418,11 +457,16 @@ public final class ReflectionCompat {
             }
             Field notch = notchField(owner, name, false);
             if (notch != null) return notch;
+            Field forward = forwardField(owner, name, false);
+            if (forward != null) return forward;
+            Field beta = betaField(owner, name);
+            if (beta != null && java.lang.reflect.Modifier.isPublic(beta.getModifiers())) return beta;
             Field added = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflect(owner, name, false);
             if (added != null) return added;
             throw e;
         }
     }
+
 
     /**
      * {@code Class.getFields()}: the shim's access widener makes the private fields of shim classes public, so a legacy subclass
@@ -430,7 +474,7 @@ public final class ReflectionCompat {
      * (Lion King's achievement list) trips over. Instance fields declared by shim classes are left out, as they were private.
      */
     public static Field[] getFields(Class<?> owner) {
-        Field[] all = owner.getFields();
+        Field[] all = withMovedRegistryFields(owner, owner.getFields());
         java.util.ArrayList<Field> kept = new java.util.ArrayList<>(all.length);
         for (Field f : all) {
             String declaring = f.getDeclaringClass().getName();
@@ -439,6 +483,43 @@ public final class ReflectionCompat {
             kept.add(f);
         }
         return kept.toArray(new Field[0]);
+    }
+
+    /**
+     * {@code Class.getDeclaredFields()}, the one route of every legacy pipeline (1.7.10-1.12.2: JavaCompatRedirects; 1.16.5-1.20.1:
+     * {@code Early1201.classGetDeclaredFields}):
+     * <ul>
+     *   <li>a shim class of a game class lists its fields in the order the legacy (Forge-patched) class declared them, so a mod that takes a field by
+     *   its position gets the one it got on Forge ({@link LegacyFieldOrder}; any other class keeps the JVM's order);</li>
+     *   <li>up to 1.19.2 {@code Registry} declared every registry's key ({@code ENTITY_TYPE_REGISTRY}) and the built-in registries ({@code ENTITY_TYPE});
+     *   1.19.3 moved them to {@code Registries} and {@code BuiltInRegistries}. Mods that walk Registry's fields for them (KubeJS builds a
+     *   string-to-object converter per registry that way, so a script's {@code "zombie"} becomes an entity type) find them again.</li>
+     * </ul>
+     */
+    public static Field[] getDeclaredFields(Class<?> owner) {
+        return withMovedRegistryFields(owner, LegacyFieldOrder.declaredFields(owner));
+    }
+
+    private static volatile Field[] movedRegistryFields;
+
+    public static Field[] withMovedRegistryFields(Class<?> owner, Field[] own) {
+        if (!owner.isInterface() || !owner.getName().equals("net.minecraft.core.Registry")) return own;
+        Field[] moved = movedRegistryFields;
+        if (moved == null) {
+            java.util.ArrayList<Field> out = new java.util.ArrayList<>();
+            for (String holder : new String[] {"net.minecraft.core.registries.Registries", "net.minecraft.core.registries.BuiltInRegistries"}) {
+                try {
+                    for (Field f : Class.forName(holder, false, owner.getClassLoader()).getFields())
+                        if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) out.add(f);
+                } catch (ClassNotFoundException ignored) {
+                    // not this host's layout
+                }
+            }
+            movedRegistryFields = moved = out.toArray(new Field[0]);
+        }
+        Field[] all = java.util.Arrays.copyOf(own, own.length + moved.length);
+        System.arraycopy(moved, 0, all, own.length, moved.length);
+        return all;
     }
 
     public static java.lang.reflect.Method getMethod(Class<?> owner, String name, Class<?>... types) throws NoSuchMethodException {
@@ -455,6 +536,8 @@ public final class ReflectionCompat {
             }
             java.lang.reflect.Method notch = notchMethod(owner, name, false, types);
             if (notch != null) return notch;
+            java.lang.reflect.Method forward = forwardMethod(owner, name, false, types);
+            if (forward != null) return forward;
             java.lang.reflect.Method near = shimNear(owner, name, false, types);
             if (near != null) return near;
             throw e;
@@ -562,6 +645,12 @@ public final class ReflectionCompat {
             if (target instanceof Field f) setModifierBits(f, value);
             return;
         }
+        if (EnumFieldCompat.isEnumInternal(field)) {
+            // Enum.ordinal: java.lang is closed to legacy mods since Java 16
+            EnumFieldCompat.setInt(field, target, value);
+            return;
+        }
+        if (setVirtual(field, target, value)) return;
         try {
             field.setInt(target, value);
         } catch (IllegalAccessException e) {
@@ -581,10 +670,24 @@ public final class ReflectionCompat {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Reflection").info("{}.{} set to null by {}", field.getDeclaringClass().getName(), field.getName(),
                     st.length > 1 ? st[1] : "?");
         }
+        if (EnumFieldCompat.isEnumInternal(field)) {
+            // Enum.ordinal / Enum.name: java.lang is closed to legacy mods since Java 16
+            EnumFieldCompat.set(field, target, value);
+            return;
+        }
         java.lang.reflect.Method setter = virtualAccessor(field, true);
         if (setter != null) {
             invokeVirtual(setter, field, target, value);
             return;
+        }
+        if (value != null && !field.getType().isPrimitive() && !field.getType().isInstance(value)) {
+            // another legacy version's object, or its view, into this version's field (Botania Tweaks writing its replacement blocks, 1.12.2
+            // add-on classes extending 1.7.10 Botania's, into 1.7.10 Botania's ModBlocks): the object as this version's
+            try {
+                value = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.convert(value, field.getType());
+            } catch (RuntimeException e) {
+                // no conversion: the write fails as it would have
+            }
         }
         try {
             field.set(target, value);
@@ -600,6 +703,7 @@ public final class ReflectionCompat {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
         }
+        if (setVirtual(field, target, value)) return;
         try {
             field.setBoolean(target, value);
         } catch (IllegalAccessException e) {
@@ -613,6 +717,7 @@ public final class ReflectionCompat {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
         }
+        if (setVirtual(field, target, value)) return;
         try {
             field.setLong(target, value);
         } catch (IllegalAccessException e) {
@@ -627,6 +732,7 @@ public final class ReflectionCompat {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
         }
+        if (setVirtual(field, target, value)) return;
         try {
             field.setFloat(target, value);
         } catch (IllegalAccessException e) {
@@ -641,6 +747,7 @@ public final class ReflectionCompat {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(field, target, value);
             return;
         }
+        if (setVirtual(field, target, value)) return;
         try {
             field.setDouble(target, value);
         } catch (IllegalAccessException e) {
@@ -652,11 +759,13 @@ public final class ReflectionCompat {
     private static boolean unsafePut(Field field, Object target, Object value) {
         // Reached when the JVM refused the write: a final field, or a private field of a JDK class.
         if (!isStaticOk(field, target)) return false;
+        Class<?> t = field.getType();
+        // a raw write of a wrong-typed reference would break the heap: leave the refusal to the caller
+        if (!t.isPrimitive() && value != null && !t.isInstance(value)) return false;
         boolean isStatic = Modifier.isStatic(field.getModifiers());
         if (isStatic) initialize(field.getDeclaringClass());
         Object base = isStatic ? UNSAFE.staticFieldBase(field) : target;
         long offset = isStatic ? UNSAFE.staticFieldOffset(field) : UNSAFE.objectFieldOffset(field);
-        Class<?> t = field.getType();
         if (t == int.class) UNSAFE.putIntVolatile(base, offset, ((Number) value).intValue());
         else if (t == long.class) UNSAFE.putLongVolatile(base, offset, ((Number) value).longValue());
         else if (t == boolean.class) UNSAFE.putBooleanVolatile(base, offset, (Boolean) value);
@@ -669,8 +778,9 @@ public final class ReflectionCompat {
         return true;
     }
 
+    /** A static field, or an instance field with a target of its class (Unsafe does not check, a wrong object would be corrupted). */
     private static boolean isStaticOk(Field field, Object target) {
-        return Modifier.isStatic(field.getModifiers()) || target != null;
+        return Modifier.isStatic(field.getModifiers()) || field.getDeclaringClass().isInstance(target);
     }
 
     /**
@@ -683,6 +793,28 @@ public final class ReflectionCompat {
         boolean override;
     }
 
+    /** Offset of AccessibleObject.override, checked against a real member once; -1 when the probe's layout does not match. */
+    private static final long OVERRIDE_OFFSET = overrideOffset();
+
+    private static long overrideOffset() {
+        try {
+            long offset = UNSAFE.objectFieldOffset(OverrideProbe.class.getDeclaredField("override"));
+            Field probe = OverrideProbe.class.getDeclaredField("override");
+            probe.setAccessible(true);
+            boolean on = UNSAFE.getBoolean(probe, offset);
+            probe.setAccessible(false);
+            boolean off = UNSAFE.getBoolean(probe, offset);
+            return on && !off ? offset : -1L;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return -1L;
+        }
+    }
+
+    /** Whether the forced override flag is usable on this JVM (tests). */
+    static boolean canForceAccess() {
+        return OVERRIDE_OFFSET >= 0;
+    }
+
     public static void setAccessible(java.lang.reflect.AccessibleObject object, boolean flag) {
         // a null here is the mod's own bug (a failed lookup); the forced write below would crash the JVM on it
         if (object == null) throw new NullPointerException("Cannot invoke \"java.lang.reflect.AccessibleObject.setAccessible(boolean)\" because the reflected member is null");
@@ -690,11 +822,12 @@ public final class ReflectionCompat {
             object.setAccessible(flag);
         } catch (RuntimeException e) {
             // InaccessibleObjectException (a JDK member in a module that is not opened to the mod): the legacy mod ran
-            // on a JVM with no such protection, so force the override flag. Fields also have the get/set fallbacks.
-            if (flag) {
+            // on a JVM with no such protection, so force the override flag. Fields also have the get/set fallbacks
+            // (Enum.ordinal and Enum.name writes go through EnumFieldCompat either way).
+            if (flag && OVERRIDE_OFFSET >= 0) {
                 try {
-                    UNSAFE.putBoolean(object, UNSAFE.objectFieldOffset(OverrideProbe.class.getDeclaredField("override")), true);
-                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    UNSAFE.putBoolean(object, OVERRIDE_OFFSET, true);
+                } catch (RuntimeException ignored) {
                     // stays inaccessible
                 }
             }
@@ -734,6 +867,17 @@ public final class ReflectionCompat {
         return m;
     }
 
+    /**
+     * A primitive write to a field the shim only mimics (a {@code mcc$set$} accessor stands for it, as for {@link #set}): goes to the accessor,
+     * so {@code setInt} reaches the modern state the same way {@code set} does. False for a plain field.
+     */
+    private static boolean setVirtual(Field field, Object target, Object value) {
+        java.lang.reflect.Method setter = virtualAccessor(field, true);
+        if (setter == null) return false;
+        invokeVirtual(setter, field, target, value);
+        return true;
+    }
+
     private static Object invokeVirtual(java.lang.reflect.Method accessor, Field field, Object target, Object... value) {
         Object[] args = Modifier.isStatic(field.getModifiers()) ? value
                 : value.length == 0 ? new Object[] {target} : new Object[] {target, value[0]};
@@ -746,6 +890,10 @@ public final class ReflectionCompat {
     }
 
     public static Object get(Field field, Object target) throws IllegalAccessException {
+        if (target == null && field.getType() == String.class && "MC_VERSION".equals(field.getName()) && isHostVersionConstant(field.getDeclaringClass())) {
+            String own = callerSourceVersion();   // javac inlined the mod's own version in its direct reads: a reflective read says the same
+            if (own != null) return own;
+        }
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(field)) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectGet(field, target);
         java.lang.reflect.Method getter = virtualAccessor(field, false);
         if (getter != null) return invokeVirtual(getter, field, target);
@@ -755,6 +903,23 @@ public final class ReflectionCompat {
         } catch (IllegalAccessException e) {
             if (!isStaticOk(field, target)) throw e;
             return unsafeGet(field, target);
+        }
+    }
+
+    private static boolean isHostVersionConstant(Class<?> owner) {
+        String n = owner.getName();
+        return n.equals("legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader") || n.equals("legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge");
+    }
+
+    /** The Minecraft version the translated mod on top of the stack was written for (a source version hosted on 1.12.2), or null. */
+    private static String callerSourceVersion() {
+        try {
+            return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames.map(f -> f.getDeclaringClass().getModule())
+                    .filter(m -> m != null && m.isNamed() && "TRANSFORMER".equals(m.getClassLoader() == null ? null : m.getClassLoader().getName()))
+                    .map(m -> org.kylepitcock.legacyconnector.core.LegacyMods.find(m.getName()))
+                    .filter(r -> r != null).findFirst().map(r -> r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : null).orElse(null));
+        } catch (RuntimeException | LinkageError e) {
+            return null;
         }
     }
 

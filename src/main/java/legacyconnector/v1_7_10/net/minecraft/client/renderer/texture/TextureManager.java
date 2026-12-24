@@ -76,8 +76,11 @@ public class TextureManager implements ITickable {
         mcc$lastPath = path;
         var modern = TextureLocations.modern(org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
         var mc = net.minecraft.client.Minecraft.getInstance();
-        // a mod asking during its own initialization (Railcraft's animated tiles keep the id in their constructor) has no texture manager yet: it gets a handle
-        var tex = mc == null || mc.getTextureManager() == null ? null : mc.getTextureManager().getTexture(modern, null);
+        // a mod asking during its own initialization (Railcraft's animated tiles keep the id in their constructor) has no texture manager yet: it gets a handle.
+        // So does a block renderer on a chunk-rebuild thread (a 1.4.7 one asks for /terrain.png's id): the texture manager and the GL ids belong to
+        // the render thread (asking there threw and the whole block was not drawn); bindTexture(int) maps the handle back to the location.
+        var tex = mc == null || mc.getTextureManager() == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThreadOrInit() ? null
+                : mc.getTextureManager().getTexture(modern, null);
         if (tex != null) {
             // draws of the legacy GUI code name their texture through the render context, so the id is mapped back to its location when it is bound
             mcc$handles.putIfAbsent(tex.getId(), org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
@@ -87,7 +90,7 @@ public class TextureManager implements ITickable {
         // not loaded yet (a mod's GUI image is first bound through this id): a handle that bindTexture(int) maps back to the location
         var location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         return mcc$handleIds.computeIfAbsent(location, l -> {
-            int id = 0x40000000 + mcc$handleIds.size();
+            int id = 0x40000000 + mcc$nextHandle.getAndIncrement(); // several threads may ask at once
             mcc$handles.put(id, l);
             if (path != null) mcc$handlePaths.put(id, path);
             return id;
@@ -169,7 +172,7 @@ public class TextureManager implements ITickable {
     /** The id {@link #bindTexture(int)} resolves to this location (the handle {@link #getTexture(String)} hands out for a texture that is not loaded yet). */
     public int mcc$handleFor(ResourceLocation location) {
         return mcc$handleIds.computeIfAbsent(location, l -> {
-            int id = 0x40000000 + mcc$handleIds.size();
+            int id = 0x40000000 + mcc$nextHandle.getAndIncrement(); // several threads may ask at once
             mcc$handles.put(id, l);
             return id;
         });
@@ -210,6 +213,7 @@ public class TextureManager implements ITickable {
     private final java.util.Map<Integer, String> mcc$handlePaths =new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<Integer, ResourceLocation> mcc$handles = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<ResourceLocation, Integer> mcc$handleIds = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger mcc$nextHandle = new java.util.concurrent.atomic.AtomicInteger();
 
     private final java.util.Set<net.minecraft.resources.ResourceLocation> mcc$modAtlases = java.util.concurrent.ConcurrentHashMap.newKeySet();
 

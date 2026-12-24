@@ -8,6 +8,7 @@ Inputs are Mojang's official client mappings (build-local files of :loader:genSr
 class-diff.tsv (status: same|removed|added|moved), method-diff.tsv (owner, name, desc, status: same|sig|removed|added|moved) and field-diff.tsv.
 `sig` = the owner still has a method of that name with another descriptor; `moved` = removed here, same simple name (class) or same name and descriptor (member) added in another class.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, importlib.util, pathlib, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent

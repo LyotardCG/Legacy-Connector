@@ -75,6 +75,22 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
         return super.shouldRender(entity, frustum, camX, camY, camZ);
     }
 
+    private static final java.util.Set<Class<?>> SIZE_FAILED = ConcurrentHashMap.newKeySet();
+
+    private static float legacyShadowRadius(float size, legacyconnector.v1_7_10.net.minecraft.entity.Entity legacy) {
+        if (size <= 0.0F || !(legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving living) || SIZE_FAILED.contains(legacy.getClass())) return size;
+        try {
+            float scaled = size * living.getRenderSizeModifier();
+            if (living.isChild()) scaled *= 0.5F;
+            return Float.isFinite(scaled) && scaled >= 0.0F ? scaled : size;
+        } catch (RuntimeException | LinkageError e) {
+            if (SIZE_FAILED.add(legacy.getClass())) {
+                LoggerFactory.getLogger("LegacyConnector/Render").warn("The shadow size of {} could not be read: {}", legacy.getClass().getName(), e.toString());
+            }
+            return size;
+        }
+    }
+
     @Override
     public void render(Entity entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
         var legacy = entity instanceof LegacyHost h ? h.mcc$legacy() : null;
@@ -84,7 +100,9 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
             LoggerFactory.getLogger("LegacyConnector/Render").info("{} (legacy entity {}) has no legacy renderer registered: nothing is drawn for it", entity.getType(), legacy.getClass().getName());
         }
         if (renderer != null && FAILURES.getOrDefault(renderer.getClass(), 0) < MAX_FAILURES) {
-            this.shadowRadius = renderer.mcc$shadowSize();
+            // 1.7.10 Render.renderShadow: shadowSize, times an EntityLiving's getRenderSizeModifier(), halved for a child; shadowOpaque
+            this.shadowRadius = legacyShadowRadius(renderer.mcc$shadowSize(), legacy);
+            this.shadowStrength = renderer.mcc$shadowOpaque();
             Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             updateRenderManager(cam, entity);
             double x = Mth.lerp(partialTicks, entity.xOld, entity.getX()) - cam.x;

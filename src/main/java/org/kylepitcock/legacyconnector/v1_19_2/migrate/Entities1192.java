@@ -32,6 +32,20 @@ public final class Entities1192 {
         return net.minecraft.world.entity.Entity::setPos;
     }
 
+    /**
+     * A 1.19.2 call of {@code entity.getControllingPassenger()} (typed Entity; 1.19.4 typed it LivingEntity): the entity's controlling passenger
+     * (forward/1.19.2/mc-calls.tsv). The generated member table had matched it to 1.20's {@code getControlledVehicle} (the vehicle this entity steers,
+     * the other way round), so a mount's rider check answered null.
+     */
+    public static net.minecraft.world.entity.Entity controllingPassenger(net.minecraft.world.entity.Entity entity) {
+        return entity.getControllingPassenger();
+    }
+
+    /** A 1.19.2 mount's {@code getControllingPassenger()} answer as 1.21.1 asks it (forward/1.19.2/mc-bridges.tsv): only a living passenger steers. */
+    public static net.minecraft.world.entity.LivingEntity livingController(net.minecraft.world.entity.Entity controller) {
+        return controller instanceof net.minecraft.world.entity.LivingEntity living ? living : null;
+    }
+
     // ------------------------------------------------------------------ armor: slot <-> type
 
     /** The armor type of a 1.19.2 slot (a slot that is no armor slot, as some mods pass, counts as the chest plate). */
@@ -159,5 +173,24 @@ public final class Entities1192 {
     private static void configure(ServerLevel level, @Nullable CompoundTag tag, @Nullable Component name, @Nullable Player player, Entity e) {
         if (name != null) e.setCustomName(name);
         if (tag != null) EntityType.updateCustomEntityTag(level, player, e, CustomData.of(tag));
+    }
+
+    // ------------------------------------------------------------------ variant tables (static arrays until 1.19.3)
+
+    private static net.minecraft.world.entity.animal.axolotl.Axolotl.Variant[] axolotlById;
+
+    /**
+     * {@code Axolotl.Variant.BY_ID} (forward/1.19.2/mc-fields.tsv): a public array of the variants ordered by id in 1.19.2, a private
+     * {@code IntFunction} since 1.19.3. One array, as the 1.19.2 field was one; a mod that writes into it changes only this copy.
+     */
+    public static net.minecraft.world.entity.animal.axolotl.Axolotl.Variant[] axolotlVariantsById() {
+        var a = axolotlById;
+        if (a == null) {
+            a = java.util.Arrays.stream(net.minecraft.world.entity.animal.axolotl.Axolotl.Variant.values())
+                    .sorted(java.util.Comparator.comparingInt(net.minecraft.world.entity.animal.axolotl.Axolotl.Variant::getId))
+                    .toArray(net.minecraft.world.entity.animal.axolotl.Axolotl.Variant[]::new);
+            axolotlById = a;
+        }
+        return a;
     }
 }

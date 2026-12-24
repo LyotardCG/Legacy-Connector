@@ -73,6 +73,15 @@ class DeepslateOre1710Test {
     }
 
     @Test
+    void oreNamesEndingInBlockAreNotStorageBlocks() {
+        Block b = new CustomRenderOreBlock(true, true);
+        for (String n : new String[] {"orespawn_oreredanttrollblock", "orespawn_oresaltblock", "orespawn_oretermitetrollblock"})
+            assertFalse(BlockBridge.storageNamed(b, n), n);
+        for (String n : new String[] {"tinblock", "blockuraniumblock", "copper_block", "storage_crate", "blockTin"})
+            assertTrue(BlockBridge.storageNamed(b, n), n);
+    }
+
+    @Test
     void mixedStoneAndNetherOreDictBlockRemainsStoneHost() {
         Block shared = new CustomRenderOreBlock(true, true);
         ItemBlock sharedItem = new ItemBlock(shared);

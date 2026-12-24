@@ -1,0 +1,10 @@
+# 1.20.1 AbstractWidget.createTooltipPositioner(): where a widget's tooltip is drawn. MrCrayfish's Furniture icon buttons answer the default
+# positioner (next to the mouse, the way item tooltips sit); 1.21.1 moved the method, private, into the widget's tooltip holder and never asked
+# the override, so the tooltip used the menu positioner. B3 G-46/75/78: mark row LegacyTooltipPositioning, AbstractWidgetLegacyTooltip1201Mixin and
+# WidgetTooltipHolderLegacyPositioner1201Mixin. On the render thread: an IconButton with a tooltip, rendered under the mouse on an open screen, hands
+# the screen the override's positioner.
+mods: 1.20.1 cfm-forge-1.20.1
+wait 20
+expect ^POSITIONER DefaultTooltipPositioner$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var B=Java.type('com.mrcrayfish.furniture.client.gui.widget.button.IconButton');var OP=Java.type('net.minecraft.client.gui.components.Button$OnPress');var RL=Java.type('net.minecraft.resources.ResourceLocation');var T=Java.type('net.minecraft.client.gui.components.Tooltip');var C=Java.type('net.minecraft.network.chat.Component');var G=Java.type('net.minecraft.client.gui.GuiGraphics');var D=Java.type('java.time.Duration');mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.ChatScreen'))(''));var b=new B(0,0,new OP({onPress:function(x){}}),RL.parse('cfm:textures/gui/icons.png'),0,0);b.setTooltip(T.create(C.literal('x')));b.setTooltipDelay(D.ofMillis(-1));var g=new G(mc,mc.renderBuffers().bufferSource());b.render(g,5,5,0);var f=Java.type('net.minecraft.client.gui.screens.Screen').class.getDeclaredField('deferredTooltipRendering');f.setAccessible(true);var d=f.get(mc.screen);var out=d==null?'none':(function(){var m=d.getClass().getDeclaredMethod('positioner');m.setAccessible(true);return m.invoke(d).getClass().getSimpleName();})();mc.setScreen(null);return 'POSITIONER '+out;}catch(e){return 'ERR '+e;}}})).get()
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

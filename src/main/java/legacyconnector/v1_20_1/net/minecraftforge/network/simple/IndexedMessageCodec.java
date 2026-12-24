@@ -3,6 +3,7 @@ package legacyconnector.v1_20_1.net.minecraftforge.network.simple;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkDirection;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -23,9 +24,17 @@ public final class IndexedMessageCodec {
          */
         private final Object decoder;
         private final BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer;
+        /** The only direction the message may arrive in, or null when the mod named none (any direction: Forge 1.14.4 had no way to name one). */
+        final NetworkDirection direction;
 
         MessageHandler(int index, Class<MSG> type, BiConsumer<MSG, FriendlyByteBuf> encoder, Function<FriendlyByteBuf, MSG> decoder,
                 BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer) {
+            this(index, type, encoder, decoder, consumer, null);
+        }
+
+        MessageHandler(int index, Class<MSG> type, BiConsumer<MSG, FriendlyByteBuf> encoder, Function<FriendlyByteBuf, MSG> decoder,
+                BiConsumer<MSG, Supplier<NetworkEvent.Context>> consumer, NetworkDirection direction) {
+            this.direction = direction;
             this.index = index;
             this.type = type;
             this.encoder = encoder;
@@ -49,6 +58,16 @@ public final class IndexedMessageCodec {
             if (decoder instanceof Function f) return (MSG) f.apply(buf);
             if (decoder instanceof net.minecraft.network.codec.StreamDecoder d) return (MSG) d.decode(buf);
             throw new IllegalStateException("Not a message decoder: " + decoder);
+        }
+
+        /**
+         * Forge's {@code NetworkHooks.validatePacketDirection} (1.15.2 to 1.20.1), asked before the message is decoded: one that arrives in another
+         * direction than it was registered for ends the connection. Play and login are different directions.
+         */
+        void checkDirection(NetworkEvent.Context context) {
+            if (direction == null || direction == context.getDirection()) return;
+            context.mcc$delegate().disconnect(net.minecraft.network.chat.Component.literal("Illegal packet received, terminating connection"));
+            throw new IllegalStateException("Invalid packet received, aborting connection");
         }
 
         @SuppressWarnings("unchecked")

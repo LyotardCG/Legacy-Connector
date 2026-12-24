@@ -6,8 +6,8 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Forge 1.20.1's spawn message handed to {@code EntityType.Builder.setCustomClientFactory}. NeoForge 1.21.1 spawns entities with the vanilla packet and the
- * entity type's own factory, so the builder call is ignored ({@code ForgeApi1201}). A mod that registers this message on its own channel (Forge's
+ * Forge 1.20.1's spawn message handed to {@code EntityType.Builder.setCustomClientFactory}. NeoForge 1.21.1 spawns entities with the vanilla packet; a type
+ * with a custom client factory is spawned through it with this message, made from the add packet and the extra spawn data payload ({@code ClientSpawn1201}). A mod that registers this message on its own channel (Forge's
  * {@code encode}/{@code decode}/{@code handle} as method references) gets a message that carries the same fields; nothing sends it, since spawning is
  * vanilla's, and {@code handle} only marks it handled.
  */
@@ -54,6 +54,17 @@ public class PlayMessages$SpawnEntity {
         this.velY = velY;
         this.velZ = velZ;
         this.additionalData = additionalData;
+    }
+
+    /**
+     * The message Forge would have sent for the entity of a NeoForge add packet, with the mod's extra spawn data ({@code data}, empty when the entity has
+     * none); handed to the type's custom client factory ({@code ClientSpawn1201}).
+     */
+    public static PlayMessages$SpawnEntity of(net.minecraft.network.protocol.game.ClientboundAddEntityPacket packet, FriendlyByteBuf data) {
+        return new PlayMessages$SpawnEntity(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getId(packet.getType()), packet.getId(), packet.getUUID(),
+                packet.getX(), packet.getY(), packet.getZ(), (byte) net.minecraft.util.Mth.floor(packet.getXRot() * 256.0F / 360.0F),
+                (byte) net.minecraft.util.Mth.floor(packet.getYRot() * 256.0F / 360.0F), (byte) (packet.getYHeadRot() * 256.0F / 360.0F),
+                velocity(packet.getXa()), velocity(packet.getYa()), velocity(packet.getZa()), data);
     }
 
     private static int velocity(double v) {

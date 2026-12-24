@@ -130,8 +130,11 @@ public abstract class StructureComponent {
         }
     }
 
+    /** See the 1.7.10 shim's {@code StructureComponent.mcc$yBias}: a village building's height shift when the ground lies below y 0. */
+    protected int mcc$yBias;
+
     protected int getYWithOffset(int y) {
-        return getCoordBaseMode() == null ? y : y + boundingBox.minY;
+        return getCoordBaseMode() == null ? y : y + boundingBox.minY - mcc$yBias;
     }
 
     protected int getZWithOffset(int x, int z) {

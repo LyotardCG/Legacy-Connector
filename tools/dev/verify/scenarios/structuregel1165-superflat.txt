@@ -1,0 +1,24 @@
+# Structure Gel 1.7.8 (1.16.5) and Dungeons Plus: Structure Gel's registrar replaces 1.16's FlatLevelGeneratorSettings.STRUCTURE_FEATURES with a copy
+# holding each structure (a static write: $put$STRUCTURE_FEATURES, Structures1165.setFlatStructureFeatures), and at world load adds its structures to
+# every superflat world's 1.16 settings (FlatStructures1165: each superflat settings object answers its own list). After the mods' world load handlers,
+# the structure sets of the listed, mapped structures join the superflat overworld's sets (FlatStructures1165.onLevelLoad, logged), and the nearest
+# Dungeons Plus structure is found in the (superflat) overworld as /locate finds it. 1.16 needed a second load for that (quirk fixed).
+# Gel's GelStructure overrides getPotentialFeatureChunk (final in 1.16, opened by its access transformer): its subclasses load, and their structure
+# sets pick chunks with that override (FeatureGridPlacement1171), which /locate uses too.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh structuregel1165-superflat
+mods: 1.16.5 structure_gel-1.16.5-1.7.8
+mods: 1.16.5 dungeons_plus-1.16.5
+cmd /gamemode creative @s
+wait 100
+# the superflat map holds Dungeons Plus's structures (the registrar's writes reached it)
+expect ^flat map dungeons_plus [1-9][0-9]*$ :: (function(){ try { var m=Java.type('org.kylepitcock.legacyconnector.v1_16_5.world.Structures1165').FLAT_STRUCTURES; var RN=Java.type('org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182'); var n=0; var it=m.keySet().iterator(); while (it.hasNext()) { var k=RN.getRegistryName(it.next()); if (k != null && k.getNamespace() == 'dungeons_plus') n++; } return 'flat map dungeons_plus ' + n; } catch (e) { return 'flat map error ' + e; } })()
+# the superflat overworld places their structure sets
+expect ^overworld sets dungeons_plus [1-9][0-9]*$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var R=Java.type('net.minecraft.core.registries.Registries'); var lvl=server.overworld(); var gen=lvl.getChunkSource().getGenerator(); if (!(gen instanceof Java.type('net.minecraft.world.level.levelgen.FlatLevelSource'))) return 'overworld not superflat ' + gen; var reg=server.registryAccess().registryOrThrow(R.STRUCTURE_SET); var sets=lvl.getChunkSource().getGeneratorState().possibleStructureSets(); var n=0; for (var i=0; i<sets.size(); i++) { var k=reg.getKey(sets.get(i).value()); if (k != null && k.getNamespace() == 'dungeons_plus') n++; } return 'overworld sets dungeons_plus ' + n; } catch (e) { return 'overworld sets error ' + e; } } })).get(); })()
+# the nearest one is found as /locate finds it
+expect ^nearest dungeons_plus:[a-z_0-9/]+ at :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var R=Java.type('net.minecraft.core.registries.Registries'); var HS=Java.type('net.minecraft.core.HolderSet'); var AL=Java.type('java.util.ArrayList'); var lvl=server.overworld(); var reg=server.registryAccess().registryOrThrow(R.STRUCTURE); var list=new AL(); reg.holders().forEach(function(h){ if (h.key().location().getNamespace() == 'dungeons_plus') list.add(h); }); if (list.isEmpty()) return 'no dungeons_plus structures'; var found=lvl.getChunkSource().getGenerator().findNearestMapStructure(lvl, HS.direct(list), lvl.getSharedSpawnPos(), 100, false); if (found == null) return 'nearest none'; return 'nearest ' + found.getSecond().unwrapKey().get().location() + ' at ' + found.getFirst(); } catch (e) { return 'nearest error ' + e; } } })).get(); })()
+logabsent SoftLinkException
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError

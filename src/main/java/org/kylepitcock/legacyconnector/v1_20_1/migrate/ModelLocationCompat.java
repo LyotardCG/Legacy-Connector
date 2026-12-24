@@ -72,6 +72,16 @@ public final class ModelLocationCompat {
         return m == null ? null : new LegacyModelResourceLocation(m.id().getNamespace(), m.id().getPath(), m.variant());
     }
 
+    /** A mixin handler's {@code getReturnValue()} of a game method returning a model location: the record as the legacy class, others as they are. */
+    public static Object fromReturnValue(Object value) {
+        return value instanceof ModelResourceLocation m ? legacyLocation(m) : value;
+    }
+
+    /** A mixin handler's {@code setReturnValue(value)} for a game method returning a model location: a legacy location as the record. */
+    public static Object toReturnValue(Object value) {
+        return value instanceof LegacyModelResourceLocation l ? modern(l) : value;
+    }
+
     // ---- calls into the modern game -------------------------------------------------------------------------------------------------------
 
     /** {@code ModelEvent.ModifyBakingResult.getModels()} and {@code BakingCompleted.getModels()}. */
@@ -80,7 +90,11 @@ public final class ModelLocationCompat {
     }
 
     public static Map<ResourceLocation, BakedModel> models(ModelEvent.BakingCompleted event) {
-        return new LegacyModelMap(event.getModels());
+        // --- ATM8 client gaps: NeoForge hands out a read-only view; Forge 1.19.2/1.20.1 gave the model manager's own map, which mods added models to
+        // (a cable's dynamic model): the bakery's top-level map is that map (ModelManager.bakedRegistry), so writes reach getModel as they did
+        Map<ModelResourceLocation, BakedModel> live = event.getModelBakery() == null ? null : event.getModelBakery().getBakedTopLevelModels();
+        BakedStateModels1201.bakeOpen();
+        return new LegacyModelMap(live != null ? live : event.getModels(), BakedStateModels1201::markWritten);
     }
 
     /** {@code ModelEvent.RegisterAdditional.register(ResourceLocation)}. */
@@ -130,5 +144,33 @@ public final class ModelLocationCompat {
     /** Reads of the public static model-location constants of ItemRenderer ({@code TRIDENT_IN_HAND_MODEL}...): post step of the field rows. */
     public static LegacyModelResourceLocation constant(ModelResourceLocation m) {
         return legacyLocation(m);
+    }
+
+    /**
+     * {@code ModelBakery.unbakedCache} read by reflection (1.20.1 and older): the unbaked models by location, block state variants and item models
+     * included (a model location was a location then). 1.21.1 keeps those in {@code topLevelModels}; a read-only view answers both.
+     */
+    public static Map<ResourceLocation, net.minecraft.client.resources.model.UnbakedModel> unbakedView(net.minecraft.client.resources.model.ModelBakery bakery) {
+        Map<ResourceLocation, net.minecraft.client.resources.model.UnbakedModel> files = bakery.unbakedCache;
+        Map<ModelResourceLocation, net.minecraft.client.resources.model.UnbakedModel> top = bakery.topLevelModels;
+        return new java.util.AbstractMap<>() {
+            @Override
+            public net.minecraft.client.resources.model.UnbakedModel get(Object key) {
+                if (key instanceof LegacyModelResourceLocation || key instanceof ModelResourceLocation) return top.get(modern(key));
+                return files.get(key);
+            }
+
+            @Override
+            public boolean containsKey(Object key) {
+                return get(key) != null;
+            }
+
+            @Override
+            public java.util.Set<Entry<ResourceLocation, net.minecraft.client.resources.model.UnbakedModel>> entrySet() {
+                java.util.Set<Entry<ResourceLocation, net.minecraft.client.resources.model.UnbakedModel>> all = new java.util.LinkedHashSet<>(files.entrySet());
+                top.forEach((k, v) -> all.add(Map.entry(legacy(k), v)));
+                return java.util.Collections.unmodifiableSet(all);
+            }
+        };
     }
 }

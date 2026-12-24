@@ -53,6 +53,7 @@ public final class VillagerBridge {
         registered = true;
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(VillagerBridge::onTrades);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(VillagerBridge::onJoin);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(VillagerBridge::onVillagerTick);
         GeneratedPack.addContributor(VillagerBridge::contribute);
     }
 
@@ -330,6 +331,27 @@ public final class VillagerBridge {
             }
             return new MerchantOffer(buy.copy(), second, sell, 0, Math.max(1, recipe.getMaxTradeUses()), 5, 0.05F);
         };
+    }
+
+    // ------------------------------------------------------------------ restocking
+
+    /** Restocks per day of a villager at its job site (vanilla: two). */
+    private static final long RESTOCK_PERIOD = 12000L;
+    private static final String RESTOCK_KEY = "legacyconnector_restock";
+
+    /**
+     * A villager of a legacy profession has no job site to work at (1.7.10 professions had none), so vanilla's "go to work and restock" never runs
+     * and the offers stayed used up for good: its trades are restocked twice a day, as at a job site. Villagers of vanilla professions keep their own schedule.
+     */
+    private static void onVillagerTick(org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Post event) {
+        if (CUSTOM.isEmpty() || !(event.getEntity() instanceof Villager villager) || villager.level().isClientSide() || villager.tickCount % 100 != 7) return;
+        VillagerProfession profession = villager.getVillagerData().getProfession();
+        if (profession == VillagerProfession.NONE || !CUSTOM.containsValue(profession) || villager.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)) return;
+        long slot = villager.level().getGameTime() / RESTOCK_PERIOD;
+        var data = villager.getPersistentData();
+        if (data.contains(RESTOCK_KEY) && data.getLong(RESTOCK_KEY) == slot) return;
+        data.putLong(RESTOCK_KEY, slot);
+        for (MerchantOffer offer : villager.getOffers()) offer.resetUses();
     }
 
     // ------------------------------------------------------------------ professions of new villagers

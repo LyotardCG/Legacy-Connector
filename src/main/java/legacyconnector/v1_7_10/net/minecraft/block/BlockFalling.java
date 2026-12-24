@@ -47,7 +47,7 @@ public class BlockFalling extends Block {
 
     /** {@code func_149830_m}: starts falling (or, in generation, drops straight to the ground) when the block below is free. */
     private void mcc$tryToFall(World world, int x, int y, int z) {
-        if (!canFallBelow(world, x, y - 1, z) || y < 0) return;
+        if (!canFallBelow(world, x, y - 1, z) || y < world.mcc$buildBottom()) return;
         var level = VanillaOps.server(world);
         if (!fallInstantly && level != null) {
             var pos = VanillaOps.pos(x, y, z);

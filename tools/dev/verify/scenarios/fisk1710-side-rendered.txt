@@ -1,0 +1,15 @@
+# Fisk's Superheroes 1.7.10 hooks the result of the base Block.shouldSideBeRendered: while the player is intangible (phasing), a block it cannot phase
+# through shows its faces toward blocks it can (and in shadow form, faces toward leaves). Place: CoremodSites.Client.SIDE_RENDERED, in the shim's
+# Block.shouldSideBeRendered and in 1.21's face culling (Block.shouldRenderFace; Sodium's occlusion cache, compat) for blocks whose legacy class keeps the
+# base method. Checks: the place holds the hook; a bedrock face toward stone is culled while the player is not intangible and drawn while it is (vanilla
+# culling and the legacy method), a stone face toward stone stays culled (stone can be phased through), and nothing changes once the flag is cleared.
+mods: 1.7.10 FiskHeroes-1.7.10-2.4.0
+cmd /fill -4 148 -4 4 148 8 minecraft:stone
+cmd /setblock 0 150 4 minecraft:bedrock
+cmd /setblock 0 150 5 minecraft:stone
+cmd /setblock 0 150 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^place true$ :: "place "+Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client").SIDE_RENDERED.active()
+expect ^faces off false false on true true stone false after false$ :: (function(){var r="";mc.executeBlocking(function(){var H=Java.type("com.fiskmods.heroes.asm.ASMHooksClient"),f=H.class.getDeclaredField("intangible");f.setAccessible(true);try{var Bk=Java.type("net.minecraft.world.level.block.Block"),BP=Java.type("net.minecraft.core.BlockPos"),Dir=Java.type("net.minecraft.core.Direction"),BB=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge"),AV=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockAccessView");var bed=mc.level.getBlockState(new BP(0,150,4)),st=mc.level.getBlockState(new BP(0,150,5)),lb=BB.legacyBlock(bed),view=AV.of(mc.level);var face=function(){return Bk.shouldRenderFace(bed,mc.level,new BP(0,150,4),Dir.SOUTH,new BP(0,150,5));},legacy=function(){return lb.shouldSideBeRendered(view,0,150,5,3);};f.setBoolean(null,false);var off=face()+" "+legacy();f.setBoolean(null,true);var on=face()+" "+legacy(),stone=Bk.shouldRenderFace(st,mc.level,new BP(0,150,5),Dir.SOUTH,new BP(0,150,6));f.setBoolean(null,false);r="faces off "+off+" on "+on+" stone "+stone+" after "+face();}catch(e){r="faces error "+e;}finally{f.setBoolean(null,false);}});return r;})()
+logabsent A coremod hook failed \(block side rendered

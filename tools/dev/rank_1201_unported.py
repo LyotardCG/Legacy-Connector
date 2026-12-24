@@ -7,6 +7,7 @@ Status per mod: loads | loads degraded (a contained failure, dropped mixins/data
 `native` records (a 1.21.1 build exists) are left out. Download counts: Modrinth /v2/projects (one request per 100 projects, generic client name); the project ids come from
 tools/compat/native-modrinth.tsv (written by native_lookup.py: key = jar sha1).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, json, pathlib, re, sys, urllib.parse, urllib.request, hashlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -58,7 +59,7 @@ def main():
     args = [a for a in args if a not in (str(out), opt("--jars", ""), opt("--baseline", ""))]
     results = {}
     for f in args:
-        results.update(json.load(open(f)))
+        results.update(json.load(open(f, encoding="utf-8")))
     rows = native_lookup.load_cache()
     look = native_lookup.Lookup(online=False)
     jardir = pathlib.Path(opt("--jars", ""))

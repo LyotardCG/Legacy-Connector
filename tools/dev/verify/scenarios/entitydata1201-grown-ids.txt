@@ -1,0 +1,12 @@
+# 1.20.1 entity data was a map, so a mod could define an id it reserved on another class (Everything Copper's carts on Minecart, Ars Nouveau's
+# summons on TamableAnimal). 1.21.1's builder is an array of the class's own count; the layer grows it for such an id and gives the ids in the
+# grown range that nobody defined a fixed placeholder. Those ids were reported as "has no data for id" although nothing was missing (35 lines in
+# the ATM9 pack). The entities still build and keep their data; only holes below the class's own count are reported.
+mods: 1.20.1 everythingcopper-1.20.1
+mods: 1.20.1 ars_nouveau-1.20.1
+mods: 1.20.1 curios-forge-5.14.1
+mods: 1.20.1 geckolib-forge-1.20.1
+wait 40
+expect ^built cart=true summon=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var lv=server.overworld();function make(id){var t=BR.ENTITY_TYPE.get(RL.parse(id));var e=t==null?null:t.create(lv);return e!=null&&e.getEntityData()!=null;}return 'built cart='+make('everythingcopper:copper_minecart')+' summon='+make('ars_nouveau:summon_skeleton');}catch(x){return 'error '+x;}}})).get()
+logabsent has no data for id
+logabsent has not defined synched data

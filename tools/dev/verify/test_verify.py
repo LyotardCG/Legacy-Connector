@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+import os
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,6 +43,21 @@ class ParseTest(unittest.TestCase):
 class CompareTest(unittest.TestCase):
     BASE = {"mods_failed": 0, "blocks_ok": 100, "blocks_problems": 1, "reached_selftest": 1}
 
+    def test_unstable_metric_is_not_compared(self):
+        base = {"village_blocks": 685, "blocks_ok": 100, "reached_selftest": 1}
+        self.assertEqual(verify.compare(base, {"village_blocks": 163, "blocks_ok": 100, "reached_selftest": 1}, {"village_blocks"})[0], "PASS")
+        # only the named metric: another drop in the same suite still fails
+        self.assertEqual(verify.compare(base, {"village_blocks": 163, "blocks_ok": 90, "reached_selftest": 1}, {"village_blocks"})[0], "FAIL")
+        self.assertEqual(verify.compare(base, {"village_blocks": 163, "blocks_ok": 100, "reached_selftest": 1})[0], "FAIL")
+
+    def test_unstable_marker_needs_a_reason(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "s.txt"), "w", encoding="utf-8") as f:
+                f.write("# unstable: village_blocks \u2014 the mod rolls Math.random() per call\n# unstable: blocks_ok\n1.12.2 x\n")
+            self.assertEqual(verify.unstable_metrics("s", d), {"village_blocks"})
+            self.assertEqual(verify.unstable_metrics("missing", d), set())
+
     def test_pass(self):
         self.assertEqual(verify.compare(self.BASE, {"mods_failed": 0, "blocks_ok": 98, "blocks_problems": 1, "reached_selftest": 1})[0], "PASS")
 
@@ -64,9 +80,56 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(verify.compare(base, {"entities_alive": 2, "reached_selftest": 1})[0], "PASS")
         self.assertEqual(verify.compare(base, {"entities_alive": 1, "reached_selftest": 1})[0], "FAIL")
 
+    def test_suite_slack_smoke_small1122(self):
+        base = {"entities_alive": 19, "reached_selftest": 1}
+        for alive, want in ((19, "PASS"), (18, "PASS"), (16, "PASS"), (15, "FAIL")):
+            self.assertEqual(verify.compare(base, {"entities_alive": alive, "reached_selftest": 1}, (), "smoke-small1122")[0], want, alive)
+        # other suites keep the global slack
+        self.assertEqual(verify.compare(base, {"entities_alive": 16, "reached_selftest": 1}, (), "other")[0], "FAIL")
+
+    def test_entities_alive_floor(self):
+        # a measured floor replaces the relative tolerance: anything at or above it passes, below it fails
+        base = {"entities_alive": 38, "entities_alive_min": 31, "reached_selftest": 1}
+        self.assertEqual(verify.compare(base, {"entities_alive": 32, "reached_selftest": 1})[0], "PASS")
+        self.assertEqual(verify.compare(base, {"entities_alive": 31, "reached_selftest": 1})[0], "PASS")
+        st, regs = verify.compare(base, {"entities_alive": 30, "reached_selftest": 1})
+        self.assertEqual(st, "FAIL")
+        self.assertIn("floor 31", regs[0])
+
     def test_ledger_summary_parsed(self):
         m = verify.parse_log("[x] LEDGER SUMMARY: swallowed=2/40 stub_hit=12/3381 miss_name=300/9000 gen_dropped=1/17 shader=0/0; self-test probes 3\n")
         self.assertEqual((m["ledger_swallowed"], m["ledger_stub_hit"], m["ledger_miss_name"], m["ledger_gen_dropped"], m["selftest_probes"]), (2, 12, 300, 1, 3))
+
+    def test_never_posted_from_the_degraded_file(self):
+        log = "[21Dec2026 12:38:00.000] [main/INFO] [x]: start\n[x] LEDGER SUMMARY: event_never_posted=91/127 swallowed=0/0; self-test probes 0\n"
+        deg = ("Degraded behaviour (written 2026-12-21T12:40:22): 9 distinct event(s) in 3 place(s)\n"
+               "  Baubles\n    legacy event with subscribers that the layer never posted: 4 distinct, 4 time(s)\n"
+               "      1.7.10-fml a.B x1: subscribed\n"
+               "    swallowed failure: 2 distinct, 3 time(s)\n"
+               "  quark\n    legacy event with subscribers that the layer never posted: 23 distinct, 24 time(s)\n")
+        m = verify.parse_log(log, None, deg)
+        self.assertEqual((m["ledger_event_never_posted_pairs"], m["ledger_event_never_posted"]), (27, 91))
+        # a file left from an earlier run in the folder is not read
+        self.assertNotIn("ledger_event_never_posted_pairs", verify.parse_log(log, None, deg.replace("12:40:22", "12:30:00")))
+        # without a file only the summary's count is measured, as before
+        self.assertNotIn("ledger_event_never_posted_pairs", verify.parse_log(log))
+        # a run whose final file lists none is 0
+        self.assertEqual(verify.parse_log(log, None, "Degraded behaviour (written 2026-12-21T12:40:22): 0 distinct event(s)\n")["ledger_event_never_posted_pairs"], 0)
+        # --update stores the pairs and drops the summary count
+        self.assertEqual(verify.baseline_entry(m), {k: v for k, v in m.items() if k != "ledger_event_never_posted"})
+
+    def test_old_baseline_compares_the_summary_count(self):
+        run = {"ledger_event_never_posted": 97, "ledger_event_never_posted_pairs": 81, "reached_selftest": 1}
+        # an old baseline (summary count only) still compares the summary count, and ignores the pairs
+        st, regs = verify.compare({"ledger_event_never_posted": 85, "reached_selftest": 1}, run)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("ledger_event_never_posted: baseline 85, measured 97", regs)
+        self.assertEqual(verify.compare({"ledger_event_never_posted": 97, "reached_selftest": 1}, run)[0], "PASS")
+        # a new baseline (pairs only) compares the pairs, not the summary count
+        self.assertEqual(verify.compare({"ledger_event_never_posted_pairs": 81, "reached_selftest": 1}, run)[0], "PASS")
+        st, regs = verify.compare({"ledger_event_never_posted_pairs": 70, "reached_selftest": 1}, run)
+        self.assertEqual(st, "FAIL")
+        self.assertIn("ledger_event_never_posted_pairs", regs[0])
 
     def test_ledger_keys_compared_with_slack(self):
         base = {"ledger_swallowed": 2, "ledger_stub_hit": 100, "ledger_miss_name": 10, "reached_selftest": 1}

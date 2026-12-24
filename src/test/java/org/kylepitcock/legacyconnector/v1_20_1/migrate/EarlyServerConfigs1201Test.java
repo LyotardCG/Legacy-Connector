@@ -37,6 +37,11 @@ class EarlyServerConfigs1201Test {
         EarlyServerConfigs1201.preload(Set.of("lcearlycfgtest"));
         assertEquals(true, trades.get());
         assertEquals(7, range.get());
+        // the world's files open next: the defaults go first, so the open does not warn that the config was already loaded
+        ModConfig config = FacadeCompat.configSets(null).get(ModConfig.Type.SERVER).stream().filter(c -> c.getModId().equals("lcearlycfgtest")).findFirst()
+                .orElseThrow();
+        EarlyServerConfigs1201.beforeWorldConfigs();
+        org.junit.jupiter.api.Assertions.assertNull(config.getLoadedConfig());
         EarlyServerConfigs1201.afterWorldConfigs();
         ConfigTracker.INSTANCE.unloadConfigs(ModConfig.Type.SERVER);
     }

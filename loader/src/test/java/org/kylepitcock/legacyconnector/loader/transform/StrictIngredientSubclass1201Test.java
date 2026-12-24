@@ -47,6 +47,28 @@ class StrictIngredientSubclass1201Test {
     }
 
     @Test
+    void aStrictSubclassWhoseSuperCallTheCallTableRewroteStillMovesWithItsStack() {
+        ClassNode circuit = new ClassNode();
+        circuit.version = V17; circuit.access = ACC_PUBLIC; circuit.name = "m/CircuitIngredient"; circuit.superName = StrictIngredientSubclass1201.INGREDIENT;
+        MethodNode init = new MethodNode(ACC_PUBLIC, "<init>", "(Lnet/minecraft/world/item/ItemStack;)V", null, null);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new MethodInsnNode(INVOKESTATIC, StrictIngredientSubclass1201.STRICT_CUSTOM_OWNER, "strictCustom",
+                StrictIngredientSubclass1201.STRICT_CUSTOM_DESC, false));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, StrictIngredientSubclass1201.INGREDIENT, "<init>", StrictIngredientSubclass1201.CUSTOM_CTOR, false));
+        init.instructions.add(new InsnNode(RETURN));
+        circuit.methods.add(init);
+
+        assertEquals(1, StrictIngredientSubclass1201.apply(List.of(circuit)));
+
+        assertEquals(StrictIngredientSubclass1201.LEGACY, circuit.superName);
+        List<String> calls = new java.util.ArrayList<>();
+        for (var in : init.instructions) if (in instanceof MethodInsnNode mi) calls.add(mi.getOpcode() + " " + mi.owner + "." + mi.name + mi.desc);
+        assertEquals(List.of(INVOKESPECIAL + " " + StrictIngredientSubclass1201.LEGACY + ".<init>" + StrictIngredientSubclass1201.STACK_CTOR), calls,
+                "the stack goes to the legacy parent's own constructor");
+    }
+
+    @Test
     void aPartialNbtSubclassGetsItsOwnLegacyParent() {
         ClassNode nbt = subclass("m/NbtIngredient", StrictIngredientSubclass1201.PARTIAL_CTOR);
 

@@ -1,0 +1,34 @@
+# Palladium 4.5.10 on the layer with the pack's 1.20.1 GeckoLib hosted (no native 1.21.1 GeckoLib): its GeckoLib render layers
+# ("geckolib:default", here Alien Evolution's Necrofriggian wings and cloak) in third and first person (GeckoRenderLayer.renderArm), and its
+# player_skin_change ability, which looks a player's skin up by name (PlayerSkinFetcher, through the 1.20.1 SkinManager callback API the layer
+# translates). The skin lookup needs the Mojang profile and session services. Jars: <test jars>.
+mods: 1.20.1 AlienEvo-1.1.3-forge
+mods: 1.20.1 palladium-4.5.10+1.20.1-forge
+mods: 1.20.1 geckolib-forge-1.20.1-4.8.6
+mods: . kubejs-neoforge-2101.7.2
+mods: . rhino__rhino-2101.2.8
+mods: . architectury-api__architectury-13.0.12
+mods: . pehkui__Pehkui-3.8.3
+wait 60
+cmd /gamemode survival
+cmd /time set noon
+cmd /superpower set alienevo_aliens:necrofriggian @s
+cmd /ability unlock @s alienevo_aliens:necrofriggian all
+wait 40
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam';})()
+wait 20
+shot palladium1201-gecko-third
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').FIRST_PERSON);return 'cam';})()
+wait 20
+shot palladium1201-gecko-first
+# A power with the player-skin ability, from a data pack written into the world; /reload finds and enables it. The reload also has
+# Palladium track its scoreboard objectives again (a second add packet to the client on the layer before LegacyScoreboard1201).
+expect ^pack$ :: (function(){var P=Java.type('java.nio.file.Paths');var F=Java.type('java.nio.file.Files');var S=Java.type('java.lang.String');var root=server.getWorldPath(Java.type('net.minecraft.world.level.storage.LevelResource').DATAPACK_DIR).resolve('lctest');F.createDirectories(root.resolve('data/lctest/palladium/powers'));F.writeString(root.resolve('pack.mcmeta'),new S('{"pack":{"pack_format":48,"description":"test"}}'));F.writeString(root.resolve('data/lctest/palladium/powers/skin.json'),new S('{"name":"Skin test","icon":"minecraft:player_head","abilities":{"skin":{"type":"palladium:player_skin_change","username":"Notch"}}}'));return 'pack';})()
+cmd /reload
+wait 60
+cmd /superpower set lctest:skin @s
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam';})()
+wait 200
+expect ^skin=loaded (default|slim) minecraft:skins/ :: (function(){var i=Java.type('net.threetag.palladium.client.renderer.entity.PlayerSkinFetcher').getLoadedPlayerSkinInfo('Notch');return i==null?'skin=null':(i.hasFailed()?'skin=failed':(i.isLoading()?'skin=loading':'skin=loaded '+i.getModelName()+' '+i.getTexture()));})()
+shot palladium1201-skin-change
+logabsent skipped on net.threetag.palladium|Failed to handle packet|NoSuchMethodError|AbstractMethodError|IncompatibleClassChangeError

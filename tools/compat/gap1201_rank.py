@@ -6,6 +6,7 @@ usage: gap1201_rank.py <gap1201.txt.detail.tsv> <test-mods-1201/index.json> [--t
 Prints markdown: top unresolved symbols by number of jars, grouped by area (Forge API / Minecraft common / rendering+client / library /
 other), per-area totals, mixin classes per jar (0, 1-5, 6+) and a cheap/medium/heavy classification of every jar.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, json, re
 
 
@@ -34,7 +35,7 @@ def main():
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--abandoned", action="store_true", help="only jars without a known NeoForge 1.21.1 port (group content)")
     a = ap.parse_args()
-    idx = json.load(open(a.index))["mods"]
+    idx = json.load(open(a.index, encoding="utf-8"))["mods"]
     sym_jars = collections.defaultdict(set)   # (kind, symbol) -> jars
     own_jars = collections.defaultdict(set)   # owner class (missing class or class with a missing member) -> jars
     per_jar = collections.defaultdict(lambda: collections.Counter())

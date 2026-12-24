@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Writes loader/src/main/resources/legacyconnector/forward/1.20.1/mc-hierarchy.tsv.gz: name TAB super TAB interfaces (comma separated) of the
+"""Writes loader/src/main/resources/legacyconnector/forward/1.20.1/mc-hierarchy.tsv.gz: name TAB super TAB interfaces (comma separated) TAB "i" for an
+interface (empty for a class) of the
 Minecraft 1.21.1 + NeoForge classes (build/moddev/artifacts/neoforge-*-merged.jar), so the 1.20.1 migration (Mc1201Migration) can tell whether a mod
 class below e.g. BlockEntity or a call on a ServerPlayer reaches a method declared on Player/LivingEntity without having the game jars at hand.
 
-usage: gen_mc_hierarchy.py <merged.jar> [out.tsv.gz]
+usage: gen_mc_hierarchy.py <merged.jar> [out.tsv.gz] [bus.jar ...]
+(the NeoForge event bus, net.neoforged:bus, is its own jar: without it every event's chain ends in an unknown Event, and rules that apply to
+"a class we cannot see" matched every event class)
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import gzip, struct, sys, zipfile
 
-PREFIXES = ("net/minecraft/", "net/neoforged/neoforge/", "com/mojang/blaze3d/", "com/mojang/math/")
+PREFIXES = ("net/minecraft/", "net/neoforged/neoforge/", "net/neoforged/bus/", "com/mojang/blaze3d/", "com/mojang/math/", "com/mojang/realmsclient/")
 
 
 def parse(data):
-    """Returns (name, super, [interfaces]) of a class file."""
+    """Returns (name, super, [interfaces], access) of a class file."""
     pos = 8
     n = struct.unpack_from(">H", data, pos)[0]
     pos += 2
@@ -38,29 +42,32 @@ def parse(data):
         else:
             raise ValueError(tag)
         i += 1
-    pos += 2  # access
+    access = struct.unpack_from(">H", data, pos)[0]
+    pos += 2
     this = utf[cls[struct.unpack_from(">H", data, pos)[0]]]
     sup = struct.unpack_from(">H", data, pos + 2)[0]
     sup = utf[cls[sup]] if sup else ""
     ni = struct.unpack_from(">H", data, pos + 4)[0]
     itfs = [utf[cls[struct.unpack_from(">H", data, pos + 6 + 2 * k)[0]]] for k in range(ni)]
-    return this, sup, itfs
+    return this, sup, itfs, access
 
 
 def main():
-    jar = sys.argv[1]
+    jars = [sys.argv[1]] + sys.argv[3:]
     out = sys.argv[2] if len(sys.argv) > 2 else "loader/src/main/resources/legacyconnector/forward/1.20.1/mc-hierarchy.tsv.gz"
-    lines = []
-    with zipfile.ZipFile(jar) as z:
-        for name in z.namelist():
-            if not name.endswith(".class") or not name.startswith(PREFIXES):
-                continue
-            try:
-                this, sup, itfs = parse(z.read(name))
-            except Exception:
-                continue
-            lines.append(f"{this}\t{sup}\t{','.join(itfs)}")
-    lines.sort()
+    lines = set()
+    for jar in jars:
+        with zipfile.ZipFile(jar) as z:
+            for name in z.namelist():
+                if not name.endswith(".class") or not name.startswith(PREFIXES) or name.startswith("META-INF/"):
+                    continue
+                try:
+                    this, sup, itfs, access = parse(z.read(name))
+                except Exception:
+                    continue
+                # the class file's own kind: a call must say "interface" exactly when its owner is one (InterfaceFlags)
+                lines.add(f"{this}\t{sup}\t{','.join(itfs)}\t{'i' if access & 0x0200 else ''}")
+    lines = sorted(lines)
     with gzip.GzipFile(out, "wb", mtime=0) as f:
         f.write(("\n".join(lines) + "\n").encode())
     print(len(lines), "classes ->", out)

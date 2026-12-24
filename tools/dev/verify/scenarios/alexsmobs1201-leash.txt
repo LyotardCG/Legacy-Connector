@@ -1,0 +1,12 @@
+# 1.20.1 Mob.tickLeash() overrides (a mob's own leash behaviour) run on 1.21.1: Alex's Mobs' Spectre keeps its lead up to 30 blocks (its
+# override), where 1.21.1's leash tick drops a lead past 10 (the vanilla cow beside it). Jars: <test jars>.
+mods: 1.20.1 alexsmobs-1.22.9
+mods: 1.20.1 citadel-2.6.3-1.20.1
+wait 40
+cmd /gamemode creative
+expect ^leashed$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');function mk(id,dz,tag){var e=R.ENTITY_TYPE.get(RL.parse(id)).create(lv);e.moveTo(p.getX()+2,p.getY()+1,p.getZ()+dz,0,0);e.setNoAi(true);e.addTag(tag);lv.addFreshEntity(e);e.setLeashedTo(p,true);return e;}mk('alexsmobs:spectre',3,'lc_spectre');mk('minecraft:cow',-3,'lc_cow');return 'leashed';}})).get()
+wait 20
+cmd /tp @s ~20 ~ ~
+wait 40
+expect ^spectre=true cow=false$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var o={};var it=p.serverLevel().getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(e.getTags().contains('lc_spectre'))o.s=e.isLeashed();if(e.getTags().contains('lc_cow'))o.c=e.isLeashed();}return 'spectre='+o.s+' cow='+o.c;}})).get()
+logabsent EntityLegacyLeashTick1201Mixin|Exception in thread

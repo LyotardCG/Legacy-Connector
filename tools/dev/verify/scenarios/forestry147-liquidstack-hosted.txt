@@ -1,0 +1,10 @@
+# Forestry recipe API with LiquidStack, hosted: the original Forestry 1.4.7 is loaded (no modern Forestry), so RecipeManagers.squeezerManager
+# is Forestry's own manager, which declares only the LiquidStack forms. xycraft's squeezer recipe (henequen seeds -> 50 mB seed oil) must
+# reach Forestry's own recipe list unchanged (the facade calls the manager's own method), without an AbstractMethodError.
+mods: 1.4.7 forestry-A-2.0.0.11
+mods: 1.4.7 CodeChickenCore
+mods: 1.4.7 xycraft-1.4.7
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect seeds liquid 50$ :: (function(){var RM=Java.type('forestry.factory.gadgets.MachineSqueezer$RecipeManager');var LS=Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack');var seeds=Java.type('soaryn.xycraft.world.XyCraftWorldItems').henequenSeeds;var it=RM.recipes.iterator();var n=0,hit='none';while(it.hasNext()){var r=it.next();n++;if(r.resources.length>0&&r.resources[0]!=null&&r.resources[0].getItem()===seeds)hit='liquid '+r.liquid.amount;}return 'hosted squeezer recipes '+n+' seeds '+hit;})()
+logabsent AbstractMethodError

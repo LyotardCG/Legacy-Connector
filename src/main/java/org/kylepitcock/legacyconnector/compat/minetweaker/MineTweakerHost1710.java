@@ -100,6 +100,10 @@ public final class MineTweakerHost1710 {
         String description = original.describe();
         if (description != null && !description.isEmpty()) LOG.info(description);
         original.apply();
+        // applied while translated scripts run on KubeJS: undone before their next run, as MineTweaker did on /mt reload
+        if (org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.running() && original.canUndo()) {
+            org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.recordUndo(original::undo);
+        }
     }
 
     // ---- commands --------------------------------------------------------------------------------------------------

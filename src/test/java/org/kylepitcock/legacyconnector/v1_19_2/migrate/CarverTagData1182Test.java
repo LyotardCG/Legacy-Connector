@@ -28,4 +28,17 @@ class CarverTagData1182Test {
         assertTrue(json.result().isPresent(), () -> json.error().map(e -> e.message()).orElse(""));
         assertTrue(json.result().get().toString().contains("#minecraft:overworld_carver_replaceables"), json.result().get().toString());
     }
+
+    /** ATM7: All the Modium widens the game's cave carver with its stone; that carver must be known as the game's own, and the added block carves. */
+    @Test
+    void aGameCarversWrittenSetAddsToIt() {
+        var cave = net.minecraft.world.level.levelgen.carver.WorldCarver.CAVE;
+        org.junit.jupiter.api.Assertions.assertTrue(Carvers1182.isGameCarver(cave));
+        try {
+            Carvers1182.setReplaceableBlocks(cave, java.util.Set.of(net.minecraft.world.level.block.Blocks.OAK_PLANKS));
+            org.junit.jupiter.api.Assertions.assertTrue(Carvers1182.canReplaceBlock(cave, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState()));
+        } finally {
+            Carvers1182.setReplaceableBlocks(cave, null);
+        }
+    }
 }

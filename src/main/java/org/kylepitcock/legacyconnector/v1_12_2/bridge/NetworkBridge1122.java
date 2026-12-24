@@ -40,7 +40,7 @@ public final class NetworkBridge1122 {
         Channel channel = CHANNELS.get(payload.channel());
         if (channel == null) {
             org.kylepitcock.legacyconnector.core.degraded.Ledgers.packetDropped("channel no mod registered", payload.channel(), null);
-            LOG.debug("Message on unknown legacy channel {}", payload.channel());
+            LOG.debug("Message on unknown legacy channel {}", org.kylepitcock.legacyconnector.core.network.PeerNames.shown(payload.channel()));
             return;
         }
         context.enqueueWork(() -> channel.handle(payload, context));

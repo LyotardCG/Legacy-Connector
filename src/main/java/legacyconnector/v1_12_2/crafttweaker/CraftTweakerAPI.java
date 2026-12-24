@@ -26,6 +26,17 @@ public final class CraftTweakerAPI {
     }
 
     public static void apply(IAction original) {
+        if (!nativeCraftTweaker()) {
+            // No CraftTweaker 21 (translated scripts on KubeJS, or an add-on's own lifecycle): validate and run, as 1.12.2 did
+            if (!original.validate()) {
+                logger().error("Action could not be applied: {}", original.describeInvalid());
+                return;
+            }
+            String description = original.describe();
+            if (description != null && !description.isEmpty()) logger().info(description);
+            original.apply();
+            return;
+        }
         NativeAction action = new NativeAction(original);
         try {
             com.blamejared.crafttweaker.api.CraftTweakerAPI.apply(action);
@@ -68,7 +79,25 @@ public final class CraftTweakerAPI {
     }
 
     private static Logger logger() {
+        if (!nativeCraftTweaker()) return org.apache.logging.log4j.LogManager.getLogger("LegacyConnector/CraftTweaker");
         return com.blamejared.crafttweaker.api.CraftTweakerAPI.getLogger("LegacyConnector");
+    }
+
+    private static volatile Boolean nativePresent;
+
+    /** CraftTweaker 21 is installed: actions and logging go to it. Without it they run here (no class of it is touched). */
+    private static boolean nativeCraftTweaker() {
+        Boolean present = nativePresent;
+        if (present == null) {
+            boolean p;
+            try {
+                p = org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("crafttweaker");
+            } catch (RuntimeException | LinkageError e) {
+                p = false;
+            }
+            nativePresent = present = p;
+        }
+        return present;
     }
 
     /**
@@ -78,8 +107,17 @@ public final class CraftTweakerAPI {
      * they are reported by class name, but never represented by an empty Zen class or fake methods.
      */
     public static void registerClass(Class<?> scriptClass) {
+        // recorded for translated scripts run by KubeJS (compat/kubejs/ZenAddons)
+        org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.register("1.12.2", scriptClass);
         String className = scriptClass == null ? "<null>" : scriptClass.getName();
         String zenName = legacyZenClassName(scriptClass);
+        if (!nativeCraftTweaker()) {
+            if (REPORTED_CLASS_REGISTRATIONS.add(className + "|recorded")) {
+                logger().info("Legacy CraftTweaker API class {} (ZenClass: {}) recorded for translated scripts", className,
+                        zenName == null ? "<missing>" : zenName);
+            }
+            return;
+        }
         boolean matched = zenName != null && hasNativeBinding(zenName);
         String reportKey = className + "|" + (matched ? "matched" : "unsupported");
         if (!REPORTED_CLASS_REGISTRATIONS.add(reportKey)) return;

@@ -1,0 +1,17 @@
+# #183 Electroblob's Wizardry 1.12.2: the bookshelves (a custom model loader: a JSON model plus retextured book models picked by the tile
+# entity's slots through getExtendedState). A shelf placed by /setblock has meta 0, which the block reads as facing north (meta 2): the mod's
+# tile sync (markAndNotifyBlock with the block's state twice) must still reach the client and redraw the shelf. The acacia shelf's sides are
+# the missing texture because the mod ships no acacia_bookshelf_side.png (the same in 1.12). Shot wizardry183-bookshelf: books in the oak shelf.
+mods: 1.12.2 ElectroblobsWizardry-4.3.19
+cmd /gamemode creative
+cmd /fill -3 148 -3 3 148 3 minecraft:stone
+cmd /setblock 0 149 1 ebwizardry:oak_bookshelf
+cmd /setblock 1 149 1 ebwizardry:acacia_bookshelf
+cmd /tp @s 1.0 150 -1.5 -20 25
+wait 80
+expect FILLED 6 :: (function(){var r="";server.executeBlocking(function(){try{var l=server.overworld();var BP=Java.type("net.minecraft.core.BlockPos");var leg=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122").legacyAt(l,new BP(0,149,1));var book=Java.type("legacyconnector.v1_12_2.net.minecraft.item.Item").getByNameOrId("ebwizardry:spell_book");var IS=Java.type("legacyconnector.v1_12_2.net.minecraft.item.ItemStack");for(var i=0;i<6;i++)leg.setInventorySlotContents(i,new IS(book,1,i));r="FILLED 6";}catch(e){r="FILLED err "+e;}});log.info(r);return r;})()
+wait 40
+expect SYNCED client=6 :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var leg=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122").legacyAt(mc.level,new BP(0,149,1));var n=0;for(var i=0;i<leg.getSizeInventory();i++)if(!leg.getStackInSlot(i).isEmpty())n++;var r="SYNCED client="+n;log.info(r);return r;})()
+expect CLIENTSLOTS 12 :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var leg=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122").legacyAt(mc.level,new BP(0,149,1));var book=Java.type("legacyconnector.v1_12_2.net.minecraft.item.Item").getByNameOrId("ebwizardry:spell_book");var IS=Java.type("legacyconnector.v1_12_2.net.minecraft.item.ItemStack");for(var i=6;i<leg.getSizeInventory();i++)leg.setInventorySlotContents(i,new IS(book,1,i));var r="CLIENTSLOTS "+leg.getSizeInventory();log.info(r);return r;})()
+wait 40
+shot wizardry183-bookshelf

@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@link AttackEnchantHookMixin} (1.20.1 adds those bonuses in the attack itself, not in EnchantmentHelper).
  */
 @CoremodHook
-@Mixin(EnchantmentHelper.class)
+@Mixin(value = EnchantmentHelper.class, priority = 1100)
 public abstract class EnchantmentHelperGame1122Mixin {
     @WrapMethod(method = "getAvailableEnchantmentResults", require = 0)
     private static List<EnchantmentInstance> legacyconnector$coremodTableCandidates(int level, ItemStack stack, boolean treasure,

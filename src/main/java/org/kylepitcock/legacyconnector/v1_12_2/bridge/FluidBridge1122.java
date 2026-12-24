@@ -324,9 +324,33 @@ public final class FluidBridge1122 {
             float volume = Math.min(1.0F, (float) Math.sqrt(motion.x * motion.x * 0.2D + motion.y * motion.y + motion.z * motion.z * 0.2D) * 0.2F);
             entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
                     entity.getSoundSource(), Math.max(0.2F, volume), 1.0F + (random.nextFloat() - random.nextFloat()) * 0.4F);
+            splashParticles(entity, motion);
         } else if (entity.tickCount % 12 == 0 && motion.horizontalDistanceSqr() > 0.0004D) {
             entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), net.minecraft.sounds.SoundEvents.GENERIC_SWIM,
                     entity.getSoundSource(), 0.4F, 1.0F + (random.nextFloat() - random.nextFloat()) * 0.4F);
+        }
+    }
+
+    /**
+     * The bubbles and splash drops of {@code Entity.doWaterSplashEffect}. The modern game calls it only for the water fluid tag
+     * ({@code updateInWaterStateAndDoFluidPushing}), so a fluid of the water material (Candy World's liquid chocolate) showed no bubbles when jumped into;
+     * the server sends the same particles to the clients around.
+     */
+    private static void splashParticles(net.minecraft.world.entity.Entity entity, net.minecraft.world.phys.Vec3 motion) {
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        var random = entity.level().getRandom();
+        float width = entity.getBbWidth();
+        double surface = Math.floor(entity.getY()) + 1.0D;
+        int n = (int) (1.0F + width * 20.0F);
+        for (int i = 0; i < n; i++) {
+            double ox = (random.nextDouble() * 2.0D - 1.0D) * width, oz = (random.nextDouble() * 2.0D - 1.0D) * width;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.BUBBLE, entity.getX() + ox, surface - 0.125D, entity.getZ() + oz, 0,
+                    motion.x, motion.y - random.nextDouble() * 0.2D, motion.z, 1.0D);
+        }
+        for (int i = 0; i < n; i++) {
+            double ox = (random.nextDouble() * 2.0D - 1.0D) * width, oz = (random.nextDouble() * 2.0D - 1.0D) * width;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, entity.getX() + ox, surface, entity.getZ() + oz, 0,
+                    motion.x, motion.y, motion.z, 1.0D);
         }
     }
 
@@ -749,6 +773,25 @@ public final class FluidBridge1122 {
 
         private legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid legacy() {
             return FluidRegistry.getFluid(name);
+        }
+
+        // what a legacy script set on the legacy fluid after it was built (core/scripts/ScriptLegacyProperties): every reading asks it
+        @Override
+        public int getTemperature() {
+            var legacy = legacy();
+            return legacy == null ? super.getTemperature() : legacy.getTemperature();
+        }
+
+        @Override
+        public int getDensity() {
+            var legacy = legacy();
+            return legacy == null ? super.getDensity() : legacy.getDensity();
+        }
+
+        @Override
+        public int getViscosity() {
+            var legacy = legacy();
+            return legacy == null ? super.getViscosity() : Math.max(1, legacy.getViscosity());
         }
 
         @Override

@@ -45,8 +45,8 @@ import org.kylepitcock.legacyconnector.core.pack.GeneratedPack;
  *   <li>a block's {@code harvestTool(ToolType)} / {@code harvestLevel(int)} become the mining tags ({@code minecraft:mineable/<tool>}) and the tier tags
  *       ({@code minecraft:needs_<tier>_tool}) of every block built with those properties, in the generated data pack (a block's own override of
  *       {@code getHarvestTool}/{@code getHarvestLevel} is asked for its default state);</li>
- *   <li>an item's {@code addToolType(ToolType, level)} becomes its {@link Tool} component: correct for drops on the tool's mineable blocks, denied on those
- *       its tier cannot mine (the speed stays the item's own, as Forge 36 left it to {@code getDestroySpeed});</li>
+ *   <li>an item's {@code addToolType(ToolType, level)} and a digger's block set become its {@link Tool} component ({@link #legacyTool}): Forge 36's drop
+ *       rule per tool type and level, and a digger's speed on its tool types' blocks and its block set;</li>
  *   <li>the Forge 36 queries ({@code getHarvestTool}, {@code getToolTypes}, {@code getHarvestLevel}, {@code isToolEffective}) answer from that record, or
  *       from the tags for blocks no legacy mod made, and call a legacy class's own override when it has one.</li>
  * </ul>
@@ -59,6 +59,21 @@ public final class Harvest1165 {
     private static final Map<BlockBehaviour.Properties, Harvest> BLOCKS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Item.Properties, Map<ToolType1165, Integer>> ITEM_PROPERTIES = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Item, Map<ToolType1165, Integer>> ITEMS = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Vanilla tool items {@link #itemMade} saw before their tier was set: the type whose level {@link #tools} adds once it is. */
+    private static final Map<Item, ToolType1165> TIER_PENDING = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** {@link #ITEMS}' entry of the item, with the vanilla type's tier level once the item is built (see {@link #TIER_PENDING}). */
+    private static Map<ToolType1165, Integer> tools(Item item) {
+        if (!TIER_PENDING.isEmpty() && item instanceof TieredItem tiered && tiered.getTier() != null) {
+            ToolType1165 vanilla = TIER_PENDING.remove(item);
+            if (vanilla != null) {
+                Map<ToolType1165, Integer> own = new LinkedHashMap<>(ITEMS.getOrDefault(item, Map.of()));
+                own.put(vanilla, tierLevel(tiered));
+                ITEMS.put(item, Map.copyOf(own));
+            }
+        }
+        return ITEMS.get(item);
+    }
     private static volatile boolean contributing;
 
     private static final String[] NEEDS = {null, "minecraft:needs_stone_tool", "minecraft:needs_iron_tool", "minecraft:needs_diamond_tool", "neoforge:needs_netherite_tool"};
@@ -148,40 +163,128 @@ public final class Harvest1165 {
 
     // ------------------------------------------------------------------ items
 
-    /** {@code Item.Properties.addToolType(tool, level)}: recorded for the Forge 36 queries, and the item's {@link Tool} component. */
+    /** {@code Item.Properties.addToolType(tool, level)}: recorded for the Forge 36 queries and the item's {@link Tool} component. */
     public static Item.Properties addToolType(Item.Properties p, ToolType1165 tool, int level) {
-        Map<ToolType1165, Integer> tools = ITEM_PROPERTIES.computeIfAbsent(p, k -> new LinkedHashMap<>());
-        tools.put(tool, level);
-        Tool component = toolComponent(tools);
-        if (component != null) p.component(DataComponents.TOOL, component);
+        ITEM_PROPERTIES.computeIfAbsent(p, k -> new LinkedHashMap<>()).put(tool, level);
         return p;
     }
 
-    /** Called when an item is built ({@code Item} constructor): its properties' tool types become the item's. */
+    /** Items whose {@link Tool} component {@link #onModifyDefaultComponents} replaces with {@link #legacyTool}. */
+    private static final Set<Item> LEGACY_TOOLS = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /**
+     * Called when an item is built ({@code Item} constructor, after the 1.21.1 constructors wrote their {@link Tool} component): its properties' tool types
+     * become the item's. Forge 36's {@code PickaxeItem}, {@code AxeItem}, {@code ShovelItem} and {@code HoeItem} constructors added their own type at the
+     * tier's level last ({@code addToolType}), so a vanilla tool class keeps that type next to those the mod gave. An item with tool types, or a digger
+     * made from a 1.16 block set ({@link #diggerBlocks}), gets the Forge 36 tool component.
+     */
     public static void itemMade(Item item, Item.Properties p) {
         Isters1165.itemMade(item, p);
-        if (ITEM_PROPERTIES.isEmpty()) return;
+        if (ITEM_PROPERTIES.isEmpty() && !diggersMade) return;
         Map<ToolType1165, Integer> tools = ITEM_PROPERTIES.get(p);
-        if (tools != null) ITEMS.put(item, Map.copyOf(tools));
+        if (tools != null) {
+            Map<ToolType1165, Integer> own = new LinkedHashMap<>(tools);
+            ToolType1165 vanilla = vanillaTool(item);
+            // the hook runs at the end of Item's constructor: a TieredItem has not stored its tier yet (Psi's ItemPsimetalShovel threw here), so the
+            // vanilla type's level is put in on the first read (tools(item))
+            if (vanilla != null && ((TieredItem) item).getTier() == null) TIER_PENDING.put(item, vanilla);
+            else if (vanilla != null) own.put(vanilla, tierLevel((TieredItem) item));
+            ITEMS.put(item, Map.copyOf(own));
+            LEGACY_TOOLS.add(item);
+        } else if (legacyDigger(item)) {
+            LEGACY_TOOLS.add(item);
+        }
     }
 
-    private static Tool toolComponent(Map<ToolType1165, Integer> tools) {
+    /** The Forge 36 block set a digger was built from (the mod's own set object), or null for any other item. */
+    public static Set<Block> legacyBlockSet(Item item) {
+        Tool tool = item.components().get(DataComponents.TOOL);
+        if (tool == null) return null;
+        for (Tool.Rule r : tool.rules()) {
+            Optional<TagKey<Block>> tag = r.blocks().unwrapKey();
+            if (tag.isEmpty() || !isDiggerTag(tag.get())) continue;
+            String path = tag.get().location().getPath();
+            try {
+                int n = Integer.parseInt(path.substring(DIGGER_PREFIX.length()));
+                synchronized (DIGGER_SETS) {
+                    if (n >= 0 && n < DIGGER_SETS.size()) return DIGGER_SETS.get(n);
+                }
+            } catch (NumberFormatException ignored) {
+                // another tag with the prefix: not one of the layer's
+            }
+        }
+        return null;
+    }
+
+    /** A {@code DiggerItem} built from a Forge 36 block set: its constructor's rules name a {@code forge36_digger_} tag. */
+    private static boolean legacyDigger(Item item) {
+        if (!(item instanceof net.minecraft.world.item.DiggerItem)) return false;
+        Tool tool = item.components().get(DataComponents.TOOL);
+        if (tool == null) return false;
+        for (Tool.Rule r : tool.rules()) {
+            Optional<TagKey<Block>> tag = r.blocks().unwrapKey();
+            if (tag.isPresent() && isDiggerTag(tag.get())) return true;
+        }
+        return false;
+    }
+
+    /** Mod bus listener of the runtime: the Forge 36 tool component of every item {@link #itemMade} found, as the item's default (a native mod's way). */
+    public static void onModifyDefaultComponents(net.neoforged.neoforge.event.ModifyDefaultComponentsEvent event) {
+        List<Item> items;
+        synchronized (LEGACY_TOOLS) {
+            items = new ArrayList<>(LEGACY_TOOLS);
+        }
+        for (Item item : items) {
+            Map<ToolType1165, Integer> types = tools(item);
+            Tool tool = legacyTool(item, types == null ? Map.of() : types, item.components().get(DataComponents.TOOL));
+            event.modify(item, b -> b.set(DataComponents.TOOL, tool));
+        }
+    }
+
+    /**
+     * The {@link Tool} component of a Forge 36 item with these tool types and levels (its {@code current} component is the one its 1.21.1 constructor wrote).
+     * Drops: Forge 36's {@code ForgeHooks.canHarvestBlock} let a tool type's level decide on that type's blocks ({@code level >= harvestLevel}); one rule
+     * per type, its mineable tag less the blocks its level is incorrect for (the {@code needs_*_tool} tags the harvest levels became). Blocks of no type of
+     * the item fell to {@code isCorrectToolForDrops}, false for a Forge 36 {@code ToolItem}: a digger's own rules no longer decide drops (1.21.1 made its
+     * block set correct for drops). Speed: a {@code ToolItem} mined at its tier's speed where one of its types is effective (Forge 36's
+     * {@code isToolEffective}: the block's harvest tool, never the pickaxe on redstone ore, redstone lamps and obsidian) or the block is in its set; any
+     * other item kept its own speed (no type rule), and other rules the item had (a sword's cobweb) stay.
+     */
+    static Tool legacyTool(Item item, Map<ToolType1165, Integer> tools, Tool current) {
         List<Tool.Rule> rules = new ArrayList<>();
-        int best = -1;
+        boolean digger = item instanceof net.minecraft.world.item.DiggerItem;
+        Optional<Float> speed = digger ? Optional.of(((TieredItem) item).getTier().getSpeed()) : Optional.empty();
+        var blocks = BuiltInRegistries.BLOCK.asLookup();
         for (var e : tools.entrySet()) {
             TagKey<Block> mineable = mineable(e.getKey());
             if (mineable == null || e.getValue() < 0) continue;
-            best = Math.max(best, e.getValue());
+            var typeBlocks = BuiltInRegistries.BLOCK.getOrCreateTag(mineable);
+            rules.add(new Tool.Rule(new net.neoforged.neoforge.registries.holdersets.AndHolderSet<>(typeBlocks,
+                    new net.neoforged.neoforge.registries.holdersets.NotHolderSet<>(blocks, BuiltInRegistries.BLOCK.getOrCreateTag(incorrectFor(e.getValue())))),
+                    Optional.empty(), Optional.of(true)));
         }
-        if (best < 0) return null;
-        // one tier for the item (a rule cannot say "this tool type at that level"): the highest level it was given
-        rules.add(Tool.Rule.deniesDrops(incorrectFor(best)));
         for (var e : tools.entrySet()) {
             TagKey<Block> mineable = mineable(e.getKey());
-            if (mineable == null || e.getValue() < 0) continue;
-            rules.add(new Tool.Rule(BuiltInRegistries.BLOCK.getOrCreateTag(mineable), Optional.empty(), Optional.of(true)));
+            if (!digger || mineable == null) continue;
+            net.minecraft.core.HolderSet<Block> effective = BuiltInRegistries.BLOCK.getOrCreateTag(mineable);
+            if (e.getKey() == ToolType1165.PICKAXE) {
+                effective = new net.neoforged.neoforge.registries.holdersets.AndHolderSet<>(effective, new net.neoforged.neoforge.registries.holdersets.NotHolderSet<>(
+                        blocks, net.minecraft.core.HolderSet.direct(Block::builtInRegistryHolder, net.minecraft.world.level.block.Blocks.REDSTONE_ORE,
+                                net.minecraft.world.level.block.Blocks.REDSTONE_LAMP, net.minecraft.world.level.block.Blocks.OBSIDIAN)));
+            }
+            rules.add(new Tool.Rule(effective, speed, Optional.empty()));
         }
-        return new Tool(rules, 1.0F, 1);
+        float defaultSpeed = 1.0F;
+        int damage = 1;
+        if (current != null) {
+            defaultSpeed = current.defaultMiningSpeed();
+            damage = current.damagePerBlock();
+            for (Tool.Rule r : current.rules()) {
+                if (!digger) rules.add(r);
+                else if (r.speed().isPresent()) rules.add(new Tool.Rule(r.blocks(), r.speed(), Optional.empty()));
+            }
+        }
+        return new Tool(rules, defaultSpeed, damage);
     }
 
     private static TagKey<Block> mineable(ToolType1165 tool) {
@@ -212,16 +315,74 @@ public final class Harvest1165 {
         return 0;
     }
 
+    private static final Map<Item, ToolClasses> TOOL_CLASSES = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * Forge 36's {@code Item.toolClasses}, the item's tool types and their levels, which 1.16 mods read by reflection and added to (a mod giving every
+     * sword a {@code sword} type for its own blocks): a {@code HashMap}, as Forge's was, holding what {@link #baseToolTypes} answers (the properties'
+     * types, or a vanilla digger's own) and writing through to it, so a type put in is one the item has from then on. The item's tool component was
+     * made at registration and stays as it is; Forge 36's harvest hooks read the types.
+     */
+    public static java.util.HashMap<ToolType1165, Integer> toolClasses(Item item) {
+        if (item == null) return new java.util.HashMap<>();
+        return TOOL_CLASSES.computeIfAbsent(item, ToolClasses::new);
+    }
+
+    private static final class ToolClasses extends java.util.HashMap<ToolType1165, Integer> {
+        private final java.lang.ref.WeakReference<Item> item;
+
+        ToolClasses(Item item) {
+            this.item = new java.lang.ref.WeakReference<>(item);
+            Map<ToolType1165, Integer> own = tools(item);
+            if (own != null) super.putAll(own);
+            else {
+                ToolType1165 vanilla = vanillaTool(item);
+                if (vanilla != null) super.put(vanilla, tierLevel((TieredItem) item));
+            }
+        }
+
+        private void written() {
+            Item i = item.get();
+            if (i != null) ITEMS.put(i, Map.copyOf(this));
+        }
+
+        @Override
+        public Integer put(ToolType1165 key, Integer value) {
+            Integer was = super.put(key, value);
+            written();
+            return was;
+        }
+
+        @Override
+        public void putAll(Map<? extends ToolType1165, ? extends Integer> m) {
+            super.putAll(m);
+            written();
+        }
+
+        @Override
+        public Integer remove(Object key) {
+            Integer was = super.remove(key);
+            written();
+            return was;
+        }
+
+        @Override
+        public void clear() {
+            super.clear();
+            written();
+        }
+    }
+
     /** Forge 36's {@code IForgeItem.getToolTypes(stack)} default: the properties' tool types (vanilla diggers got theirs from Forge's patches). */
     public static Set<ToolType1165> baseToolTypes(Item item, ItemStack stack) {
-        Map<ToolType1165, Integer> tools = ITEMS.get(item);
+        Map<ToolType1165, Integer> tools = tools(item);
         if (tools != null) return tools.keySet();
         ToolType1165 vanilla = vanillaTool(item);
         return vanilla == null ? Set.of() : Set.of(vanilla);
     }
 
     public static int baseHarvestLevel(Item item, ItemStack stack, ToolType1165 tool, Player player, BlockState state) {
-        Map<ToolType1165, Integer> tools = ITEMS.get(item);
+        Map<ToolType1165, Integer> tools = tools(item);
         if (tools != null) return tools.getOrDefault(tool, -1);
         return tool != null && tool == vanillaTool(item) ? tierLevel((TieredItem) item) : -1;
     }
@@ -243,6 +404,32 @@ public final class Harvest1165 {
     public static int getHarvestLevel(Item item, ItemStack stack, ToolType1165 tool, Player player, BlockState state) {
         Method m = override(item.getClass(), "getHarvestLevel", ItemStack.class, ToolType1165.class, Player.class, BlockState.class);
         return m != null ? (Integer) invoke(m, item, stack, tool, player, state) : baseHarvestLevel(item, stack, tool, player, state);
+    }
+
+    /**
+     * NeoForge's {@code item.canPerformAction(stack, ability)} for an item Forge 36 code gave tool types (its properties' {@code addToolType}, or its own
+     * {@code getToolTypes(stack)} override): a dig ability whose tool type the stack has. 1.21.1 decides shears drops (leaves, grass, cobwebs, vines)
+     * by {@code shears_dig}, where 1.16 matched the shears item, and a 1.16 mod with its own tool type {@code "shears"} (a multi-tool's shearing
+     * mode) made such tables accept its items through that type. Other items, and every other ability, answer as NeoForge's default (false).
+     */
+    public static boolean canPerformAction(Item item, ItemStack stack, net.neoforged.neoforge.common.ItemAbility ability) {
+        ToolType1165 type = digType(ability);
+        if (type == null) return false;
+        Method own = override(item.getClass(), "getToolTypes", ItemStack.class);
+        if (own != null && !Set.class.isAssignableFrom(own.getReturnType())) own = null;
+        if (own == null && !ITEMS.containsKey(item)) return false;
+        Set<?> types = own != null ? (Set<?>) invoke(own, item, stack) : baseToolTypes(item, stack);
+        return types != null && types.contains(type);
+    }
+
+    /** The Forge 36 tool type a NeoForge dig ability stands for, or null. */
+    static ToolType1165 digType(net.neoforged.neoforge.common.ItemAbility ability) {
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.SHEARS_DIG) return ToolType1165.get("shears");
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.PICKAXE_DIG) return ToolType1165.PICKAXE;
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.AXE_DIG) return ToolType1165.AXE;
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.SHOVEL_DIG) return ToolType1165.SHOVEL;
+        if (ability == net.neoforged.neoforge.common.ItemAbilities.HOE_DIG) return ToolType1165.HOE;
+        return null;
     }
 
     public static Set<ToolType1165> getToolTypes(ItemStack stack) {
@@ -314,23 +501,38 @@ public final class Harvest1165 {
         return state.getToolModifiedState(context(level, pos, player, stack), ability, false);
     }
 
-    /** A legacy block's override, called by NeoForge: the context's parts and the ability's Forge 36 tool type (null for an ability 1.16 did not have). */
-    public static net.minecraft.world.level.Level contextLevel(net.minecraft.world.item.context.UseOnContext context) {
-        return context.getLevel();
+    /**
+     * NeoForge's {@code getToolModifiedState(state, context, ability, simulate)} of a block class with a Forge 36 override ({@code self:} row of
+     * mc-bridges.tsv): for the three abilities 1.16 had (strip, flatten, till) the override answers with the context's parts and the ability's tool type,
+     * a simulated question as a real one (Forge 36 asked one question, whose answer is the state; the flag has no place in it); any other ability
+     * (1.17's scraping, waxing off, dousing and NeoForge's own) is answered by the game without the override, as 1.16 never asked it. The ability is
+     * typed Object: the generated bridge passes a parameter of a class outside Minecraft as Object.
+     */
+    public static BlockState toolModifiedByOverride(Object self, BlockState state, net.minecraft.world.item.context.UseOnContext context,
+                                                    Object abilityObject, boolean simulate) {
+        net.neoforged.neoforge.common.ItemAbility ability = (net.neoforged.neoforge.common.ItemAbility) abilityObject;
+        ToolType1165 type = toolTypeOf(ability);
+        if (type != null) return ((Hooks1165.ToolModified) self).getToolModifiedState(state, context.getLevel(), context.getClickedPos(), context.getPlayer(),
+                context.getItemInHand(), type);
+        try {
+            return (BlockState) GAME_TOOL_MODIFIED.get(self.getClass()).invoke(self, state, context, ability, simulate);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    public static BlockPos contextPos(net.minecraft.world.item.context.UseOnContext context) {
-        return context.getClickedPos();
-    }
+    /** NeoForge's {@code getToolModifiedState} above a class's topmost Forge 36 override. */
+    private static final ClassValue<java.lang.invoke.MethodHandle> GAME_TOOL_MODIFIED = new ClassValue<>() {
+        @Override
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
+            return Hooks1165.aboveOverrides(type, "getToolModifiedState", java.lang.invoke.MethodType.methodType(BlockState.class, BlockState.class,
+                    net.minecraft.world.item.context.UseOnContext.class, net.neoforged.neoforge.common.ItemAbility.class, boolean.class), Hooks1165.ToolModified.class);
+        }
+    };
 
-    public static Player contextPlayer(net.minecraft.world.item.context.UseOnContext context) {
-        return context.getPlayer();
-    }
-
-    public static ItemStack contextStack(net.minecraft.world.item.context.UseOnContext context) {
-        return context.getItemInHand();
-    }
-
+    /** The Forge 36 tool type of a tool modification ability 1.16 had, or null. */
     public static ToolType1165 toolTypeOf(net.neoforged.neoforge.common.ItemAbility ability) {
         if (ability == net.neoforged.neoforge.common.ItemAbilities.AXE_STRIP) return ToolType1165.AXE;
         if (ability == net.neoforged.neoforge.common.ItemAbilities.SHOVEL_FLATTEN) return ToolType1165.SHOVEL;
@@ -391,9 +593,10 @@ public final class Harvest1165 {
      * {@code new ToolItem(damage, speed, tier, Set<Block> effectiveBlocks, props)} (1.17: a block tag; 1.21.1: a {@code TagKey}): the set becomes a block tag
      * of the generated data pack ({@code legacyconnector:forge36_digger_<n>}), so the item's {@link Tool} component mines those blocks at the tier's
      * speed as {@code ToolItem.getDestroySpeed} did. Items that share one set (a mod's static field) share one tag. The set is read when the data pack is
-     * built, so blocks a mod adds to it later are in; 1.21.1 also makes them correct for drops, which Forge 36 left to the tier and tool type.
+     * built, so blocks a mod adds to it later are in. The item's component is replaced by {@link #legacyTool}, where the set gives speed only, not drops.
      */
     public static TagKey<Block> diggerBlocks(Set<Block> blocks) {
+        diggersMade = true;
         synchronized (DIGGER_SETS) {
             for (int i = 0; i < DIGGER_SETS.size(); i++) if (DIGGER_SETS.get(i) == blocks) return diggerTag(i);
             DIGGER_SETS.add(blocks == null ? Set.of() : blocks);
@@ -403,7 +606,14 @@ public final class Harvest1165 {
     }
 
     private static TagKey<Block> diggerTag(int i) {
-        return BlockTags.create(ResourceLocation.fromNamespaceAndPath("legacyconnector", "forge36_digger_" + i));
+        return BlockTags.create(ResourceLocation.fromNamespaceAndPath("legacyconnector", DIGGER_PREFIX + i));
+    }
+
+    private static final String DIGGER_PREFIX = "forge36_digger_";
+    private static volatile boolean diggersMade;
+
+    private static boolean isDiggerTag(TagKey<Block> tag) {
+        return tag.location().getNamespace().equals("legacyconnector") && tag.location().getPath().startsWith(DIGGER_PREFIX);
     }
 
     // ------------------------------------------------------------------ mining tags

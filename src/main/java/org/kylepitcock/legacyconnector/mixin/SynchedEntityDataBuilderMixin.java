@@ -41,7 +41,8 @@ public abstract class SynchedEntityDataBuilderMixin implements org.kylepitcock.l
 
     @Inject(method = "build", at = @At("HEAD"), require = 0)
     private void legacyconnector$fillHoles(CallbackInfoReturnable<SynchedEntityData> cir) {
-        LegacyEntityData.fillHoles(entity, itemsById, (SynchedEntityData.Builder) (Object) this);
+        LegacyEntityData.fillHoles(entity, itemsById, (SynchedEntityData.Builder) (Object) this,
+                legacyconnector$ownCount < 0 ? itemsById.length : legacyconnector$ownCount);
         // ids between the class's own count and a grown legacy id that nobody defined: a placeholder that never changes (the client builds the same layout)
         if (legacyconnector$ownCount >= 0) {
             for (int i = legacyconnector$ownCount; i < itemsById.length; i++) {

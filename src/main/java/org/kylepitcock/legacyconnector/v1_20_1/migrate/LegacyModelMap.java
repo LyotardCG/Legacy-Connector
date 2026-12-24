@@ -19,9 +19,20 @@ import net.minecraft.resources.ResourceLocation;
  */
 public final class LegacyModelMap extends AbstractMap<ResourceLocation, BakedModel> {
     private final Map<ModelResourceLocation, BakedModel> real;
+    /** Told of every write: the BakingCompleted map's writes reach the block-state cache (BakedStateModels1201). */
+    private final Runnable onWrite;
 
     public LegacyModelMap(Map<ModelResourceLocation, BakedModel> real) {
+        this(real, null);
+    }
+
+    public LegacyModelMap(Map<ModelResourceLocation, BakedModel> real, Runnable onWrite) {
         this.real = real;
+        this.onWrite = onWrite;
+    }
+
+    private void written() {
+        if (onWrite != null) onWrite.run();
     }
 
     /** The record a lookup of this key finds in the real map, or null when there is none. */
@@ -55,17 +66,21 @@ public final class LegacyModelMap extends AbstractMap<ResourceLocation, BakedMod
         if (m == null) throw new NullPointerException("model location");
         ModelResourceLocation side = ModelLocationCompat.sideLoaded(m);
         if (side != null && !real.containsKey(m)) m = side; // a model the mod side-loaded under this name lives under its standalone record
+        written();
         return real.put(m, value);
     }
 
     @Override
     public BakedModel remove(Object key) {
         ModelResourceLocation m = find(key);
-        return m == null ? null : real.remove(m);
+        if (m == null) return null;
+        written();
+        return real.remove(m);
     }
 
     @Override
     public void clear() {
+        written();
         real.clear();
     }
 
@@ -114,6 +129,7 @@ public final class LegacyModelMap extends AbstractMap<ResourceLocation, BakedMod
 
                             @Override
                             public BakedModel setValue(BakedModel value) {
+                                written();
                                 return e.setValue(value);
                             }
 

@@ -58,6 +58,25 @@ class GenerationSettingsBuilder1182Test {
         assertSame(modifier, GenerationSettingsBuilder1182.unwrap(forge));
     }
 
+    @Test
+    void legacyFeatureListsReadAsSuppliersOfTheConfiguredFeature() {
+        BiomeGenerationSettingsBuilder modifier = new BiomeGenerationSettingsBuilder(new BiomeGenerationSettings.PlainBuilder().build());
+        GenerationSettingsBuilder1182 forge = new GenerationSettingsBuilder1182(modifier);
+        ConfiguredFeature<?, ?> ore = new ConfiguredFeature<>(Feature.ORE, new OreConfiguration(Worldgen1192.naturalStone(), Blocks.STONE.defaultBlockState(), 2));
+        ConfiguredFeature<?, ?> other = new ConfiguredFeature<>(Feature.ORE, new OreConfiguration(Worldgen1192.naturalStone(), Blocks.DIRT.defaultBlockState(), 3));
+        Features1171.addFeature(forge, GenerationStep.Decoration.UNDERGROUND_ORES, ore);
+        Features1171.addFeature(forge, GenerationStep.Decoration.UNDERGROUND_ORES, other);
+        // Forge 36/37 (the stage A2 row): getFeatures(step).removeIf(s -> s.get() == Features.X)
+        List<Object> legacy = GenerationSettingsBuilder1182.legacyFeatures(forge, GenerationStep.Decoration.UNDERGROUND_ORES);
+        assertSame(ore, ((java.util.function.Supplier<?>) legacy.get(0)).get());
+        legacy.removeIf(e -> ((java.util.function.Supplier<?>) e).get() == ore);
+        List<Holder<PlacedFeature>> left = modifier.getFeatures(GenerationStep.Decoration.UNDERGROUND_ORES);
+        assertEquals(1, left.size());
+        assertSame(other, left.get(0).value().feature().value());
+        // 1.18.2 code reads the biome's own holder
+        assertSame(left.get(0), forge.getFeatures(GenerationStep.Decoration.UNDERGROUND_ORES).get(0));
+    }
+
     /** What 1.16's {@code generation.getFeatures(step).add(() -> feature)} does after translation (the list is raw to the mod). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void addSupplier(List<?> list, java.util.function.Supplier<ConfiguredFeature<?, ?>> feature) {

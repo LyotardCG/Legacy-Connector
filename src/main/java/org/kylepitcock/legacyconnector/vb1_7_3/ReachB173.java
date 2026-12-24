@@ -74,7 +74,7 @@ public final class ReachB173 {
         // Reuse pending original inventory edits in an active callback; never refresh that view midway through it.
         if(actor==null||actor.mcc$modern!=player)actor=PlayerViewB173.of(player);
         var stack=actor.inventory.getSelectedItem();
-        var minecraft=Minecraft.mcc$instance();var previousWorld=minecraft.world;
+        var minecraft=Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
         try(var context=Minecraft.mcc$context(actor.world,actor)){
             var desired=REGISTRY.resolve(stack,handler->{
                 Desired[] value={new Desired(null,null)};
@@ -84,7 +84,7 @@ public final class ReachB173 {
             });
             apply(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE),desired.block,Attributes.BLOCK_INTERACTION_RANGE.value().getDefaultValue());
             apply(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE),desired.entity,Attributes.ENTITY_INTERACTION_RANGE.value().getDefaultValue());
-        }finally{minecraft.world=previousWorld;}
+        }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}
     }
     static void apply(AttributeInstance attribute,Float requested,double nativeDefault){
         if(attribute==null)return;

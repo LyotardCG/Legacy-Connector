@@ -28,6 +28,13 @@ public final class LegacyJar {
     public String sourceVersionDetail;
     public char notchSide = 'c';
     public final List<LegacyModDecl> mods = new ArrayList<>();
+    /** ModLauncher transformation service classes of a 1.20.1 service jar without mod metadata ({@code transform.LegacyServices1201}); run by the runtime. */
+    public final List<String> transformationServices = new ArrayList<>();
+    /**
+     * The id of a service jar without mod metadata (its manifest's {@code Automatic-Module-Name}, else {@code Implementation-Title}, lower case),
+     * so that the engine list can name it (MixinBootstrap, SerializationIsBad); null for other jars.
+     */
+    public String serviceId;
     /** Value of the FMLCorePlugin manifest attribute, if the jar ships a coremod. */
     public String coreModClass;
     public boolean coreModContainsMod;
@@ -36,6 +43,13 @@ public final class LegacyJar {
      * {@code NEIModContainer}) as the mod, so other mods depend on that id and a library bridge replaces it by it.
      */
     public final List<String> containerModIds = new ArrayList<>();
+    /**
+     * A jar without {@code @Mod} whose coremod plugin names a {@code DummyModContainer} with a constant mod id ({@link CoreModContainers}): FML
+     * 1.7.10 listed that container as a mod (Player API's {@code PlayerAPIContainer}). The translated jar lists it as a mod too, with an entrypoint
+     * that does nothing (the plugin runs its container), so the jar is a mod file whose mixin configs NeoForge registers. Null otherwise, and
+     * when a real {@code @Mod} or a modern mod of the pack has the id.
+     */
+    public LegacyModDecl containerMod;
     public String tweakClass;
     public String mixinConfigs;
     /** Resource names of the mixin configs of the translated jar that NeoForge should register ({@code [[mixins]]}); set by the transformer. */
@@ -83,7 +97,7 @@ public final class LegacyJar {
         if (dir == null) return p;
         String name = p.getFileName().toString();
         List<Path> candidates = new ArrayList<>();
-        for (String v : new String[] {"1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.11.2", "1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1", "b1.7.3"}) candidates.add(dir.resolve(v).resolve(name));
+        for (String v : new String[] {"1.4.7", "1.5.2", "1.6.4", "1.7.10", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.15.2", "1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1", "b1.7.3"}) candidates.add(dir.resolve(v).resolve(name));
         if (dir.getParent() != null) candidates.add(dir.getParent().resolve(name));
         for (Path c : candidates) {
             if (Files.exists(c)) {
@@ -97,5 +111,10 @@ public final class LegacyJar {
     /** A jar with no {@code @Mod} class has nothing the shim can bootstrap. */
     public boolean hasMods() {
         return !mods.isEmpty();
+    }
+
+    /** The mods the jar lists: its {@code @Mod}s, or its coremod's mod container ({@link #containerMod}) when it has none. */
+    public List<LegacyModDecl> listedMods() {
+        return mods.isEmpty() && containerMod != null ? List.of(containerMod) : mods;
     }
 }

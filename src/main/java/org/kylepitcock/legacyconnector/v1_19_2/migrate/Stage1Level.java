@@ -31,6 +31,11 @@ public final class Stage1Level {
         entity.setOnGround(value);
     }
 
+    /** One coordinate of a subclass's {@code super(double, double, double)} of Vec3i/BlockPos (floored, as 1.19.2 did; the @special rows). */
+    public static int floor(double v) {
+        return Mth.floor(v);
+    }
+
     /** {@code new Vec3i(double, double, double)} (floored; removed in 1.19.3). */
     public static Vec3i newVec3i(double x, double y, double z) {
         return new Vec3i(Mth.floor(x), Mth.floor(y), Mth.floor(z));

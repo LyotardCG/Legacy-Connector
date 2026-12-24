@@ -1,0 +1,5 @@
+# Host (game library) types that are an interface in 1.20.1 and a class in 1.21.1, or the other way round. A legacy call keeps the kind its
+# compiler saw (invokeinterface on a type that is a record now throws IncompatibleClassChangeError); Forge1201Transformer runs InterfaceFlags
+# with these kinds (Mc1201Hierarchy.exactInterface). Columns: class, its 1.21.1 kind (class | interface).
+# authlib 4 (1.20.1): interface Environment; authlib 6 (1.21.1): record Environment
+com/mojang/authlib/Environment	class

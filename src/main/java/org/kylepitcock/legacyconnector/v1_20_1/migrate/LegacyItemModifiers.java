@@ -17,11 +17,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@code defaultModifiers} multimap of 1.20.1's {@code SwordItem} and {@code DiggerItem}: the weapon's or tool's main-hand modifiers, which mods widen
+ * The {@code defaultModifiers} multimap of 1.20.1's {@code SwordItem}, {@code DiggerItem} and {@code TridentItem}: the weapon's or tool's main-hand modifiers, which mods widen
  * and extend in their item's constructor (an extra attribute next to the attack damage and speed). 1.21.1 keeps them in the item's default
  * {@code attribute_modifiers} component. A write is kept here and becomes that component in {@link ModifyDefaultComponentsEvent}, the way a native mod
  * changes an item's default components; the attributes are looked up there, when every mod's attributes are registered. A read answers the map written
- * last, or the item's component.
+ * last, or the item's component. A write after the components were built replaces the item's default components (stacks made from then on).
  */
 public final class LegacyItemModifiers {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ItemModifiers1201");
@@ -47,7 +47,11 @@ public final class LegacyItemModifiers {
     /** A write of {@code defaultModifiers}: the item's main-hand modifiers become the map's. */
     public static void set(Object item, Multimap<Attribute, AttributeModifier> map) {
         if (applied) {
-            LOG.warn("{} set its default attribute modifiers after the default components were built; the change is not applied", item);
+            // 1.20.1 read the field live: a late write (a script mod's item modification runs after common setup) still counts, for stacks made from now on
+            net.minecraft.core.component.DataComponentPatch patch = net.minecraft.core.component.DataComponentPatch.builder()
+                    .set(DataComponents.ATTRIBUTE_MODIFIERS, build(List.copyOf(map.entries()))).build();
+            if (net.neoforged.neoforge.internal.RegistrationEvents.canModifyComponents()) ((Item) item).modifyDefaultComponentsFrom(patch);
+            else ItemComponentFields1201.applyLate((Item) item, patch, "defaultModifiers");
             return;
         }
         PENDING.put((Item) item, List.copyOf(map.entries()));

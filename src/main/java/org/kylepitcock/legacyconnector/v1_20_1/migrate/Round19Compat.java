@@ -46,6 +46,47 @@ public final class Round19Compat {
         return trident.getPickupItemStackOrigin();
     }
 
+    /**
+     * 1.20.1 {@code AnvilMenu.setMaximumCost(int)}: 1.21.1 takes a long ({@code setMaximumCost(long)}, clamped to an int there), so a menu that resets the
+     * cost after its result is taken reaches it this way.
+     */
+    public static void setMaximumCost(net.minecraft.world.inventory.AnvilMenu menu, int cost) {
+        menu.setMaximumCost(cost);
+    }
+
+    /**
+     * 1.20.1 {@code BannerBlockEntity.fromItem(ItemStack)}: took the patterns and custom name of a banner item and kept the base color. 1.21.1's
+     * {@code fromItem(stack, color)} sets the color and then applies the stack's components ({@code applyComponentsFromItemStack}), which is the rest.
+     */
+    public static void bannerFromItem(net.minecraft.world.level.block.entity.BannerBlockEntity banner, ItemStack stack) {
+        banner.applyComponentsFromItemStack(stack);
+    }
+
+    /**
+     * A write of {@code ThrownTrident.tridentItem} (a mod sets the stack of a trident it built itself, by reflection): AbstractArrow's pickup stack in
+     * 1.21.1 ({@code setPickupItemStack}, which keeps the default trident for an empty stack as 1.21.1 does). Like the 1.20.1 write, loyalty and foil, which
+     * the constructors take from the stack, stay as they were.
+     */
+    public static void setTridentItem(ThrownTrident trident, ItemStack stack) {
+        try {
+            SET_PICKUP.invoke((net.minecraft.world.entity.projectile.AbstractArrow) trident, stack);
+        } catch (Throwable t) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Compat").warn("ThrownTrident.tridentItem write not applied", t);
+        }
+    }
+
+    private static final java.lang.invoke.MethodHandle SET_PICKUP = setPickup();
+
+    private static java.lang.invoke.MethodHandle setPickup() {
+        try {
+            return java.lang.invoke.MethodHandles.privateLookupIn(net.minecraft.world.entity.projectile.AbstractArrow.class, java.lang.invoke.MethodHandles.lookup())
+                    .findVirtual(net.minecraft.world.entity.projectile.AbstractArrow.class, "setPickupItemStack",
+                            java.lang.invoke.MethodType.methodType(void.class, ItemStack.class));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** {@code GameTestHelper.makeMockPlayer()}: the 1.20.1 mock player was a creative one. */
     public static Player makeMockPlayer(GameTestHelper helper) {
         return helper.makeMockPlayer(GameType.CREATIVE);
@@ -138,5 +179,24 @@ public final class Round19Compat {
         var trigger = new net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger();
         TRIGGER_IDS.put(trigger, id);
         return trigger;
+    }
+
+    /**
+     * {@code new ItemUsedOnLocationTrigger.TriggerInstance(player, location, item)}, the item-on-block condition's constructor from 1.16
+     * ({@code RightClickBlockWithItemTrigger.Instance}) to 1.19.2 ({@code ItemInteractWithBlockTrigger}): 1.19.4 folded the location and the item into one
+     * loot context predicate, as vanilla's {@code itemUsedOnBlock(location, tool)} still builds it (a {@code LocationCheck} and a {@code MatchTool}). A
+     * null or absent part checks nothing, as the old {@code ANY} did. The condition is marked as the item-used-on-block trigger's for advancement builders.
+     */
+    public static net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger.TriggerInstance newItemUsedOnBlockInstance(
+            net.minecraft.advancements.critereon.ContextAwarePredicate player, net.minecraft.advancements.critereon.LocationPredicate location,
+            net.minecraft.advancements.critereon.ItemPredicate item) {
+        java.util.List<net.minecraft.world.level.storage.loot.predicates.LootItemCondition> checks = new java.util.ArrayList<>(2);
+        if (location != null) checks.add(new net.minecraft.world.level.storage.loot.predicates.LocationCheck(java.util.Optional.of(location),
+                net.minecraft.core.BlockPos.ZERO));
+        if (item != null) checks.add(new net.minecraft.world.level.storage.loot.predicates.MatchTool(java.util.Optional.of(item)));
+        var instance = new net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger.TriggerInstance(java.util.Optional.ofNullable(player),
+                checks.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(net.minecraft.advancements.critereon.ContextAwarePredicate.create(
+                        checks.toArray(new net.minecraft.world.level.storage.loot.predicates.LootItemCondition[0]))));
+        return Round6Compat.condition(net.minecraft.advancements.CriteriaTriggers.ITEM_USED_ON_BLOCK.createCriterion(instance));
     }
 }

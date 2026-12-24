@@ -123,4 +123,53 @@ class RecipeCompatTest {
         ingredient.acknowledge();
         assertFalse(ingredient.checkInvalidation());
     }
+    /** A reshaped file of a type the hosted legacy mod serializes is read back in its mod's shape; one a 1.21.1 serializer reads stays reshaped. */
+    @Test
+    void hostedSerializersFilesKeepTheirModsShape() {
+        com.google.gson.JsonObject hosted = com.google.gson.JsonParser.parseString(
+                "{\"type\":\"examplemod:mixing\",\"results\":[{\"id\":\"examplemod:honey\",\"amount\":1000}],"
+                        + "\"neoforge:conditions\":[{\"type\":\"neoforge:mod_loaded\",\"modid\":\"examplemod\"}],"
+                        + "\"legacyconnector:original\":{\"results\":[{\"fluid\":\"examplemod:honey\",\"amount\":1000}]}}").getAsJsonObject();
+        com.google.gson.JsonObject modern = com.google.gson.JsonParser.parseString(
+                "{\"type\":\"othermod:mixing\",\"results\":[{\"id\":\"othermod:honey\",\"amount\":1000}],"
+                        + "\"legacyconnector:original\":{\"results\":[{\"fluid\":\"othermod:honey\",\"amount\":1000}]}}").getAsJsonObject();
+        Map<ResourceLocation, com.google.gson.JsonElement> files = new java.util.HashMap<>();
+        files.put(ResourceLocation.fromNamespaceAndPath("examplemod", "honey"), hosted);
+        files.put(ResourceLocation.fromNamespaceAndPath("othermod", "honey"), modern);
+        RecipeCompat.useHostedOriginals(files, type -> type.startsWith("examplemod:"));
+
+        assertEquals("examplemod:mixing", hosted.get("type").getAsString());
+        assertEquals("examplemod:honey", hosted.getAsJsonArray("results").get(0).getAsJsonObject().get("fluid").getAsString());
+        assertFalse(hosted.has("legacyconnector:original"));
+        assertTrue(hosted.has("neoforge:conditions"));
+        assertTrue(modern.has("legacyconnector:original"));
+        assertEquals("othermod:honey", modern.getAsJsonArray("results").get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    /**
+     * ATM9 census: Theurgy's calcination recipes guarded by {@code not tag_empty} (even of {@code minecraft:dirt}) were missing in the pack. KubeJS reads
+     * Forge's {@code RecipeManager.context} once, when the server's resources are created, and tests every recipe's conditions with it during the reload;
+     * NeoForge injects the context only when the reload starts, so what it read was {@code IContext.EMPTY}. The context read early sees the tags the
+     * manager gets later.
+     */
+    @Test
+    void aRecipeManagerContextReadBeforeTheReloadSeesItsTags() {
+        var manager = new RecipeManager(RegistryAccess.EMPTY);
+        var early = RecipeCompat.recipeManagerContext(manager);
+        var dirt = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, ResourceLocation.withDefaultNamespace("dirt"));
+        net.minecraft.core.Holder<Item> holder = net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(Items.DIRT);
+        var loaded = new net.neoforged.neoforge.common.conditions.ICondition.IContext() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T> Map<ResourceLocation, java.util.Collection<net.minecraft.core.Holder<T>>> getAllTags(
+                    net.minecraft.resources.ResourceKey<? extends net.minecraft.core.Registry<T>> registry) {
+                return registry.equals(net.minecraft.core.registries.Registries.ITEM)
+                        ? Map.of(dirt.location(), List.of((net.minecraft.core.Holder<T>) (Object) holder)) : Map.of();
+            }
+        };
+        var notEmpty = new net.neoforged.neoforge.common.conditions.NotCondition(new net.neoforged.neoforge.common.conditions.TagEmptyCondition(dirt.location()));
+        manager.injectContext(loaded, RegistryAccess.EMPTY);
+        assertTrue(notEmpty.test(early), "a context read before the reload tests against the tags injected later");
+        assertEquals(1, early.getTag(dirt).size());
+    }
 }

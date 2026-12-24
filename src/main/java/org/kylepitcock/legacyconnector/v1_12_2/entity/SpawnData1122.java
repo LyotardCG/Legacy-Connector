@@ -2,12 +2,18 @@ package org.kylepitcock.legacyconnector.v1_12_2.entity;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData;
+import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.IThrowableEntity;
 import org.slf4j.LoggerFactory;
 
 /**
  * Spawn data of 1.12.2 hosts: the legacy class name for the fallback types (whose client-side host cannot know it otherwise), then
- * the initial legacy data-manager entries, then the payload of a legacy {@code IEntityAdditionalSpawnData}, length-prefixed so a mod that reads a different amount than it wrote
- * cannot corrupt the packet.
+ * the thrower of an FML {@code IThrowableEntity}, then the initial legacy data-manager entries, then the payload of a legacy
+ * {@code IEntityAdditionalSpawnData}, length-prefixed so a mod that reads a different amount than it wrote cannot corrupt the packet.
+ *
+ * <p>FML 1.12's entity spawn message carried the thrower's entity id for every {@code IThrowableEntity}, and the client called
+ * {@code setThrower} with the entity of that id (null when the client has none) before the data-manager entries and {@code readSpawnData}.
+ * Without it a projectile's client copy has no thrower, and whatever it derives from the thrower on the client (a team colour of its
+ * particles, the shooter skipped by its own client-side hit test) comes out as for no thrower.
  */
 public final class SpawnData1122 {
     private SpawnData1122() {}
@@ -16,6 +22,7 @@ public final class SpawnData1122 {
         boolean fallback = Hosts1122.isFallback(host.mcc$self().getType());
         buf.writeBoolean(fallback);
         if (fallback) buf.writeUtf(legacy == null ? "" : legacy.getClass().getName());
+        buf.writeVarInt(throwerId(legacy));
         buf.writeNbt(legacy == null ? null : DataSync1122.encode(legacy));
         if (legacy instanceof IEntityAdditionalSpawnData data) {
             var payload = io.netty.buffer.Unpooled.buffer();
@@ -50,6 +57,7 @@ public final class SpawnData1122 {
                 }
             }
         }
+        applyThrower(legacy, host.mcc$self().level(), buf.readVarInt());
         var initialData = buf.readNbt();
         if (legacy != null) DataSync1122.apply(legacy, initialData);
         int length = buf.readVarInt();
@@ -62,6 +70,28 @@ public final class SpawnData1122 {
             payload.release();
         }
         return legacy;
+    }
+
+    /** The thrower's entity id an {@code IThrowableEntity} is sent with, -2 for no thrower, -1 for an entity that is not one. */
+    static int throwerId(Entity legacy) {
+        if (!(legacy instanceof IThrowableEntity throwable)) return -1;
+        try {
+            Entity thrower = throwable.getThrower();
+            return thrower == null ? -2 : thrower.getEntityId();
+        } catch (RuntimeException | LinkageError e) {
+            return -2;
+        }
+    }
+
+    /** Client: FML's {@code setThrower} with the entity of the sent id, null when the client has none of it or none was sent. */
+    static void applyThrower(Entity legacy, net.minecraft.world.level.Level level, int id) {
+        if (id == -1 || !(legacy instanceof IThrowableEntity throwable)) return;
+        net.minecraft.world.entity.Entity modern = id < 0 || level == null ? null : level.getEntity(id);
+        try {
+            throwable.setThrower(modern == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern));
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Entities").debug("thrower of {} not applied: {}", legacy.getClass().getName(), e.toString());
+        }
     }
 
     /** 1.12's group spawn data ({@code IEntityLivingData}) carried through the modern {@code SpawnGroupData} of a spawn group. */

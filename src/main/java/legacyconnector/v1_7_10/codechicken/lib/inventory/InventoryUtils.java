@@ -103,6 +103,33 @@ public class InventoryUtils {
     }
 
     /** Takes up to {@code amount} items out of the slot; returns what was taken. */
+    /** Uses up one item of the slot: an item with a container (a bucket of something) leaves its container there. */
+    public static void consumeItem(IInventory inv, int slot) {
+        ItemStack stack = inv.getStackInSlot(slot);
+        if (stack == null) return;
+        legacyconnector.v1_7_10.net.minecraft.item.Item item = stack.getItem();
+        if (item != null && item.hasContainerItem(stack)) inv.setInventorySlotContents(slot, item.getContainerItem(stack));
+        else inv.decrStackSize(slot, 1);
+    }
+
+    /** Takes the slot's stack out of the inventory and returns it. */
+    public static ItemStack getStackInSlotOnClosing(IInventory inv, int slot) {
+        ItemStack stack = inv.getStackInSlot(slot);
+        inv.setInventorySlotContents(slot, null);
+        return stack;
+    }
+
+    /** Reads stacks written with a "Slot" short each (and the library's "Quantity" for stacks larger than a byte) into the array. */
+    public static void readItemStacksFromTag(ItemStack[] items, legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList tagList) {
+        for (int i = 0; i < tagList.tagCount(); i++) {
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag = tagList.getCompoundTagAt(i);
+            int slot = tag.getShort("Slot");
+            if (slot < 0 || slot >= items.length) continue;
+            items[slot] = ItemStack.loadItemStackFromNBT(tag);
+            if (items[slot] != null && tag.hasKey("Quantity")) ItemStack.mcc$set$stackSize(items[slot], tag.getInteger("Quantity"));
+        }
+    }
+
     public static ItemStack decrStackSize(IInventory inv, int slot, int amount) {
         return inv.decrStackSize(slot, amount);
     }

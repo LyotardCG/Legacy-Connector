@@ -24,6 +24,18 @@ class SoftShape1201Test {
     }
 
     @Test
+    void mixinAccessorNamesAreReadWithoutTheirModPrefix() {
+        assertEquals(new Decision(Treatment.DEFAULT, Answer.SET), d("modid_getReplaceableBlocks", "()Ljava/util/Set;"));
+        assertEquals(new Decision(Treatment.DEFAULT, Answer.LIST), d("modid$getEntries", "()Ljava/util/List;"));
+        assertEquals(Treatment.THROW, d("modid_createThing", "()Ljava/lang/Object;").treatment());
+        assertEquals(Treatment.THROW, d("modid_saveData", "()Ljava/lang/Object;").treatment());
+        // a prefix only counts when the rest is a known verb, and only a lower-case word before the first separator is a prefix
+        assertEquals(Treatment.THROW, d("frob_thing", "()Ljava/util/Set;").treatment());
+        assertEquals("Foo_getBar", SoftShape1201.withoutModPrefix("Foo_getBar"));
+        assertEquals("getBar", SoftShape1201.withoutModPrefix("mod2_getBar"));
+    }
+
+    @Test
     void voidMembersAreNoOpsExceptDataMovers() {
         assertEquals(Treatment.NOOP, d("addListener", "(Ljava/lang/Object;)V").treatment());
         assertEquals(Treatment.NOOP, d("onChanged", "()V").treatment());

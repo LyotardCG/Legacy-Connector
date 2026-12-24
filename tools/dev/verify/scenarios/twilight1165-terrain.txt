@@ -1,0 +1,21 @@
+# A 1.16 noise generator's super calls of its generation steps (1.16.5 Twilight Forest: its fillFromNoise override calls super.fillFromNoise, then
+# reshapes the terrain). The loader gives the mod's class the 1.21.1-shaped step, so the super call must reach NoiseBasedChunkGenerator's, not come
+# back to the mod's override (GeneratorBridge1165.superStep). The Twilight Forest dimension then has ground: solid columns under the player, grass
+# or dirt on top, no failure logged for the generator.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh twilight1165-terrain
+mods: 1.16.5 twilightforest-1.16.5
+cmd /gamemode creative @s
+cmd /execute in twilightforest:twilightforest run tp @s 0.5 120 0.5
+wait 160
+expect twilightforest:twilightforest :: String(mc.level.dimension().location())
+# columns of the 5x5 chunks around the player: the surface height of each (WORLD_SURFACE), how many stand above y 10, and the top blocks seen
+expect ^ground 25 of 25 :: (function(){ try { var H=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types').WORLD_SURFACE; var BP=Java.type('net.minecraft.core.BlockPos'); var ground=0, tops={}; for (var cx=-2; cx<=2; cx++) for (var cz=-2; cz<=2; cz++) { var x=cx*16+8, z=cz*16+8; var y=mc.level.getHeight(H, x, z); if (y > 10) ground++; var top=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.getKey(mc.level.getBlockState(new BP(x, y-1, z)).getBlock())); tops[top]=(tops[top]||0)+1; } return 'ground ' + ground + ' of 25 tops ' + JSON.stringify(tops); } catch (x) { return 'js error ' + x; } })()
+cmd /tp @s 0.5 100 0.5 0 60
+wait 20
+shot twilight1165-terrain
+logabsent failed in fillFromNoise
+logabsent failed in buildSurface
+logabsent super.fillFromNoise
+logabsent NoSuchMethodError

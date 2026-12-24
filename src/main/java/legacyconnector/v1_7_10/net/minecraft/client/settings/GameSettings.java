@@ -203,7 +203,7 @@ public class GameSettings {
         if (code == 0 || code < 0 && org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
         long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
         return code < 0
-            ? org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, code + 100) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+            ? org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window, code + 100)
             : legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.isKeyDown(code);
     }
 

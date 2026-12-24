@@ -1,0 +1,30 @@
+# 1.16.5 Connected Textures Mod hosted with a mod whose block models use its "ctm:ctm" model loader (Twilight Forest's ctm/* and castle block
+# models; force fields, whose textures carry CTM metadata: CTM wraps their models at the bake). The models must load through the hosted
+# loader, the wall of force fields is drawn by CTM's models, and the blocks draw in a world. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<dir with the ATM6 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh ctm1165
+mods: 1.16.5 CTM-MC1.16.1
+mods: 1.16.5 twilightforest-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 10
+cmd /setblock 0 149 3 twilightforest:castle_brick_frame
+cmd /setblock 1 149 3 twilightforest:castle_brick_frame
+cmd /setblock -1 149 3 twilightforest:giant_log
+cmd /setblock 2 149 3 twilightforest:fiery_block
+cmd /setblock -3 149 3 twilightforest:twilight_oak_door[half=lower]
+cmd /setblock -3 150 3 twilightforest:twilight_oak_door[half=upper]
+cmd /fill -2 151 6 3 153 6 twilightforest:force_field_purple
+wait 40
+expect ^ctm$ :: Java.type('team.chisel.ctm.client.model.AbstractCTMBakedModel').class.isInstance(mc.getBlockRenderer().getBlockModel(mc.level.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(0, 152, 6)))) ? 'ctm' : 'plain'
+expect Player :: mc.player == null ? "none" : "Player"
+shot ctm1165
+logabsent Failed to load model twilightforest
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError
+logabsent Legacy model loader ctm:ctm failed
+logabsent blockRenderChecks
+logabsent Unable to load model: 'minecraft:block/door
+logabsent cannot run here
+logabsent Reload listener CTMPackReloadListener
+logabsent atlas is not initialized
+logabsent ItemModelMesherForge

@@ -1,0 +1,20 @@
+# A 1.20.1 mod sends an enchantment library an IMC message carrying `new EnchantmentInstance(its enchantment, level cap)` while mods load. 1.20.1's
+# enchantments were static; 1.21.1's EnchantmentInstance constructor reads the enchantment's data, which only a loaded world has, so the message
+# failed ("has no registry yet") and the cap was not set. The layer builds the instance with its key, level and legacy weight.
+mods: 1.20.1 Apotheosis-1.20.1-7.4.8
+mods: 1.20.1 ApothicAttributes-1.20.1-1.3.7
+mods: 1.20.1 Placebo-1.20.1-8.6.3
+mods: 1.20.1 MythicBotany-1.20.1-4.0.4
+mods: 1.20.1 LibX-1.20.1-5.0.14
+mods: 1.20.1 Botania-1.20.1-450-FORGE
+mods: 1.20.1 Patchouli-1.20.1-84.1-FORGE
+mods: 1.20.1 curios-forge-5.14.1+1.20.1
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect ^caps [1-9] :: (function(){var M=Java.type('dev.shadowsoffire.apotheosis.ench.EnchModule');return 'caps '+M.ENCH_HARD_CAPS.size();})()
+# ATM9 O-H-4: the cap is keyed by the object the sender held while mods loaded. In a world the game hands a 1.20.1 mod the enchantment of the
+# registry entry (LegacyEnchantments.lookupLegacy, the way item enchantments reach legacy code): for a mod's own enchantment the very object it
+# registered, so the lookup Apotheosis makes in game finds the cap.
+expect ^HARDCAP found=true cap=[1-9][0-9]* same=true$ :: (function(){try{var M=Java.type('dev.shadowsoffire.apotheosis.ench.EnchModule');var L=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments');var RL=Java.type('net.minecraft.resources.ResourceLocation');var e=L.lookupLegacy(RL.fromNamespaceAndPath('mythicbotany','hammer_mobility'));if(e==null)return 'HARDCAP found=false';var k=null;var it=M.ENCH_HARD_CAPS.keySet().iterator();while(it.hasNext()){var x=it.next();if(x.equals(e))k=x;}return 'HARDCAP found=true cap='+M.ENCH_HARD_CAPS.getInt(e)+' same='+(k===e);}catch(ex){return 'ERR '+ex;}})()
+logabsent Exception thrown during IMC message with method set_ench_hard_cap
+logabsent has no registry yet

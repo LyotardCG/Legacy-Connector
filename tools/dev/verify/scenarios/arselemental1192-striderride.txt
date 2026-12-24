@@ -1,0 +1,35 @@
+# 1.19.2 Strider.travelWithInput / getMoveSpeed / getSteeringSpeed (removed with item-steered riding in 1.19.4; put back by StriderSteer1192Mixin and
+# E rows of mixin-targets.tsv) and Entity.getControllingPassenger() (1.19.2 mounts steerable). Ars Elemental's summoned strider is ridden with the
+# movement keys: its travel turns to the rider, sets its speed from getMoveSpeed and moves through super.travelWithInput with the rider's forward
+# input. A player rides it and walks forward (the movement key held for 60 ticks): it walks off along the rider's look. Control: a vanilla strider
+# ridden without a warped fungus on a stick, which 1.21.1 does not let the rider steer, stays put under the same key (without AI: a strider on
+# land wanders toward lava by itself, 3.6 blocks in one run with performance mods).
+mods: 1.19.2 ars_elemental-1.19.2
+mods: 1.19.2 ars_nouveau-1.19.2
+mods: 1.19.2 curios-forge-1.19.2
+mods: 1.19.2 Patchouli-1.19.2
+mods: 1.19.2 geckolib-forge-1.19
+wait 40
+cmd /summon ars_elemental:summon_strider 30.5 -60 30.5 {left:6000}
+cmd /summon minecraft:strider 30.5 -60 70.5 {Saddle:1b,NoAI:1b}
+wait 20
+expect ^MOUNTED ok=true controller=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var p=server.getPlayerList().getPlayers().get(0);p.stopRiding();var d=null;var it=lv.getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(BR.ENTITY_TYPE.getKey(e.getType()).toString()=='ars_elemental:summon_strider'){d=e;break;}}if(d==null)return 'NO MOUNT';p.teleportTo(d.getX(),d.getY(),d.getZ());var ok=p.startRiding(d,true);return 'MOUNTED ok='+ok+' controller='+(d.getControllingPassenger()===p);}catch(x){return 'ERR '+x;}}})).get()
+expect ^FACE true$ :: (function(){var p=Java.type('net.minecraft.client.Minecraft').getInstance().player;p.setYRot(-90);p.setXRot(0);return 'FACE '+(p.getVehicle()!=null);})()
+wait 20
+expect ^SUMMON MARK$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');S.setProperty('lc.x0',''+v.getX());return 'SUMMON MARK';})()
+walk forward 60
+expect ^SUMMON MOVED far [0-9.]+$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');var d=Math.abs(v.getX()-parseFloat(S.getProperty('lc.x0')));return 'SUMMON MOVED '+(d>=2?'far':(d>=0.3?'some':'none'))+' '+d.toFixed(2);})()
+expect ^MOUNTED ok=true controller=(true|false)$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var p=server.getPlayerList().getPlayers().get(0);p.stopRiding();var d=null;var it=lv.getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(BR.ENTITY_TYPE.getKey(e.getType()).toString()=='minecraft:strider'){d=e;break;}}if(d==null)return 'NO MOUNT';p.teleportTo(d.getX(),d.getY(),d.getZ());var ok=p.startRiding(d,true);return 'MOUNTED ok='+ok+' controller='+(d.getControllingPassenger()===p);}catch(x){return 'ERR '+x;}}})).get()
+expect ^FACE true$ :: (function(){var p=Java.type('net.minecraft.client.Minecraft').getInstance().player;p.setYRot(-90);p.setXRot(0);return 'FACE '+(p.getVehicle()!=null);})()
+wait 20
+expect ^VANILLA MARK$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');S.setProperty('lc.x0',''+v.getX());return 'VANILLA MARK';})()
+walk forward 60
+expect ^VANILLA MOVED none [0-9.]+$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');var d=Math.abs(v.getX()-parseFloat(S.getProperty('lc.x0')));return 'VANILLA MOVED '+(d>=2?'far':(d>=0.3?'some':'none'))+' '+d.toFixed(2);})()
+logabsent (?i)soft link.*Strider|NoSuchMethodError.*travelWithInput|AbstractMethodError
+# ATM8 soft links: Ars Nouveau's glyph unlock screen fills its tooltip boxes with 1.19.2's static GuiComponent.fillGradient(matrix, buffer, ...)
+# called through its own class; the GuiComponent fan-out rows send it to the layer's helper. The screen opens and draws with nothing soft-linked.
+expect ^GLYPHMENU open=true$ :: (function(){try{var G=Java.type('com.hollingsworth.arsnouveau.client.gui.book.GlyphUnlockMenu');mc.setScreen(new G(mc.player.blockPosition()));return 'GLYPHMENU open='+(mc.screen instanceof G);}catch(e){return 'ERR '+e;}})()
+wait 20
+shot glyphmenu
+expect ^GLYPHMENU still=true$ :: (function(){try{var G=Java.type('com.hollingsworth.arsnouveau.client.gui.book.GlyphUnlockMenu');var r='GLYPHMENU still='+(mc.screen instanceof G);mc.setScreen(null);return r;}catch(e){return 'ERR '+e;}})()
+logabsent Soft-linked symbol executed.*(fillGradient|GlyphUnlockMenu)

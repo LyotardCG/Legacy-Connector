@@ -171,6 +171,8 @@ public final class FluidBridge {
                     if (f instanceof net.minecraft.world.level.material.FlowingFluid flowing && flowing.getSource() != f) continue;
                     var key = e.getKey().location();
                     idx.putIfAbsent(key.getPath().replace('/', '_'), f);
+                    // legacy names had no separators: Forestry's "seedoil" is forestry:seed_oil
+                    idx.putIfAbsent(key.getPath().replace("/", "").replace("_", ""), f);
                     idx.put(key.getNamespace() + "_" + key.getPath().replace('/', '_'), f);
                     idx.put(key.toString(), f);
                 }
@@ -192,6 +194,11 @@ public final class FluidBridge {
         private final Fluid modern;
         private legacyconnector.v1_7_10.net.minecraft.util.IIcon still;
         private legacyconnector.v1_7_10.net.minecraft.util.IIcon flowing;
+
+        /** The modern fluid this one stands for. */
+        public Fluid modern() {
+            return modern;
+        }
 
         ModernMirrorFluid(String name, Fluid modern) {
             super(name);
@@ -241,6 +248,11 @@ public final class FluidBridge {
                 return 0xFFFFFF;
             }
         }
+    }
+
+    /** Whether the fluid type is the one this bridge made for a legacy fluid. */
+    public static boolean isHostedType(net.minecraftforge.fluids.FluidType type) {
+        return type instanceof LegacyFluidType;
     }
 
     /** The modern fluid of a legacy one, or null. */
@@ -554,6 +566,25 @@ public final class FluidBridge {
                     .density(legacy.getDensity()).temperature(legacy.getTemperature()).viscosity(legacy.getViscosity())
                     .lightLevel(Math.max(0, Math.min(15, legacy.getLuminosity()))).canSwim(false).canDrown(false).supportsBoating(false));
             this.name = name;
+        }
+
+        // what a legacy script set on the legacy fluid after it was built (core/scripts/ScriptLegacyProperties): every reading asks it
+        @Override
+        public int getTemperature() {
+            var legacy = FluidRegistry.getFluid(name);
+            return legacy == null ? super.getTemperature() : legacy.getTemperature();
+        }
+
+        @Override
+        public int getDensity() {
+            var legacy = FluidRegistry.getFluid(name);
+            return legacy == null ? super.getDensity() : legacy.getDensity();
+        }
+
+        @Override
+        public int getViscosity() {
+            var legacy = FluidRegistry.getFluid(name);
+            return legacy == null ? super.getViscosity() : Math.max(1, legacy.getViscosity());
         }
 
         @Override

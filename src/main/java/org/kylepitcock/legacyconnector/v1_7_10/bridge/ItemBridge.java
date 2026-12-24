@@ -123,7 +123,9 @@ public final class ItemBridge {
             }
             int colon = name.indexOf(':');
             String domain = colon < 0 ? null : name.substring(0, colon);
-            if (domain == null || domain.equals("minecraft") || item instanceof ItemBlock) return false;
+            if (item instanceof ItemBlock || domain != null && domain.equals("minecraft")) return false;
+            // an unprefixed name written by a mod (MCreator's Item.itemRegistry.addObject(id, "Can", item)) belongs to that mod, as through GameRegistry
+            if (domain == null && (LegacyModContainer1710.active() == null || byName("minecraft:" + name) != null)) return false; // a vanilla name is a swap
             register(item, name.substring(colon + 1), domain);
             return true;
         } catch (RuntimeException | LinkageError e) {
@@ -140,7 +142,7 @@ public final class ItemBridge {
 
 
     /** 1.7.10 runtime classes of vanilla items whose declared type is less specific (mods cast to these). */
-    private static final Map<String, String> RUNTIME_CLASSES = Map.ofEntries(
+    static final Map<String, String> RUNTIME_CLASSES = Map.ofEntries(
             Map.entry("apple", "ItemFood"),
             Map.entry("baked_potato", "ItemFood"),
             Map.entry("bed", "ItemBed"),
@@ -295,6 +297,8 @@ public final class ItemBridge {
         return declared;
     }
 
+    private static final java.util.Set<String> WITHOUT_WRAPPER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     @SuppressWarnings("unchecked")
     public static synchronized <T extends Item> T vanilla(String legacyName, Class<T> type) {
         String full = legacyName.indexOf(':') < 0 ? "minecraft:" + legacyName : legacyName;
@@ -307,6 +311,8 @@ public final class ItemBridge {
             try {
                 c = cls.getConstructor(VanillaInfo.class);
             } catch (NoSuchMethodException e) {
+                // a hand-written legacy class without the wrapper constructor must not turn into a plain Item unnoticed (mods' instanceof checks fail)
+                if (cls != type && WITHOUT_WRAPPER.add(cls.getName())) LOG.warn("Vanilla item {} needs {} but it has no VanillaInfo constructor: a plain {} is used", full, cls.getName(), type.getName());
                 c = type.getConstructor(VanillaInfo.class);
             }
             T item = c.newInstance(new VanillaInfo(full, id, null));
@@ -435,6 +441,51 @@ public final class ItemBridge {
         return item;
     }
 
+    /** Wrappers made by {@link #wrapLate}: their modern items by meta, filled by {@link #bindLate}. */
+    private static final Map<Item, net.minecraft.world.item.Item[]> LATE = new IdentityHashMap<>();
+
+    /**
+     * A legacy item with {@code metas} subtypes whose modern items are not registered yet: a stand-in's item for a library hosted at another
+     * version, whose items exist only after that version's registry events, while this version's mods look them up in preInit
+     * ({@code GameRegistry.findItem}) to build stacks. Until {@link #bindLate} a subtype stands for a barrier; stacks keep the wrapper and meta.
+     */
+    public static synchronized Item wrapLate(String legacyName, int metas) {
+        net.minecraft.world.item.Item[] slots = new net.minecraft.world.item.Item[Math.max(1, metas)];
+        java.util.Arrays.fill(slots, net.minecraft.world.item.Items.BARRIER);
+        Item item = new Item(new VanillaInfo(legacyName, -1, slots));
+        LATE.put(item, slots);
+        initVanilla(item, item.mcc$vanilla);
+        index(legacyName, nextId++, item);
+        return item;
+    }
+
+    /** Binds subtype {@code meta} of a {@link #wrapLate} wrapper to its modern item; false when it is not such a wrapper or out of range. */
+    public static synchronized boolean bindLate(Item wrapper, int meta, net.minecraft.world.item.Item modern) {
+        net.minecraft.world.item.Item[] slots = LATE.get(wrapper);
+        if (slots == null || modern == null || meta < 0 || meta >= slots.length) return false;
+        slots[meta] = modern;
+        SUBTYPE_REVERSE.putIfAbsent(modern, new Object[] {wrapper, meta});
+        LEGACY_OF_MODERN.clear();
+        cacheGeneration++;
+        return true;
+    }
+
+    /** After binding: subtypes left unbound stand for the first bound one, and the stack size and damage are read again. */
+    public static synchronized void finishLate(Item wrapper) {
+        net.minecraft.world.item.Item[] slots = LATE.get(wrapper);
+        if (slots == null) return;
+        net.minecraft.world.item.Item first = null;
+        for (net.minecraft.world.item.Item m : slots) if (m != net.minecraft.world.item.Items.BARRIER) {
+            first = m;
+            break;
+        }
+        if (first == null) return;
+        for (int i = 0; i < slots.length; i++) if (slots[i] == net.minecraft.world.item.Items.BARRIER) slots[i] = first;
+        initVanilla(wrapper, wrapper.mcc$vanilla);
+        LEGACY_OF_MODERN.clear();
+        cacheGeneration++;
+    }
+
     /** The modern item a wrapper stands for at {@code meta}, or null when it has none fixed (vanilla flattening decides). */
     private static net.minecraft.world.item.Item fixedModern(VanillaInfo info, int meta) {
         if (info.modern() instanceof net.minecraft.world.item.Item m) return m;
@@ -445,7 +496,13 @@ public final class ItemBridge {
         return null;
     }
 
-    public static synchronized void register(Item item, String name, String modId) {
+    public static void register(Item item, String name, String modId) {
+        // a numeric-id mod's item that replaced another mod's item on its id runs in that item's modern items (ItemSwaps164), outside this lock
+        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.adoptOnRegister(item)) return;
+        registerLocked(item, name, modId);
+    }
+
+    private static synchronized void registerLocked(Item item, String name, String modId) {
         if (item.mcc$vanilla != null && item.mcc$vanilla.modern() != null && NAMES.containsKey(item)) {
             // a bridge's wrapper of a native modern item: only the mod's own name is new
             LegacyModContainer1710 active = LegacyModContainer1710.active();
@@ -491,10 +548,12 @@ public final class ItemBridge {
             BlockBridge.aliasRenamed(BuiltInRegistries.ITEM, derivedVariant(derivedBase, meta), variantId(item, base, meta));
         }
         Runnable growItem = () -> {
-            for (int meta : discoverMetas(item)) {
+            Item runs = RUNS_AS.getOrDefault(item, item); // after a swap (adoptModItem) new variants run the replacement
+            for (int meta : discoverMetas(runs)) {
                 if (item.mcc$variants.containsKey(meta)) continue;
-                LegacyItemAdapter adapter = new LegacyItemAdapter(item, meta, properties(item));
+                LegacyItemAdapter adapter = new LegacyItemAdapter(runs, meta, properties(runs));
                 item.mcc$variants.put(meta, LegacyRegistrar.register(BuiltInRegistries.ITEM, variantId(item, base, meta), adapter));
+                if (runs != item) runs.mcc$variants.put(meta, item.mcc$variants.get(meta));
                 BlockBridge.aliasRenamed(BuiltInRegistries.ITEM, derivedVariant(derivedBase, meta), variantId(item, base, meta));
             }
         };
@@ -509,7 +568,7 @@ public final class ItemBridge {
     /**
      * Items a numeric-id mod (1.4.7 to 1.6.4) constructed with {@code new Item(id)} and never passed to a registry: before 1.7 nothing
      * required it (the constructor put the item in {@code Item.itemsList}; More Swords never registers its swords). They are registered under
-     * their unlocalized name for the mod whose package owns the class.
+     * their unlocalized name for the mod whose phase constructed them (see {@link BlockBridge#implicitOwner}).
      */
     public static synchronized int registerImplicit() {
         int[] total = {0};
@@ -526,9 +585,7 @@ public final class ItemBridge {
         for (int id = 256; id < list.length; id++) {
             Item item = list[id];
             if (item == null || item instanceof ItemBlock || NAMES.containsKey(item) || !item.mcc$variants.isEmpty()) continue;
-            // an instance of a shim class itself (new Item(id), new ItemFood(...)): owned by the mod whose phase constructed it, if any
-            var owner = item.getClass().getName().startsWith("legacyconnector.") ? legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(item)
-                    : BlockBridge.ownerOf(item.getClass());
+            var owner = BlockBridge.implicitOwner(item);
             if (owner == null) continue;
             String name = null;
             try {
@@ -1270,6 +1327,23 @@ public final class ItemBridge {
 
     // ------------------------------------------------------------------ legacy <-> modern stacks
 
+    /** The registered item whose name, compared without case, underscores and dots, is {@code namespace:path} (another version's name for it). */
+    static synchronized Item byLooseName(String namespace, String path) {
+        String want = loose(path);
+        for (Map.Entry<String, Item> e : BY_NAME.entrySet()) {
+            String n = e.getKey();
+            int c = n.indexOf(':');
+            if (c < 0 || !loose(n.substring(c + 1)).equals(want)) continue;
+            String domain = n.substring(0, c);
+            if (domain.equalsIgnoreCase(namespace) || org.kylepitcock.legacyconnector.core.Ids.modernModId(domain).equals(namespace)) return e.getValue();
+        }
+        return null;
+    }
+
+    private static String loose(String s) {
+        return s.replace("_", "").replace(".", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
     public static net.minecraft.world.item.ItemStack toModern(Item item, int count, int meta) {
         if (item == null) return net.minecraft.world.item.ItemStack.EMPTY;
         if (item == discovering) {
@@ -1676,7 +1750,7 @@ public final class ItemBridge {
     /**
      * Mirrors the legacy ench / StoredEnchantments list of a stack into the modern enchantment component for the vanilla
      * enchantments (numeric ids), so tooltips, the anvil and combat see what legacy code (ItemStack.addEnchantment,
-     * EnchantmentHelper.setEnchantments, chest loot) added. Mod enchantments stay in the tag only.
+     * EnchantmentHelper.setEnchantments, chest loot) added. A mod's enchantment goes along as its generated modern twin (Enchantments1710).
      */
     public static void syncEnchantments(ItemStack legacy, boolean stored) {
         try {
@@ -1707,8 +1781,12 @@ public final class ItemBridge {
         for (var entry : net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(stack).entrySet()) {
             var key = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.getKey(entry.getKey());
             // only enchantments 1.7.10 had: legacy code indexes Enchantment.enchantmentsList with the id, and the -1 written for the rest
-            // (mending, other mods' enchantments) threw in every tooltip handler that did (EnderCore). They stay on the modern stack.
+            // (mending, modern mods' enchantments; the layer's own mod enchantments have ids, Enchantments1710) threw in every tooltip handler that did (EnderCore). They stay on the modern stack.
             Integer id = key != null && "minecraft".equals(key.getNamespace()) ? ENCHANT_IDS.get(key.getPath()) : null;
+            if (id == null && key != null) {
+                int mod = Enchantments1710.legacyId(key);
+                if (mod >= 0) id = mod;
+            }
             if (id == null) continue;
             NBTTagCompound e = new NBTTagCompound();
             e.setShort("id", id.shortValue());
@@ -1894,6 +1972,99 @@ public final class ItemBridge {
         net.minecraft.world.item.Item modernItem() {
             return BlockBridge.toModern(block, 0).getBlock().asItem();
         }
+    }
+
+    /**
+     * A registry swap put {@code replacement} in {@code original}'s place: the original's item (its modern item unchanged) is the
+     * replacement's, and its item block points at the replacement unless the mod already pointed it elsewhere. Answers the item, or null.
+     */
+    public static synchronized Item adoptBlock(Block original, Block replacement) {
+        Item item = BLOCK_ITEMS.get(original);
+        if (item == null) return null;
+        BLOCK_ITEMS.put(replacement, item);
+        if (ITEM_BLOCKS.get(item) == original) ITEM_BLOCKS.put(item, replacement);
+        if (item instanceof ItemBlock ib && ib.mcc$block() == original) ib.mcc$setBlock(replacement);
+        cacheGeneration++;
+        return item;
+    }
+
+    /** Replaced mod items (registry or id-table swaps) to the item that runs in their place: {@link #adoptModItem}. */
+    private static final Map<Item, Item> RUNS_AS = new IdentityHashMap<>();
+
+    /**
+     * Makes {@code replacement} run in place of {@code original}, a mod item already hosted by modern items: a mod wrote its own item object over
+     * another mod's (a 1.7.10 registry write, a 1.6.4 {@code Item.itemsList} store or construct on a cleared id), and the game then ran the new
+     * object everywhere. Every modern item of the original (its variants, a deepslate ore's item) is rebound to the replacement
+     * ({@link LegacyItemAdapter#rebind}); the name, id, block and lookup tables answer the replacement. The modern items, their ids and every stack
+     * stay, so worlds are unaffected. What the replacement's constructor set that the modern item fixed at registration (stack size, durability)
+     * follows it while the default components are still open (they are built after common setup); attack and armor modifiers stay the original's.
+     * False when there is nothing to rebind (the original has no modern item, or the replacement has its own).
+     */
+    public static boolean adoptModItem(Item replacement, Item original) {
+        List<net.minecraft.world.item.Item> hosts = new ArrayList<>();
+        String name;
+        synchronized (ItemBridge.class) {
+            if (replacement == original || original.mcc$vanilla != null || replacement.mcc$vanilla != null || !replacement.mcc$variants.isEmpty()) return false;
+            java.util.Set<net.minecraft.world.item.Item> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            seen.addAll(original.mcc$variants.values());
+            for (var modern : BuiltInRegistries.ITEM) if (modern instanceof LegacyItemHolder h && h.legacyItem() == original) seen.add(modern);
+            for (var modern : seen) {
+                if (modern instanceof LegacyItemAdapter a && a.legacyItem() == original) a.rebind(replacement);
+                else if (modern instanceof LegacyBlockItemAdapter a && a.legacyItem() == original) a.rebind(replacement);
+                else continue;
+                hosts.add(modern);
+            }
+            if (hosts.isEmpty()) return false;
+            replacement.mcc$variants.putAll(original.mcc$variants);
+            RUNS_AS.replaceAll((from, to) -> to == original ? replacement : to);
+            RUNS_AS.put(original, replacement);
+            name = NAMES.get(original);
+            if (name != null) {
+                BY_NAME.put(name, replacement);
+                NAMES.put(replacement, name);
+            }
+            Integer id = IDS.get(original);
+            if (id != null) {
+                BY_ID.put(id, replacement);
+                IDS.put(replacement, id);
+                replacement.mcc$registeredIdPlusOne = id + 1;
+            }
+            int at = MOD_ITEMS.indexOf(original);
+            if (at >= 0) MOD_ITEMS.set(at, replacement);
+            Block block = ITEM_BLOCKS.get(original);
+            if (block != null) {
+                ITEM_BLOCKS.put(replacement, block);
+                if (BLOCK_ITEMS.get(block) == original) BLOCK_ITEMS.put(block, replacement);
+            }
+            Runnable grow = GROWERS.get(original);
+            if (grow != null) GROWERS.put(replacement, grow);
+            // Forge 1.20.1: stack size and durability are the item's own fields, and the attribute modifiers are asked of the item each time
+            // (defaultModifiers), so stacks made before the swap follow it too
+            try {
+                properties(replacement);
+                int damage = wornByDamage(replacement) ? replacement.getMaxDamage() : 0;
+                for (var modern : hosts) {
+                    modern.maxDamage = damage;
+                    modern.maxStackSize = damage > 0 ? 1 : Math.max(1, Math.min(99, replacement.getItemStackLimit()));
+                }
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Registry swap: the stack size and durability of {} could not be read: {}", replacement.getClass().getName(), e.toString());
+            }
+            LEGACY_OF_MODERN.clear();
+            cacheGeneration++;
+            IdCache.invalidate();
+        }
+        var active = LegacyModContainer1710.active();
+        String by = active != null ? active.getModId() : String.valueOf(BlockBridge.modIdOf(replacement.getClass()));
+        LOG.info("Registry swap: item {} now runs {} in place of {} (by {}; {} modern item(s){})", name != null ? name : "(unnamed)",
+                replacement.getClass().getName(), original.getClass().getName(), by, hosts.size(),
+                original.getClass().isInstance(replacement) ? "" : "; not a subclass: every hook was read again from its class");
+        return true;
+    }
+
+    /** The item running in place of {@code item} after swaps ({@link #adoptModItem}), or {@code item} itself. */
+    public static synchronized Item runningAs(Item item) {
+        return RUNS_AS.getOrDefault(item, item);
     }
 
     public static synchronized Block blockOf(Item item) {

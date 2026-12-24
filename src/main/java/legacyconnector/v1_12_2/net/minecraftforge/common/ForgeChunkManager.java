@@ -144,7 +144,11 @@ public class ForgeChunkManager {
             if (e.getLevel() instanceof net.minecraft.server.level.ServerLevel level && !liveTickets().isEmpty()) markDirty(level);
         });
     }
-    private static final Map<Object, LoadingCallback> CALLBACKS = new java.util.IdentityHashMap<>();
+    /**
+     * The callbacks by mod id. Keyed by the id's value: a saved ticket names its mod by a string read back from the world's data, a different
+     * object from the id the mod registered under (an identity map missed it, and every restored ticket was released as "the mod is gone").
+     */
+    private static final Map<String, LoadingCallback> CALLBACKS = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
     private static final Set<Ticket> TICKETS = new LinkedHashSet<>();
 
     public enum Type {

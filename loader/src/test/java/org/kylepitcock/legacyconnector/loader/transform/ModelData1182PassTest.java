@@ -86,12 +86,113 @@ class ModelData1182PassTest {
         assertEquals(0, ModelData1182Pass.apply(plain, h));
     }
 
+    @Test
+    void aCastToTheOldInterfaceBoxesTheValue() {
+        // Framed Blocks: (IModelData) data.getData(SUB) holds the mod's own ModelDataMap subclass, and the old interface is the final ModelData now
+        ClassNode user = cls("x/DoubleModel");
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "sub", "(Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new TypeInsnNode(Opcodes.CHECKCAST, MD));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        user.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(user);
+        assertTrue(ModelData1182Pass.apply(user, h) > 0);
+        assertEquals(List.of("ModelDataBox1182.box"), calls(m));
+        assertEquals(Opcodes.CHECKCAST, m.instructions.get(2).getOpcode(), "the box comes before the cast");
+    }
+
     private static List<String> calls(MethodNode m) {
         List<String> out = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions) {
             if (insn instanceof MethodInsnNode c) out.add(c.owner.substring(c.owner.lastIndexOf('/') + 1) + "." + c.name);
         }
         return out;
+    }
+
+    @Test
+    void interfaceCallOfTheOldInterfaceBecomesAVirtualCallOfTheClass() {
+        // a 1.16.5 jar: invokeinterface IModelData.hasProperty, owner and name renamed to ModelData.has but the opcode still the interface one
+        ClassNode user = cls("x/FlowerRenderer");
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "test", "(L" + MD + ";L" + PROPERTY + ";)Z", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKEINTERFACE, MD, "has", "(L" + PROPERTY + ";)Z", true);
+        m.instructions.add(call);
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        user.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(user);
+        assertTrue(ModelData1182Pass.apply(user, h) > 0);
+        assertFalse(call.itf);
+        assertEquals(Opcodes.INVOKESTATIC, call.getOpcode());
+        assertEquals(ModelData1182Pass.BOX, call.owner);
+    }
+
+    @Test
+    void listCopiedIntoAModelDataArrayBoxesItsElements() {
+        // list.toArray(new IModelData[0]): the array type is the final ModelData now, a mod's own data cannot be stored in it
+        ClassNode user = cls("x/SmartModel");
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "combine", "(Ljava/util/List;)[Ljava/lang/Object;", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new InsnNode(Opcodes.ICONST_0));
+        m.instructions.add(new TypeInsnNode(Opcodes.ANEWARRAY, MD));
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKEINTERFACE, "java/util/List", "toArray", "([Ljava/lang/Object;)[Ljava/lang/Object;", true);
+        m.instructions.add(call);
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        // an array of another type is left alone
+        MethodNode other = new MethodNode(Opcodes.ACC_PUBLIC, "names", "(Ljava/util/List;)[Ljava/lang/Object;", null, null);
+        other.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        other.instructions.add(new InsnNode(Opcodes.ICONST_0));
+        other.instructions.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/String"));
+        MethodInsnNode plain = new MethodInsnNode(Opcodes.INVOKEINTERFACE, "java/util/List", "toArray", "([Ljava/lang/Object;)[Ljava/lang/Object;", true);
+        other.instructions.add(plain);
+        other.instructions.add(new InsnNode(Opcodes.ARETURN));
+        user.methods.add(m);
+        user.methods.add(other);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(user);
+        assertTrue(ModelData1182Pass.apply(user, h) > 0);
+        assertEquals(Opcodes.INVOKESTATIC, call.getOpcode());
+        assertEquals(ModelData1182Pass.BOX, call.owner);
+        assertEquals("(Ljava/util/Collection;[Ljava/lang/Object;)[Ljava/lang/Object;", call.desc);
+        assertFalse(call.itf);
+        assertEquals(Opcodes.INVOKEINTERFACE, plain.getOpcode());
+        assertEquals("java/util/List", plain.owner);
+    }
+
+    @Test
+    void storesIntoAModelDataArrayAreBoxed() {
+        // new IModelData[] {own, other}: anewarray (a ModelData[] now), dup, index, value, aastore; a String[] store is left alone
+        ClassNode user = cls("x/SplitModel");
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "combine", "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;", null, null);
+        m.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        m.instructions.add(new TypeInsnNode(Opcodes.ANEWARRAY, MD));
+        m.instructions.add(new VarInsnNode(Opcodes.ASTORE, 3));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 3));
+        m.instructions.add(new InsnNode(Opcodes.ICONST_0));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        InsnNode store = new InsnNode(Opcodes.AASTORE);
+        m.instructions.add(store);
+        m.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        m.instructions.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/String"));
+        m.instructions.add(new InsnNode(Opcodes.DUP));
+        m.instructions.add(new InsnNode(Opcodes.ICONST_0));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        InsnNode plain = new InsnNode(Opcodes.AASTORE);
+        m.instructions.add(plain);
+        m.instructions.add(new InsnNode(Opcodes.POP));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 3));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        m.maxStack = 4;
+        m.maxLocals = 4;
+        user.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(user);
+        assertTrue(ModelData1182Pass.apply(user, h) > 0);
+        assertTrue(store.getPrevious() instanceof MethodInsnNode c && c.owner.equals(ModelData1182Pass.BOX) && c.name.equals("box"),
+                "the value stored into the model data array is boxed");
+        assertTrue(plain.getPrevious() instanceof VarInsnNode, "the String[] store is left alone");
     }
 
     private static AbstractInsnNode last(MethodNode m, Class<?> type) {

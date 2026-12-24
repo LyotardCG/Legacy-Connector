@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * world crashed. On the client a failed resource reload makes Minecraft drop every resource pack the player selected and write that to
  * options.txt ({@code Minecraft.clearResourcePacksOnError}). The failure is logged with the mod and the error, that listener's data stays as it
  * was, and every other listener runs. Server listeners come through {@code AddReloadListenerEventGuardMixin}, client ones through
- * {@code ReloadListenerGuardMixin}. Listeners of modern mods are not wrapped: their failures stay theirs.
+ * {@code ReloadListenerGuardMixin}, and any listener a reload starts through {@code SimpleReloadInstance.of} through {@code ReloadListenerContainMixin}
+ * (one registered some other way). Listeners of modern mods are not wrapped: their failures stay theirs.
  */
 public final class GuardedReloadListeners {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/DataReload");
@@ -41,6 +42,11 @@ public final class GuardedReloadListeners {
         return reloadContext;
     }
 
+    /** The recipe manager's context of a data reload (RecipeManagerReloadContextMixin): known also when no legacy mod adds a listener. */
+    public static void rememberContext(ICondition.IContext context) {
+        if (context != null) reloadContext = context;
+    }
+
     /** Called by AddReloadListenerEventGuardMixin and ReloadListenerGuardMixin for every listener a mod adds. */
     public static PreparableReloadListener guard(PreparableReloadListener listener) {
         if (listener == null || listener instanceof Guarded) return listener;
@@ -55,9 +61,19 @@ public final class GuardedReloadListeners {
 
     private static String owner(Class<?> type) {
         Module module = type.getModule();
-        if (module == null || !module.isNamed()) return null;
-        return ownerOfModule(module.getName());
+        String own = module == null || !module.isNamed() ? null : ownerOfModule(module.getName());
+        if (own != null) return own;
+        // a translated jar the module test does not see (a jar-in-jar: Flywheel inside Create, ATM8 client run 17, failed the reload unguarded):
+        // the mod ids the 1.20.1 pipeline translated
+        try {
+            return translatedOwner.apply(type);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
+
+    /** The translated mod of a class by the 1.20.1 pipeline's list (also nested jars), or null; replaced in tests. */
+    static java.util.function.Function<Class<?>, String> translatedOwner = c -> null;
 
     /** The translated mod (or the layer, {@code legacyconnector}) a named module belongs to, else null. */
     private static String ownerOfModule(String moduleName) {
@@ -65,7 +81,7 @@ public final class GuardedReloadListeners {
         Module own = GuardedReloadListeners.class.getModule();
         if (own != null && own.isNamed() && moduleName.equals(own.getName())) return org.kylepitcock.legacyconnector.LegacyConnector.MOD_ID;
         String found = OWNERS.computeIfAbsent(moduleName, GuardedReloadListeners::translatedMod);
-        return found.isEmpty() ? null : found;
+        return found == null || found.isEmpty() ? null : found;
     }
 
     /**
@@ -115,7 +131,7 @@ public final class GuardedReloadListeners {
                 return file.getMods().isEmpty() ? moduleName : file.getMods().get(0).getModId();
             }
         } catch (RuntimeException | LinkageError e) {
-            // no mod list yet: not guarded
+            return null;   // no mod list yet: not guarded this time, and not remembered (asked again later)
         }
         return "";
     }

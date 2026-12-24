@@ -32,6 +32,11 @@ class LegacyDataVersionTest {
     @Test
     void theRunningGameHasTheModsDataVersionAndAnyOtherVersionStays() {
         assertEquals(LegacyDataVersion.V1_19_2, LegacyDataVersion.dataVersion1192(SharedConstants.getCurrentVersion()).getVersion());
+        assertEquals(LegacyDataVersion.V1_18_2, LegacyDataVersion.dataVersion1182(SharedConstants.getCurrentVersion()).getVersion());
+        assertEquals(LegacyDataVersion.V1_18_2, LegacyDataVersion.worldVersion1182(SharedConstants.getCurrentVersion()));
+        // Structurize 1.18.2: the newest schema must not be beyond 1.18.2's
+        int newest1182 = LegacyDataVersion.dataFixer1182().getSchema(Integer.MAX_VALUE - 1).getVersionKey();
+        assertTrue(newest1182 <= LegacyDataVersion.V1_18_2 * 10 + 9 && newest1182 > 2800 * 10, "newest 1.18.2 schema key " + newest1182);
         assertEquals(LegacyDataVersion.V1_20_1, LegacyDataVersion.dataVersion(SharedConstants.getCurrentVersion()).getVersion());
     }
 

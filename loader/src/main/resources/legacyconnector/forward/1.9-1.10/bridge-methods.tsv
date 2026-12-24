@@ -1,0 +1,16 @@
+# Bridge methods shared by 1.9.x and 1.10.x jars (see BridgeMethods; same format as forward/1.11.2/bridge-methods.tsv; read after forward/1.11.2 and 1.10.2).
+# owner	oldName	oldDescriptor	newName	newDescriptor	from	declarations   (1.12.2 class names; class-renames.tsv applies first; names are the ones the MCP chain gives the SRG id)
+# 1.12 added the MoverType (a call passes null, the shim reads it as SELF): Entity.moveEntity(x, y, z) is move(MoverType, x, y, z)
+net/minecraft/entity/Entity	move	(DDD)V	move	(Lnet/minecraft/entity/MoverType;DDD)V	1,2,3
+# 1.12's travel(strafe, vertical, forward) is 1.9's moveEntityWithHeading(strafe, forward)
+net/minecraft/entity/EntityLivingBase	moveEntityWithHeading	(FF)V	travel	(FFF)V	0,2
+# 1.12 added the observers flag (a 1.9 call passes false: observers did not exist)
+net/minecraft/world/World	notifyNeighborsOfStateChange	(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;)V	notifyNeighborsOfStateChange	(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Z)V	0,1
+# 1.12 added the player that gets the damage statistics (null: none)
+net/minecraft/item/ItemStack	attemptDamageItem	(ILjava/util/Random;)Z	attemptDamageItem	(ILjava/util/Random;Lnet/minecraft/entity/player/EntityPlayerMP;)Z	0,1
+# 1.12's getHarvestLevel also gets the player and the block state (null: asked without a block)
+net/minecraft/item/Item	getHarvestLevel	(Lnet/minecraft/item/ItemStack;Ljava/lang/String;)I	getHarvestLevel	(Lnet/minecraft/item/ItemStack;Ljava/lang/String;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/block/state/IBlockState;)I	0,1
+# 1.12's getCollisionBoxes names the entity that asks (null: none)
+net/minecraft/world/World	getCollisionBoxes	(Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;	getCollisionBoxes	(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;	1
+# 1.11 made IRecipe.getRemainingItems answer a NonNullList: a mod's own override that answers an array gets the 1.12 bridge (the array is converted; calls have their own redirect)
+net/minecraft/item/crafting/IRecipe	getRemainingItems	(Lnet/minecraft/inventory/InventoryCrafting;)[Lnet/minecraft/item/ItemStack;	getRemainingItems	(Lnet/minecraft/inventory/InventoryCrafting;)Lnet/minecraft/util/NonNullList;	0	declarations

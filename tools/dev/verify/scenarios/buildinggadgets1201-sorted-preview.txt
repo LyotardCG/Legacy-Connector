@@ -1,0 +1,10 @@
+# A 1.20.1 builder subclass that overrides putSortedQuadIndices (Building Gadgets 2 draws its translucent preview front to back) decides the quad order
+# of its sorted batch, and its kept sort state can be restored and sorted again as the camera moves (1.20.1 getSortState/restoreSortState). The JS
+# builds two quads (z = 1 and z = 10) in the mod's own builder: sorted from the origin, the reversed order puts the near quad (index 0) first; restored
+# and sorted from z = 20, the quad at z = 10 (index 4) comes first. Before, the stand-in kept no sort state: the order was the written one and the
+# restored batch ended with "BufferBuilder not started".
+mods: 1.20.1 buildinggadgets2-1.0.8
+wait 40
+expect ^bg2 0 4 8$ :: (function(){var D=Java.type('com.direwolf20.buildinggadgets2.client.renderer.DireBufferBuilder');var F=Java.type('com.mojang.blaze3d.vertex.DefaultVertexFormat');var M=Java.type('com.mojang.blaze3d.vertex.VertexFormat$Mode');var S=Java.type('com.mojang.blaze3d.vertex.VertexSorting');var b=new D(256);b.begin(M.QUADS,F.POSITION);var zs=[1.0,10.0];for(var i=0;i<2;i++){var z=zs[i];b.vertex(0.0,0.0,z);b.vertex(1.0,0.0,z);b.vertex(1.0,1.0,z);b.vertex(0.0,1.0,z);}b.setQuadSorting(S.DISTANCE_TO_ORIGIN);var st=b.getSortState();var m=b.end();var a=m.indexBuffer().getShort(0);m.close();b.restoreSortState(st);b.setQuadSorting(S.byDistance(0.0,0.0,20.0));b.getSortState();var m2=b.end();var r='bg2 '+a+' '+m2.indexBuffer().getShort(0)+' '+m2.drawState().vertexCount();m2.close();return r;})()
+logabsent BufferBuilder not started
+logabsent NoSuchFieldError

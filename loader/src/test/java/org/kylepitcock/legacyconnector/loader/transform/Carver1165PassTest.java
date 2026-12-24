@@ -84,4 +84,31 @@ class Carver1165PassTest {
         other.superName = "java/lang/Object";
         assertEquals(0, Carver1165Pass.apply(other, new Mc1201Hierarchy().add(other)));
     }
+
+    @Test
+    void aModsOwnConfigurationClassExtendsTheLayersConfigurationClass() {
+        ClassNode config = new ClassNode();
+        config.version = Opcodes.V17;
+        config.access = Opcodes.ACC_PUBLIC;
+        config.name = "mod/CaveConfig";
+        config.superName = "java/lang/Object";
+        config.interfaces.add(Carver1165Pass.CONFIG);
+        config.interfaces.add("java/lang/Comparable");
+        MethodNode init = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        init.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        init.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
+        init.instructions.add(new InsnNode(Opcodes.RETURN));
+        config.methods.add(init);
+        assertEquals(2, Carver1165Pass.apply(config, new Mc1201Hierarchy().add(config)));
+        assertEquals(Carver1165Pass.CONFIG_BASE, config.superName);
+        assertEquals(java.util.List.of("java/lang/Comparable"), config.interfaces);
+        assertEquals(Carver1165Pass.CONFIG_BASE, call(config, 1).owner);
+        // a class that already extends another class keeps it (its super class is rebased itself, or is not a configuration)
+        ClassNode sub = new ClassNode();
+        sub.name = "mod/Sub";
+        sub.superName = "mod/CaveConfig";
+        sub.interfaces.add(Carver1165Pass.CONFIG);
+        assertEquals(0, Carver1165Pass.apply(sub, new Mc1201Hierarchy().add(sub)));
+        assertEquals("mod/CaveConfig", sub.superName);
+    }
 }

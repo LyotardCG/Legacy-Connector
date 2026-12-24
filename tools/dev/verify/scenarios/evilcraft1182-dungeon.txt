@@ -1,0 +1,17 @@
+# EvilCraft 1.18.2's dark dungeon (feature evilcraft:evil_dungeon, configured and placed in code) in a normal world: the feature draws its spawner mob through Forge's
+# DungeonHooks.getRandomDungeonMob(java.util.Random), which the layer answers from NeoForge's monster_room_mobs data map (ForgeApi1201). Before that
+# overload the feature threw ("cannot run here") and placed nothing. The scenario runs the feature at underground spots near spawn until one places,
+# then reads the spawner it built. The jars are the user's (gitignored): SEARCH_EXTRA="<ATM7 jar folder>".
+mods: 1.18.2 CyclopsCore-1.18.2-1.17.9
+mods: 1.18.2 EvilCraft-1.18.2-1.2.23
+world: minecraft:normal
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+expect ^placed .* spawner .*(zombie|skeleton|spider|minecraft:|evilcraft:) :: var out='not run';server.executeBlocking(function(){try{var R=Java.type('net.minecraft.core.registries.Registries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var BP=Java.type('net.minecraft.core.BlockPos');var lvl=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var ft=BR.FEATURE.get(RL.parse('evilcraft:evil_dungeon'));if(ft==null){var ks=[];BR.FEATURE.keySet().forEach(function(k){if(String(k).indexOf('evilcraft')>=0)ks.push(String(k));});out='no feature '+ks.join(',');return;}var none=Java.type('net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration').INSTANCE;var gen=lvl.getChunkSource().getGenerator();var rnd=Java.type('net.minecraft.util.RandomSource').create(42);var sp=server.getPlayerList().getPlayers().get(0).blockPosition();for(var i=0;i<6000;i++){var p=new BP(sp.getX()+rnd.nextInt(48)-24,-50+rnd.nextInt(90),sp.getZ()+rnd.nextInt(48)-24);if(!ft.place(none,lvl,gen,rnd,p))continue;var found='none';for(var dx=-6;dx<=6&&found=='none';dx++)for(var dy=-3;dy<=3&&found=='none';dy++)for(var dz=-6;dz<=6&&found=='none';dz++){var be=lvl.getBlockEntity(p.offset(dx,dy,dz));if(be!=null&&String(be.getClass().getName()).indexOf('Spawner')>=0)found=String(be.saveWithoutMetadata(server.registryAccess()));}out='placed '+p+' after '+(i+1)+' spawner '+found;return;}out='not placed in 6000 tries';}catch(e){out='err '+e;}});out
+logabsent cannot run here
+logabsent getRandomDungeonMob
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError

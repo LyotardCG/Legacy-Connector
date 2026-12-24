@@ -11,6 +11,7 @@ Columns: issue, state, proposed label(s) ("," separated), reason. Rules, per iss
   open otherwise                              -> the status the form says
   not a player report (no form, no [Compat] title) -> no label
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json, pathlib, re, subprocess, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

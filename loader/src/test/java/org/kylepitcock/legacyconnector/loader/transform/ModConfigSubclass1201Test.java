@@ -109,4 +109,34 @@ class ModConfigSubclass1201Test {
         assertEquals(Opcodes.ASTORE, setup.instructions.get(2).getOpcode());
         assertEquals("(L" + MOD_CONFIG + ";)V", open.desc);
     }
+
+    @Test
+    void ownFactoryReturningTheMovedSubclassReturnsTheFmlConfig() {
+        ClassNode cfg = new ClassNode();
+        cfg.version = Opcodes.V17;
+        cfg.name = "lib/OwnModConfig";
+        cfg.superName = MOD_CONFIG;
+        ClassNode holder = new ClassNode();
+        holder.version = Opcodes.V17;
+        holder.name = "lib/ConfigHolder";
+        holder.superName = "java/lang/Object";
+        // private static ModConfig lambda$bake$0(...): new OwnModConfig(...), return it
+        MethodNode factory = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, "lambda$bake$0", "()L" + MOD_CONFIG + ";", null, null);
+        factory.instructions.add(new TypeInsnNode(Opcodes.NEW, "lib/OwnModConfig"));
+        factory.instructions.add(new InsnNode(Opcodes.DUP));
+        factory.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, "lib/OwnModConfig", "<init>", "()V", false));
+        factory.instructions.add(new InsnNode(Opcodes.ARETURN));
+        holder.methods.add(factory);
+        MethodNode other = new MethodNode(Opcodes.ACC_PUBLIC, "name", "()Ljava/lang/Object;", null, null);
+        other.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        other.instructions.add(new InsnNode(Opcodes.ARETURN));
+        holder.methods.add(other);
+
+        assertEquals(1, ModConfigSubclass1201.apply(new ArrayList<>(List.of(cfg, holder))));
+        AbstractInsnNode beforeReturn = factory.instructions.getLast().getPrevious();
+        MethodInsnNode convert = (MethodInsnNode) beforeReturn;
+        assertEquals(LEGACY + ".modConfigOf(Ljava/lang/Object;)L" + MOD_CONFIG + ";", convert.owner + "." + convert.name + convert.desc);
+        // a method returning anything else is untouched
+        assertEquals(2, other.instructions.size());
+    }
 }

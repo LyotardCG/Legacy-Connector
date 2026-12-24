@@ -1,5 +1,8 @@
 # STARTUP SMOKE (a): 1.7.10 mods whose coremods touch global state while the jars are translated (log filters, class loader hooks, transformers).
 # The 0.5.7 regression (a coremod's log filter stopped the launch of FTB Infinity Evolved) would end this suite without "Done" / the self test.
+# Quark is a 1.12.2 coremod: coremods of two versions in one mod set load and run here (verify_errors counts classes that fail to verify;
+# 0 since the hosted World verifies in the coremod loader). The frames merged to Object of the LC Test Pack need coremods that merge their
+# own mods' types; that case is CoremodFramesPerSetTest, this set does not reach it.
 1.7.10 INpureCore-[1.7.10]1.0.0B9-62
 1.7.10 CodeChickenCore-1.7.10-1.0.7.48
 1.7.10 CodeChickenLib-1.7.10-1.1.3.138
@@ -10,3 +13,5 @@
 1.7.10 Baubles-1.7.10
 1.7.10 appliedenergistics2-rv3-beta-6
 1.7.10 Waila-1.5.10
+1.12.2 Quark-r1.6-179
+1.12.2 AutoRegLib-1.3-32

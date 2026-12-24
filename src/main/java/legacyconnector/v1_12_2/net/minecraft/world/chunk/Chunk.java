@@ -30,6 +30,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     /** True for the stand-in a provider answers for a chunk that is not loaded (not one a generator fills). */
     private boolean unloadedStandIn;
 
+    /** Forge capabilities of a chunk a generator builds from a primer: 1.12 gathered them in the constructor; they move to the native chunk it fills. */
+    private org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data primerCapabilities;
+
     private static final int STAND_IN_GENERATIONS_PER_TICK = 1;
     private static long standInTick = Long.MIN_VALUE;
     private static int standInGenerations;
@@ -75,6 +78,13 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     /** The modern chunk this one views, or null for a chunk built from a primer. */
     public net.minecraft.world.level.chunk.ChunkAccess mcc$access() {
         return access;
+    }
+
+    /** The capabilities gathered for this primer chunk (made on first use when {@code create}), or null. Stand-ins for unloaded chunks have none. */
+    public synchronized org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data mcc$primerCapabilities(boolean create) {
+        if (primerCapabilities == null && create && access == null && !unloadedStandIn)
+            primerCapabilities = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data();
+        return primerCapabilities;
     }
 
     /** The blocks a mod's generator put into this chunk, or null for a view of a modern chunk. */
@@ -229,7 +239,8 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     public int getLightFor(EnumSkyBlock type, BlockPos pos) {
-        if (world == null || world.mcc$access() instanceof net.minecraft.server.level.WorldGenRegion || world.mcc$level() == null) return type.defaultLightValue;
+        if (world == null || world.mcc$access() instanceof net.minecraft.server.level.WorldGenRegion || world.mcc$level() == null
+                || !type.mcc$stored()) return type.defaultLightValue;
         return world.mcc$level().getBrightness(type.mcc$modern(), absolute(pos.getX(), pos.getY(), pos.getZ()));
     }
 

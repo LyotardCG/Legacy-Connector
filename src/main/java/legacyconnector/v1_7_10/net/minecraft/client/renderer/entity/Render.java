@@ -20,8 +20,10 @@ public abstract class Render {
     protected abstract ResourceLocation getEntityTexture(Entity entity);
 
     protected void bindEntityTexture(Entity entity) {
-        // Minecraft 1.5.2 and older: a mod entity names its texture by path ("texture" field / getTexture()); it wins over the renderer's default
-        String legacy = entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living ? living.getTexture() : null;
+        // Minecraft 1.5.2 and older: a mod entity names its texture by path ("texture" field / getTexture()); it wins over the renderer's default.
+        // Only for entities of such jars: a later mod's own String getTexture() is a helper of its renderer, not a skin path.
+        String legacy = entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living
+                && org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.namesOwnSkin(entity.getClass()) ? living.getTexture() : null;
         if (legacy != null && legacy != legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase.DEFAULT_TEXTURE) loadTexture(legacy);
         else bindTexture(getEntityTexture(entity));
     }
@@ -49,6 +51,10 @@ public abstract class Render {
 
     public float mcc$shadowSize() {
         return shadowSize;
+    }
+
+    public float mcc$shadowOpaque() {
+        return shadowOpaque;
     }
 
     public void setRenderManager(RenderManager manager) {

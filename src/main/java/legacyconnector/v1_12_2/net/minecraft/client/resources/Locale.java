@@ -20,9 +20,14 @@ public class Locale {
         @Override public void clear() { mcc$translationTable(Locale.this).clear(); }
     };
     private boolean unicode;
-    private final Map<String, String> mcc$fallbackProperties = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The layer's own state, in a nested holder: mods find the translation table by type (as "the" Map field). */
+    private final Fallback mcc$fallback = new Fallback();
 
-    String mcc$fallbackTranslation(String key) { return mcc$fallbackProperties.get(key); }
+    private static final class Fallback {
+        final Map<String, String> properties = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+
+    String mcc$fallbackTranslation(String key) { return mcc$fallback.properties.get(key); }
 
     @SuppressWarnings("unchecked")
     public static Map<String, String> mcc$translationTable(Locale l) {
@@ -47,7 +52,7 @@ public class Locale {
                 // try the superclass
             }
         }
-        return l.mcc$fallbackProperties;
+        return l.mcc$fallback.properties;
     }
 
     public void loadLocaleDataFiles(IResourceManager resourceManager, java.util.List<String> languageList) {
@@ -59,7 +64,7 @@ public class Locale {
 
     /** 1.12: the raw translation, or the key itself; mods reach it by reflection (OreLib's LocaleUtil). */
     private String translateKeyPrivate(String key) {
-        String own = mcc$fallbackProperties.get(key);
+        String own = mcc$fallbackTranslation(key);
         return own != null ? own : net.minecraft.locale.Language.getInstance().getOrDefault(key);
     }
 

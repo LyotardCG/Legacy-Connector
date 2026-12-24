@@ -1,0 +1,14 @@
+# #470 Botania 1.12.2: the Lexica Botania held in first person (Botania draws the book model and its page text itself). Shots a few
+# frames apart show whether faces flicker.
+mods: 1.12.2 Botania r1.10-363
+mods: 1.12.2 Baubles-1.12
+cmd /fill -4 148 -4 4 148 4 minecraft:grass_block
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /give @s botania:lexicon
+wait 60
+expect HELD .*lexicon.* :: (function(){var r="HELD "+mc.player.getMainHandItem();log.info(r);return r;})()
+shot botania470-lexica-1
+wait 3
+shot botania470-lexica-2
+wait 7
+shot botania470-lexica-3

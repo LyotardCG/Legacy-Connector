@@ -1,0 +1,26 @@
+# 1.16's ChestTileEntity openness/oOpenness (1.16.5 Lootr: its chest runs 1.16's own lid tick on them; 1.17 moved them into the chest's lid
+# controller, read through BlockItem1165). Opening the chest raises the lid the renderer draws; closing it lowers it again. Run quiet and off the
+# system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh lootr1165-lid
+mods: 1.16.5 lootr-1.16.5-0.2.19.52
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 152 6 minecraft:air
+cmd /setblock 0 149 2 lootr:lootr_chest[facing=north]{LootTable:"minecraft:chests/simple_dungeon"}
+cmd /tp @s 0.5 149 0.5 0 30
+cmd /effect give @s minecraft:night_vision 600 0
+wait 40
+expect ^lootr .* lid 0(\.0+)?$ :: (function(){ try { var be=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)); return be == null ? 'no block entity' : 'lootr ' + be.getClass().getName() + ' lid ' + be.getOpenNess(1.0); } catch (x) { return 'js error ' + x; } })()
+useat 0 149 2
+wait 30
+expect (?i)lootr|container :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+expect ^lid (0\.[5-9][0-9]*|1(\.0+)?)$ :: (function(){ try { var be=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)); return be == null ? 'no block entity' : 'lid ' + be.getOpenNess(1.0); } catch (x) { return 'js error ' + x; } })()
+shot lootr1165-open
+js mc.player.closeContainer(); "closed"
+wait 40
+expect ^lid 0(\.0+)?$ :: (function(){ try { var be=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)); return be == null ? 'no block entity' : 'lid ' + be.getOpenNess(1.0); } catch (x) { return 'js error ' + x; } })()
+shot lootr1165-closed
+logabsent NoSuchMethodError
+logabsent NoSuchFieldError
+logabsent Ticking block entity

@@ -24,6 +24,14 @@ public abstract class ClientMinecraftHookMixin {
         if (!CoremodSitesClient.TEXTURE_TICK.listed() || !CoremodSitesClient.textureTick(manager)) original.call(manager);
     }
 
+    /** {@code CoremodSites.Client.WORLD_CHANGE}: 1.7.10's loadWorld ran on joining, on each dimension change and on leaving, as this method does. */
+    @Inject(method = "updateLevelInEngines", at = @At("HEAD"), require = 0)
+    private void legacyconnector$coremodWorldChange(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.WORLD_CHANGE.active()) {
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.WORLD_CHANGE.fire();
+        }
+    }
+
     @Inject(method = "getSituationalMusic()Lnet/minecraft/sounds/Music;", at = @At("RETURN"), cancellable = true, require = 0)
     private void legacyconnector$coremodMusicType(CallbackInfoReturnable<Music> cir) {
         if (!CoremodSitesClient.MUSIC_TYPE.listed()) return;

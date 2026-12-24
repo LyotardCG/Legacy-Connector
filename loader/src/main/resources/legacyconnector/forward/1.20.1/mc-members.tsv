@@ -16,7 +16,6 @@ net/minecraft/world/entity/EquipmentSlot$Type	ARMOR	:*	HUMANOID_ARMOR
 net/minecraft/world/level/storage/loot/parameters/LootContextParams	KILLER_ENTITY	:*	ATTACKING_ENTITY
 net/minecraft/world/level/storage/loot/parameters/LootContextParams	DIRECT_KILLER_ENTITY	:*	DIRECT_ATTACKING_ENTITY
 net/minecraft/world/level/storage/loot/LootContext$EntityTarget	KILLER	:*	ATTACKER
-com/mojang/blaze3d/vertex/DefaultVertexFormat	POSITION_COLOR_TEX	:*	POSITION_TEX_COLOR
 com/mojang/blaze3d/vertex/BufferBuilder$RenderedBuffer	release	()V	close
 net/minecraft/network/FriendlyByteBuf$Writer	accept	*	encode
 net/minecraft/network/FriendlyByteBuf$Reader	apply	*	decode
@@ -53,6 +52,9 @@ net/minecraft/server/level/ServerPlayer	onAddedToWorld	*	onAddedToLevel
 net/minecraft/server/level/ServerPlayer	onRemovedFromWorld	*	onRemovedFromLevel
 net/minecraft/server/level/ServerPlayer	isAddedToWorld	*	isAddedToLevel
 net/minecraft/server/level/ServerPlayer	teleportToWithTicket	*	teleportTo
+# 1.19.2 ServerPlayer.getLevel()ServerLevel shares its SRG id (m_9236_) with 1.20 Entity.level(), so an SRG-named 1.19.2 reference reads level() with a
+# ServerLevel result, which no 1.20.1 method has: it is serverLevel()
+net/minecraft/server/level/ServerPlayer	level	()Lnet/minecraft/server/level/ServerLevel;	serverLevel
 net/minecraft/world/entity/Mob	onAddedToWorld	*	onAddedToLevel
 net/minecraft/world/entity/Mob	onRemovedFromWorld	*	onRemovedFromLevel
 net/minecraft/world/entity/Mob	isAddedToWorld	*	isAddedToLevel
@@ -73,8 +75,6 @@ net/minecraft/util/random/WeightedEntry$Wrapper	getData	*	data
 net/minecraft/world/level/Explosion	getPosition	*	center
 net/minecraft/core/registries/Registries	DECORATED_POT_PATTERNS	:*	DECORATED_POT_PATTERN
 net/minecraft/core/registries/BuiltInRegistries	DECORATED_POT_PATTERNS	:*	DECORATED_POT_PATTERN
-# --- Minecraft 1.21.1 renamed shader getter (used by Palladium TexturedIcon)
-net/minecraft/client/renderer/GameRenderer	getPositionColorTexShader	()Lnet/minecraft/client/renderer/ShaderInstance;	getPositionTexColorShader
 # 2026-11-13 ATM 9 gap round 2: BlockState.neighborChanged is handleNeighborChanged (same parameters)
 net/minecraft/world/level/block/state/BlockState	neighborChanged	*	handleNeighborChanged
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	neighborChanged	*	handleNeighborChanged
@@ -82,7 +82,6 @@ net/minecraft/network/syncher/EntityDataAccessor	getId	()I	id
 net/minecraft/network/syncher/EntityDataAccessor	getSerializer	*	serializer
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	noParticlesOnBreak	*	noTerrainParticles
 net/minecraft/world/level/storage/ServerLevelData	getAllowCommands	*	isAllowCommands
-net/minecraft/world/entity/Entity	getPortalWaitTime	*	getDimensionChangingDelay
 net/minecraft/world/level/block/entity/JukeboxBlockEntity	getFirstItem	*	getTheItem
 net/minecraft/world/level/block/FlowerPotBlock	getContent	*	getPotted
 net/minecraft/server/MinecraftServer	tickTimes	:*	tickTimesNanos
@@ -136,3 +135,30 @@ net/minecraft/world/entity/vehicle/AbstractMinecart	ly	:*	lerpY
 net/minecraft/world/entity/vehicle/AbstractMinecart	lz	:*	lerpZ
 net/minecraft/world/entity/vehicle/AbstractMinecart	lyr	:*	lerpYRot
 net/minecraft/world/entity/vehicle/AbstractMinecart	lxr	:*	lerpXRot
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	spawnParticlesOnBreak	:Z	spawnTerrainParticles
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	spawnParticlesOnBreak	:Z	spawnTerrainParticles
+# 1.20.5 named a map's centre after what it is
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	x	:*	centerX
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	z	:*	centerZ
+# 1.21 made the frame timer DeltaTracker.Timer: partialTick is deltaTickResidual, tickDelta is deltaTicks (lastMs and msPerTick kept their names)
+net/minecraft/client/Timer	partialTick	:F	deltaTickResidual
+net/minecraft/client/Timer	tickDelta	:F	deltaTicks
+# 1.20.1 ChunkMap.viewDistance is serverViewDistance (camera mixins shadow it)
+net/minecraft/server/level/ChunkMap	viewDistance	:I	serverViewDistance
+# 1.20.1 MouseHandler.lastMouseEventTime is lastHandleMovementTime (Hexerei's turnPlayer mixin shadows it); LocateCommand.ERROR_FAILED is ERROR_STRUCTURE_NOT_FOUND
+net/minecraft/client/MouseHandler	lastMouseEventTime	:D	lastHandleMovementTime
+net/minecraft/server/commands/LocateCommand	ERROR_FAILED	:Lcom/mojang/brigadier/exceptions/DynamicCommandExceptionType;	ERROR_STRUCTURE_NOT_FOUND
+# the server list ping's listener captured pingServer's ServerData as "data"; 1.21.1 names the parameter serverData (a mixin's shadow of the capture)
+net/minecraft/client/multiplayer/ServerStatusPinger$1	val$data	:*	val$serverData
+# --- 1.20.1 probe: LevelRenderer.playingRecords (record sounds by jukebox position) is playingJukeboxSongs
+net/minecraft/client/renderer/LevelRenderer	playingRecords	:Ljava/util/Map;	playingJukeboxSongs
+# Forge's CreativeModeTab background (full texture path) is NeoForge's backgroundTexture (same default: tab_items.png)
+net/minecraft/world/item/CreativeModeTab	getBackgroundLocation	()Lnet/minecraft/resources/ResourceLocation;	getBackgroundTexture
+net/minecraft/world/item/CreativeModeTab	backgroundLocation	:Lnet/minecraft/resources/ResourceLocation;	backgroundTexture
+# Display's interpolation of its transformation (1.20.2 added a position/rotation interpolation beside it and named both)
+net/minecraft/world/entity/Display	setInterpolationDuration	(I)V	setTransformationInterpolationDuration
+net/minecraft/world/entity/Display	getInterpolationDuration	()I	getTransformationInterpolationDuration
+net/minecraft/world/entity/Display	setInterpolationDelay	(I)V	setTransformationInterpolationDelay
+net/minecraft/world/entity/Display	getInterpolationDelay	()I	getTransformationInterpolationDelay
+net/minecraft/world/entity/Display	DATA_INTERPOLATION_DURATION_ID	:Lnet/minecraft/network/syncher/EntityDataAccessor;	DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID
+net/minecraft/world/entity/Display	DATA_INTERPOLATION_START_DELTA_TICKS_ID	:Lnet/minecraft/network/syncher/EntityDataAccessor;	DATA_TRANSFORMATION_INTERPOLATION_START_DELTA_TICKS_ID

@@ -10,6 +10,11 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 public final class LightUtil1165 {
     private LightUtil1165() {}
 
+    /** Forge 36's {@code LightUtil.getLightOffset(v)}: the int index of vertex {@code v}'s packed light in a block-format quad (8 ints a vertex, light 7th). */
+    public static int getLightOffset(int v) {
+        return v * 8 + 6;
+    }
+
     public static float diffuseLight(float x, float y, float z) {
         return Math.min(x * x * 0.6F + y * y * ((3.0F + y) / 4.0F) + z * z * 0.8F, 1.0F);
     }

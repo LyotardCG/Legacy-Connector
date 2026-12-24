@@ -1,0 +1,8 @@
+# 1.20.1 Item.isEdible() and getFoodProperties() overrides: Forge 1.20.1's getFoodProperties(stack, entity) answered getFoodProperties(), and
+# eating asked isEdible() first; 1.21.1 reads only the food component. Blue Skies' prepared food says isEdible() = false and eats through its
+# own use/finishUsingItem with the food in its tag, so vanilla's food path must not answer for it. The bridge (B3 G-25 group) makes
+# getFoodProperties(stack, entity) ask the overrides. Control: a vanilla bread still answers its food.
+mods: 1.20.1 blue_skies-1.20.1
+mods: 1.20.1 structure_gel-1.20.1
+wait 40
+expect ^FOOD prepared=null legacyEdible=true bread=5$ :: (function(){try{var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var IS=Java.type('net.minecraft.world.item.ItemStack');var it=BR.ITEM.get(RL.parse('blue_skies:prepared_food'));var f=it.getFoodProperties(new IS(it),null);var le=Java.type('java.lang.Class').forName('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEdible').isInstance(it);var Items=Java.type('net.minecraft.world.item.Items');var b=Items.BREAD.getFoodProperties(new IS(Items.BREAD),null);return 'FOOD prepared='+(f==null?'null':f)+' legacyEdible='+le+' bread='+b.nutrition();}catch(e){return 'ERR '+e;}})()

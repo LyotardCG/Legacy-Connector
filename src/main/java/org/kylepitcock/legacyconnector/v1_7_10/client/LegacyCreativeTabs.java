@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The legacy {@code textures/gui/container/creative_inventory/tabs.png}: the tab shapes of the creative screen, 28x32 each, columns 0-6 at
- * x = 28 * column, top tabs unselected at y 0 and selected at y 32, bottom tabs at 64 and 96. Vanilla made them GUI sprites in 1.20.2;
+ * x = 28 * column, top tabs unselected at y 0 and selected at y 32, bottom tabs at 64 and 96, the scroll bar handle at (232, 0) and disabled at (244, 0). Vanilla made them GUI sprites in 1.20.2;
  * mods still draw their own tabs from the sheet (the Galacticraft inventory tab API, shipped by Techguns, drew no tab background), so it is
  * composed once from the modern sprites at the old positions and registered under the old name.
  */
@@ -39,6 +39,8 @@ public final class LegacyCreativeTabs {
                             modern.copyRect(sheet, column * 26, row * 32, column * 28, row * 32, 26, 32, false, false);
                         }
                     }
+                    // the scroll bar handle, enabled and disabled (12x15): mods' own scroll bars draw from here too
+                    modern.copyRect(sheet, 232, 0, 232, 0, 24, 15, false, false);
                 }
             } else {
                 String[] rows = {"tab_top_unselected_", "tab_top_selected_", "tab_bottom_unselected_", "tab_bottom_selected_"};

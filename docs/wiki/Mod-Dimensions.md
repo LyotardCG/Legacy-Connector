@@ -39,6 +39,17 @@ A pack may mix 1.7.10 and 1.12.2 mods. A library shipped for both versions (Code
 keeps one copy per version: the 1.12.2 jars' copy of every package that 1.7.10 jars also define is relocated, so each version's
 mods link to their own, and `Loader.isModLoaded` does not report a mod of the other version.
 
+## Eyes of ender and `/locate` in mod dimensions
+
+In 1.7.10 an eye of ender asked `World.findClosestStructure("Stronghold", ...)`, which asked the dimension's chunk provider; a mod
+provider could answer with its own structures (RFTools dimensions with their strongholds) or with none (Twilight Forest's, so eyes of
+ender found nothing there). The modern eye of ender and
+`/locate` ask the chunk generator (`findNearestMapStructure`), so a legacy dimension's generator asks its provider when the provider has an
+answer of its own (`LegacyChunkGenerator.findNearestMapStructure`): the vanilla structures of the request by their legacy names
+(Stronghold, Village, Mineshaft, Temple, Fortress, Monument), and the provider's answer is the answer for them. Other structures of the
+request (modern mods'), providers without an answer of their own and maps that skip known structures (explorer maps) use the modern
+locator; a provider whose answer falls back to its parent's reaches the modern locator, never itself again (`locateNatively`).
+
 ## Dimension names
 
 Legacy dimensions are numbers. A dimension the shipped list or `dimensions.names` in `config/legacyconnector.properties` names
@@ -98,6 +109,19 @@ Here a dimension is its provider class's mod plus the id that mod registered (`D
 Client and server need the same setting: the client maps the key the server sends back to the legacy id (sky, fog and horizon come from
 the dimension's legacy provider). Names cover the 1.7.10 layer and the versions running on its shim (1.6.4, 1.5.2, 1.4.7, 1.2.5); 1.12.2
 dimensions stay `legacyconnector:dim_<id>`.
+
+**Two keys of one 1.12.2 dimension.** A save upgraded from an older build can load both the named key (`erebus:erebus`) and the old
+`legacyconnector:dim_<id>`. `DimensionManager.getWorld(id)` then answers the level that has players. Each level's generator makes
+the mod's chunk generator over its own level (bound when the level loads, `LegacyChunkGenerator1122.bind`), never over the other key's
+level. Before this, decoration on a worker read the other level's chunks while the server thread waited on this one, and the server froze
+on first entry (#526; client scenario `erebus526-two-keys`).
+
+A 1.7.10 dimension loaded under two keys does not freeze: its decoration reads through the generation region, not the other level
+(client scenario `erebus1710-two-keys`, The Erebus 0.4.7). Each level's generator is bound to the level that loads with it, as on 1.12.2
+(`LegacyChunkGenerator.bind`, on `LevelEvent.Load` before the mods' `WorldEvent.Load`): its chunk provider and its biome source use that level's
+own world provider, not the one the id finds (the current key's). A chunk provider already made over another level is made again. A level
+under a named dimension's old numbered key gets the mod's provider class too (`LegacyDimensions.newProvider`), though `idOf` does not know a named
+dimension by its number.
 
 ## Modern terrain for mod dimensions
 

@@ -40,7 +40,8 @@ public class SurfaceBuilder1165 {
     public static final SurfaceBuilder1165 GRAVELLY_MOUNTAIN = new SurfaceBuilder1165("gravelly_mountain");
     public static final SurfaceBuilder1165 GIANT_TREE_TAIGA = new SurfaceBuilder1165("giant_tree_taiga");
     public static final SurfaceBuilder1165 SWAMP = new SurfaceBuilder1165("swamp");
-    public static final SurfaceBuilder1165 BADLANDS = new SurfaceBuilder1165("badlands");
+    /** 1.16's badlands bands (BadlandsSurfaceBuilder1165). */
+    public static final SurfaceBuilder1165 BADLANDS = new BadlandsSurfaceBuilder1165("badlands");
     public static final SurfaceBuilder1165 WOODED_BADLANDS = new SurfaceBuilder1165("wooded_badlands");
     public static final SurfaceBuilder1165 ERODED_BADLANDS = new SurfaceBuilder1165("eroded_badlands");
     public static final SurfaceBuilder1165 FROZEN_OCEAN = new SurfaceBuilder1165("frozen_ocean");
@@ -158,14 +159,20 @@ public class SurfaceBuilder1165 {
         return new ConfiguredSurfaceBuilder1165(this, config);
     }
 
-    /** 1.16 {@code BiomeGenerationSettings.getSurfaceBuilder()}: the default overworld surface the dimension's rules give every biome now. */
+    /**
+     * 1.16 {@code BiomeGenerationSettings.getSurfaceBuilder()}: the surface the settings were built with in code
+     * ({@code Builder.surfaceBuilder}), else the default overworld surface (grass) the dimension's rules give every other biome now.
+     */
     public static Supplier<ConfiguredSurfaceBuilder1165> surfaceBuilderOf(BiomeGenerationSettings settings) {
-        return () -> ConfiguredSurfaceBuilder1165.named("grass");
+        ConfiguredSurfaceBuilder1165 own = org.kylepitcock.legacyconnector.v1_16_5.world.BiomeTerrain1165.surfaceOfSettings(settings);
+        ConfiguredSurfaceBuilder1165 surface = own != null ? own : ConfiguredSurfaceBuilder1165.named("grass");
+        return () -> surface;
     }
 
-    /** 1.16 {@code BiomeGenerationSettings.getSurfaceBuilderConfig()}: grass over dirt, gravel under water. */
+    /** 1.16 {@code BiomeGenerationSettings.getSurfaceBuilderConfig()}: the config of {@link #surfaceBuilderOf} (grass over dirt, gravel under water). */
     public static SurfaceBuilderConfiguration1165 surfaceConfigOf(BiomeGenerationSettings settings) {
-        return CONFIG_GRASS;
+        ConfiguredSurfaceBuilder1165 own = org.kylepitcock.legacyconnector.v1_16_5.world.BiomeTerrain1165.surfaceOfSettings(settings);
+        return own != null && own.config != null ? own.config : CONFIG_GRASS;
     }
 
     @Override

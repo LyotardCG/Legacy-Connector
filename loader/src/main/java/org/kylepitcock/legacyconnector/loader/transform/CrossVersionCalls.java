@@ -196,7 +196,11 @@ public final class CrossVersionCalls {
         return (node.access & Opcodes.ACC_INTERFACE) != 0;
     }
 
+    static final String HYBRID = "org/kylepitcock/legacyconnector/core/crossversion/Hybrid";
+
     private void run() {
+        markHybrid();
+        addItemHandlerInventory();
         List<MethodNode> original = new ArrayList<>(node.methods);
         for (MethodNode m : original) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
@@ -210,6 +214,91 @@ public final class CrossVersionCalls {
         }
         addBridges(original);
         node.methods.addAll(helpers);
+    }
+
+    /**
+     * A legacy mod's class whose superclass is another version's class (a 1.12.2 add-on's block extending a 1.7.10 mod's block) is marked
+     * {@code Hybrid}: its objects keep their identity when this version's game code is handed them (they travel as a view and convert back,
+     * {@code CrossVersion}), and this version's registries register them through their own version's. Only the class whose superclass crosses is
+     * marked; its subclasses inherit the mark. Native 1.21.1 callers are not marked.
+     */
+    private void markHybrid() {
+        if (modern || isInterface() || node.superName == null || foreignFamily(node.superName) == null) return;
+        if (node.interfaces.contains(HYBRID)) return;
+        node.interfaces.add(HYBRID);
+    }
+
+    private static final String HYBRID_INVENTORY = "org/kylepitcock/legacyconnector/v1_12_2/bridge/HybridInventory1122";
+    private static final String OLD = "legacyconnector/v1_7_10/";
+    private static final String SHIM1122 = "legacyconnector/v1_12_2/";
+
+    /**
+     * A 1.12.2 class built on a 1.7.10 mod's tile entity that answers 1.12.2's item handler capability (its own {@code getCapability}): the 1.7.10
+     * world it lives in finds inventories by {@code instanceof IInventory}, so the class gets 1.7.10's {@code IInventory} over that capability
+     * ({@code HybridInventory1122}), unless a class above it already is one.
+     */
+    private void addItemHandlerInventory() {
+        if (version.family() != LegacyVersion.V1_12_2 || isInterface() || node.superName == null || foreignFamily(node.superName) != LegacyVersion.V1_7_10) return;
+        String capDesc = "(L" + SHIM1122 + "net/minecraftforge/common/capabilities/Capability;L" + SHIM1122 + "net/minecraft/util/EnumFacing;)Ljava/lang/Object;";
+        boolean answers = false;
+        for (MethodNode m : node.methods) answers |= m.name.equals("getCapability") && m.desc.equals(capDesc) && (m.access & Opcodes.ACC_ABSTRACT) == 0;
+        if (!answers) return;
+        // the 1.7.10 classes above: a tile entity, and none an inventory yet
+        boolean tile = false;
+        List<String> todo = new ArrayList<>(List.of(node.superName));
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < todo.size(); i++) {
+            String n = todo.get(i);
+            if (n == null || !seen.add(n)) continue;
+            String plain = n.startsWith(OLD) ? n.substring(OLD.length()) : n; // the parents as their jar holds them, the class as translated
+            if (plain.equals("net/minecraft/tileentity/TileEntity")) tile = true;
+            if (plain.equals("net/minecraft/inventory/IInventory") || plain.equals("net/minecraft/inventory/ISidedInventory")) return;
+            ClassNode c = foreign.get(n);
+            if (c == null) continue;
+            todo.add(c.superName);
+            todo.addAll(c.interfaces);
+        }
+        if (!tile) return;
+        String inv = OLD + "net/minecraft/inventory/IInventory";
+        String source = HYBRID_INVENTORY + "$Source";
+        if (node.interfaces.contains(inv)) return;
+        node.interfaces.add(inv);
+        node.interfaces.add(source);
+        MethodNode items = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, "mcc$items", "()Ljava/lang/Object;", null, null);
+        items.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        items.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, SHIM1122 + "net/minecraftforge/items/CapabilityItemHandler", "ITEM_HANDLER_CAPABILITY",
+                "L" + SHIM1122 + "net/minecraftforge/common/capabilities/Capability;"));
+        items.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        items.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, node.name, "getCapability", capDesc, false));
+        items.instructions.add(new InsnNode(Opcodes.ARETURN));
+        items.maxStack = 3;
+        items.maxLocals = 1;
+        node.methods.add(items);
+        String stack = "L" + OLD + "net/minecraft/item/ItemStack;";
+        String[][] methods = {
+                {"getSizeInventory", "()I"}, {"getStackInSlot", "(I)" + stack}, {"decrStackSize", "(II)" + stack},
+                {"getStackInSlotOnClosing", "(I)" + stack}, {"setInventorySlotContents", "(I" + stack + ")V"}, {"getInventoryName", "()Ljava/lang/String;"},
+                {"hasCustomInventoryName", "()Z"}, {"getInventoryStackLimit", "()I"},
+                {"isUseableByPlayer", "(L" + OLD + "net/minecraft/entity/player/EntityPlayer;)Z"}, {"openInventory", "()V"}, {"closeInventory", "()V"},
+                {"isItemValidForSlot", "(I" + stack + ")Z"}};
+        Set<String> declared = new HashSet<>();
+        for (MethodNode m : node.methods) declared.add(m.name + m.desc);
+        for (String[] d : methods) {
+            if (declared.contains(d[0] + d[1])) continue;
+            MethodNode b = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, d[0], d[1], null, null);
+            b.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            int slot = 1;
+            for (Type t : Type.getArgumentTypes(d[1])) {
+                b.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
+                slot += t.getSize();
+            }
+            b.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HYBRID_INVENTORY, d[0], "(Ljava/lang/Object;" + d[1].substring(1), false));
+            b.instructions.add(new InsnNode(Type.getReturnType(d[1]).getOpcode(Opcodes.IRETURN)));
+            b.maxStack = slot;
+            b.maxLocals = slot;
+            node.methods.add(b);
+        }
+        bridges++;
     }
 
     private static final String REFLECT = "org/kylepitcock/legacyconnector/core/crossversion/CrossReflect";
@@ -367,15 +456,19 @@ public final class CrossVersionCalls {
         if (classVersion() < Opcodes.V1_5) return;
         boolean touches = false;
         for (AbstractInsnNode insn : m.instructions) {
-            if (insn instanceof TypeInsnNode t && insn.getOpcode() != Opcodes.NEW && insn.getOpcode() != Opcodes.ANEWARRAY) touches |= foreignFamily(t.desc) != null;
+            // a hybrid made here (Botania Tweaks' replacement blocks, kept in a map of its own version's blocks) travels as its view too
+            if (insn instanceof TypeInsnNode t && insn.getOpcode() == Opcodes.NEW) touches |= hybrid(t.desc);
+            else if (insn instanceof TypeInsnNode t && insn.getOpcode() != Opcodes.ANEWARRAY) touches |= foreignFamily(t.desc) != null;
             else if (insn instanceof InvokeDynamicInsnNode i && i.bsm.getOwner().equals(CALLS)) touches = true;
             else if (insn instanceof MethodInsnNode mi) touches |= foreignFamily(mi.owner) != null;
+            else if (insn instanceof FieldInsnNode fi) touches |= foreignFamily(fi.owner) != null;
         }
         for (Type t : Type.getArgumentTypes(m.desc)) touches |= t.getSort() == Type.OBJECT && foreignFamily(t.getInternalName()) != null;
         boolean changed = false;
         for (AbstractInsnNode insn : m.instructions.toArray()) {
             if (!(insn instanceof TypeInsnNode t) || insn.getOpcode() != Opcodes.INSTANCEOF && insn.getOpcode() != Opcodes.CHECKCAST || t.desc.startsWith("[")) continue;
-            if (foreignFamily(t.desc) == null && !implemented.contains(unrelocated(t.desc)) && !(touches && viewed(t.desc))) continue;
+            if (foreignFamily(t.desc) == null && !implemented.contains(unrelocated(t.desc)) && !(touches && viewed(t.desc)) && !hybrid(t.desc)
+                    && !hybridInterface(t.desc)) continue;
             InsnList code = new InsnList();
             code.add(new LdcInsnNode(Type.getObjectType(t.desc)));
             if (insn.getOpcode() == Opcodes.INSTANCEOF) {
@@ -411,6 +504,18 @@ public final class CrossVersionCalls {
         int base = m.maxLocals, most = 0;
         for (int i = 0; i < code.length; i++) {
             if (frames[i] == null) continue;
+            if (code[i].getOpcode() == Opcodes.AASTORE) {
+                // into an array of this version's game type ({@code new Block[] {liar}} for registerAll): the value travels as its view
+                int top = frames[i].getStackSize() - 1;
+                Type array = frames[i].getStack(top - 2).getType();
+                if (array != null && array.getSort() == Type.ARRAY && array.getDimensions() == 1 && strays(frames[i].getStack(top), array.getElementType())) {
+                    InsnList in = new InsnList();
+                    convert(in, array.getElementType());
+                    m.instructions.insertBefore(code[i], in);
+                    checks++;
+                }
+                continue;
+            }
             List<Type> wanted = consumed(code[i], m);
             if (wanted == null) continue;
             int first = -1, below = frames[i].getStackSize() - wanted.size();
@@ -527,6 +632,61 @@ public final class CrossVersionCalls {
         }
     }
 
+    private final Map<String, Boolean> hybrids = new HashMap<>();
+
+    /**
+     * A class of this version's mods whose superclass chain reaches another version's class ({@link #markHybrid}): this version's code holds
+     * its objects as views, and a cast to it gets the object back ({@code (BlockRedStringLiar) name(new BlockRedStringLiar(...), ...)}).
+     */
+    private boolean hybrid(String cls) {
+        if (modern || cls.startsWith("[")) return false;
+        Boolean known = hybrids.get(cls);
+        if (known != null) return known;
+        boolean crosses = false;
+        String n = cls;
+        for (int depth = 0; depth < 32 && n != null; depth++) {
+            if (!hierarchy.isLocal(n) && !hierarchy.isPeer(n)) {
+                crosses = depth > 0 && foreignFamily(n) != null;
+                break;
+            }
+            var info = hierarchy.find(n);
+            if (info == null) break;
+            n = info.superName;
+        }
+        hybrids.put(cls, crosses);
+        return crosses;
+    }
+
+    private Set<String> hybridInterfaces;
+
+    /**
+     * An interface of this jar that one of its hybrid classes implements (Incorporeal's {@code ICustomWrappedInventory} on its tile built on a 1.7.10
+     * Botania tile): its own version's world hands the tile out as a view, so a check for the interface sees through views as one for the class does.
+     */
+    private boolean hybridInterface(String cls) {
+        if (modern || cls.startsWith("[")) return false;
+        if (hybridInterfaces == null) {
+            hybridInterfaces = new HashSet<>();
+            for (ClassInfo c : hierarchy.locals()) {
+                if ((c.access & Opcodes.ACC_INTERFACE) != 0 || !hybrid(c.name)) continue;
+                List<String> todo = new ArrayList<>();
+                for (String n = c.name; n != null && hierarchy.isLocal(n); ) {
+                    ClassInfo info = hierarchy.find(n);
+                    if (info == null) break;
+                    todo.addAll(info.interfaces);
+                    n = info.superName;
+                }
+                for (int i = 0; i < todo.size(); i++) {
+                    String n = todo.get(i);
+                    if (!hierarchy.isLocal(n) || !hybridInterfaces.add(n)) continue;
+                    ClassInfo info = hierarchy.find(n);
+                    if (info != null) todo.addAll(info.interfaces);
+                }
+            }
+        }
+        return hybridInterfaces.contains(cls);
+    }
+
     private boolean viewed(String cls) {
         if (modern) {
             for (String v : VIEWED_MODERN) if (cls.equals(v) || hierarchy.isSubclassOf(cls, v)) return true;
@@ -554,6 +714,15 @@ public final class CrossVersionCalls {
             fam = ancestorFamily(mi.owner); // inherited from another version's class
         }
         if (fam == null && fills.fillsMember(mi.owner, mi.name)) fam = version.family(); // a filled class whose member needs the fill's code
+        if (mi.getOpcode() == Opcodes.INVOKESPECIAL && !mi.name.equals("<init>")) {
+            // a hybrid's super call to its own version's name of a vanilla method reaches the parent's version of it (super.update() of a
+            // 1.12.2 tile on a 1.7.10 mod's tile is that tile's updateEntity())
+            String parent = counterpartName(mi, fam != null ? fam : ancestorFamily(mi.owner));
+            if (parent != null) {
+                mi.name = parent;
+                if (fam == null) fam = ancestorFamily(mi.owner);
+            }
+        }
         if (fam == null || !kindDiffers(mi) && !ownTypes(mi.desc) && !opaque(mi.desc) && !absent(mi.owner, mi.name, mi.desc, mi.getOpcode() == Opcodes.INVOKESTATIC)) return;
         target = fam;
         Type[] args = Type.getArgumentTypes(mi.desc);
@@ -740,6 +909,10 @@ public final class CrossVersionCalls {
             skipped++;
             return;
         }
+        if (filledSuperConstructor(m, mi, fam)) return;
+        String reshaped = reshapedConstructor(mi, mapped, fam);
+        Type[] before = Type.getArgumentTypes(mapped);
+        if (reshaped != null) mapped = reshaped;
         Type[] from = Type.getArgumentTypes(mi.desc);
         Type[] to = Type.getArgumentTypes(mapped);
         int base = m.maxLocals;
@@ -753,7 +926,8 @@ public final class CrossVersionCalls {
         for (int i = from.length - 1; i >= 0; i--) code.add(new VarInsnNode(from[i].getOpcode(Opcodes.ISTORE), slots[i]));
         for (int i = 0; i < from.length; i++) {
             code.add(new VarInsnNode(from[i].getOpcode(Opcodes.ILOAD), slots[i]));
-            if (!from[i].equals(to[i])) convert(code, to[i]);
+            // a reshaped parameter fails closed: a value the run time cannot convert throws instead of arriving as null
+            if (!from[i].equals(to[i])) convert(code, to[i], !before[i].equals(to[i]) ? "convertExact" : "convert");
         }
         m.instructions.insertBefore(mi, code);
         mi.desc = mapped;
@@ -762,10 +936,103 @@ public final class CrossVersionCalls {
         superConstructors++;
     }
 
+    /**
+     * The constructor of another version's class that a {@code super(args)} of the mapped shape reaches when the class has none of that shape:
+     * its only constructor of as many parameters (none when it has two), whose differing parameters are all game types of both versions,
+     * which the run time converts through the cross-version kinds, failing closed ({@code CrossVersion.convertExact}) (1.12.2 Botania's {@code RelicLexiconEntry(name, category, advancement id)} over 1.7.10 Botania's
+     * {@code RLexiconEntry(name, category, achievement)}: 1.12 replaced achievements with advancements). Null to keep the mapped shape.
+     */
+    private String reshapedConstructor(MethodInsnNode mi, String mapped, LegacyVersion fam) {
+        ClassNode parent = foreign.get(unrelocated(mi.owner));
+        if (parent == null) return null;
+        // the parent as its jar holds it names game types plainly (net/minecraft/...); the mapped shape names them in fam's shim
+        String prefix = fam.linkPrefix();
+        Type[] want = Type.getArgumentTypes(mapped);
+        Type[] plainWant = new Type[want.length];
+        for (int i = 0; i < want.length; i++) {
+            plainWant[i] = want[i].getSort() == Type.OBJECT && want[i].getInternalName().startsWith(prefix)
+                    ? Type.getObjectType(want[i].getInternalName().substring(prefix.length())) : want[i];
+        }
+        Type[] found = null;
+        int sameArity = 0;
+        for (MethodNode c : parent.methods) {
+            if (!c.name.equals("<init>")) continue;
+            Type[] have = Type.getArgumentTypes(c.desc);
+            if (java.util.Arrays.equals(have, plainWant)) return null;
+            if (have.length != want.length) continue;
+            if (++sameArity > 1) return null; // two constructors of that arity: not ours to choose
+            boolean fits = true;
+            for (int i = 0; i < have.length && fits; i++) {
+                // a differing parameter must be a game type of both versions (converted through the cross-version kinds at run time)
+                fits = have[i].equals(plainWant[i]) || have[i].getSort() == Type.OBJECT && want[i].getSort() == Type.OBJECT
+                        && want[i].getInternalName().startsWith(prefix) && shim.contains(prefix + have[i].getInternalName());
+            }
+            if (fits) found = have;
+        }
+        if (found == null) return null;
+        StringBuilder sb = new StringBuilder("(");
+        for (int i = 0; i < found.length; i++) {
+            if (found[i].equals(plainWant[i])) sb.append(want[i].getDescriptor());
+            else sb.append('L').append(prefix).append(found[i].getInternalName()).append(';');
+        }
+        sb.append(")V");
+        if (RESHAPE_LOGGED.add(node.name)) {
+            RESHAPE_LOG.info("{}: super({}) of {} reaches {}{}, its only constructor of {} parameters; differing arguments are converted",
+                    node.name, mi.desc, parent.name, parent.name, sb, found.length);
+        }
+        return sb.toString();
+    }
+
+    private static final org.slf4j.Logger RESHAPE_LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/CrossVersion");
+    private static final Set<String> RESHAPE_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * {@code super(args)} into another version's class that has no constructor of that many parameters, but a no-argument one and a fill
+     * ({@link CrossFillTable}, {@code <init>}): the no-argument constructor runs, then the fill's {@code superInit(this, args)} does what the
+     * missing constructor did (1.12.2's {@code WrappedInventoryBase(spark)} over 1.7.10 Botania's {@code WrappedInventoryBase()}).
+     */
+    private boolean filledSuperConstructor(MethodNode m, MethodInsnNode mi, LegacyVersion fam) {
+        String plain = unrelocated(mi.owner);
+        ClassNode parent = foreign.get(plain);
+        if (parent == null || !fills.fillsMember(plain, "<init>") || classVersion() < Opcodes.V1_7) return false;
+        Type[] from = Type.getArgumentTypes(mi.desc);
+        boolean shaped = false, plainOne = false;
+        for (MethodNode c : parent.methods) {
+            if (!c.name.equals("<init>")) continue;
+            if (Type.getArgumentTypes(c.desc).length == from.length) shaped = true;
+            if (c.desc.equals("()V")) plainOne = true;
+        }
+        if (shaped || !plainOne) return false;
+        int base = m.maxLocals, size = 0;
+        int[] slots = new int[from.length];
+        for (int i = 0; i < from.length; i++) {
+            slots[i] = base + size;
+            size += from[i].getSize();
+        }
+        InsnList before = new InsnList();
+        for (int i = from.length - 1; i >= 0; i--) before.add(new VarInsnNode(from[i].getOpcode(Opcodes.ISTORE), slots[i]));
+        m.instructions.insertBefore(mi, before);
+        InsnList after = new InsnList();
+        after.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        for (int i = 0; i < from.length; i++) after.add(new VarInsnNode(from[i].getOpcode(Opcodes.ILOAD), slots[i]));
+        int kind = SPECIAL | familyBits(version.family()) << 8 | familyBits(fam) << 12;
+        after.add(new InvokeDynamicInsnNode("cross", "(L" + node.name + ";" + mi.desc.substring(1), BOOTSTRAP, mi.owner, "<init>", kind));
+        m.instructions.insert(mi, after);
+        mi.desc = "()V";
+        m.maxLocals = base + size;
+        m.maxStack += 2;
+        superConstructors++;
+        return true;
+    }
+
     /** Converts the value on the stack to {@code target} ({@code CrossVersion.convert}, then a cast). */
     private static void convert(InsnList code, Type target) {
+        convert(code, target, "convert");
+    }
+
+    private static void convert(InsnList code, Type target, String method) {
         code.add(new LdcInsnNode(target));
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, CONVERT_OWNER, "convert", CONVERT_DESC, false));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, CONVERT_OWNER, method, CONVERT_DESC, false));
         code.add(new TypeInsnNode(Opcodes.CHECKCAST, target.getSort() == Type.ARRAY ? target.getDescriptor() : target.getInternalName()));
     }
 
@@ -788,6 +1055,50 @@ public final class CrossVersionCalls {
             bridges++;
         }
         addShapeBridges(original, declared, fam);
+        addCounterparts(original, declared, fam);
+    }
+
+    /**
+     * Vanilla methods a hybrid's own version names or shapes otherwise than its parent's version (jar names): parent family, the parent version's
+     * name and descriptor, the own version's. The parent's version calls its own (the 1.7.10 world ticks {@code updateEntity}, a 1.7.10 block
+     * makes its tile with {@code createNewTileEntity}); the run time folds the arguments ({@code core.crossversion.CrossFold}: a metadata value
+     * and the receiver block's state, {@code SELF_STATE} and {@code STATE_TO_META}).
+     */
+    static final String[][] COUNTERPARTS = {
+            {"1.7.10", "createNewTileEntity", "(Lnet/minecraft/world/World;I)Lnet/minecraft/tileentity/TileEntity;",
+                    "createTileEntity", "(Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/tileentity/TileEntity;"},
+            {"1.7.10", "createTileEntity", "(Lnet/minecraft/world/World;I)Lnet/minecraft/tileentity/TileEntity;",
+                    "createTileEntity", "(Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/tileentity/TileEntity;"},
+            {"1.7.10", "updateEntity", "()V", "update", "()V"},
+    };
+
+    /**
+     * For a hybrid class (one of this jar whose superclass chain reaches another version's class): a method under the parent version's name and
+     * shape that calls the class's own override of a vanilla method its version names otherwise ({@link #COUNTERPARTS}).
+     */
+    private void addCounterparts(List<MethodNode> original, Set<String> declared, LegacyVersion fam) {
+        if (classVersion() < Opcodes.V1_7 || !hybrid(node.name)) return;
+        for (String[] c : COUNTERPARTS) {
+            if (!c[0].equals(fam.id())) continue;
+            for (MethodNode m : original) {
+                if (!m.name.equals(c[3]) || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_BRIDGE)) != 0) continue;
+                if (!plain(m.desc).equals(c[4])) continue;
+                String linked = linkDesc.apply(fam, c[2]);
+                if (!declared.add(c[1] + linked)) continue;
+                MethodNode b = shapeBridge(m, linked);
+                b.name = c[1];
+                node.methods.add(b);
+                bridges++;
+            }
+        }
+    }
+
+    /** The parent version's name of a super call to a counterpart ({@link #COUNTERPARTS}) of a hybrid class, or null. */
+    private String counterpartName(MethodInsnNode mi, LegacyVersion fam) {
+        if (fam == null || !hybrid(node.name)) return null;
+        String desc = plain(mi.desc);
+        for (String[] c : COUNTERPARTS) if (c[0].equals(fam.id()) && c[3].equals(mi.name) && c[4].equals(desc)) return c[1];
+        return null;
     }
 
     /**
@@ -810,7 +1121,10 @@ public final class CrossVersionCalls {
             for (MethodNode f : p.methods) {
                 if (f.name.startsWith("<") || (f.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL)) != 0) continue;
                 String linked = linkDesc.apply(fam, f.desc);
-                if (declared.contains(f.name + linked)) continue;
+                if (declared.contains(f.name + linked)) {
+                    if (sameErasure(original, f, linked, fam)) bridges++;
+                    continue;
+                }
                 MethodNode own = null;
                 for (MethodNode m : original) {
                     if (!m.name.equals(f.name) || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE | Opcodes.ACC_ABSTRACT | Opcodes.ACC_BRIDGE)) != 0) continue;
@@ -830,6 +1144,69 @@ public final class CrossVersionCalls {
                 bridges++;
             }
         }
+    }
+
+    private static final String CROSS_VERSION = "org/kylepitcock/legacyconnector/core/crossversion/CrossVersion";
+    private final Set<String> adaptedOverrides = new HashSet<>();
+
+    /**
+     * An override with the other version's method's very descriptor whose values are collections or plain objects of this version's game types
+     * (its generic signature says so): {@code List<ItemStack> countItems(CorporeaRequest)} of a 1.12.2 add-on's corporea wrapper, called by 1.7.10
+     * Botania, which takes 1.7.10 stacks out of the list. No bridge stands between them, so the override moves to {@code mcc$own$<name>} (this
+     * class's own calls follow it) and the method of the other version's name adapts what goes in to this version and what comes out to the
+     * other's ({@code CrossVersion.adapt}).
+     */
+    private boolean sameErasure(List<MethodNode> original, MethodNode f, String linked, LegacyVersion fam) {
+        if ((f.access & Opcodes.ACC_STATIC) != 0 || classVersion() < Opcodes.V1_5 || !adaptedOverrides.add(f.name + linked)) return false;
+        MethodNode own = null;
+        for (MethodNode m : original) {
+            if (m.name.equals(f.name) && m.desc.equals(linked) && (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_BRIDGE | Opcodes.ACC_PRIVATE)) == 0) own = m;
+        }
+        if (own == null || own.signature == null || !ownTypes(own.signature)) return false;
+        Type[] args = Type.getArgumentTypes(linked);
+        Type ret = Type.getReturnType(linked);
+        boolean opaqueAny = opaqueType(ret);
+        for (Type t : args) opaqueAny |= opaqueType(t);
+        if (!opaqueAny) return false;
+        String moved = "mcc$own$" + own.name;
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode insn : m.instructions.toArray()) {
+                if (insn instanceof MethodInsnNode mi && mi.owner.equals(node.name) && mi.name.equals(own.name) && mi.desc.equals(own.desc)
+                        && (mi.getOpcode() == Opcodes.INVOKEVIRTUAL || mi.getOpcode() == Opcodes.INVOKESPECIAL)) mi.name = moved;
+            }
+        }
+        String name = own.name;
+        own.name = moved;
+        MethodNode b = new MethodNode((own.access & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_SYNTHETIC, name, linked, null,
+                own.exceptions == null ? null : own.exceptions.toArray(new String[0]));
+        b.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        int slot = 1;
+        for (Type t : args) {
+            b.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
+            if (opaqueType(t)) adaptTo(b.instructions, t, version.family().id());
+            slot += t.getSize();
+        }
+        b.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, node.name, moved, own.desc, false));
+        if (opaqueType(ret)) adaptTo(b.instructions, ret, fam.id());
+        b.instructions.add(new InsnNode(ret.getOpcode(Opcodes.IRETURN)));
+        b.maxLocals = slot;
+        b.maxStack = Math.max(slot, 3);
+        node.methods.add(b);
+        return true;
+    }
+
+    private static boolean opaqueType(Type t) {
+        if (t.getSort() == Type.ARRAY) return t.getDescriptor().equals("[Ljava/lang/Object;");
+        if (t.getSort() != Type.OBJECT) return false;
+        String n = t.getInternalName();
+        return n.equals("java/lang/Object") || n.equals("java/util/List") || n.equals("java/util/Collection") || n.equals("java/util/Set");
+    }
+
+    private static void adaptTo(InsnList code, Type t, String family) {
+        code.add(new LdcInsnNode(family));
+        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, CROSS_VERSION, "adapt", "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;", false));
+        code.add(new TypeInsnNode(Opcodes.CHECKCAST, t.getSort() == Type.ARRAY ? t.getDescriptor() : t.getInternalName()));
     }
 
     /** The other version's mod classes above {@code name}, through this jar's own classes too. */

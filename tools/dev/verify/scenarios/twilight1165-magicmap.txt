@@ -1,0 +1,26 @@
+# 1.16's empty map data packet filled by read(buf) (1.16.5 Twilight Forest: its magic map packet wraps one, decodes it as new SMapDataPacket() then
+# read(buf), and its client handler asks it for the map id and applies it to TF's own map data; 1.21.1's packet is a record, so the layer keeps the
+# packet read into the placeholder, MapPackets1165). A magic map made and held in the Twilight Forest fills TF's client map data with pixels.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh twilight1165-magicmap
+mods: 1.16.5 twilightforest-1.16.5
+cmd /gamemode creative @s
+cmd /execute in twilightforest:twilightforest run tp @s 0.5 120 0.5
+wait 100
+expect twilightforest:twilightforest :: String(mc.level.dimension().location())
+cmd /clear @s
+cmd /give @s twilightforest:magic_map_empty
+slot 0
+wait 10
+useitem
+# in creative the empty map stays (1.16 shrank it only in survival): the new magic map goes to the next free slot
+slot 1
+wait 100
+expect (?i)magic_map$ :: String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(mc.player.getMainHandItem().getItem()))
+# the handler registered TF's client map data for the map the packet named and applied the packet's pixels to it
+expect ^maps [1-9][0-9]* painted [1-9] :: (function(){ try { var f=Java.type('twilightforest.TFMagicMapData').class.getDeclaredField('CLIENT_DATA'); f.setAccessible(true); var maps=0, painted=0; f.get(null).values().forEach(function(byName){ byName.values().forEach(function(d){ maps++; var c=d.colors; for (var i=0; i<c.length; i++) if (c[i] != 0) painted++; }); }); return 'maps ' + maps + ' painted ' + painted; } catch (x) { return 'js error ' + x; } })()
+shot twilight1165-magicmap
+logabsent NoSuchMethodError
+logabsent Failed to decode
+logabsent Error sending packet

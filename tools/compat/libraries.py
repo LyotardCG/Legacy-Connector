@@ -6,7 +6,11 @@ Repeats until nothing changes, so a library needed only by other libraries count
 usage: libraries.py <translation cache dir>...  (run-*/.legacyconnector/cache: the translated jars' neoforge.mods.toml
        carry the legacy mods' required-after dependencies)
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json, pathlib, re, sys, zipfile, collections
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import compact_mods  # noqa: E402
 
 DATA = pathlib.Path(__file__).resolve().parents[2] / "docs" / "data" / "mods.json"
 REPORTS = DATA.parent / "reports.json"
@@ -90,7 +94,7 @@ data["mods"].sort(key=lambda e: e["name"].lower())
 hidden = {norm(h) for h in data.get("hidden", [])}
 data["mods"] = [e for e in data["mods"] if norm(e["name"]) not in hidden
                 and norm(e["name"]) not in {norm(h) for h in data.get("hidden_by_mc", {}).get(e.get("mc", "1.7.10"), [])}]
-DATA.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+compact_mods.save(data, DATA)  # one entry and one spelling per mod
 print(f"{len(names)} mods with metadata, {len(dependents)} required by others, {len(promoted)} libraries marked works:")
 for lib, users in sorted(promoted.items()):
     print(f"  {names[lib]} <- {len(users)} mod(s)")

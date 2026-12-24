@@ -70,10 +70,11 @@ public final class Misc1182 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void writeRegistryId(net.minecraft.network.FriendlyByteBuf buf, Object entry) {
         net.minecraft.core.Registry registry = REGISTRY_OF.get(entry.getClass());
-        if (registry == null || registry.getKey(entry) == null) {
+        // getResourceKey, not getKey: a defaulted registry (game events, items) answers its default name for any object it does not hold
+        if (registry == null || registry.getResourceKey(entry).isEmpty()) {
             registry = null;
             for (net.minecraft.core.Registry<?> r : net.minecraft.core.registries.BuiltInRegistries.REGISTRY) {
-                if (((net.minecraft.core.Registry) r).getKey(entry) != null) {
+                if (((net.minecraft.core.Registry) r).getResourceKey(entry).isPresent()) {
                     registry = r;
                     break;
                 }
@@ -93,15 +94,6 @@ public final class Misc1182 {
             throw new java.io.UncheckedIOException("Could not create " + name + " directory " + dir, e);
         }
         return dir;
-    }
-
-    /**
-     * Minecraft 1.18.2's {@code new PoiType(name, states, maxTickets, predicate, validRange)}: a record of the states, tickets and range since 1.19.
-     * The name comes from the registry entry, and the predicate (which point types the type accepts) moved to the villager profession.
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static net.minecraft.world.entity.ai.village.poi.PoiType poiType(String name, java.util.Set states, int maxTickets, java.util.function.Predicate predicate, int validRange) {
-        return new net.minecraft.world.entity.ai.village.poi.PoiType(states, maxTickets, validRange);
     }
 
     /** {@link #writeRegistryId(net.minecraft.network.FriendlyByteBuf, Object)} called through Forge's buffer extension interface. */
@@ -175,23 +167,6 @@ public final class Misc1182 {
         return out;
     }
 
-    /** Minecraft 1.16 to 1.18's {@code new PoiType(name, states, maxTickets, validRange)} (the type matching itself): a record since 1.19. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static net.minecraft.world.entity.ai.village.poi.PoiType poiType(String name, java.util.Set states, int maxTickets, int validRange) {
-        return new net.minecraft.world.entity.ai.village.poi.PoiType(states, maxTickets, validRange);
-    }
-
-    /**
-     * Minecraft 1.16 to 1.18's {@code new VillagerProfession(name, jobSite, requestedItems, secondaryPoi, workSound)}: since 1.19 the job site is a
-     * predicate over point type holders; the profession's own point type is both the one it holds and the one it can take.
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static net.minecraft.world.entity.npc.VillagerProfession villagerProfession(String name, net.minecraft.world.entity.ai.village.poi.PoiType jobSite,
-            com.google.common.collect.ImmutableSet requestedItems, com.google.common.collect.ImmutableSet secondaryPoi, net.minecraft.sounds.SoundEvent workSound) {
-        java.util.function.Predicate<net.minecraft.core.Holder<net.minecraft.world.entity.ai.village.poi.PoiType>> site = h -> h.value() == jobSite;
-        return new net.minecraft.world.entity.npc.VillagerProfession(name, site, site, requestedItems, secondaryPoi, workSound);
-    }
-
     /** Minecraft 1.16 to 1.18's {@code PoiType.registerBlockStates(type)}: NeoForge maps a point type's states when the type is registered. */
     public static net.minecraft.world.entity.ai.village.poi.PoiType registerBlockStates(net.minecraft.world.entity.ai.village.poi.PoiType type) {
         return type;
@@ -228,5 +203,76 @@ public final class Misc1182 {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("StructureTemplatePool.templates", e);
         }
+    }
+
+    /**
+     * 1.18.2's {@code ServerLevel.findNearestBiome(test, pos, radius, step)}: a horizontal search at the position's height. 1.19's 3D search is asked with a
+     * vertical step taller than any world, so it stays on that height too.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static com.mojang.datafixers.util.Pair findNearestBiome(net.minecraft.server.level.ServerLevel level, java.util.function.Predicate test,
+            net.minecraft.core.BlockPos pos, int radius, int step) {
+        return level.findClosestBiome3d(test, pos, radius, step, 8192);
+    }
+
+    /**
+     * 1.18.2's {@code EntityPredicate.Builder.catType(texture)}: a cat whose texture is that one. 1.19 made cat types a registry; the variant with that
+     * texture is matched (none: the builder is left as it was, so the predicate matches any cat, which 1.18.2 did for an unknown texture only on load).
+     */
+    public static net.minecraft.advancements.critereon.EntityPredicate.Builder catType(net.minecraft.advancements.critereon.EntityPredicate.Builder builder,
+            net.minecraft.resources.ResourceLocation texture) {
+        for (var variant : net.minecraft.core.registries.BuiltInRegistries.CAT_VARIANT.holders().toList()) {
+            if (variant.value().texture().equals(texture)) return builder.subPredicate(net.minecraft.advancements.critereon.EntitySubPredicates.catVariant(variant));
+        }
+        return builder;
+    }
+
+    /** A read of 1.16.5-1.18.2's {@code LevelStorageAccess.levelPath} (the world's folder; Simple Backups zips it): 1.19 keeps it as the level directory's path. */
+    public static java.nio.file.Path levelPath(net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access) {
+        return access.getLevelDirectory().path();
+    }
+
+    /** A read of 1.18.2's {@code Explosion.toBlow} (a {@code List}; 1.19 typed it {@code ObjectArrayList}): the explosion's own list, which mods fill. */
+    public static java.util.List<net.minecraft.core.BlockPos> toBlow(net.minecraft.world.level.Explosion explosion) {
+        return explosion.getToBlow();
+    }
+
+    /**
+     * Built on first use, never in this class's static setup: mods call other helpers here while mixins are still being prepared (Supplementaries'
+     * registry config), and loading {@code Direction} then loads {@code ExtraCodecs}, a mixin target (ModernFix aborts the launch on such an early load).
+     */
+    private static final class DirectionsByName {
+        static final java.util.Map<String, net.minecraft.core.Direction> MAP = java.util.Arrays.stream(net.minecraft.core.Direction.values())
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(net.minecraft.core.Direction::getName, d -> d));
+    }
+
+    /** 1.16-1.18.2's {@code Direction.BY_NAME}: each direction by its lower-case name (1.19 dropped the map; {@code Direction.byName} remains). */
+    public static java.util.Map<String, net.minecraft.core.Direction> directionsByName() {
+        return DirectionsByName.MAP;
+    }
+
+    /** A read of 1.18.2's {@code ChunkGenerator.runtimeBiomeSource}: 1.19 keeps one biome source. */
+    public static net.minecraft.world.level.biome.BiomeSource runtimeBiomeSource(net.minecraft.world.level.chunk.ChunkGenerator generator) {
+        return generator.getBiomeSource();
+    }
+
+    /**
+     * A write of 1.18.2's {@code ChunkGenerator.runtimeBiomeSource} (BYG puts its own source into the vanilla Nether and End generators, through both
+     * fields): 1.19 merged the two, so the write sets the one biome source the generator uses (nothing to do when the mod already set that one).
+     */
+    public static void setRuntimeBiomeSource(net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.world.level.biome.BiomeSource source) {
+        if (generator.getBiomeSource() == source) return;
+        try {
+            java.lang.reflect.Field f = net.minecraft.world.level.chunk.ChunkGenerator.class.getDeclaredField("biomeSource");
+            f.setAccessible(true);
+            f.set(generator, source);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.18.2").warn("Could not set the biome source of {}: {}", generator, e.toString());
+        }
+    }
+
+    /** A read of 1.18.2's {@code BiomeSource.possibleBiomes} (a set then; 1.21.1 keeps a memoised supplier behind {@code possibleBiomes()}). */
+    public static java.util.Set<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> possibleBiomes(net.minecraft.world.level.biome.BiomeSource source) {
+        return source.possibleBiomes();
     }
 }

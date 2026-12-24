@@ -1,0 +1,20 @@
+# #311 Thermal Foundation 1.12.2: a mod fishing rod (CoFH's ItemFishingRodCore: new EntityFishHook(world, player), player.fishEntity) casts a
+# bobber into the water. Shot te311-fishing-cast.
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CoFHWorld-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+cmd /fill -4 140 -4 4 148 12 minecraft:stone
+cmd /fill -3 148 2 3 148 10 minecraft:water
+cmd /tp @s 0.5 149 -2.5 0 30
+wait 40
+cmd /gamemode survival
+expect GIVE .*fishing.* :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var found=[];R.ITEM.keySet().forEach(function(k){var s=String(k);if(s.indexOf("thermalfoundation:")==0&&s.indexOf("fishing")>=0)found.push(s);});found.sort();var id=found.length?found[0]:null;for(var i=0;i<found.length;i++)if(found[i].indexOf("iron")>=0)id=found[i];if(id)server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);var it=null;R.ITEM.keySet().forEach(function(k){if(String(k)==id)it=R.ITEM.get(k);});p.setItemInHand(Java.type("net.minecraft.world.InteractionHand").MAIN_HAND,new (Java.type("net.minecraft.world.item.ItemStack"))(it));});var r="GIVE "+id+" of "+found.join(",");log.info(r);return r;})()
+wait 40
+useitem
+wait 40
+shot te311-fishing-cast
+expect HOOK hooks=1 fishing=true :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),AB=Java.type("net.minecraft.world.phys.AABB");var n=0;var es=server.overworld().getEntities(null,new AB(-8,130,-8,8,170,16));for(var i=0;i<es.size();i++)if(String(R.ENTITY_TYPE.getKey(es.get(i).getType()))=="minecraft:fishing_bobber")n++;var p=server.getPlayerList().getPlayers().get(0);var r="HOOK hooks="+n+" fishing="+(p.fishing!=null)+" held="+p.getMainHandItem();log.info(r);return r;})()
+useitem
+wait 20
+expect REEL hooks=0 :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),AB=Java.type("net.minecraft.world.phys.AABB");var n=0;var es=server.overworld().getEntities(null,new AB(-8,130,-8,8,170,16));for(var i=0;i<es.size();i++)if(String(R.ENTITY_TYPE.getKey(es.get(i).getType()))=="minecraft:fishing_bobber")n++;var r="REEL hooks="+n;log.info(r);return r;})()

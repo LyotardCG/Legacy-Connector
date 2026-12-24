@@ -186,11 +186,11 @@ public class ModelLoaderRegistry {
 
     /** Plain model locations mods asked for, to be baked by the game as standalone models. */
     public static Set<ResourceLocation> mcc$requested() {
-        return Set.copyOf(REQUESTED);
+        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(REQUESTED)); // not Set.copyOf: see ModelLoader.mcc$itemVariants
     }
 
     public static Set<ModelResourceLocation> mcc$requestedVariants() {
-        return Set.copyOf(REQUESTED_VARIANTS);
+        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(REQUESTED_VARIANTS)); // not Set.copyOf: see ModelLoader.mcc$itemVariants
     }
 
     /** The game's missing model, as a legacy baked model. */
@@ -224,6 +224,64 @@ public class ModelLoaderRegistry {
             this.location = location;
             this.textures = textures;
             this.uvlock = uvlock;
+        }
+
+        /**
+         * The json behind a plain model location, or behind an item's {@code inventory} variant that no blockstate file names (Forge loaded
+         * that one as {@code models/item/<name>}), as Forge's wrapper of a vanilla model answered it: the parsed model with its parents
+         * linked and this model's textures set. Mods read its item overrides and textures (Electroblob's Wizardry builds each wand's pointing
+         * model from them). A blockstate variant has none, as in Forge.
+         */
+        @Override
+        public java.util.Optional<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBlock> asVanillaModel() {
+            if (location == null || location.getPath().startsWith("builtin/")) return java.util.Optional.empty();
+            ResourceLocation json;
+            if (location instanceof ModelResourceLocation variant) {
+                if (!"inventory".equals(variant.getVariant()) || exists(new ResourceLocation(variant.getNamespace(), "blockstates/" + variant.getPath() + ".json"))) {
+                    return java.util.Optional.empty();
+                }
+                json = new ResourceLocation(variant.getNamespace(), "item/" + variant.getPath());
+            } else {
+                json = location;
+            }
+            var model = readJson(json);
+            if (model == null) return java.util.Optional.empty();
+            var cur = model;
+            for (int depth = 0; cur != null && cur.getParentLocation() != null && depth < 24; depth++) {
+                ResourceLocation parentLocation = cur.getParentLocation();
+                var parent = readJson(parentLocation);
+                if (parent == null) break;
+                cur.getParentFromMap(java.util.Map.of(parentLocation, parent));
+                cur = parent;
+            }
+            return java.util.Optional.of(textures == null ? model : model.mcc$retextured(textures));
+        }
+
+        private static boolean exists(ResourceLocation file) {
+            try {
+                legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager().getResource(file).getInputStream().close();
+                return true;
+            } catch (java.io.IOException | RuntimeException e) {
+                return false;
+            }
+        }
+
+        private static legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBlock readJson(ResourceLocation location) {
+            String path = location.getPath();
+            if (path.startsWith("builtin/")) return null;
+            if (!path.startsWith("models/")) path = "models/" + path;
+            if (!path.endsWith(".json")) path = path + ".json";
+            try {
+                var resource = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager()
+                        .getResource(new ResourceLocation(location.getNamespace(), path));
+                try (java.io.Reader reader = new java.io.InputStreamReader(resource.getInputStream(), java.nio.charset.StandardCharsets.UTF_8)) {
+                    var model = legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBlock.deserialize(reader);
+                    model.name = location.toString();
+                    return model;
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                return null;
+            }
         }
 
         /** Whether this is a plain json model (a model location, not a blockstate variant), the kind retexture and a rotation apply to. */

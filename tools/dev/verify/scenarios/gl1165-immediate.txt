@@ -1,0 +1,19 @@
+# 1.16.5 raw GL 1.x immediate mode and display lists (gone from the core profile; LWJGL aborted the JVM at the first call): Immediate1165,
+# DisplayLists1165. Just Enough Resources' RenderHelper.drawArrow draws lines with glBegin/glVertex2d/glEnd in a colour of the mod's own channel
+# order (0xBBGGRR: 255 is red); a GUI overlay calls it every frame, and the red pixels of the arrow are counted. Applied Energistics' spatial storage sky compiles its stars into a
+# display list (glGenLists, glNewList, a tesselator draw, glEndList) and draws it with glCallList: SpatialSkyRender.render runs once, and GL
+# must report no error and the list must hold one recorded draw.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh gl1165-immediate
+mods: 1.16.5 JustEnoughResources-1.16.5
+mods: 1.16.5 jei-1.16.5
+mods: 1.16.5 appliedenergistics2-8.4.7
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 90
+wait 40
+expect ^armed$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var H=Java.type('java.lang.Class').forName('jeresources.util.RenderHelper', true, L); var m=H.getMethod('drawArrow', Java.type('double').class, Java.type('double').class, Java.type('double').class, Java.type('double').class, Java.type('int').class); var ev=Java.type('net.neoforged.neoforge.client.event.RenderGuiEvent$Post').class; Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').NORMAL, false, ev, function(e){ m.invoke(null, 40.0, 40.0, 200.0, 120.0, 255); }); return 'armed'; })()
+wait 10
+expect ^arrow ([1-9][0-9]*) of [0-9]+$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), n=0, all=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var r=c&255, g=(c>>8)&255, b=(c>>16)&255; all++; if (r > 180 && g < 60 && b < 60) n++; } return 'arrow ' + n + ' of ' + all; } finally { img.close(); } })()
+shot gl1165-immediate-arrow
+expect ^sky gl 0 lists 1 compiling false$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var GL11=Java.type('org.lwjgl.opengl.GL11'); while (GL11.glGetError()!=0) {} var S=K.forName('appeng.client.render.SpatialSkyRender', true, L); var sky=S.getMethod('getInstance').invoke(null); S.getMethod('render', K.forName('com.mojang.blaze3d.vertex.PoseStack', true, L)).invoke(sky, new (Java.type('com.mojang.blaze3d.vertex.PoseStack'))()); var err=GL11.glGetError(); var D=K.forName('org.kylepitcock.legacyconnector.v1_16_5.client.DisplayLists1165', true, L); var f=D.getDeclaredField('LISTS'); f.setAccessible(true); var n=0; var it=f.get(null).values().iterator(); while (it.hasNext()) if (it.next().size() > 0) n++; return 'sky gl ' + err + ' lists ' + n + ' compiling ' + D.getMethod('compiling').invoke(null); })()
+logabsent FATAL ERROR in native method

@@ -1,0 +1,29 @@
+# 1.19.2 put-backs that mods' injections reach (E rows): Items.ifPart2 (a graves mod opens it, so the tools tab lists the bundle), and
+# ItemStack.appendEnchantmentNames (a tweaks mod's @ModifyArgs on the enchantment list move with the call; its built-in gold-tool Fortune also needs
+# ItemStack.getAllEnchantments, a separate gap: here an enchanted tool lists its enchantment once, as before). The
+# a bee keeps its UUID through a hive (the tweaks mod's condition on the put-back removeIgnoredBeeTags); the
+# player's eye height stays 1.62 when no mod changes Player.getStandingEyeHeight, and the 1.19.2 tab-list health getter answers the health.
+# Run: SEARCH_EXTRA=<atm8 pack mods folder> tools/dev/verify-client.sh quark1192-putbacks
+mods: 1.19.2 tombstone-8.2.12-1.19.2
+mods: 1.19.2 Quark-3.4
+mods: 1.19.2 AutoRegLib
+world: minecraft:flat
+wait 40
+expect ^BUNDLE true$ :: (function(){var T=Java.type('net.minecraft.world.item.CreativeModeTabs');T.tryRebuildTabContents(mc.player.connection.enabledFeatures(),true,mc.level.registryAccess());var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var tab=R.CREATIVE_MODE_TAB.get(T.TOOLS_AND_UTILITIES);var I=Java.type('net.minecraft.world.item.Items');var found=false;var it=tab.getDisplayItems().iterator();while(it.hasNext()){if(it.next().is(I.BUNDLE))found=true;}return 'BUNDLE '+found;})()
+cmd /give @s minecraft:golden_pickaxe[enchantments={levels:{"minecraft:efficiency":3}}]
+wait 10
+expect ^GOLD \d+ .*$ :: (function(){var C=Java.type('net.minecraft.world.item.Item$TooltipContext');var F=Java.type('net.minecraft.world.item.TooltipFlag');var inv=mc.player.getInventory().items;var st=null;for(var k=0;k<inv.size();k++){if(!inv.get(k).isEmpty()){st=inv.get(k);break;}}if(st==null)return 'GOLD none';var lines=st.getTooltipLines(C.of(mc.level),mc.player,F.NORMAL);var n=0;var all=[];for(var i=0;i<lines.size();i++){all.push(lines.get(i).getString());if(lines.get(i).getString().indexOf('Efficiency')>=0)n++;}var r='GOLD '+n+' ~ '+all.join(' | ');log.info('SCENARIO '+r);return r;})()
+# the bee is made on the server thread: its goals draw from the level's random, which belongs to the server thread
+expect ^BEE stored=true released=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var E=Java.type('net.minecraft.world.entity.EntityType');var O=Java.type('net.minecraft.world.level.block.entity.BeehiveBlockEntity$Occupant');var lvl=server.overworld();var bee=E.BEE.create(lvl);var o=O.of(bee);var stored=o.entityData().copyTag().contains('UUID');var back=o.createEntity(lvl,server.getPlayerList().getPlayers().get(0).blockPosition());var r='BEE stored='+stored+' released='+(back!=null&&back.getUUID().equals(bee.getUUID()));log.info('SCENARIO '+r);return r;}})).join()
+expect ^EYE 1\.62$ :: 'EYE '+Math.round(mc.player.getEyeHeight()*100)/100
+cmd /scoreboard objectives add hp health
+cmd /scoreboard objectives setdisplay list hp
+cmd /gamemode survival
+expect ^HP .*$ :: (function(){var sp=server.getPlayerList().getPlayers().get(0);var r='HP client='+mc.player.getHealth()+'/'+mc.player.getMaxHealth()+' server='+sp.getHealth()+'/'+sp.getMaxHealth()+' mode='+sp.gameMode.getGameModeForPlayer()+' dead='+sp.isDeadOrDying();log.info('SCENARIO '+r);return r;})()
+cmd /damage @s 5
+wait 20
+expect ^HP .*$ :: (function(){var sp=server.getPlayerList().getPlayers().get(0);var r='HP client='+mc.player.getHealth()+'/'+mc.player.getMaxHealth()+' server='+sp.getHealth()+'/'+sp.getMaxHealth()+' mode='+sp.gameMode.getGameModeForPlayer()+' dead='+sp.isDeadOrDying();log.info('SCENARIO '+r);return r;})()
+wait 60
+expect ^HEALTH .*$ :: (function(){var P=Java.type('org.kylepitcock.legacyconnector.v1_19_2.migrate.PlayerInfo1192');var info=mc.getConnection().getPlayerInfo(mc.player.getUUID());var e=info==null?null:mc.level.getPlayerByUUID(info.getProfile().getId());var r='HEALTH info='+(info!=null)+' entity='+(e!=null)+' hp='+mc.player.getHealth()+' last='+(info==null?'-':P.getLastHealth(info))+' display='+(info==null?'-':P.getDisplayHealth(info));log.info('SCENARIO '+r);return r;})()
+cmd /gamemode creative
+logabsent (Exception|Error)[^\n]*(ifPart2|appendEnchantmentNames|getStandingEyeHeight|EyeHeight1192|Bundle1192)

@@ -45,13 +45,8 @@ final class IsbrhQuads {
                 }
             }
             if (sheet != null) {
-                double cu = 0, cv = 0;
-                for (int i = 0; i < 4; i++) {
-                    cu += capture.get(q, i, 3) / 4;
-                    cv += capture.get(q, i, 4) / 4;
-                }
-                int col = Mth.clamp((int) Math.floor(cu * 16), 0, 15), row = Mth.clamp((int) Math.floor(cv * 16), 0, 15);
-                var found = sheetTile(sheet, row * 16 + col);
+                int index = sheetTileIndex(capture, q), col = index % 16, row = index / 16;
+                var found = sheetTile(sheet, index);
                 if (found != null) {
                     quadSprite = found;
                     tile = new float[] {col, row, found.getU0(), found.getU1(), found.getV0(), found.getV1()};
@@ -129,6 +124,17 @@ final class IsbrhQuads {
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<String, net.minecraft.resources.ResourceLocation> WHOLE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The tile (row * 16 + column) of its 1.4.7 sheet that quad {@code q} draws: the tile under the centre of its UVs, as 1.4.7's 16x16 sheets were cut. */
+    static int sheetTileIndex(RenderContext.Capture capture, int q) {
+        double cu = 0, cv = 0;
+        for (int i = 0; i < 4; i++) {
+            cu += capture.get(q, i, 3) / 4;
+            cv += capture.get(q, i, 4) / 4;
+        }
+        int col = Mth.clamp((int) Math.floor(cu * 16), 0, 15), row = Mth.clamp((int) Math.floor(cv * 16), 0, 15);
+        return row * 16 + col;
+    }
 
     /** The block atlas sprite of tile {@code index} of a 1.4.7 sprite sheet; null when the pack has no such tile. */
     static TextureAtlasSprite sheetTile(String sheet, int index) {
@@ -226,6 +232,28 @@ final class IsbrhQuads {
             u += capture.get(first, i, 3) / 4;
             v += capture.get(first, i, 4) / 4;
             sb.append(String.format(" (%.4f,%.4f)", capture.get(first, i, 3), capture.get(first, i, 4)));
+        }
+        String sheet = capture.sheet(first);
+        if (sheet != null) {
+            // 1.4.7: these UVs are positions in the bound sheet image, not in the block atlas (looked up in the atlas they named whichever
+            // unrelated sprite happens to lie there): the sprite named is the one bake() maps the quad to
+            sb.append(" on 1.4.7 sheet ").append(sheet);
+            TextureAtlasSprite mapped = null;
+            String how;
+            try {
+                mapped = wholeSprite(sheet);
+                if (mapped != null) {
+                    how = "the whole image";
+                } else {
+                    int index = sheetTileIndex(capture, first);
+                    how = "tile " + index;
+                    mapped = sheetTile(sheet, index);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                how = "lookup failed: " + e;
+            }
+            sb.append(", ").append(how).append(" -> ").append(mapped == null ? "no sprite of the pack for it" : "sprite " + mapped.contents().name());
+            return sb.toString();
         }
         try {
             var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();

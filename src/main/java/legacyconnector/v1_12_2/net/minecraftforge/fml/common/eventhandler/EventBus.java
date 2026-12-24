@@ -93,6 +93,7 @@ public class EventBus {
 
     /** @return true if the event was canceled */
     public boolean post(Event event) {
+        if (event instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossEvent1122 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
         return delegate.post(event);
     }
 

@@ -27,7 +27,11 @@ public interface IChatComponent extends Iterable<IChatComponent> {
     MutableComponent mcc$toModern();
 
     static IChatComponent mcc$fromModern(Component component) {
-        return new ChatComponentText(component.getString());
+        // translatable and keybind contents resolve when read (the language may not be loaded yet); plain text stays text
+        if (component.getContents() instanceof net.minecraft.network.chat.contents.LiteralContents && component.getSiblings().isEmpty()) {
+            return new ChatComponentText(component.getString());
+        }
+        return new ChatComponentModern(component);
     }
 
     /**

@@ -29,6 +29,25 @@ public final class PotionBridge {
 
     private PotionBridge() {}
 
+    /**
+     * The 1.7.10 id of a modern effect, giving one no 1.7.10 mod made (another legacy version's mod potion that 1.7.10 code is handed, e.g. a
+     * 1.12.2 add-on's brew of a 1.7.10 mod) a stand-in potion ({@link Potion#mcc$standIn}) bound to that same effect.
+     */
+    public static int standInId(MobEffect effect) {
+        int id = idOf(effect);
+        if (id >= 0) return id;
+        synchronized (CUSTOM) {
+            id = idOf(effect);
+            if (id >= 0) return id;
+            Potion p = Potion.mcc$standIn(effect);
+            synchronized (PENDING) {
+                PENDING.remove(p.id); // its effect exists: nothing to register
+            }
+            CUSTOM.put(p.id, effect);
+            return p.id;
+        }
+    }
+
     public static boolean isVanilla(int id) {
         return id > 0 && id < BY_ID.size();
     }

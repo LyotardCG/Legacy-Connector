@@ -204,6 +204,41 @@ class LegacyJarInspectorForge1201Test {
         assertEquals(null, LegacyJarInspector.inspect(p));
     }
 
+    // --- a Forge jar that packs the NeoForge metadata template unfilled (Neruina 2.1.2 for 1.18.2) ---
+
+    private static final String NEO_TEMPLATE = "modLoader = \"javafml\"\nloaderVersion = \"${loader_version}\"\n[[mods]]\nmodId = \"multi\"\nversion = \"${version}\"\n"
+            + "[[dependencies.multi]]\nmodId = \"minecraft\"\ntype = \"required\"\nversionRange = \"${minecraft_dependency}\"\nordering = \"NONE\"\nside = \"BOTH\"\n";
+
+    private static Path templateJar(Path dir, byte[] cls) throws Exception {
+        Path p = dir.resolve("template.jar");
+        try (ZipOutputStream o = new ZipOutputStream(Files.newOutputStream(p))) {
+            o.putNextEntry(new ZipEntry("META-INF/mods.toml"));
+            o.write(toml("[40,)", "forge", "[40,)", "[1.18.2,)").replace("ranges", "multi").getBytes(StandardCharsets.UTF_8));
+            o.closeEntry();
+            o.putNextEntry(new ZipEntry("META-INF/neoforge.mods.toml"));
+            o.write(NEO_TEMPLATE.getBytes(StandardCharsets.UTF_8));
+            o.closeEntry();
+            o.putNextEntry(new ZipEntry("multi/Entry.class"));
+            o.write(cls);
+            o.closeEntry();
+        }
+        return p;
+    }
+
+    @Test
+    void anUnfilledNeoForgeTemplateLeavesTheForgeMetadataInCharge(@TempDir Path dir) throws Exception {
+        Path p = templateJar(dir, modClass("multi/Entry", "Lnet/minecraftforge/fml/common/Mod;", "net/minecraft/network/chat/TextComponent"));
+        LegacyJar j = LegacyJarInspector.inspect(p);
+        assertNotNull(j, "a Forge 1.18.2 jar, not a native one");
+        assertEquals(LegacyVersion.V1_18_2, j.sourceVersion);
+    }
+
+    @Test
+    void anUnfilledTemplateNextToNeoForgeCodeStaysNative(@TempDir Path dir) throws Exception {
+        Path p = templateJar(dir, modClass("multi/Entry", "Lnet/neoforged/fml/common/Mod;", "net/neoforged/fml/ModList"));
+        assertEquals(null, LegacyJarInspector.inspect(p));
+    }
+
     // --- minecraft ranges that name no version ("*", or no Maven range at all) ---
 
     private static Path tomlJar(Path dir, String toml) throws Exception {

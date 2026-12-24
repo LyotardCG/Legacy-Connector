@@ -8,15 +8,30 @@ import org.joml.Matrix4f;
 public final class ClientCompat {
     private ClientCompat() {}
 
-    /** 1.20.1's renderer ignored the alpha of item tints; wrap only handlers registered by translated code. */
+    /**
+     * 1.20.1's renderer ignored the alpha of item tints; wrap only handlers registered by translated code. A null handler stays null: both
+     * versions store it and answer "no tint" (-1) for the item, where a wrapper around it would throw while the item is drawn.
+     */
     public static void registerItemColor(net.minecraft.client.color.item.ItemColors colors, net.minecraft.client.color.item.ItemColor handler,
                                          net.minecraft.world.level.ItemLike... items) {
-        colors.register((stack, tint) -> handler.getColor(stack, tint) | 0xFF000000, items);
+        colors.register(handler == null ? null : (stack, tint) -> handler.getColor(stack, tint) | 0xFF000000, items);
     }
 
     public static void registerItemColor(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event,
                                          net.minecraft.client.color.item.ItemColor handler, net.minecraft.world.level.ItemLike... items) {
         registerItemColor(event.getItemColors(), handler, items);
+    }
+
+    /** The profile name of a listed player (the score holder name 1.20.1's {@code PlayerTabOverlay.renderTablistScore} took); "" when not listed. */
+    public static String listedPlayerName(java.util.UUID player) {
+        net.minecraft.client.multiplayer.PlayerInfo info = listedPlayer(player);
+        return info == null ? "" : info.getProfile().getName();
+    }
+
+    /** The tab list entry of a player (1.19.2's {@code renderTablistScore} took it; 1.20.1 passes the id); null when not listed. */
+    public static net.minecraft.client.multiplayer.PlayerInfo listedPlayer(java.util.UUID player) {
+        net.minecraft.client.multiplayer.ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        return connection == null ? null : connection.getPlayerInfo(player);
     }
 
     private static volatile java.lang.reflect.Field blockColorsField;
@@ -58,6 +73,17 @@ public final class ClientCompat {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("ItemColors.itemColors", e);
         }
+    }
+
+    /**
+     * The static {@code HttpTexture.processLegacySkin(NativeImage)} of 1.16 (a 64x32 or 64x64 skin image to the 64x64 layout, or null and closed when the
+     * size is wrong), an instance method in 1.21.1 that reads its texture only for the warning's address: a mod's static invoker of it calls this,
+     * which runs 1.21.1's own method on a texture that is never loaded.
+     */
+    public static com.mojang.blaze3d.platform.NativeImage processLegacySkin(com.mojang.blaze3d.platform.NativeImage image) {
+        var texture = new net.minecraft.client.renderer.texture.HttpTexture(null, "a legacy mod's skin image",
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("missingno"), true, null);
+        return ((org.kylepitcock.legacyconnector.mixin.HttpTextureLegacySkinAccess) texture).legacyconnector$processLegacySkin(image);
     }
 
     /** {@code Minecraft.getFrameTime()}: the partial tick of this frame. */
@@ -104,8 +130,72 @@ public final class ClientCompat {
         model.renderToBuffer(ps, vc, light, overlay, packColor(r, g, b, a));
     }
 
-    /** {@code EditBox.tick()}: the cursor blink uses the clock now. */
-    public static void editBoxTick(net.minecraft.client.gui.components.EditBox box) {}
+    /**
+     * {@code EditBox.tick()}: the cursor blink uses the clock now, so a plain edit box has nothing to do; a mod's box that overrides it (suggestions,
+     * its own counters) ticks as its screen asks. The override's own {@code super.tick()} lands here too and is answered as the base class: nothing.
+     */
+    public static void editBoxTick(net.minecraft.client.gui.components.EditBox box) {
+        if (box instanceof LegacyTickingEditBox ticking && !SuperCalls.pending(box, "tick()V")) ticking.tick();
+    }
+
+    /**
+     * {@code ChatScreen.handleChatInput(message, addToRecentChat)}: 1.21.1's sends the message the same way and returns nothing; Forge 1.20.1's answered
+     * whether the chat screen was still open afterwards (a command that opened another screen keeps it).
+     */
+    public static boolean handleChatInput(net.minecraft.client.gui.screens.ChatScreen screen, String message, boolean addToRecentChat) {
+        screen.handleChatInput(message, addToRecentChat);
+        return net.minecraft.client.Minecraft.getInstance().screen == screen;
+    }
+
+    /** {@code ColorableAgeableListModel.setColor(r, g, b)} (a wolf model's tint, darker while wet): 1.21.1 takes one packed opaque colour. */
+    public static void modelColor(net.minecraft.client.model.ColorableAgeableListModel<?> model, float r, float g, float b) {
+        model.setColor(net.minecraft.util.FastColor.ARGB32.colorFromFloat(1.0F, r, g, b));
+    }
+
+    private static java.lang.reflect.Method pingInfo;
+    private static boolean pingInfoFailed;
+
+    /**
+     * A mod's own call of Forge 1.20.1's {@code ForgeHooksClient.drawForgePingInfo} (its own server list): the put-back method
+     * ({@code ClientHooksPingInfoLegacy1201Mixin}, private static), so other mods' hooks of it draw; NeoForge itself draws nothing there.
+     */
+    public static void drawForgePingInfo(net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen screen, net.minecraft.client.multiplayer.ServerData server,
+            net.minecraft.client.gui.GuiGraphics graphics, int x, int y, int width, int relativeMouseX, int relativeMouseY) {
+        if (pingInfoFailed) return;
+        try {
+            java.lang.reflect.Method m = pingInfo;
+            if (m == null) {
+                m = net.neoforged.neoforge.client.ClientHooks.class.getDeclaredMethod("drawForgePingInfo", net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen.class,
+                        net.minecraft.client.multiplayer.ServerData.class, net.minecraft.client.gui.GuiGraphics.class, int.class, int.class, int.class, int.class, int.class);
+                m.setAccessible(true);
+                pingInfo = m;
+            }
+            m.invoke(null, screen, server, graphics, x, y, width, relativeMouseX, relativeMouseY);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            pingInfoFailed = true;
+        }
+    }
+
+    /** The same call made on a {@code WolfModel} (the helper's receiver is the call's owner). */
+    public static void wolfModelColor(net.minecraft.client.model.WolfModel<?> model, float r, float g, float b) {
+        modelColor(model, r, g, b);
+    }
+
+    /**
+     * {@code DownloadedPackSource.getDownloadHeaders()} (static in 1.20.1): the headers a server resource pack download is made with. 1.21.1 builds
+     * the same map inside its downloader (private); this is that map for the signed-in user and the running version.
+     */
+    public static java.util.Map<String, String> downloadHeaders() {
+        net.minecraft.WorldVersion version = net.minecraft.SharedConstants.getCurrentVersion();
+        net.minecraft.client.User user = net.minecraft.client.Minecraft.getInstance().getUser();
+        return java.util.Map.of(
+                "X-Minecraft-Username", user.getName(),
+                "X-Minecraft-UUID", com.mojang.util.UndashedUuid.toString(user.getProfileId()),
+                "X-Minecraft-Version", version.getName(),
+                "X-Minecraft-Version-ID", version.getId(),
+                "X-Minecraft-Pack-Format", String.valueOf(version.getPackVersion(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)),
+                "User-Agent", "Minecraft Java/" + version.getName());
+    }
 
     public static float getU(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite, double u) {
         return sprite.getU((float) (u / 16.0));
@@ -178,8 +268,9 @@ public final class ClientCompat {
 
         @Override
         public void translate(double x, double y, double z) {
-            super.translate(x, y, z);
-            target.translate((float) x, (float) y, (float) z);
+            // 1.21.1's PoseStack.translate(double...) calls translate(float...), whose override below mirrors it: mirroring here too moved the
+            // model-view matrix twice (a screen centred through the model-view stack drew at twice its offset)
+            translate((float) x, (float) y, (float) z);
         }
 
         @Override
@@ -248,6 +339,11 @@ public final class ClientCompat {
     }
 
     private static final ThreadLocal<Boolean> DRAWING_NOW = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /** Whether the screen's background is drawn now because the screen asked for it (the container screens' gate, {@code addContainerBackgroundGate}). */
+    public static boolean backgroundDrawingNow() {
+        return DRAWING_NOW.get();
+    }
 
     /** Whether a mod class between the screen and {@code Screen} carries the background gate (a direct Screen subclass, see {@code addScreenBackgroundGate}). */
     private static boolean gated(Class<?> type) {
@@ -350,13 +446,35 @@ public final class ClientCompat {
     /** {@code EntityRenderersEvent.AddLayers.getSkin("default" | "slim")}: the player renderer of that model. */
     @SuppressWarnings("unchecked")
     public static net.minecraft.client.renderer.entity.LivingEntityRenderer getSkin(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event, String name) {
+        if (!"default".equals(name) && !"slim".equals(name)) {
+            // a name a 1.20.1 mod's own mixin added to the player renderers (createPlayerRenderers was keyed by name): that renderer
+            Object r = rawSkinMap(Minecraft.getInstance().getEntityRenderDispatcher()).get(name);
+            if (r instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> living) return living;
+        }
         return (net.minecraft.client.renderer.entity.LivingEntityRenderer) event.getSkin(skinModel(name));
     }
 
+    /** The player renderers keyed as they are: {@code PlayerSkin.Model}, and the names 1.20.1 mods' mixins put into {@code createPlayerRenderers}. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static java.util.Map<Object, Object> rawSkinMap(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher) {
+        return dispatcher == null ? java.util.Map.of() : (java.util.Map) dispatcher.getSkinMap();
+    }
+
+    /** A player renderer key in 1.20.1's terms: the model's name, or the name itself when a mod added it by name. */
+    static String skinName(Object key) {
+        if (key instanceof String name) return name;
+        return key == net.minecraft.client.resources.PlayerSkin.Model.SLIM ? "slim" : "default";
+    }
+
     /** {@code EntityRenderDispatcher.getSkinMap()}: keyed by the model names "default" and "slim" in 1.20.1, by {@code PlayerSkin.Model} in 1.21.1 (a mod's lambda cast the key to String, #320). */
+    @SuppressWarnings("unchecked")
     public static java.util.Map<String, net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>> getSkinMap(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher) {
+        // before the first resource reload built the player renderers (a 1.16 mod adding its layers in a setup event): stand-ins that keep them
+        if (dispatcher.getSkinMap().isEmpty()) return PendingSkinRenderersClient.skinMap();
         java.util.Map<String, net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>> out = new java.util.LinkedHashMap<>();
-        for (var e : dispatcher.getSkinMap().entrySet()) out.put(e.getKey() == net.minecraft.client.resources.PlayerSkin.Model.SLIM ? "slim" : "default", e.getValue());
+        for (var e : rawSkinMap(dispatcher).entrySet()) {
+            out.put(skinName(e.getKey()), (net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>) e.getValue());
+        }
         return out;
     }
 
@@ -365,10 +483,14 @@ public final class ClientCompat {
         return event.getSkins();
     }
 
-    /** {@code EntityRenderersEvent.AddLayers.getSkins()}: the skin names ("default", "slim") of 1.20.1 are {@code PlayerSkin.Model} values now. */
+    /**
+     * {@code EntityRenderersEvent.AddLayers.getSkins()}: the skin names ("default", "slim") of 1.20.1 are {@code PlayerSkin.Model} values now. Names
+     * a translated mod's own mixin added to the player renderers stay names (the cast to Model threw for them, and the mod's AddLayers handler stopped).
+     */
     public static java.util.Set<String> getSkins(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        for (net.minecraft.client.resources.PlayerSkin.Model m : event.getSkins()) out.add(m == net.minecraft.client.resources.PlayerSkin.Model.SLIM ? "slim" : "default");
+        // a 1.20.1 mod's mixin into createPlayerRenderers puts its own renderer in under a name: that key is a String, kept as it is
+        for (Object key : (java.util.Set<?>) event.getSkins()) out.add(skinName(key));
         return out;
     }
 
@@ -424,6 +546,11 @@ public final class ClientCompat {
     }
 
     /** WolfModel.createBodyLayer() of 1.20.1: 1.21.1 builds the wolf layer from createMeshDefinition(CubeDeformation.NONE), 64x32, as LayerDefinitions does. */
+    /** 1.20.1's {@code TitleScreen.warningLabel}: 1.21.1 shows no warning label under the title buttons (1.20.1 made one only on 32-bit Java). */
+    public static LegacyWarningLabel1201 titleWarningLabel(net.minecraft.client.gui.screens.TitleScreen screen) {
+        return null;
+    }
+
     public static net.minecraft.client.model.geom.builders.LayerDefinition wolfBodyLayer() {
         return net.minecraft.client.model.geom.builders.LayerDefinition.create(
                 net.minecraft.client.model.WolfModel.createMeshDefinition(net.minecraft.client.model.geom.builders.CubeDeformation.NONE), 64, 32);

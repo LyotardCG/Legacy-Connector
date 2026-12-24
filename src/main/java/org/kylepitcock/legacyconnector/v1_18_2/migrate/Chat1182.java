@@ -25,4 +25,23 @@ public final class Chat1182 {
     public static void broadcastMessage(PlayerList list, Component message, LegacyChatType1182 type, UUID sender) {
         list.broadcastSystemMessage(message, type == LegacyChatType1182.GAME_INFO);
     }
+    /** 1.18.2 {@code PlayerList.broadcastToTeam(player, message)} (removed in 1.19): the other members of the player's team get the message. */
+    public static void broadcastToTeam(PlayerList list, net.minecraft.world.entity.player.Player player, Component message) {
+        net.minecraft.world.scores.Team team = player.getTeam();
+        if (team == null) return;
+        for (String name : team.getPlayers()) {
+            ServerPlayer member = list.getPlayerByName(name);
+            if (member != null && member != player) member.sendSystemMessage(message);
+        }
+    }
+
+    /** 1.18.2 {@code PlayerList.broadcastToAllExceptTeam(player, message)} (removed in 1.19): everyone outside the player's team, everyone when it has none. */
+    public static void broadcastToAllExceptTeam(PlayerList list, net.minecraft.world.entity.player.Player player, Component message) {
+        net.minecraft.world.scores.Team team = player.getTeam();
+        if (team == null) {
+            list.broadcastSystemMessage(message, false);
+            return;
+        }
+        for (ServerPlayer p : list.getPlayers()) if (p.getTeam() != team) p.sendSystemMessage(message);
+    }
 }

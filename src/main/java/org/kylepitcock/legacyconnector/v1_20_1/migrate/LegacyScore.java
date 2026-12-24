@@ -15,6 +15,22 @@ public final class LegacyScore {
         this.owner = owner;
     }
 
+    /** 1.16 to 1.20's {@code new Score(scoreboard, objective, owner)}: the owner's score for the objective (created when missing, as 1.21.1 does). */
+    public LegacyScore(net.minecraft.world.scores.Scoreboard scoreboard, net.minecraft.world.scores.Objective objective, String owner) {
+        this(scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(owner), objective), owner);
+    }
+
+    /** {@code Score.isLocked()}: a trigger objective's score is locked until the player is allowed to trigger it again. */
+    public boolean isLocked() {
+        return access.locked();
+    }
+
+    /** {@code Score.setLocked(boolean)}. */
+    public void setLocked(boolean locked) {
+        if (locked) access.lock();
+        else access.unlock();
+    }
+
     public int getScore() {
         return access.get();
     }

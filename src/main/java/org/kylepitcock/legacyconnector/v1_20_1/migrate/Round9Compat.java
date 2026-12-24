@@ -98,6 +98,11 @@ public final class Round9Compat {
             Map.entry("gra", "gradient"), Map.entry("gru", "gradient_up"), Map.entry("bri", "bricks"), Map.entry("glb", "globe"), Map.entry("cre", "creeper"),
             Map.entry("sku", "skull"), Map.entry("flo", "flower"), Map.entry("moj", "mojang"), Map.entry("pig", "piglin"));
 
+    /** The pattern id path of a pre-1.20.5 short code ({@code "bs"} -> {@code stripe_bottom}), or null for a code the old list never had. */
+    public static String patternPath(String code) {
+        return PATTERN_CODES.get(code);
+    }
+
     private static Holder<BannerPattern> pattern(String code) {
         String path = PATTERN_CODES.getOrDefault(code, code);
         ResourceLocation id = path.contains(":") ? ResourceLocation.parse(path) : ResourceLocation.withDefaultNamespace(path);
@@ -140,7 +145,15 @@ public final class Round9Compat {
 
     /** {@code BannerBlockEntity.getItemPatterns(stack)}: the layers of the banner item as the old {@code [{Pattern, Color}]} list (or null without layers). */
     public static ListTag getItemPatterns(ItemStack stack) {
-        BannerPatternLayers layers = stack.get(DataComponents.BANNER_PATTERNS);
+        return layersTag(stack.get(DataComponents.BANNER_PATTERNS));
+    }
+
+    /** {@code bannerBlockEntity.itemPatterns}: the entity's layers as the old {@code [{Pattern, Color}]} list (null without layers, as an entity loaded none). */
+    public static ListTag bannerItemPatterns(BannerBlockEntity banner) {
+        return layersTag(banner.getPatterns());
+    }
+
+    private static ListTag layersTag(BannerPatternLayers layers) {
         if (layers == null || layers.layers().isEmpty()) return null;
         ListTag out = new ListTag();
         for (BannerPatternLayers.Layer layer : layers.layers()) {
@@ -150,6 +163,29 @@ public final class Round9Compat {
             out.add((Tag) tag);
         }
         return out;
+    }
+
+    /**
+     * {@code BlockItem.setBlockEntityData(stack, type, tag)}: 1.20.1 kept a banner or shield item's layers as the tag's {@code Patterns} list
+     * ({@code [{Pattern, Color}]}), 1.21.1 as the item's banner patterns component (what draws them and what a placed banner loads). The list
+     * becomes the component; the rest of the tag is the block entity data, as before.
+     */
+    public static void setBlockEntityData(ItemStack stack, net.minecraft.world.level.block.entity.BlockEntityType<?> type, CompoundTag tag) {
+        if (tag != null && tag.contains("Patterns", Tag.TAG_LIST)) {
+            ListTag list = tag.getList("Patterns", Tag.TAG_COMPOUND);
+            if (list.size() > 0 && list.getCompound(0).contains("Pattern", Tag.TAG_STRING)) {
+                BannerPatternLayers.Builder layers = new BannerPatternLayers.Builder();
+                for (int i = 0; i < list.size(); i++) {
+                    CompoundTag layer = list.getCompound(i);
+                    Holder<BannerPattern> holder = pattern(layer.getString("Pattern"));
+                    if (holder != null) layers.add(holder, DyeColor.byId(layer.getInt("Color")));
+                }
+                stack.set(DataComponents.BANNER_PATTERNS, layers.build());
+                tag = tag.copy();
+                tag.remove("Patterns");
+            }
+        }
+        net.minecraft.world.item.BlockItem.setBlockEntityData(stack, type, tag);
     }
 
     /** {@code BannerBlockEntity.getPatternCount(stack)}. */

@@ -12,6 +12,7 @@ Files are streamed line by line as bytes (logs can be hundreds of MB); standard 
 --lines N sets the soft line budget (default 150): when the digest is longer, the exception groups, frames
 and listed references are trimmed step by step. --full keeps everything.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import collections
 import json

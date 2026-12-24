@@ -6,7 +6,7 @@ import net.minecraft.world.level.Level;
 
 /** Forge 1.20.1's reinforcement event; a stand-in that is not fired (see {@link ZombieEvent}). */
 public class ZombieEvent$SummonAidEvent extends ZombieEvent {
-    private final Zombie customSummonedAid;
+    private Zombie customSummonedAid;
     private final Level level;
     private final int x;
     private final int y;
@@ -27,6 +27,15 @@ public class ZombieEvent$SummonAidEvent extends ZombieEvent {
 
     public Zombie getSummoned() {
         return customSummonedAid;
+    }
+
+    /** Forge 47's name for the zombie a listener supplied as reinforcement (null: the game spawns its own). */
+    public Zombie getCustomSummonedAid() {
+        return customSummonedAid;
+    }
+
+    public void setCustomSummonedAid(Zombie customSummonedAid) {
+        this.customSummonedAid = customSummonedAid;
     }
 
     public Level getLevel() {

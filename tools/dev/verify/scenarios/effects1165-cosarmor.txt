@@ -1,0 +1,34 @@
+# 1.16 DisplayEffectsScreen.doRenderEffects written by a mod screen (1.16.5 Cosmetic Armor Reworked: its inventory writes !recipeBook.isVisible() every
+# frame, as vanilla 1.16's did): with the recipe book closed the effect column shows (1.21.1 canSeeEffects true), with it open the screen hides it
+# (ScreenFields1165.effectsHidden, EffectScreenHidden1165Mixin). Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh effects1165-cosarmor
+mods: 1.16.5 CosmeticArmorReworked-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode survival @s
+cmd /effect give @s minecraft:speed 600 1
+cmd /effect give @s minecraft:night_vision 600 0
+wait 20
+inv
+wait 30
+expect (?i)InventoryScreen :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+# the mod's button on the inventory opens its own inventory (a menu opened by the server)
+js (function(){ var b=null; mc.screen.children().forEach(function(c){ if (String(c.getClass().getName()).indexOf('CosArmorButton') >= 0 && b == null) b=c; }); if (b == null) return 'no button'; b.onPress(); return 'pressed'; })()
+wait 40
+expect GuiCosArmorInventory :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+wait 10
+expect ^hidden false see true$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); return 'hidden ' + F.effectsHidden(mc.screen) + ' see ' + mc.screen.canSeeEffects(); })()
+shot effects1165-book-closed
+# the recipe book button: the screen then writes doRenderEffects = false
+js (function(){ var I=Java.type('net.minecraft.client.gui.components.ImageButton'); var b=null; mc.screen.children().forEach(function(c){ if (c instanceof I && b == null) b=c; }); if (b == null) return 'no recipe button'; b.onPress(); return 'pressed'; })()
+wait 20
+expect ^hidden true see false$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); return 'hidden ' + F.effectsHidden(mc.screen) + ' see ' + mc.screen.canSeeEffects(); })()
+shot effects1165-book-open
+js (function(){ var I=Java.type('net.minecraft.client.gui.components.ImageButton'); var b=null; mc.screen.children().forEach(function(c){ if (c instanceof I && b == null) b=c; }); if (b != null) b.onPress(); return 'toggled'; })()
+wait 20
+expect ^hidden false see true$ :: (function(){ var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); return 'hidden ' + F.effectsHidden(mc.screen) + ' see ' + mc.screen.canSeeEffects(); })()
+js mc.setScreen(null); "closed"
+logabsent NoSuchFieldError
+logabsent NoSuchMethodError
+logabsent Exception caught during firing event

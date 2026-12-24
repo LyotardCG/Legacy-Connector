@@ -33,6 +33,36 @@ class ErasedRegistryEntry1182PassTest {
         assertTrue(get.instructions.get(1) instanceof MethodInsnNode call && call.owner.equals(ErasedRegistryEntry1182Pass.NAMES));
     }
 
+    /** ATM7 run 26: Construction Wand's IWandUpgrade.getRegistryName() was implemented by Forge 40's Item for its item subclasses. */
+    @Test void itemSubclassImplementsItsInterfacesAbstractRegistryName() {
+        ClassNode upgrade = new ClassNode();
+        upgrade.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT;
+        upgrade.name = "a/Upgrade";
+        upgrade.superName = "java/lang/Object";
+        upgrade.methods.add(new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "getRegistryName", "()Lnet/minecraft/resources/ResourceLocation;", null, null));
+        ClassNode core = new ClassNode();
+        core.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT;
+        core.name = "a/Core";
+        core.superName = "net/minecraft/world/item/Item";
+        core.interfaces.add("a/Upgrade");
+        ClassNode angel = new ClassNode();
+        angel.access = Opcodes.ACC_PUBLIC;
+        angel.name = "a/Angel";
+        angel.superName = "a/Core";
+        Mc1201Hierarchy.setMinecraftForTests(java.util.Map.of("net/minecraft/world/item/Item", new String[] {"java/lang/Object"}));
+        try {
+            Mc1201Hierarchy h = new Mc1201Hierarchy().add(upgrade).add(core).add(angel);
+            assertEquals(1, ErasedRegistryEntry1182Pass.implementInterfaceEntryMethods(core, h));
+            assertEquals(0, ErasedRegistryEntry1182Pass.implementInterfaceEntryMethods(angel, h), "inherits the one its super class got");
+            assertEquals(0, ErasedRegistryEntry1182Pass.implementInterfaceEntryMethods(core, h), "declared now");
+            MethodNode get = core.methods.stream().filter(m -> m.name.equals("getRegistryName")).findFirst().orElseThrow();
+            assertTrue(get.instructions.get(1) instanceof MethodInsnNode call && call.owner.equals(ErasedRegistryEntry1182Pass.NAMES)
+                    && call.desc.equals("(Ljava/lang/Object;)Lnet/minecraft/resources/ResourceLocation;"));
+        } finally {
+            Mc1201Hierarchy.setMinecraftForTests(null);
+        }
+    }
+
     @Test void instanceofObjectAsksTheRegistries() {
         ClassNode node = new ClassNode();
         node.name = "a/User";

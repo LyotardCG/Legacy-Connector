@@ -20,4 +20,11 @@ public abstract class PlayerSwapRideMixin {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.RIDE)
                 && PlayerSwapRuntime.call(this, SwapSlot.RIDE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
+
+    /** The server player's movement statistics and their exhaustion ({@code EntityPlayerMP.addMovementStat}; 1.20.1 has the method in Player). */
+    @Inject(method = "checkMovementStatistics", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapMovementStat(double dx, double dy, double dz, CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && (Object) this instanceof net.minecraft.server.level.ServerPlayer && PlayerSwapRuntime.wants(this, SwapSlot.MOVEMENT_STAT)
+                && PlayerSwapRuntime.call(this, SwapSlot.MOVEMENT_STAT, dx, dy, dz) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
 }

@@ -1,0 +1,28 @@
+package org.kylepitcock.legacyconnector.mixin;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.WorldData;
+import net.neoforged.neoforge.common.CommonHooks;
+import org.kylepitcock.legacyconnector.v1_20_1.migrate.MissingMappings1201;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Forge 1.20.1 read and wrote a registry snapshot with {@code level.dat} at these two points, and posted the missing-mappings event from it before any
+ * chunk loaded; NeoForge 1.21.1 reads and writes only the mod list here. {@link MissingMappings1201} does the rest.
+ */
+@Mixin(CommonHooks.class)
+public abstract class CommonHooksMissingMappings1201Mixin {
+    @Inject(method = "readAdditionalLevelSaveData", at = @At("HEAD"))
+    private static void legacyconnector$missingMappings(CompoundTag rootTag, LevelStorageSource.LevelDirectory levelDirectory, CallbackInfo ci) {
+        MissingMappings1201.onLevelRead(rootTag);
+    }
+
+    @Inject(method = "writeAdditionalLevelSaveData", at = @At("TAIL"))
+    private static void legacyconnector$registrySnapshot(WorldData worldData, CompoundTag levelTag, CallbackInfo ci) {
+        MissingMappings1201.onLevelWrite(levelTag);
+    }
+}

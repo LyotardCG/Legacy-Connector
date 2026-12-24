@@ -21,7 +21,9 @@ public final class SingleArchiveResources {
             // Forge 1.20.1 port: createMod builds the SecureJar straight from the path (NeoForge needed a reader check here)
             if (!Files.isRegularFile(path)) return;
             Path root = file.getSecureJar().getRootPath();
-            if (!(root.getFileSystem() instanceof UnionFileSystem union) || union.getFilesystemFilter() != null) return;
+            // a class-only translation is filtered (the user's jar serves only its listed files): listing the root applies that filter
+            if (!(root.getFileSystem() instanceof UnionFileSystem union)
+                    || union.getFilesystemFilter() != null) return;
             Set<String> namespaces = new java.util.HashSet<>();
             collect(root.resolve("assets"), namespaces);
             collect(root.resolve("legacyconnector_raw/assets"), namespaces);

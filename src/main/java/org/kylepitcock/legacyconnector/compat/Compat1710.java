@@ -19,6 +19,7 @@ public final class Compat1710 {
 
     public static void register() {
         FoundryTinkers1710.register();
+        org.kylepitcock.legacyconnector.compat.enderio.EnderIO1710On1122.register(); // declared bridge: a hosted 1.12.2 EnderIO answers 1.7.10 add-ons
         org.kylepitcock.legacyconnector.compat.invtweaks.InvTweaksContainers.register(); // members its coremod adds to vanilla containers
         org.kylepitcock.legacyconnector.compat.betterquesting.QuestBookBridge.register();
         org.kylepitcock.legacyconnector.compat.hqm.HqmBridge.register();

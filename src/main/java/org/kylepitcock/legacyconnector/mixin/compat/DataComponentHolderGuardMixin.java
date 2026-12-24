@@ -2,6 +2,7 @@ package org.kylepitcock.legacyconnector.mixin.compat;
 
 import net.minecraft.core.component.DataComponentHolder;
 import net.minecraft.world.item.ItemStack;
+import org.kylepitcock.legacyconnector.mixinplugin.OnlyWithMod;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * an itemStack field. Intercept that optional helper after it is merged, retaining wrappers that really expose the
  * field while returning EMPTY quietly for ordinary holders such as Hilt FluidStack.
  */
+@OnlyWithMod("galacticraft")
 @Pseudo
 @Mixin(value = DataComponentHolder.class, remap = false, priority = 500)
 public interface DataComponentHolderGuardMixin {

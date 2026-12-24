@@ -32,8 +32,15 @@ public class BlockStairs extends Block {
         this.modelState = modelState;
         setDefaultState(blockState.getBaseState().withProperty(FACING, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.NORTH)
                 .withProperty(HALF, EnumHalf.BOTTOM).withProperty(SHAPE, EnumShape.STRAIGHT));
+        // as 1.12's constructor: the model block's hardness, a third of its stored resistance (setResistance triples it again), its sound
+        if (modelBlock != null) {
+            setHardness(modelBlock.blockHardness);
+            setResistance(modelBlock.blockResistance / 3.0F);
+            if (modelBlock.blockSoundType != null) setSoundType(modelBlock.blockSoundType);
+        }
         this.fullBlock = false;
         this.lightOpacity = 255;
+        setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.BUILDING_BLOCKS);
     }
 
     @Override

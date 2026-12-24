@@ -3,15 +3,17 @@ package org.kylepitcock.legacyconnector.v1_7_10.compat.am2;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.lang.reflect.Method;
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
-import net.minecraftforge.client.event.ViewportEvent;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
 import org.slf4j.LoggerFactory;
 
-/** Client presentation and input for AM2's gravity inversion. */
+/**
+ * Client presentation and input for AM2's gravity inversion: the player model's roll, reversed strafing. The view's roll and the eye's move are AM2's own
+ * coremod hooks (flipView and shiftView in EntityRenderer.setupCameraTransform), run at their generic places {@code CoremodSites.Client.PROJECTION_TURN}
+ * and {@code VIEW_SHIFT}.
+ */
 public final class Am2Camera {
     private record RotationMethods(Method previous, Method current, Method flipped) {}
 
@@ -29,12 +31,6 @@ public final class Am2Camera {
     private static boolean failed;
 
     private Am2Camera() {}
-
-    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        var entity = event.getCamera().getEntity();
-        if (entity != Minecraft.getInstance().player) return;
-        event.setRoll(event.getRoll() + rollFor(entity, (float) event.getPartialTick()));
-    }
 
     public static void onMovementInput(MovementInputUpdateEvent event) {
         // A 180-degree roll mirrors screen left and right. Forward and back still follow the viewing direction.
@@ -76,11 +72,6 @@ public final class Am2Camera {
     static float flipRoll(Object properties, float partialTick) throws ReflectiveOperationException {
         RotationMethods methods = ROTATION.get(properties.getClass());
         return Mth.lerp(partialTick, (float) methods.previous().invoke(properties), (float) methods.current().invoke(properties));
-    }
-
-    public static double eyeOffset(float roll, float height, float eyeHeight) {
-        // At 180 degrees the head is the same distance below the center as it was above it.
-        return (Math.cos(Math.toRadians(roll)) - 1.0) * (eyeHeight - height * 0.5F);
     }
 
     public static void rotateModel(PoseStack pose, float roll, float height) {

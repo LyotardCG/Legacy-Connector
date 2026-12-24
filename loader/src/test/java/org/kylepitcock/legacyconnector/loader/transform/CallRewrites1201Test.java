@@ -69,6 +69,28 @@ class CallRewrites1201Test {
     }
 
     @Test
+    void aPostOnTheConcreteBusClassAnswersWhetherTheEventWasCancelled() {
+        for (String[] c : new String[][] {{"net/neoforged/bus/api/IEventBus", "true"}, {"net/neoforged/bus/EventBus", "false"}}) {
+            MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "fire",
+                    "(L" + c[0] + ";Lnet/neoforged/bus/api/Event;)Z", null, null);
+            method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+            method.instructions.add(new MethodInsnNode(Boolean.parseBoolean(c[1]) ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL, c[0], "post",
+                    "(Lnet/neoforged/bus/api/Event;)Z", Boolean.parseBoolean(c[1])));
+            method.instructions.add(new InsnNode(Opcodes.IRETURN));
+            ClassNode node = node("example/Poster", method);
+
+            assertEquals(1, CallRewrites1201.apply(node), c[0]);
+            MethodInsnNode rewritten = (MethodInsnNode) method.instructions.get(2);
+            assertEquals(Opcodes.INVOKESTATIC, rewritten.getOpcode());
+            assertEquals(CallRewrites1201.HELPERS, rewritten.owner);
+            assertEquals("post", rewritten.name);
+            assertEquals("(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;)Z", rewritten.desc);
+            assertFalse(rewritten.itf);
+        }
+    }
+
+    @Test
     void removedEquipmentSlotLookupCallsCompatibilityHelper() {
         String type = "net/minecraft/world/entity/EquipmentSlot$Type";
         String slot = "net/minecraft/world/entity/EquipmentSlot";
@@ -119,6 +141,62 @@ class CallRewrites1201Test {
         assertEquals(Opcodes.INVOKESTATIC, lookup.getOpcode());
         assertEquals("stemOf", lookup.name);
         assertEquals("(L" + block + ";)L" + stem + ";", lookup.desc);
+    }
+
+    @Test
+    void aStemGrownTypeTestAsksTheHelper() {
+        String grown = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "isFruit", "(Ljava/lang/Object;)Z", null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new TypeInsnNode(Opcodes.INSTANCEOF, grown));
+        method.instructions.add(new InsnNode(Opcodes.IRETURN));
+
+        assertEquals(1, CallRewrites1201.apply(node("example/Fruit", method)));
+
+        MethodInsnNode test = (MethodInsnNode) method.instructions.get(1);
+        assertEquals(Opcodes.INVOKESTATIC, test.getOpcode());
+        assertEquals("org/kylepitcock/legacyconnector/v1_20_1/migrate/Round10Compat", test.owner);
+        assertEquals("isStemGrown", test.name);
+        assertEquals("(Ljava/lang/Object;)Z", test.desc);
+    }
+
+    @Test
+    void aStemGrownFieldHoldsABlock() {
+        String block = "net/minecraft/world/level/block/Block";
+        String grown = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock";
+        String stem = "net/minecraft/world/level/block/StemBlock";
+        String owner = "example/StemRender";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "(L" + block + ";)V", null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        TypeInsnNode cast = new TypeInsnNode(Opcodes.CHECKCAST, grown);
+        method.instructions.add(cast);
+        FieldInsnNode put = new FieldInsnNode(Opcodes.PUTFIELD, owner, "crop", "L" + grown + ";");
+        method.instructions.add(put);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        FieldInsnNode get = new FieldInsnNode(Opcodes.GETFIELD, owner, "crop", "L" + grown + ";");
+        method.instructions.add(get);
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, grown, "getStem", "()L" + stem + ";", false));
+        method.instructions.add(new InsnNode(Opcodes.POP));
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new FieldInsnNode(Opcodes.GETFIELD, owner, "crop", "L" + grown + ";"));
+        MethodInsnNode inherited = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, grown, "defaultBlockState",
+                "()Lnet/minecraft/world/level/block/state/BlockState;", false);
+        method.instructions.add(inherited);
+        method.instructions.add(new InsnNode(Opcodes.POP));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        ClassNode node = node(owner, method);
+        node.fields.add(new org.objectweb.asm.tree.FieldNode(Opcodes.ACC_PRIVATE, "crop", "L" + grown + ";", null, null));
+
+        assertTrue(CallRewrites1201.apply(node) > 0);
+
+        assertEquals("L" + block + ";", node.fields.get(0).desc);
+        assertEquals(block, cast.desc);
+        assertEquals("L" + block + ";", put.desc);
+        assertEquals("L" + block + ";", get.desc);
+        MethodInsnNode lookup = (MethodInsnNode) get.getNext();
+        assertEquals("stemOf", lookup.name);
+        assertEquals(block, inherited.owner);
     }
 
     @Test
@@ -587,4 +665,24 @@ class CallRewrites1201Test {
         assertFalse(((String) format.cst).contains("pack_format"));
     }
 
+    /** ATM7 run s2: Apotheosis 1.18.2 reads an affix's operation with {@code Operation.valueOf(json string)}, written with the old names. */
+    @Test
+    void aRenamedEnumsOwnValueOfFollowsTheRename() {
+        String op = "net/minecraft/world/entity/ai/attributes/AttributeModifier$Operation";
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "read", "(Ljava/lang/String;)L" + op + ";", null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, op, "valueOf", "(Ljava/lang/String;)L" + op + ";", false));
+        method.instructions.add(new InsnNode(Opcodes.ARETURN));
+
+        assertEquals(1, CallRewrites1201.apply(node("example/AttributeAffix", method)));
+
+        AbstractInsnNode[] insns = method.instructions.toArray();
+        assertEquals(org.objectweb.asm.Type.getObjectType(op), ((LdcInsnNode) insns[1]).cst);
+        assertEquals(Opcodes.SWAP, insns[2].getOpcode());
+        MethodInsnNode call = (MethodInsnNode) insns[3];
+        assertEquals("legacyconnector/v1_20_1/Compat1201", call.owner);
+        assertEquals("enumValueOf", call.name);
+        assertEquals(op, ((TypeInsnNode) insns[4]).desc);
+        assertEquals(0, CallRewrites1201.apply(node("example/AttributeAffix", method)), "once");
+    }
 }

@@ -579,4 +579,59 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
                     new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD), new ItemStack(sellingItemstack.getItem(), j, sellingItemstack.getMetadata())));
         }
     }
+
+    /** Sells an item enchanted at random (levels 5 to 19) for emeralds. */
+    public static class ListEnchantedItemForEmeralds implements ITradeList {
+        public ItemStack enchantedItemStack;
+        public PriceInfo priceInfo;
+
+        public ListEnchantedItemForEmeralds(Item item, PriceInfo price) {
+            this.enchantedItemStack = new ItemStack(item);
+            this.priceInfo = price;
+        }
+
+        @Override
+        public void addMerchantRecipe(IMerchant merchant, MerchantRecipeList recipeList, Random random) {
+            int i = priceInfo == null ? 1 : priceInfo.getPrice(random);
+            ItemStack emeralds = new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD, i, 0);
+            ItemStack sold = legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.addRandomEnchantment(random,
+                    new ItemStack(enchantedItemStack.getItem(), 1, enchantedItemStack.getMetadata()), 5 + random.nextInt(15), false);
+            recipeList.add(new MerchantRecipe(emeralds, sold));
+        }
+    }
+
+    /**
+     * Sells a map to the nearest unexplored structure for emeralds and a compass. A merchant in a world without the structure offers none,
+     * as in 1.12; a merchant without a world (a mod listing the trades) is offered the map without a target, so the trade can be shown.
+     */
+    public static class TreasureMapForEmeralds implements ITradeList {
+        public PriceInfo value;
+        public String destination;
+        public legacyconnector.v1_12_2.net.minecraft.world.storage.MapDecoration.Type destinationType;
+
+        public TreasureMapForEmeralds(PriceInfo price, String destination, legacyconnector.v1_12_2.net.minecraft.world.storage.MapDecoration.Type type) {
+            this.value = price;
+            this.destination = destination;
+            this.destinationType = type;
+        }
+
+        @Override
+        public void addMerchantRecipe(IMerchant merchant, MerchantRecipeList recipeList, Random random) {
+            int i = value.getPrice(random);
+            legacyconnector.v1_12_2.net.minecraft.world.World world = merchant == null ? null : merchant.getWorld();
+            ItemStack map;
+            if (world == null) {
+                map = new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.FILLED_MAP);
+            } else {
+                var target = world.findNearestStructure(destination, merchant.getPos(), true);
+                if (target == null) return;
+                map = legacyconnector.v1_12_2.net.minecraft.item.ItemMap.setupNewMap(world, target.getX(), target.getZ(), (byte) 2, true, true);
+                legacyconnector.v1_12_2.net.minecraft.item.ItemMap.renderBiomePreviewMap(world, map);
+                legacyconnector.v1_12_2.net.minecraft.world.storage.MapData.addTargetDecoration(map, target, "+", destinationType);
+            }
+            map.setTranslatableName("filled_map." + destination.toLowerCase(java.util.Locale.ROOT));
+            recipeList.add(new MerchantRecipe(new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD, i, 0),
+                    new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.COMPASS), map));
+        }
+    }
 }

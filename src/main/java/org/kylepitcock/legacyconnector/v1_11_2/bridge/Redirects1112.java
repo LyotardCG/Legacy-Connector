@@ -59,6 +59,22 @@ public final class Redirects1112 {
         return register(entry);
     }
 
+    /** {@code IMCMessage.getFunctionValue}: the mod's descriptor has Guava's {@code Optional} and {@code Function}, the shim's has the JDK's. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static com.google.common.base.Optional imcFunction(Object receiver,
+            Class inType, Class outType) {
+        java.util.Optional<java.util.function.Function> found = (java.util.Optional) ((legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms.IMCMessage) receiver).getFunctionValue(inType, outType);
+        if (found.isEmpty()) return com.google.common.base.Optional.absent();
+        java.util.function.Function f = found.get();
+        class Wrapper implements com.google.common.base.Function, java.util.function.Function {
+            @Override
+            public Object apply(Object in) {
+                return f.apply(in);
+            }
+        }
+        return com.google.common.base.Optional.of(new Wrapper());
+    }
+
     // ------------------------------------------------------------------ recipes in code
 
     private static ResourceLocation nameFor(ItemStack output) {
@@ -84,7 +100,7 @@ public final class Redirects1112 {
     /** {@code GameRegistry.addShapedRecipe(ItemStack, Object...)}. */
     public static IRecipe addShapedRecipe(ItemStack output, Object[] params) {
         ResourceLocation name = nameFor(output);
-        ShapedOreRecipe recipe = new ShapedOreRecipe(null, output, params);
+        ShapedOreRecipe recipe = new ShapedOreRecipe((ResourceLocation) null, output, params);
         recipe.setRegistryName(name);
         addRecipe(recipe);
         return recipe;
@@ -92,7 +108,7 @@ public final class Redirects1112 {
 
     /** {@code GameRegistry.addShapelessRecipe(ItemStack, Object...)}. */
     public static void addShapelessRecipe0(ItemStack output, Object[] params) {
-        ShapelessOreRecipe recipe = new ShapelessOreRecipe(null, output, params);
+        ShapelessOreRecipe recipe = new ShapelessOreRecipe((ResourceLocation) null, output, params);
         recipe.setRegistryName(nameFor(output));
         addRecipe(recipe);
     }
@@ -108,7 +124,71 @@ public final class Redirects1112 {
     public static List<IRecipe> getRecipeList(Object manager) {
         List<IRecipe> out = new ArrayList<>();
         for (IRecipe r : CraftingManager.REGISTRY) out.add(r);
-        return out;
+        return new WriteThroughRecipes(out);
+    }
+
+    /**
+     * What {@code getRecipeList()} returns: a snapshot that writes through. Mods add to it ({@code getRecipeList().add(recipe)}, Botania's recipe helpers
+     * read the new recipe back with {@code get(size - 1)}) or remove from it, and the registry follows.
+     */
+    private static final class WriteThroughRecipes extends java.util.AbstractList<IRecipe> {
+        private final List<IRecipe> data;
+
+        WriteThroughRecipes(List<IRecipe> data) {
+            this.data = data;
+        }
+
+        @Override
+        public IRecipe get(int index) {
+            return data.get(index);
+        }
+
+        @Override
+        public int size() {
+            return data.size();
+        }
+
+        @Override
+        public boolean add(IRecipe recipe) {
+            addRecipe(recipe);
+            return data.add(recipe);
+        }
+
+        @Override
+        public void add(int index, IRecipe recipe) {
+            addRecipe(recipe);
+            data.add(Math.min(index, data.size()), recipe);
+            modCount++;
+        }
+
+        /** {@code set(i, recipe)}: the new recipe replaces the old one under its registry name. */
+        @Override
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public IRecipe set(int index, IRecipe recipe) {
+            IRecipe old = data.get(index);
+            if (recipe != null && old != null && old.getRegistryName() != null) {
+                IForgeRegistry registry = GameRegistry.findRegistry((Class) IRecipe.class);
+                ResourceLocation name = old.getRegistryName();
+                // the registry keeps the first of two registrations under one name: free the name first
+                if (recipe != old && registry instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<?> m) m.remove(name);
+                recipe.setRegistryName(name);
+                registry.register(recipe);
+            } else if (recipe != null) {
+                addRecipe(recipe);
+            }
+            return data.set(index, recipe);
+        }
+
+        @Override
+        public IRecipe remove(int index) {
+            IRecipe r = data.remove(index);
+            modCount++;
+            if (r != null && r.getRegistryName() != null
+                    && GameRegistry.findRegistry(IRecipe.class) instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<?> m) {
+                m.remove(r.getRegistryName());
+            }
+            return r;
+        }
     }
 
     /** {@code CraftingManager.getInstance().addRecipe(ItemStack, Object...)}; the return value (ShapedRecipes in 1.11) is not available, null. */
@@ -144,6 +224,11 @@ public final class Redirects1112 {
         }
     }
 
+    /** 1.11's "advanced tooltips" flag as 1.12's {@code ITooltipFlag} (a call of a 1.11 tooltip method). */
+    public static Object tooltipFlag(boolean advanced) {
+        return legacyconnector.v1_12_2.net.minecraft.client.util.ITooltipFlag.mcc$of(advanced);
+    }
+
     /** 1.11's {@code CreativeTabs.getTabIconItem()} answered an Item; 1.12 asks for the stack. */
     public static Object stackOf(Object item) {
         return item instanceof Item i ? new ItemStack(i) : ItemStack.EMPTY;
@@ -154,6 +239,41 @@ public final class Redirects1112 {
     /** {@code super.getSubItems(item, tab, list)} of a 1.11 item that overrides it: what the item does without the override. */
     public static void superSubItems(Object item, Item ignoredItem, CreativeTabs tab, NonNullList<ItemStack> list) {
         ((Item) item).mcc$defaultSubItems(tab, list);
+    }
+
+    /**
+     * A call of 1.11's {@code renderTileEntityAt(te, x, y, z, partialTicks, destroyStage)} on a tile renderer or the dispatcher: 1.12's
+     * {@code render} with the full alpha 1.12's own dispatcher passes (a 1.11 renderer's bridge drops it again).
+     */
+    public static void renderTileEntityAt(Object renderer, legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, double x, double y, double z,
+            float partialTicks, int destroyStage) {
+        if (renderer instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer<?> tesr) {
+            @SuppressWarnings("unchecked")
+            var r = (legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer<legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity>) tesr;
+            r.render(te, x, y, z, partialTicks, destroyStage, 1.0F);
+        } else if (renderer instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher d) {
+            d.render(te, x, y, z, partialTicks, destroyStage, 1.0F);
+        }
+    }
+
+    /** {@code super.renderTileEntityAt(...)} of a 1.11 renderer: 1.11's base method drew nothing. */
+    public static void superRenderTileEntityAt(Object renderer, legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, double x, double y, double z,
+            float partialTicks, int destroyStage) {
+    }
+
+    /** A call of 1.11's {@code renderTileEntityFast(te, x, y, z, partialTicks, destroyStage, buffer)}: 1.12's form with full alpha. */
+    public static void renderTileEntityFast(Object renderer, legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, double x, double y, double z,
+            float partialTicks, int destroyStage, legacyconnector.v1_12_2.net.minecraft.client.renderer.BufferBuilder buffer) {
+        if (renderer instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer<?> tesr) {
+            @SuppressWarnings("unchecked")
+            var r = (legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer<legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity>) tesr;
+            r.renderTileEntityFast(te, x, y, z, partialTicks, destroyStage, 1.0F, buffer);
+        }
+    }
+
+    /** {@code super.renderTileEntityFast(...)} of a 1.11 renderer: the base method drew nothing. */
+    public static void superRenderTileEntityFast(Object renderer, legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, double x, double y, double z,
+            float partialTicks, int destroyStage, legacyconnector.v1_12_2.net.minecraft.client.renderer.BufferBuilder buffer) {
     }
 
     /** {@code super.getSubBlocks(item, tab, list)}. */

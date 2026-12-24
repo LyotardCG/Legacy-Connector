@@ -1,0 +1,40 @@
+# 1.19.2 GUI mixins on the 1.20.1 pipeline in a real client: AE2, AE2WTLib, LegendaryTooltips (with Iceberg and Prism) and Inventory Profiles
+# Next inject into GUI methods 1.20 moved to GuiGraphics (item and decoration drawing, Forge's tooltip drawing). The mixins must apply (no
+# apply or injection errors), the survival inventory must open with IPN's buttons, and hovering an item must draw its tooltip through
+# LegendaryTooltips' frame (shot). Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/atm8-pack/mods VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh ui1192-gui-mixins
+mods: 1.19.2 appliedenergistics2-forge-12.9.8
+mods: 1.19.2 AE2WTLib-12.9.7
+mods: 1.19.2 cloth-config-8.3.103-forge
+mods: 1.19.2 architectury-6.5.85-forge
+mods: 1.19.2 curios-forge-1.19.2-5.1.4.3
+mods: 1.19.2 LegendaryTooltips-1.19.2-forge-1.4.0
+mods: 1.19.2 Iceberg-1.19.2-forge-1.1.4
+mods: 1.19.2 Prism-1.19.1-1.0.2
+mods: 1.19.2 InventoryProfilesNext-forge-1.19-1.10.9
+mods: 1.19.2 libIPN-forge-1.19-4.0.1
+mods: . kotlinforforge-5.13.0-all
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode survival @s
+cmd /gamerule doMobSpawning false
+cmd /give @s minecraft:diamond_sword
+cmd /give @s ae2:certus_quartz_crystal 16
+cmd /give @s minecraft:cobblestone 20
+wait 40
+expect ^mods ae2 ae2wtlib legendarytooltips inventoryprofilesnext$ :: (function(){var L=Java.type('net.neoforged.fml.ModList').get();var o=[];var ids=['ae2','ae2wtlib','legendarytooltips','inventoryprofilesnext'];for(var i=0;i<ids.length;i++)if(L.isLoaded(ids[i]))o.push(ids[i]);return 'mods '+o.join(' ');})()
+inv
+wait 20
+expect ^screen InventoryScreen widgets [0-9]+ :: (function(){var s=mc.screen;return 'screen '+(s==null?'none':s.getClass().getSimpleName())+' widgets '+(s==null?0:s.children().size())+' gui '+mc.getWindow().getGuiScaledWidth()+'x'+mc.getWindow().getGuiScaledHeight();})()
+# the hotbar's first slot (the sword), from the screen's own position
+expect ^slot 0 at 248 247$ :: (function(){var s=mc.screen;var sl=s.getMenu().slots.get(36);return 'slot 0 at '+(s.getGuiLeft()+sl.x+8)+' '+(s.getGuiTop()+sl.y+8);})()
+mouse 248 247
+wait 10
+shot ui1192-gui-mixins-tooltip
+expect ^hovered minecraft:diamond_sword$ :: (function(){var s=mc.screen;var f=Java.type('net.minecraft.client.gui.screens.inventory.AbstractContainerScreen').class.getDeclaredField('hoveredSlot');f.setAccessible(true);var sl=f.get(s);return 'hovered '+(sl==null?'none':Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(sl.getItem().getItem()));})()
+close
+logabsent Mixin apply failed
+logabsent InvalidInjectionException
+logabsent Critical injection failure
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

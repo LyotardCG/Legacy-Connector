@@ -82,9 +82,9 @@ public final class Round15ClientCompat {
         return ResourceLocation.withDefaultNamespace("textures/gui/sprites/icon/accessibility.png");
     }
 
-    /** {@code Screen.BACKGROUND_LOCATION} (the dirt tile): the menu background tile. */
+    /** {@code Screen.BACKGROUND_LOCATION} (the dirt tile): the tile a mod wrote there, else 1.21.1's menu background tile. */
     public static ResourceLocation screenBackground() {
-        return Screen.MENU_BACKGROUND;
+        return MenuBackgrounds1201.menuBackgroundLocation();
     }
 
     public static ResourceLocation panoramaOverlay() {
@@ -92,6 +92,11 @@ public final class Round15ClientCompat {
     }
 
     private static Field panoramaField;
+
+    /** {@code DisconnectedScreen.reason}: the reason of the screen's disconnection details since 1.20.5. */
+    public static net.minecraft.network.chat.Component disconnectedReason(net.minecraft.client.gui.screens.DisconnectedScreen screen) {
+        return screen.details.reason();
+    }
 
     /** {@code TitleScreen.panorama}: the panorama renderer is the shared static of {@code Screen} now. */
     public static PanoramaRenderer titlePanorama(net.minecraft.client.gui.screens.TitleScreen screen) {
@@ -154,6 +159,21 @@ public final class Round15ClientCompat {
 
     private static Field texturesByName;
 
+    /**
+     * 1.20.1 {@code PlayerInfo.textureLocations} (skin, cape and elytra texture by profile texture type, read through a mod's accessor or field access):
+     * 1.21.1 keeps them in the player's skin record; a map of the ones it has.
+     */
+    public static java.util.Map<com.mojang.authlib.minecraft.MinecraftProfileTexture.Type, ResourceLocation> playerTextureLocations(
+            net.minecraft.client.multiplayer.PlayerInfo info) {
+        java.util.Map<com.mojang.authlib.minecraft.MinecraftProfileTexture.Type, ResourceLocation> map =
+                new java.util.EnumMap<>(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.class);
+        net.minecraft.client.resources.PlayerSkin skin = info.getSkin();
+        if (skin.texture() != null) map.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN, skin.texture());
+        if (skin.capeTexture() != null) map.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.CAPE, skin.capeTexture());
+        if (skin.elytraTexture() != null) map.put(com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.ELYTRA, skin.elytraTexture());
+        return map;
+    }
+
     /** {@code TextureAtlas.getTextureLocations()}: the names of the stitched sprites. */
     @SuppressWarnings("unchecked")
     public static Set<ResourceLocation> atlasLocations(TextureAtlas atlas) {
@@ -207,6 +227,14 @@ public final class Round15ClientCompat {
 
     public static net.minecraft.client.renderer.chunk.SectionRenderDispatcher sectionDispatcher(LevelRenderer renderer) {
         return renderer.getSectionRenderDispatcher();
+    }
+
+    /**
+     * 1.20.1 {@code ChunkRenderDispatcher.freeBufferCount} (read by a mixin's {@code @Shadow} or an accessor): 1.21.1 keeps the free buffers in the
+     * dispatcher's {@code SectionBufferBuilderPool}, whose count {@code getFreeBufferCount()} answers.
+     */
+    public static int freeBufferCount(net.minecraft.client.renderer.chunk.SectionRenderDispatcher dispatcher) {
+        return dispatcher.getFreeBufferCount();
     }
 
     // ---- recipe book ------------------------------------------------------------------------------------------------------------

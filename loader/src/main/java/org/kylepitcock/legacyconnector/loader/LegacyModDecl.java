@@ -38,6 +38,8 @@ public final class LegacyModDecl {
     public String namespaceOverride;
     public boolean clientSideOnly;
     public boolean serverSideOnly;
+    /** A coremod's mod container listed as a mod ({@code LegacyJar.containerMod}): {@link #mainClass} is the container class; no lifecycle runs. */
+    public boolean containerOnly;
 
     /**
      * NeoForge requires mod ids to match {@code [a-z][a-z0-9_]{1,63}}. Legacy ids like {@code BuildCraft|Core}
@@ -66,6 +68,26 @@ public final class LegacyModDecl {
     /** The mod id FML knows this mod by (its modern id unless a modern mod uses that id). */
     public String fmlId() {
         return fmlIdOverride != null ? fmlIdOverride : toFmlId(modernId());
+    }
+
+    /**
+     * The mod id a jar translated in place (the Forge 1.20.1 pipeline, 1.16.5-1.19.2 sources included) loads under: its own mods.toml id, which that
+     * pipeline keeps (a reserved id such as {@code computercraft} included, unlike {@link #fmlId()}), or the id the side-by-side planner gave it.
+     * The runtime posts the layer's events (Forge's registry events, model and texture events) to the containers of these ids.
+     */
+    /** The id the jar itself writes (its mods.toml / {@code @Mod} id, lower case), before any renaming; null when it has none. */
+    public String ownId() {
+        return legacyId == null || legacyId.isBlank() ? null : legacyId.toLowerCase(Locale.ROOT);
+    }
+
+    /** The id a reserved id ({@link #RESERVED}) loads as. */
+    public static String reservedId(String id) {
+        return id + "_legacy";
+    }
+
+    public String inPlaceId() {
+        if (fmlIdOverride != null) return fmlIdOverride;
+        return legacyId == null || legacyId.isBlank() ? fmlId() : legacyId.toLowerCase(Locale.ROOT);
     }
 
     public static String toFmlId(String modernId) {

@@ -37,7 +37,7 @@ public final class Packets164 {
         if (length < 0) return null;
         byte[] bytes = new byte[length];
         in.readFully(bytes);
-        return new NBTTagCompound(net.minecraft.nbt.NbtIo.readCompressed(new java.io.ByteArrayInputStream(bytes)));
+        return new NBTTagCompound(org.kylepitcock.legacyconnector.core.network.PeerNbt.readCompressed(bytes));
     }
 
     /** {@code Packet.writeNBTTagCompound(tag, out)}. */
@@ -67,12 +67,25 @@ public final class Packets164 {
         out.write(bytes);
     }
 
-    /** {@code Packet.addIdClassMapping(id, clientToServer, serverToClient, type)}: lets {@link #getNewPacket} build the class and {@code writePacket} write its id. */
+    /** The sides a registered id is read on: bit 1 the client, bit 2 the server. */
+    private static final java.util.Map<Integer, Integer> SIDES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code Packet.addIdClassMapping(id, client, server, type)}: lets {@link #getNewPacket} build the class and {@code writePacket} write its id. The client
+     * reads the packet when {@code client} is set, the server when {@code server} is (vanilla's time update is {@code true, false}).
+     */
     public static void addIdClassMapping(int id, boolean clientPacket, boolean serverPacket, Class<?> type) {
         if (Packet.mcc$classById.containsKey(id)) throw new IllegalArgumentException("Duplicate packet id:" + id);
+        SIDES.put(id, (clientPacket ? 1 : 0) | (serverPacket ? 2 : 0));
         Packet.mcc$classById.put(id, type);
         Packet.mcc$idByClass.put(type, id);
         org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.prepare();
+    }
+
+    /** Whether a side reads packets of this id; an id no mod registered has no sides noted and is read on both. */
+    public static boolean readOn(int id, boolean serverSide) {
+        Integer sides = SIDES.get(id);
+        return sides == null || (sides & (serverSide ? 2 : 1)) != 0;
     }
 
     private static final Class<?>[] BUILTIN = {
@@ -127,7 +140,7 @@ public final class Packets164 {
         return getNewPacket(id);
     }
 
-    /** {@code Packet.readPacket(logAgent, in, serverSide, socket)}: the id byte, then the packet's data; null at the end of the stream, an error for an unknown id. */
+    /** {@code Packet.readPacket(logAgent, in, serverSide, socket)}: the id byte, then the packet's data; null at the end of the stream, an error for an unknown id or one this side does not read. */
     public static Packet readPacket(Object logAgent, DataInput in, boolean serverSide, java.net.Socket socket) throws IOException {
         return readPacket(in, serverSide, socket);
     }
@@ -140,7 +153,7 @@ public final class Packets164 {
         } catch (java.io.EOFException e) {
             return null;
         }
-        Packet packet = getNewPacket(id);
+        Packet packet = readOn(id, serverSide) ? getNewPacket(id) : null;
         if (packet == null) throw new IOException("Bad packet id " + id);
         packet.readPacketData(in);
         return packet;

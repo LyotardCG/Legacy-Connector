@@ -36,6 +36,8 @@ public final class GuiEvents1182 {
         NeoForge.EVENT_BUS.addListener(GuiEvents1182::onDebugText);
         NeoForge.EVENT_BUS.addListener(GuiEvents1182::onChat);
         NeoForge.EVENT_BUS.addListener(GuiEvents1182::onBoss);
+        // Forge 40's PotionSizeEvent is NeoForge's RenderInventoryMobEffects (forge-classes.tsv): its @HasResult answer becomes the compact flag
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, GuiEvents1182::onPotionSize);
     }
 
     /** The 1.16/1.17 element types whose pre event is posted at a layer, whose post event follows it, and that span it. */
@@ -183,5 +185,15 @@ public final class GuiEvents1182 {
         var boss = new RenderGameOverlay1182.BossInfo(e.getGuiGraphics().pose(), partial(e.getPartialTick()), e.getWindow(), e.getBossEvent(), e.getX(), e.getY(), e.getIncrement());
         if (NeoForge.EVENT_BUS.post(boss).isCanceled()) e.setCanceled(true);
         e.setIncrement(boss.getIncrement());
+    }
+
+    /**
+     * Forge 40's {@code ScreenEvent.PotionSizeEvent}: a handler's {@code setResult(ALLOW)} drew the inventory's effect list compact, {@code DENY} full,
+     * {@code DEFAULT} as vanilla decides (compact when the space beside the inventory is too narrow). JEI asks for compact while its item list is shown.
+     */
+    private static void onPotionSize(net.neoforged.neoforge.client.event.ScreenEvent.RenderInventoryMobEffects e) {
+        var r = legacyconnector.v1_20_1.ForgeApi1201.storedResult(e);
+        if (r == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW) e.setCompact(true);
+        else if (r == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DENY) e.setCompact(false);
     }
 }

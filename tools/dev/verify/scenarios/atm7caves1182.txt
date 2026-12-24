@@ -1,0 +1,13 @@
+# ATM7 (1.18.2): All the Modium widens the game's cave and canyon carvers with its ancient stone (it reads the carvers' replaceable blocks by
+# reflection, adds its stone, writes the set back). On 1.21.1 that read answers no default list, so the set written held only the stone, and the
+# game's carvers carved nothing else: no carver caves in the overworld (Carvers1182.isGameCarver: a game carver's written set adds to its
+# configuration). Carvers leave cave air, noise caves plain air: fresh overworld chunks must hold cave air. The jars are the user's (gitignored):
+#   JAR_ROOT=<folder with run-perfmods> SEARCH_EXTRA="<ATM7 jar folder>" VERIFY_CLIENT_DIR=<data drive>/verify-client tools/dev/verify-client.sh atm7caves1182
+mods: 1.18.2 allthemodium-1.9.6-1.18.2-40.1.51
+mods: 1.18.2 geckolib-forge-1.18-3.0.57
+world: minecraft:normal
+wait 100
+expect ^allthemodium$ :: Java.type('net.neoforged.fml.ModList').get().isLoaded('allthemodium') ? 'allthemodium' : 'missing'
+# sixteen chunks far from spawn, generated now; the cave air the carvers left in them
+expect ^cave air [1-9][0-9]*$ :: (function(){ var lvl=server.overworld(); var B=Java.type('net.minecraft.world.level.block.Blocks'); var P=Java.type('net.minecraft.core.BlockPos$MutableBlockPos'); var p=new P(); var n=0; for (var cx=40; cx<44; cx++) for (var cz=40; cz<44; cz++) { var c=lvl.getChunk(cx, cz); for (var x=0; x<16; x++) for (var z=0; z<16; z++) for (var y=-58; y<64; y++) { p.set((cx<<4)+x, y, (cz<<4)+z); if (c.getBlockState(p).is(B.CAVE_AIR)) n++; } } return 'cave air ' + n; })()
+logabsent Unable to locate field replaceableBlocks

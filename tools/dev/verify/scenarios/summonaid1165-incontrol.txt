@@ -1,0 +1,61 @@
+# Forge's ZombieEvent.SummonAidEvent (dropped by NeoForge 21.1) posted again for legacy listeners (ZombieAid1201 + ZombieSummonAid1201Mixin), with
+# 1.16.5 In Control's summonaid.json rules. Natural spawning stays off, so every new zombie is a reinforcement: vanilla calls none with the game rule
+# off, Forge's ALLOW summons one anyway (rule {"result":"allow"}: reinforcements appear), DENY none (rule {"result":"deny"}: the count stays 1).
+# Hard difficulty, night, zombies with a reinforcement chance of 1 and no AI, the player more than 7 blocks away; /incontrol debug logs each
+# event In Control answers. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh summonaid1165-incontrol
+mods: 1.16.5 incontrol-1.16-5.2.12
+cmd /gamemode creative @s
+cmd /difficulty hard
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 18000
+cmd /weather thunder 6000
+cmd /kill @e[type=!player]
+js (function(){ var P=Java.type('java.nio.file.Files'); var d=mc.gameDirectory.toPath().resolve('config/incontrol'); P.createDirectories(d); P.writeString(d.resolve('summonaid.json'), '[ { "result": "allow" } ]'); return 'rules allow'; })()
+cmd /incontrol reload
+# In Control logs each SummonAid event it sees and the result its rules give ("SummonAid N: ...")
+cmd /incontrol debug
+cmd /tp @s 0.5 -50 -30.5
+wait 40
+cmd /summon minecraft:zombie 0.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["lc_aid"],attributes:[{id:"minecraft:spawn_reinforcements",base:1.0d}]}
+wait 10
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 30
+expect ^zombies ([2-9]|[1-9][0-9])$ :: (function(){ var lvl=server.overworld(); return server.submit(new (Java.type('java.util.function.Supplier'))(function(){ try { return 'zombies ' + lvl.getEntitiesOfClass(Java.type('net.minecraft.world.entity.monster.Zombie').class, new (Java.type('net.minecraft.world.phys.AABB'))(-60,-70,-60,60,0,60)).size(); } catch (x) { return "js error " + x; } })).get(); })()
+shot summonaid1165-allowed
+# the allow rule's reinforcements came through the event: In Control answered it
+# deny every reinforcement
+js (function(){ var P=Java.type('java.nio.file.Files'); P.writeString(mc.gameDirectory.toPath().resolve('config/incontrol/summonaid.json'), '[ { "result": "deny" } ]'); return 'rules deny'; })()
+cmd /incontrol reload
+cmd /kill @e[type=zombie]
+wait 10
+cmd /summon minecraft:zombie 0.5 -60 0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["lc_aid"],attributes:[{id:"minecraft:spawn_reinforcements",base:1.0d}]}
+wait 10
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 15
+cmd /damage @e[type=zombie,tag=lc_aid,limit=1] 0.5 minecraft:player_attack by @s
+wait 30
+expect ^zombies 1$ :: (function(){ var lvl=server.overworld(); return server.submit(new (Java.type('java.util.function.Supplier'))(function(){ try { return 'zombies ' + lvl.getEntitiesOfClass(Java.type('net.minecraft.world.entity.monster.Zombie').class, new (Java.type('net.minecraft.world.phys.AABB'))(-60,-70,-60,60,0,60)).size(); } catch (x) { return "js error " + x; } })).get(); })()
+shot summonaid1165-denied
+logabsent NoSuchMethodError
+logabsent Exception caught during firing event

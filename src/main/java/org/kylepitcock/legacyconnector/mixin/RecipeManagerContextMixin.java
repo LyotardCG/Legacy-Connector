@@ -34,6 +34,12 @@ public abstract class RecipeManagerContextMixin {
         MigrateContext.remember(registries);
     }
 
+    /** The recipes of this reload for what reads them later in the same reload ({@link org.kylepitcock.legacyconnector.core.ReloadRecipes}). */
+    @Inject(method = "apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At("TAIL"), require = 0)
+    private void legacyconnector$rememberRecipes(Map<ResourceLocation, JsonElement> object, ResourceManager manager, ProfilerFiller profiler, CallbackInfo ci) {
+        org.kylepitcock.legacyconnector.core.ReloadRecipes.applied((RecipeManager) (Object) this, registries);
+    }
+
     /**
      * The recipe file's id while its JSON is parsed: a 1.20.1 serializer's {@code fromJson(id, json)} gets it (the codec has no way to know it), and a recipe that
      * asks for its own id during construction finds it. A legacy serializer that reaches a missing API ({@code SoftLinkException}) fails only its recipe, as a

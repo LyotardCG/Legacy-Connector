@@ -187,9 +187,12 @@ public class Minecraft {
         return mc().getWindow().isFullscreen();
     }
 
-    /** Whether the caller is on the client's main (render) thread. */
+    /**
+     * Whether the caller is on the client's main (render) thread. Legacy mod loading (preInit..postInit) runs on a mod loading worker, where
+     * 1.7.10 ran it on the Minecraft thread, and mods check that (Xaero's World Map's settings refuse "Wrong thread!" in postInit): true then too.
+     */
     public boolean isCallingFromMinecraftThread() {
-        return mc().isSameThread();
+        return mc().isSameThread() || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
     }
 
     /** Whether the unicode font is forced on. */
@@ -216,6 +219,40 @@ public class Minecraft {
         else mc().execute(run);
         return future;
     }
+
+    /**
+     * 1.7.10's {@code scheduledTasks}: tasks waiting for the client thread. Mods add to it directly (by reflection, synchronizing on it); what they
+     * add runs on the client thread through the modern executor, so the queue itself always looks empty (as 1.12.2's shim does).
+     */
+    public final java.util.Queue<java.util.concurrent.FutureTask<?>> scheduledTasks = new java.util.AbstractQueue<>() {
+        @Override
+        public boolean offer(java.util.concurrent.FutureTask<?> task) {
+            if (task == null) return false;
+            if (mc().isSameThread()) task.run();
+            else mc().execute(task);
+            return true;
+        }
+
+        @Override
+        public java.util.concurrent.FutureTask<?> poll() {
+            return null;
+        }
+
+        @Override
+        public java.util.concurrent.FutureTask<?> peek() {
+            return null;
+        }
+
+        @Override
+        public java.util.Iterator<java.util.concurrent.FutureTask<?>> iterator() {
+            return java.util.Collections.emptyIterator();
+        }
+
+        @Override
+        public int size() {
+            return 0;
+        }
+    };
 
     private static net.minecraft.client.Minecraft mc() {
         return net.minecraft.client.Minecraft.getInstance();
@@ -284,7 +321,8 @@ public class Minecraft {
     }
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
-        return mc().screen == null && mc().mouseHandler.isMouseGrabbed();
+        // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylepitcock.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
     public static void mcc$set$inGameHasFocus(Minecraft m, boolean focus) {

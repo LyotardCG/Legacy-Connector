@@ -109,7 +109,8 @@ final class ModConstructors1201 {
      * {@code @Mod} annotation moves to a generated class {@code <Main>_LcModEntry} with the same single public constructor, which constructs the main class
      * inside a handler: a linking or construction failure reaches {@code ForgeApi1201.containModConstruction} like any other. The main class keeps everything
      * else, and the mod instance FML hands out ({@code ModContainer.getMod()}) is the main class's (the runtime remembers it).
-     * Its last step registers the mod's {@code @EventBusSubscriber} classes ({@code ForgeApi1201.injectSubscribers}), where FML would register them next.
+     * Its last step registers the mod's {@code @EventBusSubscriber} classes ({@code ForgeApi1201.injectSubscribers}), where FML would register them next,
+     * and says the mod is constructed; its first step waits, for a mod of 1.16 to 1.19, for the translated mods it requires ({@code ConstructionOrder1201}).
      * A Kotlin {@code object} mod ({@link #isKotlinObject}; Kotlin for Forge reads its {@code INSTANCE} and its code runs in the static initializer, out of
      * reach of the constructor handler) gets an entry with a no-argument constructor that reads {@code INSTANCE} inside the handler: the object is still
      * created once, and a failure while it is created is put on the mod. A Kotlin {@code class} mod gets the ordinary entry.
@@ -150,6 +151,10 @@ final class ModConstructors1201 {
             org.objectweb.asm.tree.LabelNode end = new org.objectweb.asm.tree.LabelNode();
             org.objectweb.asm.tree.LabelNode handler = new org.objectweb.asm.tree.LabelNode();
             org.objectweb.asm.tree.LabelNode done = new org.objectweb.asm.tree.LabelNode();
+            // a mod of 1.16 to 1.19 waits for the translated mods it requires to finish their constructors (ConstructionOrder1201)
+            il.add(new org.objectweb.asm.tree.LdcInsnNode(id));
+            il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "legacyconnector/v1_20_1/ForgeApi1201", "awaitModDependencies",
+                    "(Ljava/lang/String;)V", false));
             il.add(start);
             int slot = 1;
             if (kotlinObject) {
@@ -177,6 +182,9 @@ final class ModConstructors1201 {
             il.add(new org.objectweb.asm.tree.LdcInsnNode(Type.getObjectType(e.name)));
             il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "legacyconnector/v1_20_1/ForgeApi1201", "injectSubscribers",
                     "(Ljava/lang/Class;)V", false));
+            il.add(new org.objectweb.asm.tree.LdcInsnNode(id));
+            il.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, "legacyconnector/v1_20_1/ForgeApi1201", "modConstructed",
+                    "(Ljava/lang/String;)V", false));
             il.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
             m.tryCatchBlocks = new ArrayList<>(List.of(new org.objectweb.asm.tree.TryCatchBlockNode(start, end, handler, "java/lang/Throwable")));
             m.maxStack = 2 + slot;

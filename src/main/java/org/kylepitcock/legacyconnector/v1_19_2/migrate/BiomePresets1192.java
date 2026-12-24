@@ -25,6 +25,15 @@ public final class BiomePresets1192 {
         return MultiNoiseBiomeSource.createFromList(new MultiNoiseBiomeSourceParameterList(preset, lookup(registry)).parameters());
     }
 
+    /**
+     * {@code MultiNoiseBiomeSource.Preset.parameterSource} (1.18.2 / 1.19.2: registry -> parameter list): the preset's parameters over the registry,
+     * read by mods that build their own layered biome source from a vanilla preset.
+     */
+    public static java.util.function.Function<Registry<Biome>, net.minecraft.world.level.biome.Climate.ParameterList<Holder<Biome>>> parameterSource(
+            MultiNoiseBiomeSourceParameterList.Preset preset) {
+        return registry -> new MultiNoiseBiomeSourceParameterList(preset, lookup(registry)).parameters();
+    }
+
     /** {@code new TheEndBiomeSource(registry)} (1.19.2). */
     public static net.minecraft.world.level.biome.TheEndBiomeSource theEnd(Registry<Biome> registry) {
         return net.minecraft.world.level.biome.TheEndBiomeSource.create(lookup(registry));

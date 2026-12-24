@@ -52,7 +52,7 @@ public final class ParticlesB173 {
     public static void add(Particle particle){
         init();String reason=unsupported(particle.getClass());
         if(reason!=null){if(WARNED.add(particle.getClass().getName()+reason))org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3/Particles").warn("Original particle {} rejected: {}",particle.getClass().getName(),reason);return;}
-        if(particle.world==null)particle.world=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance().world;
+        if(particle.world==null)particle.world=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance());
         if(particle.world==null||particle.world.mcc$level()==null)return;
         if(particle.world.mcc$level() instanceof net.minecraft.server.level.ServerLevel level){
             var request=new LegacyPayload(FAMILY,"spawn",0,encode(capture(particle)));

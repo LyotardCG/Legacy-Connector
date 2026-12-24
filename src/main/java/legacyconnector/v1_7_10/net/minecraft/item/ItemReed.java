@@ -13,8 +13,15 @@ public class ItemReed extends Item {
         this.field_150935_a = block;
     }
 
+    /** The wrapper of a vanilla reed-like item (sugar cane, cauldron, repeater...): the class identity of 1.7.10 without its legacy placement (the modern item places). */
+    public ItemReed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+        super(info);
+        this.field_150935_a = null;
+    }
+
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
+        if (field_150935_a == null) return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
         Block target = world.getBlock(x, y, z);
         if (target == Blocks.snow_layer && (world.getBlockMetadata(x, y, z) & 7) < 1) {
             side = 1;

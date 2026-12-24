@@ -1,0 +1,9 @@
+# 1.20.1 ChatScreen.handleChatInput(String, boolean) returned a boolean (Forge: the chat screen is still open). JourneyMap's fullscreen map chat
+# sends what is typed through it; 1.21.1's returns nothing, the call had no row and was soft-linked away, so Enter cleared the box and sent
+# nothing. An mc-calls row (B3 O-D-6) calls the 1.21.1 method. Enter in the map chat puts the line into the recent chat history, as sending does.
+mods: 1.20.1 journeymap-1.20.1
+wait 40
+expect ^MAPCHAT true$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var C=Java.type('java.lang.Class').forName('journeymap.client.ui.fullscreen.MapChat');var k=C.getConstructor(Java.type('java.lang.String').class,Java.type('java.lang.Boolean').TYPE);var s=k.newInstance('',false);mc.setScreen(s);s.setText('lc mapchat probe');s.keyPressed(257,0,0);mc.setScreen(null);return 'MAPCHAT '+mc.gui.getChat().getRecentChat().contains('lc mapchat probe');}catch(e){return 'ERR '+e;}}})).get()
+# B2 G3-2 (c08efc5d6): DownloadedPackSource.getDownloadHeaders(): JourneyMap's WorldData.load reads the game version from these headers (its world
+# info and map overlays show it). 1.21.1 builds them privately; the helper builds the same map. WorldData.load answers the running game version.
+expect ^JMVERSION ok$ :: (function(){try{var W=Java.type('journeymap.client.data.WorldData');var w=new W();w.load(W.class);var f=W.class.getDeclaredField('mc_version');f.setAccessible(true);var v=f.get(w);var want=Java.type('net.minecraft.SharedConstants').getCurrentVersion().getName();return 'JMVERSION '+(v==want?'ok':'got '+v+' want '+want);}catch(x){return 'ERR '+x;}})()

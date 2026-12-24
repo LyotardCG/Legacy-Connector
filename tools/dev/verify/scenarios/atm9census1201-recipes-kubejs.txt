@@ -1,0 +1,20 @@
+# The same recipes with KubeJS (and its dependencies) and a recipe event script on top: KubeJS tests every recipe's legacy conditions itself
+# with the recipe manager's condition context it read before the reload (lost every "not tag_empty" recipe until the context was a live view). Pair of atm9census1201-recipes.
+mods: 1.20.1 Botania-1.20.1-450-FORGE
+mods: 1.20.1 Patchouli-1.20.1-84.1-FORGE
+mods: 1.20.1 curios-forge-5.14.1+1.20.1
+mods: 1.20.1 theurgy-1.20.1-1.25.0
+mods: 1.20.1 modonomicon-1.20.1-forge-1.79.2
+mods: 1.20.1 geckolib-forge-1.20.1-4.8.2
+mods: 1.20.1 caupona-1.20.1-0.4.13
+mods: 1.20.1 kubejs-forge-2001.6.5-build.16
+mods: 1.20.1 rhino-forge-2001.2.3-build.10
+mods: 1.20.1 architectury-9.2.14-forge
+# a server script with a recipe event listener, as every pack has: only then does KubeJS test every recipe's conditions itself. The zip
+# (not in the repository) holds kubejs/server_scripts/lc_recipe_event.js: ServerEvents.recipes(event => { console.info('lc recipe event ran') })
+data: kubejs-recipe-event
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^missing 0 :: (function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var rm=server.getRecipeManager();var ids=["botania:gaia_pylon", "botania:mana_pylon", "theurgy:calcination/strata_from_cobblestone", "theurgy:calcination/mineral", "caupona:cooking/seaweed_soup", "caupona:cooking/goulash", "caupona:cooking/borscht"];var miss=[];for(var i=0;i<ids.length;i++){if(!rm.byKey(RL.parse(ids[i])).isPresent())miss.push(ids[i]);}var fl=[];['caupona:seaweed_soup','caupona:goulash','caupona:borscht'].forEach(function(f){fl.push(f+'='+R.FLUID.containsKey(RL.parse(f)));});return 'missing '+miss.length+' | '+miss.join(',')+' | fluids '+fl.join(',');}catch(x){var e=x;while(e.getCause&&e.getCause()!=null)e=e.getCause();return 'err '+e;}})()
+# every Theurgy calcination recipe of the jar (15; each condition's tag has vanilla content), also those guarded by "not tag_empty"
+expect ^event ran calcination 15$ :: (function(){var F=Java.type('java.nio.file.Files'),P=Java.type('java.nio.file.Path');var ran=String(F.readString(P.of('logs','latest.log'))).indexOf('lc recipe event ran')>=0;var n=0;var it=server.getRecipeManager().getRecipes().iterator();while(it.hasNext()){if(String(it.next().id()).indexOf('theurgy:calcination/')==0)n++;}return (ran?'event ran':'no event')+' calcination '+n;})()

@@ -22,7 +22,7 @@ public interface Legacy1122EntityHost extends Legacy1122Block, EntityBlock {
         // generated ore or plant sharing a class with a machine filled the heap)
         try {
             var placing = Legacy1122BlockEntity.mcc$placingOf(legacy());
-            if (!legacy().hasTileEntity(placing != null ? placing : legacy().getStateFromMeta(state.getValue(META)))) return null;
+            if (!legacy().hasTileEntity(placing != null ? placing : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.stateOfMeta(legacy(), state.getValue(META)))) return null;
         } catch (RuntimeException | LinkageError e) {
             // unknown: keep the host
         }

@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -22,9 +21,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.kylepitcock.legacyconnector.core.pack.GeneratedPack;
-import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.Alt;
 import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.Call;
-import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.Item;
 import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.ListV;
 import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.MapV;
 import org.kylepitcock.legacyconnector.core.scripts.ScriptParser.Null;
@@ -53,8 +50,7 @@ public final class LegacyScripts {
 
     /** What one reading produced. */
     private record Result(Map<String, JsonElement> recipes, Map<ResourceLocation, Set<String>> tagAdds, Map<ResourceLocation, Set<String>> tagRemoves,
-                          Set<String> removedOutputsCrafting, Set<String> removedOutputsSmelting, Set<String> removedInputsSmelting,
-                          Set<ResourceLocation> removedIds, boolean removeAllCrafting) {}
+                          ScriptRecipeJson.Removals removals) {}
 
     private static volatile Result last = empty();
     private static boolean registered;
@@ -68,8 +64,7 @@ public final class LegacyScripts {
     }
 
     private static Result empty() {
-        return new Result(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashSet<>(), new LinkedHashSet<>(),
-                new LinkedHashSet<>(), new LinkedHashSet<>(), false);
+        return new Result(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(), ScriptRecipeJson.Removals.empty());
     }
 
     private static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
@@ -116,51 +111,15 @@ public final class LegacyScripts {
      * The recipe list without what the scripts removed (the scripts' own recipes stay). Called by the recipe manager on every reload.
      */
     public static Map<ResourceLocation, JsonElement> filterRecipes(Map<ResourceLocation, JsonElement> recipes) {
-        Result r = last;
-        if (!r.removeAllCrafting() && r.removedIds().isEmpty() && r.removedOutputsCrafting().isEmpty() && r.removedOutputsSmelting().isEmpty()
-                && r.removedInputsSmelting().isEmpty()) return recipes;
+        ScriptRecipeJson.Removals r = last.removals();
+        if (r.isEmpty()) return recipes;
         Map<ResourceLocation, JsonElement> out = new LinkedHashMap<>();
         int removed = 0;
         for (var e : recipes.entrySet()) {
-            if (removes(r, e.getKey(), e.getValue())) removed++;
+            if (ScriptRecipeJson.removes(r, e.getKey(), e.getValue())) removed++;
             else out.put(e.getKey(), e.getValue());
         }
         if (removed > 0) LOG.info("Legacy scripts removed {} recipe(s)", removed);
-        return out;
-    }
-
-    private static boolean removes(Result r, ResourceLocation id, JsonElement json) {
-        if (id.getNamespace().equals(NS) && id.getPath().startsWith("scripts/")) return false;
-        if (r.removedIds().contains(id)) return true;
-        if (!json.isJsonObject()) return false;
-        JsonObject o = json.getAsJsonObject();
-        String type = o.has("type") ? o.get("type").getAsString() : "";
-        String output = resultId(o);
-        boolean crafting = type.startsWith("minecraft:crafting_") && !type.equals("minecraft:crafting_special_repairitem");
-        if (crafting && (r.removeAllCrafting() || output != null && r.removedOutputsCrafting().contains(output))) return true;
-        if (type.equals("minecraft:smelting")) {
-            if (output != null && r.removedOutputsSmelting().contains(output)) return true;
-            if (o.has("ingredient")) for (String in : ingredientIds(o.get("ingredient"))) if (r.removedInputsSmelting().contains(in)) return true;
-        }
-        return false;
-    }
-
-    private static String resultId(JsonObject o) {
-        if (!o.has("result")) return null;
-        JsonElement res = o.get("result");
-        if (res.isJsonPrimitive()) return res.getAsString();
-        if (res.isJsonObject()) {
-            JsonObject ro = res.getAsJsonObject();
-            if (ro.has("id")) return ro.get("id").getAsString();
-            if (ro.has("item")) return ro.get("item").getAsString();
-        }
-        return null;
-    }
-
-    private static List<String> ingredientIds(JsonElement e) {
-        List<String> out = new ArrayList<>();
-        if (e.isJsonArray()) for (JsonElement x : e.getAsJsonArray()) out.addAll(ingredientIds(x));
-        else if (e.isJsonObject() && e.getAsJsonObject().has("item")) out.add(e.getAsJsonObject().get("item").getAsString());
         return out;
     }
 
@@ -171,12 +130,13 @@ public final class LegacyScripts {
         Path root = FMLPaths.GAMEDIR.get().resolve("legacy-scripts");
         if (!Files.isDirectory(root)) return r;
         Counter counter = new Counter();
-        readDir(root.resolve("1.7.10"), ".zs", "1.7.10", false, r, counter);
-        if (!originalCraftTweaker4Runs()) readDir(root.resolve("1.12.2"), ".zs", "1.12.2", false, r, counter);
+        // With KubeJS installed the ZenScript folders run as translated KubeJS scripts (compat/kubejs), not here
+        boolean zenScript = !kubeJsRunsZenScript();
+        if (zenScript) readDir(root.resolve("1.7.10"), ".zs", "1.7.10", false, r, counter);
+        if (zenScript && !originalCraftTweaker4Runs()) readDir(root.resolve("1.12.2"), ".zs", "1.12.2", false, r, counter);
         readDir(root.resolve("groovy"), ".groovy", "1.12.2", true, r, counter);
         boolean removedAll = counter.removeAll;
-        Result done = new Result(r.recipes(), r.tagAdds(), r.tagRemoves(), r.removedOutputsCrafting(), r.removedOutputsSmelting(),
-                r.removedInputsSmelting(), r.removedIds(), removedAll);
+        Result done = new Result(r.recipes(), r.tagAdds(), r.tagRemoves(), r.removals().withAllCrafting(removedAll));
         if (counter.files > 0) {
             LOG.info("Legacy scripts: {} file(s), {} recipe(s) added, {} removal(s), {} ore dictionary change(s), {} statement(s) not translated",
                     counter.files, r.recipes().size(), counter.removals, counter.ore, counter.skipped);
@@ -185,8 +145,21 @@ public final class LegacyScripts {
     }
 
     /** The original CraftTweaker 4 (hosted 1.12.2 mod) runs the 1.12.2 scripts itself. */
-    private static boolean originalCraftTweaker4Runs() {
+    public static boolean originalCraftTweaker4Runs() {
         return org.kylepitcock.legacyconnector.core.LegacyMods.shimHostedId("crafttweaker");
+    }
+
+    /**
+     * True when KubeJS is installed and {@code scripts.kubejs} is on: the ZenScript folders ({@code 1.7.10}, {@code 1.12.2}) are translated
+     * to KubeJS scripts and run there (compat/kubejs/LegacyZenPlugin), so this data path leaves them out. GroovyScript stays here.
+     */
+    public static boolean kubeJsRunsZenScript() {
+        try {
+            return org.kylepitcock.legacyconnector.core.LegacyConfig.kubeJsScripts()
+                    && org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("kubejs");
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
     }
 
     private static final class Counter {
@@ -224,11 +197,13 @@ public final class LegacyScripts {
         private final Result r;
         private final Counter counter;
         private final Map<String, Value> vars = new HashMap<>();
+        private final ScriptRecipeJson.Items items;
         private int n;
 
         FileReader(String file, String version, Result r, Counter counter) {
             this.file = file;
             this.version = version;
+            this.items = ScriptRecipeJson.game(version);
             this.r = r;
             this.counter = counter;
         }
@@ -294,16 +269,16 @@ public final class LegacyScripts {
                     if (args.get(0) instanceof Str s) { // GroovyScript: crafting.remove('mod:name') is a recipe id
                         ResourceLocation id = ResourceLocation.tryParse(s.text());
                         if (id == null) return false;
-                        r.removedIds().add(id);
+                        r.removals().ids().add(id);
                     } else {
-                        for (String id : itemIds(args.get(0))) r.removedOutputsCrafting().add(id);
+                        for (String id : itemIds(args.get(0))) r.removals().outputsCrafting().add(id);
                     }
                     counter.removals++;
                     return true;
                 }
                 case "removeByRecipeName", "removeByName" -> {
                     if (args.isEmpty() || !(args.get(0) instanceof Str s) || ResourceLocation.tryParse(s.text()) == null) return false;
-                    r.removedIds().add(new ResourceLocation(s.text()));
+                    r.removals().ids().add(new ResourceLocation(s.text()));
                     counter.removals++;
                     return true;
                 }
@@ -327,24 +302,18 @@ public final class LegacyScripts {
                     Value out = groovy ? a.get(1) : a.get(0);
                     Value in = groovy ? a.get(0) : a.get(1);
                     float xp = a.size() > 2 && a.get(2) instanceof Num n ? (float) n.value() : 0f;
-                    JsonObject j = new JsonObject();
-                    j.addProperty("type", "minecraft:smelting");
-                    j.add("ingredient", ingredient(in));
-                    j.add("result", result(out));
-                    j.addProperty("experience", xp);
-                    j.addProperty("cookingtime", 200);
-                    return add(null, j);
+                    return add(null, ScriptRecipeJson.smelting(items, out, in, xp));
                 }
                 case "remove", "removeByOutput" -> {
                     if (a.isEmpty()) return false;
-                    for (String id : itemIds(a.get(0))) r.removedOutputsSmelting().add(id);
-                    if (a.size() > 1) for (String id : itemIds(a.get(1))) r.removedInputsSmelting().add(id);
+                    for (String id : itemIds(a.get(0))) r.removals().outputsSmelting().add(id);
+                    if (a.size() > 1) for (String id : itemIds(a.get(1))) r.removals().inputsSmelting().add(id);
                     counter.removals++;
                     return true;
                 }
                 case "removeByInput" -> {
                     if (a.isEmpty()) return false;
-                    for (String id : itemIds(a.get(0))) r.removedInputsSmelting().add(id);
+                    for (String id : itemIds(a.get(0))) r.removals().inputsSmelting().add(id);
                     counter.removals++;
                     return true;
                 }
@@ -429,123 +398,22 @@ public final class LegacyScripts {
 
         private boolean add(String name, JsonObject recipe) {
             if (recipe == null) return false;
-            String path = (file.replaceAll("\\.(zs|groovy)$", "") + "/" + (name != null ? name : "recipe_" + (++n)))
-                    .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
+            String path = ScriptRecipeJson.recipePath(file, name != null ? name : "recipe_" + (++n));
             r.recipes().put(path, recipe);
             return true;
         }
 
         private JsonObject shaped(Value output, List<Value> grid) {
-            List<List<Value>> rows = new ArrayList<>();
-            int width = 0;
-            for (Value row : grid) {
-                List<Value> cells = row instanceof ListV l ? l.items() : List.of(row);
-                rows.add(cells);
-                width = Math.max(width, cells.size());
-            }
-            Map<String, Character> symbols = new LinkedHashMap<>();
-            JsonObject key = new JsonObject();
-            JsonArray pattern = new JsonArray();
-            for (List<Value> cells : rows) {
-                StringBuilder line = new StringBuilder();
-                for (int i = 0; i < width; i++) {
-                    Value cell = i < cells.size() ? cells.get(i) : new Null();
-                    if (cell instanceof Null) {
-                        line.append(' ');
-                        continue;
-                    }
-                    String sig = cell.toString();
-                    Character ch = symbols.get(sig);
-                    if (ch == null) {
-                        ch = (char) ('A' + symbols.size());
-                        symbols.put(sig, ch);
-                        key.add(String.valueOf(ch), ingredient(cell));
-                    }
-                    line.append(ch);
-                }
-                pattern.add(line.toString());
-            }
-            JsonObject j = new JsonObject();
-            j.addProperty("type", "minecraft:crafting_shaped");
-            j.addProperty("category", "misc");
-            j.add("pattern", pattern);
-            j.add("key", key);
-            j.add("result", result(output));
-            return j;
+            return ScriptRecipeJson.shaped(items, output, grid);
         }
 
         private JsonObject shapeless(Value output, List<Value> inputs) {
-            JsonArray ingredients = new JsonArray();
-            for (Value v : inputs) {
-                int count = v instanceof Item i ? Math.max(1, i.count()) : v instanceof Ore o ? Math.max(1, o.count()) : 1;
-                JsonElement ing = ingredient(v);
-                for (int k = 0; k < count; k++) ingredients.add(ing);
-            }
-            JsonObject j = new JsonObject();
-            j.addProperty("type", "minecraft:crafting_shapeless");
-            j.addProperty("category", "misc");
-            j.add("ingredients", ingredients);
-            j.add("result", result(output));
-            return j;
-        }
-
-        private JsonElement ingredient(Value v) {
-            if (v instanceof Ore o) {
-                JsonObject j = new JsonObject();
-                j.addProperty("tag", tagFor(o.name()).toString());
-                return j;
-            }
-            if (v instanceof Alt alt) {
-                JsonArray arr = new JsonArray();
-                for (Value x : alt.options()) {
-                    JsonElement e = ingredient(x);
-                    if (e.isJsonArray()) e.getAsJsonArray().forEach(arr::add);
-                    else arr.add(e);
-                }
-                return arr;
-            }
-            List<String> ids = itemIds(v);
-            if (ids.isEmpty()) throw new IllegalArgumentException("unknown item " + describe(v));
-            if (ids.size() == 1) {
-                JsonObject j = new JsonObject();
-                j.addProperty("item", ids.get(0));
-                return j;
-            }
-            JsonArray arr = new JsonArray();
-            for (String id : ids) {
-                JsonObject j = new JsonObject();
-                j.addProperty("item", id);
-                arr.add(j);
-            }
-            return arr;
-        }
-
-        private JsonObject result(Value v) {
-            if (!(v instanceof Item i)) throw new IllegalArgumentException("the result is not an item: " + describe(v));
-            List<String> ids = itemIds(i);
-            if (ids.isEmpty()) throw new IllegalArgumentException("unknown item " + i.name());
-            JsonObject j = new JsonObject();
-            j.addProperty("id", ids.get(0));
-            j.addProperty("count", Math.max(1, i.count()));
-            return j;
+            return ScriptRecipeJson.shapeless(items, output, inputs);
         }
 
         /** Modern item ids for a value: an item (any meta: every listed subtype), alternatives, a list. */
         private List<String> itemIds(Value v) {
-            List<String> out = new ArrayList<>();
-            if (v instanceof Item i) {
-                String id = ItemLookup.modernId(i.name(), i.meta(), version);
-                if (id != null) out.add(id);
-            } else if (v instanceof Alt alt) {
-                for (Value x : alt.options()) out.addAll(itemIds(x));
-            } else if (v instanceof ListV l) {
-                for (Value x : l.items()) out.addAll(itemIds(x));
-            }
-            return out;
-        }
-
-        private static String describe(Value v) {
-            return v instanceof Item i ? "<" + i.name() + (i.meta() > 0 ? ":" + i.meta() : "") + ">" : v.toString();
+            return ScriptRecipeJson.itemIds(items, v);
         }
     }
 

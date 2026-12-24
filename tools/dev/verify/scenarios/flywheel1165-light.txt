@@ -1,0 +1,23 @@
+# 1.16.5 Flywheel (with Create): its light-update mixin on ClientChunkCache.onLightUpdate reads 1.16's per-section entity lists of the chunk
+# (Chunk.getEntityLists, which 1.17 removed: ChunkEntities1165). Light changes next to an entity and a Create block entity must not crash the client.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh flywheel1165-light
+mods: 1.16.5 flywheel-1.16
+mods: 1.16.5 create-mc1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /gamerule doMobSpawning false
+cmd /summon minecraft:pig 0.5 149 3.5 {NoAI:1b}
+cmd /setblock 2 149 3 create:cogwheel
+wait 20
+cmd /setblock 1 149 3 minecraft:torch
+wait 10
+cmd /setblock 1 149 3 minecraft:air
+wait 10
+cmd /setblock -1 149 3 minecraft:glowstone
+wait 20
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+shot flywheel1165-light
+logabsent onLightUpdate
+logabsent NullPointerException
+logabsent getEntitySections

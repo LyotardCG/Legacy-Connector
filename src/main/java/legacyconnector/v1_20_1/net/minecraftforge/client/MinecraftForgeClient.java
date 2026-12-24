@@ -19,9 +19,64 @@ public final class MinecraftForgeClient {
 
     private MinecraftForgeClient() {}
 
+    /**
+     * Forge 36's registration of a custom sprite loader, named by a texture's {@code .mcmeta} ({@code "forge": {"loader": "modid:name"}}); Forge 37 moved
+     * it to an event. A second loader for the same name is refused as Forge refused it.
+     */
+    public static void registerTextureAtlasSpriteLoader(net.minecraft.resources.ResourceLocation name,
+            legacyconnector.v1_20_1.net.minecraftforge.client.textures.ITextureAtlasSpriteLoader loader) {
+        if (!legacyconnector.v1_20_1.net.minecraftforge.client.textures.TextureAtlasSpriteLoaderManager.mcc$register(name, loader))
+            throw new IllegalStateException("TextureAtlasSpriteLoader " + name + " already registered");
+    }
+
+    /** Forge 36's lookup of a registered sprite loader, null when none has the name. */
+    public static legacyconnector.v1_20_1.net.minecraftforge.client.textures.ITextureAtlasSpriteLoader getTextureAtlasSpriteLoader(
+            net.minecraft.resources.ResourceLocation name) {
+        return legacyconnector.v1_20_1.net.minecraftforge.client.textures.TextureAtlasSpriteLoaderManager.get(name);
+    }
+
     /** The chunk layer the current thread meshes (set by the bridge of a 1.18.2 model's {@code getQuads}), or null. */
     public static RenderType getRenderType() {
         return Render1182.currentLayer();
+    }
+
+    /** Regions handed out by {@link #getRegionRenderCache}, keyed by section; read and filled on the render thread only. */
+    private static final java.util.LinkedHashMap<Long, Object[]> REGIONS = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Object[]> eldest) {
+            return size() > 64;
+        }
+    };
+
+    /** The level the cached regions belong to (weakly: a left world is not kept); another level empties the cache. */
+    private static java.lang.ref.WeakReference<net.minecraft.world.level.Level> regionLevel = new java.lang.ref.WeakReference<>(null);
+
+    /** Client ticks a region is reused before it is copied again from the level. */
+    private static final int REGION_TICKS = 20;
+
+    /**
+     * Forge 36's {@code getRegionRenderCache(level, pos)}: the block view of the chunk-render region around {@code pos}, which Forge kept from the
+     * chunk's last rebuild (a mod's renderer draws a block model with it, and draws nothing when it is null). NeoForge keeps none, so the region is
+     * copied from the level ({@code RenderRegionCache.createRegion}) and reused for a second, like Forge's last rebuild; null off the render thread,
+     * for another level than the client's or for an empty section.
+     */
+    public static net.minecraft.client.renderer.chunk.RenderChunkRegion getRegionRenderCache(net.minecraft.world.level.Level level,
+            net.minecraft.core.BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (level == null || pos == null || level != mc.level || !mc.isSameThread()) return null;
+        net.minecraft.core.SectionPos section = net.minecraft.core.SectionPos.of(pos);
+        if (regionLevel.get() != level) {
+            REGIONS.clear();
+            regionLevel = new java.lang.ref.WeakReference<>(level);
+        }
+        long now = level.getGameTime();
+        Object[] cached = REGIONS.get(section.asLong());
+        if (cached != null && now - (Long) cached[0] < REGION_TICKS && now >= (Long) cached[0]) {
+            return (net.minecraft.client.renderer.chunk.RenderChunkRegion) cached[1];
+        }
+        net.minecraft.client.renderer.chunk.RenderChunkRegion region = new net.minecraft.client.renderer.chunk.RenderRegionCache().createRegion(level, section, false);
+        REGIONS.put(section.asLong(), new Object[] {now, region});
+        return region;
     }
 
     public static float getPartialTick() {

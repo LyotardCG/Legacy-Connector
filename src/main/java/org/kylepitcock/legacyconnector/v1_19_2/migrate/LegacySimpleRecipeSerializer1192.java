@@ -45,6 +45,11 @@ public class LegacySimpleRecipeSerializer1192<T extends Recipe<?>> implements Re
         return factory.apply(id);
     }
 
+    /** Forge's {@code fromJson(id, json, context)}: the condition context changes nothing for these recipes. */
+    public T fromJson(ResourceLocation id, JsonObject json, net.neoforged.neoforge.common.conditions.ICondition.IContext context) {
+        return fromJson(id, json);
+    }
+
     /** {@code fromNetwork(id, buffer)} (1.19.2): the recipe the factory makes (nothing is sent). */
     public T fromNetwork(ResourceLocation id, FriendlyByteBuf buffer) {
         return factory.apply(id);

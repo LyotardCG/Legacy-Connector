@@ -20,6 +20,12 @@ public class LegacyLootContextBuilder1192 {
     @Nullable
     private RandomSource random;
     private long seed;
+    /**
+     * 1.19.2's {@code luck} field (mods read and set it through access transformers). {@link #params()} and {@link #create} pass a value a mod set on
+     * the field to the 1.21.1 builder; a wrapped vanilla builder keeps its own luck until then.
+     */
+    public float luck;
+    private float passedLuck;
 
     public LegacyLootContextBuilder1192(ServerLevel level) {
         this(new LootParams.Builder(level));
@@ -29,9 +35,47 @@ public class LegacyLootContextBuilder1192 {
         this.params = params;
     }
 
+    /**
+     * Forge 1.16-1.19's copy constructor {@code new LootContext.Builder(context)} (a loot modifier rolling another table with the context it was given):
+     * the level, random, luck and the vanilla parameters of the context. A 1.21.1 context does not list its parameters, so mod-defined ones and the
+     * dynamic drops are not copied.
+     */
+    public LegacyLootContextBuilder1192(LootContext context) {
+        this(new LootParams.Builder(context.getLevel()));
+        withRandom(context.getRandom());
+        withLuck(context.getLuck());
+        for (LootContextParam<?> p : VANILLA_PARAMS) copy(context, p);
+    }
+
+    private static final java.util.List<LootContextParam<?>> VANILLA_PARAMS = java.util.List.of(
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.ATTACKING_ENTITY,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.DIRECT_ATTACKING_ENTITY,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_STATE,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.EXPLOSION_RADIUS,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.ENCHANTMENT_LEVEL,
+            net.minecraft.world.level.storage.loot.parameters.LootContextParams.ENCHANTMENT_ACTIVE);
+
+    private <T> void copy(LootContext context, LootContextParam<T> param) {
+        params.withOptionalParameter(param, context.getParamOrNull(param));
+    }
+
     /** The 1.21.1 builder holding the parameters. */
     public LootParams.Builder params() {
+        passLuck();
         return params;
+    }
+
+    private void passLuck() {
+        if (luck != passedLuck) {
+            params.withLuck(luck);
+            passedLuck = luck;
+        }
     }
 
     public LegacyLootContextBuilder1192 withRandom(RandomSource random) {
@@ -52,6 +96,8 @@ public class LegacyLootContextBuilder1192 {
     }
 
     public LegacyLootContextBuilder1192 withLuck(float luck) {
+        this.luck = luck;
+        this.passedLuck = luck;
         params.withLuck(luck);
         return this;
     }
@@ -92,6 +138,7 @@ public class LegacyLootContextBuilder1192 {
 
     /** {@code builder.create(paramSet)}: the parameters checked against the set, then a 1.21.1 context with this builder's random. */
     public LootContext create(LootContextParamSet set) {
+        passLuck();
         return new LootContext.Builder(params.create(set)).withOptionalRandomSource(random()).create(java.util.Optional.empty());
     }
 }

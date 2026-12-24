@@ -1,0 +1,62 @@
+# 1.16.5 entity models of other mods (loss rows 19-21, widened): Guard Villagers' guard (a BipedModel subclass with its own parts), Alex's Mobs and
+# Ice and Fire (Citadel's AdvancedModelBox, a 1.16 ModelRenderer subclass, with boxes, children and texture offsets set in code) and Aquaculture's
+# turtle (QuadrupedModel) and small fish (AbstractTropicalFishModel). Two rows of mobs; the shots show each with its own shape and texture (no
+# holes, no missing or misplaced parts).
+#   NOPERF=1 SEARCH_EXTRA=<folders with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh models1165-mobs
+#   JAR_ROOT=<root with run-perfmods: Iris, Sodium> SEARCH_EXTRA=<...> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh models1165-mobs
+#   (a shader pack: shaderpacks/<pack>.zip and config/iris.properties choosing it in the game directory)
+mods: 1.16.5 guardvillagers-1.16.5
+mods: 1.16.5 alexsmobs-1.12
+mods: 1.16.5 citadel-1.8.1-1.16.5
+mods: 1.16.5 iceandfire-2.1.12
+mods: 1.16.5 Aquaculture-1.16.5
+cmd /fill -12 148 -6 12 148 14 minecraft:grass_block
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 18000
+cmd /effect give @s minecraft:night_vision infinite 0 true
+cmd /difficulty easy
+cmd /summon guardvillagers:guard -8.5 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:grizzly_bear -5.9 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:gorilla -3.3 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:elephant -0.7 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:roadrunner 1.9 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:crocodile 4.5 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:moose 7.1 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon alexsmobs:snow_leopard 9.7 149 5 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:hippogryph -8.5 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:gorgon -5.9 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:pixie -3.3 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:cockatrice -0.7 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:troll 1.9 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon iceandfire:myrmex_worker 4.5 149 11 {GrowthStage:2,NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon aquaculture:box_turtle 7.1 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /summon aquaculture:minnow 9.7 149 11 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f]}
+cmd /tp @s 0 150 -4 0 10
+wait 60
+expect listed :: (function(){ var out=[]; mc.level.entitiesForRendering().forEach(function(e){ var k=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType())); if (k.indexOf('minecraft:')<0) out.push(k+'@'+Math.round(e.getX()*10)/10+','+Math.round(e.getZ()*10)/10+' '+mc.getEntityRenderDispatcher().getRenderer(e).getClass().getSimpleName()); }); log.info('models1165-mobs list '+out.join(' | ')); return 'listed'; })()
+# A 1.16 ModelRenderer subclass that draws in its own render(r, g, b, a) (Citadel's AdvancedModelBox keeps its boxes and children in its own lists)
+# is called by 1.21.1's render(colour): the class carries that bridge (before, the parts drew 1.21.1's empty lists and the mobs were invisible).
+expect ^bridged$ :: (function(){ var r='none'; mc.level.entitiesForRendering().forEach(function(e){ if (r!='none' || String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType()))!='alexsmobs:grizzly_bear') return; var m=mc.getEntityRenderDispatcher().getRenderer(e).getModel(); var MP=Java.type('net.minecraft.client.model.geom.ModelPart').class; for (var c=m.getClass(); c!=null && r=='none'; c=c.getSuperclass()) { var fs=c.getDeclaredFields(); for (var i=0;i<fs.length && r=='none';i++) { if (!MP.isAssignableFrom(fs[i].getType()) || !fs[i].trySetAccessible()) continue; var p=fs[i].get(m); if (p==null || p.getClass()==MP) continue; r='unbridged '+p.getClass().getName(); var ms=p.getClass().getDeclaredMethods(); for (var j=0;j<ms.length;j++) { var t=ms[j].getParameterTypes(); if (String(ms[j].getName())=='render' && t.length==5 && String(t[4].getName())=='int') r='bridged'; } } } }); return r; })()
+expect ^1[4-9]$ :: (function(){ var n=0; mc.level.entitiesForRendering().forEach(function(e){ var k=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType())); if (k.indexOf('minecraft:')<0) n++; }); return String(n); })()
+shot models1165-mobs-front
+cmd /tp @s -6 150 0.5 0 15
+wait 20
+shot models1165-mobs-row1-left
+cmd /tp @s 3.5 150 0.5 0 15
+wait 20
+shot models1165-mobs-row1-right
+cmd /tp @s -6 150 6.5 0 15
+wait 20
+shot models1165-mobs-row2-left
+cmd /tp @s 3.5 150 6.5 0 15
+wait 20
+shot models1165-mobs-row2-right
+cmd /tp @s -15 150 8 -90 15
+wait 20
+shot models1165-mobs-side
+logabsent Exception rendering entity
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent ArrayIndexOutOfBounds

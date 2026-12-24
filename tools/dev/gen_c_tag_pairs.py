@@ -9,6 +9,7 @@ the black stained glass tag must not accept black wool, an empty tag is the less
 
 usage: gen_c_tag_pairs.py <neoforge-merged.jar> [out-dir]
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json
 import sys
 import zipfile
@@ -44,12 +45,12 @@ def main():
         if forge_path == c_path or c_path.startswith("dyed/"):
             continue
         rows.append((forge_path, c_path))
-    with open(out_dir + "forge-c-tag-pairs.tsv", "w", newline="\n") as f:
+    with open(out_dir + "forge-c-tag-pairs.tsv", "w", newline="\n", encoding="utf-8") as f:
         f.write("# Forge 1.20.1 tag path -> NeoForge 21.1 convention (c:) tag path; read from the '#forge:' entries of NeoForge's own data/c/tags by "
                 "tools/dev/gen_c_tag_pairs.py (pairs that agree in the block, item and fluid registries, without the dyed/<colour> tags)\n")
         for forge_path, c_path in rows:
             f.write(forge_path + "\t" + c_path + "\n")
-    with open(out_dir + "c-tags.txt", "w", newline="\n") as f:
+    with open(out_dir + "c-tags.txt", "w", newline="\n", encoding="utf-8") as f:
         f.write("\n".join(c_tags) + "\n")
     print(len(rows), "pairs,", len(c_tags), "c: tags")
 

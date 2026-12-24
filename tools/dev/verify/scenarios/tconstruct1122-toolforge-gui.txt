@@ -1,0 +1,24 @@
+# #673: Tinkers' Construct 1.12.2 Tool Forge screen with JEI. The reporter saw the screen bleed into the player inventory and JEI laid out
+# around empty space. Logs the modern screen's origin and size, the legacy GuiContainer's guiLeft/xSize after drawing, and what JEI is told
+# (gui properties and exclusion areas), and takes a shot.
+mods: 1.12.2 Mantle-1.12
+mods: 1.12.2 TConstruct-1.12.2
+mods: . jei-1.21.1-neoforge-19.70
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /gamemode creative
+cmd /setblock 0 150 2 tconstruct:toolforge
+wait 20
+expect ^AIM 0,150,2$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+use
+wait 40
+expect ^SCREEN :: (function(){var s=mc.screen;if(s==null)return "no screen";return "SCREEN "+s.getClass().getName();})()
+wait 20
+expect ^GEO :: (function(){var s=mc.screen;var r="GEO screen="+s.width+"x"+s.height+" left="+s.getGuiLeft()+" top="+s.getGuiTop()+" w="+s.getXSize()+" h="+s.getYSize();try{var l=s.legacy();r+=" legacy left="+l.getGuiLeft()+" top="+l.getGuiTop()+" xSize="+l.mcc$xSize()+" ySize="+l.mcc$ySize()+" class="+l.getClass().getName();}catch(e){r+=" legacy? "+e;}try{var h=Java.type("mezz.jei.common.Internal").getJeiRuntime().getScreenHelper();var p=h.getGuiProperties(s);r+=" jeiProps="+(p.isPresent()?(p.get().guiLeft()+","+p.get().guiTop()+" "+p.get().guiXSize()+"x"+p.get().guiYSize()):"none");var a=h.getGuiExclusionAreas(s).toList();r+=" jeiExcl="+a;}catch(e){r+=" jei? "+e;}log.info("TCON673 "+r);return r;})()
+shot tconstruct1122-toolforge
+# JEI 19.70 loads with the layer's fluid tooltip hook (its getTooltip reuses local 0; a TAIL injection there failed verification and JEI did not load)
+expect ^FLUIDTIP Water :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var h=Java.type('mezz.jei.common.platform.Services').PLATFORM.getFluidHelper();var l=new (Java.type('java.util.ArrayList'))();h.getTooltip(l,new (Java.type('net.neoforged.neoforge.fluids.FluidStack'))(Java.type('net.minecraft.world.level.material.Fluids').WATER,1000),Java.type('net.minecraft.world.item.TooltipFlag').NORMAL);var s=[];for(var i=0;i<l.size();i++)s.push(l.get(i).getString());return 'FLUIDTIP '+s.join(' | ');}catch(e){return 'ERR '+e;}}})).get()
+logabsent failed to load correctly
+# no translated mixin hooks JEI's old fluid tooltip method here: the put-back is not applied and JEI's class is as JEI built it
+expect ^PUTBACK absent :: (function(){var c=Java.type('mezz.jei.common.platform.Services').PLATFORM.getFluidHelper().getClass();var ms=c.getDeclaredMethods();var n=0;for(var i=0;i<ms.length;i++){var p=ms[i].getParameterTypes();if(ms[i].getName()=='getTooltip'&&p.length==3&&p[0].getName().indexOf('ITooltipBuilder')>=0)n++;}var r='PUTBACK '+(n>0?'applied':'absent')+' class='+c.getName();log.info(r);return r;})()
+logabsent VerifyError

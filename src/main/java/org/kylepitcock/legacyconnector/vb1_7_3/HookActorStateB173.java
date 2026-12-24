@@ -38,6 +38,8 @@ public final class HookActorStateB173 {
         }
         private Class<?> load(String owner){
             if(classes.containsKey(owner))return classes.get(owner);if(api(owner)||foreign.contains(owner))return null;
+            // An array owner (keys.clone() on a helper array) has only Object's methods and no class bytes of its own.
+            if(owner.startsWith("[")){foreign.add(owner);return null;}
             Class<?> type;
             try{type=Class.forName(owner.replace('/','.'),false,implementation.getClassLoader());}
             catch(ClassNotFoundException missing){foreign.add(owner);return null;}
@@ -153,7 +155,7 @@ public final class HookActorStateB173 {
         private final legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft;
         private final legacyconnector.vb1_7_3.net.minecraft.world.World previousWorld;
         private TargetScope(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.ContextScope context,legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,legacyconnector.vb1_7_3.net.minecraft.world.World previousWorld){this.context=context;this.minecraft=minecraft;this.previousWorld=previousWorld;}
-        @Override public void close(){if(context!=null)try{context.close();}finally{minecraft.world=previousWorld;}}
+        @Override public void close(){if(context!=null)try{context.close();}finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}}
     }
     private static final TargetScope NO_TARGET=new TargetScope(null,null,null);
     /** Transformed ORIGINAL methods only: an explicit native player argument supplies a fallback, never overrides a caller. */
@@ -164,7 +166,7 @@ public final class HookActorStateB173 {
         if(explicit)return NO_TARGET;
         boolean writes=TARGET_WRITERS.get(owner).computeIfAbsent(name+descriptor,key->writesActorFields(owner,name,descriptor,ContentB173.loadedMods().stream().map(Object::getClass).toList()));
         if(targetActor(false,player.getUUID(),writes)==null)return NO_TARGET;
-        var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+        var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
         return new TargetScope(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level()),argument),minecraft,previousWorld);
     }
     public static final class Scope implements AutoCloseable {

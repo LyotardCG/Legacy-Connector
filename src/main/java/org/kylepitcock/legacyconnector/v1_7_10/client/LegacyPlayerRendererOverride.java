@@ -57,6 +57,39 @@ public final class LegacyPlayerRendererOverride {
         return null;
     }
 
+    private static int boundFailures;
+
+    /**
+     * Draws a player whose legacy model parts a {@code RenderPlayerEvent.Pre} handler replaced with its own ({@link RenderPlayer#mcc$partsReplaced}: a
+     * player-model mod binds the player's custom model to the renderer's biped that way) through that renderer, as 1.7.10 drew every player: the
+     * modern model has none of those parts. The caller posted the pre event and posts the post event; the renderer does not post them again
+     * ({@link RenderPlayer#mcc$inRenderPlayerEvent} is set). Only for the world pose ({@code at[3]} set); returns whether it was drawn (false: the
+     * game draws the player).
+     */
+    public static boolean drawBound(RenderPlayer renderer, Player player, float partial, PoseStack pose, MultiBufferSource buffers, int light, double[] at) {
+        if (at.length < 4 || at[3] == 0 || boundFailures >= MAX_FAILURES) return false;
+        if (!(EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer legacy)) return false;
+        var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        LegacyEntityRenderer.updateRenderManager(cam, player);
+        pose.pushPose();
+        pose.last().pose().identity();
+        pose.last().normal().identity();
+        // the hurt flash: 1.7.10 drew the model again tinted red, the modern overlay tints the one draw
+        RenderContext.beginWorld(pose, buffers, light, net.minecraft.client.renderer.entity.LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+        int previousPass = legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$swapRenderPass(0);
+        try {
+            renderer.doRender(legacy, at[0], at[1] + legacy.yOffset, at[2], Mth.lerp(partial, player.yRotO, player.getYRot()), partial);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            if (boundFailures++ < 2) LoggerFactory.getLogger("LegacyConnector/Render").warn("Drawing a player with the model parts a mod bound failed; the modern player is drawn", e);
+            return false;
+        } finally {
+            legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$set$renderPass(previousPass);
+            RenderContext.end();
+            pose.popPose();
+        }
+    }
+
     /**
      * Draws the player through the registered renderer. {@code at} is the camera-relative position of the modern pose (index 3 set when it is the world
      * pose: the inventory preview and other GUI draws keep the modern renderer). Returns whether the mod's renderer drew it.

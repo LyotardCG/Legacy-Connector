@@ -115,7 +115,25 @@ public final class ClientArrays {
         return id;
     }
 
+    /** Real GL buffers standing in for emulated ids that were bound to a target this class does not emulate (pixel pack/unpack, ...). */
+    private static final ConcurrentHashMap<Integer, Integer> REAL = new ConcurrentHashMap<>();
+
+    /**
+     * Whether buffers bound to {@code target} are kept in memory here: only the vertex and index arrays, which the fixed-function draw emulation
+     * reads. Other targets (pixel pack/unpack buffers for texture uploads, ...) are used by the GPU itself and need real buffers.
+     */
+    public static boolean emulatedTarget(int target) {
+        return target == GL_ARRAY_BUFFER || target == GL_ELEMENT_ARRAY_BUFFER;
+    }
+
+    /** The real GL buffer standing in for the emulated id on a target that is not emulated, made on first use (render thread). */
+    public static int realBuffer(int id) {
+        return REAL.computeIfAbsent(id, k -> org.lwjgl.opengl.GL15.glGenBuffers());
+    }
+
     public static void deleteBuffer(int id) {
+        Integer real = REAL.remove(id);
+        if (real != null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glDeleteBuffers(real);
         BUFFERS.remove(id);
         if (boundArray == id) boundArray = 0;
         if (boundElements == id) boundElements = 0;
@@ -131,6 +149,7 @@ public final class ClientArrays {
     }
 
     public static boolean data(int target, int id, Buffer data) {
+        if (!emulatedTarget(target)) return false; // a real buffer is bound there
         if (!isEmulated(id) && !isEmulated(bound(target))) return false;
         int buffer = isEmulated(bound(target)) ? bound(target) : id;
         if (!isEmulated(buffer)) return false;
@@ -143,6 +162,7 @@ public final class ClientArrays {
     }
 
     public static boolean dataSize(int target, long size) {
+        if (!emulatedTarget(target)) return false;
         int buffer = bound(target);
         if (!isEmulated(buffer)) return false;
         BUFFERS.put(buffer, ByteBuffer.allocate((int) size).order(ByteOrder.nativeOrder()));

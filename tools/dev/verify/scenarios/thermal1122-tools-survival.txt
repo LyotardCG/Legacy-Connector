@@ -1,0 +1,118 @@
+# #311 in survival (the reporter, nightly 580: the area tools' other blocks crack, break on the client and come back).
+# Part 1, server side: the client's start and stop digging actions go to the server player's game mode some ticks apart, as the packets
+# would (the hidden client never grabs the mouse, so a held attack key does not mine); the Fluxbore in 3x3 mode must clear the 3x3 face,
+# for blocks 1.12 had and blocks only the modern game has, and Thermal Foundation's iron hammer too.
+# Part 2, the client's own survival mining (startDestroyBlock, ticks, continueDestroyBlock until the block goes): the client asks the
+# item's onBlockStartBreak, whose code sends a start-digging packet for each other block. 1.12 sent those after the client's stop packet
+# for the target; sent before it, they moved the server's dig position and the target's stop broke nothing (0/9). The server and the
+# client's own world must both show the area gone, on a wall (3x3) and on the floor from above (5x5, the reporter's case).
+mods: 1.12.2 Forgelin-1.8
+mods: 1.12.2 CoFHCore-1.12.2
+mods: 1.12.2 RedstoneFlux-1.12
+mods: 1.12.2 CodeChickenLib-1.12.2
+mods: 1.12.2 ThermalFoundation-1.12.2
+mods: 1.12.2 ThermalExpansion-1.12.2
+mods: 1.12.2 ThermalInnovation-1.12.2
+mods: 1.12.2 CoFHWorld-1.12.2
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /gamemode survival
+cmd /effect give @s minecraft:resistance infinite 255 true
+cmd /clear @s
+cmd /give @s thermalinnovation:drill_4[minecraft:custom_data={Energy:1000000,Mode:2b}]
+slot 0
+wait 20
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill cobblestone 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill cobblestone "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:stone
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill stone 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill stone "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:deepslate
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill deepslate 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill deepslate "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:tuff
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill tuff 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill tuff "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:dirt
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill dirt 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill dirt "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:andesite
+wait 10
+expect ^AIM 0,150,3$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 40
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE drill andesite 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE drill andesite "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+wait 10
+expect ^CDIG start$ :: (function(){var D=Java.type("net.minecraft.core.Direction");mc.gameMode.startDestroyBlock(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),D.NORTH);return "CDIG start";})()
+wait 40
+expect ^CDIG done$ :: (function(){var D=Java.type("net.minecraft.core.Direction");var pos=new (Java.type("net.minecraft.core.BlockPos"))(0,150,3);for(var i=0;i<400&&!mc.level.getBlockState(pos).isAir();i++)mc.gameMode.continueDestroyBlock(pos,D.NORTH);return mc.level.getBlockState(pos).isAir()?"CDIG done":"CDIG not broken";})()
+wait 20
+expect ^FACE client drill cobblestone 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE client drill cobblestone "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+wait 40
+expect ^CFACE client drill cobblestone 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(mc.level.getBlockState(new BP(x,y,3)).isAir())n++;var r="CFACE client drill cobblestone "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:deepslate
+wait 10
+expect ^CDIG start$ :: (function(){var D=Java.type("net.minecraft.core.Direction");mc.gameMode.startDestroyBlock(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),D.NORTH);return "CDIG start";})()
+wait 40
+expect ^CDIG done$ :: (function(){var D=Java.type("net.minecraft.core.Direction");var pos=new (Java.type("net.minecraft.core.BlockPos"))(0,150,3);for(var i=0;i<400&&!mc.level.getBlockState(pos).isAir();i++)mc.gameMode.continueDestroyBlock(pos,D.NORTH);return mc.level.getBlockState(pos).isAir()?"CDIG done":"CDIG not broken";})()
+wait 20
+expect ^FACE client drill deepslate 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE client drill deepslate "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+wait 40
+expect ^CFACE client drill deepslate 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(mc.level.getBlockState(new BP(x,y,3)).isAir())n++;var r="CFACE client drill deepslate "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+cmd /fill -2 149 3 2 154 5 minecraft:cobblestone
+cmd /clear @s
+expect ^GAVE thermalfoundation:.*hammer_iron$ :: (function(){var r="GAVE";server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var it=R.ITEM.keySet().iterator();var key=null;while(it.hasNext()){var k=it.next();if(k.getNamespace()=="thermalfoundation"&&k.getPath().indexOf("hammer_iron")>=0){key=k;break;}}if(key!=null){var p=server.getPlayerList().getPlayers().get(0);p.getInventory().setItem(0,new (Java.type("net.minecraft.world.item.ItemStack"))(R.ITEM.get(key)));r+=" "+key;}});return r;})()
+slot 0
+wait 10
+expect ^DIG start$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.START_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG start";})()
+wait 80
+expect ^DIG stop$ :: (function(){server.executeBlocking(function(){var A=Java.type("net.minecraft.network.protocol.game.ServerboundPlayerActionPacket$Action");var D=Java.type("net.minecraft.core.Direction");var p=server.getPlayerList().getPlayers().get(0);p.gameMode.handleBlockBreakAction(new (Java.type("net.minecraft.core.BlockPos"))(0,150,3),A.STOP_DESTROY_BLOCK,D.NORTH,server.overworld().getMaxBuildHeight(),0);});return "DIG stop";})()
+wait 10
+expect ^FACE hammer 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(server.overworld().getBlockState(new BP(x,y,3)).isAir())n++;});var r="FACE hammer "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+wait 40
+expect ^CFACE hammer 9/9$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;for(var x=-1;x<=1;x++)for(var y=149;y<=151;y++)if(mc.level.getBlockState(new BP(x,y,3)).isAir())n++;var r="CFACE hammer "+n+"/9";log.info("THERMAL311S "+r);return r;})()
+logabsent crashed while ticking
+# the reporter's case: the Fluxbore in its 5x5 mode, mining the floor from above
+cmd /fill 16 140 -4 24 148 4 minecraft:stone
+cmd /tp @s 20.5 149 0.5 0 90
+cmd /clear @s
+cmd /give @s thermalinnovation:drill_4[minecraft:custom_data={Energy:1000000,Mode:4b}]
+slot 0
+wait 20
+expect ^AIM 20,148,0$ :: (function(){var p=mc.hitResult.getBlockPos();return "AIM "+p.getX()+","+p.getY()+","+p.getZ();})()
+expect ^CDIG start$ :: (function(){var D=Java.type("net.minecraft.core.Direction");mc.gameMode.startDestroyBlock(new (Java.type("net.minecraft.core.BlockPos"))(20,148,0),D.UP);return "CDIG start";})()
+wait 40
+expect ^CDIG done$ :: (function(){var D=Java.type("net.minecraft.core.Direction");var pos=new (Java.type("net.minecraft.core.BlockPos"))(20,148,0);for(var i=0;i<400&&!mc.level.getBlockState(pos).isAir();i++)mc.gameMode.continueDestroyBlock(pos,D.UP);return mc.level.getBlockState(pos).isAir()?"CDIG done":"CDIG not broken";})()
+wait 20
+expect ^FACE floor 25/25$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;server.executeBlocking(function(){for(var x=18;x<=22;x++)for(var z=-2;z<=2;z++)if(server.overworld().getBlockState(new BP(x,148,z)).isAir())n++;});var r="FACE floor "+n+"/25";log.info("THERMAL311S "+r);return r;})()
+wait 40
+expect ^CFACE floor 25/25$ :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var n=0;for(var x=18;x<=22;x++)for(var z=-2;z<=2;z++)if(mc.level.getBlockState(new BP(x,148,z)).isAir())n++;var r="CFACE floor "+n+"/25";log.info("THERMAL311S "+r);return r;})()

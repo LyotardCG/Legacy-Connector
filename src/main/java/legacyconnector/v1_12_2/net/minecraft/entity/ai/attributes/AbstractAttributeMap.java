@@ -20,6 +20,11 @@ public abstract class AbstractAttributeMap {
         this.mcc$entity = entity;
     }
 
+    /** The modern entity these attributes belong to, or null. */
+    public LivingEntity mcc$living() {
+        return mcc$entity.get();
+    }
+
     /** The view of the modern instance for a vanilla attribute, or null. */
     protected IAttributeInstance mcc$modernInstance(IAttribute attribute) {
         LivingEntity l = mcc$entity.get();

@@ -1,0 +1,7 @@
+# Load-time reference for moonlight-stitch1182: the same native Moonlight + Supplementaries + Supplementaries Squared, no hosted mods.
+mods: . moonlight-1.21.1-3.9.5-neoforge
+mods: . supplementaries-1.21.1-4.1.8-neoforge
+mods: . suppsquared-neoforge-1.21-1.2.18
+world: minecraft:flat
+wait 10
+expect ^loaded in [0-9]+ s$ :: (function(){ var s=Math.round(Java.type('java.lang.management.ManagementFactory').getRuntimeMXBean().getUptime()/1000); log.info('moonlight-native1211 loaded in '+s+' s'); return 'loaded in '+s+' s'; })()

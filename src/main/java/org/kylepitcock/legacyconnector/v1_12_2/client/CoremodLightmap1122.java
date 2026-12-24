@@ -9,7 +9,9 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 /**
  * Coremod hook places of 1.12.2's {@code EntityRenderer.updateLightmap} and {@code WorldProviderHell.generateLightBrightnessTable}, replayed in 1.21's
  * {@code LightTexture.updateLightTexture} (mixin {@code LightTextureHook1122Mixin}). 1.21 keeps 1.12.2's numbers: the sky factor {@code 0.95 + 0.05}, and
- * the final {@code colour * 0.96 + 0.03} is its {@code lerp(0.75 grey, 0.04)}, which is the same formula. Nothing here knows a mod.
+ * the final {@code colour * 0.96 + 0.03} is its {@code lerp(0.75 grey, 0.04)}, which is the same formula. 1.7.10's {@code updateLightmap} has the same
+ * steps, and its coremods patched the same points: the {@code _1710} places take their hooks (same keys or 1.7.10's own, 1.7.10 views of the world)
+ * and run in the same code. Nothing here knows a mod.
  */
 public final class CoremodLightmap1122 {
     private CoremodLightmap1122() {}
@@ -44,7 +46,59 @@ public final class CoremodLightmap1122 {
     public static final Site LIGHTMAP_DONE = CoremodSites.site("lightmap finished", new Class<?>[] {int[].class, float.class, float.class, float.class},
             LM + "after:aload 0").returns(void.class);
 
-    private static final boolean ANY = SKY_FACTOR.listed() || SKY_BASE.listed() || COLOUR_FACTOR.listed() || COLOUR_BASE.listed() || GAMMA.listed()
+    /**
+     * The finished colour of each lightmap texel, per channel, before 1.12.2 turned it into bytes: the hook answers a factor for it. Value: the world.
+     * 1.21 applies the factors to the finished texels.
+     */
+    public static final Site TINT_RED = tint("lightmap red factor", "");
+    public static final Site TINT_GREEN = tint("lightmap green factor", "@2");
+    public static final Site TINT_BLUE = tint("lightmap blue factor", "@3");
+
+    private static Site tint(String label, String repeat) {
+        return CoremodSites.site(label, new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.world.World.class}, "=" + LM + "after:fstore 14" + repeat)
+                .returns(float.class).plain();
+    }
+
+    /**
+     * The same factors patched into 1.7.10's {@code updateLightmap}: the finished red, green and blue, each multiplied by a hook's answer before the bytes
+     * (the hook list keys them by the {@code fconst_0} before them). Value: the world (1.7.10 view).
+     */
+    public static final Site TINT_RED_1710 = tint1710("lightmap red factor (1.7.10)", "");
+    public static final Site TINT_GREEN_1710 = tint1710("lightmap green factor (1.7.10)", "@2");
+    public static final Site TINT_BLUE_1710 = tint1710("lightmap blue factor (1.7.10)", "@3");
+
+    private static Site tint1710(String label, String repeat) {
+        return CoremodSites.site(label, new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.world.World.class}, "=" + LM + "after:fconst_0" + repeat)
+                .returns(float.class).plain();
+    }
+
+    /**
+     * 1.7.10's {@code updateLightmap}, the call of {@code World.getSunBrightness(1.0F)}: the hook answers in its place (the same key as 1.12.2's
+     * {@code CoremodSites1122.WORLD_BRIGHTNESS}; this place binds the hooks that take 1.7.10's world). Value: the world.
+     */
+    public static final Site WORLD_BRIGHTNESS_1710 = CoremodSites.site("sun brightness of the lightmap (1.7.10)",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.world.World.class}, LM + "replace:func_72971_b(F)F").returns(float.class);
+
+    private static final ThreadLocal<Boolean> IN_HOOK = new ThreadLocal<>();
+
+    /** {@link #WORLD_BRIGHTNESS_1710}: the hook's brightness (a hook that asks the world itself gets the game's), or the game's. */
+    public static float brightness1710(Level level, float brightness) {
+        if (!WORLD_BRIGHTNESS_1710.listed() || !WORLD_BRIGHTNESS_1710.active() || IN_HOOK.get() != null) return brightness;
+        IN_HOOK.set(Boolean.TRUE);
+        try {
+            return WORLD_BRIGHTNESS_1710.replace(brightness, legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level)) instanceof Number n
+                    ? n.floatValue() : brightness;
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("running a coremod hook on the lightmap", e);
+            return brightness;
+        } finally {
+            IN_HOOK.remove();
+        }
+    }
+
+    private static final boolean TINT_1710 = TINT_RED_1710.listed() || TINT_GREEN_1710.listed() || TINT_BLUE_1710.listed();
+
+    private static final boolean ANY = TINT_1710 || TINT_RED.listed() || TINT_GREEN.listed() || TINT_BLUE.listed() || SKY_FACTOR.listed() || SKY_BASE.listed() || COLOUR_FACTOR.listed() || COLOUR_BASE.listed() || GAMMA.listed()
             || NO_END_LIGHT.listed() || NO_NETHER_LIGHT.listed() || LIGHTMAP.listed() || LIGHTMAP_DONE.listed();
 
     /** Initialises the sites (so the start report sees their keys). */
@@ -99,6 +153,7 @@ public final class CoremodLightmap1122 {
 
     /** Before the lightmap is uploaded: the hooks see (and may answer) the 256 colours. */
     public static void finished(NativeImage pixels, float flicker) {
+        tint(pixels);
         if (!LIGHTMAP.listed() && !LIGHTMAP_DONE.listed()) return;
         if (!LIGHTMAP.active() && !LIGHTMAP_DONE.active()) return;
         try {
@@ -114,6 +169,48 @@ public final class CoremodLightmap1122 {
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("running a coremod hook on the lightmap", e);
         }
+    }
+
+    /** {@link #TINT_RED} and the others: each texel's channels times the hooks' factors. */
+    private static void tint(NativeImage pixels) {
+        if (!TINT_RED.listed() && !TINT_GREEN.listed() && !TINT_BLUE.listed() && !TINT_1710) return;
+        Level level = Minecraft.getInstance().level;
+        if (level == null) return;
+        try {
+            float r = 1.0F, g = 1.0F, b = 1.0F;
+            if (TINT_RED.listed() || TINT_GREEN.listed() || TINT_BLUE.listed()) {
+                Object world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+                r = factor(TINT_RED, world);
+                g = factor(TINT_GREEN, world);
+                b = factor(TINT_BLUE, world);
+            }
+            if (TINT_1710) {
+                Object world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+                r *= factor(TINT_RED_1710, world);
+                g *= factor(TINT_GREEN_1710, world);
+                b *= factor(TINT_BLUE_1710, world);
+            }
+            if (r == 1.0F && g == 1.0F && b == 1.0F) return;
+            for (int sky = 0; sky < 16; sky++) {
+                for (int block = 0; block < 16; block++) {
+                    int abgr = pixels.getPixelRGBA(block, sky);
+                    int red = channel(abgr & 0xFF, r), green = channel(abgr >> 8 & 0xFF, g), blue = channel(abgr >> 16 & 0xFF, b);
+                    pixels.setPixelRGBA(block, sky, abgr & 0xFF000000 | blue << 16 | green << 8 | red);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("running a coremod hook on the lightmap", e);
+        }
+    }
+
+    private static float factor(Site site, Object world) {
+        if (!site.listed() || !site.active()) return 1.0F;
+        Object[] a = site.answer(world);
+        return a != null && a[0] instanceof Float f && !f.isNaN() ? f : 1.0F;
+    }
+
+    private static int channel(int value, float factor) {
+        return Math.max(0, Math.min(255, (int) (value * factor)));
     }
 
     private static int argb(int abgr) {

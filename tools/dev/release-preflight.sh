@@ -26,6 +26,19 @@ else
     for f in tools/dev/verify/suites/*.txt; do n="$(basename "$f" .txt)"; case "$n" in smoke-*) continue;; esac; names+=("$n"); done
   fi
 fi
+# A suite file's `# parts: a b c` line says those suites are pieces of it (every jar of a part is in it): the full run tests the whole and leaves
+# the parts out; they run only when the whole fails, to show which piece has the defect.
+parts=()
+if [ -z "$only" ]; then
+  declare -A part_of=()
+  for n in "${names[@]}"; do
+    f="tools/dev/verify/suites/$n.txt"; [ -f "$f" ] || continue
+    for p in $(tr -d '\r' < "$f" | sed -n 's/^# parts:[[:space:]]*//p'); do part_of[$p]=$n; done
+  done
+  kept=()
+  for n in "${names[@]}"; do if [ -n "${part_of[$n]:-}" ]; then parts+=("$n"); else kept+=("$n"); fi; done
+  names=("${kept[@]}")
+fi
 runnable=(); missing=()
 for n in "${names[@]}"; do
   if bash tools/dev/verify.sh --list "$n" 2>/dev/null | awk '{print $2}' | grep -q -E '^(missing|setup)$'; then missing+=("$n"); else runnable+=("$n"); fi
@@ -33,6 +46,12 @@ done
 rc=0
 if [ ${#runnable[@]} -gt 0 ]; then
   bash tools/dev/verify.sh "${runnable[@]}" > build/devtools/preflight-verify.txt 2>build/devtools/preflight-verify.err; rc=$?
+fi
+if [ "$rc" != 0 ] && [ ${#parts[@]} -gt 0 ]; then
+  # a whole failed: its parts locate the defect (their own results are part of the table, so a failing part fails the pre-flight too)
+  bash tools/dev/verify.sh "${parts[@]}" >> build/devtools/preflight-verify.txt 2>>build/devtools/preflight-verify.err
+elif [ ${#parts[@]} -gt 0 ]; then
+  say "not run, covered by the suite they are parts of: ${parts[*]}"
 fi
 say ""; say "=== RELEASE PRE-FLIGHT ($(git rev-parse --short HEAD), $(( (SECONDS-start)/60 )) min) ==="
 say "gate                 $gate_state"

@@ -23,6 +23,14 @@ public final class Buses1182 {
 
     /** {@code event} makes a fresh event per mod (a handler may cancel or fill it). */
     public static void postEach(Collection<String> modIds, Supplier<? extends Event> event, String what) {
+        postEach(modIds, event, what, null);
+    }
+
+    /**
+     * As {@link #postEach(Collection, Supplier, String)}, only the handlers of the given priority phases ({@code null}: all), in that order, one event
+     * per mod for all of them.
+     */
+    public static void postEach(Collection<String> modIds, Supplier<? extends Event> event, String what, net.neoforged.bus.api.EventPriority[] phases) {
         ModLoadingContext context = ModLoadingContext.get();
         ModContainer before = context.getActiveContainer();
         try {
@@ -34,7 +42,9 @@ public final class Buses1182 {
                 boolean failed = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.failed().containsKey(id);
                 try {
                     context.setActiveContainer(c);
-                    c.getEventBus().post(event.get());
+                    Event e = event.get();
+                    if (phases == null) c.getEventBus().post(e);
+                    else for (net.neoforged.bus.api.EventPriority phase : phases) c.getEventBus().post(phase, e);
                 } catch (VirtualMachineError fatal) {
                     throw fatal;
                 } catch (RuntimeException | Error ex) {

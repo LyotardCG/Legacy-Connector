@@ -10,7 +10,7 @@ Forge 1.20.1 projects plus the required dependencies each download declares:
 
 | Group | Jars | Meaning |
 |---|---|---|
-| Abandoned content mods | **72** | no NeoForge 1.21.1 file on Modrinth and none under the same slug on CurseForge (cfwidget); the set the 1.20.1 layer exists for |
+| Abandoned content mods | **72** | no NeoForge 1.21.1 file on Modrinth and none under the same slug on CurseForge (cfwidget) |
 | Content mods with a 1.21.1 port | 26 | kept as a reference sample (popular mods: Quark, Supplementaries, Mekanism, Xaero...) |
 | Libraries and dependencies | 42 | Curios, GeckoLib, Architectury, Cloth Config, Kotlin for Forge, Patchouli, JEI, Create, Mantle, Citadel, Moonlight, Zeta, Blueprint, Creative Core... |
 

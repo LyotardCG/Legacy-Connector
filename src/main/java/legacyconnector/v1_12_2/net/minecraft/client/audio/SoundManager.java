@@ -9,6 +9,9 @@ public class SoundManager {
 
     public final SoundHandler sndHandler;
 
+    /** 1.12: true once the sound system started; the game's engine plays sounds when mods run. Mods find it as the one boolean field. */
+    public boolean loaded = true;
+
     /** Restarts the sound engine (mods call it after adding sounds); the modern sound manager reloads its engine. */
     public void reloadSoundSystem() {
         try {

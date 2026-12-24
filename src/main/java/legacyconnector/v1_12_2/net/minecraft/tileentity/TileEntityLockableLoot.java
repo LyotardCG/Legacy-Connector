@@ -49,6 +49,10 @@ public abstract class TileEntityLockableLoot extends TileEntityLockable {
     /** Rolls the loot table into the inventory (once; the table is cleared), luck and killer from the player when one opens it. */
     public void fillWithLoot(EntityPlayer player) {
         if (lootTable == null || world == null) return;
+        // during generation (the world reads and writes through a generation region) the table stays on the container, as vanilla's
+        // RandomizableContainer keeps it: the first look into the inventory on the running level rolls it, with that level and its player
+        var access = world.mcc$access();
+        if (access != null && !(access instanceof net.minecraft.world.level.Level)) return;
         var level = world.mcc$level();
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
         var key = (lootTable.mcc$modern());

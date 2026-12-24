@@ -1,0 +1,39 @@
+# #662: Alien Evolution's Necrofriggian (ice alien) on the layer. Its intangibility (ability 3) sets the afomni.CloakToggle score; Palladium's
+# objective_score texture variable reads the CLIENT's copy of that score to pick the pale blue cloak texture (alpha 127/191, drawn through
+# Palladium's "solid" type, which is entityTranslucent). Reference (2026-12-21): the same steps on Forge 1.20.1 47.4.0 with the same jars
+# (third person front, score set by command, red wall behind) draw the body blue with see-through edges; the torso average over red and over
+# grass differs by only a few points there, as it does here. So the cloak matches 1.20.1; it fails only when the score does not reach the
+# client. Jars: <test jars>.
+mods: 1.20.1 AlienEvo-1.1.3-forge
+mods: 1.20.1 palladium-4.5.10+1.20.1-forge
+mods: 1.20.1 geckolib-forge-1.20.1-4.8.6
+mods: . kubejs-neoforge-2101.7.2
+mods: . rhino__rhino-2101.2.8
+mods: . architectury-api__architectury-13.0.12
+mods: . pehkui__Pehkui-3.8.3
+wait 60
+cmd /gamemode survival
+cmd /superpower set alienevo_aliens:necrofriggian @s
+cmd /ability unlock @s alienevo_aliens:necrofriggian all
+cmd /time set noon
+wait 40
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam';})()
+wait 10
+shot alienevo1201-necro-base
+# The reference steps: score set by command.
+cmd /scoreboard players set @s afomni.CloakToggle 1
+wait 70
+shot alienevo1201-necro-cloak-score
+cmd /scoreboard players set @s afomni.CloakToggle 0
+wait 20
+# The player's path: the intangibility key sets the score on the server, which has to reach the client.
+holdkey ability_3 3
+wait 30
+cmd /fill ~-4 ~ ~-3 ~4 ~4 ~-3 minecraft:red_concrete
+wait 10
+shot alienevo1201-necro-intangible
+expect ^clientCloak=1 serverCloak=1$ :: (function(){try{var sb=mc.level.getScoreboard();var ob=sb.getObjective('afomni.CloakToggle');var si=ob==null?null:sb.getPlayerScoreInfo(mc.player,ob);var c='clientCloak='+(ob==null?'noobj':(si==null?'none':si.value()));var s=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var sb2=server.getScoreboard();var ob2=sb2.getObjective('afomni.CloakToggle');var si2=ob2==null?null:sb2.getPlayerScoreInfo(p,ob2);return 'serverCloak='+(ob2==null?'noobj':(si2==null?'none':si2.value()));}})).get();return c+' '+s;}catch(x){return 'ERR '+x;}})()
+holdkey ability_3 3
+wait 30
+expect ^clientCloak=0$ :: (function(){var sb=mc.level.getScoreboard();var ob=sb.getObjective('afomni.CloakToggle');var si=ob==null?null:sb.getPlayerScoreInfo(mc.player,ob);return 'clientCloak='+(ob==null?'noobj':(si==null?'none':si.value()));})()
+shot alienevo1201-necro-cloak-off

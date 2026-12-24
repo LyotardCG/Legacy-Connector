@@ -30,6 +30,7 @@ public final class PalladiumGeckoRenderLayerModel1201 implements Opcodes {
 
         int legacyCalls = 0;
         int adaptedCalls = 0;
+        int hostedCalls = 0;
         MethodNode targetMethod = null;
         MethodInsnNode targetCall = null;
 
@@ -51,6 +52,8 @@ public final class PalladiumGeckoRenderLayerModel1201 implements Opcodes {
                     targetCall = call;
                 } else if (PalladiumGeckoRenderLayer1201.NEW_HANDLE_ANIMATIONS_DESC.equals(call.desc)) {
                     adaptedCalls++;
+                } else if (PalladiumGeckoRenderLayer1201.HOSTED_1201_HANDLE_ANIMATIONS_DESC.equals(call.desc)) {
+                    hostedCalls++; // the hosted 1.20.1 GeckoLib: the call already matches
                 } else {
                     throw new IllegalStateException(
                             "Palladium GeckoRenderLayerModel has an unknown GeoModel.handleAnimations descriptor: "
@@ -59,9 +62,9 @@ public final class PalladiumGeckoRenderLayerModel1201 implements Opcodes {
             }
         }
 
-        // Permit a repeated transformation pass over an already adapted class.
-        if (legacyCalls == 0 && adaptedCalls == 1) return 0;
-        if (legacyCalls != 1 || adaptedCalls != 0 || targetMethod == null || targetCall == null) {
+        // Permit a repeated transformation pass over an already adapted class, and leave the hosted 1.20.1 GeckoLib's call as it is.
+        if (legacyCalls == 0 && hostedCalls + adaptedCalls == 1) return 0;
+        if (legacyCalls != 1 || adaptedCalls != 0 || hostedCalls != 0 || targetMethod == null || targetCall == null) {
             throw new IllegalStateException(
                     "Palladium GeckoRenderLayerModel expected exactly one legacy GeoModel.handleAnimations call; found "
                             + legacyCalls + " legacy and " + adaptedCalls + " adapted");

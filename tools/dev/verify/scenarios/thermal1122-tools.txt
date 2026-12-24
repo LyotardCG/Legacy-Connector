@@ -1,4 +1,5 @@
 # #311: each displayed mode removes the original tool's expected number of blocks.
+# Also the stored-item icon of the Cache renderer, and the mode key cycle with its wrap (were thermal1122-cache and thermal1122-mode).
 # The original 5x5 mode shifts its vertical center up one block, so its top row is at y=154.
 mods: 1.12.2 Forgelin-1.8
 mods: 1.12.2 CoFHCore-1.12.2
@@ -54,6 +55,10 @@ expect tool attack queued :: thermalAttack()
 wait 10
 expect 25 blocks broken :: thermalBroken(25)
 shot thermal-drill-area-5
+# the mode cycle wraps: the key after mode 4 gives mode 0 (was thermal1122-mode)
+expect mode key delivered :: thermalKey()
+wait 10
+expect mode 0 synchronized :: thermalMode(0, true)
 cmd /clear @s
 cmd /give @s thermalinnovation:saw_4[minecraft:custom_data={Energy:1000000,Mode:0b}]
 slot 0
@@ -110,4 +115,4 @@ wait 20
 expect cache contents synchronized :: thermalCacheCheck()
 expect cache geometry recorded :: thermalCacheGeometry()
 shot thermal-cache-after-reload
-logabsent drawing a GUI item in the world|onBlockStartBreak.*failed
+logabsent drawing a GUI item in the world|onBlockStartBreak.*failed|Legacy.*failed to render|Legacy channel.*failed to handle

@@ -49,7 +49,9 @@ public final class Round6Compat {
         net.minecraft.advancements.CriterionTrigger trigger = null;
         ResourceLocation id = criterionId(instance);
         if (id != null) trigger = org.kylepitcock.legacyconnector.core.host.HostRegistries.get(net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES, id);
-        if (trigger == null) throw new IllegalArgumentException("No advancement trigger known for the condition " + instance);
+        // not registered (yet): 1.20.1 built the criterion from the condition alone, and mods build their advancements before registering the triggers
+        // (Create: AllAdvancements before AllTriggers.register()); the throw here stopped the rest of the mod's setup, the triggers included
+        if (trigger == null) trigger = new LegacyPendingTrigger<>(id);
         return new net.minecraft.advancements.Criterion(trigger, instance);
     }
 
@@ -73,6 +75,7 @@ public final class Round6Compat {
         if (instance instanceof InventoryChangeTrigger.TriggerInstance) return net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES.getKey(net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED);
         if (instance == null) return null;
         net.minecraft.advancements.CriterionTrigger<?> made = MADE_BY.get(instance);
+        if (made instanceof LegacyPendingTrigger<?> pending) return pending.id();
         if (made != null) return net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES.getKey(made);
         // a vanilla condition is nested in its trigger's class: the one registered trigger of that class (several triggers share a class: no answer)
         Class<?> triggerClass = instance.getClass().getEnclosingClass();
@@ -158,6 +161,32 @@ public final class Round6Compat {
         return condition(net.minecraft.advancements.critereon.ItemUsedOnLocationTrigger.TriggerInstance.itemUsedOnBlock(location, tool));
     }
 
+    private static final java.util.Map<Object, Integer> DEFAULT_COOKING_TIMES = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * {@code SimpleCookingSerializer.defaultCookingTime} (1.21.1 keeps it only inside the serializer's codec, as the {@code cookingtime} default): the
+     * cooking time of a recipe the serializer's own codec reads without one (a mod that builds a serializer like another one copies it). 200, the
+     * smelting default, when that read fails.
+     */
+    public static int defaultCookingTime(net.minecraft.world.item.crafting.SimpleCookingSerializer<?> serializer) {
+        if (serializer == null) return 200;
+        return DEFAULT_COOKING_TIMES.computeIfAbsent(serializer, s -> {
+            com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+            com.google.gson.JsonObject ingredient = new com.google.gson.JsonObject();
+            ingredient.addProperty("item", "minecraft:stone");
+            json.add("ingredient", ingredient);
+            com.google.gson.JsonObject result = new com.google.gson.JsonObject();
+            result.addProperty("id", "minecraft:stone");
+            json.add("result", result);
+            try {
+                return serializer.codec().codec().parse(com.mojang.serialization.JsonOps.INSTANCE, json).result()
+                        .map(net.minecraft.world.item.crafting.AbstractCookingRecipe::getCookingTime).orElse(200);
+            } catch (RuntimeException e) {
+                return 200;
+            }
+        });
+    }
+
     /**
      * Argument producer for {@code new SimpleCookingSerializer(baker, time)} and {@code super(baker, time)} of a mod's own serializer class: the 1.21.1
      * factory has no recipe id; the 1.20.1 constructor gets {@link RoundCompat}'s unknown id.
@@ -206,6 +235,75 @@ public final class Round6Compat {
     /** {@code ArmorTrim.innerTexture(material)} for a 1.20.1 armor material. */
     public static ResourceLocation trimInner(net.minecraft.world.item.armortrim.ArmorTrim trim, LegacyArmorMaterial material) {
         return trim.innerTexture(ArmorCompat.holder(material));
+    }
+
+    private static volatile java.lang.invoke.MethodHandle isOwnContainer;
+
+    /**
+     * 1.20.1 {@code ContainerOpenersCounter.getOpenCount(level, pos)} (private then, made public by Forge's access transformer; 1.21.1 keeps only the
+     * list behind it): the players within five blocks of the container whose open menu is this counter's container ({@code isOwnContainer}), as 1.20.1
+     * counted them. A subclass's own {@code recheckOpeners} asks it.
+     */
+    public static int openCount(net.minecraft.world.level.block.entity.ContainerOpenersCounter counter, net.minecraft.world.level.Level level,
+            net.minecraft.core.BlockPos pos) {
+        java.lang.invoke.MethodHandle own = isOwnContainer;
+        if (own == null) {
+            try {
+                own = java.lang.invoke.MethodHandles.privateLookupIn(net.minecraft.world.level.block.entity.ContainerOpenersCounter.class,
+                        java.lang.invoke.MethodHandles.lookup()).findVirtual(net.minecraft.world.level.block.entity.ContainerOpenersCounter.class,
+                        "isOwnContainer", java.lang.invoke.MethodType.methodType(boolean.class, net.minecraft.world.entity.player.Player.class));
+                isOwnContainer = own;
+            } catch (ReflectiveOperationException e) {
+                return 0;
+            }
+        }
+        java.lang.invoke.MethodHandle test = own;
+        return level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(net.minecraft.world.entity.player.Player.class),
+                new net.minecraft.world.phys.AABB(pos).inflate(5.0), p -> {
+                    try {
+                        return (boolean) test.invoke(counter, p);
+                    } catch (Throwable t) {
+                        return false;
+                    }
+                }).size();
+    }
+
+    /**
+     * The same as the put-back 1.20.1 {@code ArmorTrim.getColorPaletteSuffix(armorMaterial)} answers, mods' injections into it included (a 1.20.1 mixin's
+     * own call of it, through its shadow); 1.21.1's answer when the put-back is absent.
+     */
+    public static String trimPaletteSuffixAsked(net.minecraft.world.item.armortrim.ArmorTrim trim, LegacyArmorMaterial material) {
+        java.lang.reflect.Method m = paletteSuffix;
+        if (m == null && !paletteSuffixMissing) {
+            try {
+                m = net.minecraft.world.item.armortrim.ArmorTrim.class.getDeclaredMethod("getColorPaletteSuffix", LegacyArmorMaterial.class);
+                m.setAccessible(true);
+                paletteSuffix = m;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                paletteSuffixMissing = true;
+            }
+        }
+        if (m != null) {
+            try {
+                return (String) m.invoke(trim, material);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // as 1.21.1 answers
+            }
+        }
+        return trimPaletteSuffix(trim, material);
+    }
+
+    private static volatile java.lang.reflect.Method paletteSuffix;
+    private static volatile boolean paletteSuffixMissing;
+
+    /**
+     * 1.20.1 {@code ArmorTrim.getColorPaletteSuffix(armorMaterial)} (an instance method then): the trim material's palette for that armor material, its
+     * override for it or else its asset name. 1.21.1's is a private static of the trim material and armor material entries with the same answer.
+     */
+    public static String trimPaletteSuffix(net.minecraft.world.item.armortrim.ArmorTrim trim, LegacyArmorMaterial material) {
+        net.minecraft.world.item.armortrim.TrimMaterial trimMaterial = trim.material().value();
+        String s = material == null ? null : trimMaterial.overrideArmorMaterials().get(ArmorCompat.holder(material));
+        return s != null ? s : trimMaterial.assetName();
     }
 
     /** {@code ArmorTrim.outerTexture(material)} for a 1.20.1 armor material. */
@@ -331,15 +429,18 @@ public final class Round6Compat {
         return false;
     }
 
-    private static final net.minecraft.util.StringRepresentable.EnumCodec<net.minecraft.core.Direction> DIRECTION_CODEC =
-            new net.minecraft.util.StringRepresentable.EnumCodec<>(net.minecraft.core.Direction.values(), name -> net.minecraft.core.Direction.byName(name == null ? null : name.toLowerCase(java.util.Locale.ROOT)));
+    /** Built on first use: a Minecraft class loaded by this helper's own initialiser could not be mixed into any more (HelperStaticInitTest). */
+    private static final class DirectionCodec {
+        static final net.minecraft.util.StringRepresentable.EnumCodec<net.minecraft.core.Direction> DIRECTION_CODEC =
+                new net.minecraft.util.StringRepresentable.EnumCodec<>(net.minecraft.core.Direction.values(), name -> net.minecraft.core.Direction.byName(name == null ? null : name.toLowerCase(java.util.Locale.ROOT)));
+    }
 
     /**
      * {@code Direction.CODEC} as 1.20.1 data used it: the pack files of legacy mods name directions in capitals ({@code "direction": "DOWN"}), which
      * 1.21.1's enum codec rejects, and one bad file stops the whole registry load. Reads either case; writes the usual lower case.
      */
     public static net.minecraft.util.StringRepresentable.EnumCodec<net.minecraft.core.Direction> directionCodec() {
-        return DIRECTION_CODEC;
+        return DirectionCodec.DIRECTION_CODEC;
     }
 
     /**
@@ -351,9 +452,14 @@ public final class Round6Compat {
         return mode != null ? mode.toBlendMode() : new com.mojang.blaze3d.shaders.BlendMode();
     }
 
-    /** The mixin accessor {@code VertexFormat.offsets} (an IntList in 1.20.1, the int array {@code offsetsByElement} in 1.21.1). */
+    /**
+     * The mixin accessor {@code VertexFormat.offsets}: in 1.20.1 the byte offset of each element in the format's element order
+     * (callers index it with {@code getElements().indexOf(element)}). 1.21.1's {@code offsetsByElement} is indexed by the element's
+     * global id instead and holds -1 for absent elements, so it cannot be handed out as is: in the block format the lightmap is
+     * element 3 but id 4, and id 3 (overlay) is absent.
+     */
     public static it.unimi.dsi.fastutil.ints.IntList vertexFormatOffsets(Object format) {
-        return new it.unimi.dsi.fastutil.ints.IntArrayList(((com.mojang.blaze3d.vertex.VertexFormat) format).getOffsetsByElement());
+        return Round15ClientCompat.vertexFormatOffsets((com.mojang.blaze3d.vertex.VertexFormat) format);
     }
 
     /** The mixin accessor {@code AreaEffectCloud.effects} (a List of MobEffectInstance in 1.20.1; 1.21.1 keeps them in the cloud's potion contents): a copy of the contents' effects. */
@@ -403,6 +509,28 @@ public final class Round6Compat {
     }
 
     /**
+     * {@code x instanceof} Forge's {@code DelegatingPackResources}. Forge 1.20.1 served every mod's resources through that class, so a mod tested a resource's
+     * source pack with it to tell mod resources from vanilla ones; here each mod has its own pack ({@code mod/<id>}), and {@code mod_resources} and the layer's
+     * generated packs hold the converted ones. Such a pack, or the facade itself, is one.
+     */
+    public static boolean isModResourcePack(Object pack) {
+        if (pack instanceof legacyconnector.v1_20_1.net.minecraftforge.resource.DelegatingPackResources) return true;
+        if (!(pack instanceof net.minecraft.server.packs.PackResources p)) return false;
+        String id = p.packId();
+        return id != null && (id.startsWith("mod/") || id.equals("mod_resources") || id.startsWith("legacyconnector"));
+    }
+
+    /**
+     * {@code x instanceof BowlFoodItem} (gone in 1.21.1): the layer's stand-in a mod's own bowl food extends ({@code LegacyBowlFoodItem}), or one of
+     * the vanilla items that were a {@code BowlFoodItem} in 1.20.1 (mushroom stew, beetroot soup, rabbit stew; plain items with a food component that
+     * leaves a bowl in 1.21.1). Suspicious stew was its own class then and is not one. A cast to the class keeps the stand-in.
+     */
+    public static boolean isBowlFood(Object item) {
+        return item instanceof LegacyBowlFoodItem || item == net.minecraft.world.item.Items.MUSHROOM_STEW
+                || item == net.minecraft.world.item.Items.BEETROOT_SOUP || item == net.minecraft.world.item.Items.RABBIT_STEW;
+    }
+
+    /**
      * {@code x instanceof} a mod's accessor of Forge's {@code StrictNBTIngredient}: a 1.20.1 subclass (moved onto {@code LegacyStrictNBTIngredient}) or the
      * strict data-component ingredient that {@code StrictNBTIngredient.of} makes here. Forge's class maps onto Ingredient, which every ingredient is.
      */
@@ -410,6 +538,66 @@ public final class Round6Compat {
         if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.LegacyStrictNBTIngredient) return true;
         return ingredient instanceof net.minecraft.world.item.crafting.Ingredient i
                 && i.getCustomIngredient() instanceof net.neoforged.neoforge.common.crafting.DataComponentIngredient d && d.isStrict();
+    }
+
+    /**
+     * Forge's {@code PartialNBTIngredient.nbt} (read through a mod's accessor; the class maps onto Ingredient): the data a stack must contain. A
+     * 1.20.1 subclass keeps its own; the partial data-component ingredient this layer makes answers its components as 1.20.1 data, the custom data
+     * component's contents at the top level as Forge's tag held them. Any other ingredient: an empty tag.
+     */
+    public static net.minecraft.nbt.CompoundTag partialIngredientNbt(Object ingredient) {
+        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.LegacyPartialNBTIngredient l) return l.legacyconnector$nbt() == null ? new net.minecraft.nbt.CompoundTag() : l.legacyconnector$nbt().copy();
+        if (ingredient instanceof net.minecraft.world.item.crafting.Ingredient i
+                && i.getCustomIngredient() instanceof net.neoforged.neoforge.common.crafting.DataComponentIngredient d) {
+            net.minecraft.nbt.CompoundTag out = new net.minecraft.nbt.CompoundTag();
+            for (java.util.Map.Entry<net.minecraft.core.component.DataComponentType<?>, java.util.Optional<?>> e : d.components().asPatch().entrySet()) {
+                if (e.getValue().isPresent()) put(out, e.getKey(), e.getValue().get());
+            }
+            return out;
+        }
+        return new net.minecraft.nbt.CompoundTag();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> void put(net.minecraft.nbt.CompoundTag out, net.minecraft.core.component.DataComponentType<T> type, Object value) {
+        com.mojang.serialization.Codec<T> codec = type.codec();
+        if (codec == null) return;
+        net.minecraft.core.HolderLookup.Provider registries = MigrateContext.registries();
+        com.mojang.serialization.DynamicOps<net.minecraft.nbt.Tag> ops = registries == null ? net.minecraft.nbt.NbtOps.INSTANCE
+                : registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        codec.encodeStart(ops, (T) value).result().ifPresent(tag -> {
+            if (type == net.minecraft.core.component.DataComponents.CUSTOM_DATA && tag instanceof net.minecraft.nbt.CompoundTag ct) out.merge(ct);
+            else out.put(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type)), tag);
+        });
+    }
+
+    /** Forge's {@code PartialNBTIngredient.items} (a mod's accessor): the items the ingredient takes. */
+    public static java.util.Set<net.minecraft.world.item.Item> partialIngredientItems(Object ingredient) {
+        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.LegacyPartialNBTIngredient l) return l.legacyconnector$items();
+        java.util.Set<net.minecraft.world.item.Item> out = new java.util.LinkedHashSet<>();
+        if (ingredient instanceof net.minecraft.world.item.crafting.Ingredient i) {
+            if (i.getCustomIngredient() instanceof net.neoforged.neoforge.common.crafting.DataComponentIngredient d) {
+                for (net.minecraft.core.Holder<net.minecraft.world.item.Item> h : d.items()) out.add(h.value());
+            } else {
+                for (net.minecraft.world.item.ItemStack s : i.getItems()) out.add(s.getItem());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * {@code x instanceof} Forge's {@code PartialNBTIngredient}: a 1.20.1 subclass (moved onto {@code LegacyPartialNBTIngredient}) or the partial (not
+     * strict) data-component ingredient that {@code PartialNBTIngredient.of} makes here. Forge's class maps onto Ingredient, which every ingredient is.
+     */
+    public static boolean isPartialIngredient(Object ingredient) {
+        if (ingredient instanceof legacyconnector.v1_20_1.net.minecraftforge.common.crafting.LegacyPartialNBTIngredient) return true;
+        return ingredient instanceof net.minecraft.world.item.crafting.Ingredient i
+                && i.getCustomIngredient() instanceof net.neoforged.neoforge.common.crafting.DataComponentIngredient d && !d.isStrict();
+    }
+
+    /** {@code PlayerTabOverlay.visibilityId} (gone since 1.20.2): when the player list was last opened. */
+    public static long tabOverlayVisibilityId(Object overlay) {
+        return org.kylepitcock.legacyconnector.core.TabListVisibility.of(overlay);
     }
 
     public static net.minecraft.world.level.StructureManager worldGenRegionStructureManager(Object region) {
@@ -423,7 +611,7 @@ public final class Round6Compat {
         java.util.List<net.minecraft.world.level.chunk.ChunkAccess> out = new java.util.ArrayList<>();
         for (int dz = -16; dz <= 16; dz++) {
             for (int dx = -16; dx <= 16; dx++) {
-                if (r.hasChunk(c.x + dx, c.z + dz)) out.add(r.getChunk(c.x + dx, c.z + dz));
+                if (org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(r, c.x + dx, c.z + dz)) out.add(r.getChunk(c.x + dx, c.z + dz));
             }
         }
         return out;
@@ -522,17 +710,35 @@ public final class Round6Compat {
         variant.unwrapKey().ifPresent(key -> tag.putString("variant", key.location().toString()));
     }
 
-    /** {@code Entity.portalEntrancePos} (field read): where the entity entered the portal it is in, null outside one. */
+    /**
+     * {@code Entity.portalEntrancePos} (field read): where the entity entered the portal it is in (its 1.21.1 portal process), else what legacy code
+     * last wrote to the field ({@link #setPortalEntrancePos}), else null.
+     */
     public static net.minecraft.core.BlockPos portalEntrancePos(net.minecraft.world.entity.Entity entity) {
-        return entity.portalProcess == null ? null : entity.portalProcess.getEntryPosition();
+        return entrance(entity.portalProcess == null ? null : entity.portalProcess.getEntryPosition(), entity);
     }
 
     /**
-     * {@code entity.portalEntrancePos = pos} (field write). Approximation: only an entity that is inside a portal this tick has a portal process to
-     * update; the 1.20.1 code could also set the field ahead of the teleport, which has no 1.21.1 counterpart.
+     * {@code entity.portalEntrancePos = pos} (field write). 1.20.1's field kept any value written, also ahead of a teleport and on an entity in no
+     * portal (a mod's probe entity that asks a teleporter for the other side of a portal sets it and hands the entity on): the value is kept for the
+     * entity (weakly) and answered by the read when the entity has no portal process; an entity inside a portal has its process updated as well.
      */
     public static void setPortalEntrancePos(net.minecraft.world.entity.Entity entity, net.minecraft.core.BlockPos pos) {
         if (entity.portalProcess != null && pos != null) entity.portalProcess.updateEntryPosition(pos);
+        written(entity, pos);
+    }
+
+    /** Values legacy code wrote to {@code portalEntrancePos}, per entity (identity; an entity that is gone drops its entry). */
+    private static final java.util.Map<Object, net.minecraft.core.BlockPos> PORTAL_ENTRANCE = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    static void written(Object entity, net.minecraft.core.BlockPos pos) {
+        if (pos == null) PORTAL_ENTRANCE.remove(entity);
+        else PORTAL_ENTRANCE.put(entity, pos.immutable());
+    }
+
+    /** The field's value: the live portal process's entry when there is one, else the last legacy write. */
+    static net.minecraft.core.BlockPos entrance(net.minecraft.core.BlockPos fromProcess, Object entity) {
+        return fromProcess != null ? fromProcess : PORTAL_ENTRANCE.get(entity);
     }
 
     /** {@code ArmorItem.knockbackResistance} (protected field of 1.20.1): the material's value. */
@@ -550,6 +756,64 @@ public final class Round6Compat {
     /** {@code LootPool.entries = array} (field write): the pool draws from that array itself (it reads its list on every roll; later reads answer it). */
     public static void setPoolEntries(net.minecraft.world.level.storage.loot.LootPool pool, net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer[] entries) {
         pool.entries = new PoolEntryArray1201(entries);
+    }
+
+    private static volatile java.lang.invoke.MethodHandle modelDataCache;
+
+    /**
+     * Forge 1.20.1's {@code ModelDataManager.modelDataCache} ({@code Map<ChunkPos, Map<BlockPos, ModelData>>}), read through a mixin shadow; NeoForge keys it by
+     * section and block as longs. A read-only view over the live cache: {@code get(chunkPos)} answers a map whose {@code get(blockPos)} looks the block up in its
+     * section, without the refresh that {@code getAt} runs (the shadow read only what was cached). Iteration and writes are not offered (empty, unsupported).
+     */
+    @SuppressWarnings("unchecked")
+    public static java.util.Map<net.minecraft.world.level.ChunkPos, java.util.Map<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData>>
+            modelDataCacheOf(Object manager) {
+        it.unimi.dsi.fastutil.longs.Long2ObjectMap<it.unimi.dsi.fastutil.longs.Long2ObjectMap<net.neoforged.neoforge.client.model.data.ModelData>> cache;
+        try {
+            java.lang.invoke.MethodHandle h = modelDataCache;
+            if (h == null) {
+                java.lang.reflect.Field f = net.neoforged.neoforge.client.model.data.ModelDataManager.class.getDeclaredField("modelDataCache");
+                f.setAccessible(true);
+                modelDataCache = h = java.lang.invoke.MethodHandles.lookup().unreflectGetter(f);
+            }
+            cache = (it.unimi.dsi.fastutil.longs.Long2ObjectMap<it.unimi.dsi.fastutil.longs.Long2ObjectMap<net.neoforged.neoforge.client.model.data.ModelData>>) h.invoke(manager);
+        } catch (Throwable e) {
+            return java.util.Map.of();
+        }
+        return new java.util.AbstractMap<>() {
+            @Override
+            public java.util.Map<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData> get(Object key) {
+                if (!(key instanceof net.minecraft.world.level.ChunkPos)) return null;
+                return new java.util.AbstractMap<>() {
+                    @Override
+                    public net.neoforged.neoforge.client.model.data.ModelData get(Object pos) {
+                        if (!(pos instanceof net.minecraft.core.BlockPos p)) return null;
+                        var section = cache.get(net.minecraft.core.SectionPos.asLong(p));
+                        return section == null ? null : section.get(p.asLong());
+                    }
+
+                    @Override
+                    public boolean containsKey(Object pos) {
+                        return get(pos) != null;
+                    }
+
+                    @Override
+                    public java.util.Set<Entry<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData>> entrySet() {
+                        return java.util.Set.of();
+                    }
+                };
+            }
+
+            @Override
+            public boolean containsKey(Object key) {
+                return key instanceof net.minecraft.world.level.ChunkPos;
+            }
+
+            @Override
+            public java.util.Set<Entry<net.minecraft.world.level.ChunkPos, java.util.Map<net.minecraft.core.BlockPos, net.neoforged.neoforge.client.model.data.ModelData>>> entrySet() {
+                return java.util.Set.of();
+            }
+        };
     }
 
     /** The mixin accessor {@code LootPool.entries} (an array in 1.20.1, a List in 1.21.1): the entries as an array. */

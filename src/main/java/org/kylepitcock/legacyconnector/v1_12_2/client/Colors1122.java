@@ -174,6 +174,18 @@ public final class Colors1122 {
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("posting ColorHandlerEvent.Block", e);
         }
+        // 1.8 blocks tint their faces themselves (colorMultiplier(world, pos, renderPass), the model's tint index is the pass): the
+        // handler 1.9 introduced for it, for each block that overrides the method and has none
+        try {
+            for (Block b : Block.REGISTRY) {
+                if (b != null && BLOCKS.mcc$handler(b) == null && Block.MCC_COLOR18.get(b.getClass())) {
+                    BLOCKS.registerBlockColorHandler((state, access, pos, tint) -> access == null || pos == null ? 0xFFFFFF
+                            : b.colorMultiplier(access, pos, tint) & 0xFFFFFF, b);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("registering 1.8 block colours", e);
+        }
         for (var e : BLOCKS.mcc$handlers().entrySet()) {
             if (e.getKey().mcc$modern instanceof net.minecraft.world.level.block.Block modern) {
                 original(modern);
@@ -189,6 +201,16 @@ public final class Colors1122 {
                     new legacyconnector.v1_12_2.net.minecraftforge.client.event.ColorHandlerEvent.Item(ITEMS, BLOCKS));
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("posting ColorHandlerEvent.Item", e);
+        }
+        // 1.8 items tint their layers themselves (getColorFromItemStack(stack, renderPass)): the handler 1.9 introduced for it
+        try {
+            for (Item i : Item.REGISTRY) {
+                if (i != null && ITEMS.mcc$handlers().get(i) == null && Item.MCC_COLOR18.get(i.getClass())) {
+                    ITEMS.registerItemColorHandler((stack, tint) -> i.getColorFromItemStack(stack, tint) & 0xFFFFFF, i);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("registering 1.8 item colours", e);
         }
         for (var e : ITEMS.mcc$handlers().entrySet()) {
             var modern = modernItems(e.getKey());

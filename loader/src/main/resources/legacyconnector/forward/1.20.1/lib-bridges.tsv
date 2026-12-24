@@ -444,3 +444,13 @@ snownee/jade/api/callback/JadeTooltipCollectedCallback	onTooltipCollected	(Lsnow
 # Jade 11 -> 15: a class implementing the before-render callback (JadeCompat)
 snownee/jade/api/callback/JadeBeforeRenderCallback	beforeRender	(Lsnownee/jade/api/ITooltip;Lnet/minecraft/client/renderer/Rect2i;Lnet/minecraft/client/gui/GuiGraphics;Lsnownee/jade/api/Accessor;Lsnownee/jade/api/callback/JadeBeforeRenderCallback$ColorSetting;)Z	beforeRender	(Lsnownee/jade/api/ui/IBoxElement;Lsnownee/jade/api/ui/TooltipRect;Lnet/minecraft/client/gui/GuiGraphics;Lsnownee/jade/api/Accessor;)Z	JadeCompat.boxTooltip@0,JadeCompat.tooltipRect@1,2,3,JadeCompat.colorSetting@0	-	-
 snownee/jade/api/callback/JadeBeforeRenderCallback	beforeRender	(Lsnownee/jade/api/ITooltip;Lnet/minecraft/client/renderer/Rect2i;Lnet/minecraft/client/gui/GuiGraphics;Lsnownee/jade/api/Accessor;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/JadeColorSetting1201;)Z	beforeRender	(Lsnownee/jade/api/ui/IBoxElement;Lsnownee/jade/api/ui/TooltipRect;Lnet/minecraft/client/gui/GuiGraphics;Lsnownee/jade/api/Accessor;)Z	JadeCompat.boxTooltip@0,JadeCompat.tooltipRect@1,2,3,JadeCompat.colorSetting@0	-	-
+# Jade 11 -> 15: a plugin's storage extension answered getGroups(player, level, target, showDetails); Jade 15 asks getGroups(accessor) (JadeCompat.serverGroups)
+snownee/jade/api/view/IServerExtensionProvider	getGroups	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/Object;Z)Ljava/util/List;	getGroups	(Lsnownee/jade/api/Accessor;)Ljava/util/List;	-	self:JadeCompat.serverGroups:JadeServerExtension1201	-
+# JEI 15 (1.20.1) -> 19 (1.21.1): IGuiProperties became record-style accessors (getGuiLeft -> guiLeft ...); a 1.20.1 implementation answers them
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenClass	()Ljava/lang/Class;	screenClass	()Ljava/lang/Class;	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiLeft	()I	guiLeft	()I	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiTop	()I	guiTop	()I	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiXSize	()I	guiXSize	()I	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiYSize	()I	guiYSize	()I	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenWidth	()I	screenWidth	()I	-	-	-
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenHeight	()I	screenHeight	()I	-	-	-

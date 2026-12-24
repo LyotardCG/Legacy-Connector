@@ -32,4 +32,9 @@ public final class Stage1Items {
     public static net.minecraft.world.flag.FeatureFlagSet menuFlags(net.minecraft.world.inventory.MenuType.MenuSupplier<?> supplier) {
         return net.minecraft.world.flag.FeatureFlags.VANILLA_SET;
     }
+
+    /** The feature flags 1.19.3 gave the entity type constructor: a 1.16-1.19.2 entity type (built or subclassed by a mod) is always enabled. */
+    public static net.minecraft.world.flag.FeatureFlagSet entityFlags() {
+        return net.minecraft.world.flag.FeatureFlags.VANILLA_SET;
+    }
 }

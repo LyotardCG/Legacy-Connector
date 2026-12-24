@@ -11,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -29,16 +28,21 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 
 /** Small signature changes of Minecraft 1.20.1 to 1.21.1 that need a line or two of code (see {@code mc-calls.tsv}). */
 public final class MiscCompat {
     private MiscCompat() {}
+
+    /**
+     * DFU 6's {@code Codec.optionalField(name, codec)} (1.20.1): a value that fails to parse reads as absent. DFU 7 made the two-argument form strict and
+     * added a {@code lenient} flag; the old behaviour is the lenient one.
+     */
+    public static <F> com.mojang.serialization.MapCodec<java.util.Optional<F>> optionalField(String name, com.mojang.serialization.Codec<F> codec) {
+        return com.mojang.serialization.Codec.optionalField(name, codec, true);
+    }
 
     /** {@code PackResources.location()} of a pack written for 1.20.1, which only has {@code packId()}. */
     /**
@@ -139,6 +143,36 @@ public final class MiscCompat {
         return new float[] {(c >> 16 & 255) / 255.0F, (c >> 8 & 255) / 255.0F, (c & 255) / 255.0F};
     }
 
+    /**
+     * Forge's {@code forge:dyes/<colour>} item tags, in colour id order (read beside NeoForge's {@code c:dyes/<colour>}). In a holder, as every game
+     * value of this class: mods call helpers here (the declared mod version) from mixin config plugins, while Mixin prepares, where loading a game
+     * class (DyeColor, TemptGoal, Util and the item and block entity classes they pull in) is re-entrant and loads mixin targets too early.
+     */
+    private static final class ForgeDyes {
+        static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item>[] TAGS = forgeDyeTags();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item>[] forgeDyeTags() {
+        var colours = net.minecraft.world.item.DyeColor.values();
+        var tags = new net.minecraft.tags.TagKey[colours.length];
+        for (var c : colours) tags[c.getId()] = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                ResourceLocation.fromNamespaceAndPath("forge", "dyes/" + c.getName()));
+        return tags;
+    }
+
+    /**
+     * Forge 1.16.5-1.20.1 {@code DyeColor.getColor(ItemStack)}: a dye item's own colour, else the first colour (by id) whose dye tag holds the item.
+     * NeoForge 1.21.1 answers only for {@code DyeItem}s, so an item a pack adds to a colour's dye tag (ink sac in {@code dyes/black}) had no colour.
+     */
+    public static net.minecraft.world.item.DyeColor dyeColorOf(ItemStack stack) {
+        if (stack.getItem() instanceof net.minecraft.world.item.DyeItem dye) return dye.getDyeColor();
+        for (var colour : net.minecraft.world.item.DyeColor.values()) {
+            if (stack.is(colour.getTag()) || stack.is(ForgeDyes.TAGS[colour.getId()])) return colour;
+        }
+        return null;
+    }
+
     public static Component readComponent(FriendlyByteBuf buf) {
         return fromJson(buf.readUtf(262144));
     }
@@ -173,26 +207,6 @@ public final class MiscCompat {
 
     public static Item.Properties diggerProps(net.minecraft.world.item.Tier tier, int damage, float speed, Item.Properties props) {
         return props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed));
-    }
-
-    public static net.minecraft.world.item.SwordItem newSword(net.minecraft.world.item.Tier tier, int damage, float speed, Item.Properties props) {
-        return new net.minecraft.world.item.SwordItem(tier, props.attributes(net.minecraft.world.item.SwordItem.createAttributes(tier, damage, speed)));
-    }
-
-    public static net.minecraft.world.item.AxeItem newAxe(net.minecraft.world.item.Tier tier, float damage, float speed, Item.Properties props) {
-        return new net.minecraft.world.item.AxeItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
-    }
-
-    public static net.minecraft.world.item.ShovelItem newShovel(net.minecraft.world.item.Tier tier, float damage, float speed, Item.Properties props) {
-        return new net.minecraft.world.item.ShovelItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
-    }
-
-    public static net.minecraft.world.item.PickaxeItem newPickaxe(net.minecraft.world.item.Tier tier, int damage, float speed, Item.Properties props) {
-        return new net.minecraft.world.item.PickaxeItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
-    }
-
-    public static net.minecraft.world.item.HoeItem newHoe(net.minecraft.world.item.Tier tier, int damage, float speed, Item.Properties props) {
-        return new net.minecraft.world.item.HoeItem(tier, props.attributes(net.minecraft.world.item.DiggerItem.createAttributes(tier, damage, speed)));
     }
 
     private static com.google.gson.Gson lootModifierGson;
@@ -249,11 +263,14 @@ public final class MiscCompat {
                 builder.define(accessor, value);
                 return;
             }
-            // after the entity exists (a mixin at the end of Entity.<init>): the id was defined with its default by LegacyEntityData; this sets the value wanted
-            try {
-                data.set(accessor, value);
-            } catch (RuntimeException e) {
-                // undefined id: nothing to set
+            // after the entity exists (a mixin at the end of Entity.<init>): the id was defined with its default by LegacyEntityData; this sets the value
+            // wanted. An id reserved only now (the handler's class reserved it in its static initializer) is added to this entity's data, as 1.16 did.
+            if (!LegacyEntityData.defineLate(data, accessor, value)) {
+                try {
+                    data.set(accessor, value);
+                } catch (RuntimeException e) {
+                    // undefined id: nothing to set
+                }
             }
             return;
         }
@@ -319,7 +336,7 @@ public final class MiscCompat {
     }
 
     /** {@code ModList.getModObjectById(id)} of 1.20.1: the mod instance of the container. */
-    public static java.util.Optional<?> modObjectById(net.minecraftforge.fml.ModList list, String id) {
+    public static java.util.Optional<?> modObjectById(net.neoforged.fml.ModList list, String id) {
         return list.getModContainerById(id).map(legacyconnector.v1_20_1.ForgeApi1201::modContainerGetMod);
     }
 
@@ -337,14 +354,6 @@ public final class MiscCompat {
     }
 
     // ------------------------------------------------------------------ blocks
-
-    public static DoorBlock newDoor(BlockBehaviour.Properties properties, BlockSetType type) {
-        return new DoorBlock(type, properties);
-    }
-
-    public static TrapDoorBlock newTrapDoor(BlockBehaviour.Properties properties, BlockSetType type) {
-        return new TrapDoorBlock(type, properties);
-    }
 
     // ------------------------------------------------------------------ nbt and containers
 
@@ -449,7 +458,9 @@ public final class MiscCompat {
 
     /** The 1.20.1 wire form of a stack: present flag, item registry id, count, NBT. Independent of the registry access, so it works on any buffer. */
     public static FriendlyByteBuf writeItem(FriendlyByteBuf buf, ItemStack stack) {
-        if (stack.isEmpty()) {
+        // an item that was never registered (an entry of a mod left out, a stand-in): 1.16/1.20.1 wrote its id -1, which reads as air on the other
+        // side; 1.21.1's encoder throws on its unbound holder ("Trying to access unbound value") and stopped the server sending PneumaticCraft's trades
+        if (stack.isEmpty() || !ItemStackNbt.registered(stack.getItem())) {
             buf.writeBoolean(false);
         } else {
             buf.writeBoolean(true);
@@ -522,7 +533,7 @@ public final class MiscCompat {
             if (anyNbt) {
                 List<Ingredient> parts = new ArrayList<>();
                 for (JsonElement e : json.getAsJsonArray()) parts.add(parseIngredient(e, Ingredient.CODEC_NONEMPTY));
-                return net.minecraftforge.common.crafting.CompoundIngredient.of(parts.toArray(Ingredient[]::new));
+                return net.neoforged.neoforge.common.crafting.CompoundIngredient.of(parts.toArray(Ingredient[]::new));
             }
         }
         return codec.parse(MigrateContext.registries().createSerializationContext(JsonOps.INSTANCE), singleItemsAsList(json)).getOrThrow(com.google.gson.JsonParseException::new);
@@ -563,9 +574,9 @@ public final class MiscCompat {
             ItemStack stack = new ItemStack(item);
             ItemStackNbt.setTag(stack, tag.copy());
             var components = net.minecraft.core.component.PatchedDataComponentMap.fromPatch(net.minecraft.core.component.DataComponentMap.EMPTY, stack.getComponentsPatch());
-            parts.add(net.minecraftforge.common.crafting.DataComponentIngredient.of(false, net.minecraft.core.component.DataComponentPredicate.allOf(components), item));
+            parts.add(net.neoforged.neoforge.common.crafting.DataComponentIngredient.of(false, net.minecraft.core.component.DataComponentPredicate.allOf(components), item));
         }
-        return parts.size() == 1 ? parts.get(0) : net.minecraftforge.common.crafting.CompoundIngredient.of(parts.toArray(Ingredient[]::new));
+        return parts.size() == 1 ? parts.get(0) : net.neoforged.neoforge.common.crafting.CompoundIngredient.of(parts.toArray(Ingredient[]::new));
     }
 
     private static Item nbtIngredientItem(JsonElement name) {
@@ -614,15 +625,67 @@ public final class MiscCompat {
         return copy;
     }
 
+    /** {@code Ingredient.toJson()}: a 1.20.1 ingredient with its own serializer in that serializer's form, as Forge wrote it; any other through the codec. */
     public static JsonElement ingredientToJson(Ingredient ingredient) {
+        JsonElement legacy = legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.toLegacyJson(ingredient);
+        if (legacy != null) return legacy;
         return Ingredient.CODEC.encodeStart(MigrateContext.registries().createSerializationContext(JsonOps.INSTANCE), ingredient).getOrThrow(IllegalStateException::new);
     }
 
     public static void ingredientToNetwork(Ingredient ingredient, FriendlyByteBuf buf) {
         // a 1.20.1 ingredient with its own serializer goes in that serializer's form, as Forge's toNetwork wrote it (read back by ingredientFromNetwork)
         if (legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.writeLegacy(buf, ingredient)) return;
+        // a 1.21.1 custom ingredient (what a Forge one became: difference, intersection, compound, components): in its own form, as Forge 1.20.1 wrote a
+        // non-vanilla ingredient; its item list may be empty (a difference that leaves nothing) and readers refuse an empty ingredient
+        if (ingredient.isCustom() && buf instanceof net.minecraft.network.RegistryFriendlyByteBuf registry) {
+            buf.writeVarInt(CUSTOM_FORM);
+            Ingredient.CONTENTS_STREAM_CODEC.encode(registry, ingredient);
+            return;
+        }
         ingredientItemsToNetwork(ingredient, buf);
     }
+
+    /**
+     * A translated {@code FriendlyByteBuf.Reader} (a {@code StreamDecoder} now) where 1.20.1 code keeps it as the {@code Function<FriendlyByteBuf, T>} it
+     * extended (a network layer's message table): a function that decodes ({@code ValueAdapters1201}). A function stays itself; null stays null.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static java.util.function.Function readerAsFunction(Object value) {
+        if (value == null || value instanceof java.util.function.Function<?, ?>) return (java.util.function.Function) value;
+        if (value instanceof net.minecraft.network.codec.StreamDecoder decoder) return buf -> decoder.decode(buf);
+        return (java.util.function.Function) value;
+    }
+
+    /** A translated {@code FriendlyByteBuf.Writer} (a {@code StreamEncoder} now) kept as the {@code BiConsumer<FriendlyByteBuf, T>} it extended. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static java.util.function.BiConsumer writerAsBiConsumer(Object value) {
+        if (value == null || value instanceof java.util.function.BiConsumer<?, ?>) return (java.util.function.BiConsumer) value;
+        if (value instanceof net.minecraft.network.codec.StreamEncoder encoder) return (buf, v) -> encoder.encode(buf, v);
+        return (java.util.function.BiConsumer) value;
+    }
+
+    /**
+     * Vanilla's {@code PortalForcer} where 1.20.1 code hands it on as the {@code ITeleporter} Forge made it ({@code ValueAdapters1201}): a teleporter with
+     * the vanilla placement that says it is the vanilla one, as Forge's forcer did. A teleporter stays itself; null stays null.
+     */
+    public static legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter teleporterOf(Object value) {
+        if (value == null || value instanceof legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter) {
+            return (legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter) value;
+        }
+        if (value instanceof net.minecraft.world.level.portal.PortalForcer forcer) return new VanillaTeleporter(forcer);
+        return (legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter) value;
+    }
+
+    /** The vanilla portal forcer as Forge 1.20.1's teleporter: every method keeps its vanilla default. */
+    record VanillaTeleporter(net.minecraft.world.level.portal.PortalForcer forcer) implements legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter {
+        @Override
+        public boolean isVanilla() {
+            return true;
+        }
+    }
+
+    /** Count marker of a 1.21.1 custom ingredient written in its own form ({@link Ingredient#CONTENTS_STREAM_CODEC}). */
+    static final int CUSTOM_FORM = -2;
 
     /** The plain form: the matching items. */
     public static void ingredientItemsToNetwork(Ingredient ingredient, FriendlyByteBuf buf) {
@@ -635,9 +698,13 @@ public final class MiscCompat {
     public static Ingredient ingredientFromNetwork(FriendlyByteBuf buf) {
         int n = buf.readVarInt();
         if (n == -1) return legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.getIngredient(buf.readResourceLocation(), buf);
+        if (n == CUSTOM_FORM) return Ingredient.CONTENTS_STREAM_CODEC.decode((net.minecraft.network.RegistryFriendlyByteBuf) buf);
         List<ItemStack> stacks = new ArrayList<>(n);
         for (int i = 0; i < n; i++) stacks.add(readItem(buf));
-        return Ingredient.of(stacks.stream().filter(s -> !s.isEmpty()).map(ItemStack::getItem).toArray(net.minecraft.world.level.ItemLike[]::new));
+        // one item value per stack read, an empty one included, as Forge 1.20.1's fromNetwork built it: a mod reading values[0] of what it sent (Alchemistry's
+        // IngredientStack) found one there. Dropping the empty stacks gave Ingredient.EMPTY, its values[0] failed in the recipe sync and the client was
+        // disconnected (ATM9 pack run)
+        return Ingredient.fromValues(stacks.stream().map(Ingredient.ItemValue::new));
     }
 
     // ------------------------------------------------------------------ small signature changes (milestone 2)
@@ -694,14 +761,16 @@ public final class MiscCompat {
         VertexCompat.unsetDefaultColor(consumer);
     }
 
-    private static final net.minecraft.commands.CacheableFunction NO_FUNCTION = new net.minecraft.commands.CacheableFunction(null);
+    private static final class NoFunction {
+        static final net.minecraft.commands.CacheableFunction VALUE = new net.minecraft.commands.CacheableFunction(null);
+    }
 
     /**
      * {@code CommandFunction.CacheableFunction.NONE} (1.20.1) is gone in 1.21.1: it was a function without an id. A mod's own recipe
      * serializers use it as the "no function" value and call {@code get} on it later, so reading it must not give null.
      */
     public static net.minecraft.commands.CacheableFunction noCacheableFunction() {
-        return NO_FUNCTION;
+        return NoFunction.VALUE;
     }
 
     // SpawnPlacements.Type became SpawnPlacementType with its constants in SpawnPlacementTypes
@@ -741,8 +810,10 @@ public final class MiscCompat {
         if (entity instanceof LegacyMobTypeSource source) {
             LegacyMobType own = source.getMobType();
             if (own != null) return own;
+            return superMobType(entity);
         }
-        return superMobType(entity);
+        LegacyMobType asked = org.kylepitcock.legacyconnector.v1_20_1.LegacyQueries1201.mobType(entity); // the put-back method, with mods' injections
+        return asked != null ? asked : superMobType(entity);
     }
 
     /** {@code super.getMobType()} in a mod override: the tags only (the override itself must not run again). */
@@ -782,6 +853,14 @@ public final class MiscCompat {
     private static <V, T extends V> T registerLateValue(net.minecraft.core.Registry<V> registry, ResourceLocation id, T value) {
         synchronized (LATE_REGISTRATION) {
             if (legacyconnector.v1_20_1.ForgeApi1201.copyDuplicate(registry, id)) return value;
+            // up to 1.20.4 a second registration of an id was logged ("Adding duplicate key") and loading went on; 1.21.1 throws. The first entry stays
+            // registered, the caller gets its own value back
+            if (registry != null && id != null && registry.containsKey(id)) {
+                if (DUPLICATES_LOGGED.add(registry.key().location() + " " + id))
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registries").warn("Adding duplicate key {} to registry {}: kept the first entry, as Minecraft 1.20.1 went on",
+                            id, registry.key().location());
+                return value;
+            }
             if (registry instanceof net.minecraft.core.MappedRegistry<V> mapped && mapped.frozen) {
                 mapped.frozen = false;
                 try {
@@ -795,6 +874,7 @@ public final class MiscCompat {
     }
 
     private static final Object LATE_REGISTRATION = new Object();
+    private static final java.util.Set<String> DUPLICATES_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
      * {@code LootItemConditionalFunction.simpleBuilder(Function<LootItemCondition[], LootItemFunction>)} (until 1.20.4): 1.20.5 hands the function a
@@ -969,7 +1049,8 @@ public final class MiscCompat {
     }
 
     /**
-     * {@code DataFixerBuilder.buildOptimized(Executor)} (Datafixer Upper 5, Minecraft 1.19.2 and older): 8 builds a result and optimises only the type
+     * {@code DataFixerBuilder.buildOptimized(Executor)} (Datafixer Upper 5, Minecraft 1.19.2 and older; Datafixer Upper 4 of 1.18.2 named it
+     * {@code build(Executor)}): 8 builds a result and optimises only the type
      * references named. The fixer works unoptimised (its rules are built on first use), so it is returned as built.
      */
     public static com.mojang.datafixers.DataFixer buildOptimized(com.mojang.datafixers.DataFixerBuilder builder, java.util.concurrent.Executor executor) {
@@ -1059,10 +1140,10 @@ public final class MiscCompat {
             stemSeedsHooked = true;
         }
         try {
-            net.minecraftforge.fml.ModList list = net.minecraftforge.fml.ModList.get();
-            net.minecraftforge.eventbus.api.IEventBus bus = list == null ? null
-                    : list.getModContainerById("legacyconnector").map(net.minecraftforge.fml.ModContainer::getEventBus).orElse(null);
-            if (bus != null) bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, net.minecraftforge.registries.RegisterEvent.class, e -> {
+            net.neoforged.fml.ModList list = net.neoforged.fml.ModList.get();
+            net.neoforged.bus.api.IEventBus bus = list == null ? null
+                    : list.getModContainerById("legacyconnector").map(net.neoforged.fml.ModContainer::getEventBus).orElse(null);
+            if (bus != null) bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.neoforged.neoforge.registries.RegisterEvent.class, e -> {
                 if (e.getRegistryKey().equals(net.minecraft.core.registries.Registries.ITEM)) resolveStemSeeds();
             });
         } catch (RuntimeException | LinkageError e) {
@@ -1154,6 +1235,29 @@ public final class MiscCompat {
         }
     }
 
+    private static volatile java.lang.reflect.Method entryConditionsGetter;
+
+    /**
+     * {@code LootPoolEntryContainer.Builder.getConditions()}: protected, an array up to 1.20.1 and a list in 1.21.1 (a mod's own entry builder reads it
+     * when it builds the entry: LibX's group, sequence and alternative builders). Read through reflection, the caller is a mod class.
+     */
+    public static net.minecraft.world.level.storage.loot.predicates.LootItemCondition[] entryBuilderConditions(
+            net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer.Builder<?> builder) {
+        try {
+            java.lang.reflect.Method m = entryConditionsGetter;
+            if (m == null) {
+                m = net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer.Builder.class.getDeclaredMethod("getConditions");
+                m.setAccessible(true);
+                entryConditionsGetter = m;
+            }
+            @SuppressWarnings("unchecked")
+            List<net.minecraft.world.level.storage.loot.predicates.LootItemCondition> list = (List<net.minecraft.world.level.storage.loot.predicates.LootItemCondition>) m.invoke(builder);
+            return list.toArray(new net.minecraft.world.level.storage.loot.predicates.LootItemCondition[0]);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     // ------------------------------------------------------------------ dispenser: BlockSource became a record
 
     public static BlockPos sourcePos(net.minecraft.core.dispenser.BlockSource s) {
@@ -1202,17 +1306,13 @@ public final class MiscCompat {
         return 1;
     }
 
-    /** {@code ItemStack.getAttributeModifiers(slot)}: the modifiers of the attribute component that apply in that slot. */
+    /**
+     * {@code ItemStack.getAttributeModifiers(slot)}: the layer's put-back of the method ({@link LegacyAttributeSlots}), so legacy mods' injections into it
+     * apply to their own calls as on Forge: the stack's modifiers in that slot, {@code ItemAttributeModifierEvent} included.
+     */
     public static com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier>
             getAttributeModifiers(ItemStack stack, EquipmentSlot slot) {
-        com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier> out =
-                com.google.common.collect.ArrayListMultimap.create();
-        net.minecraft.world.item.component.ItemAttributeModifiers mods = stack.getOrDefault(net.minecraft.core.component.DataComponents.ATTRIBUTE_MODIFIERS,
-                net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
-        for (net.minecraft.world.item.component.ItemAttributeModifiers.Entry e : mods.modifiers()) {
-            if (e.slot().test(slot)) out.put(e.attribute().value(), e.modifier());
-        }
-        return out;
+        return (Object) stack instanceof LegacyAttributeSlots slots ? slots.getAttributeModifiers(slot) : AttributeSlots1201.base(stack, slot);
     }
 
     /** {@code EnchantedBookItem.getEnchantments(stack)}: the stored enchantments as the list of {@code {id, lvl}} compounds. */
@@ -1245,8 +1345,22 @@ public final class MiscCompat {
         return ingredient;
     }
 
-    private static final java.lang.reflect.Field TEMPT_ITEMS = net.minecraftforge.fml.util.ObfuscationReflectionHelper.findField(
-            net.minecraft.world.entity.ai.goal.TemptGoal.class, "items");
+    private static final class TemptItems {
+        static final java.lang.reflect.Field FIELD = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(
+                net.minecraft.world.entity.ai.goal.TemptGoal.class, "items");
+    }
+
+    /**
+     * 1.19.2/1.20.1 {@code goal.items = ingredient}: what tempts the mob from then on (the field holds a {@code Predicate<ItemStack>} in 1.21.1; the
+     * ingredient is one). Remembered, so a later read answers the same ingredient.
+     */
+    public static void setTemptItems(net.minecraft.world.entity.ai.goal.TemptGoal goal, Ingredient ingredient) {
+        try {
+            TemptItems.FIELD.set(goal, ingredient);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("TemptGoal.items", e);
+        }
+    }
     private static final java.util.Map<java.util.function.Predicate<?>, Ingredient> TEMPT_INGREDIENTS =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -1259,7 +1373,7 @@ public final class MiscCompat {
     public static Ingredient temptItems(net.minecraft.world.entity.ai.goal.TemptGoal goal) {
         Object items;
         try {
-            items = TEMPT_ITEMS.get(goal);
+            items = TemptItems.FIELD.get(goal);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
@@ -1297,7 +1411,7 @@ public final class MiscCompat {
         net.minecraft.core.Registry registry = BuiltInRegistries.TRIGGER_TYPES;
         // a side-by-side library copy: the native build registers the same ids (maybe later, from its deferred register); the copy keeps its trigger unregistered
         // ModList does not exist yet when a mod registers from Minecraft's bootstrap (a mixin into Bootstrap.bootStrap): no active mod then
-        net.minecraftforge.fml.ModContainer active = net.minecraftforge.fml.ModList.get() == null ? null : legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.minecraftforge.fml.ModLoadingContext.get());
+        net.neoforged.fml.ModContainer active = net.neoforged.fml.ModList.get() == null ? null : legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.neoforged.fml.ModLoadingContext.get());
         if (active != null && legacyconnector.v1_20_1.ForgeApi1201.isolated(active)) return trigger;   // its own class: the native one may be another type
         ResourceLocation id = ResourceLocation.parse(name);
         // a replacement of a vanilla trigger (Forge allowed it after removing the vanilla one from CRITERIA): the vanilla trigger stays, as for every
@@ -1328,12 +1442,122 @@ public final class MiscCompat {
     @SuppressWarnings({"unchecked", "rawtypes"})
     /** {@code CriteriaTriggers.INVENTORY_CHANGED = trigger} (a mod replacing the vanilla trigger): the vanilla trigger stays, see {@link #registerTrigger}. */
     public static void keepInventoryChangedTrigger(net.minecraft.advancements.critereon.InventoryChangeTrigger trigger) {
-        keptVanillaTrigger("inventory_changed", trigger);
+        keepReplacement(net.minecraft.advancements.CriteriaTriggers.INVENTORY_CHANGED, trigger, "inventory_changed");
     }
 
     /** {@code CriteriaTriggers.ENCHANTED_ITEM = trigger}: as {@link #keepInventoryChangedTrigger}. */
     public static void keepEnchantedItemTrigger(net.minecraft.advancements.critereon.EnchantedItemTrigger trigger) {
-        keptVanillaTrigger("enchanted_item", trigger);
+        keepReplacement(net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM, trigger, "enchanted_item");
+    }
+
+    /**
+     * A mod's replacement of a vanilla trigger written to its {@code CriteriaTriggers} field (1.20.1: every caller then called it, and criteria of that
+     * type read their conditions through it): kept, so that criteria of the type bind to it ({@code CriterionLegacyReplacedTrigger1201Mixin}) and the
+     * vanilla trigger's calls reach it (the layer's mixin on the trigger). Registered under an id of its own (the vanilla id stays the vanilla trigger's).
+     */
+    private static void keepReplacement(net.minecraft.advancements.CriterionTrigger<?> vanilla, net.minecraft.advancements.CriterionTrigger<?> trigger, String name) {
+        if (trigger == null || trigger == vanilla) return;
+        REPLACED_TRIGGERS.put(vanilla, trigger);
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("legacyconnector", "replaced/minecraft/" + name);
+        // the mod may have registered it already (CriteriaTriggers.register before the field write): a registry takes a value once
+        if (BuiltInRegistries.TRIGGER_TYPES.getKey((net.minecraft.advancements.CriterionTrigger) trigger) == null && !BuiltInRegistries.TRIGGER_TYPES.containsKey(id)) {
+            registerLate((net.minecraft.core.Registry) BuiltInRegistries.TRIGGER_TYPES, id, trigger);
+        }
+    }
+
+    /**
+     * The conditions codec of a criterion bound to a kept replacement: a 1.20.1 subclass of a vanilla trigger reads its conditions in its own
+     * {@code createInstance(json, player, context)} (the vanilla codec it inherits would drop its own keys); the instance it builds is written with the
+     * trigger's codec. Other replacements answer their own codec.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static com.mojang.serialization.Codec<?> replacementConditions(net.minecraft.advancements.CriterionTrigger<?> trigger) {
+        com.mojang.serialization.Codec own = trigger.codec();
+        if (trigger instanceof LegacySimpleCriterionTrigger) return own;
+        java.lang.reflect.Method create = null;
+        for (Class<?> c = trigger.getClass(); c != null && !c.getName().startsWith("net.minecraft."); c = c.getSuperclass()) {
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                Class<?>[] p = m.getParameterTypes();
+                if (m.getName().equals("createInstance") && !m.isBridge() && p.length == 3 && p[0] == com.google.gson.JsonObject.class
+                        && p[1] == net.minecraft.advancements.critereon.ContextAwarePredicate.class && p[2] == LegacyDeserializationContext.class) {
+                    create = m;
+                    break;
+                }
+            }
+            if (create != null) break;
+        }
+        if (create == null) return own;
+        create.setAccessible(true);
+        final java.lang.reflect.Method createFinal = create;
+        ResourceLocation id = BuiltInRegistries.TRIGGER_TYPES.getKey(trigger);
+        com.mojang.serialization.Codec<Object> legacy = new com.mojang.serialization.Codec<>() {
+            @Override
+            public <U> com.mojang.serialization.DataResult<com.mojang.datafixers.util.Pair<Object, U>> decode(com.mojang.serialization.DynamicOps<U> ops, U input) {
+                // the mod's predicate reads (ItemPredicate.fromJson, ...) use the ops of this decode, whose registries know the tags being loaded
+                com.mojang.serialization.DynamicOps<?> before = CritCompat.CURRENT.get();
+                CritCompat.CURRENT.set(ops);
+                try {
+                    com.google.gson.JsonObject json = CritCompat.asObject(ops.convertTo(com.mojang.serialization.JsonOps.INSTANCE, input));
+                    net.minecraft.advancements.critereon.ContextAwarePredicate player = json.has("player")
+                            ? CritCompat.decode(net.minecraft.advancements.critereon.ContextAwarePredicate.CODEC, json.get("player")) : null;
+                    if (player == null) player = CritCompat.anyPlayer();
+                    Object instance = createFinal.invoke(trigger, json, player, new LegacyDeserializationContext(id));
+                    return com.mojang.serialization.DataResult.success(com.mojang.datafixers.util.Pair.of(instance, ops.empty()));
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
+                    return com.mojang.serialization.DataResult.error(() -> "Cannot read the conditions of replaced trigger " + trigger.getClass().getName() + ": " + cause);
+                } finally {
+                    CritCompat.CURRENT.set(before);
+                    if (before == null) CritCompat.CURRENT.remove();
+                }
+            }
+
+            @Override
+            public <U> com.mojang.serialization.DataResult<U> encode(Object input, com.mojang.serialization.DynamicOps<U> ops, U prefix) {
+                return own.encode(input, ops, prefix);
+            }
+        };
+        return legacy;
+    }
+
+    /** Vanilla triggers a mod replaced through the {@code CriteriaTriggers} field (1.20.1), to the replacement (a stand-in subclass, see below). */
+    private static final java.util.Map<net.minecraft.advancements.CriterionTrigger<?>, net.minecraft.advancements.CriterionTrigger<?>> REPLACED_TRIGGERS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile LegacyEnchantedItemTrigger defaultEnchantedItem;
+
+    /**
+     * {@code CriteriaTriggers.ENCHANTED_ITEM = trigger} from a jar that extends the vanilla trigger ({@code SubclassStandIns1201}: its trigger is a
+     * {@link LegacyEnchantedItemTrigger}): kept as the replacement of the vanilla trigger, as the field held it in 1.20.1. Criteria of that type read
+     * their conditions through it and listen to it, and the vanilla trigger's calls reach it (layer mixins on {@code Criterion} and the trigger).
+     */
+    public static void keepLegacyEnchantedItemTrigger(LegacyEnchantedItemTrigger trigger) {
+        keepReplacement(net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM, trigger, "enchanted_item");
+    }
+
+    /**
+     * {@code CriteriaTriggers.ENCHANTED_ITEM} read by a jar that extends the vanilla trigger: the kept replacement, else a stand-in that forwards to the
+     * vanilla trigger.
+     */
+    public static LegacyEnchantedItemTrigger legacyEnchantedItemTrigger() {
+        net.minecraft.advancements.CriterionTrigger<?> kept = REPLACED_TRIGGERS.get(net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM);
+        if (kept instanceof LegacyEnchantedItemTrigger t) return t;
+        LegacyEnchantedItemTrigger d = defaultEnchantedItem;
+        if (d == null) {
+            d = new LegacyEnchantedItemTrigger() {
+                @Override
+                public void trigger(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.item.ItemStack stack, int levels) {
+                    net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM.trigger(player, stack, levels);
+                }
+            };
+            defaultEnchantedItem = d;
+        }
+        return d;
+    }
+
+    /** The trigger a criterion of {@code trigger}'s type binds to: a kept replacement, else the trigger itself. */
+    public static net.minecraft.advancements.CriterionTrigger<?> replacedTrigger(net.minecraft.advancements.CriterionTrigger<?> trigger) {
+        net.minecraft.advancements.CriterionTrigger<?> r = REPLACED_TRIGGERS.isEmpty() ? null : REPLACED_TRIGGERS.get(trigger);
+        return r != null ? r : trigger;
     }
 
     private static void keptVanillaTrigger(String name, Object trigger) {
@@ -1378,11 +1602,13 @@ public final class MiscCompat {
     }
 
     /** {@code ItemStack.ATTRIBUTE_MODIFIER_FORMAT}: the format of attribute tooltips (removed in 1.21). */
-    private static final java.text.DecimalFormat ATTRIBUTE_FORMAT = net.minecraft.Util.make(new java.text.DecimalFormat("#.##"),
-            f -> f.setDecimalFormatSymbols(java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT)));
+    private static final class AttributeFormat {
+        static final java.text.DecimalFormat VALUE = net.minecraft.Util.make(new java.text.DecimalFormat("#.##"),
+                f -> f.setDecimalFormatSymbols(java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT)));
+    }
 
     public static java.text.DecimalFormat attributeModifierFormat() {
-        return ATTRIBUTE_FORMAT;
+        return AttributeFormat.VALUE;
     }
 
     public static net.minecraft.world.level.material.Fluid bucketFluid(net.minecraft.world.item.BucketItem bucket) {
@@ -1443,7 +1669,7 @@ public final class MiscCompat {
 
     /** {@code EnchantmentHelper.enchantItem(random, stack, level, allowTreasure)}: the enchantments come from the server's registry now. */
     public static ItemStack enchantItem(net.minecraft.util.RandomSource random, ItemStack stack, int level, boolean allowTreasure) {
-        net.minecraft.server.MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return stack;
         var holders = server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).holders()
                 .<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>map(h -> h)

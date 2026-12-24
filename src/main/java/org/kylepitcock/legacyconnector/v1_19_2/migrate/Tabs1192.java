@@ -89,6 +89,12 @@ public final class Tabs1192 {
         return properties;
     }
 
+    /** The tab {@code properties.tab(tab)} named (1.16's {@code Item.Properties.category}, read by a mod copying properties), or null. */
+    @Nullable
+    public static LegacyCreativeModeTab1192 propertiesTab(Item.Properties properties) {
+        return PROPERTY_TABS.get(properties);
+    }
+
     /** Called at the end of {@code Item}'s constructor: the item takes the tab of its properties. */
     public static void onItemCreated(Item item, Item.Properties properties) {
         if (!anyTab) return;
@@ -102,6 +108,17 @@ public final class Tabs1192 {
     @Nullable
     public static LegacyCreativeModeTab1192 getItemCategory(Item item) {
         return item instanceof Category c ? c.legacyconnector$category() : ITEM_TABS.get(item);
+    }
+
+    /** {@code item.category = tab} (a 1.16 mod's registry helper wrote the field): the tab the item is listed in, as if its properties had named it. */
+    public static void setItemCategory(Item item, @Nullable LegacyCreativeModeTab1192 tab) {
+        if (tab != null) {
+            anyTab = true;
+            hook();
+        }
+        if (item instanceof Category c) c.legacyconnector$setCategory(tab);
+        else if (tab != null) ITEM_TABS.put(item, tab);
+        else ITEM_TABS.remove(item);
     }
 
     /** Forge's {@code IForgeItem.getCreativeTabs()} default: the item's category, if it has one. */
@@ -122,6 +139,9 @@ public final class Tabs1192 {
     public static void fillItemCategory(Item item, LegacyCreativeModeTab1192 tab, NonNullList<ItemStack> items) {
         if (!dispatchAllowedIn(item, tab)) return;
         if (item instanceof BlockItem blockItem) {
+            // a block item whose block never came (its registration was dropped: a left-out mod, an entry replaced by a stand-in) lists nothing;
+            // 1.19.2 called the block's fill and would have failed the same way, but there such an item could not exist
+            if (blockItem.getBlock() == null) return;
             dispatchBlockFill(blockItem.getBlock(), tab, items);
         } else {
             items.add(new ItemStack(item));
@@ -142,7 +162,11 @@ public final class Tabs1192 {
     private static final java.util.Set<Class<?>> UNLISTABLE = ConcurrentHashMap.newKeySet();
 
     private static Overrides overrides(Class<?> c) {
-        return OVERRIDES.computeIfAbsent(c, k -> new Overrides(find(k, "fillItemCategory", 2), find(k, "allowedIn", 1), find(k, "getCreativeTabs", 0)));
+        return OVERRIDES.computeIfAbsent(c, k -> {
+            Method allowed = find(k, "allowedIn", 1);
+            if (allowed == null) allowed = find(k, "allowdedIn", 1);
+            return new Overrides(find(k, "fillItemCategory", 2), allowed, find(k, "getCreativeTabs", 0));
+        });
     }
 
     /** The method a mod class (not Minecraft's) declares with that name and the old tab signature, nearest first. */
@@ -163,7 +187,7 @@ public final class Tabs1192 {
                 Class<?>[] p = m.getParameterTypes();
                 boolean ok = switch (name) {
                     case "fillItemCategory" -> p[0].getName().equals(TAB) && p[1] == NonNullList.class;
-                    case "allowedIn" -> p[0].getName().equals(TAB) && m.getReturnType() == boolean.class;
+                    case "allowedIn", "allowdedIn" -> p[0].getName().equals(TAB) && m.getReturnType() == boolean.class;
                     default -> Collection.class.isAssignableFrom(m.getReturnType());
                 };
                 if (!ok) continue;
@@ -251,6 +275,31 @@ public final class Tabs1192 {
             } catch (RuntimeException e) {
                 LOG.warn("1.19.2 creative tab {}: {} failed to list its stacks: {}", tab.getLabel(), BuiltInRegistries.ITEM.getKey(item), e.toString());
             }
+        }
+    }
+
+    /**
+     * Adds what the 1.21.1 tab {@code key} shows (the search tab: everything) that no 1.19.2 mod placed in a tab, so not listed by the legacy tab's own
+     * items: vanilla's and native mods' items. The tab's contents are built first when nothing has built them yet (vanilla builds them when the creative
+     * screen opens; a mod may walk the tabs earlier, as a recipe viewer does when the player joins).
+     */
+    static void addModernItems(ResourceKey<CreativeModeTab> key, NonNullList<ItemStack> items) {
+        CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.get(key);
+        if (tab == null) return;
+        boolean search = key.equals(CreativeModeTabs.SEARCH);
+        java.util.Collection<ItemStack> shown = search ? tab.getSearchTabDisplayItems() : tab.getDisplayItems();
+        if (shown.isEmpty()) {
+            try {
+                CreativeModeTabs.tryRebuildTabContents(AbstractGaps1192.enabledFeatures(null), false,
+                        org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries());
+            } catch (RuntimeException e) {
+                LOG.debug("1.19.2 creative tab {}: 1.21.1 contents not built ({})", key.location(), e.toString());
+                return;
+            }
+            shown = search ? tab.getSearchTabDisplayItems() : tab.getDisplayItems();
+        }
+        for (ItemStack s : shown) {
+            if (!s.isEmpty() && getItemCategory(s.getItem()) == null) items.add(s.copy());
         }
     }
 
@@ -371,5 +420,56 @@ public final class Tabs1192 {
                 if (!event.getParentEntries().contains(s) && !event.getSearchEntries().contains(s)) event.accept(s);
             }
         }
+        LegacyCreativeModeTab1192 vanilla = null;
+        for (LegacyCreativeModeTab1192 t : sources) if (t instanceof LegacyCreativeModeTab1192.Vanilla) { vanilla = t; break; }
+        if (vanilla != null) putBackFills(event, vanilla);
+    }
+
+    private static final Map<Class<?>, Optional<Method>> PUT_BACK_FILL = new ConcurrentHashMap<>();
+
+    /**
+     * Minecraft item classes whose 1.19.2 {@code fillItemCategory} the layer put back for legacy injections ({@code LegacyEnchantedBookFillMixin}): the
+     * stacks 1.21.1 lists for such an item in this tab go through it, as 1.19.2 built the tab; what the injections remove leaves the tab, what they add
+     * joins it.
+     */
+    static void putBackFills(BuildCreativeModeTabContentsEvent event, LegacyCreativeModeTab1192 tab) {
+        Map<Item, List<ItemStack>> byItem = new java.util.LinkedHashMap<>();
+        java.util.Set<ItemStack> all = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (var entries : List.of(event.getParentEntries(), event.getSearchEntries())) {
+            for (ItemStack s : entries) {
+                if (putBackFill(s.getItem().getClass()) == null || !all.add(s)) continue;
+                byItem.computeIfAbsent(s.getItem(), k -> new ArrayList<>()).add(s);
+            }
+        }
+        for (Map.Entry<Item, List<ItemStack>> e : byItem.entrySet()) {
+            NonNullList<ItemStack> list = NonNullList.create();
+            list.addAll(e.getValue());
+            invoke(putBackFill(e.getKey().getClass()), e.getKey(), tab, list);
+            java.util.Set<ItemStack> kept = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            kept.addAll(list);
+            for (ItemStack s : e.getValue()) if (!kept.contains(s)) event.remove(s, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+            for (ItemStack s : list) if (!all.contains(s) && !s.isEmpty() && !event.getParentEntries().contains(s)) event.accept(s);
+        }
+    }
+
+    @Nullable
+    private static Method putBackFill(Class<?> c) {
+        return PUT_BACK_FILL.computeIfAbsent(c, k -> {
+            for (Class<?> x = k; x != null && x != Item.class; x = x.getSuperclass()) {
+                if (!x.getName().startsWith("net.minecraft.")) continue;
+                for (Method m : x.getDeclaredMethods()) {
+                    if (!m.getName().equals("fillItemCategory") || m.getParameterCount() != 2) continue;
+                    Class<?>[] p = m.getParameterTypes();
+                    if (!p[0].getName().equals(TAB) || p[1] != NonNullList.class) continue;
+                    try {
+                        m.setAccessible(true);
+                        return Optional.of(m);
+                    } catch (RuntimeException ex) {
+                        return Optional.empty();
+                    }
+                }
+            }
+            return Optional.empty();
+        }).orElse(null);
     }
 }

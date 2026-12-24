@@ -29,7 +29,7 @@ import org.objectweb.asm.Opcodes;
 
 /**
  * Detects Forge 1.20.1 (47.x) mods from META-INF/mods.toml and reads their dependency blocks (offline report tool).
- * Ported from kentvillamor08's fork; the real jar detection lives in {@code LegacyJarInspector}.
+ * Ported from a contributor's fork; the real jar detection lives in {@code LegacyJarInspector}.
  */
 public final class Forge1201JarInspector {
     private Forge1201JarInspector() {}

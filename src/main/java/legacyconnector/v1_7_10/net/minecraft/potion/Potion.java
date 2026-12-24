@@ -103,6 +103,21 @@ public class Potion {
         return mcc$name;
     }
 
+    /**
+     * A 1.7.10 potion standing for a modern effect no 1.7.10 mod made (another legacy version's mod potion seen by 1.7.10 code), with a free
+     * id from 32 up; {@code PotionBridge.standInId} binds the id to that effect, nothing is registered.
+     */
+    public static Potion mcc$standIn(net.minecraft.world.effect.MobEffect effect) {
+        Potion p = new Potion(mcc$firstFreeId(), effect.getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL, effect.getColor()) {
+            @Override
+            public boolean isInstant() {
+                return effect.isInstantenous();
+            }
+        };
+        p.name = effect.getDescriptionId();
+        return p;
+    }
+
     private static int mcc$firstFreeId() {
         for (int i = 32; i < potionTypes.length; i++) if (potionTypes[i] == null) return i;
         return Math.max(potionTypes.length, 32);

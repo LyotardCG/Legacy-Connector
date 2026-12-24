@@ -13,6 +13,7 @@ which is a failure of the corpus, not of the mod. The jars are only for the offl
 temporary folder, never commit or redistribute them. Jars already in the folder are skipped, so a re-run only fetches new ones.
 Projects listed in tools/compat/probe-exclude.txt are left out of the ranking download (not of --slug).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, hashlib, json, pathlib, sys, time, urllib.parse, urllib.request
 
 API = "https://api.modrinth.com/v2"
@@ -44,6 +45,13 @@ def newest_version(project_id, mc):
     q = urllib.parse.urlencode({"game_versions": json.dumps([mc]), "loaders": json.dumps(["forge"])})
     versions = json.loads(get(f"{API}/project/{project_id}/version?{q}"))
     return versions[0] if versions else None
+
+
+def for_version(version, mc):
+    """Whether a Modrinth version lists the Minecraft version among its game versions. A dependency pinned by version id is fetched as
+    pinned, which may be a build for another Minecraft version; the version number in a FILE NAME is no evidence (a mod's own version
+    often looks like a game version: a 1.19.2 build named alexsmobs-1.21.1.jar)."""
+    return mc in (version.get("game_versions") or [])
 
 
 def main():
@@ -87,6 +95,8 @@ def main():
             try:
                 if dep.get("version_id"):
                     v = json.loads(get(f"{API}/version/{dep['version_id']}"))
+                    if not for_version(v, a.mc):   # pinned to a build of another game version: the newest one for this version instead
+                        v = newest_version(dep["project_id"], a.mc)
                 else:
                     v = newest_version(dep["project_id"], a.mc)
                 if not v:
@@ -134,7 +144,7 @@ def main():
         try:
             seen_projects.add(h["project_id"])
             v = newest_version(h["project_id"], a.mc)
-            if not v:
+            if not v or not for_version(v, a.mc):
                 continue
             fetch(v, False)
             fetch_deps(v, 0)
@@ -145,4 +155,5 @@ def main():
           f"{stats['failed']} failed ({len(hits)} projects)")
 
 
-main()
+if __name__ == "__main__":
+    main()

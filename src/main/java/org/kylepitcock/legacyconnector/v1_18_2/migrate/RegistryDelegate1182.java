@@ -1,9 +1,7 @@
 package org.kylepitcock.legacyconnector.v1_18_2.migrate;
 
-import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -20,7 +18,8 @@ public interface RegistryDelegate1182<T> extends java.util.function.Supplier<T> 
     Class<T> type();
 
     final class Holder<T> implements RegistryDelegate1182<T> {
-        private static final Map<Object, Holder<?>> ALL = Collections.synchronizedMap(new WeakHashMap<>());
+        /** One delegate per entry, by identity (an entry's own {@code hashCode} may ask for its registry name, which may ask for its delegate). */
+        private static final Map<Object, Holder<?>> ALL = new com.google.common.collect.MapMaker().weakKeys().makeMap();
         private final T entry;
 
         private Holder(T entry) {

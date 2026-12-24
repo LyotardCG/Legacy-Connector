@@ -17,19 +17,36 @@ public class ServerConfigurationManager {
         this.mcc$server = server;
     }
 
+    /**
+     * The modern player list, or null before a server runs: mods read the manager of the stand-in server while they load (Player API lists the
+     * server players when a mod registers a player base in init), and 1.7.10 had no players then.
+     */
+    private net.minecraft.server.players.PlayerList mcc$playerList() {
+        var modern = mcc$server.mcc$modern();
+        return modern == null ? null : modern.getPlayerList();
+    }
+
+    /** The players online; none before a server runs. */
+    private List<net.minecraft.server.level.ServerPlayer> mcc$players() {
+        var list = mcc$playerList();
+        return list == null ? List.of() : list.getPlayers();
+    }
+
     /** The names of the operators (the ops list). */
     public String[] getOppedPlayerNames() {
-        return mcc$server.mcc$modern().getPlayerList().getOpNames();
+        var list = mcc$playerList();
+        return list == null ? new String[0] : list.getOpNames();
     }
 
     /** Whether the name is an operator. */
     public boolean func_152596_g(com.mojang.authlib.GameProfile profile) {
-        return mcc$server.mcc$modern().getPlayerList().isOp(profile);
+        var list = mcc$playerList();
+        return list != null && list.isOp(profile);
     }
 
     public static List mcc$get$playerEntityList(ServerConfigurationManager m) {
         List<EntityPlayerMP> out = new ArrayList<>();
-        for (var p : m.mcc$server.mcc$modern().getPlayerList().getPlayers()) out.add((EntityPlayerMP) EntityBridge.wrap(p));
+        for (var p : m.mcc$players()) out.add((EntityPlayerMP) EntityBridge.wrap(p));
         return out;
     }
 
@@ -54,12 +71,14 @@ public class ServerConfigurationManager {
     }
 
     public EntityPlayerMP getPlayerByUsername(String name) {
-        var p = mcc$server.mcc$modern().getPlayerList().getPlayerByName(name);
+        var list = mcc$playerList();
+        var p = list == null ? null : list.getPlayerByName(name);
         return p == null ? null : (EntityPlayerMP) EntityBridge.wrap(p);
     }
 
     public void sendChatMsg(IChatComponent message) {
-        mcc$server.mcc$modern().getPlayerList().broadcastSystemMessage(message.mcc$toModern(), false);
+        var list = mcc$playerList();
+        if (list != null) list.broadcastSystemMessage(message.mcc$toModern(), false);
     }
 
     public void sendChatMsgImpl(IChatComponent message, boolean system) {
@@ -161,7 +180,8 @@ public class ServerConfigurationManager {
     }
 
     public boolean canSendCommands(com.mojang.authlib.GameProfile profile) {
-        return mcc$server.mcc$modern().getPlayerList().isOp(profile);
+        var list = mcc$playerList();
+        return list != null && list.isOp(profile);
     }
 
     public void syncPlayerInventory(EntityPlayerMP player) {
@@ -183,7 +203,7 @@ public class ServerConfigurationManager {
             org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.ALL, null);
         } else if (packet != null) {
-            for (var p : mcc$server.mcc$modern().getPlayerList().getPlayers()) mcc$send(p, packet);
+            for (var p : mcc$players()) mcc$send(p, packet);
         }
     }
 
@@ -193,7 +213,7 @@ public class ServerConfigurationManager {
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.DIMENSION, dimension);
         } else if (packet != null) {
             var level = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
-            for (var p : mcc$server.mcc$modern().getPlayerList().getPlayers()) if (p.serverLevel() == level) mcc$send(p, packet);
+            for (var p : mcc$players()) if (p.serverLevel() == level) mcc$send(p, packet);
         }
     }
 
@@ -214,7 +234,7 @@ public class ServerConfigurationManager {
         var level = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
         if (level == null || packet == null) return;
         var skip = except == null ? null : except.mcc$player();
-        for (var p : mcc$server.mcc$modern().getPlayerList().getPlayers()) {
+        for (var p : mcc$players()) {
             if (p == skip || p.serverLevel() != level) continue;
             double dx = x - p.getX(), dy = y - p.getY(), dz = z - p.getZ();
             if (dx * dx + dy * dy + dz * dz < radius * radius) mcc$send(p, packet);
@@ -317,7 +337,8 @@ public class ServerConfigurationManager {
     /** The online players connected from that IP address. */
     public List getPlayerList(String ip) {
         List<EntityPlayerMP> out = new ArrayList<>();
-        for (var p : mcc$server.mcc$modern().getPlayerList().getPlayersWithAddress(ip)) out.add((EntityPlayerMP) EntityBridge.wrap(p));
+        var list = mcc$playerList();
+        if (list != null) for (var p : list.getPlayersWithAddress(ip)) out.add((EntityPlayerMP) EntityBridge.wrap(p));
         return out;
     }
 
@@ -376,7 +397,7 @@ public class ServerConfigurationManager {
      */
     public List findPlayers(legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates coords, int minRange, int maxRange, int count, int gameMode,
             int minLevel, int maxLevel, java.util.Map scores, String name, String team, legacyconnector.v1_7_10.net.minecraft.world.World world) {
-        var players = mcc$server.mcc$modern().getPlayerList().getPlayers();
+        var players = mcc$players();
         if (players.isEmpty()) return java.util.Collections.emptyList();
         List<EntityPlayerMP> result = new ArrayList<>();
         boolean reverse = count < 0;
@@ -456,13 +477,13 @@ public class ServerConfigurationManager {
 
     /** The profiles of the players that are online. */
     public com.mojang.authlib.GameProfile[] getAllProfiles() {
-        return mcc$server.mcc$modern().getPlayerList().getPlayers().stream().map(p -> p.getGameProfile()).toArray(com.mojang.authlib.GameProfile[]::new);
+        return mcc$players().stream().map(p -> p.getGameProfile()).toArray(com.mojang.authlib.GameProfile[]::new);
     }
 
     /** Disconnects every player (the server is shutting down or a mod restarts the world). */
     public void removeAllPlayers() {
         net.minecraft.network.chat.Component reason = net.minecraft.network.chat.Component.translatable("multiplayer.disconnect.server_shutdown");
-        for (var p : new ArrayList<>(mcc$server.mcc$modern().getPlayerList().getPlayers())) p.connection.disconnect(reason);
+        for (var p : new ArrayList<>(mcc$players())) p.connection.disconnect(reason);
     }
 
     /** Sends the player the chunks around their position again (after a teleport the mod did itself). */

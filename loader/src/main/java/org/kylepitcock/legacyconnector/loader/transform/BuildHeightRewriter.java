@@ -67,6 +67,7 @@ public final class BuildHeightRewriter {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             rewritten += floorPosY(m);
             rewritten += voidPosY(m, entity);
+            rewritten += voidViewY(m);
             // IGuiHandler's (id, player, world, x, y, z): y is a marker there, not a height (Railcraft's entity GUIs pass x = entity id, y = -1)
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
             int[] slots = slots(m, t -> worldLike.computeIfAbsent(t, n -> isWorldLike(n, world, access, hierarchy, 0)));
@@ -108,12 +109,101 @@ public final class BuildHeightRewriter {
                     n++;
                 }
             }
+            int d = scaledLocals(m, worldSlot, ySlot, helperArg);
+            if (d > 0) {
+                n += d;
+            }
             if (n > 0) {
                 m.maxStack += 1;
                 rewritten += n;
             }
         }
         return rewritten;
+    }
+
+    /**
+     * A block coordinate derived from y by a division ({@code int by = (y - (y % 5)) / 5; if (by < 0) return null;}: Billund keeps five stud layers
+     * per block, so a world below y=0 gave "no brick can be placed"): a local int whose every store is an integer expression of the y parameter,
+     * constants and other such locals, ending in a division or shift, is a scaled y, and its zero tests ask the world for the bottom of the build
+     * range like a direct y test does. Returns the number of comparisons rewritten.
+     */
+    private static int scaledLocals(MethodNode m, int worldSlot, int ySlot, String helperArg) {
+        int paramSlots = (Type.getArgumentsAndReturnSizes(m.desc) >> 2) - ((m.access & Opcodes.ACC_STATIC) != 0 ? 1 : 0);
+        java.util.Set<Integer> family = new java.util.HashSet<>();
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() == Opcodes.ISTORE && ((VarInsnNode) insn).var >= paramSlots) family.add(((VarInsnNode) insn).var);
+        }
+        // greatest fixpoint: a local stays in the family while every store is an expression of y and family locals, and it is never incremented
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof org.objectweb.asm.tree.IincInsnNode inc) {
+                    if (family.remove(inc.var)) changed = true;
+                } else if (insn.getOpcode() == Opcodes.ISTORE && family.contains(((VarInsnNode) insn).var)
+                        && yExpression(insn, ySlot, family) == 0) {
+                    family.remove(((VarInsnNode) insn).var);
+                    changed = true;
+                }
+            }
+        }
+        // scaled: every store ends in a division or shift
+        java.util.Set<Integer> scaled = new java.util.HashSet<>(family);
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() == Opcodes.ISTORE && scaled.contains(((VarInsnNode) insn).var) && yExpression(insn, ySlot, family) != 2) {
+                scaled.remove(((VarInsnNode) insn).var);
+            }
+        }
+        if (scaled.isEmpty()) return 0;
+        InsnList insns = m.instructions;
+        int n = 0;
+        for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.ILOAD || !scaled.contains(((VarInsnNode) insn).var)) continue;
+            AbstractInsnNode next = insn.getNext();
+            if (next == null) break;
+            int op = next.getOpcode();
+            if (op == Opcodes.IFLT || op == Opcodes.IFGE || op == Opcodes.IFLE || op == Opcodes.IFGT) {
+                JumpInsnNode jump = (JumpInsnNode) next;
+                insns.insert(insn, helper(worldSlot, "bottom", helperArg));
+                jump.setOpcode(op - Opcodes.IFLT + Opcodes.IF_ICMPLT);
+                insn = jump;
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The expression stored by {@code store} (an ISTORE), scanned backwards: only int loads of {@code ySlot} or {@code family} locals, int constants and
+     * the binary int operators. 0 when it is anything else, 2 when its last operator is a division or shift, else 1.
+     */
+    private static int yExpression(AbstractInsnNode store, int ySlot, java.util.Set<Integer> family) {
+        int need = 1;
+        int kind = 1;
+        boolean first = true;
+        boolean usesY = false;
+        for (AbstractInsnNode p = store.getPrevious(); p != null && need > 0; p = p.getPrevious()) {
+            int op = p.getOpcode();
+            if (op == -1) continue;
+            if (op == Opcodes.IADD || op == Opcodes.ISUB || op == Opcodes.IMUL || op == Opcodes.IDIV || op == Opcodes.IREM
+                    || op == Opcodes.ISHL || op == Opcodes.ISHR || op == Opcodes.IUSHR || op == Opcodes.IAND) {
+                if (first) kind = (op == Opcodes.IDIV || op == Opcodes.ISHR) ? 2 : 1;
+                need++;
+            } else if (op == Opcodes.ILOAD) {
+                int v = ((VarInsnNode) p).var;
+                if (v == ySlot) usesY = true;
+                else if (!family.contains(v)) return 0;
+                else usesY = true;
+                need--;
+            } else if ((op >= Opcodes.ICONST_M1 && op <= Opcodes.ICONST_5) || op == Opcodes.BIPUSH || op == Opcodes.SIPUSH
+                    || (op == Opcodes.LDC && ((org.objectweb.asm.tree.LdcInsnNode) p).cst instanceof Integer)) {
+                need--;
+            } else {
+                return 0;
+            }
+            first = false;
+        }
+        return need == 0 && usesY ? kind : 0;
     }
 
     /**
@@ -302,9 +392,15 @@ public final class BuildHeightRewriter {
         for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
             if (!readsEntityY(insn)) continue;
             if (!(insn.getPrevious() instanceof VarInsnNode prev) || prev.getOpcode() != Opcodes.ALOAD) continue;
-            if (!(insn.getNext() instanceof LdcInsnNode ldc) || !(ldc.cst instanceof Double d)) continue;
-            if (d >= 0.0D || d < -64.0D) continue;
-            AbstractInsnNode cmp = ldc.getNext();
+            // a constant below the bottom (-10.0), or the plain 0 (dconst_0: Galacticraft's rockets kill themselves at posY < 0, which on a flat world
+            // whose ground is at -60 was the whole world)
+            AbstractInsnNode constant = insn.getNext();
+            double d;
+            if (constant instanceof LdcInsnNode ldc && ldc.cst instanceof Double dd) d = dd;
+            else if (constant != null && constant.getOpcode() == Opcodes.DCONST_0) d = 0.0D;
+            else continue;
+            if (d > 0.0D || d < -64.0D) continue;
+            AbstractInsnNode cmp = constant.getNext();
             if (cmp == null || (cmp.getOpcode() != Opcodes.DCMPL && cmp.getOpcode() != Opcodes.DCMPG)) continue;
             AbstractInsnNode jump = cmp.getNext();
             if (jump == null || (jump.getOpcode() != Opcodes.IFLT && jump.getOpcode() != Opcodes.IFLE
@@ -315,12 +411,54 @@ public final class BuildHeightRewriter {
             replacement.add(new LdcInsnNode(d));
             MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "shiftBottom", desc, false);
             replacement.add(call);
-            insns.insert(ldc, replacement);
-            insns.remove(ldc);
+            insns.insert(constant, replacement);
+            insns.remove(constant);
             insn = jump;
             n++;
         }
         if (n > 0) m.maxStack += 1;
+        return n;
+    }
+
+    /**
+     * The same void threshold on the height of {@code entity.getPosition(partialTicks)}, the camera's position vector: Starminer's burning
+     * screen draws its red gradient when {@code player.getPosition(f).yCoord < -20.0} (the re-entry from space; 1.7.10 below y=-20 was
+     * void), which on a modern overworld is the ordinary ground of a flat world at y=-61 (#106). The height is read into a local once
+     * ({@code getPosition(F); getfield yCoord; dstore n}); where that local is compared with a constant between -64 and 0 the constant becomes
+     * {@code BuildHeight.shiftBottomView(constant)}, shifted by the viewing world's real bottom (the constant itself where the world keeps
+     * 1.7.10's range or no client world is up). Only locals whose every store is that read.
+     */
+    private static int voidViewY(MethodNode m) {
+        java.util.Map<Integer, Boolean> viewSlots = new java.util.HashMap<>();
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DSTORE) continue;
+            int slot = ((VarInsnNode) insn).var;
+            boolean fromView = insn.getPrevious() instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.name.equals("yCoord") && f.desc.equals("D")
+                    && f.getPrevious() instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKEVIRTUAL && c.name.equals("getPosition") && c.desc.startsWith("(F)L") && c.desc.endsWith("/Vec3;");
+            viewSlots.merge(slot, fromView, (x, y) -> x && y);
+        }
+        int n = 0;
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+            if (insn.getOpcode() != Opcodes.DLOAD || !Boolean.TRUE.equals(viewSlots.get(((VarInsnNode) insn).var))) continue;
+            AbstractInsnNode constant = insn.getNext();
+            double d;
+            if (constant instanceof LdcInsnNode ldc && ldc.cst instanceof Double dd) d = dd;
+            else if (constant != null && constant.getOpcode() == Opcodes.DCONST_0) d = 0.0D;
+            else continue;
+            if (d > 0.0D || d < -64.0D) continue;
+            AbstractInsnNode cmp = constant.getNext();
+            if (cmp == null || (cmp.getOpcode() != Opcodes.DCMPL && cmp.getOpcode() != Opcodes.DCMPG)) continue;
+            AbstractInsnNode jump = cmp.getNext();
+            if (jump == null || (jump.getOpcode() != Opcodes.IFLT && jump.getOpcode() != Opcodes.IFLE
+                    && jump.getOpcode() != Opcodes.IFGT && jump.getOpcode() != Opcodes.IFGE)) continue;
+            InsnList replacement = new InsnList();
+            replacement.add(new LdcInsnNode(d));
+            replacement.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "shiftBottomView", "(D)D", false));
+            m.instructions.insert(constant, replacement);
+            m.instructions.remove(constant);
+            insn = jump;
+            n++;
+        }
         return n;
     }
 

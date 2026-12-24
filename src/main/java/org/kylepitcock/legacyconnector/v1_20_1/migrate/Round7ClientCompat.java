@@ -56,9 +56,13 @@ public final class Round7ClientCompat {
         return out;
     }
 
-    /** {@code BakedModel.useAmbientOcclusion(state)}: the model's own flag. */
+    /**
+     * {@code BakedModel.useAmbientOcclusion(state)}: the model's per-state answer (a legacy model's own override through its bridge, a 1.21.1 model's
+     * own method), else its own flag.
+     */
     public static boolean useAmbientOcclusion(BakedModel model, BlockState state) {
-        return model.useAmbientOcclusion();
+        var answer = model.useAmbientOcclusion(state, ModelData.EMPTY, null);
+        return answer.isDefault() ? model.useAmbientOcclusion() : answer.isTrue();
     }
 
     /** {@code BakedModel.useAmbientOcclusion(state, renderType)}: the per-render-type answer when the model gives one, else its own flag. */
@@ -147,4 +151,7 @@ public final class Round7ClientCompat {
         com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         graphics.blit(texture, x, y, u, row, width, height, textureWidth, textureHeight);
     }
+
+    // --- ATM8 client gaps
+    // --- END ATM8 client gaps
 }

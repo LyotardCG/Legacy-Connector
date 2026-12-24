@@ -12,7 +12,8 @@ import net.minecraft.tags.TagKey;
 /**
  * A 1.17 named tag over the host's {@link TagKey}: membership and values come from the registry's tag of that name on every call. Tags reload with
  * data packs, and 1.17 swapped a tag's contents in place, so a tag a mod keeps in a static field followed reloads too. Before tags are bound, or for a
- * registry that is not a built-in one, the tag is empty, as an unbound 1.17 tag was.
+ * registry that is not a built-in one, the tag is empty, as an unbound 1.17 tag was. While a reload's tags are loaded but not bound yet (recipes parse
+ * then), the loaded tag answers ({@link PendingTags1171}).
  */
 public final class NamedTag1171<T> implements Tag1171.Named<T> {
     private final TagKey<T> key;
@@ -21,8 +22,13 @@ public final class NamedTag1171<T> implements Tag1171.Named<T> {
         this.key = Objects.requireNonNull(key);
     }
 
+    /**
+     * The tag a mod binds by name ({@code ItemTags.bind}, {@code createOptional}, {@code ForgeTagHandler}). A {@code forge:} name is the {@code c:} tag
+     * the loader moved that data to ({@link org.kylepitcock.legacyconnector.v1_20_1.migrate.ConventionTags1201#map}, the table the data packs went
+     * through), so a tag bound from a string in code or a mod's own config finds the same values the data put there.
+     */
     public static <T> NamedTag1171<T> of(ResourceKey<? extends Registry<T>> registry, ResourceLocation name) {
-        return new NamedTag1171<>(TagKey.create(registry, name));
+        return new NamedTag1171<>(TagKey.create(registry, org.kylepitcock.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(name)));
     }
 
     public TagKey<T> key() {
@@ -43,6 +49,11 @@ public final class NamedTag1171<T> implements Tag1171.Named<T> {
     public boolean contains(T value) {
         Registry<T> r = registry();
         if (r == null || value == null) return false;
+        // not bound yet (recipes parse before 1.21.1 binds the reload's tags): the tag this reload loaded
+        if (r.getTag(key).isEmpty()) {
+            Boolean pending = PendingTags1171.contains(key.registry(), key.location(), value);
+            if (pending != null) return pending;
+        }
         try {
             return r.wrapAsHolder(value).is(key);
         } catch (RuntimeException e) {
@@ -54,7 +65,17 @@ public final class NamedTag1171<T> implements Tag1171.Named<T> {
     public List<T> getValues() {
         Registry<T> r = registry();
         if (r == null) return List.of();
-        return r.getTag(key).map(set -> set.stream().map(Holder::value).toList()).orElse(List.of());
+        var bound = r.getTag(key);
+        if (bound.isPresent()) return bound.get().stream().map(Holder::value).toList();
+        var pending = PendingTags1171.of(key.registry()).get(key.location());
+        return pending == null ? List.of() : pending.stream().filter(Holder::isBound).map(Holder::value).toList();
+    }
+
+    /** No data pack defined the tag: the registry has no bound tag of that name (the defaults Forge 36 would add are not kept, see ForgeTagHandler1165). */
+    @Override
+    public boolean isDefaulted() {
+        Registry<T> r = registry();
+        return r == null || r.getTag(key).isEmpty() && !PendingTags1171.of(key.registry()).containsKey(key.location());
     }
 
     @Override

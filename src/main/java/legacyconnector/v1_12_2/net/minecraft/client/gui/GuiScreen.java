@@ -101,6 +101,13 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         gui.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, lines, x, y);
     }
 
+    /** Draws the hover of a chat component (its text, item or entity tooltip) at the mouse, as a modern screen does. */
+    protected void handleComponentHover(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent component, int x, int y) {
+        var gui = RenderContext.gui();
+        if (gui == null || component == null) return;
+        gui.renderComponentHoverEffect(net.minecraft.client.Minecraft.getInstance().font, component.mcc$modern().getStyle(), x, y);
+    }
+
     /** Runs the click action of a chat component (open a link, run a command, suggest text) as a modern screen does. */
     public boolean handleComponentClick(legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent component) {
         if (component == null) return false;
@@ -257,8 +264,17 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         return true;
     }
 
+    /** The link a confirmation screen asks about (1.12 set it before showing {@code GuiConfirmOpenLink} with id 31102009; mods set it by reflection). */
+    private java.net.URI clickedLinkURI;
+
+    /** 1.12.2's answer to its own link confirmation: opens the link when confirmed and comes back to this screen. */
     @Override
     public void confirmClicked(boolean result, int id) {
+        if (id != 31102009) return;
+        java.net.URI link = clickedLinkURI;
+        clickedLinkURI = null;
+        if (result && link != null) net.minecraft.Util.getPlatform().openUri(link);
+        legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().displayGuiScreen(this);
     }
 
     public static boolean isCtrlKeyDown() {

@@ -26,4 +26,4 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: bash tools/compat/site_data.sh push "Site data from master ${{ github.sha }}"
+      - run: bash tools/compat/site_data.sh push-newer "Site data from master ${{ github.sha }}"   # per file: only what is newer on master

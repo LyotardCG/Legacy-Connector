@@ -83,7 +83,7 @@ public final class Ledgers {
 
     /** A legacy network message dropped ({@code why}: unknown channel, discriminator, wrong side, handler failed). */
     public static void packetDropped(String why, String channel, String detail) {
-        sampled(Category.PACKET_DROPPED, why + " " + channel + (detail == null ? "" : " " + detail), null);
+        sampled(Category.PACKET_DROPPED, why + " " + org.kylepitcock.legacyconnector.core.network.PeerNames.shown(channel) + (detail == null ? "" : " " + detail), null);
     }
 
     /** Counts a call under {@code key} and charges it to the calling mod at sample points (see the class comment). */

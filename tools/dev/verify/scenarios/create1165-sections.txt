@@ -1,0 +1,14 @@
+# 1.16.5 Create's chunk wrappers: WrappedChunkSection is a 1.16 subclass of the chunk section (super(bottomY)); the layer builds 1.21.1's
+# section with the biome registry and records the bottom y (LevelChunks1165.sectionBiomes/noteBottom). WrappedChunk builds sixteen of them over
+# a PlacementSimulationWorld (contraption and schematic rendering); a section answers the simulated world's block 64 blocks up. EmptierChunk
+# calls 1.16's (world, pos, biomes) chunk constructor with no world. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh create1165-sections
+mods: 1.16.5 flywheel-1.16
+mods: 1.16.5 create-mc1.16.5
+wait 60
+expect ^sections 16 WrappedChunkSection block .*diamond_block :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var PSW=Java.type('com.simibubi.create.foundation.utility.worldWrappers.PlacementSimulationWorld'); var WC=Java.type('com.simibubi.create.foundation.utility.worldWrappers.chunk.WrappedChunk'); var BP=Java.type('net.minecraft.core.BlockPos'); var B=Java.type('net.minecraft.world.level.block.Blocks'); var w=new PSW(server.overworld()); w.setBlock(new BP(3, 70, 5), B.DIAMOND_BLOCK.defaultBlockState(), 0); var c=new WC(w, 0, 0); var s=c.getSections(); return 'sections ' + s.length + ' ' + s[4].getClass().getSimpleName() + ' block ' + s[4].getBlockState(3, 6, 5); } catch (e) { return 'error ' + e; } } })).get(); })()
+expect ^emptier .*EmptierChunk air :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var EC=Java.type('com.simibubi.create.foundation.utility.worldWrappers.chunk.EmptierChunk'); var c=new EC(); return 'emptier ' + c.getClass().getName() + ' ' + (c.getBlockState(Java.type('net.minecraft.core.BlockPos').ZERO).isAir() ? 'air' : 'not air'); } catch (e) { return 'error ' + e; } } })).get(); })()
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError

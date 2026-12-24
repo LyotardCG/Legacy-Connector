@@ -223,6 +223,13 @@ public final class VanillaB173 {
         return o;
     }
 
+    /** The id of a vanilla {@code Block}/{@code Item} constant the layer serves at run time ({@code FARMLAND} -> 60), or -1. */
+    public static int constantId(boolean blocks, String field) {
+        init();
+        Row row = (blocks ? BLOCK_FIELDS : ITEM_FIELDS).get(field);
+        return row == null ? -1 : row.id();
+    }
+
     /**
      * {@code Block.STONE}, {@code Item.IRON_INGOT}, ...: the view of that id when its class is the field's type, else a view of the
      * field's type (synthesized vanilla subclass) that replaces it in the id table.

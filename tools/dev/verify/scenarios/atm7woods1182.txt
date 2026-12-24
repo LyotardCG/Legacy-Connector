@@ -1,0 +1,30 @@
+# ATM7 (1.18.2): Supplementaries loads Sheets during NeoForge's early client extension setup (its flag item's client registry), which NeoForge
+# reports as "Sheets loaded too early, modded registry-based materials may not work correctly". Checks that a modded wood type still gets its sign
+# material and that a modded sign and chest render: Blue Skies' bluebright sign and chest, placed in front of the player. Same jars as atm7mixins1182:
+#   PERFMODS=<run-perfmods folder> SEARCH_EXTRA=<ATM7 jar folder> tools/dev/verify-client.sh atm7woods1182
+mods: 1.18.2 Apotheosis-1.18.2-5.8.1
+mods: 1.18.2 Placebo-1.18.2-6.6.7
+mods: 1.18.2 supplementaries-1.18.2-1.5.18
+mods: 1.18.2 selene-1.18.2-1.17.14
+mods: 1.18.2 hexcasting-forge-1.18.2-0.9.6
+mods: 1.18.2 paucal-forge-1.18.2-0.4.7
+mods: 1.18.2 Patchouli-1.18.2-71.1
+mods: . kotlinforforge
+mods: 1.18.2 DarkModeEverywhere-1.18.2-1.1.3
+mods: 1.18.2 HostileNeuralNetworks-1.18.2-3.3.0
+mods: 1.18.2 blue_skies-1.18.2-1.3.12
+mods: 1.18.2 structure_gel-1.18.2-2.4.8
+mods: 1.18.2 Oh_The_Biomes_You'll_Go-forge-1.18.2-1.4.7
+mods: 1.18.2 TerraBlender-forge-1.18.2-1.1.0.102
+world: minecraft:flat
+wait 100
+expect ^woods missing 0 of [0-9]+ blue \S*bluebright :: (function(){ var S=Java.type('net.minecraft.client.renderer.Sheets'); var W=Java.type('net.minecraft.world.level.block.state.properties.WoodType'); var n=0, miss=[], blue=[]; W.values().forEach(function(t){ n++; if (!S.SIGN_MATERIALS.containsKey(t)) miss.push(t.name()); if (t.name().indexOf('bright')>=0 || t.name().indexOf('blue_skies')>=0) blue.push(t.name()); }); return 'woods missing ' + miss.length + ' of ' + n + ' blue ' + blue.join(',') + ' ' + miss.join(','); })()
+cmd /tp @s 0.5 -60 0.5 0 20
+wait 20
+cmd /setblock 0 -60 3 blue_skies:bluebright_sign[rotation=8]{front_text:{messages:['"Bluebright"','""','""','""']}}
+cmd /setblock 1 -60 3 blue_skies:bluebright_chest[facing=north]
+cmd /setblock -1 -60 3 minecraft:oak_sign[rotation=8]{front_text:{messages:['"Oak"','""','""','""']}}
+wait 40
+expect ^placed blue_skies:bluebright_sign blue_skies:bluebright_chest$ :: (function(){ var l=server.overworld(); var BP=Java.type('net.minecraft.core.BlockPos'); var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); return 'placed ' + R.BLOCK.getKey(l.getBlockState(new BP(0,-60,3)).getBlock()) + ' ' + R.BLOCK.getKey(l.getBlockState(new BP(1,-60,3)).getBlock()); })()
+shot atm7woods1182
+logabsent Missing (sign|chest) material|Unable to load model: 'blue_skies:.*(sign|chest)

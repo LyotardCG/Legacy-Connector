@@ -67,6 +67,11 @@ public abstract class AbstractFlowerFeature1171<U extends FeatureConfiguration> 
         return NO_BONEMEAL_FLOWER;
     }
 
+    /** The game's feature behind {@link #FLOWER} / {@link #NO_BONEMEAL_FLOWER} (a configured feature made on them directly names the game's), else {@code feature}. */
+    static Feature<?> gameFeature(Feature<?> feature) {
+        return feature instanceof Vanilla v ? v.feature : feature;
+    }
+
     private static final class Vanilla extends AbstractFlowerFeature1171<FeatureConfiguration> {
         private final Feature<?> feature;
 

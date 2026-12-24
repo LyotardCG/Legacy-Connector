@@ -28,4 +28,18 @@ class LiquidBlocks1201Test {
         assertEquals("placeholder", LiquidBlocks1201.resolveOr(empty, () -> "placeholder"));
         assertSame(empty, LiquidBlocks1201.takeUnresolved());
     }
+
+    /** A fluid still being built (its flowing form not set yet) waits like a missing one, and answers once it is ready. */
+    @Test
+    void aFluidThatIsNotReadyYetWaits() {
+        StringBuilder fluid = new StringBuilder("source");
+        Supplier<StringBuilder> supplier = () -> fluid;
+        assertEquals("placeholder", LiquidBlocks1201.resolveReadyOr(supplier, f -> f.indexOf("flowing") >= 0, () -> new StringBuilder("placeholder")).toString());
+        Supplier<?> waiting = LiquidBlocks1201.takeUnresolved();
+        assertNull(waiting.get());
+        fluid.append("+flowing");
+        assertSame(fluid, waiting.get());
+        assertSame(fluid, LiquidBlocks1201.resolveReadyOr(supplier, f -> f.indexOf("flowing") >= 0, () -> new StringBuilder("placeholder")));
+        assertNull(LiquidBlocks1201.takeUnresolved());
+    }
 }

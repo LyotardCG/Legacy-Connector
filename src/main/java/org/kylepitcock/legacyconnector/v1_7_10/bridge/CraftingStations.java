@@ -119,6 +119,61 @@ public final class CraftingStations {
         return out;
     }
 
+    private static final Map<String, Boolean> SMELTS = new HashMap<>();
+    private static List<net.minecraft.world.item.ItemStack> smelters;
+
+    /**
+     * The legacy machines that smelt with the furnace list ({@code FurnaceRecipes.getSmeltingResult} in their tile entity, or a superclass of it):
+     * JEI lists them as catalysts of the smelting category, so a powered furnace's "uses" show every smelting recipe, as a furnace's do.
+     */
+    public static synchronized List<net.minecraft.world.item.ItemStack> findSmelters(List<ItemStack> items) {
+        if (smelters != null) return smelters;
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        int listed = 0;
+        if (items != null) {
+            for (ItemStack s : items) {
+                try {
+                    if (s == null || !(s.getItem() instanceof ItemBlock ib) || ib.mcc$block() == null) continue;
+                    listed++;
+                    Block block = ib.mcc$block();
+                    int meta = ib.getMetadata(s.getItemDamage());
+                    if (!block.hasTileEntity(meta)) continue;
+                    TileEntity te = block.createTileEntity(null, meta);
+                    if (te == null || !smelts(te.getClass().getName(), te.getClass().getClassLoader())) continue;
+                    net.minecraft.world.item.ItemStack modern = s.mcc$modern();
+                    if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
+                } catch (RuntimeException | LinkageError e) {
+                    // a block that needs a world to build its tile entity
+                }
+            }
+        }
+        LOG.info("{} legacy smelting machine(s) are catalysts of the smelting recipes: {}", out.size(), out);
+        if (listed > 0) smelters = out;
+        return out;
+    }
+
+    /** Whether a tile entity class (or a superclass below the shim, or a nested class) asks the furnace list for a result. */
+    static synchronized boolean smelts(String name, ClassLoader loader) {
+        Boolean known = SMELTS.get(name);
+        if (known != null) return known;
+        SMELTS.put(name, false);
+        boolean result = false;
+        String current = name;
+        for (int depth = 0; current != null && !isShim(current) && depth < 12 && !result; depth++) {
+            byte[] bytes = bytes(current, loader);
+            if (bytes == null) break;
+            Scan scan = scan(bytes);
+            result = scan.smelts;
+            for (String nested : scan.nested) {
+                if (result) break;
+                if (nested.startsWith(current + "$")) result = smelts(nested, loader);
+            }
+            current = scan.superName;
+        }
+        SMELTS.put(name, result);
+        return result;
+    }
+
     private static boolean workbenchName(String className) {
         String n = className.substring(className.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
         return n.contains("workbench") || n.contains("crafting") || n.contains("autocraft");
@@ -293,6 +348,7 @@ public final class CraftingStations {
         /** The methods (name and descriptor) of the class that do the lookup within their own code. */
         final Set<String> lookupMethods = new java.util.HashSet<>();
         boolean findMatching;
+        boolean smelts;
         boolean recipeList;
         boolean matches;
         String superName;
@@ -333,7 +389,9 @@ public final class CraftingStations {
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
-                        if (owner.endsWith("/item/crafting/CraftingManager")) {
+                        if (owner.endsWith("/item/crafting/FurnaceRecipes") && method.equals("getSmeltingResult")) {
+                            scan.smelts = true;
+                        } else if (owner.endsWith("/item/crafting/CraftingManager")) {
                             if (method.equals("findMatchingRecipe")) {
                                 scan.findMatching = true;
                                 scan.lookupMethods.add(self);

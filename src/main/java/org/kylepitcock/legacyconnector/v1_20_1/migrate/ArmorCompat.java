@@ -93,7 +93,12 @@ public final class ArmorCompat {
 
     /** {@code ArmorItem.getMaterial()}. */
     public static LegacyArmorMaterial getMaterial(ArmorItem item) {
-        Holder<ArmorMaterial> h = item.getMaterial();
+        return material(item.getMaterial());
+    }
+
+    /** The 1.20.1 material of a 1.21.1 material entry: the mod's own, a vanilla constant, else a view of the entry (a retyped mixin parameter too). */
+    public static LegacyArmorMaterial material(Holder<ArmorMaterial> h) {
+        if (h == null) return null;
         ArmorMaterial value = h.value();
         LegacyArmorMaterial back = BACK.get(value);
         if (back != null) return back;

@@ -1,0 +1,9 @@
+# A 1.20.1 mod that makes soups stack: in its common setup it writes Item.maxStackSize by reflection for each listed item that is a BowlFoodItem.
+# 1.21.1: the vanilla soups are plain items (the test answers what it did in 1.20.1) and the size is the max_stack_size default component.
+# Vanilla bowl foods and the mod's own stack to 16; suspicious stew (its own class in 1.20.1, not listed) stays 1. Eating one of two leaves a
+# stew in the hand and puts the bowl in the inventory.
+mods: 1.20.1 FarmersDelight-1.20.1
+cmd /gamemode survival
+wait 40
+expect SOUPS mushroom_stew=16 beetroot_soup=16 rabbit_stew=16 suspicious_stew=1 beef_stew=16 vegetable_soup=16 :: var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var IS=Java.type('net.minecraft.world.item.ItemStack');var m=function(id){var i=BI.ITEM.get(RL.parse(id));return id.split(':')[1]+'='+new IS(i).getMaxStackSize();};'SOUPS '+m('minecraft:mushroom_stew')+' '+m('minecraft:beetroot_soup')+' '+m('minecraft:rabbit_stew')+' '+m('minecraft:suspicious_stew')+' '+m('farmersdelight:beef_stew')+' '+m('farmersdelight:vegetable_soup')
+expect EAT hand=1xmushroom_stew bowls=1 :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var I=Java.type('net.minecraft.world.item.Items');var IS=Java.type('net.minecraft.world.item.ItemStack');var H=Java.type('net.minecraft.world.InteractionHand');var p=server.getPlayerList().getPlayers().get(0);p.getInventory().clearContent();p.setItemInHand(H.MAIN_HAND,new IS(I.MUSHROOM_STEW,2));var st=p.getMainHandItem();var r=st.getItem().finishUsingItem(st,p.level(),p);p.setItemInHand(H.MAIN_HAND,r);return 'EAT hand='+r.getCount()+'x'+Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(r.getItem()).getPath()+' bowls='+p.getInventory().countItem(I.BOWL);}catch(e){return 'ERR '+e;}}})).join()

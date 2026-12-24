@@ -68,8 +68,48 @@ public class KeyBinding implements Comparable<KeyBinding> {
         return key.getIsKeyPressed();
     }
 
+    /** A write holds the modern mapping down or lets it go (radial-menu mods press another binding so), as 1.7.10's field did until the next key event. */
     public static void mcc$set$pressed(KeyBinding key, boolean pressed) {
-        // the key state is the keyboard's
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        key.mcc$modern().setDown(pressed);
+    }
+
+    /** Phantom: the legacy field {@code pressTime}, presses not yet taken by {@link #isPressed} (the modern mapping's click count). */
+    @Deprecated
+    public int pressTime;
+    private static java.lang.reflect.Field clickCount;
+
+    private static synchronized java.lang.reflect.Field mcc$clickCount() throws ReflectiveOperationException {
+        if (clickCount == null) {
+            java.lang.reflect.Field f = KeyMapping.class.getDeclaredField("clickCount");
+            f.setAccessible(true);
+            clickCount = f;
+        }
+        return clickCount;
+    }
+
+    public static int mcc$get$pressTime(KeyBinding key) {
+        if (key.modern == null) return 0;
+        try {
+            return mcc$clickCount().getInt(key.modern);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return 0;
+        }
+    }
+
+    public static void mcc$set$pressTime(KeyBinding key, int value) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        try {
+            mcc$clickCount().setInt(key.mcc$modern(), Math.max(0, value));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            // no client mapping
+        }
+    }
+
+    /** 1.7.10's private {@code unpressKey()} (mods reach it by reflection): no pending presses, not held. */
+    private void unpressKey() {
+        mcc$set$pressTime(this, 0);
+        mcc$set$pressed(this, false);
     }
 
     public static String mcc$get$keyDescription(KeyBinding key) {
@@ -198,13 +238,28 @@ public class KeyBinding implements Comparable<KeyBinding> {
         }
     }
 
+    /** One press of every binding on {@code keyCode} (1.7.10 called it from the input loop; mods call it to replay a key). */
     public static void onTick(int keyCode) {
+        if (keyCode == 0 || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        KeyMapping.click(mcc$inputKey(keyCode));
     }
 
+    /** Holds or releases every binding on {@code keyCode}. */
     public static void setKeyBindState(int keyCode, boolean pressed) {
+        if (keyCode == 0 || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        KeyMapping.set(mcc$inputKey(keyCode), pressed);
     }
 
+    /** Releases every binding and drops their pending presses (1.7.10 did so when a screen opened). */
     public static void unPressAllKeys() {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        KeyMapping.releaseAll();
+    }
+
+    /** A 1.7.10 key code (mouse buttons as button - 100) as a modern input key. */
+    private static com.mojang.blaze3d.platform.InputConstants.Key mcc$inputKey(int keyCode) {
+        return org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
+                : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(keyCode));
     }
 
     public static synchronized void resetKeyBindingArrayAndHash() {

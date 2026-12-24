@@ -1,0 +1,104 @@
+package org.kylepitcock.legacyconnector.mixinplugin;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Compat mixins on a Minecraft or NeoForge class apply only when their mod is installed (#701: Astral Sorcery's collision mixin on
+ * {@code Entity} applied to every game and, beside Lithium, left a bridge method that failed to verify at bootstrap).
+ */
+class CompatMixinGateTest {
+    private static final java.util.function.Predicate<String> NO_NATIVE = id -> false;
+
+    @Test
+    void aModIdMatchesTheLoadersListInAnyFamilyWithoutCase() {
+        assertTrue(LegacyMixinPlugin.anyModPresent(new String[] {"astralsorcery"}, "1.7.10:CoFHCore,1.20.1:AstralSorcery", NO_NATIVE));
+        assertTrue(LegacyMixinPlugin.anyModPresent(new String[] {"betterquesting"}, "betterquesting", NO_NATIVE));
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"astralsorcery"}, "1.7.10:CoFHCore,1.12.2:quark", NO_NATIVE));
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"astralsorcery"}, "", NO_NATIVE));
+        // an id is the whole entry, not a part of it
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"astral"}, "1.20.1:astralsorcery", NO_NATIVE));
+    }
+
+    @Test
+    void aFamilyNamesOneLegacyVersionAndNoNativeMod() {
+        assertTrue(LegacyMixinPlugin.anyModPresent(new String[] {"1.20.1:astralsorcery"}, "1.20.1:astralsorcery", NO_NATIVE));
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"1.20.1:astralsorcery"}, "1.12.2:astralsorcery", NO_NATIVE));
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"1.20.1:astralsorcery"}, "", id -> true));
+    }
+
+    @Test
+    void aNativeModCountsForAPlainId() {
+        assertTrue(LegacyMixinPlugin.anyModPresent(new String[] {"galacticraft"}, "", "galacticraft"::equals));
+        assertFalse(LegacyMixinPlugin.anyModPresent(new String[] {"galacticraft"}, "", "galacticraftcore"::equals));
+    }
+
+    @Test
+    void theAnnotationIsReadFromTheClassFile() throws Exception {
+        org.objectweb.asm.tree.ClassNode gated = node("org/kylepitcock/legacyconnector/mixin/compat/AstralCollision1165Mixin");
+        assertNotNull(LegacyMixinPlugin.onlyWithMod(gated));
+        assertEquals("astralsorcery", LegacyMixinPlugin.onlyWithMod(gated)[0]);
+        assertEquals(null, LegacyMixinPlugin.onlyWithMod(node("org/kylepitcock/legacyconnector/mixin/compat/SodiumExpFogMixin")));
+    }
+
+    /** The self check (MixinSelfCheck) expects nothing of a mixin its gate turned off; it is on again once the mod is in the loader's list. */
+    @Test
+    void aGatedMixinIsOffWithoutItsModAndOnWithIt() throws Exception {
+        org.objectweb.asm.tree.ClassNode astral = node("org/kylepitcock/legacyconnector/mixin/compat/AstralCollision1165Mixin");
+        String key = LegacyMixinPlugin.PRESENT_LEGACY_MODS_PROPERTY, before = System.getProperty(key);
+        try {
+            System.setProperty(key, "1.7.10:CoFHCore");
+            assertTrue(LegacyMixinPlugin.gatedOff(astral));
+            System.setProperty(key, "1.7.10:CoFHCore,1.20.1:astralsorcery");
+            assertFalse(LegacyMixinPlugin.gatedOff(astral));
+            assertFalse(LegacyMixinPlugin.gatedOff(node("org/kylepitcock/legacyconnector/mixin/compat/SodiumExpFogMixin")), "no gate");
+        } finally {
+            if (before == null) System.clearProperty(key); else System.setProperty(key, before);
+        }
+    }
+
+    private static org.objectweb.asm.tree.ClassNode node(String internal) throws Exception {
+        try (var in = CompatMixinGateTest.class.getClassLoader().getResourceAsStream(internal + ".class")) {
+            assertNotNull(in, internal);
+            org.objectweb.asm.tree.ClassNode n = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(n, org.objectweb.asm.ClassReader.SKIP_CODE);
+            return n;
+        }
+    }
+
+    /** Every compat mixin whose {@code @Mixin} names a game class (an import from net.minecraft or net.neoforged) carries {@code @OnlyWithMod}. */
+    @Test
+    void everyCompatMixinOnAGameClassIsGatedOnItsMod() throws Exception {
+        String json = Files.readString(Path.of("src/main/resources/legacyconnector.compat.mixins.json"), StandardCharsets.UTF_8);
+        Matcher names = Pattern.compile("\"([A-Za-z0-9_]+Mixin)\"").matcher(json);
+        Pattern mixin = Pattern.compile("@Mixin\\s*\\(\\s*(?:value\\s*=\\s*)?\\{?\\s*([A-Za-z0-9_.$]+)\\.class");
+        List<String> ungated = new ArrayList<>();
+        int checked = 0;
+        while (names.find()) {
+            String name = names.group(1);
+            Path source = Path.of("src/main/java/org/kylepitcock/legacyconnector/mixin/compat", name + ".java");
+            String text = Files.readString(source, StandardCharsets.UTF_8);
+            checked++;
+            Matcher m = mixin.matcher(text);
+            if (!m.find()) continue; // targets = "..." (the other mod's own class)
+            String target = m.group(1);
+            String simple = target.substring(target.lastIndexOf('.') + 1);
+            boolean game = target.startsWith("net.minecraft.") || target.startsWith("net.neoforged.")
+                    || Pattern.compile("import\\s+net\\.(minecraft|neoforged)\\.[A-Za-z0-9_.]*\\." + Pattern.quote(simple) + "\\s*;").matcher(text).find();
+            if (game && !text.contains("@OnlyWithMod(")) ungated.add(name + " -> " + target);
+        }
+        assertTrue(checked > 20, "read the compat mixins (" + checked + ")");
+        assertTrue(ungated.isEmpty(), "compat mixins on a game class without @OnlyWithMod: " + ungated);
+    }
+}

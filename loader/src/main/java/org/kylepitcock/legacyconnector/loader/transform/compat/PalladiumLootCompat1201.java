@@ -63,6 +63,11 @@ public final class PalladiumLootCompat1201 implements Opcodes {
                 oldFactory = call;
             }
         }
+        if (oldFactory == null && callsGenericLootSerializer(initializer)) {
+            // the generic migration already turned the removed factory into the layer's LegacyLootDeserializers (a Gson with the LootPool codec), which
+            // parses Palladium's pools the same way; nothing left for this pass
+            return 0;
+        }
         if (oldFactory == null) {
             throw new IllegalStateException("Palladium loot manager no longer calls Deserializers.createLootTableSerializer()");
         }
@@ -151,6 +156,15 @@ public final class PalladiumLootCompat1201 implements Opcodes {
             next = next.getNext();
         }
         return next;
+    }
+
+    private static boolean callsGenericLootSerializer(MethodNode method) {
+        for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC
+                    && "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootDeserializers".equals(call.owner)
+                    && "createLootTableSerializer".equals(call.name)) return true;
+        }
+        return false;
     }
 
     private static MethodNode find(ClassNode node, String name, String desc) {

@@ -60,12 +60,29 @@ public final class Gui1192 {
     public static PoseStack pose(GuiGraphics graphics) {
         if (graphics == null) return new PoseStack();
         current = graphics;
+        handedOut.set(graphics.pose().last().pose());
         return graphics.pose();
     }
+
+    /**
+     * The matrix of the current graphics object when it was handed to the mod: what the host had applied (container offsets and the like, which
+     * 1.19.2 kept in the model-view matrix). {@code ItemRenderer}'s 1.19.2 GUI item methods take no {@code PoseStack} and drew with the model-view
+     * matrix only, so the mod's own transforms on its stack after that point do not move them; {@link #items} draws with this matrix.
+     */
+    private static final org.joml.Matrix4f handedOut = new org.joml.Matrix4f();
 
     /** The graphics object last handed to a bridged method, or null before the first one. */
     public static GuiGraphics current() {
         return current;
+    }
+
+    /**
+     * Bridge argument for a 1.21.1 method that gained a {@code GuiGraphics} the old caller has no way to pass (an {@code @Invoker} of a 1.16-1.19
+     * method that drew without a matrix argument, {@code EditBox.renderHighlight(int, int, int, int)}): the graphics of the frame being drawn, or a
+     * scratch one with an identity matrix before any.
+     */
+    public static GuiGraphics frameGraphics() {
+        return graphics(null);
     }
 
     /**
@@ -120,19 +137,23 @@ public final class Gui1192 {
         return ps == null ? new Matrix4f() : ps.last().pose();
     }
 
-    /** Textured quad with the shader texture the mod bound; vertex order and UV corners as 1.19.2's {@code innerBlit}. */
-    static void innerBlit(Matrix4f m, int x1, int x2, int y1, int y2, int z, float u0, float u1, float v0, float v1) {
+    /**
+     * Textured quad with the shader texture the mod bound; vertex order and UV corners as 1.19.2's {@code innerBlit} (public: mods call the private 1.16-1.19.2
+     * method, opened by their access transformers, through their own screens; mc-calls.tsv fan-out rows).
+     */
+    public static void innerBlit(Matrix4f m, int x1, int x2, int y1, int y2, int z, float u0, float u1, float v0, float v1) {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         b.addVertex(m, x1, y2, z).setUv(u0, v1);
         b.addVertex(m, x2, y2, z).setUv(u1, v1);
         b.addVertex(m, x2, y1, z).setUv(u1, v0);
         b.addVertex(m, x1, y1, z).setUv(u0, v0);
-        BufferUploader.drawWithShader(b.buildOrThrow());
+        // a legacy blit has no colour per vertex: GL's current colour (a 1.16 mod's raw glColor) coloured it
+        org.kylepitcock.legacyconnector.core.glsl.GlCurrentColour.legacyDraw(() -> BufferUploader.drawWithShader(b.buildOrThrow()));
     }
 
     /** {@code innerBlit(PoseStack, x1, x2, y1, y2, z, uWidth, vHeight, u, v, textureWidth, textureHeight)} of 1.19.2. */
-    static void innerBlit(PoseStack ps, int x1, int x2, int y1, int y2, int z, int uWidth, int vHeight, float u, float v, int textureWidth, int textureHeight) {
+    public static void innerBlit(PoseStack ps, int x1, int x2, int y1, int y2, int z, int uWidth, int vHeight, float u, float v, int textureWidth, int textureHeight) {
         innerBlit(matrix(ps), x1, x2, y1, y2, z, (u + 0.0F) / textureWidth, (u + uWidth) / textureWidth, (v + 0.0F) / textureHeight,
                 (v + vHeight) / textureHeight);
     }
@@ -189,6 +210,16 @@ public final class Gui1192 {
 
     public static void fill(PoseStack ps, int minX, int minY, int maxX, int maxY, int color) {
         innerFill(matrix(ps), minX, minY, maxX, maxY, color);
+    }
+
+    /**
+     * The static {@code fillGradient(matrix, builder, x1, y1, x2, y2, blitOffset, colorFrom, colorTo)}: the gradient's four vertices written into the
+     * caller's own position-colour buffer, which it draws ({@link LegacyGuiComponent#fillGradient(org.joml.Matrix4f,
+     * org.kylepitcock.legacyconnector.v1_20_1.migrate.CompatBufferBuilder, int, int, int, int, int, int, int)}).
+     */
+    public static void fillGradient(Matrix4f m, org.kylepitcock.legacyconnector.v1_20_1.migrate.CompatBufferBuilder b, int x1, int y1, int x2, int y2, int z,
+            int colorFrom, int colorTo) {
+        LegacyGuiComponent.fillGradient(m, b, x1, y1, x2, y2, z, colorFrom, colorTo);
     }
 
     /** The static {@code fillGradient(PoseStack, x1, y1, x2, y2, colorFrom, colorTo, blitOffset)}. */
@@ -461,13 +492,21 @@ public final class Gui1192 {
 
     /** Runs {@code draw} on the current graphics with the item blit offset applied as a z translation (1.19.2 put items at 100 + blitOffset). */
     private static void items(java.util.function.Consumer<GuiGraphics> draw) {
+        // 1.16-1.19.2 drew GUI items with the model-view matrix, uploaded by the item renderer itself; a mod that moved the item there (JEI 9's
+        // ingredient grid: mulPoseMatrix onto RenderSystem.getModelViewStack(), then the item at 0, 0) relied on that upload. 1.21.1's
+        // GuiGraphics.renderItem does not upload, so every such item drew at the origin. GuiGraphics flushes the item before it returns.
+        com.mojang.blaze3d.systems.RenderSystem.applyModelViewMatrix();
         GuiGraphics g = graphics();
+        boolean handed = g == current;
         float z = itemBlitOffset;
-        if (z == 0.0F) {
+        if (z == 0.0F && (!handed || g.pose().last().pose().equals(handedOut))) {
             draw.accept(g);
             return;
         }
         g.pose().pushPose();
+        // the item ignores what the mod did to its stack since it got it (1.19.2 drew GUI items with the model-view matrix alone); a mod that wanted
+        // its transforms on the item put them into the model-view matrix, which 1.21.1 still applies (ClientCompat.getModelViewStack)
+        if (handed) g.pose().last().pose().set(handedOut);
         g.pose().translate(0.0F, 0.0F, z);
         try {
             draw.accept(g);
@@ -498,8 +537,13 @@ public final class Gui1192 {
         items(g -> g.renderItem(stack, x, y, seed, depth));
     }
 
+    /**
+     * {@code renderAndDecorateItem(entity, stack, x, y, seed)}: the entity was nullable until 1.19.4 (JEI 1.16 draws its ingredient list with none); 1.21.1's
+     * public overload reads the entity's level, so a null entity draws as 1.21.1's {@code renderFakeItem} does (no entity, the client level).
+     */
     public static void renderAndDecorateItem(Object itemRenderer, LivingEntity entity, ItemStack stack, int x, int y, int seed) {
-        items(g -> g.renderItem(entity, stack, x, y, seed));
+        if (entity == null) items(g -> g.renderFakeItem(stack, x, y, seed));
+        else items(g -> g.renderItem(entity, stack, x, y, seed));
     }
 
     public static void renderAndDecorateFakeItem(Object itemRenderer, ItemStack stack, int x, int y) {
@@ -535,6 +579,75 @@ public final class Gui1192 {
         if (!widget.active || !widget.visible) return false;
         widget.setFocused(!widget.isFocused());
         return widget.isFocused();
+    }
+
+    /** Per class: a legacy {@code changeFocus(boolean)} override it declares or inherits (the mod's own focus rule), else none. */
+    private static final ClassValue<java.lang.invoke.MethodHandle> FOCUS_OVERRIDE = new ClassValue<>() {
+        @Override protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+                if (c.getName().startsWith("net.minecraft.")) break;
+                try {
+                    java.lang.reflect.Method m = c.getDeclaredMethod("changeFocus", boolean.class);
+                    if (m.getReturnType() != boolean.class || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+                    m.setAccessible(true);
+                    return java.lang.invoke.MethodHandles.lookup().unreflect(m);
+                } catch (NoSuchMethodException | IllegalAccessException | RuntimeException ignored) {
+                    // not declared here (or not reachable): look further up
+                }
+            }
+            return null;
+        }
+    };
+
+    /**
+     * {@code changeFocus(forward)} of any 1.16-1.19.2 event listener: its own override if it has one (a mod widget or screen), else what 1.19.2's
+     * default did: a widget toggles its focus ({@link #changeFocus(AbstractWidget, boolean)}), a container moves focus to its next child
+     * ({@link #changeFocus(net.minecraft.client.gui.components.events.ContainerEventHandler, boolean)}), anything else refuses.
+     */
+    public static boolean listenerChangeFocus(Object listener, boolean forward) {
+        // typed Object, not a client class: a common class holding the call must still link on a dedicated server
+        if (listener == null) return false;
+        java.lang.invoke.MethodHandle own = FOCUS_OVERRIDE.get(listener.getClass());
+        if (own != null) {
+            try {
+                return (boolean) own.invoke(listener, forward);
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable t) {
+                throw new RuntimeException(t);
+            }
+        }
+        if (listener instanceof AbstractWidget w) return changeFocus(w, forward);
+        if (listener instanceof net.minecraft.client.gui.components.events.ContainerEventHandler c) return changeFocus(c, forward);
+        return false;
+    }
+
+    /** {@code super.changeFocus(forward)} of a listener that is neither a widget nor a container: 1.16-1.19.2's interface default refused. */
+    public static boolean noChangeFocus(Object listener, boolean forward) {
+        return false;
+    }
+
+    /**
+     * 1.16-1.19.2 {@code ContainerEventHandler.changeFocus(forward)} (gone in 1.19.3, where keyboard navigation became focus paths), the old default body:
+     * the focused child keeps the focus if it can move it inside itself; otherwise the children after it (before it, going back) are asked in turn and the
+     * first one that takes the focus becomes the focused child; none: no child is focused and the answer is false.
+     */
+    public static boolean changeFocus(net.minecraft.client.gui.components.events.ContainerEventHandler handler, boolean forward) {
+        net.minecraft.client.gui.components.events.GuiEventListener focused = handler.getFocused();
+        if (focused != null && listenerChangeFocus(focused, forward)) return true;
+        List<? extends net.minecraft.client.gui.components.events.GuiEventListener> children = handler.children();
+        int index = focused == null ? -1 : children.indexOf(focused);
+        int start = focused != null && index >= 0 ? index + (forward ? 1 : 0) : (forward ? 0 : children.size());
+        java.util.ListIterator<? extends net.minecraft.client.gui.components.events.GuiEventListener> it = children.listIterator(start);
+        while (forward ? it.hasNext() : it.hasPrevious()) {
+            net.minecraft.client.gui.components.events.GuiEventListener next = forward ? it.next() : it.previous();
+            if (listenerChangeFocus(next, forward)) {
+                handler.setFocused(next);
+                return true;
+            }
+        }
+        handler.setFocused(null);
+        return false;
     }
 
     public static int renderCentered(MultiLineLabel label, PoseStack ps, int x, int y) {
@@ -602,5 +715,22 @@ public final class Gui1192 {
 
     public static PoseStack overlayPose(net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent event) {
         return pose(event.getGuiGraphics());
+    }
+
+    /**
+     * {@code screen.renderFloatingItem(stack, x, y, altText)} (the dragged item under the cursor): 1.20 takes the {@code GuiGraphics} first; the same
+     * call of the 1.16.5 chain does the work.
+     */
+    public static void renderFloatingItem(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,
+            net.minecraft.world.item.ItemStack stack, int x, int y, String altText) {
+        org.kylepitcock.legacyconnector.v1_16_5.client.ScreenCalls1165.renderFloatingItem(screen, stack, x, y, altText);
+    }
+
+    /**
+     * 1.18-1.19 {@code AdvancementTab.drawContents(poseStack)}: the tab drew at the origin of a stack the screen had moved to its inside; the first
+     * call centred the tab's scroll on its widgets (mods call it for that alone, then read the bounds). 1.20 passes the inside's corner instead.
+     */
+    public static void drawAdvancementContents(net.minecraft.client.gui.screens.advancements.AdvancementTab tab, PoseStack poseStack) {
+        tab.drawContents(graphics(poseStack), 0, 0);
     }
 }

@@ -157,6 +157,11 @@ public final class Hierarchy {
         local.put(info.name, info);
     }
 
+    /** The jar's own classes (and those added since). */
+    public java.util.Collection<ClassInfo> locals() {
+        return java.util.Collections.unmodifiableCollection(local.values());
+    }
+
     public boolean isLocal(String name) {
         return local.containsKey(name);
     }
@@ -253,7 +258,8 @@ public final class Hierarchy {
 
     private boolean mixinAdds(String owner, String nameAndDesc) {
         var added = mixinMethods.get(owner);
-        return added != null && added.contains(nameAndDesc);
+        // another jar's coremod mixin: a method a coremod added beside an interface its jar owns (CoremodAdditionMixins.addedThroughInterface)
+        return added != null && added.contains(nameAndDesc) || CoremodAdditionMixins.addedThroughInterface(owner, nameAndDesc);
     }
 
     private Lookup searchMethod(ClassInfo c, String name, String desc, java.util.Set<String> seen) {

@@ -42,7 +42,12 @@ public final class McpMappings {
             // 1.4.7's export names fewer members than the versions after it; an id it lacks takes the name of the next version that has one (SRG ids are stable from 1.4 on)
             String[] chain = v == LegacyVersion.V1_4_7 ? new String[] {"1.7.10", "1.6.4", "1.5.2", v.id()}
                     // 1.11.2: the SRG ids of 1.11.2 and 1.12.2 are the same ids; the 1.12.2 name (the shim's) wins, ids only 1.11.2 has keep their 1.11.2 name
-                    : v == LegacyVersion.V1_11_2 ? new String[] {"1.11.2", "1.12.2"} : new String[] {v.id()};
+                    : v == LegacyVersion.V1_11_2 ? new String[] {"1.11.2", "1.12.2"}
+                    // 1.10.2: ids only 1.10.2 has keep its names, then 1.11.2's, the 1.12.2 name (the shim's) wins
+                    : v == LegacyVersion.V1_10_2 ? new String[] {"1.10.2", "1.11.2", "1.12.2"}
+                    // 1.9.4: ids only 1.9.4 has take its names, then 1.10.2 and 1.11.2 (a missing table is skipped), the 1.12.2 name wins
+                    : v == LegacyVersion.V1_9_4 ? new String[] {"1.9.4", "1.10.2", "1.11.2", "1.12.2"}
+                    : v == LegacyVersion.V1_8_9 ? new String[] {"1.8.9", "1.9.4", "1.10.2", "1.11.2", "1.12.2"} : new String[] {v.id()};
             Map<String, String> methods = new HashMap<>();
             Map<String, String> fields = new HashMap<>();
             for (String id : chain) {

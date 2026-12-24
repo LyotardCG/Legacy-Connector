@@ -1,0 +1,6 @@
+# Vanilla methods a legacy JavaScript coremod patches that 1.21.1 no longer has, moved to the 1.21.1 method with the same local slots for what the
+# patch reads (JsCoremods1201.guarded; the guard still checks the slot types at the new target and skips a patch that does not fit).
+# Columns: old owner, old name, old descriptor (as the script names them), new owner, new name, new descriptor.
+# WorldGenSettings(seed, generateFeatures, bonusChest, dimensions, legacyOptions): 1.19.3 split it, the seed went to WorldOptions (slot 1 is the
+# seed in both; LibX stores the world seed from there).
+net/minecraft/world/level/levelgen/WorldGenSettings	<init>	(JZZLnet/minecraft/core/Registry;Ljava/util/Optional;)V	net/minecraft/world/level/levelgen/WorldOptions	<init>	(JZZLjava/util/Optional;)V

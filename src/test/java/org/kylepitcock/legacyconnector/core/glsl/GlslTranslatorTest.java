@@ -56,6 +56,22 @@ class GlslTranslatorTest {
         assertTrue(l.uniforms().stream().anyMatch(u -> u.name().equals("tex") && u.isSampler()));
     }
 
+    @Test
+    void normalScaleIsOne() {
+        // Twilight Forest's camera_fixed.vert scales the normal by gl_NormalScale
+        var l = GlslTranslator.link("""
+                #version 120
+                varying vec3 n;
+                void main() { n = gl_NormalMatrix * gl_Normal * gl_NormalScale; gl_Position = ftransform(); }
+                """, """
+                #version 120
+                varying vec3 n;
+                void main() { gl_FragColor = vec4(n, 1.0); }
+                """);
+        assertFalse(l.vertex().contains("gl_NormalScale"), l.vertex());
+        assertTrue(l.vertex().contains("* 1.0"), l.vertex());
+    }
+
     private static List<String> names(GlslTranslator.Linked l) {
         List<String> out = new ArrayList<>();
         for (var u : l.uniforms()) out.add(u.name());
@@ -231,6 +247,11 @@ class GlslTranslatorTest {
                     String base = name.substring(0, name.lastIndexOf('.'));
                     boolean vertex = name.matches("(?i).*\\.(vsh|vert|vs)$");
                     String src = read(z, name);
+                    // a mod's own template (Flywheel 0.2's #flwbeginbody / #FLWPrefixFields): GLSL only once the mod expands it at runtime, and that
+                    // expanded source is what reaches the translator (its glShaderSource / nglShaderSource); the file itself is not a shader
+                    if (TEMPLATE_DIRECTIVE.matcher(src).find()) continue;
+                    // a mod's encrypted or packed asset under a shader name (decoded by the mod at runtime) is not GLSL source
+                    if (!looksLikeText(src)) continue;
                     GlslTranslator.Linked l;
                     try {
                         l = vertex ? GlslTranslator.link(src, null) : GlslTranslator.link(null, src);
@@ -250,6 +271,9 @@ class GlslTranslatorTest {
         System.out.println("translated " + programs + " shader stages of " + jars.size() + " local jars");
     }
 
+    /** A preprocessor line GLSL does not have: a mod's template directive, expanded by the mod before compiling. */
+    private static final Pattern TEMPLATE_DIRECTIVE = Pattern.compile("(?m)^\\s*#\\s*(?!(?:version|define|undef|if|ifdef|ifndef|else|elif|endif|error|pragma|extension|line|include)\\b)[A-Za-z_]");
+
     private static void collect(File dir, List<File> out) {
         File[] files = dir.listFiles();
         if (files == null) return;
@@ -257,6 +281,15 @@ class GlslTranslatorTest {
             if (f.isDirectory()) collect(f, out);
             else if (f.getName().endsWith(".jar")) out.add(f);
         }
+    }
+
+    private static boolean looksLikeText(String s) {
+        int bad = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\uFFFD' || (c < 0x20 && c != '\n' && c != '\r' && c != '\t' && c != '\f')) bad++;
+        }
+        return bad * 100 <= s.length();
     }
 
     private static String read(ZipFile z, String name) throws Exception {

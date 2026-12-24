@@ -24,8 +24,17 @@ public final class Log4jCompat {
         if (context != null) url = ResourceCompat.getResource(context, resource);
         if (url == null && defaultLoader != null) url = ResourceCompat.getResource(defaultLoader, resource);
         if (url == null) url = ResourceCompat.getResource(Log4jCompat.class.getClassLoader(), resource);
+        // null on purpose, as log4j answers a missing resource: a mod that creates its default config file first and opens the stream after
+        // (Thermal Foundation's world generation files) then fails in its own code and leaves an EMPTY file that is never written again, so say so
+        if (url == null && MISSING_LOGGED.add(resource)) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Resources").warn(
+                    "A legacy mod asked log4j's Loader for the resource '{}' and it was not found: a mod that creates its target file before reading this "
+                            + "resource leaves an empty file behind (delete empty files under config/ after fixing the cause)", resource);
+        }
         return url;
     }
+
+    private static final java.util.Set<String> MISSING_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static PatternLayout createLayout(String pattern, Configuration config, RegexReplacement replace, String charsetName,
             String always) {

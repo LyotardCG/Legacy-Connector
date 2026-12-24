@@ -21,16 +21,40 @@ public class CCRenderState {
 
         boolean hasAttribute(VertexAttribute<?> attr);
 
-        /** Called for each vertex before the pipeline runs; sets the per-vertex data the source computes itself. */
-        void prepareVertex();
+        /**
+         * Called for each vertex before the pipeline runs; sets the per-vertex data the source computes itself. The two forms call each other as in
+         * CodeChickenLib's later API (CodeChickenCore 1.4.x): a source implements either one.
+         */
+        default void prepareVertex() {
+            prepareVertex(CCRenderState.instance());
+        }
+
+        default void prepareVertex(CCRenderState state) {
+            prepareVertex();
+        }
     }
 
     /** One step of the pipeline, run for every vertex. */
     public interface IVertexOperation {
-        /** Called when the pipeline is built: false drops the operation (nothing to do for this model). */
-        boolean load();
+        /**
+         * Called when the pipeline is built: false drops the operation (nothing to do for this model). Both forms here and of {@link #operate()}
+         * call each other as in CodeChickenLib's later API (CodeChickenCore 1.4.x passes the state): an operation implements either one.
+         */
+        default boolean load() {
+            return load(CCRenderState.instance());
+        }
 
-        void operate();
+        default boolean load(CCRenderState state) {
+            return load();
+        }
+
+        default void operate() {
+            operate(CCRenderState.instance());
+        }
+
+        default void operate(CCRenderState state) {
+            operate();
+        }
 
         /** Operations run in the order of their ids; ids come from {@link CCRenderState#registerOperation()}. */
         int operationID();
@@ -81,6 +105,16 @@ public class CCRenderState {
     public static int alphaOverride = -1;
     public static boolean useNormals;
     public static boolean computeLighting = true;
+
+    /** The 1.6.4 library's switch for the normals a model carries (the field of the same name). */
+    public static void useNormals(boolean b) {
+        useNormals = b;
+    }
+
+    /** The 1.6.4 library's switch for the colours a model carries (the colour the renderer writes otherwise). */
+    public static void useModelColours(boolean b) {
+        useColour = b;
+    }
     public static boolean useColour = true;
 
     public static final VertexAttribute<Vector3[]> normalAttrib = new VertexAttribute<>() {

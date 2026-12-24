@@ -100,6 +100,8 @@ public final class WorldScreenshotTest {
                 Minecraft.getInstance().options.onboardAccessibility = false;
                 e.setNewScreen(new TitleScreen());
             }
+            if (!started) LOG.info("Screenshot test: screen opening before the test starts: {}",
+                    e.getNewScreen() == null ? "none" : e.getNewScreen().getClass().getName());
             if (started || !(e.getNewScreen() instanceof TitleScreen)) return;
             started = true;
             Minecraft.getInstance().tell(WorldScreenshotTest::begin);
@@ -119,6 +121,22 @@ public final class WorldScreenshotTest {
         } catch (RuntimeException ignored) {
             // the sound engine is not up yet: the zero volumes are enough
         }
+    }
+
+    /**
+     * A screen a mod opens after loading in place of the title screen (a notice that waits for a click) holds an unattended test forever: after a
+     * minute with loading done, it is logged and the title screen is opened, which starts the test.
+     */
+    private static void waitOnForeignScreen() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getOverlay() != null || mc.screen == null || mc.screen instanceof TitleScreen) {
+            waitingTicks = 0;
+            return;
+        }
+        if (++waitingTicks < 1200) return;
+        waitingTicks = 0;
+        LOG.warn("Screenshot test: {} held the game for a minute after loading; opening the title screen", mc.screen.getClass().getName());
+        mc.setScreen(new TitleScreen());
     }
 
     private static int intProp(Flags key, int def) {
@@ -1286,21 +1304,64 @@ public final class WorldScreenshotTest {
                 LOG.info("Showcase {}: {}", id, e.toString());
             }
         }
-        conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y + 5) + " " + (z0 + 6) + " minecraft:air");
-        conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y - 1) + " " + (z0 + 6) + " minecraft:smooth_stone");
         placed.clear();
+        List<Map.Entry<BlockPos, net.minecraft.world.level.block.Block>> spots = new ArrayList<>();
         for (int i = 0; i < ids.size(); i++) {
             int x = x0 + (i % 6) * 2;
             int z = z0 + (i / 6) * 3;
-            // a block that never calls registerDefaultState keeps the first value of each property: waterlogged=true for a waterloggable one (a mod's
-            // rails on 1.20.1 as well), whose water then flooded the platform; a player's placement asks the fluid at the spot, so show it dry
-            boolean waterloggable = BuiltInRegistries.BLOCK.get(ids.get(i)).defaultBlockState()
-                    .hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
-            conn.sendCommand("setblock " + x + " " + y + " " + z + " " + ids.get(i) + (waterloggable ? "[waterlogged=false]" : ""));
-            placed.add(Map.entry(new BlockPos(x, y, z), BuiltInRegistries.BLOCK.get(ids.get(i))));
+            spots.add(Map.entry(new BlockPos(x, y, z), BuiltInRegistries.BLOCK.get(ids.get(i))));
+        }
+        placed.addAll(spots);
+        var server = mc.getSingleplayerServer();
+        if (server != null) {
+            java.util.UUID who = mc.player.getUUID();
+            int fx0 = x0, fz0 = z0;
+            server.execute(() -> placeAsPlayer(server, who, fx0, y, fz0, spots));
+        } else {
+            conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y + 5) + " " + (z0 + 6) + " minecraft:air");
+            conn.sendCommand("fill " + (x0 - 2) + " " + (y - 1) + " " + (z0 - 2) + " " + (x0 + 14) + " " + (y - 1) + " " + (z0 + 6) + " minecraft:smooth_stone");
+            for (var spot : spots) {
+                var p = spot.getKey();
+                conn.sendCommand("setblock " + p.getX() + " " + p.getY() + " " + p.getZ() + " " + BuiltInRegistries.BLOCK.getKey(spot.getValue()));
+            }
         }
         conn.sendCommand("tp @s " + (x0 + 5) + " " + (y + 3) + " " + (z0 - 6));
         cameraTarget = new net.minecraft.world.phys.Vec3(x0 + 5 + 0.5, y + 3, z0 - 6 + 0.5);
+    }
+
+    /**
+     * Places a showcase the way a player's hand would, in one server task so nothing ticks in between: clears the platform, sets each block (a
+     * waterloggable one dry: a block that never calls registerDefaultState keeps waterlogged=true, whose water flooded the platform; a player's placement
+     * asks the fluid at the spot), then calls the block's setPlacedBy with the player and the block's item, as a placed block gets it (multiblocks join
+     * their network, owned blocks record their owner there; a command placement skips it). Then it runs the tasks the placements queued on the server
+     * (bounded), so the blocks first tick on what those tasks set up, as in play, also on a server that runs behind.
+     */
+    private static void placeAsPlayer(net.minecraft.server.MinecraftServer server, java.util.UUID who, int x0, int y, int z0,
+            List<Map.Entry<BlockPos, net.minecraft.world.level.block.Block>> spots) {
+        var level = server.overworld();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var floor = net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState();
+        for (BlockPos p : BlockPos.betweenClosed(x0 - 2, y - 1, z0 - 2, x0 + 14, y + 5, z0 + 6)) {
+            level.setBlock(p, p.getY() == y - 1 ? floor : air, net.minecraft.world.level.block.Block.UPDATE_ALL);
+        }
+        var player = server.getPlayerList().getPlayer(who);
+        var waterlogged = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+        for (var spot : spots) {
+            BlockPos pos = spot.getKey();
+            var block = spot.getValue();
+            var state = block.defaultBlockState();
+            if (state.hasProperty(waterlogged)) state = state.setValue(waterlogged, false);
+            try {
+                level.setBlock(pos, state, net.minecraft.world.level.block.Block.UPDATE_ALL);
+                var now = level.getBlockState(pos);
+                if (now.getBlock() == block) block.setPlacedBy(level, pos, now, player, new net.minecraft.world.item.ItemStack(block.asItem()));
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Showcase {}: placing it as a player failed: {}", BuiltInRegistries.BLOCK.getKey(block), e.toString(), e);
+            }
+        }
+        int ran = 0;
+        while (ran < 10_000 && server.getPendingTasksCount() > 0 && server.pollTask()) ran++;
+        if (ran > 0) LOG.info("Showcase: ran {} server tasks the placements queued", ran);
     }
 
     /**
@@ -1339,13 +1400,19 @@ public final class WorldScreenshotTest {
         }
     }
 
+    /** Client ticks with loading done and another screen than the title screen open, before the test starts. */
+    private static int waitingTicks;
+
     private static void onTick() {
-        if (!started) return;
+        if (!started) {
+            waitOnForeignScreen();
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         // (an interactive control session opens the pause screen on purpose)
         if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen && !"control".equals(Flags.SHOT_SCENARIO.get())) mc.setScreen(null);
         confirmWarnings(mc);
-        if (mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen) {
+        if (mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen && !RemoteControl.switchingServer()) {
             LOG.error("The game disconnected during the screenshot test");
             shotNow(mc, "disconnected");
             mc.stop();

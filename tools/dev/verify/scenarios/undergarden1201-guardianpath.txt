@@ -1,0 +1,18 @@
+# 1.20.1 WalkNodeEvaluator.evaluateBlockPathType(level, mobPos, type): 1.20.1 asked it for each block in the mob's box. Undergarden's Forgotten
+# Guardian evaluator answers WALKABLE for every block (the boss walks through what is in its way); 1.21.1 adjusts inline and never called the
+# override, so a wall blocked the guardian. B3 G-158: WalkNodeEvaluatorLegacyEvaluate1201Mixin calls it (mark row LegacyBlockPathEvaluator). On
+# the server: the guardian's evaluator, prepared for the guardian and asked on the level, reports a stone wall cell as WALKABLE; a cow's
+# evaluator still sees it BLOCKED (on failure the answer adds the block and each type set). Difficulty easy: the guardian is a monster.
+mods: 1.20.1 The_Undergarden-1.20.1
+cmd /gamemode creative @s
+cmd /difficulty easy
+cmd /fill -10 148 -10 10 148 10 minecraft:stone
+cmd /fill -10 149 -10 10 156 10 minecraft:air
+cmd /fill 4 149 -3 4 152 3 minecraft:stone
+cmd /tp @s 0.5 149 -8.5 0 20
+cmd /summon undergarden:forgotten_guardian -2.5 149 0.5 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon minecraft:cow -2.5 149 5.5 {NoAI:1b,PersistenceRequired:1b}
+wait 40
+expect ^GUARDIAN WALKABLE COW BLOCKED$ :: (function(){ try { var lvl=server.overworld(); var AABB=Java.type('net.minecraft.world.phys.AABB'); var BP=Java.type('net.minecraft.core.BlockPos'); var R=Java.type('net.minecraft.world.level.PathNavigationRegion'); var C=Java.type('net.minecraft.world.level.pathfinder.PathfindingContext'); var Reg=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var list=lvl.getEntities(null, new AABB(-30, 100, -30, 30, 200, 30)); var out={}; var seen=''; var dbg=''; for (var i=0;i<list.size();i++){ var e=list.get(i); var id=String(Reg.ENTITY_TYPE.getKey(e.getType())); seen+=id+' '; var key=id=='undergarden:forgotten_guardian'?'GUARDIAN':(id=='minecraft:cow'?'COW':null); if (!key) continue; var ev=e.getNavigation().getNodeEvaluator(); var reg=new R(lvl, new BP(-12,140,-12), new BP(12,160,12)); ev.prepare(reg, e); var cx=new C(lvl, e); var set=ev.getPathTypeWithinMobBB(cx, 4, 149, 0); dbg+=key+':'+ev.getPathType(cx,4,149,0)+'/'+lvl.getBlockState(new BP(4,149,0))+'/'+set+' '; ev.done(); out[key]=String(set.iterator().next())+(set.size()>1?'+'+set.size():''); } return 'GUARDIAN '+out['GUARDIAN']+' COW '+out['COW']+(out['COW']=='BLOCKED'?'':' wall '+lvl.getBlockState(new BP(4,149,0))+' seen '+seen+' direct '+dbg); } catch (x) { return 'ERR '+x; } })()
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

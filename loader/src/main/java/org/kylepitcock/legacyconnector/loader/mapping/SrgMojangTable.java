@@ -152,6 +152,8 @@ public final class SrgMojangTable {
                     if (name != null) merged.put(id, name);
                 }
             }
+            // a 1.15.2 jar's ids are all 1.15.2's: its table wins over 1.16.5's wherever MCPConfig re-used an id (1.16.5's func_ ids are not renumbered later)
+            if (chain.get(0).source().equals("1.15.2")) merged.putAll(loadVersion("1.15.2"));
             return Collections.unmodifiableMap(merged);
         });
     }
@@ -228,11 +230,23 @@ public final class SrgMojangTable {
         return result;
     }
 
+    /** True when {@code version}'s table (built in) names the SRG id. */
+    public static synchronized boolean has(String version, String id) {
+        return loadVersion(version).containsKey(id);
+    }
+
     public static synchronized void releaseCaches() {
         table = null;
         CHAINS.clear();
         ONLY_IN.clear();
     }
+
+    /**
+     * MCPConfig 1.14.4 and 1.15.2 hand one {@code func_} id to methods Mojang's 1.14/1.15 mappings name differently in different classes (the ids of a family
+     * of overrides; {@code func_175456_n}: {@code resetAmbientSoundTime} and {@code addBehaviourGoals}). The generator of those versions sets this property
+     * ({@code srgmojang.tolerateIdConflicts}): the first name wins and the clash counts as a duplicate id; every other version still fails on a conflict.
+     */
+    private static final boolean TOLERATE_ID_CONFLICTS = Boolean.getBoolean("srgmojang.tolerateIdConflicts");
 
     /** Build step: {@code <joined.tsrg> <client.txt> <out.tsv> [coverage.properties]}. */
     public static void main(String[] args) throws IOException {
@@ -419,7 +433,7 @@ public final class SrgMojangTable {
                 if (readableName == null) continue;
                 String previous = output.putIfAbsent(srg, readableName);
                 if (previous != null) {
-                    if (!previous.equals(readableName)) {
+                    if (!previous.equals(readableName) && !TOLERATE_ID_CONFLICTS) {
                         throw new IOException("Conflicting SRG id mappings at " + tsrg + ":" + lineNumber
                                 + " for " + srg + ": " + previous + " vs " + readableName);
                     }

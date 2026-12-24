@@ -1,0 +1,7 @@
+# TConstruct 1.6.4 removes the vanilla sticky piston recipe from CraftingManager's list (RecipeRemover.removeShapedRecipe, remove(i--)):
+# the recipe leaves the game too (the generated pack disables minecraft:sticky_piston); TConstruct adds its own slime ball recipe.
+mods: 1.6.4 TConstruct_mc1.6.4
+wait 20
+expect ^sticky piston recipe gone$ :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');return server.getRecipeManager().byKey(RL.parse('minecraft:sticky_piston')).isPresent()?'sticky piston recipe present':'sticky piston recipe gone';})()
+expect ^crafts (?!minecraft:sticky_piston$) :: (function(){var I=Java.type('net.minecraft.world.item.Items');var S=Java.type('net.minecraft.world.item.ItemStack');var CI=Java.type('net.minecraft.world.item.crafting.CraftingInput');var RT=Java.type('net.minecraft.world.item.crafting.RecipeType');var L=Java.type('java.util.List');var h=server.getRecipeManager().getRecipeFor(RT.CRAFTING,CI.of(1,2,L.of(new S(I.SLIME_BALL),new S(I.PISTON))),server.overworld());return 'crafts '+(h.isPresent()?h.get().id():'nothing');})()
+expect ^other vanilla recipes kept$ :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');return server.getRecipeManager().byKey(RL.parse('minecraft:piston')).isPresent()?'other vanilla recipes kept':'piston missing';})()

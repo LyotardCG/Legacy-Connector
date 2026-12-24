@@ -28,7 +28,7 @@ public final class ModernCrafting {
      * One recipe: {@code cells} are the ingredient options per grid cell (row by row, {@code width * height} of them, an empty list for a
      * hole) for a shaped recipe, or the ingredients in any order for a shapeless one ({@code width} and {@code height} 0).
      */
-    public record Recipe(int width, int height, List<List<Item>> cells, Item result, int count) {
+    public record Recipe(ResourceLocation id, int width, int height, List<List<Item>> cells, Item result, int count) {
         public boolean shaped() {
             return width > 0;
         }
@@ -43,26 +43,46 @@ public final class ModernCrafting {
         return Holder.RECIPES;
     }
 
+    /**
+     * The items of a vanilla item tag ({@code minecraft:logs}) read from the vanilla pack's tag files, for code that runs while mods load
+     * (tags are not bound then). Empty when the pack cannot be read.
+     */
+    public static List<Item> vanillaTagItems(String tag) {
+        List<Item> out = new ArrayList<>();
+        try {
+            var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
+            ResourceLocation rl = ResourceLocation.tryParse(tag);
+            if (rl != null) ModernSmelting.expand(rl, ModernSmelting.tagFiles(pack), out, new LinkedHashSet<>());
+        } catch (RuntimeException | LinkageError e) {
+            // without the vanilla pack the list stays empty
+        }
+        return out;
+    }
+
     private static List<Recipe> read() {
         List<Recipe> out = new ArrayList<>();
         try {
             var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
-            List<JsonObject> files = new ArrayList<>();
+            Map<ResourceLocation, JsonObject> files = new java.util.LinkedHashMap<>();
             pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonElement json = JsonParser.parseReader(in);
                     if (json.isJsonObject()) {
                         String type = ModernSmelting.string(json.getAsJsonObject(), "type");
-                        if ("minecraft:crafting_shaped".equals(type) || "minecraft:crafting_shapeless".equals(type)) files.add(json.getAsJsonObject());
+                        // data/minecraft/recipe/<path>.json is the recipe minecraft:<path>
+                        String path = id.getPath().substring("recipe/".length(), id.getPath().length() - ".json".length());
+                        if ("minecraft:crafting_shaped".equals(type) || "minecraft:crafting_shapeless".equals(type)) {
+                            files.put(new ResourceLocation(id.getNamespace(), path), json.getAsJsonObject());
+                        }
                     }
                 } catch (IOException | RuntimeException e) {
                     // an unreadable recipe is left out
                 }
             });
             Map<ResourceLocation, JsonObject> tags = ModernSmelting.tagFiles(pack);
-            for (JsonObject file : files) {
+            for (var file : files.entrySet()) {
                 try {
-                    Recipe recipe = parse(file, tags);
+                    Recipe recipe = parse(file.getKey(), file.getValue(), tags);
                     if (recipe != null) out.add(recipe);
                 } catch (RuntimeException e) {
                     // a recipe of an unknown shape is left out
@@ -74,7 +94,7 @@ public final class ModernCrafting {
         return List.copyOf(out);
     }
 
-    private static Recipe parse(JsonObject file, Map<ResourceLocation, JsonObject> tags) {
+    private static Recipe parse(ResourceLocation id, JsonObject file, Map<ResourceLocation, JsonObject> tags) {
         JsonElement result = file.get("result");
         if (result == null || !result.isJsonObject()) return null;
         Item item = ModernSmelting.item(ModernSmelting.string(result.getAsJsonObject(), "id"));
@@ -90,7 +110,7 @@ public final class ModernCrafting {
                 if (options.isEmpty()) return null;
                 cells.add(options);
             }
-            return new Recipe(0, 0, cells, item, count);
+            return new Recipe(id, 0, 0, cells, item, count);
         }
         JsonArray pattern = file.getAsJsonArray("pattern");
         JsonObject key = file.getAsJsonObject("key");
@@ -114,7 +134,7 @@ public final class ModernCrafting {
                 cells.add(options);
             }
         }
-        return new Recipe(width, height, cells, item, count);
+        return new Recipe(id, width, height, cells, item, count);
     }
 
     /** The items an ingredient (one entry or an array of them; an item or a tag) accepts. */

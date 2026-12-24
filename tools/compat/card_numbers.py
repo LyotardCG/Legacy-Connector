@@ -8,6 +8,7 @@ confirmed working (works, playable, perfect), and the numbers left out of the ca
 client, corpus, probe; the status of a mod is the most common one of its winning tier (client tier: the best), ties go to the newest, then to the better rating;
 an `engine` entry wins over a probe/corpus result, but not over a better-sourced rating that says the mod runs.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import collections
 import json

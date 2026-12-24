@@ -258,6 +258,14 @@ public abstract class Entity {
         return submergedInWater||world!=null&&world.isRaining((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z));
     }
     public boolean damage(Entity attacker, int amount) {
+        // The damage already taken in the hurt window (Beta prevHealth) decides how much of this hit counts: a value the mod set goes first.
+        var hurtWindow = this instanceof LivingEntity legacy && mcc$modern instanceof net.minecraft.world.entity.LivingEntity modern ? modern : null;
+        if (hurtWindow != null) ((LivingEntity) this).mcc$writeLastHurt(hurtWindow);
+        boolean damaged = mcc$damageNow(attacker, amount);
+        if (hurtWindow != null) ((LivingEntity) this).mcc$readLastHurt(hurtWindow);
+        return damaged;
+    }
+    private boolean mcc$damageNow(Entity attacker, int amount) {
         if (mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173EntityHost host) return host.baseDamage(attacker, amount);
         if (mcc$modern == null) return false;
         var nativeAttacker = attacker == null ? null : attacker.mcc$modern;

@@ -11,4 +11,9 @@ public final class Misc1171 {
     public static DefaultUncaughtExceptionHandler uncaughtHandler(org.apache.logging.log4j.Logger logger) {
         return new DefaultUncaughtExceptionHandler(LoggerFactory.getLogger(logger == null ? "Minecraft" : logger.getName()));
     }
+
+    /** 1.17 {@code chunkMap.noPlayersCloseForSpawning(pos)}: no player is close enough to the chunk for spawning (1.18's anyPlayerCloseEnoughForSpawning, negated). */
+    public static boolean noPlayersCloseForSpawning(net.minecraft.server.level.ChunkMap map, net.minecraft.world.level.ChunkPos pos) {
+        return !map.anyPlayerCloseEnoughForSpawning(pos);
+    }
 }

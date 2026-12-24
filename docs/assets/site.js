@@ -16,8 +16,9 @@
   function counted(s) { return EXTRA.indexOf(s) < 0; }
   // legacy Minecraft versions with a tab: supported ones first, planned ones greyed out until they have data
   var SUPPORTED = ["1.7.10", "1.12.2"];
-  var PLANNED = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.11.2", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "b1.7.3"];
-  var VERSION_ORDER = SUPPORTED.concat(PLANNED);
+  var PLANNED = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.3.2", "1.1", "1.0", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "b1.7.3"];
+  // display order everywhere: by version, newest first
+  var VERSION_ORDER = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.7.10", "1.6.4", "1.5.2", "1.4.7", "1.3.2", "1.2.5", "1.1", "1.0", "b1.7.3"];
   // Plain-language result categories of the automated check (probe.py "kind"). "unresolved" is the older, unsplit cause of runs made before the split.
   var KINDS = [
     { key: "links", label: "Ready to test", color: "var(--links)", hint: "translates, and nothing it needs is missing" },
@@ -59,8 +60,8 @@
   function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
   function safeLink(url) { return /^https?:\/\//i.test(url || "") ? url : ""; }
   // option labels of the "legacy-version" dropdown of .github/ISSUE_TEMPLATE/compatibility_report.yml (GitHub prefills a dropdown from a matching label)
-  var FORM_VERSION = { "1.7.10": "1.7.10", "1.12.2": "1.12.2", "1.6.4": "1.6.4 (in development)", "1.5.2": "1.5.2 (planned)", "1.4.7": "1.4.7 (planned)", "1.20.1": "1.20.1 (Forge)",
-    "1.19.2": "1.19.2 (alpha)", "1.18.2": "1.18.2 (alpha)", "1.17.1": "1.17.1 (alpha)", "1.16.5": "1.16.5 (alpha)", "1.11.2": "1.11.2 (alpha)", "1.2.5": "1.2.5 (experimental, opt-in)", "b1.7.3": "Beta 1.7.3 (alpha, ModLoader)" };
+  // values are the exact option texts of .github/ISSUE_TEMPLATE/compatibility_report.yml (a different text does not preselect)
+  var FORM_VERSION = { "1.7.10": "1.7.10", "1.12.2": "1.12.2", "1.6.4": "1.6.4", "1.5.2": "1.5.2", "1.4.7": "1.4.7", "1.19.2": "1.19.2", "1.18.2": "1.18.2", "1.17.1": "1.17.1", "1.16.5": "1.16.5", "1.11.2": "1.11.2", "1.10.2": "1.10.2", "1.9.4": "1.9.4", "1.8.9": "1.8.9", "1.2.5": "1.2.5", "1.20.1": "1.20.1 (Forge)", "b1.7.3": "Beta 1.7.3" };
   function reportUrl(name, mc) {
     var u = "https://github.com/" + REPO + "/issues/new?template=compatibility_report.yml";
     if (name) u += "&mod=" + encodeURIComponent(name) + "&title=" + encodeURIComponent("[Compat] " + name + (mc ? " (" + mc + ")" : ""));
@@ -73,7 +74,7 @@
     s = String(s || "");
     if (s.indexOf("1.7.2") >= 0) return "1.7.10";
     var known = SUPPORTED.concat(PLANNED);
-    for (var i = 0; i < known.length; i++) if (s.indexOf(known[i]) >= 0) return known[i];
+    for (var i = 0; i < known.length; i++) { var at = s.indexOf(known[i]); if (at >= 0 && !/[0-9.]/.test(s.charAt(at - 1)) && !/^(\.?[0-9])/.test(s.substring(at + known[i].length))) return known[i]; }
     return "";
   }
   function rank(status) { var i = ORDER.indexOf(status); return i < 0 ? ORDER.length : i; }
@@ -416,7 +417,17 @@
   }
 
   // ---------- search view (the landing page) ----------
-  var VERSION_STAGE = { "1.7.10": "Beta", "1.12.2": "Beta", "1.6.4": "Beta", "1.5.2": "Alpha", "1.4.7": "Alpha", "1.2.5": "Alpha", "1.11.2": "Alpha", "b1.7.3": "Alpha", "1.20.1": "Alpha", "1.19.2": "Alpha", "1.18.2": "Alpha", "1.17.1": "Alpha", "1.16.5": "Alpha" };
+  var VERSION_STAGE = { "1.7.10": "Beta", "1.12.2": "Beta", "1.6.4": "Beta", "1.5.2": "Beta", "1.4.7": "Beta", "1.2.5": "Alpha", "1.11.2": "Alpha", "1.10.2": "Alpha", "1.9.4": "Alpha", "1.8.9": "Alpha", "b1.7.3": "Alpha", "1.20.1": "Alpha", "1.19.2": "Alpha", "1.18.2": "Alpha", "1.17.1": "Alpha", "1.16.5": "Alpha",
+                        "1.15.2": "Started", "1.14.4": "Started", "1.13.2": "Planned", "1.3.2": "Alpha", "1.1": "Started", "1.0": "Started" };
+  // Versions that are being built: in no release, nothing to install yet. The note says how far each one is.
+  var EARLY_NOTE = {
+    "1.15.2": "In development, in no release yet. Forge 1.15.2 mods will be remapped in place like 1.16.5 to 1.20.1, as one more stage in front of 1.16.5. The first slice is written; no mod loads yet.",
+    "1.14.4": "In development, in no release yet. Forge 1.14.4 mods will pass one stage in front of 1.15.2. The first slice is written; no mod loads yet.",
+    "1.13.2": "Estimated only; work starts once 1.14.4 mods load. It would be one more stage in front of 1.14.4.",
+    "1.1": "In development, in no release yet. ModLoader mods for 1.1 are renamed to 1.4.7 names like 1.2.5 ones. In an offline check 21 of 53 archive jars link; nothing has run in a game yet.",
+    "1.0": "In development, in no release yet. ModLoader mods for 1.0 are renamed to 1.4.7 names like 1.2.5 ones. In an offline check 22 of 59 archive jars link; nothing has run in a game yet."
+  };
+
   var WHO = { community: "Player report", maintainer: "Maintainer", client: "In-game test", corpus: "Startup test", probe: "Automated check" };
   var STATUS_HINT = { works: "works in testing", partial: "some features broken", loads: "starts cleanly, play test pending", fails: "disabled at startup", crashes: "takes the game down",
                       native: "a native NeoForge 1.21.1 version exists; not rated", engine: "never hosted by design; not rated" };
@@ -587,7 +598,13 @@
   function versionNote(host, mc) {
     if (!host) return;
     host.textContent = "";
-    host.hidden = mc !== "1.20.1" && mc !== "1.19.2" && mc !== "1.18.2" && mc !== "1.17.1" && mc !== "1.16.5" && mc !== "1.11.2" && mc !== "b1.7.3" && mc !== "1.2.5";
+    if (EARLY_NOTE[mc]) {
+      host.hidden = false;
+      var early = el("p"); early.appendChild(el("b", null, VERSION_STAGE[mc] + ". ")); early.appendChild(document.createTextNode(EARLY_NOTE[mc]));
+      host.appendChild(early);
+      return;
+    }
+    host.hidden = mc !== "1.20.1" && mc !== "1.19.2" && mc !== "1.18.2" && mc !== "1.17.1" && mc !== "1.16.5" && mc !== "1.11.2" && mc !== "1.10.2" && mc !== "1.9.4" && mc !== "1.8.9" && mc !== "b1.7.3" && mc !== "1.2.5";
     if (host.hidden) return;
     function p(parts) {
       var e = el("p");
@@ -599,6 +616,14 @@
     if (mc === "1.2.5") {
       host.appendChild(p([b("Alpha, on by default (no opt-in needed). "), "Minecraft 1.2.5 (ModLoader and early Forge mods) is hosted through the 1.4.7 layer (the release and nightly jars carry the name table it needs; ", code("versions.minecraft125=false"), " in ", code("config/legacyconnector.properties"), " turns it off); put the jars in ", code("mods/1.2.5/"), ". About a dozen small mods (Obsidian Hilt, BucketCraft, Magic Wands, Backpack, Elemental Creepers and others) registered and drew their content in a real client; six small mods were played in survival, save and reload included."]));
       host.appendChild(p([b("Read “Ready to test” with care here. "), "For 1.2.5 it means the jar translates and every reference resolves, but the references include many game members that exist only as empty placeholders (the layer synthesizes them so the jar links; in the 1.2.5 corpus about 1,400 distinct members, 385 of them used by the mods of the latest run). A mod can therefore link and still do nothing in the places that matter. The automated-check table shows how many placeholders each mod uses; a high number is a warning, and none of these results is a test that the mod works."]));
+      return;
+    }
+    if (mc === "1.8.9") {
+      host.appendChild(p([b("Alpha (started), on by default. "), "Minecraft 1.8.9 Forge mods are translated through the 1.12.2 shim with a chain of forward tables (1.8.9 to 1.9.4, then 1.10.2 and 1.11.2); put jars in ", code("mods/1.8.9/"), " (", code("versions.minecraft189=false"), " turns it off). Offline link-checked only."]));
+      return;
+    }
+    if (mc === "1.10.2" || mc === "1.9.4") {
+      host.appendChild(p([b("Alpha (started), on by default. "), "Minecraft " + mc + " Forge mods are translated through the 1.12.2 shim with a chain of forward tables (" + (mc === "1.9.4" ? "1.9.4 to 1.10.2, then 1.11.2" : "1.10.2 to 1.11.2") + " and 1.12.2 names, signatures and registration calls); put jars in ", code("mods/" + mc + "/"), " (", code("versions.minecraft" + mc.replace(/\./g, "") + "=false"), " turns it off). Offline-checked and server-tested only."]));
       return;
     }
     if (mc === "1.11.2") {
@@ -789,7 +814,7 @@
     sel.onchange = function () { state.run = runs[+sel.value]; state.kind = "all"; state.pShown = PAGE_PROBE; renderChart(); renderPList(); renderRunInfo(); };
     renderRunInfo();
   }
-  var SOURCE_LABEL = { local: "local", modrinth: "Modrinth top downloads", mcarchive: "MCArchive corpus", corpus: "maintainer corpus" };
+  var SOURCE_LABEL = { local: "local", modrinth: "Modrinth top downloads", mcarchive: "MCArchive corpus", corpus: "maintainer corpus", "modrinth-1.7.2": "Modrinth top downloads (1.7.2 jars)", "local-1.7.2": "local (1.7.2 jars)" };
   function sourceLabel(src) { return SOURCE_LABEL[src] || src; }
   // one button per jar population of this Minecraft version; runs of different sources are never compared with each other
   function renderSourceSwitch() {
@@ -1194,6 +1219,8 @@
     state.all = merge(res[0].mods || [], res[1].reports || []);
     state.all.forEach(function (m) { m.nn = norm(m.name); m.low = m.name.toLowerCase(); });
     state.runs = res[2].runs || [];
+    // 1.7.2 has no section of its own: its jars run on the 1.7.10 layer, so its probe runs show under 1.7.10 as a separate jar population
+    state.runs.forEach(function (r) { if (r.mc === "1.7.2") { r.mc = "1.7.10"; r.source = (r.source || "local") + "-1.7.2"; } });
     state.res = (res[3] && res[3].runs) || {};
     var want = parseHash();
     var rv = resVersions();

@@ -2,7 +2,6 @@ package legacyconnector.v1_20_1.net.minecraftforge.common.crafting;
 
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -25,6 +24,16 @@ public abstract class LegacyPartialNBTIngredient extends AbstractIngredient {
         this.nbt = nbt;
     }
 
+    /** The items (Forge's {@code items} field, read by mods' accessors through {@code Round6Compat.partialIngredientItems}). */
+    public final Set<Item> legacyconnector$items() {
+        return items;
+    }
+
+    /** The tag a stack must contain (Forge's {@code nbt} field; null: any). */
+    public final CompoundTag legacyconnector$nbt() {
+        return nbt;
+    }
+
     /** The display stack of 1.20.1: the item with a copy of the tag as its NBT. */
     private static ItemStack stackWith(Item item, CompoundTag nbt) {
         ItemStack stack = new ItemStack(item);
@@ -35,7 +44,7 @@ public abstract class LegacyPartialNBTIngredient extends AbstractIngredient {
     @Override
     public boolean test(ItemStack input) {
         if (input == null || !items.contains(input.getItem())) return false;
-        return nbt == null || NbtUtils.compareNbt(nbt, ItemStackNbt.getTag(input), true);
+        return nbt == null || ItemStackNbt.compareNbt(nbt, ItemStackNbt.getTag(input), true);
     }
 
     @Override
@@ -43,9 +52,69 @@ public abstract class LegacyPartialNBTIngredient extends AbstractIngredient {
         return false;
     }
 
-    /** 1.20.1's own serializer wrote items and tag; its rows map to the vanilla one here, subclasses give their own. */
+    /**
+     * Forge's own serializer of this ingredient, registered as Forge registered it ({@code forge:partial_nbt}): the items and the tag, in JSON and on the
+     * network. Subclasses that do not name their own used the plain vanilla serializer here, which is no registered ingredient type (the recipe sync
+     * failed on them) and lost the tag.
+     */
+    public static final IIngredientSerializer<LegacyPartialNBTIngredient> SERIALIZER = new IIngredientSerializer<>() {
+        @Override
+        public LegacyPartialNBTIngredient parse(net.minecraft.network.FriendlyByteBuf buffer) {
+            int n = buffer.readVarInt();
+            java.util.Set<Item> items = new java.util.LinkedHashSet<>();
+            for (int i = 0; i < n; i++) items.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(buffer.readVarInt()));
+            net.minecraft.nbt.Tag tag = buffer.readNbt(org.kylepitcock.legacyconnector.core.network.PeerNbt.accounterFor(buffer));
+            return new Plain(items, tag instanceof CompoundTag c ? c : null);
+        }
+
+        @Override
+        public LegacyPartialNBTIngredient parse(com.google.gson.JsonObject json) {
+            java.util.Set<Item> items = new java.util.LinkedHashSet<>();
+            if (json.has("item")) items.add(itemOf(json.get("item").getAsString()));
+            if (json.has("items")) for (var e : json.getAsJsonArray("items")) items.add(itemOf(e.getAsString()));
+            return new Plain(items, json.has("nbt") ? CraftingHelper.getNBT(json.get("nbt")) : null);
+        }
+
+        @Override
+        public void write(net.minecraft.network.FriendlyByteBuf buffer, LegacyPartialNBTIngredient ingredient) {
+            buffer.writeVarInt(ingredient.items.size());
+            for (Item item : ingredient.items) buffer.writeVarInt(net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item));
+            buffer.writeNbt(ingredient.nbt);
+        }
+    };
+
+    private static Item itemOf(String id) {
+        var key = net.minecraft.resources.ResourceLocation.tryParse(id);
+        Item item = key == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(key).orElse(null);
+        if (item == null) throw new com.google.gson.JsonSyntaxException("Unknown item '" + id + "'");
+        return item;
+    }
+
+    static {
+        CraftingHelper.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("forge", "partial_nbt"), SERIALIZER);
+    }
+
     @Override
     public IIngredientSerializer<? extends Ingredient> getSerializer() {
-        return VanillaIngredientSerializer.INSTANCE;
+        return SERIALIZER;
+    }
+
+    /** Forge's JSON form: type, the items and the tag. */
+    @Override
+    public com.google.gson.JsonElement toJson() {
+        com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+        json.addProperty("type", "forge:partial_nbt");
+        com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+        for (Item item : items) array.add(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item)));
+        json.add("items", array);
+        if (nbt != null) json.addProperty("nbt", nbt.toString());
+        return json;
+    }
+
+    /** The ingredient the serializer reads back. */
+    static final class Plain extends LegacyPartialNBTIngredient {
+        Plain(Set<Item> items, CompoundTag nbt) {
+            super(items, nbt);
+        }
     }
 }

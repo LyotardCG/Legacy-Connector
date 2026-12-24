@@ -20,7 +20,12 @@ public final class Client1710 {
         LegacyFontLines.register(modBus);
         modBus.addListener(LegacyDepthMaskShader::register);
         modBus.addListener(LegacySkyFogShader::register);
-        modBus.addListener(LegacyFixedFunction::register);
+        org.kylepitcock.legacyconnector.core.glsl.FixedFunctionPrograms.install(modBus);
+        // an older mod's GLSL reads its own glFog parameters as gl_Fog (the frame's fog where it set none)
+        org.kylepitcock.legacyconnector.core.glsl.LegacyGlFog.source(false, () -> {
+            LegacyFog.WorldFog own = LegacyFog.worldFog();
+            return own == null ? null : new org.kylepitcock.legacyconnector.core.glsl.LegacyGlFog.Params(own.start(), own.end(), own.density());
+        });
         modBus.addListener((net.minecraftforge.client.event.RegisterKeyMappingsEvent e) -> {
             for (var key : legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding.mcc$registered()) {
                 try {

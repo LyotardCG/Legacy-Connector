@@ -35,4 +35,26 @@ class ItemBridge1122SubtypeTest {
         assertEquals(16, ItemBridge1122.stackLimit(item));
         assertEquals(java.util.List.of(0), ItemBridge1122.metas(item));
     }
+
+    @Test
+    void stackDurabilityIsADamageableItemWithoutSubtypesOrFixedMaximum() {
+        // Tinkers' tools: damageable, maximum from the stack's stats (getMaxDamage() 0), no subtypes
+        Item tool = new Item() {
+            @Override public boolean isDamageable() { return true; }
+        };
+        assertTrue(ItemBridge1122.stackDurability(tool));
+        // a fixed maximum: the modern item has durability itself
+        assertFalse(ItemBridge1122.stackDurability(new Item().setMaxDamage(250)));
+        // CoFH's multi-tier items claim isDamageable for the charge bar, but their metadata is the tier (#311)
+        Item tiers = new Item() {
+            @Override public boolean isDamageable() { return true; }
+        };
+        tiers.setHasSubtypes(true);
+        assertFalse(ItemBridge1122.stackDurability(tiers));
+        // a plain item, and an item whose answer fails
+        assertFalse(ItemBridge1122.stackDurability(new Item()));
+        assertFalse(ItemBridge1122.stackDurability(new Item() {
+            @Override public boolean isDamageable() { throw new IllegalStateException("dependency not ready"); }
+        }));
+    }
 }

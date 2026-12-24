@@ -171,6 +171,10 @@ public final class ClientGui1122 {
             case "GuiScreenOptionsSounds" -> new net.minecraft.client.gui.screens.SoundOptionsScreen(parent, mc.options);
             case "GuiVideoSettings" -> new net.minecraft.client.gui.screens.VideoSettingsScreen(parent, mc.options);
             case "GuiControls" -> new net.minecraft.client.gui.screens.controls.ControlsScreen(parent, mc.options);
+            case "GuiCustomizeSkin" -> new net.minecraft.client.gui.screens.SkinCustomizationScreen(parent, mc.options);
+            case "ScreenChatOptions" -> new net.minecraft.client.gui.screens.ChatOptionsScreen(parent, mc.options);
+            // the snooper (usage data) became telemetry
+            case "GuiSnooper" -> new net.minecraft.client.gui.screens.telemetry.TelemetryInfoScreen(parent, mc.options);
             case "GuiIngameMenu" -> new net.minecraft.client.gui.screens.PauseScreen(true);
             case "GuiStats" -> mc.player == null ? null : new net.minecraft.client.gui.screens.achievement.StatsScreen(parent, mc.player.getStats());
             case "GuiModList" -> new net.minecraftforge.client.gui.ModListScreen(parent);

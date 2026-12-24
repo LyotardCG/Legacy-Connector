@@ -1,0 +1,26 @@
+# Labels an issue with the legacy Minecraft version it is about ("1.7.10", "1.12.2", ..., "Beta 1.7.3"), read from the report form's
+# version field (or the title). Runs when an issue is opened or edited; `tools/dev/issue_version_label.py --all-open` backfills.
+name: Issue version label
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/dev/issue_version_label.py
+          sparse-checkout-cone-mode: false
+      - name: Set the version label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: python3 tools/dev/issue_version_label.py --issue "$ISSUE"

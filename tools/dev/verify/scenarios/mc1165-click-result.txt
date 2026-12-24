@@ -1,0 +1,24 @@
+# MultiPlayerGameMode.handleInventoryMouseClick's result (row 22): 1.16 returned Container.slotClick's answer, 1.17 made it void. ClickResult1165 answers
+# as 1.16 did (the 1.16.5 game classes): a plain click a copy of the slot's stack before it, a shift click the last stack moved while the slot still
+# held that item (ContainerClickResult1165Mixin records it in the loop), anything else empty. Checks in the player's inventory menu: picking up 64 stone
+# answers them, putting them back answers empty (the slot was empty), a shift click that moves 4 onto 60 stone in the hotbar answers the 64 it moved
+# from (60 are left), a hotbar swap answers empty. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh mc1165-click-result
+mods: 1.16.5 moreminecarts-1.3.13
+cmd /gamemode survival @s
+cmd /effect give @s minecraft:resistance 600 4 true
+cmd /clear @s
+cmd /item replace entity @s inventory.0 with minecraft:stone 64
+cmd /item replace entity @s hotbar.0 with minecraft:stone 60
+cmd /item replace entity @s hotbar.1 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.2 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.3 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.4 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.5 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.6 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.7 with minecraft:dirt 64
+cmd /item replace entity @s hotbar.8 with minecraft:dirt 64
+wait 100
+expect ^pickup stone 64 \| put 0 \| quick stone 64 left stone 60 bar stone 64 \| swap 0$ :: (function(){ var r='none'; mc.executeBlocking(function(){ try { var C=Java.type('org.kylepitcock.legacyconnector.v1_16_5.migrate.ClientCalls1165'); var CT=Java.type('net.minecraft.world.inventory.ClickType'); var g=mc.gameMode, p=mc.player, id=p.inventoryMenu.containerId; function d(s){ return s.isEmpty() ? '0' : (s.getItem().toString().replace('minecraft:','')+' '+s.getCount()); } var a=C.handleInventoryMouseClick(g, id, 9, 0, CT.PICKUP, p); var b=C.handleInventoryMouseClick(g, id, 9, 0, CT.PICKUP, p); var q=C.handleInventoryMouseClick(g, id, 9, 0, CT.QUICK_MOVE, p); var left=p.inventoryMenu.getSlot(9).getItem(); var bar=p.inventoryMenu.getSlot(36).getItem(); var s=C.handleInventoryMouseClick(g, id, 9, 1, CT.SWAP, p); r='pickup '+d(a)+' | put '+d(b)+' | quick '+d(q)+' left '+d(left)+' bar '+d(bar)+' | swap '+d(s); } catch (ex) { r='error '+ex; } }); return r; })()
+logabsent Mixin apply failed
+logabsent NoSuchMethodError

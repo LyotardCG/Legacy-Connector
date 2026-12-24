@@ -61,6 +61,47 @@ final class ErasedRegistryEntry1182Pass {
         return n;
     }
 
+    /** The registry entry methods of Forge 40 every {@code Block}, {@code Item}, ... had (inherited from {@code ForgeRegistryEntry}). */
+    private static final String[][] ENTRY_METHODS = {
+        {"getRegistryName", NAME_DESC},
+        {"setRegistryName", "(Lnet/minecraft/resources/ResourceLocation;)Ljava/lang/Object;"},
+        {"setRegistryName", "(Ljava/lang/String;)Ljava/lang/Object;"},
+        {"setRegistryName", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;"},
+        {"getRegistryType", "()Ljava/lang/Class;"},
+    };
+
+    /**
+     * A mod class extending a Minecraft class (a Forge 40 registry entry: {@code Block}, {@code Item}...) whose own interfaces declare an entry method
+     * abstract (Construction Wand's {@code IWandUpgrade.getRegistryName()}, implemented by its {@code Item} subclasses). On Forge 40 the game class's
+     * inherited method implemented it; 1.21.1's class has none, so the call ended in a missing method. The class gets the method, answered by
+     * {@code RegistryNames1182} like every call of it, unless it declares the method itself. Returns how many were added.
+     */
+    static int implementInterfaceEntryMethods(ClassNode node, Mc1201Hierarchy h) {
+        if (h == null || (node.access & Opcodes.ACC_INTERFACE) != 0 || node.superName == null || !h.isMinecraft(node.superName)) return 0;
+        int n = 0;
+        for (String[] e : ENTRY_METHODS) {
+            String name = e[0], desc = e[1];
+            if (node.methods.stream().anyMatch(m -> m.name.equals(name) && m.desc.equals(desc))) continue;
+            if (!h.modDeclaresAbstract(node.name, name, desc)) continue;
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_SYNTHETIC, name, desc, null, null);
+            m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(desc);
+            int slot = 1;
+            for (org.objectweb.asm.Type t : args) {
+                m.instructions.add(new VarInsnNode(t.getOpcode(Opcodes.ILOAD), slot));
+                slot += t.getSize();
+            }
+            String helperDesc = "(Ljava/lang/Object;" + desc.substring(1);
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, NAMES, name, helperDesc, false));
+            m.instructions.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = slot;
+            m.maxLocals = slot;
+            node.methods.add(m);
+            n++;
+        }
+        return n;
+    }
+
     /** The class signature with a superclass {@code Object<...>} (an erased {@code ForgeRegistryEntry<T>}) made plain {@code Object}, or null. */
     static String erasedSuperSignature(String signature) {
         if (signature == null) return null;

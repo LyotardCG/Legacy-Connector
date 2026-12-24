@@ -7,6 +7,7 @@ large chest's front and back halves) and the fluids (205/206 water,
 
 usage: extract_b173_sprites.py <terrain.png>
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import sys
 from pathlib import Path
 from PIL import Image

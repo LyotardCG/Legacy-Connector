@@ -70,7 +70,7 @@ public final class TintedGlint1122 extends RenderType {
 
     /**
      * The tinted copy to draw a vanilla glint type into {@code source} with, or null to draw vanilla's: not a glint type, the copies are not fixed
-     * buffers or their program is missing, a shader pack is in use, or the source is not the game's own (only there are the copies fixed buffers).
+     * buffers or their program is missing, a shader pack replaces the core shaders (the level render; a screen keeps the tint), or the source is not the game's own (only there are the copies fixed buffers).
      */
     public static RenderType tinted(RenderType type, MultiBufferSource source) {
         if (!registered || shader == null || source == null) return null;
@@ -78,7 +78,7 @@ public final class TintedGlint1122 extends RenderType {
         if (copy == null) return null;
         var buffers = net.minecraft.client.Minecraft.getInstance().renderBuffers();
         if (source != buffers.bufferSource() && source != buffers.outlineBufferSource()) return null;
-        if (Boolean.TRUE.equals(org.kylepitcock.legacyconnector.compat.IrisState.shaderPackInUse())) return null;
+        if (org.kylepitcock.legacyconnector.compat.IrisState.overridingShaders()) return null;
         return copy;
     }
 

@@ -1,5 +1,6 @@
+# unstable: village_blocks — Lepidodendron houses roll Math.random() per addComponentParts call (unseeded, 30% per chunk the piece covers), so whether a house is built differs from run to run
 1.12.2 lepidodendron
 1.12.2 pnprecambrian
 1.12.2 mixinbooter
 1.12.2 llibrary
-1.12.2 Patchouli-1.0
+1.12.2 Patchouli-1.0-23.6

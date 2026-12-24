@@ -168,4 +168,38 @@ class MathFacade1192Test {
         MathFacade1192.v3Clamp(v, 0, 5);
         assertEquals(new Vector3f(5, 0, 0), v);
     }
+
+    @Test
+    void componentSettersWriteOneComponent() {
+        Vector3f v = new Vector3f(1, 2, 3);
+        MathFacade1192.v3SetX(v, 4);
+        MathFacade1192.v3SetY(v, 5);
+        MathFacade1192.v3SetZ(v, 6);
+        assertEquals(new Vector3f(4, 5, 6), v);
+        MathFacade1192.v3SetArray(v, new float[] {7, 8, 9, 10});
+        assertEquals(new Vector3f(7, 8, 9), v);
+        Vector4f w = new Vector4f(1, 2, 3, 4);
+        MathFacade1192.v4SetX(w, 5);
+        MathFacade1192.v4SetY(w, 6);
+        MathFacade1192.v4SetZ(w, 7);
+        MathFacade1192.v4SetW(w, 8);
+        assertEquals(new Vector4f(5, 6, 7, 8), w);
+        MathFacade1192.v4SetArray(w, new float[] {9, 10, 11, 12});
+        assertEquals(new Vector4f(9, 10, 11, 12), w);
+    }
+
+    @Test
+    void toAffineDividesByM33InPlaceAndSplitsTheMatrix() {
+        Matrix4f m = new Matrix4f().translation(2, 4, 6).scale(2, 4, 8);
+        float[] rows = MathFacade1192.rows(m);
+        for (int i = 0; i < 16; i++) rows[i] *= 2; // m33 = 2
+        MathFacade1192.store(m, rows);
+        var affine = MathFacade1192.toAffine(m);
+        assertEquals(1, m.m33(), EPS); // the argument itself was divided, as 1.19.2 did
+        assertEquals(new Vector3f(2, 4, 6), affine.getSecond());
+        assertEquals(2, affine.getFirst().m00(), EPS);
+        assertEquals(8, affine.getFirst().m22(), EPS);
+        var svd = MathFacade1192.m3SvdDecompose(affine.getFirst());
+        assertEquals(new Vector3f(2, 4, 8).length(), svd.getMiddle().length(), 1.0E-3F);
+    }
 }

@@ -1,0 +1,12 @@
+# #633 HeroesExpansion 1.12.2: the blindness power draws the world through its own post shader (edges, red tint, blur) once its renderer's
+# "blind" flag has faded in; reported as only giving night vision. Gives the power and reports the renderer's state and the active effect.
+mods: 1.12.2 LucraftCore-1.12.2
+mods: 1.12.2 HeroesExpansion-1.12.2
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /setblock 0 149 3 minecraft:red_wool
+cmd /tp @s 0.5 149 0.5 0 10
+wait 40
+cmd /superpower @s heroesexpansion:blindness
+wait 80
+expect BLIND .* :: (function(){var r="BLIND";try{var R=Java.type("lucraft.mods.heroesexpansion.abilities.AbilityBlindness$Renderer").class;var g=function(n){var f=R.getDeclaredField(n);f.setAccessible(true);return f.get(null);};r+=" blind="+g("blind")+" stage="+g("transitionStage")+"/"+g("maxTransitionStage");var fx=mc.gameRenderer.currentEffect();r+=" effect="+(fx==null?null:fx.getName());var A=Java.type("lucraft.mods.lucraftcore.superpowers.SuperpowerHandler");var lp=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(mc.player);r+=" power="+A.getSuperpower(lp);}catch(x){r+=" err "+x;}log.info(r);return r;})()
+shot he633-blind-power

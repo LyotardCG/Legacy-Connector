@@ -1,0 +1,36 @@
+# 1.18.2 Immersive Engineering (8.4): the windmill's and watermill's models are IE OBJ models whose interface (ICacheKeyProvider) gives the
+# model-data getQuads(state, side, rand, data) a default body that picks the model's key from the data. Without a 1.21.1 five-argument getQuads on
+# that interface the game's call fell to NeoForge's three-argument default with empty data, and IE's SpecificIEOBJModel threw (IEObjState.visibility()
+# null) on the first frame after placing a windmill. self: bridges now also apply to mod interfaces (Mc1201Migration.addBridges). Checks: each machine
+# changes the view against the same view taken just before it is placed, and the log has no such crash.
+#   SEARCH_EXTRA=<folder with the 1.18.2 IE jar> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh ie1182-windmill
+mods: 1.18.2 ImmersiveEngineering-1.18.2-8.4.0
+cmd /gamerule doDaylightCycle false
+cmd /gamerule doMobSpawning false
+cmd /gamemode creative @s
+cmd /fill -20 148 -16 16 148 24 minecraft:white_concrete
+cmd /fill -16 149 -12 12 170 20 minecraft:air
+cmd /time set 3500
+cmd /tp @s -12.5 154 4.5 -90 -10
+wait 100
+expect ^base [0-9]+$ :: (function(){ var out='not run'; mc.executeBlocking(function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(); var px=new (Java.type('int[]'))(w*h); for (var y=0;y<h;y++) for (var x=0;x<w;x++) px[y*w+x]=img.getPixelRGBA(x,y); Java.type('java.lang.System').getProperties().put('lc.ie.base', px); out='base '+(w*h); } finally { img.close(); } }); return out; })()
+cmd /setblock 0 155 4 immersiveengineering:windmill[facing=east]
+wait 60
+shot ie1182-windmill
+expect ^windmill ([1-9][0-9]{2,}) changed$ :: (function(){ var out='not run'; mc.executeBlocking(function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), a=Java.type('java.lang.System').getProperties().get('lc.ie.base'), n=0; for (var y=Math.floor(h*0.15); y<Math.floor(h*0.85); y++) for (var x=Math.floor(w*0.25); x<Math.floor(w*0.75); x++) { if (x>w*0.68 && y>h*0.7) continue; var c0=a[y*w+x], c1=img.getPixelRGBA(x,y); var d=Math.abs((c0&255)-(c1&255))+Math.abs(((c0>>8)&255)-((c1>>8)&255))+Math.abs(((c0>>16)&255)-((c1>>16)&255)); if (d>60) n++; } out='windmill '+n+' changed'; } finally { img.close(); } }); return out; })()
+cmd /setblock 0 155 4 minecraft:air
+cmd /tp @s -10.5 154 4.5 -90 -10
+wait 40
+expect ^base [0-9]+$ :: (function(){ var out='not run'; mc.executeBlocking(function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(); var px=new (Java.type('int[]'))(w*h); for (var y=0;y<h;y++) for (var x=0;x<w;x++) px[y*w+x]=img.getPixelRGBA(x,y); Java.type('java.lang.System').getProperties().put('lc.ie.base', px); out='base '+(w*h); } finally { img.close(); } }); return out; })()
+cmd /setblock 0 155 4 immersiveengineering:watermill[facing=east]
+wait 60
+shot ie1182-watermill
+expect ^watermill ([1-9][0-9]{2,}) changed$ :: (function(){ var out='not run'; mc.executeBlocking(function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), a=Java.type('java.lang.System').getProperties().get('lc.ie.base'), n=0; for (var y=Math.floor(h*0.15); y<Math.floor(h*0.85); y++) for (var x=Math.floor(w*0.25); x<Math.floor(w*0.75); x++) { if (x>w*0.68 && y>h*0.7) continue; var c0=a[y*w+x], c1=img.getPixelRGBA(x,y); var d=Math.abs((c0&255)-(c1&255))+Math.abs(((c0>>8)&255)-((c1>>8)&255))+Math.abs(((c0>>16)&255)-((c1>>16)&255)); if (d>60) n++; } out='watermill '+n+' changed'; } finally { img.close(); } }); return out; })()
+# AO: IE's CompositeBakedModel declares Forge 37-47's useAmbientOcclusion(state) and asks its base's; 1.21.1 asks useAmbientOcclusion(state, data, type)
+# (AmbientOcclusionClient1201). A base whose per-state answer (FALSE) differs from its flag (true) shows the composite's own method answered (DEFAULT before).
+expect ^composite ao FALSE flag true$ :: (function(){ var out='not run'; mc.executeBlocking(function(){ try { var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var CB=Java.type('java.lang.Class').forName('blusunrize.immersiveengineering.client.models.CompositeBakedModel', true, L); var BM=Java.type('net.minecraft.client.resources.model.BakedModel'); var TS=Java.type('net.neoforged.neoforge.common.util.TriState'); var ME=Java.type('net.minecraft.client.Minecraft').getInstance().getModelManager().getMissingModel(); var base=new (Java.extend(BM,{useAmbientOcclusion:function(){ return arguments.length==0 ? true : TS.FALSE; }, getQuads:function(){ return ME.getQuads(null,null,arguments[2]); }, isGui3d:function(){return false;}, usesBlockLight:function(){return true;}, isCustomRenderer:function(){return false;}, getParticleIcon:function(){return ME.getParticleIcon();}, getOverrides:function(){return ME.getOverrides();}}))(); var c=CB.getConstructors()[0].newInstance(base); var st=Java.type('net.minecraft.world.level.block.Blocks').STONE.defaultBlockState(); out='composite ao '+c.useAmbientOcclusion(st, Java.type('net.neoforged.neoforge.client.model.data.ModelData').EMPTY, null)+' flag '+c.useAmbientOcclusion(); } catch (e) { out='composite error '+e; } }); return out; })()
+logabsent IEObjState
+logabsent Exception in thread
+logabsent IncompatibleClassChangeError
+logabsent AbstractMethodError
+logabsent NoSuchMethodError

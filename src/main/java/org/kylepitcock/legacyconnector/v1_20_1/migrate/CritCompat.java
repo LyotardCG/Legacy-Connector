@@ -64,6 +64,23 @@ public final class CritCompat {
         return encode(ContextAwarePredicate.CODEC, predicate);
     }
 
+    /**
+     * {@code CriterionTriggerInstance.serializeToJson(context)}: the condition's JSON object (what an advancement file holds under "conditions").
+     * 1.21.1 conditions have no JSON method: a legacy one keeps its own, any other is written by its trigger's codec (the trigger found as for
+     * {@code new Criterion(instance)}). An empty object when the trigger is unknown or the codec refuses.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static com.google.gson.JsonObject conditionsToJson(net.minecraft.advancements.CriterionTriggerInstance instance, LegacySerializationContext context) {
+        if (instance instanceof LegacyCriterionInstance legacy) return legacy.serializeToJson(context);
+        net.minecraft.resources.ResourceLocation id = Round6Compat.criterionId(instance);
+        net.minecraft.advancements.CriterionTrigger trigger = id == null ? null
+                : org.kylepitcock.legacyconnector.core.host.HostRegistries.get(net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES, id);
+        JsonElement json = trigger == null ? null : encode((Codec) trigger.codec(), instance);
+        if (json != null && json.isJsonObject()) return json.getAsJsonObject();
+        LOG.warn("Cannot write advancement condition {} as JSON (trigger {})", instance, id);
+        return new com.google.gson.JsonObject();
+    }
+
     // ---- ContextAwarePredicate
 
     public static ContextAwarePredicate anyPlayer() {
@@ -105,6 +122,33 @@ public final class CritCompat {
 
     public static void registerItemPredicate(net.minecraft.resources.ResourceLocation id, java.util.function.Function<com.google.gson.JsonObject, ItemPredicate> factory) {
         CUSTOM_ITEM_PREDICATES.put(id, factory);
+    }
+
+    /** Built predicates of {@link #registeredItemPredicate}, by their JSON (a factory that failed is remembered as empty). */
+    private static final java.util.Map<JsonElement, java.util.Optional<ItemPredicate>> BUILT_CUSTOM = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> FAILED_TYPES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * The predicate a mod's registered factory makes of {@code json} (whose {@code "type"} names it), built once per JSON; null when no factory of that type
+     * is registered (yet) or it failed (logged once per type). Used by the data of legacy jars ({@link LegacyItemSubPredicate}).
+     */
+    public static ItemPredicate registeredItemPredicate(JsonElement json) {
+        if (json == null || !json.isJsonObject() || !json.getAsJsonObject().has("type") || !json.getAsJsonObject().get("type").isJsonPrimitive()) return null;
+        java.util.Optional<ItemPredicate> built = BUILT_CUSTOM.get(json);
+        if (built != null) return built.orElse(null);
+        String name = json.getAsJsonObject().get("type").getAsString();
+        net.minecraft.resources.ResourceLocation type = net.minecraft.resources.ResourceLocation.tryParse(name);
+        var factory = type == null ? null : CUSTOM_ITEM_PREDICATES.get(type);
+        if (factory == null) return null;
+        ItemPredicate p;
+        try {
+            p = factory.apply(json.getAsJsonObject().deepCopy());
+        } catch (RuntimeException | LinkageError e) {
+            if (FAILED_TYPES.add(name)) org.slf4j.LoggerFactory.getLogger("LegacyConnector/ItemPredicates").warn("Item predicate type {} failed on {}: {}", name, json, e.toString());
+            p = null;
+        }
+        BUILT_CUSTOM.put(json, java.util.Optional.ofNullable(p));
+        return p;
     }
 
     public static ItemPredicate itemFromJson(JsonElement json) {
@@ -168,9 +212,15 @@ public final class CritCompat {
      */
     public static Codec directCodec(Object trigger) {
         java.lang.reflect.Method create = null;
-        for (java.lang.reflect.Method m : trigger.getClass().getMethods())
-            if (m.getName().equals("createInstance") && m.getParameterCount() == 2 && JsonObject.class.isAssignableFrom(m.getParameterTypes()[0])
-                    && !m.isBridge() && !m.isSynthetic()) create = m;
+        java.lang.reflect.Method bridge = null;
+        for (java.lang.reflect.Method m : trigger.getClass().getMethods()) {
+            if (!m.getName().equals("createInstance") || m.getParameterCount() != 2 || !JsonObject.class.isAssignableFrom(m.getParameterTypes()[0])) continue;
+            if (!m.isBridge() && !m.isSynthetic()) create = m;
+            else bridge = m;
+        }
+        // a mod whose own method kept another name (1.16 jars built against other mappings): only the compiler's bridge carries the interface name,
+        // and it calls the mod's method
+        if (create == null) create = bridge;
         final java.lang.reflect.Method createFinal = create;
         String id;
         try {

@@ -16,7 +16,8 @@ function realPlayer(name) {
   var CA = T("net.neoforged.neoforge.network.registration.ChannelAttributes");
   var RL = T("net.minecraft.resources.ResourceLocation");
   var ad = CA.getOrCreateAdHocChannels(conn);
-  ["legacyconnector:legacy", "legacyconnector:legacy12", "legacyconnector:fml", "neoforge:advanced_open_screen", "neoforge:extended_server_data", "neoforge:advanced_add_entity", "pehkui:scale"].forEach(function (n) { ad.add(RL.parse(n)); });
+  ["legacyconnector:legacy", "legacyconnector:legacy12", "legacyconnector:fml", "neoforge:advanced_open_screen", "neoforge:extended_server_data", "neoforge:advanced_add_entity", "pehkui:scale", "ebwizardry:main_channel", "kubejs:add_stage", "kubejs:remove_stage", "kubejs:sync_stages", "kubejs:display_client_errors", "kubejs:display_server_errors", "kubejs:first_click", "kubejs:send_data_from_server", "kubejs:sync_server_data", "kubejs:toast", "kubejs:paint", "palladium:main_channel", "palladiumcore:main_channel"].forEach(function (n) { ad.add(RL.parse(n)); });
+  (typeof EXTRA_CH !== "undefined" ? EXTRA_CH : []).forEach(function (n) { ad.add(RL.parse(n)); });
   var Cookie = T("net.minecraft.server.network.CommonListenerCookie");
   var cookie = new Cookie(prof, 0, CI.createDefault(), false);
   server.getPlayerList().placeNewPlayer(conn, sp, cookie);

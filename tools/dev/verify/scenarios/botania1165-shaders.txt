@@ -1,0 +1,22 @@
+# 1.16.5 mod shader programs (Botania): Botania compiles its own GLSL programs through 1.16's ShaderLoader/ShaderLinkHelper and binds them in the
+# setup of wrapped render types (ShaderWrappedRenderLayer). All of its programs load, and the creative mana pool's surface (mana_pool program) and the
+# three pylons (pylon_glow) draw with them. The shot shows the pool's animated blue surface and the pylons' glow.
+#   NOPERF=1 SEARCH_EXTRA=<folder with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh botania1165-shaders
+mods: 1.16.5 Botania-1.16.5
+mods: 1.16.5 Patchouli-1.16
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /time set 18000
+cmd /setblock 0 149 3 botania:creative_pool
+cmd /setblock -2 149 3 botania:mana_pylon
+cmd /setblock 2 149 3 botania:natura_pylon
+cmd /setblock 3 149 4 botania:gaia_pylon
+cmd /tp @s 0.5 150 0.5 0 35
+wait 80
+expect all programs, use true :: (function(){ var C=Java.type('vazkii.botania.client.core.helper.ShaderHelper').class; var f=C.getDeclaredField('PROGRAMS'); f.setAccessible(true); var m=f.get(null); var n=Java.type('vazkii.botania.client.core.helper.ShaderHelper$BotaniaShader').values().length; var u=Java.type('vazkii.botania.client.core.helper.ShaderHelper').useShaders(); log.info('botania1165-shaders programs '+m.size()+' of '+n+' useShaders '+u); return (m.size()==n ? 'all programs' : 'programs '+m.size()+' of '+n)+', use '+u; })()
+shot botania1165-shaders
+logabsent Failed to load program
+logabsent Failed to link
+logabsent GL_INVALID_OPERATION

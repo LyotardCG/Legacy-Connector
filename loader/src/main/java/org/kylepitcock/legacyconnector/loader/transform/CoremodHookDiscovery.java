@@ -43,12 +43,33 @@ public final class CoremodHookDiscovery {
     /** {@link Hook#combineOp()} of a hook after which the method returns when the hook answers false. */
     public static final String RETURNS_ON_FALSE = "ifne_return";
 
-    public record Hook(String site, String owner, String name, String desc, List<String> added, List<String> removed) {
+    /**
+     * {@link Hook#combineOp()} prefix of an instance hook: the transformer added a static call that returns an object of the mod's own class (a
+     * singleton getter, {@code Handler.get()}) and then called a method on it; the hook is that method, and the rest of the op names the getter
+     * ({@code instance:<owner>.<name><desc>}), which the place calls for the receiver every time.
+     */
+    public static final String INSTANCE = "instance:";
+
+    /**
+     * {@code raw}: the key the instruction diff gave before {@link #canonical} moved the insertion to its real place, or "" when it is the same as
+     * {@code site}. Places written against such a key before the move keep their hook through it (the run time's fallback).
+     */
+    public record Hook(String site, String owner, String name, String desc, List<String> added, List<String> removed, String raw, String via) {
+        public Hook(String site, String owner, String name, String desc, List<String> added, List<String> removed) {
+            this(site, owner, name, desc, added, removed, "", "");
+        }
+
+        public Hook(String site, String owner, String name, String desc, List<String> added, List<String> removed, String raw) {
+            this(site, owner, name, desc, added, removed, raw, "");
+        }
+
         /**
          * The arithmetic instruction the transformer put right after the call ({@code fmul}: the value on the stack is combined with the hook's result
          * without a helper method), or "" when there is none.
          */
         public String combineOp() {
+            // an instance hook: the place calls the getter for the receiver (the call's own use of the answer is the place's to know)
+            if (!via.isEmpty()) return INSTANCE + via;
             int at = added.indexOf("invokestatic " + owner + "." + name + desc);
             if (at < 0 || at + 1 >= added.size()) return "";
             String next = added.get(at + 1);
@@ -120,9 +141,17 @@ public final class CoremodHookDiscovery {
         for (MethodNode m : before.methods) methods.put(m.name + m.desc, m);
         for (MethodNode m : after.methods) {
             MethodNode old = methods.get(m.name + m.desc);
+            if (old == null) old = inherited(after, m);
             if (old == null) continue;
             Map<String, Integer> seen = new HashMap<>();
-            for (Run run : runs(text(old), text(m))) {
+            Map<String, Integer> seenRaw = new HashMap<>();
+            List<String> was = text(old);
+            String method = before.name + "." + m.name + m.desc + "#";
+            List<Run> all = runs(was, text(m));
+            for (int k = 0; k < all.size(); k++) {
+                Run found = all.get(k);
+                Run run = canonical(found, was);
+                Map<String, Integer> occurrence = new HashMap<>();
                 for (int i = 0; i < run.added.size(); i++) {
                     String insn = run.added.get(i);
                     if (!insn.startsWith("invokestatic ")) continue;
@@ -131,14 +160,89 @@ public final class CoremodHookDiscovery {
                     int paren = target.indexOf('(');
                     String owner = target.substring(0, dot);
                     if (isPlatform(owner)) continue;
-                    String site = before.name + "." + m.name + m.desc + "#" + anchor(run, i);
+                    String site = method + anchor(run, i);
                     int n = seen.merge(site, 1, Integer::sum);
                     if (n > 1) site += "@" + n;
-                    out.add(new Hook(site, owner, target.substring(dot + 1, paren), target.substring(paren), List.copyOf(run.added), List.copyOf(run.removed)));
+                    // the same call in the run as the diff found it: its key there, counted as the diff's keys were
+                    int nth = occurrence.merge(insn, 1, Integer::sum);
+                    int j = nthIndex(found.added, insn, nth);
+                    String raw = "";
+                    if (j >= 0) {
+                        raw = method + anchor(found, j);
+                        int r = seenRaw.merge(raw, 1, Integer::sum);
+                        if (r > 1) raw += "@" + r;
+                        if (raw.equals(site)) raw = "";
+                    }
+                    String name = target.substring(dot + 1, paren);
+                    String desc = target.substring(paren);
+                    String[] call = instanceCall(all, k, run, i, desc);
+                    if (call != null) {
+                        out.add(new Hook(site, call[0], call[1], call[2], List.copyOf(run.added), List.copyOf(run.removed), raw, owner + "." + name + desc));
+                    } else {
+                        out.add(new Hook(site, owner, name, desc, List.copyOf(run.added), List.copyOf(run.removed), raw));
+                    }
                 }
             }
         }
         return out;
+    }
+
+    /**
+     * The same insertion, moved to the place its {@code after:} key names. The diff matches the first instruction a transformer inserted (often
+     * {@code aload 0}, the hook's first argument) with an equal instruction the method has right after the insertion, so the run starts one later and
+     * its key says {@code after:aload 0}; such a key without {@code @n} names the first {@code aload 0} of the method, the head, while the call runs
+     * further down (a hook put right after a call in the method's body was replayed before it). Only then is the insertion moved back over the
+     * instructions it repeats, to the instruction the transformer put it after; a key that already names the right place stays as it is.
+     */
+    /**
+     * The method a coremod called on the object its argument-less static call returned ({@code get()} then {@code invokevirtual} on the same class): owner, name, desc;
+     * null when the call returns no object of a mod class or nothing is called on it. The call may sit in a later edit of the same method (the diff
+     * splits an edit where it kept an instruction of the method between the getter and the call, e.g. an argument load); a second call of a static
+     * method of that class first ends the search.
+     */
+    static String[] instanceCall(List<Run> all, int k, Run run, int at, String getterDesc) {
+        // a getter takes nothing (Handler.get()); a static call with arguments that returns an object of the mod's class is the hook itself
+        // (AppleCore's fireExhaustedEvent(...) returns its event, on which the edit then calls isCanceled)
+        if (!getterDesc.startsWith("()")) return null;
+        String ret = getterDesc.substring(getterDesc.indexOf(')') + 1);
+        if (!ret.startsWith("L") || !ret.endsWith(";")) return null;
+        String type = ret.substring(1, ret.length() - 1);
+        if (isPlatform(type)) return null;
+        List<String> insns = run.added().subList(at + 1, run.added().size());
+        for (int r = k; r <= k + 4 && r < all.size(); r++) {
+            if (r > k) insns = all.get(r).added();
+            for (String insn : insns) {
+                if (insn.startsWith("invokestatic " + type + ".")) return null;
+                for (String kind : new String[] {"invokevirtual ", "invokeinterface "}) {
+                    if (!insn.startsWith(kind + type + ".")) continue;
+                    String target = insn.substring(kind.length());
+                    int dot = target.indexOf('.');
+                    int paren = target.indexOf('(');
+                    return new String[] {type, target.substring(dot + 1, paren), target.substring(paren)};
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The index of the {@code nth} (from 1) occurrence of {@code insn} in {@code list}, or -1. */
+    private static int nthIndex(List<String> list, String insn, int nth) {
+        int k = 0;
+        for (int i = 0; i < list.size(); i++) if (list.get(i).equals(insn) && ++k == nth) return i;
+        return -1;
+    }
+
+    static Run canonical(Run run, List<String> was) {
+        Run r = run;
+        while (r.removed().isEmpty() && r.previous() != null && !r.added().isEmpty() && r.added().get(r.added().size() - 1).equals(r.previous())
+                && was.indexOf(r.previous()) < r.index() - 1) {
+            List<String> added = new ArrayList<>(r.added().size());
+            added.add(r.previous());
+            added.addAll(r.added().subList(0, r.added().size() - 1));
+            int at = r.index() - 1;
+            r = new Run(at, at == 0 ? null : was.get(at - 1), was.get(at), List.of(), List.copyOf(added));
+        }
+        return r;
     }
 
     private static boolean isPlatform(String owner) {
@@ -228,6 +332,19 @@ public final class CoremodHookDiscovery {
     }
 
     /** A method's instructions as text, one per instruction; labels, line numbers and jump targets are left out (they move with every insertion). */
+    /**
+     * A game method the transformer added to the class as an override (an SRG {@code func_} name, returning nothing; it asks the mod's hook and then,
+     * or instead, calls the inherited one): before, the class inherited it. Compared with an empty body, the override's hook is a place at the head of
+     * that method ({@code Class.func_x(...)#head}), which the layer offers where its class declares the method;
+     * mods' own added methods have other names and stay structural additions. Null for anything else.
+     */
+    static MethodNode inherited(ClassNode after, MethodNode m) {
+        if ((m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0 || !m.name.startsWith("func_") || !m.desc.endsWith(")V")) return null;
+        MethodNode empty = new MethodNode(m.access, m.name, m.desc, null, null);
+        empty.instructions.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
+        return empty;
+    }
+
     public static List<String> text(MethodNode m) {
         List<String> out = new ArrayList<>();
         for (AbstractInsnNode insn : m.instructions) {

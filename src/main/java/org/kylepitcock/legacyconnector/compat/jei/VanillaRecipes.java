@@ -52,17 +52,17 @@ final class VanillaRecipes {
                 if (name != null) {
                     String ns = name.getResourceDomain().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
                     String path = name.getResourcePath().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_./-]", "_");
-                    return net.minecraft.resources.new ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + ns + "/" + path);
+                    return new net.minecraft.resources.ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + ns + "/" + path);
                 }
             } catch (RuntimeException | LinkageError e) {
                 // numbered below
             }
         }
-        return net.minecraft.resources.new ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + n);
+        return new net.minecraft.resources.ResourceLocation("legacyconnector", "jei1122/" + kind + "/" + n);
     }
 
     /** A plugin's recipe in the vanilla crafting category as the modern crafting recipe JEI shows (shaped when the wrapper says so). */
-    static net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> crafting(IRecipeWrapper w, int n) {
+    static net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.CraftingRecipe> crafting(IRecipeWrapper w, int n) {
         var ing = new Jei1122Bridge.Ingredients();
         w.getIngredients(ing);
         List<List<?>> inputs = ing.inputs.getOrDefault(ItemStack.class, List.of());
@@ -81,11 +81,11 @@ final class VanillaRecipes {
             if (list.isEmpty()) return null;
             recipe = new net.minecraft.world.item.crafting.ShapelessRecipe("", net.minecraft.world.item.crafting.CraftingBookCategory.MISC, result, list);
         }
-        return new net.minecraft.world.item.crafting.RecipeHolder<>(idOf(w, "crafting", n), recipe);
+        return new net.minecraft.world.item.crafting.Recipe<>(idOf(w, "crafting", n), recipe);
     }
 
     /** A plugin's recipe in the vanilla smelting category: one input, one output. */
-    static net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe> smelting(IRecipeWrapper w, int n) {
+    static net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.SmeltingRecipe> smelting(IRecipeWrapper w, int n) {
         var ing = new Jei1122Bridge.Ingredients();
         w.getIngredients(ing);
         List<List<?>> inputs = ing.inputs.getOrDefault(ItemStack.class, List.of());
@@ -95,7 +95,7 @@ final class VanillaRecipes {
         if (input.isEmpty()) return null;
         var recipe = new net.minecraft.world.item.crafting.SmeltingRecipe("", net.minecraft.world.item.crafting.CookingBookCategory.MISC, input,
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(out), 0.0F, 200);
-        return new net.minecraft.world.item.crafting.RecipeHolder<>(idOf(w, "smelting", n), recipe);
+        return new net.minecraft.world.item.crafting.Recipe<>(idOf(w, "smelting", n), recipe);
     }
 
     static final IVanillaRecipeFactory FACTORY = new IVanillaRecipeFactory() {

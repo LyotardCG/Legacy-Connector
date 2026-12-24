@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -94,6 +95,20 @@ public final class NativeClasses1201 {
             }
             return index = map;
         }
+    }
+
+    /**
+     * A package of {@code packages} (internal names, {@code net/foo/bar}) that a top-level native jar of the mods folder also holds, or null. Two modules
+     * cannot export one package: a legacy jar holding such a package next to the native one fails the module layer before any mod loads.
+     */
+    public static String sharedPackage(Collection<String> packages) {
+        Set<String> nativePackages = new HashSet<>();
+        for (String name : index().keySet()) {
+            int at = name.lastIndexOf('/');
+            if (at > 0) nativePackages.add(name.substring(0, at));
+        }
+        for (String p : new java.util.TreeSet<>(packages)) if (nativePackages.contains(p)) return p;
+        return null;
     }
 
     /** The class as its native jar declares it, or null when no native jar of the set holds it. */

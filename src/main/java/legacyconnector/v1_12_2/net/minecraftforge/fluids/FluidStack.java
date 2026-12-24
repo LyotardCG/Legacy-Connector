@@ -74,7 +74,12 @@ public class FluidStack {
 
     @Override
     public final int hashCode() {
-        return fluid.hashCode() + amount;
+        // 1.12's: fluid, amount and the tag. Mods key model caches on it (CoFH tank: one "potion" fluid whose colour is in the tag).
+        int code = 1;
+        code = 31 * code + fluid.hashCode();
+        code = 31 * code + amount;
+        if (tag != null) code = 31 * code + tag.hashCode();
+        return code;
     }
 
     @Override

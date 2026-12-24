@@ -36,6 +36,33 @@ class LegacyFixedStateTest {
         assertArrayEquals(new float[] {0, 1, 0, 0}, dump(s).get("lc_LightSource[2].position"));
     }
 
+    /** 1.16's setupLevelDiffuseLighting as GL state: what a 1.16 mod's GLSL reads as gl_LightSource[0..1] and gl_LightModel. */
+    @Test
+    void gameLightingIsThe116DiffuseSetup() {
+        Matrix4f turn = new Matrix4f().rotationY((float) Math.PI / 2); // x -> -z
+        var m = dump(LegacyFixedState.gameLighting(new float[] {1, 0, 0}, new float[] {0, 1, 0}, turn));
+        float[] p0 = m.get("lc_LightSource[0].position");
+        assertArrayEquals(new float[] {0, 0, -1, 0}, p0, 1.0E-6f);
+        assertArrayEquals(new float[] {0, 1, 0, 0}, m.get("lc_LightSource[1].position"), 1.0E-6f);
+        assertArrayEquals(new float[] {0.6f, 0.6f, 0.6f, 1}, m.get("lc_LightSource[0].diffuse"));
+        assertArrayEquals(new float[] {0.6f, 0.6f, 0.6f, 1}, m.get("lc_LightSource[1].diffuse"));
+        assertArrayEquals(new float[] {0, 0, 0, 1}, m.get("lc_LightSource[0].ambient"));
+        assertArrayEquals(new float[] {0, 0, 0, 1}, m.get("lc_LightSource[1].specular"));
+        assertArrayEquals(new float[] {0.4f, 0.4f, 0.4f, 1}, m.get("lc_LightModel.ambient"));
+        assertArrayEquals(new float[] {0, 0, 0, 1}, m.get("lc_LightSource[2].diffuse"), "the other lights keep GL's initial values");
+        // no light directions known: GL's initial lights
+        assertArrayEquals(new float[] {0, 0, 1, 0}, dump(LegacyFixedState.gameLighting(null, null, null)).get("lc_LightSource[0].position"));
+    }
+
+    @Test
+    void glFogFallsBackToTheShaderFog() {
+        LegacyGlFog.source(true, () -> new LegacyGlFog.Params(Float.NaN, 64f, 0.05f));
+        assertEquals(new LegacyGlFog.Params(10f, 64f, 0.05f), LegacyGlFog.of(true, 10f, 200f));
+        LegacyGlFog.source(true, () -> null);
+        assertEquals(new LegacyGlFog.Params(10f, 200f, 1f), LegacyGlFog.of(true, 10f, 200f), "no state: the shader fog, GL's default density");
+        LegacyGlFog.source(true, null);
+    }
+
     @Test
     void materialAndLightProducts() {
         var s = new LegacyFixedState();

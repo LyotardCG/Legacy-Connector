@@ -96,6 +96,94 @@ class CommonGaps1192Test implements Opcodes {
     }
 
     @Test
+    void aRecipeImplementingALayerInterfaceGetsACategory() {
+        String itf = "legacyconnector/v1_20_1/net/minecraftforge/common/crafting/IShapedRecipe";
+        var shim = new org.kylepitcock.legacyconnector.loader.shim.ShimIndex(java.util.Map.of(itf, new org.kylepitcock.legacyconnector.loader.shim.ClassInfo(
+                itf, "java/lang/Object", java.util.List.of("net/minecraft/world/item/crafting/Recipe"), ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT)));
+        ClassNode n = cls("test/Shaped", "java/lang/Object", "net/minecraft/world/item/crafting/CraftingRecipe", itf);
+        Mc1201Hierarchy h = new Mc1201Hierarchy().shim(shim).add(n);
+        assertFalse(h.reachesUnknown(n.name));
+        Mc1201Migration.apply(n, h, Mc1201Tables.forSource("1.19.2"));
+        assertNotNull(find(n, "category", "()Lnet/minecraft/world/item/crafting/CraftingBookCategory;"));
+    }
+
+    @Test
+    void anOwnedEntityAnswersTheOwnableLevel() {
+        ClassNode n = cls("test/Summon", "net/minecraft/world/entity/monster/Monster", "net/minecraft/world/entity/OwnableEntity");
+        MethodNode level = find(migrate(n), "level", "()Lnet/minecraft/world/level/EntityGetter;");
+        assertNotNull(level);
+        assertEquals("ownerLevel", lastCall(level).name);
+    }
+
+    @Test
+    void aSummonOfAnotherJarWithALayerInterfaceAnswersTheOwnableLevel() {
+        // ars-like summon: a dolphin owned through another jar's interface, carrying the layer's INBTSerializable (renamed before the migration)
+        String nbt = "legacyconnector/v1_20_1/net/minecraftforge/common/util/INBTSerializable";
+        var shim = new org.kylepitcock.legacyconnector.loader.shim.ShimIndex(java.util.Map.of(nbt, new org.kylepitcock.legacyconnector.loader.shim.ClassInfo(
+                nbt, "java/lang/Object", java.util.List.of(), ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT)));
+        var peers = java.util.Map.of("test/ISummon", new org.kylepitcock.legacyconnector.loader.shim.ClassInfo(
+                "test/ISummon", "java/lang/Object", java.util.List.of("net/minecraft/world/entity/OwnableEntity"), ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT));
+        ClassNode n = cls("test/SummonDolphin", "net/minecraft/world/entity/animal/Dolphin", "net/minecraft/world/entity/PlayerRideableJumping",
+                "test/ISummon", nbt);
+        n.methods.add(method("getPassengersRidingOffset", "()D"));   // its bridge row marks the class with a layer interface before the defaults run
+        Mc1201Hierarchy h = new Mc1201Hierarchy().peers(peers).shim(shim).add(n);
+        assertFalse(h.reachesUnknown(n.name));
+        Mc1201Migration.apply(n, h, Mc1201Tables.forSource("1.19.2"));
+        assertTrue(n.interfaces.contains("org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPassengerOffsetSource"));
+        assertNotNull(find(n, "level", "()Lnet/minecraft/world/level/EntityGetter;"));
+    }
+
+    @Test
+    void aModsOwnConfigSpecAnswersNeoForgesSpec() {
+        String cc = "Lcom/electronwill/nightconfig/core/CommentedConfig;";
+        ClassNode n = cls("test/OwnSpec", "java/lang/Object", "net/neoforged/fml/config/IConfigSpec");
+        n.methods.add(method("acceptConfig", "(" + cc + ")V"));
+        n.methods.add(method("isCorrect", "(" + cc + ")Z"));
+        n.methods.add(method("correct", "(" + cc + ")I"));
+        n.methods.add(method("isEmpty", "()Z"));
+        migrate(n);
+        MethodNode accept = find(n, "acceptConfig", "(Lnet/neoforged/fml/config/IConfigSpec$ILoadedConfig;)V");
+        assertNotNull(accept);
+        boolean unwrapped = false;
+        for (AbstractInsnNode i : accept.instructions) if (i instanceof MethodInsnNode c && c.name.equals("loadedConfig")) unwrapped = true;
+        assertTrue(unwrapped);
+        assertNotNull(find(n, "isCorrect", "(Lcom/electronwill/nightconfig/core/UnmodifiableCommentedConfig;)Z"));
+        assertNotNull(find(n, "correct", "(" + cc + ")V"));
+        assertNotNull(find(n, "validateSpec", "(Lnet/neoforged/fml/config/ModConfig;)V"));
+    }
+
+    /**
+     * The same spec extending Night Config's UnmodifiableConfigWrapper (the loader ships the library; it depends on neither Minecraft nor FML): the
+     * bridge calls the mod's acceptConfig and forwards no super call to the wrapper, which never declares 1.21.1's acceptConfig.
+     */
+    @Test
+    void aConfigSpecOverANightConfigWrapperForwardsNoSuperCall() {
+        String cc = "Lcom/electronwill/nightconfig/core/CommentedConfig;";
+        String wrapper = "com/electronwill/nightconfig/core/utils/UnmodifiableConfigWrapper";
+        ClassNode n = cls("test/WrappedSpec", wrapper, "net/neoforged/fml/config/IConfigSpec");
+        n.methods.add(method("acceptConfig", "(" + cc + ")V"));
+        n.methods.add(method("isCorrect", "(" + cc + ")Z"));
+        n.methods.add(method("correct", "(" + cc + ")I"));
+        n.methods.add(method("isEmpty", "()Z"));
+        migrate(n);
+        MethodNode accept = find(n, "acceptConfig", "(Lnet/neoforged/fml/config/IConfigSpec$ILoadedConfig;)V");
+        assertNotNull(accept);
+        for (AbstractInsnNode i : accept.instructions) {
+            if (i instanceof MethodInsnNode c) assertFalse(c.getOpcode() == Opcodes.INVOKESPECIAL && c.owner.equals(wrapper), "super call into the wrapper: " + c.name);
+        }
+        assertEquals("(" + cc + ")V", lastCall(accept).desc);
+    }
+
+    @Test
+    void aContainerAnsweringItsNameSetterWithTheOldMethodGetsItBack() {
+        // a mod's furnace block entity implementing its own name-setter interface through 1.19.2's BaseContainerBlockEntity.setCustomName
+        ClassNode n = cls("test/KeypadFurnace", "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity", "test/INameSetter");
+        MethodNode set = find(migrate(n), "setCustomName", "(Lnet/minecraft/network/chat/Component;)V");
+        assertNotNull(set);
+        assertEquals("containerSetCustomName", lastCall(set).name);
+    }
+
+    @Test
     void aFluidsOldCanConvertToSourceAnswersTheLevelForm() {
         ClassNode n = cls("test/Concrete", "net/minecraft/world/level/material/FlowingFluid");
         n.methods.add(method("canConvertToSource", "()Z"));

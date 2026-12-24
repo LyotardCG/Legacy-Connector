@@ -319,6 +319,11 @@ public final class RecipeBridge1122 {
         return out;
     }
 
+    /** The ingredient JSON of one legacy stack (its item and subtype), for the rewrite of vanilla recipes. */
+    public static JsonElement ingredientOfStack(ItemStack stack) {
+        return ingredient(Ingredient.fromStacks(stack));
+    }
+
     private static JsonElement tag(String oreName) {
         TAG_NAMES.add(oreName);
         JsonObject j = new JsonObject();

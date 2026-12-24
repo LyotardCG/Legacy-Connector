@@ -21,13 +21,16 @@ import org.objectweb.asm.tree.MethodNode;
  * Forge 36/37 (1.16.5, 1.17.1) {@code @CapabilityInject(IFoo.class)} on static fields and static methods: Forge found them in the mod's scan data and
  * filled them when the capability was registered; Forge 38 removed the annotation ({@code CapabilityToken} replaced it). The end of the class
  * initializer (after the mod's own {@code FOO = null}) sets every annotated field to
- * {@code CapabilityInject1165.inject("a.b.IFoo", ThisClass.class)} and calls every annotated method with it when it is not null. The interface is named
- * by string: a class literal of an optional mod's interface would fail the initializer when that mod is missing.
+ * {@code CapabilityInject1165.injectField("a.b.IFoo", MethodHandles.lookup(), "FOO")} (the capability when it is registered already, else null and
+ * set at registration through the lookup) and hands every annotated method to {@code injectMethod} the same way. The interface is named by string: a
+ * class literal of an optional mod's interface would fail the initializer when that mod is missing.
  */
 final class CapabilityInjectPass {
     static final String HELPER = "org/kylepitcock/legacyconnector/v1_16_5/migrate/CapabilityInject1165";
     static final String CAPABILITY = "legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability";
-    static final String INJECT_DESC = "(Ljava/lang/String;Ljava/lang/Class;)L" + CAPABILITY + ";";
+    static final String LOOKUP = "Ljava/lang/invoke/MethodHandles$Lookup;";
+    static final String INJECT_FIELD_DESC = "(Ljava/lang/String;" + LOOKUP + "Ljava/lang/String;)L" + CAPABILITY + ";";
+    static final String INJECT_METHOD_DESC = "(Ljava/lang/String;" + LOOKUP + "Ljava/lang/String;Ljava/lang/String;)V";
 
     private CapabilityInjectPass() {}
 
@@ -53,7 +56,12 @@ final class CapabilityInjectPass {
             Type t = target(f.visibleAnnotations);
             if (t == null) t = target(f.invisibleAnnotations);
             if (t == null) continue;
-            load(node, code, t);
+            code.add(new LdcInsnNode(t.getClassName()));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/invoke/MethodHandles", "lookup", "()" + LOOKUP, false));
+            code.add(new LdcInsnNode(f.name));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "injectField", INJECT_FIELD_DESC, false));
+            Type ft = Type.getType(f.desc);
+            if (ft.getSort() == Type.OBJECT && !ft.getInternalName().equals(CAPABILITY)) code.add(new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, ft.getInternalName()));
             code.add(new FieldInsnNode(Opcodes.PUTSTATIC, node.name, f.name, f.desc));
             if ((f.access & Opcodes.ACC_FINAL) != 0 && f.value == null) f.access &= ~Opcodes.ACC_FINAL;
             n++;
@@ -63,21 +71,11 @@ final class CapabilityInjectPass {
             Type t = target(m.visibleAnnotations);
             if (t == null) t = target(m.invisibleAnnotations);
             if (t == null) continue;
-            LabelNode skip = new LabelNode();
-            load(node, code, t);
-            code.add(new InsnNode(Opcodes.DUP));
-            LabelNode call = new LabelNode();
-            code.add(new JumpInsnNode(Opcodes.IFNONNULL, call));
-            code.add(new InsnNode(Opcodes.POP));
-            code.add(new JumpInsnNode(Opcodes.GOTO, skip));
-            code.add(call);
-            Type param = Type.getArgumentTypes(m.desc)[0];
-            if (!param.getInternalName().equals(CAPABILITY)) code.add(new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, param.getInternalName()));
-            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, node.name, m.name, m.desc, (node.access & Opcodes.ACC_INTERFACE) != 0));
-            Type ret = Type.getReturnType(m.desc);
-            if (ret.getSize() == 1) code.add(new InsnNode(Opcodes.POP));
-            else if (ret.getSize() == 2) code.add(new InsnNode(Opcodes.POP2));
-            code.add(skip);
+            code.add(new LdcInsnNode(t.getClassName()));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "java/lang/invoke/MethodHandles", "lookup", "()" + LOOKUP, false));
+            code.add(new LdcInsnNode(m.name));
+            code.add(new LdcInsnNode(m.desc));
+            code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "injectMethod", INJECT_METHOD_DESC, false));
             n++;
         }
         if (n == 0) return 0;
@@ -95,14 +93,8 @@ final class CapabilityInjectPass {
             InsnList copy = i == returns.size() - 1 ? code : clone(code);
             clinit.instructions.insertBefore(returns.get(i), copy);
         }
-        clinit.maxStack = Math.max(clinit.maxStack, 3);
+        clinit.maxStack = Math.max(clinit.maxStack, 4);
         return n;
-    }
-
-    private static void load(ClassNode node, InsnList code, Type t) {
-        code.add(new LdcInsnNode(t.getClassName()));
-        code.add(new LdcInsnNode(Type.getObjectType(node.name)));
-        code.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "inject", INJECT_DESC, false));
     }
 
     private static InsnList clone(InsnList code) {

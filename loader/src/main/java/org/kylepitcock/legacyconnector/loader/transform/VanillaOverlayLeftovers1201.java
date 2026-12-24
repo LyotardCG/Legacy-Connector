@@ -37,7 +37,7 @@ final class VanillaOverlayLeftovers1201 {
 
     /** @return the number of references pointed at the shim enum */
     static int apply(ClassNode node) {
-        int n = 0;
+        int n = mixinTarget(node);
         for (FieldNode f : node.fields) {
             if (f.desc.contains(NATIVE_DESC)) {
                 f.desc = f.desc.replace(NATIVE_DESC, SHIM_DESC);
@@ -112,6 +112,33 @@ final class VanillaOverlayLeftovers1201 {
                         }
                     }
                     if (touched) n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * A mixin into Forge's enum (GlitchCore replaces the renderers of FOOD_LEVEL, AIR_LEVEL and FROSTBITE in its constructor) targets the shim's enum, which
+     * keeps Forge's constructor and {@code overlay} field; NeoForge's class of constants has neither.
+     */
+    private static int mixinTarget(ClassNode node) {
+        int n = 0;
+        for (java.util.List<org.objectweb.asm.tree.AnnotationNode> list : java.util.Arrays.asList(node.visibleAnnotations, node.invisibleAnnotations)) {
+            if (list == null) continue;
+            for (org.objectweb.asm.tree.AnnotationNode a : list) {
+                if (!a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;") || a.values == null) continue;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) {
+                    if (!(a.values.get(i + 1) instanceof java.util.List<?> l)) continue;
+                    java.util.List<Object> out = new java.util.ArrayList<>(l);
+                    for (int j = 0; j < out.size(); j++) {
+                        Object v = out.get(j);
+                        if ("value".equals(a.values.get(i)) && v instanceof Type t && t.getInternalName().equals(NATIVE)) out.set(j, Type.getObjectType(SHIM));
+                        else if ("targets".equals(a.values.get(i)) && v instanceof String str && str.replace('.', '/').equals(NATIVE)) out.set(j, SHIM.replace('/', '.'));
+                        else continue;
+                        n++;
+                    }
+                    a.values.set(i + 1, out);
                 }
             }
         }

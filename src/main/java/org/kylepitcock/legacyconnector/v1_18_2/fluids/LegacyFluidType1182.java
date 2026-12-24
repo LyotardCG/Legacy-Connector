@@ -21,6 +21,8 @@ import net.neoforged.neoforge.fluids.FluidType;
  */
 public final class LegacyFluidType1182 extends FluidType {
     private final FluidAttributes1182 attributes;
+    /** Forge 36 to 40 {@code Properties.canMultiply()}: the fluid's sources make new sources, as water's do (NeoForge: the type's). */
+    volatile boolean multiplies;
 
     LegacyFluidType1182(FluidAttributes1182 attributes) {
         super(properties(attributes));
@@ -37,6 +39,17 @@ public final class LegacyFluidType1182 extends FluidType {
         if (a.getFillSound() != null) p.sound(SoundActions.BUCKET_FILL, a.getFillSound());
         if (a.getEmptySound() != null) p.sound(SoundActions.BUCKET_EMPTY, a.getEmptySound());
         return p;
+    }
+
+    @Override
+    public boolean canConvertToSource(net.minecraft.world.level.material.FluidState state, net.minecraft.world.level.LevelReader reader,
+            net.minecraft.core.BlockPos pos) {
+        return multiplies;
+    }
+
+    @Override
+    public boolean canConvertToSource(net.neoforged.neoforge.fluids.FluidStack stack) {
+        return multiplies;
     }
 
     public FluidAttributes1182 attributes() {

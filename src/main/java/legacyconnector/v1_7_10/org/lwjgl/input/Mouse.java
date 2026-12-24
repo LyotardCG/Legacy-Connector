@@ -8,6 +8,7 @@ public class Mouse {
         try {
             // LWJGL 2 answered false for a button the device does not have; mods poll key bindings on mouse buttons by their negative key code (#393)
             if (button < 0 || button > org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LAST) return false;
+            if (org.kylepitcock.legacyconnector.core.input.MouseButtons.forced(button)) return true;
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getWindow() == null) return false;
             if (org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), button) == org.lwjgl.glfw.GLFW.GLFW_PRESS) return true;
@@ -152,11 +153,39 @@ public class Mouse {
     }
 
     public static int getEventButton() {
-        return eventButton;
+        return eventButton == -1 && readBuffer.hasRemaining() ? heldButton : eventButton;
     }
 
     public static boolean getEventButtonState() {
-        return eventButtonState;
+        return eventButton == -1 && readBuffer.hasRemaining() ? heldState : eventButtonState;
+    }
+
+    /**
+     * LWJGL 2's buffer of mouse events read from the device and not yet taken by {@link #next}. Mods peek at it by reflection while a screen
+     * draws, to tell whether a mouse event arrived, and then read that event through {@code getEventButton}, {@code getEventButtonState} and
+     * {@code getEventDWheel}. Modern input arrives as callbacks: a button or wheel event a legacy screen handled leaves one byte here, and its
+     * values readable, until that frame's screen draw ends ({@link #mcc$frameDrawn}).
+     */
+    private static final java.nio.ByteBuffer readBuffer = java.nio.ByteBuffer.allocate(1).limit(0);
+    private static volatile int heldButton = -1;
+    private static volatile boolean heldState;
+    private static volatile int heldWheel;
+
+    /** A mouse event a legacy screen handled stays pending until the screen's next draw ends. */
+    public static void mcc$holdEvent(int button, boolean state, int dwheel) {
+        heldButton = button;
+        heldState = state;
+        heldWheel = dwheel;
+        readBuffer.clear();
+    }
+
+    /** The end of a screen draw: the held event is consumed. */
+    public static void mcc$frameDrawn() {
+        if (!readBuffer.hasRemaining()) return;
+        readBuffer.limit(0);
+        heldButton = -1;
+        heldState = false;
+        heldWheel = 0;
     }
 
     /** While a legacy screen handles one mouse event ({@code GuiScreen.handleMouseInput}), its own wheel movement (0 for clicks). */
@@ -169,7 +198,8 @@ public class Mouse {
     }
 
     public static int getEventDWheel() {
-        return inScreenEvent ? eventWheel : wheel;
+        if (inScreenEvent) return eventWheel;
+        return heldWheel != 0 && readBuffer.hasRemaining() ? heldWheel : wheel;
     }
 
     /** Moves the pointer to (x, y) in window pixels, y from the bottom (LWJGL 2's origin). */

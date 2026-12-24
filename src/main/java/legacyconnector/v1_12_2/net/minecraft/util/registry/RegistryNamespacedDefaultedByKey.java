@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.util.registry;
 
-/** A namespaced registry whose lookups of unknown names give the default entry. */
+/** A namespaced registry whose lookups of unknown names give the default entry (none for a null key: Forge's non-defaulted wrapper). */
 public class RegistryNamespacedDefaultedByKey<K, V> extends RegistryNamespaced<K, V> {
     private final K defaultValueKey;
     private V defaultValue;
@@ -14,19 +14,26 @@ public class RegistryNamespacedDefaultedByKey<K, V> extends RegistryNamespaced<K
         return new RegistryNamespacedDefaultedByKey(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("air"));
     }
 
+    /** Fails when the default value was never registered (1.12.2: "Missing default of DefaultedMappedRegistry"). */
+    public void validateKey() {
+        if (defaultValue == null && (defaultValueKey == null || getObject(defaultValueKey) == null)) {
+            throw new NullPointerException("Missing default of DefaultedMappedRegistry: " + defaultValueKey);
+        }
+    }
+
     public RegistryNamespacedDefaultedByKey(K defaultValueKey) {
         this.defaultValueKey = defaultValueKey;
     }
 
     @Override
     public synchronized void putObject(K key, V value) {
-        if (defaultValueKey.equals(key)) defaultValue = value;
+        if (defaultValueKey != null && defaultValueKey.equals(key)) defaultValue = value;
         super.putObject(key, value);
     }
 
     @Override
     public synchronized void register(int id, K key, V value) {
-        if (defaultValueKey.equals(key)) defaultValue = value;
+        if (defaultValueKey != null && defaultValueKey.equals(key)) defaultValue = value;
         super.register(id, key, value);
     }
 

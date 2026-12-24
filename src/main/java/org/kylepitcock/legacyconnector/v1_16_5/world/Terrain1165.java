@@ -126,8 +126,30 @@ public record Terrain1165(String output, boolean amplified, String source, int c
 
     @Override
     public DensityFunction mapAll(Visitor visitor) {
-        return visitor.apply(new Terrain1165(output, amplified, source, checkerShift, biomes, temperature.mapAll(visitor), humidity.mapAll(visitor),
+        return visitor.apply(new Terrain1165(output, amplified, source, checkerShift, current(biomes), temperature.mapAll(visitor), humidity.mapAll(visitor),
                 altitude.mapAll(visitor), weirdness.mapAll(visitor)));
+    }
+
+    /**
+     * The entries with the depth and scale recorded for their biomes now (a level's random state maps every function once it is built, after the
+     * biomes loaded): 1.16 Forge's {@code BiomeLoadingEvent.setDepth}/{@code setScale} changed the biome the terrain was then made from. The list is
+     * kept when nothing changed.
+     */
+    static List<Entry> current(List<Entry> biomes) {
+        List<Entry> out = null;
+        for (int i = 0; i < biomes.size(); i++) {
+            Entry e = biomes.get(i);
+            float[] r = BiomeTerrain1165.recorded(e.biome());
+            float depth = r != null && !Float.isNaN(r[0]) ? r[0] : e.depth();
+            float scale = r != null && !Float.isNaN(r[1]) ? r[1] : e.scale();
+            if (depth == e.depth() && scale == e.scale()) {
+                if (out != null) out.add(e);
+                continue;
+            }
+            if (out == null) out = new java.util.ArrayList<>(biomes.subList(0, i));
+            out.add(new Entry(e.biome(), depth, scale, e.t(), e.h(), e.a(), e.w(), e.o()));
+        }
+        return out == null ? biomes : List.copyOf(out);
     }
 
     @Override

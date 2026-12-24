@@ -110,6 +110,90 @@ class GuardedReloadListenersTest {
         assertEquals(1, late.get());
     }
 
+    /** A barrier like Minecraft's: completes when every listener has passed it. */
+    private static final class SharedBarrier implements PreparableReloadListener.PreparationBarrier {
+        private final CompletableFuture<Void> all = new CompletableFuture<>();
+        private int waiting;
+
+        SharedBarrier(int listeners) {
+            waiting = listeners;
+        }
+
+        @Override
+        public synchronized <T> CompletableFuture<T> wait(T value) {
+            if (--waiting == 0) all.complete(null);
+            return all.thenApply(x -> value);
+        }
+    }
+
+    private static final class Works implements PreparableReloadListener {
+        final java.util.List<String> log;
+
+        Works(java.util.List<String> log) {
+            this.log = log;
+        }
+
+        @Override
+        public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources, ProfilerFiller p, ProfilerFiller a, Executor bg, Executor game) {
+            return CompletableFuture.runAsync(() -> log.add("prepared"), bg).thenCompose(barrier::wait).thenRunAsync(() -> log.add("applied"), game);
+        }
+    }
+
+    private static final class FailsPreparing implements PreparableReloadListener {
+        @Override
+        public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources, ProfilerFiller p, ProfilerFiller a, Executor bg, Executor game) {
+            return CompletableFuture.<Void>supplyAsync(() -> {
+                throw new IllegalArgumentException("Trailing slash in path flywheel/shaders/");
+            }, bg).thenCompose(barrier::wait);
+        }
+    }
+
+    private static final class Recursing implements PreparableReloadListener {
+        @Override
+        public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager resources, ProfilerFiller p, ProfilerFiller a, Executor bg, Executor game) {
+            return reload(barrier, resources, p, a, bg, game);
+        }
+    }
+
+    /** Every listener started together on one barrier, as SimpleReloadInstance does; the reload is all of them (fail-fast). */
+    private static CompletableFuture<java.util.List<Void>> reloadTogether(java.util.List<PreparableReloadListener> listeners) {
+        SharedBarrier barrier = new SharedBarrier(listeners.size());
+        java.util.List<CompletableFuture<Void>> futures = new java.util.ArrayList<>();
+        for (PreparableReloadListener l : listeners) {
+            futures.add(l.reload(barrier, ResourceManager.Empty.INSTANCE, InactiveProfiler.INSTANCE, InactiveProfiler.INSTANCE, Runnable::run, Runnable::run));
+        }
+        return net.minecraft.Util.sequenceFailFast(futures);
+    }
+
+    @Test
+    void theOtherListenersPrepareAndApplyWhenOneFails() throws Exception {
+        for (PreparableReloadListener bad : java.util.List.of(new FailsPreparing(), new FailsAfterBarrier(), new Throwing(), new Recursing())) {
+            java.util.List<String> log = new java.util.ArrayList<>();
+            reloadTogether(java.util.List.of(GuardedReloadListeners.guardFor(bad, "somemod"), new Works(log))).get(5, TimeUnit.SECONDS);
+            assertEquals(java.util.List.of("prepared", "applied"), log, bad.getClass().getSimpleName() + ": the reload completes, the other listener ran");
+        }
+    }
+
+    @Test
+    void anUnguardedListenerStillFailsTheReload() {
+        java.util.List<String> log = new java.util.ArrayList<>();
+        assertTrue(reloadTogether(java.util.List.of(new Works(log), new FailsAfterBarrier())).isCompletedExceptionally());
+    }
+
+    @Test
+    void aTranslatedJarTheModuleTestMissesIsStillGuarded() {
+        var saved = GuardedReloadListeners.translatedOwner;
+        try {
+            GuardedReloadListeners.translatedOwner = c -> c == FailsPreparing.class ? "nested" : null;
+            PreparableReloadListener nested = new FailsPreparing();
+            assertNotSame(nested, GuardedReloadListeners.guard(nested), "owned by a translated mod: guarded");
+            PreparableReloadListener other = new Works(new java.util.ArrayList<>());
+            assertSame(other, GuardedReloadListeners.guard(other), "not translated: left alone");
+        } finally {
+            GuardedReloadListeners.translatedOwner = saved;
+        }
+    }
+
     @Test
     void synchronousErrorsAreContained() throws Exception {
         AtomicInteger waits = new AtomicInteger();

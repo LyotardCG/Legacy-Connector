@@ -90,4 +90,31 @@ class BiomePlacementTest {
         }
         assertEquals(java.util.Set.of("test:a", "test:b"), seen);
     }
+
+    private static Climate.ParameterPoint eroded(long erosionMin, long erosionMax) {
+        Climate.Parameter zero = new Climate.Parameter(0, 0);
+        return new Climate.ParameterPoint(zero, new Climate.Parameter(-100, 100), zero, new Climate.Parameter(erosionMin, erosionMax), zero, zero, 0L);
+    }
+
+    /** Loss row 103: a legacy biome's hill variant takes the biome's points on hilly terrain (erosion bands 1 and 2), the biome keeps the rest. */
+    @Test
+    void aHillVariantTakesTheHillyPointsOfItsBiome() {
+        var hill = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("test", "legacy_hills"));
+        List<Pair<Climate.ParameterPoint, String>> base = List.of(
+                Pair.of(eroded(-7800, -3750), "minecraft:plains"),  // band 1
+                Pair.of(eroded(-3750, -2225), "minecraft:plains"),  // band 2
+                Pair.of(eroded(-10000, -7800), "minecraft:plains"), // band 0: peaks
+                Pair.of(eroded(500, 4500), "minecraft:plains"));    // band 4: flat
+        var entries = List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10).withHill(hill));
+        var region = BiomePlacement.region(base, entries, 0, 1, keyMap()::get, key -> key.location().toString(), 1.0);
+        assertEquals(List.of("test:legacy_hills", "test:legacy_hills", "test:legacy_plains", "test:legacy_plains"),
+                region.stream().map(Pair::getSecond).toList());
+        var plain = BiomePlacement.region(base, List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10)), 0, 1, keyMap()::get,
+                key -> key.location().toString(), 1.0);
+        assertTrue(plain.stream().allMatch(p -> p.getSecond().equals("test:legacy_plains")), "no variant: the biome keeps every point");
+        // the safety-net overlay: the biome's humidity pieces on hilly points are the variant's
+        var blended = BiomePlacement.blend(base, entries, keyMap()::get, key -> key.location().toString(), 1.0);
+        assertEquals(2, blended.stream().filter(p -> p.getSecond().equals("test:legacy_hills")).count());
+        assertEquals(2, blended.stream().filter(p -> p.getSecond().equals("test:legacy_plains")).count());
+    }
 }

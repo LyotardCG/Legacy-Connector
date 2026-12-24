@@ -1,0 +1,100 @@
+# #151: a HeroPack of Fisk's Superheroes. A small test pack (written by the scenario: a suit with its own "lctest" renderer, textures
+# and item icons, copied from a built-in suit, and equipment NBT "{Dual:1,Maker:lctest:forge}") is loaded through Fisk's own client reload.
+# 1.7.10's JsonToNBT read an unquoted value up to the next comma (the modern parser stopped at the second colon: the equipment lost its
+# tag). Fisk serves HeroPack files from its own resource pack class (ModContainer.getCustomResourcePackClass), which 1.7.10 kept among
+# the game's packs: legacy lookups did not ask it (the suit's renderer was missing: Fisk's fallback model), textures bound by name were
+# missing, and the modern atlas could not list the pack's icons. Judge the shots: the player wears the Deathstroke-coloured suit (orange
+# and black), not Fisk's fallback model, and the hotbar shows the suit's helmet icon (an animated one, from a built-in suit, with its .mcmeta), not the missing-texture
+# checkerboard.
+mods: 1.7.10 FiskHeroes-1.7.10-2.4.0
+wait 60
+cmd /time set noon
+cmd /gamerule doDaylightCycle false
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 154 6 minecraft:air
+cmd /tp @s 0.5 149 0.5 180 10
+expect ^pack written$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var E=cl.loadClass('com.fiskmods.heroes.pack.HeroPackEngine');var eng=E.getField('INSTANCE').get(null);var H=cl.loadClass('com.fiskmods.heroes.common.hero.Hero');var Str=Java.type('java.lang.String');var dir=eng.getPackDir().toPath().resolve('lctest');var F=Java.type('java.nio.file.Files');var UTF=Java.type('java.nio.charset.StandardCharsets').UTF_8;var RE=Java.type('java.nio.file.StandardCopyOption').REPLACE_EXISTING;function w(p,t){var f=dir.resolve(p);F.createDirectories(f.getParent());F.write(f,new Str(t).getBytes(UTF));}function c(from,to){var f=dir.resolve(to);F.createDirectories(f.getParent());var i=E.getClassLoader().getResourceAsStream(from);if(i==null)throw 'no '+from;F.copy(i,f,RE);i.close();}w('heropack.json','{"domain":"lctest","name":"LC Test","version":1,"packFormat":1}');w('assets/lctest/data/heroes/lc_suit.js',"function init(hero){hero.setName(\"LC Test Suit\");hero.setTier(1);hero.setHelmet(\"item.superhero_armor.piece.helmet\");hero.setChestplate(\"item.superhero_armor.piece.chestpiece\");hero.setLeggings(\"item.superhero_armor.piece.pants\");hero.setBoots(\"item.superhero_armor.piece.boots\");hero.addPrimaryEquipment(\"fiskheroes:katana{Dual:1,Maker:lctest:forge}\", true);}");w('assets/lctest/renderers/heroes/lc_suit.js','extend("fiskheroes:hero_basic");loadTextures({"layer1":"lctest:lc_layer1","layer2":"lctest:lc_layer2"});');c('assets/fiskheroes/textures/heroes/deathstroke_dceu_layer1.png','assets/lctest/textures/heroes/lc_layer1.png');c('assets/fiskheroes/textures/heroes/deathstroke_dceu_layer2.png','assets/lctest/textures/heroes/lc_layer2.png');for(var n=1;n<4;n++)c('assets/fiskheroes/textures/items/heroes/deathstroke_dceu_'+n+'.png','assets/lctest/textures/items/heroes/lc_suit_'+n+'.png');c('assets/fiskheroes/textures/items/heroes/savitar_rgb_0.png','assets/lctest/textures/items/heroes/lc_suit_0.png');c('assets/fiskheroes/textures/items/heroes/savitar_rgb_0.png.mcmeta','assets/lctest/textures/items/heroes/lc_suit_0.png.mcmeta');return 'pack written';}catch(e){return 'err '+e;}})()
+expect ^reloaded :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var E=cl.loadClass('com.fiskmods.heroes.pack.HeroPackEngine');var eng=E.getField('INSTANCE').get(null);var H=cl.loadClass('com.fiskmods.heroes.common.hero.Hero');var Str=Java.type('java.lang.String');var S=cl.loadClass('com.fiskmods.heroes.pack.HeroPackEngine$ResourceReloadScope');var n=eng.reloadClient(S.getField('ALL').get(null),false);return 'reloaded '+n;}catch(e){return 'err '+e;}})()
+wait 40
+expect ^hero lctest:lc_suit equipment 1 lctest:forge$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var E=cl.loadClass('com.fiskmods.heroes.pack.HeroPackEngine');var eng=E.getField('INSTANCE').get(null);var H=cl.loadClass('com.fiskmods.heroes.common.hero.Hero');var Str=Java.type('java.lang.String');var h=H.getMethod('getHeroFromName',Str.class).invoke(null,'lctest:lc_suit');if(h==null)return 'no hero';var eq=h.getEquipmentStacks();var t=eq.size()>0?eq.get(0).getTagCompound():null;return 'hero lctest:lc_suit equipment '+eq.size()+' '+(t==null?'none':t.getString('Maker'));}catch(e){return 'err '+e;}})()
+expect ^equipped 4$ :: (function(){var r='none';server.executeBlocking(function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var E=cl.loadClass('com.fiskmods.heroes.pack.HeroPackEngine');var eng=E.getField('INSTANCE').get(null);var H=cl.loadClass('com.fiskmods.heroes.common.hero.Hero');var Str=Java.type('java.lang.String');var IA=cl.loadClass('com.fiskmods.heroes.common.hero.ItemHeroArmor');var It=cl.loadClass('legacyconnector.v1_7_10.net.minecraft.item.Item');var h=H.getMethod('getHeroFromName',Str.class).invoke(null,'lctest:lc_suit');var create=IA.getMethod('create',It,H,Java.type('boolean').class);var p=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge').wrap(server.getPlayerList().getPlayers().get(0));var k=0;for(var i=0;i<4;i++){var it=h.getItem(i);if(it==null)continue;p.setCurrentItemOrArmor(4-i,create.invoke(null,it,h,false));k++;}r='equipped '+k;}catch(e){r='err '+e;}});return r;})()
+expect ^camera$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'camera';})()
+wait 40
+shot heropack-suit
+expect ^reloading$ :: (function(){mc.reloadResourcePacks();return 'reloading';})()
+wait 200
+expect ^icons lctest:items/heroes/lc_suit_0 lctest:items/heroes/lc_suit_1 lctest:items/heroes/lc_suit_2 lctest:items/heroes/lc_suit_3 animated true$ :: (function(){try{var IM=Java.type('net.minecraft.world.inventory.InventoryMenu');var m=mc.getModelManager().getAtlas(IM.BLOCK_ATLAS).getTextures();var out=[];var it=m.keySet().iterator();while(it.hasNext()){var k=String(it.next());if(k.indexOf('lctest:')==0)out.push(k);}var t=m.get(Java.type('net.minecraft.resources.ResourceLocation').parse('lctest:items/heroes/lc_suit_0')).contents().createTicker();var anim=t!=null;if(t!=null)t.close();out.sort();return 'icons '+out.join(' ')+' animated '+anim;}catch(x){return 'icons err '+x;}})()
+cmd /item replace entity @s hotbar.0 from entity @s armor.head
+slot 0
+wait 20
+shot heropack-icon
+# Flight (#151): Falcon's suit has controlled flight; a double tap of jump starts it (Fisk's own key toggle) and Fisk's travel hook then moves
+# the player. The hook acts only for an entity that 1.7.10's isClientWorld() calls its own (the server's copy, and the local player:
+# EntityClientPlayerMP answered true); the client's player answered false, so the player fell back down under vanilla gravity at once.
+# Flight must end when the suit comes off.
+cmd /gamemode survival
+cmd /clear @s
+cmd /tp @s 0.5 149 0.5 180 10
+expect ^camera back$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').FIRST_PERSON);return 'camera back';})()
+expect ^flight suit 4$ :: (function(){var r='none';server.executeBlocking(function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var H=cl.loadClass('com.fiskmods.heroes.common.hero.Hero');var IA=cl.loadClass('com.fiskmods.heroes.common.hero.ItemHeroArmor');var It=cl.loadClass('legacyconnector.v1_7_10.net.minecraft.item.Item');var h=H.getMethod('getHeroFromName',Java.type('java.lang.String').class).invoke(null,'fiskheroes:falcon');var create=IA.getMethod('create',It,H,Java.type('boolean').class);var p=EB.wrap(server.getPlayerList().getPlayers().get(0));var k=0;for(var i=0;i<4;i++){var it=h.getItem(i);if(it==null)continue;p.setCurrentItemOrArmor(4-i,create.invoke(null,it,h,false));k++;}r='flight suit '+k;}catch(e){r='err '+e;}});return r;})()
+wait 20
+expect ^double tap$ :: (function(){var k=mc.options.keyJump;var t=new java.lang.Thread(function(){k.setDown(true);java.lang.Thread.sleep(120);k.setDown(false);java.lang.Thread.sleep(120);k.setDown(true);java.lang.Thread.sleep(120);k.setDown(false);});t.setDaemon(true);t.start();return 'double tap';})()
+wait 40
+expect ^flying client true server true air true$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var F=cl.loadClass('com.fiskmods.heroes.common.data.var.Vars').getField('FLYING').get(null);return 'flying client '+F.get(EB.wrap(mc.player))+' server '+F.get(EB.wrap(server.getPlayerList().getPlayers().get(0)))+' air '+(mc.player.getY()>150.5);}catch(x){return 'flying err '+x;}})()
+shot flight-up
+# Steering and boost (#151): Fisk's travel hook flies the player along the look (yaw and pitch); the sprint key boosts it. A boosted turn banks
+# the camera: Fisk's coremod turns the view with GL calls right before EntityRenderer.orientCamera (FlightMouseManager's roll, camera shake),
+# a place that had no equivalent (the camera never banked).
+look 180 0
+wait 5
+expect ^mark n$ :: (function(){var p=mc.player;java.lang.System.getProperties().put('lc.p',[p.getX(),p.getY(),p.getZ()]);return 'mark n';})()
+walk forward 20
+wait 2
+expect ^north true :: (function(){var p=mc.player;var a=java.lang.System.getProperties().get('lc.p');var dx=p.getX()-a[0],dy=p.getY()-a[1],dz=p.getZ()-a[2];java.lang.System.getProperties().put('lc.d.north',Math.sqrt(dx*dx+dy*dy+dz*dz));return 'north '+(dz<-5&&Math.abs(dx)<1)+' dx '+dx.toFixed(1)+' dy '+dy.toFixed(1)+' dz '+dz.toFixed(1);})()
+look 90 0
+wait 5
+expect ^mark w$ :: (function(){var p=mc.player;java.lang.System.getProperties().put('lc.p',[p.getX(),p.getY(),p.getZ()]);return 'mark w';})()
+walk forward 20
+wait 2
+expect ^west true :: (function(){var p=mc.player;var a=java.lang.System.getProperties().get('lc.p');var dx=p.getX()-a[0],dy=p.getY()-a[1],dz=p.getZ()-a[2];java.lang.System.getProperties().put('lc.d.west',Math.sqrt(dx*dx+dy*dy+dz*dz));return 'west '+(dx<-5&&Math.abs(dz)<1)+' dx '+dx.toFixed(1)+' dy '+dy.toFixed(1)+' dz '+dz.toFixed(1);})()
+look 180 -45
+wait 5
+expect ^mark u$ :: (function(){var p=mc.player;java.lang.System.getProperties().put('lc.p',[p.getX(),p.getY(),p.getZ()]);return 'mark u';})()
+walk forward 20
+wait 2
+expect ^up true :: (function(){var p=mc.player;var a=java.lang.System.getProperties().get('lc.p');var dx=p.getX()-a[0],dy=p.getY()-a[1],dz=p.getZ()-a[2];java.lang.System.getProperties().put('lc.d.up',Math.sqrt(dx*dx+dy*dy+dz*dz));return 'up '+(dy>2&&dz<-2)+' dx '+dx.toFixed(1)+' dy '+dy.toFixed(1)+' dz '+dz.toFixed(1);})()
+look 180 0
+wait 5
+expect ^mark b$ :: (function(){var p=mc.player;java.lang.System.getProperties().put('lc.p',[p.getX(),p.getY(),p.getZ()]);return 'mark b';})()
+walk forward 20 sprint
+wait 2
+expect ^boost true :: (function(){var p=mc.player;var a=java.lang.System.getProperties().get('lc.p');var dx=p.getX()-a[0],dy=p.getY()-a[1],dz=p.getZ()-a[2];java.lang.System.getProperties().put('lc.d.boost',Math.sqrt(dx*dx+dy*dy+dz*dz));return 'boost '+(java.lang.System.getProperties().get('lc.d.boost')>2*java.lang.System.getProperties().get('lc.d.north'))+' dx '+dx.toFixed(1)+' dy '+dy.toFixed(1)+' dz '+dz.toFixed(1);})()
+expect ^banking :: (function(){var cam=mc.gameRenderer.getMainCamera();var o=mc.options;var max=[0];var t=new java.lang.Thread(function(){o.keyUp.setDown(true);o.keySprint.setDown(true);for(var i=0;i<60;i++){mc.execute(function(){mc.player.setYRot(mc.player.getYRot()+3);var r=Math.abs(cam.getRoll());if(r>max[0])max[0]=r;});java.lang.Thread.sleep(25);}o.keyUp.setDown(false);o.keySprint.setDown(false);java.lang.System.getProperties().put('lc.bank',max[0]);});t.setDaemon(true);t.start();return 'banking';})()
+wait 60
+expect ^bank true :: (function(){var r=java.lang.System.getProperties().get('lc.bank');return 'bank '+(r!=null&&r>1)+' max roll '+(r==null?'none':r.toFixed(2));})()
+shot flight-bank
+# back over the platform before the suit comes off (the flight above went far and high)
+cmd /tp @s 0.5 149.5 0.5 180 10
+wait 10
+cmd /clear @s
+wait 40
+expect ^flying client false server false air (true|false)$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var F=cl.loadClass('com.fiskmods.heroes.common.data.var.Vars').getField('FLYING').get(null);return 'flying client '+F.get(EB.wrap(mc.player))+' server '+F.get(EB.wrap(server.getPlayerList().getPlayers().get(0)))+' air '+(mc.player.getY()>150.5);}catch(x){return 'flying err '+x;}})()
+wait 60
+expect ^flying client false server false air false$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var F=cl.loadClass('com.fiskmods.heroes.common.data.var.Vars').getField('FLYING').get(null);return 'flying client '+F.get(EB.wrap(mc.player))+' server '+F.get(EB.wrap(server.getPlayerList().getPlayers().get(0)))+' air '+(mc.player.getY()>150.5);}catch(x){return 'flying err '+x;}})()
+# Suit slider (#151): with more than one HeroPack, Fisk adds its pack filter button to the creative inventory (InitGuiEvent.Post, only when the
+# screen is a GuiContainerCreative, shown while its suits tab is selected); the button cycles the filter and reopens the screen, and 1.7.10 listed
+# the selected tab again on opening. The modern creative screen had a plain stand-in (no button), and its tab contents were built once.
+cmd /gamemode creative
+expect ^suits tab true$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var CTB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge');var legacy=cl.loadClass('com.fiskmods.heroes.FiskHeroes').getField('TAB_SUITS').get(null);var id=CTB.modernTabId(legacy);var tab=Java.type('net.minecraft.core.registries.BuiltInRegistries').CREATIVE_MODE_TAB.get(id);var S=Java.type('net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen');var scr=new S(mc.player,mc.player.connection.enabledFeatures(),true);mc.setScreen(scr);var m=S.class.getDeclaredMethod('selectTab',Java.type('net.minecraft.world.item.CreativeModeTab').class);m.setAccessible(true);m.invoke(scr,tab);java.lang.System.getProperties().put('lc.suittab',tab);return 'suits tab '+(tab.getDisplayItems().size()>0);}catch(x){return 'err '+x;}})()
+wait 20
+expect ^filter button visible true$ :: (function(){try{var out='no filter button';var it=mc.screen.children().iterator();while(it.hasNext()){var w=it.next();if(w.getClass().getName().indexOf('ButtonWidget')<0)continue;var f=w.getClass().getDeclaredField('button');f.setAccessible(true);var b=f.get(w);if(b!=null&&b.getClass().getName()=='com.fiskmods.heroes.client.gui.GuiSuitFilterButton'){out='filter button visible '+b.isVisible();java.lang.System.getProperties().put('lc.filterbtn',b);}}return out;}catch(x){return 'err '+x;}})()
+shot heropack-slider
+expect ^cycled true filter true listing changed true screen true$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var b=java.lang.System.getProperties().get('lc.filterbtn');var tab=java.lang.System.getProperties().get('lc.suittab');var before=tab.getDisplayItems().size();var LM=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').getMinecraft();var r=b.mousePressed(LM,b.xPosition+1,b.yPosition+1);var f=cl.loadClass('com.fiskmods.heroes.CreativeTabFiskHeroes').getField('filter').get(null);var after=tab.getDisplayItems().size();return 'cycled '+r+' filter '+(f!=null)+' listing changed '+(after!=before&&after>0)+' screen '+(mc.screen instanceof Java.type('net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen'));}catch(x){var e=x;while(e.getCause&&e.getCause()!=null)e=e.getCause();return 'err '+e;}})()
+wait 20
+shot heropack-slider-filtered
+# 1.7.10 listed a tab again on every tab click too: with the filter cleared by hand, switching to another tab and back shows the whole listing again
+expect ^tab click relists true$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var tab=java.lang.System.getProperties().get('lc.suittab');var filtered=tab.getDisplayItems().size();cl.loadClass('com.fiskmods.heroes.CreativeTabFiskHeroes').getField('filter').set(null,null);var S=Java.type('net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen');var CT=Java.type('net.minecraft.world.item.CreativeModeTab');var m=S.class.getDeclaredMethod('selectTab',CT.class);m.setAccessible(true);var other=Java.type('net.minecraft.world.item.CreativeModeTabs').getDefaultTab();m.invoke(mc.screen,other);m.invoke(mc.screen,tab);var all=tab.getDisplayItems().size();return 'tab click relists '+(all>filtered);}catch(x){var e=x;while(e.getCause&&e.getCause()!=null)e=e.getCause();return 'err '+e;}})()
+expect ^closed$ :: (function(){mc.setScreen(null);return 'closed';})()
+logabsent binds the texture lctest:
+logabsent Using fallback Hero model for lctest
+logabsent Legacy resource lctest:

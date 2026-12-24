@@ -3,6 +3,7 @@
 javac accepts a supertype (HitResult for a call returning BlockHitResult), but Mixin refuses the handler at class load and the game
 does not start (2026-12-10, ArrowCollisionHookMixin). Run: py -3 tools/dev/check_mixin_wrap_types.py (exit 1 on a mismatch).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import os
 import re
 import sys

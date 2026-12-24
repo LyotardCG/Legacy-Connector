@@ -216,9 +216,11 @@ public final class ClientGui {
         // FML's server did nothing for a GUI without a server element; the client had opened it from its own right click already.
         // Opening it again made a second screen (Witchery's books: the first one closed and sent its page state, the second
         // replaced it) and, for a handler that reads state the first one changed, a different book.
+        // y may differ by up to 2: a mod that passes the player's own (int) posY (a 1.4.7 recipe item) reads feet + eye height
+        // (1.62) on the client and the feet on the server, as in 1.7.10, so the two sides name different blocks for the same GUI.
         Object[] last = lastClientOnly;
         if (last != null && System.currentTimeMillis() - lastClientOnlyAt < 2000 && last[0] == handler && last[1].equals(id) && last[2].equals(x)
-                && last[3].equals(y) && last[4].equals(z) && Minecraft.getInstance().screen != null) {
+                && Math.abs((Integer) last[3] - y) <= 2 && last[4].equals(z) && Minecraft.getInstance().screen != null) {
             lastClientOnly = null;
             return;
         }

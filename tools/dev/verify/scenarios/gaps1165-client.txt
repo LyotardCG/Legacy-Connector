@@ -1,0 +1,115 @@
+# 1.16.5 API-gap fixes of 2026-12-21, each checked on the path the mod itself takes (one section per fix; every step was dry-checked against
+# the mod's bytecode). Not repeated here: Fusion's connected-glass sprites and baked block model (fusion1165-glass, with Connected Glass), 1.16
+# Widget.narrate() on a hovered widget (narration1165-controlling) and the 1.16 entity models of other mods (models1165-mobs).
+#   1. Fusion + Rechiseled: a connecting Rechiseled wall bakes with Fusion's sprites; Fusion's NotStupidItemOverrides (empty super constructor,
+#      then overrideModels assigned and both lists filled: RemovedFields1165) resolves a filled override; Fusion's ModelTransformImpl decomposes a
+#      matrix through Transformation.toAffine / Matrix3f.svdDecompose (MathFacade1192).
+#   2. touhoulittlemaid: BaubleManager keys its map by the DeferredRegister's RegistryObjects and the tooltip event looks up with
+#      RegistryObject.of(name, item::getRegistryType) (LazyRegistryObject1165): the bauble tooltip shows.
+#   3. alexsmobs: SoundLaCucaracha / SoundWormBoss set 1.16's AbstractSoundInstance.priority in their constructors (SoundPriority1165).
+#   4. Quark: a stoneling's RunAndPoofGoal.stop() removes its indirect passengers (Entity.getIndirectPassengers as a Collection, Entities1165), and
+#      under peaceful its tick removes itself and then its riders, which a 1.16 remove() leaves readable (Entities1165.passengers).
+#   5. JourneyMap: mob icons of pufferfish, tropical fish A/B and squid (re-signed renderer-field getters, SquidModel.body) and the theme preload
+#      (Guava Files.fileTreeTraverser, the shim TreeTraverser).
+#   6. xaerolib: DropDownWidget.selectId queues its narration (Widget.queueNarration, ScreenFields1165).
+#   7. FancyMenu (last: it leaves the world for the title screen): ButtonCache.replaceButton writes Screen.buttons (Renderers1165.setButtons),
+#      MainMenuHandler moves the copyright through TitleScreen.copyrightX (TitleCopyright1171), the text editor writes EditBox.shiftPressed
+#      before its cursor moves (EditBoxShift1201).
+# Point SEARCH_EXTRA only at a folder of 1.16.5 builds (the jar picker takes the first name match), and check the log's jar list, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/top VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh gaps1165-client
+mods: 1.16.5 fusion-1.3.18-forge-mc1.16
+mods: 1.16.5 rechiseled-1.3.0.1-forge-mc1.16
+mods: 1.16.5 supermartijn642corelib-1.1.29-forge-mc1.16
+mods: 1.16.5 supermartijn642configlib-1.1.8-forge-mc1.16
+mods: 1.16.5 touhoulittlemaid-1.16.5-release-1.1.7
+mods: 1.16.5 alexsmobs-1.12.1
+mods: 1.16.5 citadel-1.8.1-1.16.5
+mods: 1.16.5 Quark-r2.4-322
+mods: 1.16.5 AutoRegLib-1.6-49
+mods: 1.16.5 journeymap-forge-1.16.5-6.0.11
+mods: 1.16.5 common-networking-forge-1.0.6-1.16.5
+mods: 1.16.5 xaerolib-forge-1.16.5-1.7.3
+mods: 1.16.5 fancymenu_forge_2.14.9_MC_1.16.2-1.16.5
+mods: 1.16.5 konkrete_forge_1.6.1_MC_1.16.2-1.16.5
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /difficulty easy
+cmd /fill -10 148 -10 10 148 10 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 10
+wait 100
+# --- 1. Fusion + Rechiseled
+cmd /fill -1 149 3 1 151 3 rechiseled:stone_bordered_connecting
+cmd /setblock 4 149 3 rechiseled:stone_bordered_connecting
+wait 40
+expect ^sprites [1-9][0-9]* fusion [1-9][0-9]*$ :: (function(){ var m=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS).texturesByName; var n=0, f=0, o=''; m.forEach(function(k, v){ if (!/^rechiseled:block\/stone_bordered(_sub_texture.*)?$/.test(String(k))) return; n++; if (/fusion/.test(v.getClass().getName())) f++; else o=v.getClass().getName(); }); return 'sprites '+n+' fusion '+f+(o?' other '+o:''); })()
+expect ^model ok rechiseled: :: (function(){ var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'), R=Java.type('net.minecraft.resources.ResourceLocation'); var m=mc.getBlockRenderer().getBlockModel(B.BLOCK.get(R.parse('rechiseled:stone_bordered_connecting')).defaultBlockState()); return m===mc.getModelManager().getMissingModel() ? 'missing model' : 'model ok '+m.getParticleIcon().contents().name(); })()
+# every Fusion model's overrides are a NotStupidItemOverrides (Rechiseled's are empty: the constructor's overrideModels write must not fail the bake)
+expect ^NotStupidItemOverrides 0$ :: (function(){ var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'), R=Java.type('net.minecraft.resources.ResourceLocation'); var o=mc.getBlockRenderer().getBlockModel(B.BLOCK.get(R.parse('rechiseled:stone_bordered_connecting')).defaultBlockState()).getOverrides(); return o.getClass().getSimpleName()+' '+o.getOverrides().size(); })()
+# a filled one (no local asset has overrides): built by Fusion's own constructor, it resolves a damaged sword to its model and a clean one to the base
+expect ^n 1 hit true miss true$ :: (function(){ var NS=Java.type('com.supermartijn642.fusion.util.NotStupidItemOverrides'), IO=Java.type('net.minecraft.client.renderer.block.model.ItemOverride'), P=Java.type('net.minecraft.client.renderer.block.model.ItemOverride$Predicate'), R=Java.type('net.minecraft.resources.ResourceLocation'), L=Java.type('java.util.List'), S=Java.type('net.minecraft.world.item.ItemStack'), I=Java.type('net.minecraft.world.item.Items'), F=Java.type('java.util.function.Function'); var tgt=mc.getBlockRenderer().getBlockModel(mc.level.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(0, 150, 3))); var base=mc.getModelManager().getMissingModel(); var o=new NS(L.of(new IO(R.parse('rechiseled:x'), L.of(new P(R.parse('minecraft:damaged'), 0.5)))), new F({ apply: function(id){ return tgt; } })); var s=new S(I.DIAMOND_SWORD); var clean=o.resolve(base, s, mc.level, mc.player, 0); s.setDamageValue(10); return 'n '+o.getOverrides().size()+' hit '+(o.resolve(base, s, mc.level, mc.player, 0)===tgt)+' miss '+(clean===base); })()
+# Fusion's decompose: translation (1,2,3), scale 2, a quarter turn about Y sends +X to -Z
+expect ^t 1 2 3 s 2 2 2 x 0 0 -1$ :: (function(){ var MT=Java.type('com.supermartijn642.fusion.model.custom.ModelTransformImpl'), M4=Java.type('org.joml.Matrix4f'), Q=Java.type('org.joml.Quaternionf'), V=Java.type('org.joml.Vector3f'); var t=MT.of(new M4().translation(1, 2, 3).rotateY(Math.PI/2).scale(2), false); var r=function(f){ var v=Math.round(f*100)/100; return v==0 ? 0 : v; }; var a=t.translation(), s=t.scale(), v=new Q(t.leftRotation()).mul(t.rightRotation()).transform(new V(1, 0, 0)); return 't '+r(a.x)+' '+r(a.y)+' '+r(a.z)+' s '+r(Math.abs(s.x))+' '+r(Math.abs(s.y))+' '+r(Math.abs(s.z))+' x '+r(v.x)+' '+r(v.y)+' '+r(v.z); })()
+shot gaps1165-rechiseled
+# --- 2. touhoulittlemaid: the bauble tooltip (ItemTooltipEvent -> BaubleManager.getBauble(stack) -> RegistryObject.of(name, Supplier) map lookup)
+expect ^bauble true plain false$ :: (function(){ var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'), R=Java.type('net.minecraft.resources.ResourceLocation'), S=Java.type('net.minecraft.world.item.ItemStack'), C=Java.type('net.minecraft.world.item.Item$TooltipContext'), TF=Java.type('net.minecraft.world.item.TooltipFlag'); var tip=function(id){ var t=new S(B.ITEM.get(R.parse(id))).getTooltipLines(C.of(mc.level), mc.player, TF.NORMAL); var s=''; t.forEach(function(c){ s+=c.getString()+'|'; }); return s.indexOf('[Maid Bauble]')>=0; }; return 'bauble '+tip('touhou_little_maid:drown_protect_bauble')+' plain '+tip('minecraft:stone'); })()
+# --- 3. alexsmobs: a cockroach with maracas dances (entity event 67 every tick) and the client builds SoundLaCucaracha with priority set
+cmd /summon alexsmobs:cockroach 2.5 149 0.5 {Maracas:1b,PersistenceRequired:1b}
+wait 40
+expect ^cucaracha [1-9][0-9]* priority true$ :: (function(){ var M=Java.type('com.github.alexthe666.alexsmobs.ClientProxy').COCKROACH_SOUND_MAP; var P=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.SoundPriority1165'); var n=0, ok=true; M.values().forEach(function(s){ n++; ok = ok && P.priority(s); }); return 'cucaracha '+n+' priority '+ok; })()
+# the worm's sound needs music volume above zero in play; its constructor is checked on an entity never added to the level
+expect ^wormboss priority true$ :: (function(){ var T=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.get(Java.type('net.minecraft.resources.ResourceLocation').parse('alexsmobs:void_worm')); var w=T.create(mc.level); var SW=Java.type('com.github.alexthe666.alexsmobs.client.sound.SoundWormBoss'); return 'wormboss priority '+Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.SoundPriority1165').priority(new SW(w)); })()
+cmd /kill @e[type=alexsmobs:cockroach]
+# --- 4. Quark: a startled stoneling's RunAndPoofGoal.stop() removes its indirect passengers (a chicken and the chicken riding it), then itself
+expect ^poof stoneling true chicken true baby true$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var lvl=server.overworld(); var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE; var RL=Java.type('net.minecraft.resources.ResourceLocation'); var s=R.get(RL.parse('quark:stoneling')).create(lvl); s.moveTo(-3.5, 149, 0.5, 0, 0); lvl.addFreshEntity(s); var c=R.get(RL.parse('minecraft:chicken')).create(lvl); c.moveTo(-3.5, 149, 0.5, 0, 0); lvl.addFreshEntity(c); var b=R.get(RL.parse('minecraft:chicken')).create(lvl); b.moveTo(-3.5, 149, 0.5, 0, 0); lvl.addFreshEntity(b); c.startRiding(s, true); b.startRiding(c, true); var it=s.goalSelector.getAvailableGoals().iterator(); var g=null; while (it.hasNext()){ var w=it.next().getGoal(); if (w.getClass().getSimpleName()=='RunAndPoofGoal') g=w; } if (g==null) return 'no goal'; g.stop(); return 'poof stoneling '+s.isRemoved()+' chicken '+c.isRemoved()+' baby '+b.isRemoved(); } })).get(); })()
+# under peaceful a wild stoneling's tick removes itself, then its indirect passengers: they are still on it for that read (1.16 kept them until the next
+# tick; 1.21.1's removal dismounts them, Entities1165.passengers answers them). Chickens are not hostile: peaceful itself removes neither rider.
+expect ^mounted 2$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var lvl=server.overworld(); var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE; var RL=Java.type('net.minecraft.resources.ResourceLocation'); var s=R.get(RL.parse('quark:stoneling')).create(lvl); s.moveTo(-6.5, 149, 0.5, 0, 0); lvl.addFreshEntity(s); var c=R.get(RL.parse('minecraft:chicken')).create(lvl); c.moveTo(-6.5, 149, 0.5, 0, 0); c.addTag('lc_rider'); lvl.addFreshEntity(c); var b=R.get(RL.parse('minecraft:chicken')).create(lvl); b.moveTo(-6.5, 149, 0.5, 0, 0); b.addTag('lc_rider'); lvl.addFreshEntity(b); c.startRiding(s, true); b.startRiding(c, true); var n=0; s.getIndirectPassengers().forEach(function(e){ n++; }); return 'mounted '+n; } })).get(); })()
+cmd /difficulty peaceful
+wait 20
+expect ^riders 0 stonelings 0$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var r=0, s=0; server.overworld().getAllEntities().forEach(function(e){ if (e.getTags().contains('lc_rider')) r++; if (String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType()))=='quark:stoneling') s++; }); return 'riders '+r+' stonelings '+s; } })).get(); })()
+cmd /difficulty easy
+# --- 5. JourneyMap: mob icons built from the renderers' fish models and the squid body (each icon redone; pixels drawn), theme preload
+cmd /fill -4 149 4 4 151 9 minecraft:water
+cmd /summon pufferfish 0 150 6 {NoAI:1b,PersistenceRequired:1b}
+cmd /summon tropical_fish -2 150 6 {NoAI:1b,PersistenceRequired:1b,Variant:0}
+cmd /summon tropical_fish 2 150 6 {NoAI:1b,PersistenceRequired:1b,Variant:1}
+cmd /summon squid 0 150 8 {NoAI:1b,PersistenceRequired:1b}
+wait 60
+expect ^icons pufferfish [1-9][0-9]* squid [1-9][0-9]* tropical_fish [1-9][0-9]* tropical_fish [1-9][0-9]*$ :: (function(){ try { var DC=Java.type('journeymap.client.data.DataCache').INSTANCE; var MIC=Java.type('journeymap.client.render.draw.MobIconCache'); var f=MIC.class.getDeclaredField('mobsIcons'); f.setAccessible(true); var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var want=/^(pufferfish|tropical_fish|squid)$/; var p=[]; var it=mc.level.entitiesForRendering().iterator(); while (it.hasNext()){ var e=it.next(); var n=BR.ENTITY_TYPE.getKey(e.getType()).getPath(); if (!want.test(n)) continue; var dto=DC.getEntityDTO(e); dto.update(e, false); f.get(null).remove(dto.entityTypeLocation); MIC.getMobIcon(dto, false); var ic=f.get(null).get(dto.entityTypeLocation); if (ic==null){ p.push(n+' none'); continue; } var sf=ic.getClass().getDeclaredField('solid'); sf.setAccessible(true); var img=sf.get(ic).getPixels(); var c=0; for (var y=0; y<img.getHeight(); y++) for (var x=0; x<img.getWidth(); x++) if (((img.getPixelRGBA(x, y)>>>24)&255)>0) c++; p.push(n+' '+c); } p.sort(); return 'icons '+p.join(' '); } catch (x) { return 'error '+x; } })()
+expect ^preload ok$ :: (function(){ Java.type('journeymap.client.io.ThemeLoader').preloadCurrentTheme(); return 'preload ok'; })()
+shot gaps1165-fish
+# --- 6. xaerolib: building a dropdown selects its default (queues a narration), picking an option queues one 200 ms on
+expect ^built true selected 1 due true$ :: (function(){ try { var B=Java.type('xaero.lib.client.gui.widget.dropdown.DropDownWidget$Builder'); var CB=Java.type('xaero.lib.client.gui.widget.dropdown.IDropDownWidgetCallback'); var CT=Java.type('xaero.lib.client.gui.widget.dropdown.IDropDownContainer'); var F=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.ScreenFields1165'); var U=Java.type('net.minecraft.Util'); var t0=U.getMillis(); var w=B.begin().setDefault().setOptions(Java.to(['a', 'b', 'c'], 'java.lang.String[]')).setX(10).setY(10).setW(80).setSelected(java.lang.Integer.valueOf(0)).setHasEmptyOption(false).setCallback(new CB({ onSelected: function(d, i){ return true; } })).setContainer(new CT({ onDropdownOpen: function(d){}, onDropdownClosed: function(d){} })).setNarrationTitle(Java.type('net.minecraft.network.chat.Component').literal('lc')).build(); var b=F.nextNarration(w)-t0; F.setNextNarration(w, java.lang.Long.MAX_VALUE); var t1=U.getMillis(); w.selectId(1, true); var d=F.nextNarration(w)-t1; return 'built '+(b>=200 && b<1500)+' selected '+w.getSelected()+' due '+(d>=200 && d<1500); } catch (x) { return 'error '+x; } })()
+# --- 7. FancyMenu, on the title screen
+title
+expect ^vanilla x [0-9]+ w [1-9] :: (function(){ var C=Java.type('org.kylepitcock.legacyconnector.v1_17_1.client.TitleCopyright1171'); return 'vanilla x '+C.copyrightX(mc.screen)+' w '+C.copyrightWidth(mc.screen); })()
+# customization on for the title screen (FancyMenu customizes nothing by default), then a fresh title screen runs its button cache
+js (function(){ var M=Java.type('de.keksuccino.fancymenu.menu.fancy.MenuCustomization'); M.allowScreenCustomization=true; M.enableCustomizationForMenu(mc.screen); mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.TitleScreen'))()); return 'on'; })()
+wait 10
+expect ^cached [1-9][0-9]* all drawn true dup false$ :: (function(){ var r=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Renderers1165').buttons(mc.screen); var B=Java.type('de.keksuccino.fancymenu.menu.button.ButtonCache').getButtons(); var ok=true; B.forEach(function(d){ if (!r.contains(d.getButton())) ok=false; }); return 'cached '+B.size()+' all drawn '+ok+' dup '+(new java.util.HashSet(r).size()!=r.size()); })()
+# MainMenuHandler moved the vanilla copyright off screen (FancyMenu draws its own)
+expect ^x 2147483647 w [1-9] :: (function(){ var C=Java.type('org.kylepitcock.legacyconnector.v1_17_1.client.TitleCopyright1171'); return 'x '+C.copyrightX(mc.screen)+' w '+C.copyrightWidth(mc.screen); })()
+# replaceButton writes the drawn list: same size, the new widget in, the old one out
+expect ^size true new true old false$ :: (function(){ var R=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Renderers1165'); var BC=Java.type('de.keksuccino.fancymenu.menu.button.ButtonCache'); var d=BC.getButtons().get(0), old=d.getButton(), n=R.buttons(mc.screen).size(); var w=Java.type('net.minecraft.client.gui.components.Button').builder(Java.type('net.minecraft.network.chat.Component').literal('lc'), function(b){}).bounds(old.getX(), old.getY(), 20, 20).build(); BC.replaceButton(d.getId(), w); var r=R.buttons(mc.screen); return 'size '+(r.size()==n)+' new '+r.contains(w)+' old '+r.contains(old); })()
+shot gaps1165-fancymenu-title
+# the text editor: shiftPressed (gone in 1.21.1) lives in EditBoxShift1201, where the mod's accessor calls go (the @Accessor leaves its interface, so a script
+# cannot call it): a value written there is what the mod's cursor move reads (moving up a line with shift selects, without it does not), and the mod's
+# own write lands there (backspace on the focused line clears it)
+js (function(){ var T=Java.type('de.keksuccino.fancymenu.menu.fancy.helper.ui.texteditor.TextEditorScreen'); mc.setScreen(new T(mc.screen, null, function(t){})); return 'editor'; })()
+wait 10
+expect ^flag true sel llo$ :: (function(){ var S=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.EditBoxShift1201'); var s=mc.screen; s.setText('hello\nworld'); var l=s.getLine(0); l.moveCursorToEnd(false); S.setShiftPressed(l, true); s.setFocusedLine(1); s.lastCursorPosSetByUser=2; s.goUpLine(); return 'flag '+S.shiftPressed(l)+' sel '+l.getHighlighted(); })()
+expect ^flag false sel ?$ :: (function(){ var S=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.EditBoxShift1201'); var s=mc.screen; s.setText('hello\nworld'); var l=s.getLine(0); l.moveCursorToEnd(false); S.setShiftPressed(l, false); s.setFocusedLine(1); s.lastCursorPosSetByUser=2; s.goUpLine(); return 'flag '+S.shiftPressed(l)+' sel '+l.getHighlighted(); })()
+expect ^mod write false$ :: (function(){ var S=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.EditBoxShift1201'); var s=mc.screen; s.setText('hello\nworld'); var l=s.getLine(0); s.setFocusedLine(0); S.setShiftPressed(s.getFocusedLine(), true); s.keyPressed(259, 0, 0); return 'mod write '+S.shiftPressed(s.getFocusedLine()); })()
+js mc.setScreen(null); "closed"
+logabsent NoSuchMethodError
+logabsent NoSuchFieldError
+logabsent NoClassDefFoundError
+logabsent AbstractMethodError
+logabsent IncompatibleClassChangeError
+logabsent ClassCastException
+logabsent Encountered an exception baking item overrides
+logabsent Unable to bake model
+logabsent Error creating icon for
+logabsent Error preloading theme textures

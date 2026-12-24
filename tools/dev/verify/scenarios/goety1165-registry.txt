@@ -1,0 +1,9 @@
+# Goety creates its ritual factory registry in Forge 36's RegistryEvent.NewRegistry and registers its rituals' DeferredRegister there. The handler
+# runs without a failure, and its registry exists with its rituals. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh goety1165-registry
+mods: 1.16.5 Goety-1.37.0
+cmd /gamemode creative @s
+wait 100
+logabsent mod goety threw in its .*NewRegistry
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError

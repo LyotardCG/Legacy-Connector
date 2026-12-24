@@ -44,7 +44,7 @@ public final class Mc1165Jars {
      * {@code forgeMajor} the lower bound of the Forge (or loader) range (-1: none).
      * <ol>
      *   <li>a {@code minecraft} range that contains a 1.16 version and no 1.17 or later one ({@code [1.16.5,1.17)}, {@code 1.16.5});</li>
-     *   <li>Forge 37 or later, or a range that names only other versions: not 1.16;</li>
+     *   <li>Forge 37 or later, or a range that names only other versions: not 1.16 (except a 1.17 range over classes with MCP names: a mislabelled 1.16 build);</li>
      *   <li>Forge 32 to 36 (the Forge of 1.16.1 to 1.16.5) with no range or a wide one, unless the classes use Mojang-named packages (1.17 and later);</li>
      *   <li>otherwise: classes that use MCP class names only 1.16 has ({@link #classEvidence}), then classes that use MCP names at all and no
      *       Mojang ones ({@link #mcpNames}: a {@code mods.toml} jar with MCP names is 1.13 to 1.16, never 1.17+; jars that declare Forge 28 to 31 or an
@@ -60,7 +60,22 @@ public final class Mc1165Jars {
         boolean other = !wide && namesOther(mc);
         if (has116 && !other) return "mods.toml depends on minecraft " + mc.strip();
         if (forgeMajor >= 37) return null;
-        if (other && !has116) return null;
+        if (other && !has116) {
+            // a 1.16 build uploaded with a 1.17 range (copied from the next branch): real Forge 1.17 would fail on its MCP names, which 1.17+ never
+            // has; the classes decide. A 1.15 or older range stays refused (other mappings).
+            if (LegacyJarInspector.rangeContains(mc, new int[] {1, 17, 1}) && !LegacyJarInspector.rangeContains(mc, new int[] {1, 15, 2})) {
+                String mcp = mcpNames(zip);
+                if (mcp != null) return "mods.toml depends on minecraft " + mc.strip() + ", but the classes use MCP names (" + mcp.replace('/', '.') + "...), which 1.17 and later never have";
+            }
+            // a 1.16 build that kept its 1.15 template's range: classes that use MCP names only 1.16 has (AbstractBlock, the util.math.vector
+            // package, RegistryKey) cannot be a 1.15 build; a 1.15 jar with 1.15 classes stays refused
+            if (!LegacyJarInspector.rangeContains(mc, new int[] {1, 17, 1}) && forgeMajor < 32) {
+                String marker = only116(zip);
+                if (marker != null) return "mods.toml depends on minecraft " + mc.strip() + ", but the classes use " + marker.replace('/', '.')
+                        + ", a class Minecraft 1.15 and older never had (a 1.16 build that kept its template's range)";
+            }
+            return null;
+        }
         if (forgeMajor >= 32) {
             if (mojangApi(zip) != null) return null;
             return (wide ? "" : "mods.toml depends on minecraft " + mc.strip() + " and ") + "needs Forge " + forgeMajor + " (Minecraft 1.16)";
@@ -120,16 +135,28 @@ public final class Mc1165Jars {
     /** MCP classes that sit in a package that also exists under Mojang's names: no evidence of a 1.17+ jar. */
     private static final java.util.Set<String> MCP_IN_MOJANG_PACKAGES = java.util.Set.of("net/minecraft/world/level/ColorResolver");
 
-    /** The first Mojang-named (1.17+) package of a class's references ({@link ClassRefs}), or null. */
+    /**
+     * The first Mojang-named (1.17+) package of a class's references ({@link ClassRefs}), or null. Only a name that starts there counts: a mod's own
+     * extension classes named after vanilla ones ({@code mod/extensions/net/minecraft/world/entity/Entity/Ext}, Manifold style) are no 1.17 reference.
+     */
     static String mojangIn(String refs) {
         for (String p : MOJANG_PACKAGES) {
             for (int at = refs.indexOf(p); at >= 0; at = refs.indexOf(p, at + 1)) {
+                if (!nameStart(refs, at)) continue;
                 int end = at + p.length();
                 while (end < refs.length() && (Character.isJavaIdentifierPart(refs.charAt(end)) || refs.charAt(end) == '/')) end++;
                 if (!MCP_IN_MOJANG_PACKAGES.contains(refs.substring(at, end))) return p;
             }
         }
         return null;
+    }
+
+    /** True when a class name starts at {@code at} of a reference list: a line start, or the {@code L} of a descriptor that follows no name part. */
+    static boolean nameStart(String refs, int at) {
+        if (at == 0) return true;
+        char c = refs.charAt(at - 1);
+        if (c == 'L') return at == 1 || !(Character.isJavaIdentifierPart(refs.charAt(at - 2)) || refs.charAt(at - 2) == '/');
+        return !(Character.isJavaIdentifierPart(c) || c == '/');
     }
 
     /** MCP-only packages (1.13 to 1.16 Forge names; Mojang's names put these classes elsewhere). */
@@ -167,6 +194,27 @@ public final class Mc1165Jars {
             }
         }
         return found != null ? "classes use " + found.replace('/', '.') + " (Minecraft 1.16 MCP names)" : null;
+    }
+
+    /**
+     * MCP classes that 1.16 introduced and 1.15 never had: {@link #MCP_116} without {@code ServerWorld} (1.14 and 1.15 have it too). Evidence strong
+     * enough to overrule a 1.15 range.
+     */
+    static final String[] MCP_ONLY_116 = {
+            "net/minecraft/util/math/vector/Vector3d", "net/minecraft/util/math/vector/Vector3i", "net/minecraft/util/math/vector/Matrix4f",
+            "net/minecraft/block/AbstractBlock", "net/minecraft/util/RegistryKey", "net/minecraft/util/text/IFormattableTextComponent",
+            "net/minecraft/util/math/vector/Quaternion", "net/minecraft/world/ISeedReader"};
+
+    /** The first class of {@link #MCP_ONLY_116} the jar's classes reference (no class with Mojang names), or null. */
+    static String only116(ZipFile zip) throws IOException {
+        String found = null;
+        for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
+            String refs = ClassRefs.of(zip, en.nextElement());
+            if (refs == null) continue;
+            if (mojangIn(refs) != null) return null;
+            if (found == null) for (String marker : MCP_ONLY_116) if (refs.contains(marker)) { found = marker; break; }
+        }
+        return found;
     }
 
     private static boolean inFolder(Path path) {

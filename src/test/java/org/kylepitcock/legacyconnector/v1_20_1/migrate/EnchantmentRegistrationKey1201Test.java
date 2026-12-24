@@ -34,6 +34,16 @@ class EnchantmentRegistrationKey1201Test {
         assertSame(Registries.ITEM, ForgeApiTail1201.registrationKey(Registries.ITEM));
     }
 
+    /** ATM7 run 28: Registrate registers the entries filed under the event registry's key, which Forge answered as minecraft:enchantment. */
+    @Test
+    void theEnchantmentRegistryAnswersForgesKey() {
+        var registry = legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistries.ENCHANTMENTS;
+        assertSame(Registries.ENCHANTMENT, registry.getRegistryKey());
+        assertEquals(Registries.ENCHANTMENT.location(), registry.getRegistryName());
+        assertEquals(LegacyEnchantments.KEY.location(), legacyconnector.v1_20_1.ForgeApi1201.holderCreate(net.minecraft.resources.ResourceLocation.parse("mymod:e"), registry).getKey().registry(),
+                "a RegistryObject of it still binds to the layer's registry");
+    }
+
     @Test
     void aHolderMadeUnderTheVanillaKeyBindsToTheLegacyRegistry() {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("lctest", "tempting");

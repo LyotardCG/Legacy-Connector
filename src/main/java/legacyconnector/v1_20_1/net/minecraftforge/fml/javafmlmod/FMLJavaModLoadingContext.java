@@ -132,9 +132,29 @@ public class FMLJavaModLoadingContext extends FMLJavaModLoadingContextBase {
         return net.minecraftforge.fml.ModList.get().getModContainerById("neoforge").orElseThrow();
     }
 
-    /** {@code ModLoadingContext.getActiveNamespace()} of a 1.20.1 mod, with the same fallback. */
+    /**
+     * {@code ModLoadingContext.getActiveNamespace()} of a 1.20.1 mod. The calling-mod fallback of {@link #activeContainer} applies only on FML's
+     * loading threads, where a mod is being constructed or set up (the language provider case it exists for). Elsewhere Forge 1.20.1 answered
+     * {@code minecraft}, and mods test exactly that to tell whether mod loading is still running (Moonlight's {@code isInitializing()}: with the
+     * calling mod answered on the render thread, it never generated its runtime resource packs).
+     */
     public static String activeNamespace(ModLoadingContext context) {
+        if (!onModLoadingThread(Thread.currentThread())) {
+            ModContainer c;
+            try {
+                c = context.getActiveContainer();
+            } catch (RuntimeException e) {
+                c = null;
+            }
+            if (c == null || "minecraft".equals(c.getModId())) return "minecraft";
+            return c.getNamespace();
+        }
         return activeContainer(context).getNamespace();
+    }
+
+    /** FML's mod construction and setup threads ({@code modloading-worker-N}, {@code modloading-sync-worker}). */
+    public static boolean onModLoadingThread(Thread thread) {
+        return thread.getName().startsWith("modloading-");
     }
 
     /** Forge 1.20.1's return type (NeoForge's {@code FMLModContainer}): every Java mod's container is one, translated mods included. */
@@ -159,6 +179,23 @@ public class FMLJavaModLoadingContext extends FMLJavaModLoadingContextBase {
 
     public void registerConfig(net.minecraftforge.fml.config.ModConfig.Type type, net.minecraftforge.fml.config.IConfigSpec spec, String fileName) {
         getContainer().registerConfig(type, spec, legacyconnector.v1_20_1.ForgeApi1201.isolatedConfigName(getContainer(), fileName));
+    }
+
+    /** Forge 47's {@code registerDisplayTest} shorthands: the display test becomes the container's {@code DisplayTest} extension point. */
+    public void registerDisplayTest(java.util.function.Supplier<legacyconnector.v1_20_1.net.minecraftforge.fml.IExtensionPoint$DisplayTest> displayTest) {
+        legacyconnector.v1_20_1.ForgeApi1201.registerDisplayTest(getContainer(), displayTest);
+    }
+
+    public void registerDisplayTest(legacyconnector.v1_20_1.net.minecraftforge.fml.IExtensionPoint$DisplayTest displayTest) {
+        legacyconnector.v1_20_1.ForgeApi1201.registerDisplayTest(getContainer(), displayTest);
+    }
+
+    public void registerDisplayTest(String version, java.util.function.BiPredicate<String, Boolean> remoteVersionTest) {
+        legacyconnector.v1_20_1.ForgeApi1201.registerDisplayTest(getContainer(), version, remoteVersionTest);
+    }
+
+    public void registerDisplayTest(java.util.function.Supplier<String> suppliedVersion, java.util.function.BiPredicate<String, Boolean> remoteVersionTest) {
+        legacyconnector.v1_20_1.ForgeApi1201.registerDisplayTest(getContainer(), suppliedVersion, remoteVersionTest);
     }
 
     @Override

@@ -21,7 +21,7 @@ class LegacyModLocatorNestedForge1201ModsTest {
     @Test
     void includesOnlyNestedForge1201ModIdsInFacadeEventRouting() throws Exception {
         byte[] palladiumCore = forgeModJar("palladiumcore", "[1.20.1,1.21)", false);
-        byte[] olderForge = forgeModJar("oldnestedmod", "[1.15.2,1.16)", false);
+        byte[] olderForge = forgeModJar("oldnestedmod", "[1.12.2,1.13)", false);
         // 1.19.2, 1.18.2 and 1.16.5 jars run through the 1.20.1 chain (forward stages A1 to C) and get the same facades
         byte[] forge1182 = forgeModJar("nested1182mod", "[1.18,1.19)", false);
         byte[] forge1165 = forgeModJar("nested1165mod", "[1.16.5,1.17)", false);

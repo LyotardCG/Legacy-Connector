@@ -72,6 +72,11 @@ public final class Ids {
         return cls.getClassLoader() != null && LOADER_VERSION.containsKey(spaceKey(cls));
     }
 
+    /** The legacy version ("1.6.4", "1.5.2", "1.4.7") of the mod a class belongs to, null for any other class. */
+    public static String versionOf(Class<?> cls) {
+        return cls.getClassLoader() == null ? null : versionOfClass(cls);
+    }
+
     /** The version of the mod a class belongs to, null for any other class (JDK frames have no class loader: the map takes no null key). */
     private static String versionOfClass(Class<?> cls) {
         Object key = spaceKey(cls);
@@ -229,22 +234,22 @@ public final class Ids {
         claimBlockInternal(block, requestedId);
     }
 
-    /** The mod whose loading phase constructed each block/item of a shim class itself ({@code new Item(id)}, {@code new ItemFood(...)}). */
-    private static final java.util.Map<Object, org.kylepitcock.legacyconnector.core.LegacyModRecord> SHIM_CLASS_OWNERS = new java.util.IdentityHashMap<>();
+    /** The mod whose loading phase constructed each block/item ({@code new Item(id)}, {@code new BlockQuarry(id)}): FML 1.4.7-1.6.4 gave an id to the active mod. */
+    private static final java.util.Map<Object, org.kylepitcock.legacyconnector.core.LegacyModRecord> CONSTRUCTED_BY = new java.util.IdentityHashMap<>();
 
     /**
-     * A mod may build its content from the shim's own classes ({@code new Item(id).setItemName("paste")}: ExtrabiomesXL's cactus paste): the class
-     * names no mod package, so the mod is the one whose phase is running.
+     * Notes the mod whose phase is running when a block or item claims its id. A mod may build content from the shim's own classes
+     * ({@code new Item(id).setItemName("paste")}: ExtrabiomesXL's cactus paste), whose class names no mod package, and several mods of one jar
+     * share a package (every module's main class in the same package), so the class alone cannot say which mod made the object.
      */
     private static void noteConstructor(Object obj) {
-        if (!obj.getClass().getName().startsWith("legacyconnector.")) return;
         var active = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        if (active != null && active.record() != null) SHIM_CLASS_OWNERS.put(obj, active.record());
+        if (active != null && active.record() != null) CONSTRUCTED_BY.put(obj, active.record());
     }
 
-    /** The mod that constructed a block/item of a shim class (see {@link #noteConstructor}); null for any other object or vanilla content. */
+    /** The mod whose phase constructed a block/item (see {@link #noteConstructor}); null for objects made outside any mod's phase and vanilla content. */
     public static synchronized org.kylepitcock.legacyconnector.core.LegacyModRecord constructedBy(Object obj) {
-        return SHIM_CLASS_OWNERS.get(obj);
+        return CONSTRUCTED_BY.get(obj);
     }
 
     private static IdRegistry r() {
@@ -252,9 +257,15 @@ public final class Ids {
     }
 
     private static int claimBlockInternal(Block block, int requested) {
-        // a mod that cleared the entry (to replace a vanilla block) frees its id
-        if (requested > 0 && requested < blocks.length && blocks[requested] == null && registry.release(IdRegistry.Kind.BLOCK, requested)) {
-            items[requested] = null; // its ItemBlock leaves with it
+        // a mod that cleared the entry (to replace a vanilla block or another mod's) frees its id; the block it then constructs there
+        // takes the cleared block's place (BlockSwaps164)
+        Object cleared = null;
+        if (requested > 0 && requested < blocks.length && blocks[requested] == null) {
+            Object held = registry.get(IdRegistry.Kind.BLOCK, requested);
+            if (registry.release(IdRegistry.Kind.BLOCK, requested)) {
+                items[requested] = null; // its ItemBlock leaves with it
+                cleared = held;
+            }
         }
         String owner = ownerLabel(block);
         String holder = requested > 0 ? registry.holderOf(IdRegistry.Kind.BLOCK, requested) : null;
@@ -263,8 +274,36 @@ public final class Ids {
         if (id >= 0) {
             blocks[id] = block;
             pendingItemBlocks.add(id);
+            if (id == requested && cleared instanceof Block original && original != block) {
+                org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, block);
+            }
         }
         return id;
+    }
+
+    /**
+     * Brings the id table in step with {@code Block.blocksList} where a mod stored a block object into the mirror itself ({@code blocksList[id] =
+     * block}, an array store the table never sees): the stored block takes the id, and the block that held it is replaced by it. Returns how many
+     * entries moved. Entries a mod only cleared stay as they are (the next claim of that id replaces the block, see {@link #claimBlock}).
+     */
+    public static synchronized int reconcileBlocks() {
+        reg();
+        int moved = 0;
+        for (int id = 1; id < blocks.length; id++) {
+            Block stored = blocks[id];
+            if (stored == null) continue;
+            Object held = registry.get(IdRegistry.Kind.BLOCK, id);
+            if (held == stored) continue;
+            int had = registry.blockId(stored);
+            if (had >= 0 && had != id) continue; // the same block at two ids (a mod's alias): the table keeps its own id
+            if (held != null) registry.release(IdRegistry.Kind.BLOCK, id);
+            if (!registry.isFreeId(IdRegistry.Kind.BLOCK, id)) continue; // a reserved vanilla id without an object: nothing to take over
+            registry.claimBlock(stored, id, ownerLabel(stored));
+            pendingItemBlocks.add(id);
+            if (held instanceof Block original && original != stored) org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, stored);
+            moved++;
+        }
+        return moved;
     }
 
     // ------------------------------------------------------------------ items
@@ -328,19 +367,56 @@ public final class Ids {
     }
 
     private static int claimItemInternal(Item item, int requested) {
+        Object cleared = null;
         if (requested > 0 && requested < items.length && items[requested] == null) {
-            // a mod that cleared a vanilla item's entry and takes its id replaces that item (recipes follow, see VanillaReplacements)
-            Object vanilla = requested >= 256 && "minecraft".equals(registry.ownerOf(IdRegistry.Kind.ITEM, requested)) ? registry.get(IdRegistry.Kind.ITEM, requested) : null;
-            if (registry.release(IdRegistry.Kind.ITEM, requested) && vanilla instanceof Item replaced) {
-                org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.note(replaced, item);
+            // a mod that cleared a vanilla item's entry and takes its id replaces that item (recipes follow, see VanillaReplacements); another
+            // mod's item it replaces runs it from then on (ItemSwaps164), an ItemBlock included (a mod's own in place of the one its block got)
+            boolean vanilla = "minecraft".equals(registry.ownerOf(IdRegistry.Kind.ITEM, requested));
+            Object held = registry.get(IdRegistry.Kind.ITEM, requested);
+            if (registry.release(IdRegistry.Kind.ITEM, requested)) {
+                if (vanilla && requested >= 256 && held instanceof Item replaced) org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.note(replaced, item);
+                else if (!vanilla) cleared = held;
             }
         }
         String owner = ownerLabel(item);
         String holder = requested > 0 ? registry.holderOf(IdRegistry.Kind.ITEM, requested) : null;
-        int id = registry.claimItem(item, requested, owner);
+        // an ItemBlock put in place of a mod's ItemBlock keeps its block's id (the id is the block's, not a free item id)
+        int id = cleared != null && item instanceof ItemBlock && requested < blocks.length && registry.isTaken(IdRegistry.Kind.BLOCK, requested)
+                && registry.claimBlockItem(requested, item) ? requested : registry.claimItem(item, requested, owner);
         if (holder != null && id >= 0 && id != requested) noteConflict("item", requested, id, item, owner, holder);
         if (id >= 0) items[id] = item;
+        if (id >= 0 && id == requested && cleared instanceof Item original && original != item && original.mcc$vanilla == null) {
+            org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, item);
+        }
         return id;
+    }
+
+    /**
+     * {@link #reconcileBlocks} for {@code Item.itemsList}: an item object a mod stored into the mirror itself ({@code itemsList[id] = item}) takes the id,
+     * and a mod item that held it is replaced by it (ItemSwaps164). A vanilla item stays (its replacement is VanillaReplacements' case). Returns how many
+     * entries moved.
+     */
+    public static synchronized int reconcileItems() {
+        reg();
+        resolvePendingItemBlocks();
+        int moved = 0;
+        for (int id = 1; id < items.length; id++) {
+            Item stored = items[id];
+            if (stored == null) continue;
+            Object held = registry.get(IdRegistry.Kind.ITEM, id);
+            if (held == stored || "minecraft".equals(registry.ownerOf(IdRegistry.Kind.ITEM, id))) continue;
+            int had = registry.itemId(stored);
+            if (had >= 0 && had != id) continue; // the same item at two ids: the table keeps its own id
+            if (held != null) registry.release(IdRegistry.Kind.ITEM, id);
+            boolean ok = id < blocks.length && stored instanceof ItemBlock ? registry.claimBlockItem(id, stored)
+                    : registry.isFreeId(IdRegistry.Kind.ITEM, id) && registry.claimItem(stored, id, ownerLabel(stored)) == id;
+            if (!ok) continue;
+            if (held instanceof Item original && original != stored && original.mcc$vanilla == null) {
+                org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, stored);
+            }
+            moved++;
+        }
+        return moved;
     }
 
     /** ItemBlocks of blocks claimed since the last call: the bridge creates them when the block is registered, after the claim. */
@@ -453,6 +529,30 @@ public final class Ids {
     }
 
     /** The object when it is an instance of {@code type}, else null (a vanilla wrapper of another class than the 1.6.4 field type). */
+    /**
+     * Vanilla statics a mod assigned ({@code Block.ice = new ...}, {@code Item.bow = ...}): 1.4.7 to 1.6.4 mods replaced vanilla blocks and
+     * items by clearing their id and assigning the static, and read the static afterwards. Keyed by the vanilla object the static stood for.
+     */
+    private static volatile java.util.Map<Object, Object> assignedStatics = java.util.Map.of();
+    private static final Object NULL = new Object();
+
+    /** The legacy view of a vanilla static: what a mod assigned to it, else the vanilla object. */
+    public static <T> T vanillaStatic(Class<T> type, Object vanilla) {
+        java.util.Map<Object, Object> assigned = assignedStatics;
+        Object value = assigned.isEmpty() ? null : assigned.get(vanilla);
+        if (value == NULL) return null;
+        return as(type, value != null ? value : vanilla);
+    }
+
+    /** A mod assigned the vanilla static that stood for {@code vanilla}. */
+    public static synchronized void assignStatic(Object vanilla, Object value) {
+        if (vanilla == null) return;
+        java.util.Map<Object, Object> next = new java.util.IdentityHashMap<>(assignedStatics);
+        if (value == vanilla) next.remove(vanilla);
+        else next.put(vanilla, value == null ? NULL : value);
+        assignedStatics = java.util.Collections.unmodifiableMap(next);
+    }
+
     public static <T> T as(Class<T> type, Object value) {
         return type.isInstance(value) ? type.cast(value) : null;
     }

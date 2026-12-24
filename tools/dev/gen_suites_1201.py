@@ -9,6 +9,7 @@ client-only helpers, tooltips, maps) and groups the rest into batches. A batch l
 loader/.../forward/1.20.1/libraries.tsv becomes `lib <jar name of the 1.21.1 build in the ATM 10 folder>`, any other dependency found in the ATM 9 folder
 a `1.20.1 <jar name>` line. A mod whose dependency is nowhere is listed as skipped.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, json, pathlib, re, sys, zipfile
 
 try:

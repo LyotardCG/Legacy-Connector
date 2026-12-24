@@ -1,0 +1,7 @@
+# 1.20.1's ContainerOpenersCounter.getOpenCount(level, pos) (public through Forge's access transformer) counted the players with the container open;
+# 1.21.1 keeps only the list behind it. A storage mod's own counter asks it when its block entity rechecks the openers (a scheduled tick after
+# opening): the recheck answers 0 with nobody near instead of failing to link.
+mods: 1.20.1 sophisticatedcore-1.20.1-1.2.105.1230
+mods: 1.20.1 sophisticatedstorage-1.20.1-1.4.11.1344
+wait 40
+expect ^OPENERS ok count=0 BarrelBlockEntity :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var BP=Java.type('net.minecraft.core.BlockPos');var pos=new BP(3,lv.getMinBuildHeight()+70,3);lv.setBlockAndUpdate(pos,BR.BLOCK.get(RL.parse('sophisticatedstorage:barrel')).defaultBlockState());var be=lv.getBlockEntity(pos);be.recheckOpen();return 'OPENERS ok count='+be.getOpenersCounter().getOpenerCount()+' '+be.getClass().getSimpleName();}catch(x){return 'OPENERS ERR '+x;}}})).join()

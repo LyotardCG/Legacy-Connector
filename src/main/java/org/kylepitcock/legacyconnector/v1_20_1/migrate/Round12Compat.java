@@ -69,7 +69,10 @@ public final class Round12Compat {
      */
     public static void doEnchantDamageEffects(Entity self, LivingEntity attacker, Entity target) {
         if (attacker == null || target == null || !(self.level() instanceof ServerLevel level)) return;
-        DamageSource source = self instanceof Projectile ? self.damageSources().mobProjectile(self, attacker) : self.damageSources().mobAttack(attacker);
+        // the hit being finished by a mod's override (LegacyEnchantDamageEffects): its own damage source
+        DamageSource hit = LegacyEnchantDamageEffects.HIT.get();
+        DamageSource source = hit != null && self == attacker ? hit
+                : self instanceof Projectile ? self.damageSources().mobProjectile(self, attacker) : self.damageSources().mobAttack(attacker);
         EnchantmentHelper.doPostAttackEffects(level, target, source);
     }
 
@@ -103,11 +106,6 @@ public final class Round12Compat {
     /** The server level of a living entity (the {@code dropAllDeathLoot(source)} of 1.20.1 only ever ran on the server); {@code null} on a client. */
     public static ServerLevel serverLevel(LivingEntity entity) {
         return entity.level() instanceof ServerLevel level ? level : null;
-    }
-
-    /** {@code DiggerItem.speed} (1.20.1 protected field: the tier's mining speed, copied in the constructor). */
-    public static float diggerSpeed(DiggerItem item) {
-        return item.getTier().getSpeed();
     }
 
     /** {@code ServerPlayer.latency} (1.20.1 field kept up to date by the keep-alive): the connection's measured latency. */

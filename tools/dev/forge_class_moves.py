@@ -11,6 +11,7 @@ are read at development time and never committed) and pairs every class of the o
 Everything else is printed as "gone" (the work list). With --stage-dir the generated rows are merged into DIR/forge-classes.tsv: rows marked "hand"
 are kept and win over generated rows of the same old name; generated rows ("gen") are replaced on every run.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import pathlib
 import re

@@ -1,0 +1,5 @@
+# A 1.19.2 library writes the loot tables of its run-time data pack (blocks it generates) through a static @Invoker of BlockLoot.createSingleItemTable,
+# a static helper until 1.19.2 (an instance method of BlockLootSubProvider since 1.19.3): adding a block's simple loot table to the pack works.
+mods: 1.19.2 moonlight-1.19.2-2.3.5-forge
+wait 40
+expect LOOT added .*stone :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var P=Java.type('net.mehvahdjukaar.moonlight.api.resources.pack.DynamicDataPack');var RL=Java.type('net.minecraft.resources.ResourceLocation');var p=new P(RL.parse('lc_test:loot'));p.addSimpleBlockLootTable(Java.type('net.minecraft.world.level.block.Blocks').STONE);var f=p.getClass().getSuperclass().getDeclaredFields();var n='?';for(var i=0;i<f.length;i++){if(f[i].getType()==Java.type('java.util.Map').class){f[i].setAccessible(true);var m=f[i].get(p);if(m!=null&&!m.isEmpty()){n=m.keySet().toString();break;}}}return 'LOOT added '+n;}catch(e){return 'ERR '+e;}}})).join()

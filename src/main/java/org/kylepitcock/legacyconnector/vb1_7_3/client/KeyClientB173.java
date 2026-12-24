@@ -54,10 +54,13 @@ public final class KeyClientB173 {
     private static int legacyCode(KeyMapping mapping){var key=mapping.getKey();return key.getType()==InputConstants.Type.MOUSE?key.getValue()-100:KeysB173.lwjgl(key.getValue());}
     private static boolean down(KeyMapping mapping){
         var minecraft=Minecraft.getInstance();var key=mapping.getKey();
-        if(!minecraft.isWindowActive()||key.getValue()==InputConstants.UNKNOWN.getValue())return false;
+        if(key.getValue()==InputConstants.UNKNOWN.getValue())return false;
+        // a key the scripted test client holds (forcekey), as the raw key report below counts it
+        if(key.getType()!=InputConstants.Type.MOUSE&&legacyconnector.v1_7_10.org.lwjgl.input.Keyboard.mcc$forced(legacyCode(mapping)))return true;
+        if(!minecraft.isWindowActive())return false;
         long window=minecraft.getWindow().getWindow();
         return key.getType()==InputConstants.Type.MOUSE
-                ?org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue())&&org.lwjgl.glfw.GLFW.glfwGetMouseButton(window,key.getValue())==org.lwjgl.glfw.GLFW.GLFW_PRESS
+                ?org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue())&&org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window,key.getValue())
                 :InputConstants.isKeyDown(window,key.getValue());
     }
     private static void late(KeyBindingsB173.Registration registration){

@@ -310,6 +310,7 @@ public final class Platform1710 implements LegacyPlatform {
                     }
                 }
             }
+            legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController.mcc$postToChannel(mod.legacyId, event);
         } finally {
             LegacyModContainer1710.setActive(null);
         }
@@ -356,6 +357,7 @@ public final class Platform1710 implements LegacyPlatform {
     public void beforePreInit() {
         // content holders of libraries a native successor replaces, read by add-ons in their preInit
         org.kylepitcock.legacyconnector.compat.Compat1710.beforePreInit();
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.VersionBridges1710.beforePreInit(); // declared bridges' old names (findItem/findBlock)
     }
 
     @Override
@@ -405,8 +407,12 @@ public final class Platform1710 implements LegacyPlatform {
         // IMC is delivered after every mod's init and before any postInit, like FML 7.10.
         // bridges that talk to a mod through its own IMC API queue their messages now, when every mod's init has registered its content
         org.kylepitcock.legacyconnector.v1_7_10.bridge.ImcHooks.beforeDelivery(mod.legacyId);
+        org.kylepitcock.legacyconnector.core.crossversion.CrossImc.imcStarting("1.7.10", mod.legacyId);
         var messages = FMLInterModComms.mcc$drain(mod.legacyId);
-        if (!messages.isEmpty()) dispatch(mod, new FMLInterModComms.IMCEvent(messages));
+        // FML 7.10 posted the IMCEvent to every mod, messages or not (Loader.initializeMods: distributeStateMessage(IMCEvent.class)); mods set
+        // themselves up in their IMC handler (an API that other mods' messages register into)
+        dispatch(mod, new FMLInterModComms.IMCEvent(messages));
+        org.kylepitcock.legacyconnector.core.crossversion.CrossImc.imcDone("1.7.10", mod.legacyId);
     }
 
     @Override
@@ -430,6 +436,8 @@ public final class Platform1710 implements LegacyPlatform {
     @Override
     public void afterPostInit() {
         org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.flush();
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.flush(); // numeric-id versions' block replacements, before unregistered blocks register
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.flush(); // and their item replacements (after the blocks: an ItemBlock follows its block)
         BlockBridge.registerImplicit();
         BlockBridge.flushPendingOreTwins();
         BlockBridge.registerNamedTwins(); // the generators have said what their ores replace
@@ -447,6 +455,7 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.register();
         org.kylepitcock.legacyconnector.core.registry.LegacyRegistrar.dumpLegacyKeys();
         TileEntityBridge.registerType(adapters);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesMobs.afterPostInit(); // coremod hooks that add eggs or change effect amounts
         org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.registerMapped();
         CreativeTabBridge.registerTabs();
         if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("curios")) org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles.registerItems();

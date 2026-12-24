@@ -90,6 +90,8 @@ class EnumExtensions1201Test implements Opcodes {
         for (AbstractInsnNode in : out.methods.get(0).instructions) if (in instanceof LdcInsnNode l) constants.add(l.cst);
         assertTrue(constants.contains("MYMOD_ENCHANTED_FOREST"), "the call asks for the declared field: " + constants);
         assertFalse(constants.contains("ENCHANTED_FOREST"));
+        assertEquals(GRASS + "\tMYMOD_ENCHANTED_FOREST\tENCHANTED_FOREST\n", new String(resources.get(EnumExtensions1201.NAMES), StandardCharsets.UTF_8),
+                "the rewritten name is listed with the mod's own (what name() answered on Forge); MYMOD_FAIRIES kept its name and is not listed");
     }
 
     /**

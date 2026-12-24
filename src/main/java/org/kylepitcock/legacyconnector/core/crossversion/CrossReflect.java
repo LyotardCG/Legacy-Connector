@@ -137,6 +137,23 @@ public final class CrossReflect {
         return field(type(owner), name, null);
     }
 
+    /** Sets a field of {@code target}, declared by its class or a superclass, to {@code value} (converted to the field's type). */
+    public static void set(Object target, String name, Object value) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                f.set(target, f.getType().isPrimitive() ? value : CrossVersion.convert(value, f.getType()));
+                return;
+            } catch (NoSuchFieldException e) {
+                // look further up
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new NoSuchFieldError(target.getClass().getName() + "." + name);
+    }
+
     private static Object field(Class<?> owner, String name, Object target) {
         for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
             try {

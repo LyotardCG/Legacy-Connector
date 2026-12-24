@@ -92,6 +92,8 @@ public final class RenderContext {
         int lineBufferProgram;
         /** glLineWidth as the mod last set it, 0 if it set none. */
         float lineWidth;
+        /** glPointSize, in window pixels (GL_POINTS draw as squares that wide, see LegacyVertices.Points). */
+        float pointSize = 1.0F;
         final Deque<Frame> frames = new ArrayDeque<>();
         final Deque<GuiMatrices> guiMatrices = new ArrayDeque<>();
         Capture capture;
@@ -177,6 +179,10 @@ public final class RenderContext {
         final float[][] texGenEyePlane = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
         int texGenMask;
         boolean texGenSub;
+        /** User clip planes (glClipPlane) in eye space, and which of GL_CLIP_PLANE0..5 are on; {@link #clip} is the render types' view of both. */
+        final float[][] clipPlanes = new float[6][4];
+        int clipMask;
+        LegacyFixedFunction.Clip clip;
         /** The projective texture coordinates of the quads being emitted, while geometryBuffer picks their type (see LegacyFixedFunction.TexProj). */
         LegacyFixedFunction.TexProj texProj;
         /** The legacy projection while legacy code has replaced the modern one; null while it has not. */
@@ -683,7 +689,7 @@ public final class RenderContext {
     public static void readProjection(java.nio.FloatBuffer out) {
         State s = st();
         org.joml.Matrix4f m = s.projection != null ? s.projection : RenderSystem.isOnRenderThread() ? RenderSystem.getProjectionMatrix() : null;
-        if (m != null) m.get(out.position(), out);
+        if (m != null) org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.put(m, out);
     }
 
     /**
@@ -706,6 +712,46 @@ public final class RenderContext {
         return true;
     }
 
+    /**
+     * glClipPlane: the plane (a, b, c, d) in the coordinates of the current model-view, kept in eye space as GL does (multiplied by the inverse
+     * of the model-view at the call), so later matrix changes do not move it. Drawn by the fixed-function programs (LegacyFixedFunction.Clip).
+     */
+    public static void mcc$clipPlane(int index, double a, double b, double c, double d) {
+        if (index < 0 || index >= 6) return;
+        State s = st();
+        PoseStack p = pose();
+        org.joml.Matrix4f m = p == null ? new org.joml.Matrix4f() : new org.joml.Matrix4f(p.last().pose());
+        if (p != null && s.projection == null && RenderSystem.isOnRenderThread()) m.mulLocal(RenderSystem.getModelViewMatrix());
+        org.joml.Vector4f plane = new org.joml.Vector4f((float) a, (float) b, (float) c, (float) d);
+        if (Math.abs(m.determinant()) > 1e-20) m.invert().transformTranspose(plane);
+        float[] dst = s.clipPlanes[index];
+        if (dst[0] == plane.x && dst[1] == plane.y && dst[2] == plane.z && dst[3] == plane.w) return;
+        dst[0] = plane.x;
+        dst[1] = plane.y;
+        dst[2] = plane.z;
+        dst[3] = plane.w;
+        if ((s.clipMask & (1 << index)) != 0) clipChanged(s);
+    }
+
+    /** glEnable / glDisable of GL_CLIP_PLANE0..5. */
+    public static void mcc$clipEnable(int index, boolean on) {
+        State s = st();
+        int mask = on ? s.clipMask | (1 << index) : s.clipMask & ~(1 << index);
+        if (mask == s.clipMask) return;
+        s.clipMask = mask;
+        clipChanged(s);
+    }
+
+    public static boolean mcc$clipEnabled(int index) {
+        return (st().clipMask & (1 << index)) != 0;
+    }
+
+    private static void clipChanged(State s) {
+        s.clip = s.clipMask == 0 ? null : new LegacyFixedFunction.Clip(s.clipPlanes, s.clipMask);
+        s.drawBuffer = null; // the next quads pick their type again: it carries the planes
+        if (gui(s) != null) flushBatch(s);
+    }
+
     public static void readModelView(java.nio.FloatBuffer out) {
         PoseStack p = pose();
         if (p == null) return;
@@ -721,7 +767,7 @@ public final class RenderContext {
         if (Math.abs(m.m00()) < c0 * 1e-6f) m.m00(m.m00() + c0 * 1.2e-7f);
         if (Math.abs(m.m11()) < c1 * 1e-6f) m.m11(m.m11() + c1 * 1.2e-7f);
         if (Math.abs(m.m20()) < c2 * 1e-6f) m.m20(m.m20() + c2 * 1.2e-7f);
-        m.get(out.position(), out);
+        org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.put(m, out);
     }
 
     /**
@@ -1119,6 +1165,16 @@ public final class RenderContext {
         return st().depthTest;
     }
 
+    /** glEnable(GL_BLEND) as the legacy code left it. */
+    public static boolean blendEnabled() {
+        return st().blend;
+    }
+
+    /** The alpha of the current colour (glColor), 0 to 1. */
+    public static float colorAlpha() {
+        return st().a;
+    }
+
     /**
      * A screen's legacy code switched the depth test off (glDisable(GL_DEPTH_TEST)): what it draws next goes over everything drawn before,
      * items included. The modern GUI fill and text types depth test whatever the GL state says, so those draws need the no-depth type:
@@ -1274,6 +1330,14 @@ public final class RenderContext {
         return blendRgb(st().blendDst);
     }
 
+    public static void setPointSize(float size) {
+        if (size > 0.0F) st().pointSize = size;
+    }
+
+    public static float pointSize() {
+        return st().pointSize;
+    }
+
     public static void setLineWidth(float width) {
         st().lineWidth = width;
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
@@ -1409,7 +1473,7 @@ public final class RenderContext {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/SkyDebug").info("sky geometry: texture {} blend {} additive {} additiveAlpha {} depthTest {} depthWrite {} fog {} tex2d {} colour {} {} {} {}",
                         texture, s.blend, s.additive, s.additiveAlpha, s.depthTest, s.depthWrite, s.fog, s.texture2d, s.r, s.g, s.b, s.a);
         }
-        if (!gui && IrisState.compatPack()) {
+        if (!gui && IrisState.overridingShaders()) {
             VertexConsumer shaderPack = shaderPackBuffer(s, buffers, texture);
             if (shaderPack != null) return shaderPack;
         }
@@ -1622,7 +1686,7 @@ public final class RenderContext {
     private static RenderType skyStated(State s, RenderType base) {
         RenderType type = statedState(s, base, true), programmed = programmed(s, type);
         if (programmed != type) return programmed;
-        return LegacyFixedFunction.applySky(type, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj);
+        return LegacyFixedFunction.applySky(type, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj, s.clip);
     }
 
     /**
@@ -1632,7 +1696,7 @@ public final class RenderContext {
     private static RenderType stated(State s, RenderType base, LegacyFixedFunction.Kind kind) {
         RenderType type = statedState(s, base, true), programmed = programmed(s, type);
         if (programmed != type) return programmed;
-        return LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj);
+        return LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj, s.clip);
     }
 
     /**
@@ -1985,6 +2049,9 @@ public final class RenderContext {
         s.flat = false;
         s.provoking = 3;
         if (RenderSystem.isOnRenderThread()) LegacyFog.resetWorld();
+        s.clipMask = 0;
+        s.clip = null;
+        s.pointSize = 1.0F;
         s.attribs.clear();
     }
 
@@ -1995,10 +2062,10 @@ public final class RenderContext {
     private record Attribs(int mask, boolean texture2d, boolean blend, int blendSrc, int blendDst, boolean legacyDepthTest,
             boolean depthTest, int depthFunc, boolean depthWrite, int colorWrite, boolean lighting, boolean alphaTest, int alphaFunc, float alphaRef, float r, float g, float b, float a,
             int activeUnit, boolean lightmap, ResourceLocation texture, String sheet, boolean fog, boolean cull, int cullFace, int frontFace, boolean flat,
-            boolean scissor, int[] scissorBox, int[] viewport) {}
+            boolean scissor, int[] scissorBox, int[] viewport, int clipMask, float[][] clipPlanes) {}
 
     private static final int GL_CURRENT_BIT = 0x1, GL_POLYGON_BIT = 0x8, GL_FOG_BIT = 0x80, GL_LIGHTING_BIT = 0x40, GL_DEPTH_BUFFER_BIT = 0x100, GL_ENABLE_BIT = 0x2000,
-            GL_COLOR_BUFFER_BIT = 0x4000, GL_TEXTURE_BIT = 0x40000, GL_SCISSOR_BIT = 0x80000, GL_VIEWPORT_BIT = 0x800;
+            GL_COLOR_BUFFER_BIT = 0x4000, GL_TEXTURE_BIT = 0x40000, GL_SCISSOR_BIT = 0x80000, GL_VIEWPORT_BIT = 0x800, GL_TRANSFORM_BIT = 0x1000;
 
     public static void pushAttrib(int mask) {
         State s = st();
@@ -2011,7 +2078,15 @@ public final class RenderContext {
                 // and only on the render thread (the one with a GL context)
                 gl && (mask & (GL_ENABLE_BIT | GL_SCISSOR_BIT)) != 0 && org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST),
                 gl && (mask & GL_SCISSOR_BIT) != 0 ? scissorBox() : null,
-                gl && (mask & GL_VIEWPORT_BIT) != 0 ? viewport() : null));
+                gl && (mask & GL_VIEWPORT_BIT) != 0 ? viewport() : null,
+                // user clip planes: their enables are GL_ENABLE_BIT and GL_TRANSFORM_BIT state, the planes GL_TRANSFORM_BIT state
+                s.clipMask, (mask & GL_TRANSFORM_BIT) != 0 ? copyPlanes(s.clipPlanes) : null));
+    }
+
+    private static float[][] copyPlanes(float[][] planes) {
+        float[][] copy = new float[planes.length][];
+        for (int i = 0; i < planes.length; i++) copy[i] = planes[i].clone();
+        return copy;
     }
 
     private static int[] viewport() {
@@ -2061,6 +2136,17 @@ public final class RenderContext {
             if (s.frontFace() != st.frontFace) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glFrontFace(s.frontFace());
         }
         if ((m & GL_LIGHTING_BIT) != 0) st.flat = s.flat(); // glShadeModel
+        if ((m & (GL_ENABLE_BIT | GL_TRANSFORM_BIT)) != 0) {
+            boolean changed = st.clipMask != s.clipMask();
+            if (s.clipPlanes() != null) {
+                for (int i = 0; i < 6; i++) {
+                    if (!java.util.Arrays.equals(st.clipPlanes[i], s.clipPlanes()[i])) changed = true;
+                    System.arraycopy(s.clipPlanes()[i], 0, st.clipPlanes[i], 0, 4);
+                }
+            }
+            st.clipMask = s.clipMask();
+            if (changed) clipChanged(st);
+        }
         if ((m & (GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT)) != 0) enable(3008, s.alphaTest()); // GL_ALPHA_TEST
         if ((m & GL_COLOR_BUFFER_BIT) != 0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glAlphaFunc(s.alphaFunc(), s.alphaRef());
         if ((m & GL_COLOR_BUFFER_BIT) != 0) {
@@ -2140,9 +2226,28 @@ public final class RenderContext {
     public static VertexConsumer modelBuffer() {
         State s = st();
         VertexConsumer buffer = modelBuffer(s);
+        if (buffer == DISCARD) return buffer;
+        // GL_LIGHTING off in the world: the boxes take the unlit normal raw geometry takes there (vertex emission above), not their face
+        // normals, which the entity shader shaded (a blade core drawn white with lighting off showed a grey side)
+        if (!s.lighting && gui(s) == null) buffer = new UnlitNormalConsumer(buffer, unlitNormal(s));
         // a legacy texture matrix (a model's 0-1 UVs mapped onto an atlas sprite by translate and scale in GL_TEXTURE mode) moves the UVs of the boxes
-        return s.textureMatrix != null && s.texture2d && buffer != DISCARD ? new TextureMatrixConsumer(buffer, s.textureMatrix) : buffer;
+        return s.textureMatrix != null && s.texture2d ? new TextureMatrixConsumer(buffer, s.textureMatrix) : buffer;
     }
+
+    /**
+     * The normal of what is drawn with GL_LIGHTING off outside a screen, as vertex emission sets it: the item's slot normal, the front of a
+     * flat slot, else straight up, not turned by the pose, which takes the full diffuse light.
+     */
+    private static float[] unlitNormal(State s) {
+        if (s.slotNormal != null) return s.slotNormal;
+        if (s.flatSlot != null) {
+            org.joml.Vector3f n = s.flatSlot.normal().transform(new org.joml.Vector3f(0.0F, 0.0F, 1.0F)).normalize();
+            return new float[] {n.x, n.y, n.z};
+        }
+        return UP;
+    }
+
+    private static final float[] UP = {0.0F, 1.0F, 0.0F};
 
     private static VertexConsumer modelBuffer(State s) {
         // model boxes count as drawn geometry too (an inventory block handler drawing a TESR model: Thaumcraft's crystals)
@@ -2155,13 +2260,13 @@ public final class RenderContext {
         // blended models keep their blending, as raw geometry does: Thaumcraft's infusion matrix draws its glowing runes as
         // a second additive cube over the stone one, which drew opaque
         if (s.blend && (!s.texture2d || gui(s) == null)) {
-            if (s.additive && IrisState.compatPack()) {
+            if (s.additive && IrisState.overridingShaders()) {
                 if (IrisState.compatShadowPass()) return DISCARD;
                 return buffers.getBuffer(programmed(s, statedState(s, LegacyRenderTypes.glow(texture, s.additiveAlpha, !s.additiveAlpha || s.depthTest), false)));
             }
             if (s.additiveAlpha) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), false), LegacyFixedFunction.Kind.EYES));
             if (s.additive) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveCutout(texture), false), LegacyFixedFunction.Kind.LIT));
-            if (IrisState.compatPack() && binaryAlphaOverlay(s)) {
+            if (IrisState.overridingShaders() && binaryAlphaOverlay(s)) {
                 // a lamp layer of a few texels drawn as plain alpha shows nothing in vanilla rendering (Doctor Octopus's claw lights:
                 // the eye cube sits inside the claw), but a shader pack's entity pass showed it as a solid red cube on every claw
                 if (TextureAlpha.sparse(texture)) return DISCARD;
@@ -2176,7 +2281,7 @@ public final class RenderContext {
     private static RenderType fixed(State s, RenderType type, LegacyFixedFunction.Kind kind) {
         RenderType programmed = programmed(s, type);
         if (programmed != type) return programmed;
-        return LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog);
+        return LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.clip);
     }
 
     /**
@@ -2250,7 +2355,7 @@ public final class RenderContext {
             return null;
         }
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
-                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
+                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
@@ -2375,7 +2480,7 @@ public final class RenderContext {
 
     private static BakeState bakeStateNow(State s, Frame f) {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
-                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.compatPack(), s.forcedLight,
+                s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
@@ -2465,6 +2570,18 @@ public final class RenderContext {
     // those calls landed on the model-view matrix and moved the geometry instead.
 
     public static void matrixMode(int mode) {
+        st().matrixMode = mode;
+    }
+
+    /** Sets the legacy matrix mode to the model view and returns the mode before (for {@link #restoreMatrixMode}). */
+    public static int modelViewMode() {
+        State s = st();
+        int before = s.matrixMode;
+        s.matrixMode = GL_MODELVIEW;
+        return before;
+    }
+
+    public static void restoreMatrixMode(int mode) {
         st().matrixMode = mode;
     }
 

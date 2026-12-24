@@ -20,6 +20,12 @@ public class EnchantmentHelper {
         return stack.getEnchantmentTagList();
     }
 
+    /** 1.8: the enchantment by numeric id. */
+    public static int getEnchantmentLevel(int id, ItemStack stack) {
+        Enchantment e = Enchantment.getEnchantmentByID(id);
+        return e == null ? 0 : getEnchantmentLevel(e, stack);
+    }
+
     public static int getEnchantmentLevel(Enchantment enchantment, ItemStack stack) {
         if (stack.isEmpty() || enchantment == null) return 0;
         NBTTagCompound tag = isBook(stack) ? stack.getTagCompound() : null;

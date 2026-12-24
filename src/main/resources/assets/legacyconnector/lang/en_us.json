@@ -114,6 +114,8 @@
   "entity.legacyconnector.legacy1122_entity": "Legacy entity",
   "entity.legacyconnector.legacy1122_mob": "Legacy creature",
   "entity.legacyconnector.legacy1122_monster": "Legacy monster",
+  "entity.legacyconnector.legacy1122_projectile": "Legacy projectile",
+  "biome.terrablender.deferred_placeholder": "Placeholder biome",
   "entity.legacyconnector.vanilla_arrow_b1_7_3": "Arrow",
   "entity.legacyconnector.arrow_b1_7_3": "Projectile",
   "entity.legacyconnector.thrown_b1_7_3": "Thrown object",

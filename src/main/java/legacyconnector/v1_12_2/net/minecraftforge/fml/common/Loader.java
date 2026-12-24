@@ -199,6 +199,19 @@ public class Loader {
         for (LegacyModRecord r : LegacyMods.ordered()) {
             if (r.platformData instanceof LegacyModContainer1122 c) out.put(r.legacyId, c);
         }
+        // a mod of another version whose API this version's mods link to (isModLoaded says yes): listed under its 1.12-style id, as its 1.12.2
+        // release was (Botania Tweaks looks Botania's container up in the active mod list)
+        // (keySet, not containsKey: the map answers containsKey for every mod isModLoaded accepts, this one included)
+        java.util.Set<String> own = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        own.addAll(out.keySet());
+        for (LegacyModRecord r : LegacyMods.all()) {
+            if (r.platformData instanceof LegacyModContainer1122 || r.legacyId == null) continue;
+            String id = r.legacyId.toLowerCase(Locale.ROOT);
+            if (!own.contains(id) && LegacyMods.onlyOtherVersions(r.legacyId, "1.12.2") && LegacyMods.crossVersionLinkable(r.legacyId, "1.12.2")) {
+                own.add(id);
+                out.put(id, MCC$OTHER_VERSION.computeIfAbsent(r, Loader::mcc$otherVersion));
+            }
+        }
         for (ModContainer c : MCC$CORE_CONTAINERS) out.putIfAbsent(c.getModId(), c);
         // Forge itself and the libraries bridged to modern mods are "mods" too (mods read their versions).
         for (String id : new String[] {"Forge", "FML", "mcp", "Minecraft"}) out.computeIfAbsent(id, Loader::pseudo);
@@ -214,6 +227,20 @@ public class Loader {
             if (presentIds.add(present)) out.put(present, pseudo(present));
         }
         return out;
+    }
+
+    private static final Map<LegacyModRecord, ModContainer> MCC$OTHER_VERSION = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static ModContainer mcc$otherVersion(LegacyModRecord r) {
+        ModMetadata md = new ModMetadata();
+        md.modId = r.legacyId.toLowerCase(Locale.ROOT);
+        md.name = r.name();
+        try {
+            md.version = r.modVersion();
+        } catch (RuntimeException e) {
+            md.version = "";
+        }
+        return new DummyModContainer(md);
     }
 
     private static final MinecraftDummyContainer MCC$MINECRAFT = new MinecraftDummyContainer(MC_VERSION);

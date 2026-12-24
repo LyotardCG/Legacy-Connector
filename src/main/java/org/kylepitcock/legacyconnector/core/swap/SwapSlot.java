@@ -43,7 +43,22 @@ public enum SwapSlot {
     /** EntityPlayerMP.clonePlayer: copying the old player into the new one at respawn ({@code ServerPlayer.restoreFrom}, called on the new player). */
     CLONE("clonePlayer", "restoreFrom"),
     /** Entity.setInPortal: standing in a portal block ({@code Entity.setAsInsidePortal}; the shim's super call replays it with the pending arguments). */
-    PORTAL("setInPortal", "setAsInsidePortal");
+    PORTAL("setInPortal", "setAsInsidePortal"),
+    /** EntityLivingBase.moveEntityWithHeading (1.12: travel): walking, swimming and flying by the movement input ({@code LivingEntity.travel}). */
+    TRAVEL("moveEntityWithHeading", "travel"),
+    /** EntityLivingBase.jump ({@code LivingEntity.jumpFromGround}). */
+    JUMP("jump", "jumpFromGround"),
+    /** EntityLivingBase.isOnLadder ({@code LivingEntity.onClimbable}). */
+    LADDER("isOnLadder", "onClimbable"),
+    /**
+     * EntityLivingBase.updateEntityActionState: the per-tick move intent, for the local player the movement input copied into the move fields and
+     * the jump flag ({@code LivingEntity.serverAiStep}, which {@code LocalPlayer} overrides to do the same).
+     */
+    ACTION_STATE("updateEntityActionState", "serverAiStep"),
+    /** EntityPlayer.addExhaustion ({@code Player.causeFoodExhaustion}): food exhaustion from any cause (a movement mod charges its own instead). */
+    EXHAUSTION("addExhaustion", "causeFoodExhaustion"),
+    /** EntityPlayer.addMovementStat ({@code Player.checkMovementStatistics}): the distance statistics and exhaustion of a move the server handled. */
+    MOVEMENT_STAT("addMovementStat", "checkMovementStatistics");
 
     public final String legacy;
     public final String modern;

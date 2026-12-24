@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fills <gamedir>/mods with the jars of a 1.20.1 suite (default atm9-1201-all): `1.20.1 <fragment>` jars into mods/1.20.1/, `lib <fragment>` (native 1.21.1) into mods/.
 usage: atm9_client_mods.py <gamedir> [suite]   (the ATM 9 / ATM 10 jar folders are only read)"""
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import pathlib, shutil, sys
 
 ATM9 = pathlib.Path("X:/Modded games/Prism Launcher/instances/ATM 9 20026/minecraft/mods")

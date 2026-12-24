@@ -48,13 +48,14 @@ public class WorldGenHugeTrees extends WorldGenAbstractTree {
 
     /** Whether the column around the 2x2 trunk is free up to the top. */
     private boolean func_150536_b(World world, Random random, int x, int y, int z, int height) {
-        if (y < 1 || y + height + 1 > 256) return false;
+        int bottom = world.mcc$buildBottom(), top = world.mcc$buildTop();
+        if (y < bottom + 1 || y + height + 1 > top) return false;
         for (int ly = y; ly <= y + 1 + height; ly++) {
             int r = ly == y ? 1 : 2;
             if (ly >= y + 1 + height - 2) r = 2;
             for (int lx = x - r; lx <= x + r; lx++) {
                 for (int lz = z - r; lz <= z + r; lz++) {
-                    if (ly < 0 || ly >= 256 || !isReplaceable(world, lx, ly, lz)) return false;
+                    if (ly < bottom || ly >= top || !isReplaceable(world, lx, ly, lz)) return false;
                 }
             }
         }
@@ -63,7 +64,7 @@ public class WorldGenHugeTrees extends WorldGenAbstractTree {
 
     /** Whether the four soil blocks hold a tree; if so they are told a tree grew on them. */
     private boolean func_150532_c(World world, Random random, int x, int y, int z) {
-        if (y < 2 || !LegacyFeatures.sustainsTree(world, x, y - 1, z)) return false;
+        if (y < world.mcc$buildBottom() + 2 || !LegacyFeatures.sustainsTree(world, x, y - 1, z)) return false;
         LegacyFeatures.plantGrew(world, x, y - 1, z, x, y, z);
         LegacyFeatures.plantGrew(world, x + 1, y - 1, z, x, y, z);
         LegacyFeatures.plantGrew(world, x, y - 1, z + 1, x, y, z);

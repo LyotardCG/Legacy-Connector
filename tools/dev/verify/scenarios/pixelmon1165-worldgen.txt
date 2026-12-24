@@ -1,0 +1,29 @@
+# Pixelmon 9.1.13 (1.16.5) constructs and its world generates. Its constructor builds an event bus with BusBuilder.builder(), a static method
+# of a class in Forge 36 and of an interface in NeoForge: the call takes the interface flag from the host class's own kind (InterfaceFlags with
+# mc-hierarchy.tsv.gz's kind column). Its network channel is its own copy of Forge's SimpleChannel built on NetworkRegistry.createInstance (Forge's
+# private factory) and tests events for ChannelRegistrationChangeEvent; its shrine pools hold an element of weight 0 (left out by the loader).
+# Then the Drowned World: its 1.16 settings give vanilla ocean structures a 10/5 grid, but its own biomes (pixelmon:drowned_*) never held those
+# structures (Pixelmon adds only its own to biomes), so 1.16 placed none there and the dimension has no vanilla ocean set now either
+# (StructureSpacing1165 logs that the grids change no set placed in it). And SpawningHeightmap (a 1.16 Heightmap built on a chunk with a predicate)
+# against a scan of the column with Pixelmon's own predicate (the first block from the top that does not "see sky" in its spawner config: tree
+# trunks do, so vanilla's heightmaps differ there by design), in a normal world. Before, a column read 0 for "not computed yet" in 1.16 and -64
+# now, so every column after a chunk's first answered -64 (Heightmaps1165). In a normal world because Pixelmon's own scan stops at y 0 (1.16's
+# floor), so a superflat surface at y -61 is out of its reach, as any 1.16 code's.
+# Pixelmon opens its choose-a-starter screen on a first join, as in 1.16; the data archive pixelmon1165-nostarter.zip (in <test jars>, not committed:
+# Pixelmon's own generated config/pixelmon/config.yml with starter-on-join: false) turns that off so the checks below can run.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh pixelmon1165-worldgen
+mods: 1.16.5 Pixelmon-1.16.5-9.1.13
+data: pixelmon1165-nostarter
+world: minecraft:normal
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+wait 100
+expect ^pools bound [1-9][0-9]* :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var R=Java.type('net.minecraft.core.registries.Registries'); var reg=server.registryAccess().registryOrThrow(R.TEMPLATE_POOL); var n=0; var it=reg.keySet().iterator(); while (it.hasNext()) { if (it.next().getNamespace() == 'pixelmon') n++; } return 'pools bound ' + n; } catch (e) { return 'pools error ' + e; } } })).get(); })()
+expect ^drowned no vanilla ocean set$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var RL=Java.type('net.minecraft.resources.ResourceLocation'); var RK=Java.type('net.minecraft.resources.ResourceKey'); var R=Java.type('net.minecraft.core.registries.Registries'); var lvl=server.getLevel(RK.create(R.DIMENSION, RL.parse('pixelmon:drowned_world'))); if (lvl == null) return 'drowned no level'; var reg=server.registryAccess().registryOrThrow(R.STRUCTURE_SET); var sets=lvl.getChunkSource().getGeneratorState().possibleStructureSets(); var found=''; for (var i=0; i<sets.size(); i++) { var k=reg.getKey(sets.get(i).value()); var n=k == null ? '' : k.getPath() + ''; if (n == 'ocean_monuments' || n == 'ocean_ruins' || n == 'shipwrecks') found += ' ' + n; } return found == '' ? 'drowned no vanilla ocean set' : 'drowned has' + found; } catch (e) { return 'drowned error ' + e; } } })).get(); })()
+expect ^heightmap ok :: (function(){ var pos0=mc.player.blockPosition(); return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var BP=Java.type('net.minecraft.core.BlockPos'); var SH=Java.type('com.pixelmonmod.pixelmon.api.spawning.util.SpawningHeightmap'); var SKY=Java.type('com.pixelmonmod.pixelmon.api.config.BetterSpawnerConfig'); var lvl=server.overworld(); var bad=[]; for (var dx=-8; dx<=8; dx+=4) for (var dz=-8; dz<=8; dz+=4) { var x=pos0.getX()+dx, z=pos0.getZ()+dz; var h=SH.getHeight(new BP(x, 0, z), lvl).get(); var want=null; for (var y=lvl.getMaxBuildHeight()-1; y>=lvl.getMinBuildHeight(); y--) { if (!SKY.doesBlockSeeSky(lvl.getBlockState(new BP(x, y, z)))) { want=y; break; } } if (h == null || want == null || Math.abs(h - want) > 1) bad.push(dx + ',' + dz + ':' + h + '/' + want); } return bad.length == 0 ? 'heightmap ok' : 'heightmap differs ' + bad.join(' '); } catch (e) { return 'heightmap error ' + e; } } })).get(); })()
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError
+logabsent Unbound values in registry

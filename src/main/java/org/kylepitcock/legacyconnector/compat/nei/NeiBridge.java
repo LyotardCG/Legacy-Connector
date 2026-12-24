@@ -88,6 +88,54 @@ public final class NeiBridge {
         return modern.isEmpty() ? null : new Slot(x, y, List.of(), List.of(modern));
     }
 
+    /**
+     * Shows the recipes ({@code usage} false) or uses of a modern item or fluid stack in the recipe viewer; set by the viewer's plugin while its
+     * runtime is up, null otherwise.
+     */
+    public static volatile java.util.function.BiPredicate<Boolean, Object> lookupOpener;
+
+    /**
+     * NEI's {@code GuiCraftingRecipe / GuiUsageRecipe.openRecipeGui(id, objects)}: the first of the objects (legacy item stacks, fluid stacks)
+     * the viewer can show is shown. False when there is no viewer or none could be shown, as NEI answered when no handler had a recipe.
+     */
+    public static boolean openLookup(boolean usage, Object[] legacyObjects) {
+        var opener = lookupOpener;
+        if (opener == null || legacyObjects == null) return false;
+        boolean probe = PROBING.get();
+        for (Object o : legacyObjects) {
+            Object modern = null;
+            try {
+                if (o instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemStack s) {
+                    net.minecraft.world.item.ItemStack m = s.mcc$modern();
+                    if (m != null && !m.isEmpty()) modern = m.copy();
+                } else {
+                    net.minecraftforge.fluids.FluidStack f = modernFluid(o);
+                    if (!f.isEmpty()) modern = f;
+                }
+                if (modern != null && (probe || opener.test(usage, modern))) return true;
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("NEI lookup of {} failed: {}", o, e.toString());
+            }
+        }
+        return false;
+    }
+
+    private static final ThreadLocal<Boolean> PROBING = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * Runs a handler's key or click callback only to learn whether it would take it: a lookup it opens answers whether the viewer could
+     * show the ingredient, and nothing is shown (the recipe viewer asks before it sends a click).
+     */
+    public static <T> T probing(java.util.function.Supplier<T> callback) {
+        boolean previous = PROBING.get();
+        PROBING.set(true);
+        try {
+            return callback.get();
+        } finally {
+            PROBING.set(previous);
+        }
+    }
+
     public static net.minecraftforge.fluids.FluidStack modernFluid(Object legacy) {
         try {
             legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack fluid = null;
@@ -572,7 +620,71 @@ public final class NeiBridge {
         }
         Integer blank = BLANK.get(handler.getClass().getName());
         if (blank != null) LOG.info("NEI handler {}: {} recipe(s) with no resolvable stack left out ({} listed)", handler.getClass().getName(), blank, out.size());
-        return out;
+        return collapseVariants(out);
+    }
+
+    /**
+     * Recipes a handler lists once per subtype of one input (Thermal's sawmill: one per metadata of a log, 16 pages for one block) that map to the
+     * same modern items and give equal results are one recipe whose input slot lists every subtype, so a lookup of any of them still finds it.
+     */
+    static List<Recipe> collapseVariants(List<Recipe> recipes) {
+        if (recipes.size() < 2) return recipes;
+        Map<String, Integer> first = new java.util.LinkedHashMap<>();
+        List<Recipe> out = new ArrayList<>(recipes.size());
+        for (Recipe r : recipes) {
+            String key = shape(r);
+            Integer at = key == null ? null : first.get(key);
+            Recipe merged = at == null ? null : merged(out.get(at), r);
+            if (merged == null) {
+                // an exact repeat (the same recipe enumerated through another transfer id) or a recipe of another shape stays a recipe of its own
+                if (key != null && at == null) first.put(key, out.size());
+                out.add(r);
+                continue;
+            }
+            out.set(at, merged);
+        }
+        return out.size() == recipes.size() ? recipes : out;
+    }
+
+    /** What two recipes must share to be one: the handler, the exact outputs and other stacks, and the slots and items (not the components) of the inputs. */
+    private static String shape(Recipe r) {
+        StringBuilder b = new StringBuilder(r.handler().getClass().getName()).append('|');
+        for (Slot s : r.inputs()) {
+            if (!s.fluids().isEmpty()) return null;
+            b.append(s.x()).append(',').append(s.y()).append(':');
+            java.util.TreeSet<String> items = new java.util.TreeSet<>();
+            for (var st : s.stacks()) items.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()) + "x" + st.getCount());
+            b.append(items).append(';');
+        }
+        b.append('>');
+        for (List<Slot> group : List.of(r.outputs(), r.others())) {
+            for (Slot s : group) {
+                b.append(s.x()).append(',').append(s.y()).append(':');
+                for (var st : s.stacks()) b.append(st.getItem()).append('x').append(st.getCount()).append(st.getTag()).append('/');
+                for (var f : s.fluids()) b.append(f.getFluid()).append('x').append(f.getAmount()).append(f.getTag()).append('/');
+                b.append(';');
+            }
+            b.append('>');
+        }
+        return b.toString();
+    }
+
+    private static Recipe merged(Recipe a, Recipe b) {
+        List<Slot> inputs = new ArrayList<>(a.inputs().size());
+        boolean changed = false;
+        for (int i = 0; i < a.inputs().size(); i++) {
+            Slot x = a.inputs().get(i);
+            Slot y = b.inputs().get(i);
+            List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>(x.stacks());
+            for (var st : y.stacks()) {
+                if (stacks.stream().noneMatch(o -> net.minecraft.world.item.ItemStack.isSameItemSameTags(o, st))) {
+                    stacks.add(st);
+                    changed = true;
+                }
+            }
+            inputs.add(new Slot(x.x(), x.y(), stacks, x.fluids()));
+        }
+        return changed ? new Recipe(inputs, a.outputs(), a.others(), a.handler(), a.index(), a.id()) : null;
     }
 
     /** Recipes left out of a category because they had no slot at all, by handler class (logged once per handler). */
@@ -1403,6 +1515,59 @@ public final class NeiBridge {
         return List.of();
     }
 
+    /** The modern stack of the fluid drawn under the mouse ({@code x, y} in the handler's coordinates), or null. */
+    public static net.minecraftforge.fluids.FluidStack fluidAt(Recipe recipe, int x, int y) {
+        var icons = FLUID_ICONS.get(recipe);
+        if (icons == null) return null;
+        for (var d : new ArrayList<>(icons)) {
+            if (!d.contains(x, y)) continue;
+            try {
+                var fluid = fluidOf(d.icon());
+                var modern = fluid == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.modernOf(fluid);
+                if (modern != null && modern != net.minecraft.world.level.material.Fluids.EMPTY) return new net.minecraftforge.fluids.FluidStack(modern, 1000);
+            } catch (RuntimeException | LinkageError e) {
+                // a fluid without a modern counterpart cannot be looked up
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Where NEI's recipe screen drew recipe {@code recipe} of a handler showing {@code perPage} recipes a page: at (5, 16), each further place on the
+     * page 65 pixels lower (see {@link RecipeScreen}).
+     */
+    static java.awt.Point recipeOrigin(int recipe, int perPage) {
+        int place = recipe < 0 ? 0 : recipe % Math.max(1, perPage);
+        return new java.awt.Point(5, 16 + place * 65);
+    }
+
+    private static int fluidId(legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluid) {
+        try {
+            return legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getFluidID(fluid);
+        } catch (RuntimeException | LinkageError e) {
+            return -1;
+        }
+    }
+
+    /**
+     * Several fluids can draw the same icon (mods reuse the water texture for fluids of their own, tinted by colour): the icon then stands for the
+     * fluid it is named after ({@code water} for {@code water_still}), else for the one registered first (vanilla water and lava, the mod that made
+     * the icon). Before, whichever fluid the registry map listed first won, so R or U on the water of a recipe could look up another mod's fluid
+     * that no recipe uses (#293).
+     */
+    static boolean iconOwnerReplaces(String icon, String candidate, int candidateId, String current, int currentId) {
+        boolean named = namedAfter(icon, candidate), currentNamed = namedAfter(icon, current);
+        if (named != currentNamed) return named;
+        return candidateId >= 0 && (currentId < 0 || candidateId < currentId);
+    }
+
+    private static boolean namedAfter(String icon, String fluid) {
+        if (icon == null || fluid == null || fluid.isEmpty()) return false;
+        String path = icon.substring(Math.max(icon.lastIndexOf('/'), icon.lastIndexOf(':')) + 1).toLowerCase(java.util.Locale.ROOT);
+        String name = fluid.toLowerCase(java.util.Locale.ROOT);
+        return path.equals(name) || path.startsWith(name + "_") || path.equals(name + "still") || path.equals(name + "flow");
+    }
+
     private static legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluidOf(legacyconnector.v1_7_10.net.minecraft.util.IIcon icon) {
         String name;
         try {
@@ -1421,7 +1586,9 @@ public final class NeiBridge {
             try {
                 for (var i : new legacyconnector.v1_7_10.net.minecraft.util.IIcon[] {f.getStillIcon(), f.getFlowingIcon()}) {
                     String n = i == null ? null : i.mcc$modernName();
-                    if (n != null) map.putIfAbsent(n, f);
+                    if (n == null) continue;
+                    var current = map.get(n);
+                    if (current == null || iconOwnerReplaces(n, f.getName(), fluidId(f), current.getName(), fluidId(current))) map.put(n, f);
                 }
             } catch (RuntimeException | LinkageError e) {
                 // a fluid whose icons cannot be read is not found by its icon

@@ -51,8 +51,8 @@ import net.minecraft.world.level.BlockGetter;
  * shared logic of {@link Legacy1122BlockCore}.
  */
 public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Block {
-    private final legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase rail;
-    private final Legacy1122BlockCore core;
+    private volatile legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase rail;
+    private volatile Legacy1122BlockCore core;
 
     public Legacy1122RailBlock(Block legacy, BlockBehaviour.Properties properties) {
         super(Legacy1122Rails.straight(legacy), properties);
@@ -63,6 +63,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public Legacy1122BlockCore mcc$core() {
         return core;
+    }
+
+    @Override
+    public void mcc$setCore(Legacy1122BlockCore core) {
+        if (core.legacy() instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase r) this.rail = r;
+        this.core = core;
     }
 
     @Override
@@ -147,6 +153,43 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     public String getDescriptionId() {
         Legacy1122BlockCore c = core;
         return c == null ? super.getDescriptionId() : c.getDescriptionId();
+    }
+
+    @Override
+    public net.minecraft.network.chat.MutableComponent getName() {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getName() : c.getName();
+    }
+
+    @Override
+    public boolean addLandingEffects(BlockState state, ServerLevel level, BlockPos pos, BlockState entityState, LivingEntity entity, int particles) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.addLandingEffects(state, level, pos, entityState, entity, particles) : c.addLandingEffects(state, level, pos, entityState, entity, particles);
+    }
+
+    @Override
+    public boolean addRunningEffects(BlockState state, Level level, BlockPos pos, Entity entity) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.addRunningEffects(state, level, pos, entity) : c.addRunningEffects(state, level, pos, entity);
+    }
+
+    @Override
+    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        Legacy1122BlockCore c = core;
+        if (c == null) super.onNeighborChange(state, level, pos, neighbor);
+        else c.onNeighborChange(state, level, pos, neighbor);
+    }
+
+    @Override
+    public boolean getWeakChanges(BlockState state, LevelReader level, BlockPos pos) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getWeakChanges(state, level, pos) : c.getWeakChanges(state, level, pos);
+    }
+
+    @Override
+    public float[] getBeaconColorMultiplier(BlockState state, LevelReader level, BlockPos pos, BlockPos beaconPos) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getBeaconColorMultiplier(state, level, pos, beaconPos) : c.getBeaconColorMultiplier(state, level, pos, beaconPos);
     }
 
     @Override
@@ -413,6 +456,18 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.rotate(state, rotation) : c.rotate(state, rotation);
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.mirror(state, mirror) : c.mirror(state, mirror);
+    }
+
+    @Override
     public BlockState rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation) {
         Legacy1122BlockCore c = core;
         return c == null ? super.rotate(state, level, pos, rotation) : c.rotate(state, level, pos, rotation);
@@ -555,6 +610,36 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public String mcc$super$getDescriptionId() {
         return super.getDescriptionId();
+    }
+
+    @Override
+    public net.minecraft.network.chat.MutableComponent mcc$super$getName() {
+        return super.getName();
+    }
+
+    @Override
+    public boolean mcc$super$addLandingEffects(BlockState state, ServerLevel level, BlockPos pos, BlockState entityState, LivingEntity entity, int particles) {
+        return super.addLandingEffects(state, level, pos, entityState, entity, particles);
+    }
+
+    @Override
+    public boolean mcc$super$addRunningEffects(BlockState state, Level level, BlockPos pos, Entity entity) {
+        return super.addRunningEffects(state, level, pos, entity);
+    }
+
+    @Override
+    public void mcc$super$onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
+        super.onNeighborChange(state, level, pos, neighbor);
+    }
+
+    @Override
+    public boolean mcc$super$getWeakChanges(BlockState state, LevelReader level, BlockPos pos) {
+        return super.getWeakChanges(state, level, pos);
+    }
+
+    @Override
+    public float[] mcc$super$getBeaconColorMultiplier(BlockState state, LevelReader level, BlockPos pos, BlockPos beaconPos) {
+        return super.getBeaconColorMultiplier(state, level, pos, beaconPos);
     }
 
     @Override
@@ -730,6 +815,16 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public boolean mcc$super$canConnectRedstone(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.core.Direction direction) {
         return super.canConnectRedstone(state, level, pos, direction);
+    }
+
+    @Override
+    public BlockState mcc$super$rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return super.rotate(state, rotation);
+    }
+
+    @Override
+    public BlockState mcc$super$mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return super.mirror(state, mirror);
     }
 
     @Override

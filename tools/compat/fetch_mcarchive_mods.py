@@ -11,6 +11,7 @@ neighbouring patch version only) is downloaded from the archive's own mirror and
 The files are only for the offline link probe: keep them in a gitignored or temporary folder, never commit or redistribute them.
 Files already in the folder are skipped, so a re-run only fetches new ones. API: https://mcarchive.net/api/v1/
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, hashlib, json, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://mcarchive.net/api/v1"

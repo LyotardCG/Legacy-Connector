@@ -53,27 +53,50 @@ public class FeatureDecorator1171<DC extends DecoratorConfiguration1171> {
     public static final FeatureDecorator1171<NoneDecoratorConfiguration1171> END_GATEWAY = new FeatureDecorator1171<>("end_gateway");
     public static final FeatureDecorator1171<ChanceDecoratorConfiguration1171> CHANCE = new FeatureDecorator1171<>("chance");
     public static final FeatureDecorator1171<DecoratorConfiguration1171> COUNT = new FeatureDecorator1171<>("count");
-    public static final FeatureDecorator1171<DecoratorConfiguration1171> COUNT_NOISE = new FeatureDecorator1171<>("count_noise");
-    public static final FeatureDecorator1171<DecoratorConfiguration1171> COUNT_NOISE_BIASED = new FeatureDecorator1171<>("count_noise_biased");
+    public static final FeatureDecorator1171<NoiseDependantDecoratorConfiguration1171> COUNT_NOISE = new FeatureDecorator1171<>("count_noise");
+    public static final FeatureDecorator1171<NoiseCountFactorDecoratorConfiguration1171> COUNT_NOISE_BIASED = new FeatureDecorator1171<>("count_noise_biased");
     public static final FeatureDecorator1171<FrequencyWithExtraChanceDecoratorConfiguration1171> COUNT_EXTRA = new FeatureDecorator1171<>("count_extra");
     public static final FeatureDecorator1171<ChanceDecoratorConfiguration1171> LAVA_LAKE = new FeatureDecorator1171<>("lava_lake");
     public static final FeatureDecorator1171<DecoratorConfiguration1171> DECORATED = new FeatureDecorator1171<>("decorated");
     /** 1.16 decorators 1.17 removed (stage A1 reaches them through the 1.16 names). */
     public static final FeatureDecorator1171<org.kylepitcock.legacyconnector.v1_16_5.migrate.DepthAverageConfiguration1165> DEPTH_AVERAGE = new FeatureDecorator1171<>("depth_average");
     public static final FeatureDecorator1171<ChanceDecoratorConfiguration1171> WATER_LAKE = new FeatureDecorator1171<>("water_lake");
+    /** 1.16's ranges biased to the bottom (1.17 made them height providers of the plain range). */
+    public static final FeatureDecorator1171<RangeDecoratorConfiguration1171> RANGE_BIASED = new FeatureDecorator1171<>("range_biased");
+    public static final FeatureDecorator1171<RangeDecoratorConfiguration1171> RANGE_VERY_BIASED = new FeatureDecorator1171<>("range_very_biased");
+    /** 1.16's emerald ore (3 to 8 a chunk, y 4 to 31) and magma (ten blocks around half the sea level) placements. */
+    public static final FeatureDecorator1171<NoneDecoratorConfiguration1171> EMERALD_ORE = new FeatureDecorator1171<>("emerald_ore");
+    public static final FeatureDecorator1171<NoneDecoratorConfiguration1171> MAGMA = new FeatureDecorator1171<>("magma");
     /** 1.16: the world surface and the ocean floor heightmaps without a configuration (1.17 made one heightmap decorator with a configuration). */
     public static final FeatureDecorator1171<NoneDecoratorConfiguration1171> HEIGHTMAP_WORLD_SURFACE = new FeatureDecorator1171<>("heightmap_world_surface");
     public static final FeatureDecorator1171<NoneDecoratorConfiguration1171> TOP_SOLID_HEIGHTMAP = new FeatureDecorator1171<>("top_solid_heightmap");
+    /** 1.16's nether fire placement (1.17 dropped it; {@code Features.Decorators.FIRE} is it with a count of 10). */
+    public static final FeatureDecorator1171<DecoratorConfiguration1171> FIRE = new FeatureDecorator1171<>("fire");
 
     private final String name;
+    /** A mod decorator's own configuration codec (data packs name it with its configuration: {@code legacyconnector:mod_decorator_1171}). */
+    private final com.mojang.serialization.Codec<DC> codec;
 
     private FeatureDecorator1171(String name) {
         this.name = name;
+        this.codec = null;
+    }
+
+    /** The configuration codec of a mod's decorator (null for the built-in kinds). */
+    public com.mojang.serialization.Codec<DC> configCodec() {
+        return codec;
+    }
+
+    /** A vanilla kind a mod makes again with its own codec ({@code new CountDecorator(codec)}, registered under the mod's name): places as {@code name}. */
+    protected FeatureDecorator1171(String name, com.mojang.serialization.Codec<DC> codec) {
+        this.name = name;
+        this.codec = codec;
     }
 
     /** A mod's own decorator ({@code new FeatureDecorator(codec)} in a subclass). */
     protected FeatureDecorator1171(com.mojang.serialization.Codec<DC> codec) {
         this.name = null;
+        this.codec = codec;
     }
 
     /** A mod's decorator overrides this (1.16/1.17's {@code getPositions(context, random, config, pos)}); the built-in ones are placement modifiers. */
@@ -83,10 +106,11 @@ public class FeatureDecorator1171<DC extends DecoratorConfiguration1171> {
     }
 
     public ConfiguredDecorator1171 configured(DC config) {
-        return new ConfiguredDecorator1171(modifiers(config));
+        return new ConfiguredDecorator1171(this, config);
     }
 
-    private List<PlacementModifier> modifiers(DC config) {
+    /** The 1.21.1 placement modifiers that place as this decorator with {@code config} does. */
+    List<PlacementModifier> modifiers(DC config) {
         Object c = config;
         if (name == null) return List.of(new Placements1171.ModDecorator(this, config));
         switch (name) {
@@ -98,20 +122,61 @@ public class FeatureDecorator1171<DC extends DecoratorConfiguration1171> {
                 return List.of(CountPlacement.of(count(c)));
             case "count_multilayer":
                 return List.of(CountOnEveryLayerPlacement.of(count(c)));
+            case "fire": {
+                // 1.16: nextInt(nextInt(count) + 1) + 1 positions, each anywhere in the chunk at y 4 to 123
+                IntProvider count = count(c);
+                int most = Math.max(1, count.getMaxValue());
+                return List.of(CountPlacement.of(net.minecraft.util.valueproviders.BiasedToBottomInt.of(1, most)), InSquarePlacement.spread(),
+                        HeightRangePlacement.uniform(VerticalAnchor.absolute(4), VerticalAnchor.absolute(123)));
+            }
+            case "carving_mask": {
+                // 1.16: each carved block of the step's carving mask, kept with the configuration's probability; 1.17: every carved block
+                if (c instanceof CarvingMaskDecoratorConfiguration1171 mask) {
+                    PlacementModifier carved = net.minecraft.world.level.levelgen.placement.CarvingMaskPlacement.forStep(mask.step);
+                    return mask.probability >= 1.0F ? List.of(carved) : List.of(carved, new Placements1171.ProbabilityFilter(mask.probability));
+                }
+                return unsupported("carving_mask (configuration " + c + ")");
+            }
             case "chance":
                 return List.of(RarityFilter.onAverageOnceEvery(((ChanceDecoratorConfiguration1171) c).chance));
+            case "range_biased":
+            case "range_very_biased": {
+                RangeDecoratorConfiguration1171 r = (RangeDecoratorConfiguration1171) c;
+                if (r.maximum < 0) return List.of(HeightRangePlacement.of(r.height));
+                // 1.16: y = nextInt(nextInt(maximum - topOffset) + bottomOffset) (very biased: once more); the biased height providers with the bottom
+                // offset as their inner value draw the same way
+                int inner = Math.max(1, r.bottomOffset);
+                VerticalAnchor top = VerticalAnchor.absolute(Math.max(inner, r.maximum - r.topOffset + r.bottomOffset - 1));
+                return List.of(HeightRangePlacement.of(name.equals("range_biased")
+                        ? net.minecraft.world.level.levelgen.heightproviders.BiasedToBottomHeight.of(VerticalAnchor.absolute(0), top, inner)
+                        : net.minecraft.world.level.levelgen.heightproviders.VeryBiasedToBottomHeight.of(VerticalAnchor.absolute(0), top, inner)));
+            }
+            case "emerald_ore":
+                return List.of(CountPlacement.of(net.minecraft.util.valueproviders.UniformInt.of(3, 8)), InSquarePlacement.spread(),
+                        HeightRangePlacement.uniform(VerticalAnchor.absolute(4), VerticalAnchor.absolute(31)));
+            case "magma":
+                // 1.16: seaLevel / 2 + 1 - 5 + nextInt(10), the nether's sea level 32
+                return List.of(HeightRangePlacement.uniform(VerticalAnchor.absolute(12), VerticalAnchor.absolute(21)));
             case "range":
                 return List.of(HeightRangePlacement.of(((RangeDecoratorConfiguration1171) c).height));
             case "heightmap":
-                return List.of(HeightmapPlacement.onHeightmap(((HeightmapConfiguration1171) c).heightmap));
+                return List.of(HeightmapPlacement.onHeightmap(heightmapOf(c)));
             case "heightmap_world_surface":
                 return List.of(HeightmapPlacement.onHeightmap(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG));
             case "top_solid_heightmap":
                 return List.of(HeightmapPlacement.onHeightmap(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG));
             case "heightmap_spread_double":
-                return List.of(new Placements1171.HeightmapSpreadDouble(((HeightmapConfiguration1171) c).heightmap));
+                return List.of(new Placements1171.HeightmapSpreadDouble(heightmapOf(c)));
             case "spread_32_above":
                 return List.of(Placements1171.Spread32Above.INSTANCE);
+            case "count_noise": {
+                NoiseDependantDecoratorConfiguration1171 n = (NoiseDependantDecoratorConfiguration1171) c;
+                return List.of(net.minecraft.world.level.levelgen.placement.NoiseThresholdCountPlacement.of(n.noiseLevel, n.belowNoise, n.aboveNoise));
+            }
+            case "count_noise_biased": {
+                NoiseCountFactorDecoratorConfiguration1171 n = (NoiseCountFactorDecoratorConfiguration1171) c;
+                return List.of(net.minecraft.world.level.levelgen.placement.NoiseBasedCountPlacement.of(n.noiseToCountRatio, n.noiseFactor, n.noiseOffset));
+            }
             case "count_extra":
                 return List.of(countExtra((FrequencyWithExtraChanceDecoratorConfiguration1171) c));
             case "cave_surface": {
@@ -160,5 +225,10 @@ public class FeatureDecorator1171<DC extends DecoratorConfiguration1171> {
     private static List<PlacementModifier> unsupported(String what) {
         if (WARNED.add(what)) LOG.warn("1.17 feature decorator {} has no 1.21.1 placement here; its features stay at the positions so far", what);
         return new ArrayList<>();
+    }
+
+    /** The heightmap of a heightmap decoration: 1.16's {@code HEIGHTMAP} took no configuration (the motion-blocking heightmap). */
+    private static net.minecraft.world.level.levelgen.Heightmap.Types heightmapOf(Object c) {
+        return c instanceof HeightmapConfiguration1171 h ? h.heightmap : net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING;
     }
 }

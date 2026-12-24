@@ -1,0 +1,8 @@
+# 1.20.1's DefaultVertexFormat.BLIT_SCREEN (position, uv, colour) and the blit_screen program a mod reaches through GameRenderer.blitShader:
+# 1.21.1 changed both (position only, no matrices or colour). The layer keeps 1.20.1's format and loads its own program with it; this checks the
+# program compiled and links with 1.20.1's attribute order (a failed load falls back to position_tex_color, a plain ShaderInstance).
+# Any 1.20.1 mod enables the 1.20.1 client hooks. Jars: <test jars>.
+mods: 1.20.1 citadel-2.6.3-1.20.1
+wait 40
+expect ^blit=Blending attrs=\[Position, UV, Color\] own=true$ :: (function(){try{var B=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.BlitScreenClient1201');var sh=B.blitShader(mc.gameRenderer);return 'blit='+sh.getClass().getSimpleName()+' attrs='+sh.getVertexFormat().getElementAttributeNames()+' own='+(sh!==mc.gameRenderer.blitShader);}catch(e){return 'error '+e;}})()
+logabsent Could not load the 1.20.1 blit_screen shader

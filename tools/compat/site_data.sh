@@ -4,6 +4,12 @@
 # (docs/assets/site.js) reads that branch first and falls back to the copy on master.
 #   site_data.sh pull            take a data file from origin/site-data when its last commit there is newer than on HEAD
 #   site_data.sh push "<msg>"    commit the working tree's data files to site-data and push (no-op when nothing changed)
+#   site_data.sh push-pages "<msg>"   only the rendered store pages (out/*.md): the data files on site-data stay as they are. For jobs
+#                                that did not produce data (sync-description): their checkout holds master's copies, which are older than
+#                                the bot results on site-data, and "push" would put those old copies back (it did: the probe results of
+#                                2026-12-13 and 12-14 were replaced by master's November ones a few hours later)
+#   site_data.sh push-newer "<msg>"   like push, but a data file is copied only when its last commit on HEAD is newer than its last commit
+#                                on site-data (site-data-sync: a maintainer's newer file wins, an untouched one does not undo bot results)
 # Needs full history for "pull" (actions/checkout with fetch-depth: 0).
 set -e
 cd "$(dirname "$0")/../.."
@@ -22,7 +28,8 @@ case "$1" in
       fi
     done
     ;;
-  push)
+  push|push-pages|push-newer)
+    mode="$1"
     msg="${2:-Update site data}"
     d=$(mktemp -d)
     if has_branch; then
@@ -34,7 +41,16 @@ case "$1" in
       git -C "$d" rm -rfq . >/dev/null 2>&1 || true
     fi
     mkdir -p "$d/docs/data"
-    for f in $FILES; do [ -f "docs/data/$f" ] && cp "docs/data/$f" "$d/docs/data/$f"; done
+    for f in $FILES; do
+      [ "$mode" = push-pages ] && continue
+      [ -f "docs/data/$f" ] || continue
+      if [ "$mode" = push-newer ]; then
+        theirs=$(git log -1 --format=%ct FETCH_HEAD -- "docs/data/$f" 2>/dev/null || true)
+        ours=$(git log -1 --format=%ct HEAD -- "docs/data/$f" 2>/dev/null || true)
+        if [ -n "$theirs" ] && [ "${ours:-0}" -le "${theirs:-0}" ]; then echo "site-data: kept the newer docs/data/$f of site-data"; continue; fi
+      fi
+      cp "docs/data/$f" "$d/docs/data/$f"
+    done
     git -C "$d" add docs/data
     # rendered store pages of a description run (out/*.md): kept on this branch too, so the newest ones have a stable place
     if [ -f out/curseforge.md ] && [ -f out/modrinth.md ]; then
@@ -49,5 +65,5 @@ case "$1" in
     fi
     git worktree remove --force "$d"
     ;;
-  *) echo "usage: $0 pull | push \"<message>\""; exit 2;;
+  *) echo "usage: $0 pull | push \"<message>\" | push-pages \"<message>\" | push-newer \"<message>\""; exit 2;;
 esac

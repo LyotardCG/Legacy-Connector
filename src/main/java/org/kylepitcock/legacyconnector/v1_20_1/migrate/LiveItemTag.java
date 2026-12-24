@@ -13,15 +13,15 @@ import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.Unbreakable;
 
 /**
- * The tag {@code getOrCreateTag} (and a live {@code getTag}) hands a 1.20.1 mod: the stack's live custom data, plus the four number keys 1.20.1 kept
- * in the same tag that are components now ({@code Damage}, {@code RepairCost}, {@code Unbreakable}, {@code CustomModelData}). Reading or writing one
+ * The tag {@code getOrCreateTag} (and a live {@code getTag}) hands a 1.20.1 mod: the stack's live custom data, plus the number keys 1.20.1 kept
+ * in the same tag that are components now ({@code Damage}, {@code RepairCost}, {@code Unbreakable}, {@code CustomModelData}, a map item's {@code map}). Reading or writing one
  * of those goes to its component, so {@code stack.getOrCreateTag().putInt("Damage", n)} still damages the item and {@code putInt("CustomModelData", n)}
  * still picks the model, as they did in 1.20.1; every other key is the custom data itself (the map is shared, writes land in the stack).
  *
  * <p>{@code Damage} is a component only for items built with durability; on other items it stays plain custom data, as 1.20.1 kept it. A tag
  * {@code getTag} hands out for a stack that also has the compound or list keys that are components now ({@code display}, {@code Enchantments},
- * {@code StoredEnchantments}, {@code BlockEntityTag}) shows them: reading them works, putting or removing one writes its component, a write into the
- * nested tag cannot be seen. A number key a mod wrote before this view existed (in custom data) reads as itself and moves to its component on the next
+ * {@code StoredEnchantments}, {@code BlockEntityTag}, {@code EntityTag}) shows them: reading them works, putting or removing one writes its component, and so does a write into
+ * the nested tag {@code getCompound} hands out (and a list inside it changed in place: Lore). A number key a mod wrote before this view existed (in custom data) reads as itself and moves to its component on the next
  * write or merge.</p>
  */
 final class LiveItemTag extends CompoundTag {
@@ -29,8 +29,11 @@ final class LiveItemTag extends CompoundTag {
     private static final String REPAIR_COST = "RepairCost";
     private static final String UNBREAKABLE = "Unbreakable";
     private static final String CUSTOM_MODEL_DATA = "CustomModelData";
+    /** A filled map's id (1.20.1 and older: {@code map} in the stack tag; 1.21.1: the map id component); routed only on a map item. */
+    private static final String MAP = "map";
+    private static final String[] ROUTED = {DAMAGE, REPAIR_COST, UNBREAKABLE, CUSTOM_MODEL_DATA, MAP};
 
-    private static final Set<String> SHOWN_KEYS = Set.of("display", "Enchantments", "StoredEnchantments", "BlockEntityTag");
+    private static final Set<String> SHOWN_KEYS = Set.of("display", "Enchantments", "StoredEnchantments", "BlockEntityTag", "EntityTag");
 
     private final ItemStack stack;
     /** The compound keys that are components now, as the 1.20.1 tag held them; null for a tag that does not show them ({@code getOrCreateTag}). */
@@ -77,18 +80,24 @@ final class LiveItemTag extends CompoundTag {
         ItemStackNbt.attachShared(stack, this);
     }
 
+    /** The stack this view reads and writes. */
+    ItemStack stack() {
+        return stack;
+    }
+
     private boolean shows(String key) {
         return shown != null && SHOWN_KEYS.contains(key);
     }
 
     /** The number keys that are components on 1.21.1 (true also when the stack lacks the value). */
     static boolean isRoutedKey(String key) {
-        return DAMAGE.equals(key) || REPAIR_COST.equals(key) || UNBREAKABLE.equals(key) || CUSTOM_MODEL_DATA.equals(key);
+        return DAMAGE.equals(key) || REPAIR_COST.equals(key) || UNBREAKABLE.equals(key) || CUSTOM_MODEL_DATA.equals(key) || MAP.equals(key);
     }
 
     private boolean routes(String key) {
         if (!isRoutedKey(key)) return false;
-        return !DAMAGE.equals(key) || stack.has(DataComponents.MAX_DAMAGE);
+        if (MAP.equals(key)) return stack.getItem() instanceof net.minecraft.world.item.MapItem;
+        return !DAMAGE.equals(key) || stack.has(DataComponents.MAX_DAMAGE) || LegacyDurability1201.declares(stack.getItem());
     }
 
     /** The component's value as the 1.20.1 tag held it; null when 1.20.1 would have had no such key. */
@@ -111,6 +120,10 @@ final class LiveItemTag extends CompoundTag {
             case UNBREAKABLE -> {
                 return stack.has(DataComponents.UNBREAKABLE) ? 1 : null;
             }
+            case MAP -> {
+                net.minecraft.world.level.saveddata.maps.MapId id = stack.get(DataComponents.MAP_ID);
+                return id == null ? null : id.id();
+            }
             default -> {
                 CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
                 return cmd == null ? null : cmd.value();
@@ -131,6 +144,7 @@ final class LiveItemTag extends CompoundTag {
                 if (value != 0) stack.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
                 else stack.remove(DataComponents.UNBREAKABLE);
             }
+            case MAP -> stack.set(DataComponents.MAP_ID, new net.minecraft.world.level.saveddata.maps.MapId(value));
             default -> stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(value));
         }
     }
@@ -141,13 +155,14 @@ final class LiveItemTag extends CompoundTag {
             case DAMAGE -> stack.set(DataComponents.DAMAGE, 0);
             case REPAIR_COST -> stack.remove(DataComponents.REPAIR_COST);
             case UNBREAKABLE -> stack.remove(DataComponents.UNBREAKABLE);
+            case MAP -> stack.remove(DataComponents.MAP_ID);
             default -> stack.remove(DataComponents.CUSTOM_MODEL_DATA);
         }
     }
 
     /** Moves number keys that sit in the shared map (written before, or merged in) to their components. */
     void absorb() {
-        for (String key : new String[] {DAMAGE, REPAIR_COST, UNBREAKABLE, CUSTOM_MODEL_DATA}) {
+        for (String key : ROUTED) {
             if (routes(key) && super.get(key) instanceof NumericTag n) write(key, n.getAsInt());
         }
     }
@@ -311,6 +326,22 @@ final class LiveItemTag extends CompoundTag {
         settle();
     }
 
+    /**
+     * A plain tag with what this view reads: its own keys, the component keys it shows and the routed numbers ({@code Damage}...). For code that must not
+     * see the view's class (a JSON serializer picks its adapter by the exact class, and a reflective one would walk into the stack).
+     */
+    CompoundTag plain() {
+        CompoundTag out = new CompoundTag();
+        java.util.Set<String> keys = new java.util.LinkedHashSet<>(getAllKeys());
+        if (shown != null) keys.addAll(shown.getAllKeys());
+        keys.addAll(java.util.Arrays.asList(ROUTED));
+        for (String k : keys) {
+            Tag t = get(k);
+            if (t != null) out.put(k, t.copy());
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ reads
 
     @Override
@@ -336,12 +367,163 @@ final class LiveItemTag extends CompoundTag {
 
     @Override
     public CompoundTag getCompound(String key) {
-        return shows(key) ? shown.getCompound(key) : super.getCompound(key);
+        if (!shows(key)) return super.getCompound(key);
+        // a write into the nested tag (stack.getTag().getCompound("display").putString("Name", json): a rename) writes its component back, as it
+        // changed the stack in 1.20.1; a list inside it changed in place (Lore entries) is not seen
+        return new WriteBack(key, shown.contains(key, Tag.TAG_COMPOUND) ? shown.getCompound(key) : null);
+    }
+
+    /** A shown compound key handed out by {@link #getCompound}: the same map, and every write puts it back into its component. */
+    private final class WriteBack extends CompoundTag {
+        private final String key;
+        private boolean attached;
+
+        WriteBack(String key, CompoundTag inner) {
+            super(inner == null ? new java.util.HashMap<>() : inner.tags);
+            this.key = key;
+            this.attached = inner != null;
+        }
+
+        private void flush() {
+            if (!attached) {
+                shown.put(key, this);
+                attached = true;
+            }
+            ItemStackNbt.writeCompoundKeys(stack, shown);
+        }
+
+        @Override
+        public Tag put(String k, Tag value) {
+            Tag old = super.put(k, value);
+            flush();
+            return old;
+        }
+
+        @Override
+        public void putString(String k, String value) {
+            super.putString(k, value);
+            flush();
+        }
+
+        @Override
+        public void putInt(String k, int value) {
+            super.putInt(k, value);
+            flush();
+        }
+
+        @Override
+        public void putByte(String k, byte value) {
+            super.putByte(k, value);
+            flush();
+        }
+
+        @Override
+        public void putBoolean(String k, boolean value) {
+            super.putBoolean(k, value);
+            flush();
+        }
+
+        @Override
+        public void remove(String k) {
+            super.remove(k);
+            if (attached) flush();
+        }
+
+        @Override
+        public CompoundTag merge(CompoundTag other) {
+            super.merge(other);
+            flush();
+            return this;
+        }
+
+        @Override
+        public net.minecraft.nbt.ListTag getList(String k, int type) {
+            return WriteBackList.over(this, k, type, this::flush);
+        }
     }
 
     @Override
     public net.minecraft.nbt.ListTag getList(String key, int type) {
-        return shows(key) ? shown.getList(key, type) : super.getList(key, type);
+        if (!shows(key)) return super.getList(key, type);
+        // a list changed in place (Enchantments entries added) writes its component back, as it changed the stack in 1.20.1
+        return WriteBackList.over(shown, key, type, () -> ItemStackNbt.writeCompoundKeys(stack, shown));
+    }
+
+    /**
+     * A list handed out from a shown key (or from inside one, {@code display.Lore}): the same entries, put in place of the original, and every change
+     * runs {@code flush}, which writes the components back. Every mutator of {@code ListTag} ends in one of the overridden methods.
+     */
+    static final class WriteBackList extends net.minecraft.nbt.ListTag {
+        private final Runnable flush;
+        private boolean ready;
+
+        private WriteBackList(net.minecraft.nbt.ListTag from, Runnable flush) {
+            this.flush = flush;
+            for (int i = 0; i < from.size(); i++) super.addTag(i, from.get(i));
+            ready = true;
+        }
+
+        /** The list under {@code key} of {@code owner} as a write-back view; an absent key gets an empty list that is added on its first change. */
+        static net.minecraft.nbt.ListTag over(CompoundTag owner, String key, int type, Runnable flush) {
+            // the map itself, never owner.getList (a write-back compound's getList comes back here)
+            Tag stored = owner.tags.get(key);
+            boolean present = stored instanceof net.minecraft.nbt.ListTag;
+            if (present && !((net.minecraft.nbt.ListTag) stored).isEmpty() && ((net.minecraft.nbt.ListTag) stored).getElementType() != type) {
+                return new net.minecraft.nbt.ListTag();  // a list of another element type reads as an empty list, as CompoundTag.getList answers
+            }
+            net.minecraft.nbt.ListTag original = present ? (net.minecraft.nbt.ListTag) stored : new net.minecraft.nbt.ListTag();
+            WriteBackList[] self = new WriteBackList[1];
+            self[0] = new WriteBackList(original, () -> {
+                if (owner.tags.get(key) != self[0]) owner.tags.put(key, self[0]);
+                flush.run();
+            });
+            if (present) owner.tags.put(key, self[0]);
+            return self[0];
+        }
+
+        private void changed() {
+            if (ready) flush.run();
+        }
+
+        @Override
+        public void add(int index, Tag tag) {
+            super.add(index, tag);
+            changed();
+        }
+
+        @Override
+        public Tag set(int index, Tag tag) {
+            Tag old = super.set(index, tag);
+            changed();
+            return old;
+        }
+
+        @Override
+        public Tag remove(int index) {
+            Tag old = super.remove(index);
+            changed();
+            return old;
+        }
+
+        @Override
+        public boolean addTag(int index, Tag tag) {
+            boolean done = super.addTag(index, tag);
+            if (done) changed();
+            return done;
+        }
+
+        @Override
+        public boolean setTag(int index, Tag tag) {
+            boolean done = super.setTag(index, tag);
+            if (done) changed();
+            return done;
+        }
+
+        @Override
+        public void clear() {
+            super.clear();
+            changed();
+        }
     }
 
     @Override
@@ -391,7 +573,7 @@ final class LiveItemTag extends CompoundTag {
             keys = new HashSet<>(super.getAllKeys());
             keys.addAll(shown.getAllKeys());
         }
-        for (String key : new String[] {DAMAGE, REPAIR_COST, UNBREAKABLE, CUSTOM_MODEL_DATA}) {
+        for (String key : ROUTED) {
             if (routes(key) && read(key) != null) {
                 if (keys == null) keys = new HashSet<>(super.getAllKeys());
                 keys.add(key);
@@ -410,17 +592,48 @@ final class LiveItemTag extends CompoundTag {
         return getAllKeys().isEmpty();
     }
 
-    /** Written (a packet, a file) and printed with the keys it shows, as the 1.20.1 tag was. */
+    /** True when the 1.20.1 tag held more than the shared map: a shown compound key or a number key that lives in a component. */
+    private boolean holdsMore() {
+        if (shown != null && !shown.isEmpty()) return true;
+        for (String key : ROUTED) {
+            if (routes(key) && super.get(key) == null && read(key) != null) return true;
+        }
+        return false;
+    }
+
+    /** Written (a packet, a file) and printed ({@code toString} visits) with every key the 1.20.1 tag had, {@code Damage} included. */
     @Override
     public void write(java.io.DataOutput output) throws java.io.IOException {
-        if (shown == null) super.write(output);
-        else copy().write(output);
+        if (holdsMore()) copy().write(output);
+        else super.write(output);
     }
 
     @Override
     public void accept(net.minecraft.nbt.TagVisitor visitor) {
-        if (shown == null) super.accept(visitor);
-        else copy().accept(visitor);
+        if (holdsMore()) copy().accept(visitor);
+        else super.accept(visitor);
+    }
+
+    @Override
+    public net.minecraft.nbt.StreamTagVisitor.ValueResult accept(net.minecraft.nbt.StreamTagVisitor visitor) {
+        return holdsMore() ? copy().accept(visitor) : super.accept(visitor);
+    }
+
+    /**
+     * Compared as the 1.20.1 tag: with its number keys. Two swords that differ only in damage have different tags, and the tag equals its own copy
+     * (mods merge or match stacks by comparing tags).
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) return true;
+        if (!(other instanceof CompoundTag tag)) return false;
+        CompoundTag theirs = tag instanceof LiveItemTag live ? live.copy() : tag;
+        return copy().equals(theirs);
+    }
+
+    @Override
+    public int hashCode() {
+        return copy().hashCode();
     }
 
     /** A plain copy with the number keys in it, as a copy of the 1.20.1 tag had them. */
@@ -428,7 +641,7 @@ final class LiveItemTag extends CompoundTag {
     public CompoundTag copy() {
         CompoundTag out = super.copy();
         if (shown != null) for (String key : shown.getAllKeys()) out.put(key, shown.get(key).copy());
-        for (String key : new String[] {DAMAGE, REPAIR_COST, UNBREAKABLE, CUSTOM_MODEL_DATA}) {
+        for (String key : ROUTED) {
             if (!routes(key)) continue;
             Integer v = read(key);
             if (v != null) out.put(key, tagOf(key, v));

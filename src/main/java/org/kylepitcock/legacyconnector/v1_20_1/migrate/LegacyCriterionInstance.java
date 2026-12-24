@@ -32,6 +32,11 @@ public abstract class LegacyCriterionInstance implements SimpleCriterionTrigger.
         return json;
     }
 
+    /** 1.16's {@code getPlayerPredicate()}: the player conditions, never null (1.16 answered "any player" for none). */
+    public ContextAwarePredicate getPlayerPredicate() {
+        return player != null ? player : CritCompat.anyPlayer();
+    }
+
     @Override
     public Optional<ContextAwarePredicate> player() {
         return Optional.ofNullable(player);

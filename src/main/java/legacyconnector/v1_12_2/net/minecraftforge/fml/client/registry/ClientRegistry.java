@@ -11,6 +11,12 @@ public class ClientRegistry {
      * entity hosting a legacy tile entity draws through it ({@code LegacyBlockEntityRenderer1122}).
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
+    /** 1.11.2: registers the tile entity under its id and binds its renderer. */
+    public static <T extends TileEntity> void registerTileEntity(Class<T> tileEntityClass, String id, TileEntitySpecialRenderer<? super T> specialRenderer) {
+        legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(tileEntityClass, id);
+        bindTileEntitySpecialRenderer(tileEntityClass, specialRenderer);
+    }
+
     public static <T extends TileEntity> void bindTileEntitySpecialRenderer(Class<T> tileEntityClass, TileEntitySpecialRenderer<? super T> specialRenderer) {
         if (tileEntityClass == null || specialRenderer == null) return;
         TileEntityRendererDispatcher.instance.mcc$register(tileEntityClass, (TileEntitySpecialRenderer) specialRenderer);

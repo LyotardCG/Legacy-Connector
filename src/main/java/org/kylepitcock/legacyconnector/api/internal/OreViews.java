@@ -25,11 +25,11 @@ public final class OreViews {
     }
 
     private static boolean is1122(LegacyVersion v) {
-        return v == LegacyVersion.V1_12_2 || v == LegacyVersion.V1_11_2;
+        return v == LegacyVersion.V1_12_2 || v == LegacyVersion.V1_11_2 || v == LegacyVersion.V1_10_2 || v == LegacyVersion.V1_9_4 || v == LegacyVersion.V1_8_9;
     }
 
     private static boolean shimFamily(LegacyVersion v) {
-        return v == LegacyVersion.V1_7_10 || v == LegacyVersion.V1_6_4 || v == LegacyVersion.V1_5_2 || v == LegacyVersion.V1_4_7 || v == LegacyVersion.V1_2_5 || v == LegacyVersion.V1_7_2;
+        return v == LegacyVersion.V1_7_10 || v == LegacyVersion.V1_6_4 || v == LegacyVersion.V1_5_2 || v == LegacyVersion.V1_4_7 || v == LegacyVersion.V1_2_5 || v == LegacyVersion.V1_3_2 || v == LegacyVersion.V1_7_2;
     }
 
     public static List<String> names(LegacyVersion version) {

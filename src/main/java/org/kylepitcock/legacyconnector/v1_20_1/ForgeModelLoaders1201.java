@@ -35,7 +35,9 @@ final class ForgeModelLoaders1201 {
             Map.entry("item_layers", "item_layers"),
             Map.entry("item-layers", "item_layers"),
             Map.entry("separate_transforms", "separate_transforms"),
-            Map.entry("separate-transforms", "separate_transforms"));
+            Map.entry("separate-transforms", "separate_transforms"),
+            // Forge 1.16 to 1.18's name of the same loader (same "base" and "perspectives")
+            Map.entry("separate-perspective", "separate_transforms"));
 
     private ForgeModelLoaders1201() {
     }

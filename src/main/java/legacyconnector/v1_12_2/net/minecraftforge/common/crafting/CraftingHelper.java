@@ -80,14 +80,35 @@ public class CraftingHelper {
         if (context != null) itemName = context.appendModId(itemName);
         Item item = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegistries.ITEMS
                 .getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(itemName));
-        if (item == null) throw new com.google.gson.JsonSyntaxException("Unknown item '" + itemName + "'");
         int data = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getInt(json, "data", 0);
         int count = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getInt(json, "count", 1);
+        if (item == null) {
+            // an add-on's name for another version's mod's item (its mod's 1.12.2 name)
+            ItemStack foreign = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.foreign(itemName, data, count);
+            if (foreign != null) return foreign;
+            throw new com.google.gson.JsonSyntaxException("Unknown item '" + itemName + "'");
+        }
         return new ItemStack(item, count, data == 32767 ? 0 : data);
     }
 
+    /**
+     * Forge 1.12's {@code getItemStack}: the basic stack plus its {@code "nbt"} entry, an object or a string holding the NBT as text (LucraftCore
+     * extractor recipes name an injection that way: without the tag every injection came out empty).
+     */
     public static ItemStack getItemStack(com.google.gson.JsonObject json, JsonContext context) {
-        return getItemStackBasic(json, context);
+        ItemStack stack = getItemStackBasic(json, context);
+        if (json.has("nbt")) {
+            try {
+                com.google.gson.JsonElement element = json.get("nbt");
+                var nbt = legacyconnector.v1_12_2.net.minecraft.nbt.JsonToNBT.getTagFromJson(element.isJsonObject() ? element.toString() : element.getAsString());
+                var existing = stack.getTagCompound();
+                if (existing != null) existing.merge(nbt);
+                else stack.setTagCompound(nbt);
+            } catch (legacyconnector.v1_12_2.net.minecraft.nbt.NBTException e) {
+                throw new com.google.gson.JsonSyntaxException("Invalid NBT Entry: " + e);
+            }
+        }
+        return stack;
     }
 
     public static Ingredient getIngredient(com.google.gson.JsonElement json, JsonContext context) {
@@ -107,6 +128,8 @@ public class CraftingHelper {
         }
         String type = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(obj, "type", "minecraft:item");
         if (type.equals("forge:ore_dict") && obj.has("ore")) return new OreIngredient(obj.get("ore").getAsString());
+        // Forge's own "minecraft:item_nbt": the item with its "nbt" entry, matched with the tag (a filled bucket of one fluid, an injection of one power)
+        if (type.equals("minecraft:item_nbt") && obj.has("item")) return new IngredientNBT(getItemStack(obj, context));
         if (!type.equals("minecraft:item") && !type.equals("forge:ore_dict")) {
             // a registered ingredient factory, or the mod's own from _factories.json
             IIngredientFactory factory = ingredients.get(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(type));

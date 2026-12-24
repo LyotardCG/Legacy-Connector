@@ -206,4 +206,41 @@ class SharedCacheTest {
         assertFalse(Files.exists(dst.get("deps")));
         assertFalse(Files.exists(dst.get("risk")));
     }
+
+    /**
+     * A coremod jar's entry carries the mod set's coremod lists (coremod-hooks/structure/swaps-<mc>.txt, written only when the coremods load during a
+     * translation): a game folder that takes the jar from the shared cache translates nothing, and without them the coremod's hooks were lost
+     * (CoremodSites had no places). An entry published before the lists came along lacks the marker, and the locator translates that jar instead.
+     */
+    @Test
+    void aCoremodJarsEntryCarriesTheSetsCoremodLists() throws Exception {
+        SharedCache c = new SharedCache(dir.resolve("shared"));
+        Map<String, Path> src = translation(dir.resolve("a"), "core", "translated");
+        Path hooksA = dir.resolve("a").resolve("coremod-hooks-1.7.10.txt");
+        Files.writeString(hooksA, "site\towner\tname\t()V\t0\n");
+        Files.writeString(dir.resolve("a").resolve("coremod-swaps-1.7.10.txt"), "swap\n");
+        Map<String, Path> coremodsA = LegacyModLocator.coremodParts(hooksA, src.get("jar"));
+        LegacyModLocator.writeCoremodMarker(coremodsA);
+        assertEquals("coremod-hooks\ncoremod-swaps\n", Files.readString(coremodsA.get(LegacyModLocator.COREMOD_MARKER)));
+
+        assertTrue(c.publish("old", src), "an entry of before the fix: no lists, no marker");
+        assertFalse(c.hasPart("old", LegacyModLocator.COREMOD_MARKER));
+        src.putAll(coremodsA);
+        assertTrue(c.publish("new", src));
+        assertTrue(c.hasPart("new", LegacyModLocator.COREMOD_MARKER));
+        assertFalse(c.hasPart("missing", LegacyModLocator.COREMOD_MARKER));
+
+        // a fresh game folder: the lists come back next to its own hook list; a list the set has none of does not stay behind from before
+        Path b = dir.resolve("b");
+        Files.createDirectories(b);
+        Path hooksB = b.resolve("coremod-hooks-1.7.10.txt");
+        Files.writeString(b.resolve("coremod-structure-1.7.10.txt"), "stale");
+        Map<String, Path> dst = LegacyModLocator.sharedParts(b.resolve("core.jar"));
+        dst.putAll(LegacyModLocator.coremodParts(hooksB, dst.get("jar")));
+        assertTrue(c.fetch("new", dst));
+        assertEquals("site\towner\tname\t()V\t0\n", Files.readString(hooksB));
+        assertEquals("swap\n", Files.readString(b.resolve("coremod-swaps-1.7.10.txt")));
+        assertFalse(Files.exists(b.resolve("coremod-structure-1.7.10.txt")));
+        assertEquals("translated", Files.readString(dst.get("jar")));
+    }
 }

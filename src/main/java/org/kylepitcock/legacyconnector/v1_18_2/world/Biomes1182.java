@@ -53,6 +53,8 @@ public final class Biomes1182 {
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("1.18.2 BiomeLoadingEvent for {} failed: {}", key.get().location(), e.toString());
             }
+            if (org.kylepitcock.legacyconnector.v1_19_2.migrate.WorldgenData1192.madeBy1165(key.get().location()))
+                ownLoadedFeatures1165(key.get().location(), builder.getGenerationSettings());
             internDirectFeatures(builder.getGenerationSettings());
             dropRepeatedFeatures(key.get().location(), builder.getGenerationSettings());
         }
@@ -61,6 +63,33 @@ public final class Biomes1182 {
         public MapCodec<? extends BiomeModifier> codec() {
             return CODEC;
         }
+    }
+
+    /**
+     * A 1.16 mod's biome gets its own copy of each feature it lists that is not one already: the features its {@code BiomeLoadingEvent} added (a
+     * mod filling its biome with the game's features by name, as Atmospheric's rainforest does), each with a {@code legacyconnector:distinct} step
+     * naming the biome, its step and its place. Its data features are own copies already ({@code WorldgenData1192.ownFeatures1165}, which says why:
+     * 1.16 decorated each biome in its own order, and shared features in another order than a game biome's are a feature order cycle).
+     */
+    static int ownLoadedFeatures1165(ResourceLocation biome, net.neoforged.neoforge.common.world.BiomeGenerationSettingsBuilder generation) {
+        int copied = 0;
+        for (GenerationStep.Decoration step : GenerationStep.Decoration.values()) {
+            List<Holder<PlacedFeature>> features = generation.getFeatures(step);
+            for (int i = 0; i < features.size(); i++) {
+                Holder<PlacedFeature> feature = features.get(i);
+                try {
+                    PlacedFeature placed = feature.value();
+                    if (placed.placement().stream().anyMatch(m -> m instanceof org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement)) continue;
+                    List<net.minecraft.world.level.levelgen.placement.PlacementModifier> placement = new java.util.ArrayList<>(placed.placement());
+                    placement.add(new org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement(biome + "#" + step.ordinal() + "/loading/" + i));
+                    features.set(i, Holder.direct(new PlacedFeature(placed.feature(), List.copyOf(placement))));
+                    copied++;
+                } catch (RuntimeException e) {
+                    // unbound: left as it is
+                }
+            }
+        }
+        return copied;
     }
 
     /** One instance per placed feature value: see {@link #internDirectFeatures}. */

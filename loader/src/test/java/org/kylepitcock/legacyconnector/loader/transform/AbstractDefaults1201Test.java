@@ -68,6 +68,27 @@ class AbstractDefaults1201Test implements Opcodes {
         for (ClassNode c : classes) Mc1201Migration.apply(c, h);
     }
 
+    /**
+     * An item that is also a Container (its own inventory) inherits two defaults of getMaxStackSize(ItemStack) in 1.21.1 (Container's is new, the item
+     * extension's was the only one in 1.20.1): the class gets the item's answer. A plain Container and an item whose ancestor answers it get nothing.
+     */
+    @Test
+    void anItemThatIsAContainerGetsOneMaxStackSize() {
+        String desc = "(Lnet/minecraft/world/item/ItemStack;)I";
+        ClassNode flute = cls("test/FluteItem", "net/minecraft/world/item/Item", 0, "net/minecraft/world/Container");
+        ClassNode plain = cls("test/Box", "java/lang/Object", 0, "net/minecraft/world/Container");
+        ClassNode base = cls("test/BaseItem", "net/minecraft/world/item/Item", 0);
+        method(base, "getMaxStackSize", desc, IRETURN);
+        ClassNode sub = cls("test/SubItem", "test/BaseItem", 0, "net/minecraft/world/Container");
+        migrate(flute, plain, base, sub);
+
+        MethodInsnNode call = onlyCall(find(flute, "getMaxStackSize", desc));
+        assertEquals(GAPS, call.owner);
+        assertEquals("itemMaxStackSize", call.name);
+        assertNull(find(plain, "getMaxStackSize", desc), "a plain container keeps Container's default");
+        assertNull(find(sub, "getMaxStackSize", desc), "an ancestor item answers it");
+    }
+
     /** A mod's fake level: the new abstract Level methods are answered by the helpers, its 1.20.1 map methods are bridged. */
     @Test
     void aFakeLevelGetsTheNewLevelMethodsAndItsMapMethodsBridged() {

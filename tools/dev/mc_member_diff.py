@@ -9,6 +9,7 @@ loader/build/mojang-mappings/*-client.txt, loader/build/generated/srg-mojang*/..
 Writes <out-dir>/class-diff.tsv, member-diff.tsv (id, kind, a-owner.name+desc, b-owner.name+desc, status: same|renamed|moved|desc|removed|added)
 and prints counts. Class names are slash-separated Mojang names ('net/minecraft/world/level/block/Block').
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import re, sys, pathlib, collections
 
 

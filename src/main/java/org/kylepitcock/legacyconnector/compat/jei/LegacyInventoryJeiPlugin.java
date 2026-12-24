@@ -12,7 +12,8 @@ import org.kylepitcock.legacyconnector.vb1_7_3.client.OriginalInventoryScreenB17
 
 /**
  * JEI's "show recipes" hotspot of the player inventory is fixed at the vanilla crafting arrow. When an original inventory layout moves
- * the crafting grid, the screen's reported corner is shifted so the hotspot lands on the layout's arrow; the right and bottom edges stay.
+ * the crafting grid, the screen's reported corner is shifted so the hotspot lands on the layout's arrow; the right and bottom edges stay. Every other
+ * inventory reports its own corner and size, as JEI's own container handler would.
  */
 @JeiPlugin
 public final class LegacyInventoryJeiPlugin implements IModPlugin {
@@ -23,14 +24,13 @@ public final class LegacyInventoryJeiPlugin implements IModPlugin {
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        // a hosted legacy JEI (1.18.2 JEI 9) loads this plugin too, but its IGuiProperties names the methods getGuiLeft()...: the properties below
+        // would fail there (AbstractMethodError), and Beta layouts never run beside it; it keeps its own container handler
+        if (!modernApi()) return;
         registration.addGuiScreenHandler(InventoryScreen.class, (IScreenHandler<InventoryScreen>) screen -> {
-            if (OriginalInventoryScreenB173.original(screen) == null) return null;
-            var slots = screen.getMenu().slots;
-            if (slots.size() < 5) return null;
-            int[][] grid = new int[4][];
-            for (int i = 0; i < 4; i++) grid[i] = new int[] {slots.get(1 + i).x, slots.get(1 + i).y};
-            int[] shift = InventoryRecipeAreaB173.shift(grid, new int[] {slots.get(0).x, slots.get(0).y});
-            if (shift[0] == 0 && shift[1] == 0) return null;
+            // JEI asks the handler of the exact screen class and takes its answer: null would mean "no properties", and JEI then hides its
+            // ingredient list beside every survival inventory. An inventory without a moved crafting grid answers the screen's own corner and size.
+            int[] shift = shiftOf(screen);
             int left = screen.getGuiLeft() + shift[0], top = screen.getGuiTop() + shift[1];
             int right = screen.getGuiLeft() + screen.getXSize(), bottom = screen.getGuiTop() + screen.getYSize();
             return new IGuiProperties() {
@@ -43,5 +43,24 @@ public final class LegacyInventoryJeiPlugin implements IModPlugin {
                 @Override public int screenHeight() { return screen.height; }
             };
         });
+    }
+
+    private static boolean modernApi() {
+        try {
+            IGuiProperties.class.getMethod("guiLeft");
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
+    }
+
+    /** How far an original inventory layout moved the crafting arrow; none for the vanilla layout. */
+    private static int[] shiftOf(InventoryScreen screen) {
+        if (OriginalInventoryScreenB173.original(screen) == null) return new int[2];
+        var slots = screen.getMenu().slots;
+        if (slots.size() < 5) return new int[2];
+        int[][] grid = new int[4][];
+        for (int i = 0; i < 4; i++) grid[i] = new int[] {slots.get(1 + i).x, slots.get(1 + i).y};
+        return InventoryRecipeAreaB173.shift(grid, new int[] {slots.get(0).x, slots.get(0).y});
     }
 }

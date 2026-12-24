@@ -1,0 +1,21 @@
+# A Forge 40 world type as a 1.21.1 world preset (WorldPresets1182, WorldPresetGenerator1182): Botania's Garden of Glass add-on makes Botania register
+# its ForgeWorldPreset (an IBasicChunkGeneratorFactory of SkyblockChunkGenerator) in RegistryEvent.Register<ForgeWorldPreset>. The type must be
+#  - a world preset in the registry and in #minecraft:normal (the create-world screen's world type button lists that tag),
+#  - named by the type's own key (generator.botania-skyblock, "Garden of Glass" in Botania's language file),
+#  - a generator that builds Botania's SkyblockChunkGenerator with the world's seed.
+# The jars are the user's (gitignored): ATM7's Botania 1.18.2-435 with Patchouli and Curios, and Garden of Glass 1.10 (Modrinth, gardenofglass):
+#   SEARCH_EXTRA="<ATM7 jar folder>;<folder with gardenofglass-1.10.jar>" VERIFY_CLIENT_DIR=<data drive>/verify-client tools/dev/verify-client.sh gog1182
+mods: 1.18.2 Botania-1.18.2-435
+mods: 1.18.2 Patchouli-1.18.2-71.1
+mods: 1.18.2 curios-forge-1.18.2-5.0.9.2
+mods: 1.18.2 gardenofglass-1.10
+world: minecraft:flat
+wait 100
+expect ^preset true tag true$ :: (function(){ var R=Java.type('net.minecraft.core.registries.Registries'), RL=Java.type('net.minecraft.resources.ResourceLocation'), RK=Java.type('net.minecraft.resources.ResourceKey'), TK=Java.type('net.minecraft.tags.TagKey'); var reg=server.registryAccess().registryOrThrow(R.WORLD_PRESET); var key=RK.create(R.WORLD_PRESET, RL.parse('botania:gardenofglass')); var tag=reg.getTag(TK.create(R.WORLD_PRESET, RL.parse('minecraft:normal'))); var listed=false; if (tag.isPresent()) { var it=tag.get().iterator(); while (it.hasNext()) { if (it.next().is(key)) listed=true; } } return 'preset ' + reg.containsKey(key) + ' tag ' + listed; })()
+expect ^name Garden of Glass$ :: 'name ' + Java.type('net.minecraft.locale.Language').getInstance().getOrDefault('generator.botania.gardenofglass')
+expect ^generator vazkii\.botania\.common\.world\.SkyblockChunkGenerator$ :: (function(){ var out=[]; var Rn=Java.type('java.lang.Runnable'); server.executeBlocking(new Rn(function(){ try { var G=Java.type('org.kylepitcock.legacyconnector.v1_18_2.world.WorldPresetGenerator1182'), RL=Java.type('net.minecraft.resources.ResourceLocation'); var g=new G(RL.parse('botania:gardenofglass')); out.push('generator ' + g.forSeed(server.getWorldData().worldGenOptions().seed()).getClass().getName()); } catch (e) { out.push('error ' + e); } })); return out.join(' '); })()
+logabsent Mixin apply for mod (botania|gardenofglass|patchouli|curios|legacyconnector) failed
+logabsent Legacy 1.18.2 mod '(botania|gardenofglass|patchouli|curios)' cannot run here
+logabsent World type botania:gardenofglass (could not build|made no generator|is not registered)
+logabsent AbstractMethodError
+logabsent ClassCastException

@@ -1,0 +1,259 @@
+package org.kylepitcock.legacyconnector.v1_15_2.migrate;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
+import org.kylepitcock.legacyconnector.v1_19_2.migrate.Gui1192;
+
+/**
+ * GUI drawing of Minecraft 1.15.2 on 1.21.1 (forward stage A0, {@code forward/1.15.2/mc-calls.tsv}, {@code mc-bridges.tsv}). 1.15 drew without a
+ * matrix argument: what the screen had applied (a container's offset) was in the GL model-view matrix; 1.16 passed a {@code PoseStack} instead. A 1.15
+ * screen's {@code render(int, int, float)} is reached through the 1.16-shaped bridge {@code render(PoseStack, ...)} and the 1.19.2 stage's
+ * {@code render(GuiGraphics, ...)} ({@link Gui1192#pose}), which remembers the frame's graphics object; the 1.15 drawing calls here draw with its
+ * matrix ({@link #pose()}), or the identity outside a screen (a block entity renderer drawing text uses the model-view matrix the mod set up).
+ *
+ * <p>Render thread only, as the GUI is. Text that was a {@code String} in 1.15 widgets is a literal component.
+ */
+public final class Gui1152 {
+    private Gui1152() {}
+
+    /** The matrix stack 1.15 drawing implies: the current frame's graphics object's stack, or a fresh identity one outside a frame. */
+    public static PoseStack pose() {
+        GuiGraphics g = Gui1192.current();
+        return g != null ? g.pose() : new PoseStack();
+    }
+
+    /** {@code =args} token: the frame's graphics object for a 1.15 call whose 1.21.1 form takes one ({@code super.render(mouseX, mouseY, partial)}). */
+    public static GuiGraphics graphics() {
+        return Gui1192.frameGraphics();
+    }
+
+    private static PoseStack stack(Matrix4f m) {
+        PoseStack ps = new PoseStack();
+        if (m != null) ps.last().pose().set(m);
+        return ps;
+    }
+
+    /** A 1.15 widget message ({@code String}) as a component. */
+    public static Component literal(String s) {
+        return Component.literal(s == null ? "" : s);
+    }
+
+    // ------------------------------------------------------------------ Font
+
+    public static int draw(Font font, String text, float x, float y, int color) {
+        return Gui1192.draw(font, pose(), text, x, y, color);
+    }
+
+    public static int drawShadow(Font font, String text, float x, float y, int color) {
+        return Gui1192.drawShadow(font, pose(), text, x, y, color);
+    }
+
+    public static void drawWordWrap(Font font, String text, int x, int y, int width, int color) {
+        Gui1192.drawWordWrap(font, FormattedText.of(text == null ? "" : text), x, y, width, color);
+    }
+
+    public static String substrByWidth(Font font, String text, int width) {
+        return font.plainSubstrByWidth(text, width);
+    }
+
+    public static String substrByWidth(Font font, String text, int width, boolean reverse) {
+        return font.plainSubstrByWidth(text, width, reverse);
+    }
+
+    /** 1.15's {@code listFormattedStringToWidth}: the text broken into lines of at most {@code width} pixels. */
+    public static List<String> split(Font font, String text, int width) {
+        List<String> out = new ArrayList<>();
+        for (FormattedText line : font.getSplitter().splitLines(text == null ? "" : text, width, Style.EMPTY)) out.add(line.getString());
+        return out;
+    }
+
+    public static String insertLineBreaks(Font font, String text, int width) {
+        return String.join("\n", split(font, text, width));
+    }
+
+    public static float charWidth(Font font, char c) {
+        return font.width(String.valueOf(c));
+    }
+
+    public static void setBidirectional(Font font, boolean bidi) {}
+
+    // ------------------------------------------------------------------ GuiComponent (1.15: no matrix argument); self is the component (any owner)
+
+    public static void hLine(Object self, int minX, int maxX, int y, int color) {
+        Gui1192.hLine(self, pose(), minX, maxX, y, color);
+    }
+
+    public static void vLine(Object self, int x, int minY, int maxY, int color) {
+        Gui1192.vLine(self, pose(), x, minY, maxY, color);
+    }
+
+    public static void fill(int minX, int minY, int maxX, int maxY, int color) {
+        Gui1192.fill(pose(), minX, minY, maxX, maxY, color);
+    }
+
+    public static void fill(Matrix4f m, int minX, int minY, int maxX, int maxY, int color) {
+        Gui1192.fill(stack(m), minX, minY, maxX, maxY, color);
+    }
+
+    public static void fillGradient(Object self, int x1, int y1, int x2, int y2, int from, int to) {
+        Gui1192.fillGradient(self, pose(), x1, y1, x2, y2, from, to);
+    }
+
+    public static void drawCenteredString(Object self, Font font, String text, int x, int y, int color) {
+        Gui1192.drawCenteredString(pose(), font, text, x, y, color);
+    }
+
+    public static void drawRightAlignedString(Object self, Font font, String text, int x, int y, int color) {
+        Gui1192.drawString(pose(), font, text, x - font.width(text), y, color);
+    }
+
+    public static void drawString(Object self, Font font, String text, int x, int y, int color) {
+        Gui1192.drawString(pose(), font, text, x, y, color);
+    }
+
+    public static void blit(int x, int y, int z, int width, int height, TextureAtlasSprite sprite) {
+        Gui1192.blit(pose(), x, y, z, width, height, sprite);
+    }
+
+    public static void blit(Object self, int x, int y, int u, int v, int width, int height) {
+        Gui1192.blit(self, pose(), x, y, u, v, width, height);
+    }
+
+    public static void blit(int x, int y, int z, float u, float v, int width, int height, int texWidth, int texHeight) {
+        Gui1192.blit(pose(), x, y, z, u, v, width, height, texWidth, texHeight);
+    }
+
+    public static void blit(int x, int y, int width, int height, float u, float v, int uWidth, int vHeight, int texWidth, int texHeight) {
+        Gui1192.blit(pose(), x, y, width, height, u, v, uWidth, vHeight, texWidth, texHeight);
+    }
+
+    public static void blit(int x, int y, float u, float v, int width, int height, int texWidth, int texHeight) {
+        Gui1192.blit(pose(), x, y, u, v, width, height, texWidth, texHeight);
+    }
+
+    public static void innerBlit(int x1, int x2, int y1, int y2, int z, float u0, float u1, float v0, float v1) {
+        Gui1192.innerBlit(pose().last().pose(), x1, x2, y1, y2, z, u0, u1, v0, v1);
+    }
+
+    // ------------------------------------------------------------------ Screen
+
+    public static void renderBackground(Screen screen) {
+        Gui1192.renderBackground(screen, pose());
+    }
+
+    public static void renderBackground(Screen screen, int vOffset) {
+        Gui1192.renderBackground(screen, pose(), vOffset);
+    }
+
+    /** 1.15's {@code renderTooltip(List<String>, x, y)} (also {@code renderComponentTooltip}'s string form). */
+    public static void renderTooltip(Screen screen, List<String> lines, int x, int y) {
+        Gui1192.renderComponentTooltip(screen, pose(), components(lines), x, y);
+    }
+
+    public static void renderTooltip(Screen screen, List<String> lines, int x, int y, Font font) {
+        Gui1192.renderComponentTooltip(screen, pose(), components(lines), x, y, font);
+    }
+
+    public static void renderTooltip(Screen screen, String line, int x, int y) {
+        Gui1192.renderTooltip(screen, pose(), Component.literal(line), x, y);
+    }
+
+    public static void renderTooltip(Screen screen, ItemStack stack, int x, int y) {
+        Gui1192.renderTooltip(screen, pose(), stack, x, y);
+    }
+
+    /** 1.15's {@code getTooltipFromItem}: the lines as formatted strings. */
+    public static List<String> getTooltipFromItem(Screen screen, ItemStack stack) {
+        List<String> out = new ArrayList<>();
+        for (Component c : Gui1192.getTooltipFromItem(screen, stack)) out.add(Text1152.getColoredString(c));
+        return out;
+    }
+
+    private static List<Component> components(List<String> lines) {
+        List<Component> out = new ArrayList<>(lines.size());
+        for (Object o : lines) out.add(o instanceof Component c ? c : Component.literal(String.valueOf(o)));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ widgets: String messages
+
+    public static String getMessage(net.minecraft.client.gui.components.AbstractWidget w) {
+        return Text1152.getColoredString(w.getMessage());
+    }
+
+    public static void setMessage(net.minecraft.client.gui.components.AbstractWidget w, String message) {
+        w.setMessage(literal(message));
+    }
+
+    /** {@code keyMapping.getTranslatedKeyMessage()}: a String in 1.15, a Component since 1.16. */
+    public static String keyMessage(net.minecraft.client.KeyMapping key) {
+        return key.getTranslatedKeyMessage().getString();
+    }
+
+    /** {@code options.thirdPersonView} (0 first person, 1 behind, 2 in front): 1.16's camera type. */
+    public static int thirdPersonView(net.minecraft.client.Options options) {
+        return options.getCameraType().ordinal();
+    }
+
+    public static void setThirdPersonView(net.minecraft.client.Options options, int view) {
+        net.minecraft.client.CameraType[] types = net.minecraft.client.CameraType.values();
+        options.setCameraType(types[Math.floorMod(view, types.length)]);
+    }
+
+    /** Forge 1.15's {@code GuiUtils.drawHoveringText(lines, mouseX, mouseY, screenWidth, screenHeight, maxWidth, font)}: Forge 36's form at the frame's pose. */
+    public static void drawHoveringText(List<String> lines, int mouseX, int mouseY, int screenWidth, int screenHeight, int maxTextWidth, Font font) {
+        org.kylepitcock.legacyconnector.v1_16_5.client.gui.Gui1165.drawHoveringText(ItemStack.EMPTY, pose(), components(lines), mouseX, mouseY, screenWidth,
+                screenHeight, maxTextWidth, font);
+    }
+
+    /** {@code GuiUtils.drawHoveringText(stack, lines, ...)}: as above, for the stack (tooltip events see it). */
+    public static void drawHoveringText(ItemStack stack, List<String> lines, int mouseX, int mouseY, int screenWidth, int screenHeight, int maxTextWidth, Font font) {
+        org.kylepitcock.legacyconnector.v1_16_5.client.gui.Gui1165.drawHoveringText(stack, pose(), components(lines), mouseX, mouseY, screenWidth,
+                screenHeight, maxTextWidth, font);
+    }
+
+    /** Forge 1.15's {@code GuiUtils.drawGradientRect(zLevel, left, top, right, bottom, startColor, endColor)}: vanilla's vertical gradient fill. */
+    public static void drawGradientRect(int zLevel, int left, int top, int right, int bottom, int startColor, int endColor) {
+        GuiGraphics g = graphics();
+        if (g != null) g.fillGradient(left, top, right, bottom, zLevel, startColor, endColor);
+    }
+
+    /** 1.15's {@code RenderTypeLookup.getRenderType(stack)}: 1.16 added whether the item is drawn directly (true: in a GUI or hand, no fabulous sorting). */
+    public static net.minecraft.client.renderer.RenderType itemRenderType(ItemStack stack) {
+        return net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(stack, true);
+    }
+
+    /** 1.15's {@code RenderTypeLookup.getRenderType(state)}: the entity layer a block drawn as an entity uses (1.16: with the direct flag). */
+    public static net.minecraft.client.renderer.RenderType blockRenderType(net.minecraft.world.level.block.state.BlockState state) {
+        return net.minecraft.client.renderer.ItemBlockRenderTypes.getRenderType(state, true);
+    }
+
+    /** 1.15's {@code options.fancyGraphics} (1.16: the graphics mode). */
+    public static boolean fancyGraphics(net.minecraft.client.Options options) {
+        return options.graphicsMode().get() != net.minecraft.client.GraphicsStatus.FAST;
+    }
+
+    public static void setFancyGraphics(net.minecraft.client.Options options, boolean fancy) {
+        options.graphicsMode().set(fancy ? net.minecraft.client.GraphicsStatus.FANCY : net.minecraft.client.GraphicsStatus.FAST);
+    }
+
+    /** 1.15's {@code minecraft.getFontManager()}: no object (1.21.1 keeps it private); its only 1.15 use, {@code get(fontId)}, is {@link #font}. */
+    public static net.minecraft.client.gui.font.FontManager fontManager(net.minecraft.client.Minecraft minecraft) {
+        return null;
+    }
+
+    /** 1.15's {@code fontManager.get(fontId)}: the game's font (1.16 picks the font set per text style; a mod's text keeps the default set). */
+    public static Font font(net.minecraft.client.gui.font.FontManager manager, net.minecraft.resources.ResourceLocation id) {
+        return net.minecraft.client.Minecraft.getInstance().font;
+    }
+}

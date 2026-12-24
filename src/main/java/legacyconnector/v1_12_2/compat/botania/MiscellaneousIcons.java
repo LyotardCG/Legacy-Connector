@@ -8,7 +8,8 @@ public final class MiscellaneousIcons {
     public static final MiscellaneousIcons INSTANCE = new MiscellaneousIcons();
 
     public final TextureAtlasSprite manaWater = sprite("blocks/manaWater"), corporeaIconStar = sprite("items/corporeaSparkStar"), phiFlowerIcon = sprite("items/phiFlower"),
-            goldfishIcon = sprite("items/goldfish"), nerfBatIcon = sprite("items/nerfBat");
+            goldfishIcon = sprite("items/goldfish"), nerfBatIcon = sprite("items/nerfBat"),
+            sparkWorldIcon = sprite("items/spark1");
 
     private static TextureAtlasSprite sprite(String path) {
         return Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite("botania:" + path);

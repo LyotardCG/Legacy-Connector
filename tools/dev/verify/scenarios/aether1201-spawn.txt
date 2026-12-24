@@ -1,0 +1,10 @@
+# A 1.20.1 mod's mixin on Forge's ForgeEventFactory.onFinalizeSpawn (NeoForge 1.21.1: EventHooks.finalizeMobSpawn, no tag argument)
+# merges into EventHooks and runs on every finalized spawn: zombies given iron armor get the mod's matching gloves or pendant (by chance).
+mods: 1.20.1 aether-1.20.1-1.5.2-neoforge
+mods: 1.20.1 curios-forge-5.14.1
+wait 40
+expect aether\$onFinalizeSpawn :: (function(){var o=[];var ms=Java.type('net.neoforged.neoforge.event.EventHooks').class.getDeclaredMethods();for(var i=0;i<ms.length;i++){var nm=''+ms[i].getName();if(/finalizespawn/i.test(nm)&&nm!='finalizeMobSpawn')o.push(nm);}return (o.length?'MERGED ':'NONE ')+o.join(',');})()
+# the spawns run on the server thread (server.executeBlocking): off it, C2ME's checked random rejects the level's random ("ThreadLocalRandom
+# accessed from a different thread")
+expect with accessories [1-9] :: (function(){var r='not run';server.executeBlocking(function(){r=(function(){try{var lvl=server.overworld();var Z=Java.type('net.minecraft.world.entity.EntityType').ZOMBIE;var n=0,eq=0;for(var i=0;i<200;i++){var z=Z.create(lvl);z.moveTo(0,100,0,0,0);var ES=Java.type('net.minecraft.world.entity.EquipmentSlot'),IS=Java.type('net.minecraft.world.item.ItemStack'),IT=Java.type('net.minecraft.world.item.Items');z.setItemSlot(ES.HEAD,new IS(IT.IRON_HELMET));z.setItemSlot(ES.CHEST,new IS(IT.IRON_CHESTPLATE));z.setItemSlot(ES.LEGS,new IS(IT.IRON_LEGGINGS));z.setItemSlot(ES.FEET,new IS(IT.IRON_BOOTS));Java.type('net.neoforged.neoforge.event.EventHooks').finalizeMobSpawn(z,lvl,lvl.getCurrentDifficultyAt(z.blockPosition()),Java.type('net.minecraft.world.entity.MobSpawnType').COMMAND,null);n++;var C=Java.type('top.theillusivec4.curios.api.CuriosApi');var h=C.getCuriosInventory(z);var hv=h.orElse(null);if(hv!=null){var e=hv.getEquippedCurios();for(var k=0;k<e.getSlots();k++)if(!e.getStackInSlot(k).isEmpty()){eq++;break;}}}return 'SPAWNED '+n+' with accessories '+eq;}catch(e){return 'ERR '+e+' '+(e.getCause?e.getCause():'');}})();});return r;})()
+logabsent ForgeEventFactoryMixin

@@ -113,6 +113,7 @@ public final class TwinOres1122 {
             listening = true;
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(TwinOres1122::onJoin);
         }
+        nameOnlyOres();
         var entries = oreEntries();
         for (Block block : BlockBridge1122.modBlocks()) {
             try {
@@ -139,6 +140,53 @@ public final class TwinOres1122 {
         }
         if (!TWINS.isEmpty()) LOG.info("1.12.2 deepslate ore variants: {} blocks ({} items): {}", TWINS.size(), ITEMS.size(),
                 TWINS.stream().map(t -> BuiltInRegistries.BLOCK.getKey(t.block()).toString()).sorted().limit(40).toList());
+    }
+
+    /**
+     * Ore blocks the mod never put in the ore dictionary (a rock block named {@code graphiteOre} whose generator places it directly): they are
+     * registered as {@code ore<Material>} here, as the mod should have, so the tags ({@code c:ores}, {@code c:ores/<material>}), the deepslate
+     * variant and the generator's placement all treat them as the ores they are.
+     */
+    private static void nameOnlyOres() {
+        var known = oreEntries();
+        for (Block block : BlockBridge1122.modBlocks()) {
+            try {
+                var base = BlockBridge1122.modern(block);
+                if (base == null || base.getClass() != Legacy1122PlainBlock.class || known.containsKey(block)) continue;
+                ResourceLocation id = BuiltInRegistries.BLOCK.getKey(base);
+                if ("minecraft".equals(id.getNamespace()) || "legacyconnector".equals(id.getNamespace()) || foreignHost(id.getPath())) continue;
+                if (block.getMaterialLegacy() != Material.ROCK || !block.getDefaultState().isFullCube() || ItemBridge1122.itemOf(block) == null) continue;
+                String material = oreMaterial(block.getUnlocalizedName(), id.getPath());
+                if (material == null) continue;
+                OreDictionary.registerOre("ore" + material, new ItemStack(ItemBridge1122.itemOf(block), 1, 0));
+                LOG.info("1.12.2 ore dictionary: {} was not registered by its mod, added as ore{}", id, material);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("Name-only ore check failed for {}: {}", block.getRegistryName(), e.toString());
+            }
+        }
+    }
+
+    /** {@code tile.graphiteOre} or {@code graphite_ore}/{@code graphiteore}: "Graphite"; null when the name is no ore's. */
+    public static String oreMaterial(String unlocalized, String path) {
+        String name = unlocalized == null ? "" : unlocalized.substring(unlocalized.lastIndexOf('.') + 1);
+        var camel = java.util.regex.Pattern.compile("^([a-z][a-z0-9]*?)Ore(?:[A-Z0-9_].*)?$").matcher(name);
+        if (camel.matches()) return Character.toUpperCase(camel.group(1).charAt(0)) + camel.group(1).substring(1);
+        String[] words = path.toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
+        for (int i = 0; i < words.length; i++) {
+            if (words[i].equals("ore") || words[i].equals("ores")) {
+                if (i == 0) return null;
+                return Character.toUpperCase(words[i - 1].charAt(0)) + words[i - 1].substring(1);
+            }
+        }
+        // one word that ends in "ore" ("graphiteore"), not "core", "store" and the like
+        for (String w : words) {
+            if (w.length() > 5 && w.endsWith("ore") && !w.endsWith("core") && !w.endsWith("store") && !w.endsWith("shore") && !w.equals("more")
+                    && !w.endsWith("spore") && !w.endsWith("ignore") && !w.endsWith("adore")) {
+                String m = w.substring(0, w.length() - 3);
+                return Character.toUpperCase(m.charAt(0)) + m.substring(1);
+            }
+        }
+        return null;
     }
 
     /** Every {@code ore*} ore dictionary entry of a block: block, then stack metadata (may be the wildcard), then the names. */

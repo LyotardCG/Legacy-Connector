@@ -51,14 +51,53 @@ public class MinecraftForgeClient {
         stencilBits.set(0, 8);
     }
 
+    /**
+     * The display's stencil bits. 1.7.10 Forge created the display with an 8-bit stencil buffer when asked to (forge.forceDisplayStencil) and
+     * answered 8 then; the layer always answers 8, so the main render target gets its stencil buffer once a mod takes a bit
+     * ({@link #reserveStencilBit}). The 1.21 target has none by default.
+     */
     public static int getStencilBits() {
         return 8;
     }
 
     public static int reserveStencilBit() {
         int bit = stencilBits.nextSetBit(0);
-        if (bit >= 0) stencilBits.clear(bit);
+        if (bit >= 0) {
+            stencilBits.clear(bit);
+            mcc$ensureStencil();
+        }
         return bit;
+    }
+
+    private static volatile boolean mcc$stencilRequested;
+
+    /** Gives the main render target a stencil buffer (on the render thread; from another thread, at its next frame). */
+    private static void mcc$ensureStencil() {
+        if (mcc$stencilRequested || net.minecraftforge.fml.loading.FMLEnvironment.dist == null || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        mcc$stencilRequested = true;
+        if (!mcc$Stencil.request()) mcc$stencilRequested = false;
+    }
+
+    /** The client-only part, in its own class: a dedicated server never loads it, nor verifies this class against the render target. */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private static final class mcc$Stencil {
+        static boolean request() {
+            if (net.minecraft.client.Minecraft.getInstance() == null) return false;
+            if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) enable();
+            else com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(mcc$Stencil::enable);
+            return true;
+        }
+
+        private static void enable() {
+            try {
+                var target = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
+                if (target != null && !target.isStencilEnabled()) target.enableStencil();
+            } catch (ThreadDeath | VirtualMachineError fatal) {
+                throw fatal;
+            } catch (Throwable t) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Framebuffer").warn("Could not give the main render target a stencil buffer", t);
+            }
+        }
     }
 
     public static void releaseStencilBit(int bit) {

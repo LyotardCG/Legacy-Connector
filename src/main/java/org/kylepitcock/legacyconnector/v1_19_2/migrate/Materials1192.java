@@ -89,6 +89,16 @@ public final class Materials1192 {
     }
 
     /**
+     * A write of 1.19.2's {@code BlockBehaviour.Properties.material} (a mod's own subclass of the properties, e.g. Architectury's copy): the properties
+     * now have that material, with what 1.20 moved from it into the properties.
+     */
+    public static void setPropertiesMaterial(BlockBehaviour.Properties p, LegacyMaterial1192 material) {
+        if (p == null) throw new NullPointerException("material of null properties");
+        if (material == null) BY_PROPERTIES.remove(p);
+        else apply(p, material);
+    }
+
+    /**
      * {@code BlockBehaviour.Properties.material} (a field in 1.19.2; a mod copying a block's properties reads {@code block.properties.material}):
      * the material the properties were made from, else the material of the registered block that holds these properties ({@link #material}),
      * else stone (properties of no block yet, made without a material: 1.19.2 had no such properties).

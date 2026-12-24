@@ -129,6 +129,8 @@ public final class ModelLoaderRegistry1182 {
 
     private static IGeometryLoader<Geometry1182> wrap(ResourceLocation id, IModelLoader1182<?> loader) {
         return (json, context) -> {
+            // a model the loader names while it reads (ModelLoader.defaultModelGetter()) is resolved by this load's bakery later
+            org.kylepitcock.legacyconnector.v1_20_1.DeferredUnbakedModel1201.enter();
             try {
                 IModelGeometry1182<?> geometry = loader.read(context, json);
                 return geometry != null ? new Geometry1182(geometry) : Geometry1182.EMPTY;
@@ -137,6 +139,8 @@ public final class ModelLoaderRegistry1182 {
                     LOG.error("Legacy model loader {} failed while reading geometry; using empty fallback so resource reload can finish", id, t);
                 }
                 return Geometry1182.EMPTY;
+            } finally {
+                org.kylepitcock.legacyconnector.v1_20_1.DeferredUnbakedModel1201.exit();
             }
         };
     }

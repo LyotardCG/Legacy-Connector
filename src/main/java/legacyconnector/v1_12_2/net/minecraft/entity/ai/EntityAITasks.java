@@ -15,7 +15,15 @@ import java.util.function.Consumer;
  * ({@link org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122}) next to the mob's own.</p>
  */
 public class EntityAITasks {
-    public final Set<EntityAITaskEntry> taskEntries = new LinkedHashSet<>();
+    /**
+     * Read and written through {@link #mcc$get$taskEntries}/{@link #mcc$set$taskEntries}: on a vanilla mob's view the first read also lists the
+     * mob's own modern goals ({@link org.kylepitcock.legacyconnector.v1_12_2.entity.NativeGoals1122}), as 1.12 listed the tasks of its constructor.
+     */
+    @Deprecated
+    public Set<EntityAITaskEntry> taskEntries;
+    private final Set<EntityAITaskEntry> mcc$entries = new LinkedHashSet<>();
+    private legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving mcc$ownerView;
+    private boolean mcc$exposed;
     private final Set<EntityAITaskEntry> executingTaskEntries = new LinkedHashSet<>();
     private int tickCount;
     private int tickRate = 3;
@@ -93,6 +101,7 @@ public class EntityAITasks {
     public final void mcc$bindGoals(legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving owner, boolean targets) {
         if (owner.mcc$entity instanceof net.minecraft.world.entity.Mob m) {
             this.mcc$goalOwner = m;
+            this.mcc$ownerView = owner;
             this.mcc$targets = targets;
         }
     }
@@ -103,10 +112,41 @@ public class EntityAITasks {
         return mcc$targets ? m.targetSelector : m.goalSelector;
     }
 
+    public static Set<EntityAITaskEntry> mcc$get$taskEntries(EntityAITasks tasks) {
+        tasks.mcc$exposeNative();
+        return tasks.mcc$entries;
+    }
+
+    public static void mcc$set$taskEntries(EntityAITasks tasks, Set<EntityAITaskEntry> entries) {
+        if (entries == tasks.mcc$entries) return;
+        tasks.mcc$exposeNative();
+        java.util.List<EntityAITaskEntry> copy = entries == null ? java.util.List.of() : new java.util.ArrayList<>(entries);
+        tasks.mcc$entries.clear();
+        tasks.mcc$entries.addAll(copy);
+    }
+
+    /** Lists the bound mob's own goals once, ahead of the tasks mods added (1.12 added a mob's own tasks in its constructor). */
+    private void mcc$exposeNative() {
+        if (mcc$exposed) return;
+        var selector = mcc$selector();
+        if (selector == null || mcc$ownerView == null) return;
+        mcc$exposed = true;
+        var natives = org.kylepitcock.legacyconnector.v1_12_2.entity.NativeGoals1122.expose(mcc$ownerView, selector, mcc$targets);
+        if (natives.isEmpty()) return;
+        java.util.List<EntityAITaskEntry> mine = new java.util.ArrayList<>(mcc$entries);
+        mcc$entries.clear();
+        for (var n : natives) {
+            EntityAITaskEntry e = new EntityAITaskEntry(n.priority(), n.action());
+            e.mcc$native = n.goal();
+            mcc$entries.add(e);
+        }
+        mcc$entries.addAll(mine);
+    }
+
     public void addTask(int priority, EntityAIBase task) {
         if (task == null) return;
         EntityAITaskEntry entry = new EntityAITaskEntry(priority, task);
-        taskEntries.add(entry);
+        mcc$entries.add(entry);
         var selector = mcc$selector();
         if (selector != null) {
             entry.mcc$goal = new org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122(task, mcc$targets);
@@ -115,7 +155,7 @@ public class EntityAITasks {
     }
 
     public void removeTask(EntityAIBase task) {
-        Iterator<EntityAITaskEntry> it = taskEntries.iterator();
+        Iterator<EntityAITaskEntry> it = mcc$entries.iterator();
         while (it.hasNext()) {
             EntityAITaskEntry e = it.next();
             if (e.action != task) continue;
@@ -126,6 +166,7 @@ public class EntityAITasks {
             }
             var selector = mcc$selector();
             if (selector != null && e.mcc$goal != null) selector.removeGoal(e.mcc$goal);
+            else if (selector != null && e.mcc$native != null) selector.removeGoal(e.mcc$native);
             it.remove();
             return;
         }
@@ -136,7 +177,7 @@ public class EntityAITasks {
         TaskSnapshot snapshot = takeSnapshotBuffer();
         try {
             if (tickCount++ % tickRate == 0) {
-                snapshot.captureTasks(taskEntries);
+                snapshot.captureTasks(mcc$entries);
                 for (int i = 0; i < snapshot.taskCount; i++) {
                     EntityAITaskEntry e = snapshot.taskEntries[i];
                     if (e.using) {
@@ -267,6 +308,8 @@ public class EntityAITasks {
         public final int priority;
         public boolean using;
         org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122 mcc$goal;
+        /** A mob's own goal this entry stands for (in its selector), see {@link #mcc$exposeNative}. */
+        net.minecraft.world.entity.ai.goal.Goal mcc$native;
 
         public EntityAITaskEntry(int priority, EntityAIBase action) {
             this.priority = priority;

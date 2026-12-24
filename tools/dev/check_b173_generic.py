@@ -3,6 +3,7 @@
 
 This is a regression guard, not proof of semantic correctness or full API coverage.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 from pathlib import Path
 import re
 import sys

@@ -1,0 +1,20 @@
+# Forge 1.18.2's RegistryEvent.MissingMappings in a real old world (wiki Legacy-1.18.2, MissingMappings1182): Ecologics renamed its coconut
+# husk block to coconut_seedling in 1.18.2-1.7.5, and its own handler (onMissingBlockMappings) remaps ecologics:coconut_husk and
+# ecologics:potted_coconut_husk to the new blocks. The layer posts the event from the world's registry snapshot; a remap becomes a registry
+# alias, so the saved blocks load as the new ids. Two runs on one kept world, each with its own jar folder (the jars are the user's, gitignored):
+#   1. SEARCH_EXTRA="<folder with ecologics-forge-1.18.2-1.7.4>" VERIFY_EXTRA="-PshotLoadWorld=remap1182" \
+#        bash tools/dev/verify-client.sh remap1182-world
+#      places both old blocks and saves;
+#   2. VERIFY_KEEP_SAVES=1 SEARCH_EXTRA="<folder with ecologics-forge-1.18.2-1.7.5>" VERIFY_EXTRA="-PshotLoadWorld=remap1182" \
+#        bash tools/dev/verify-client.sh remap1182-world
+#      reopens it: both blocks are there under the new ids, and the old ids are aliases of the new ones.
+# The alias check looks the old id up with get (containsKey sees own ids only). Ecologics does not remap the item, so the scenario checks blocks only. A run with the old jar always places again and passes the first
+# branch, so run 2 must show the "new" answer.
+mods: 1.18.2 ecologics-forge-1.18.2-1.7.
+world: minecraft:flat
+wait 20
+expect ^REMAP (old placed coconut_husk potted_coconut_husk saved|new ecologics:coconut_seedling ecologics:potted_coconut_seedling alias=true)$ :: (function(){var out='not run';server.executeBlocking(function(){try{var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var BP=Java.type('net.minecraft.core.BlockPos');var lvl=server.overworld();var a=new BP(3,-60,3);var b=new BP(5,-60,3);var key=function(id){return String(BR.BLOCK.getKey(BR.BLOCK.get(RL.parse(id))));};if(key('ecologics:coconut_husk')=='ecologics:coconut_husk'){lvl.setBlock(a,BR.BLOCK.get(RL.parse('ecologics:coconut_husk')).defaultBlockState(),2);lvl.setBlock(b,BR.BLOCK.get(RL.parse('ecologics:potted_coconut_husk')).defaultBlockState(),2);server.saveEverything(false,true,true);out='old placed '+String(BR.BLOCK.getKey(lvl.getBlockState(a).getBlock())).replace('ecologics:','')+' '+String(BR.BLOCK.getKey(lvl.getBlockState(b).getBlock())).replace('ecologics:','')+' saved';return;}var alias=key('ecologics:coconut_husk')=='ecologics:coconut_seedling'&&key('ecologics:potted_coconut_husk')=='ecologics:potted_coconut_seedling';out='new '+BR.BLOCK.getKey(lvl.getBlockState(a).getBlock())+' '+BR.BLOCK.getKey(lvl.getBlockState(b).getBlock())+' alias='+alias;}catch(e){out='err '+e;}});return 'REMAP '+out;})()
+shot remap1182-world
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError
+logabsent MissingMappings1182

@@ -48,6 +48,7 @@ public final class SoftShape1201 {
      */
     public static Decision decide(String name, String desc, boolean fluent, boolean construction, boolean classExists) {
         Type r = Type.getReturnType(desc);
+        name = withoutModPrefix(name);
         if (fluent) return new Decision(Treatment.FLUENT, Answer.VOID);
         if (!classExists || name.equals("<init>") || name.equals("<clinit>")) return new Decision(Treatment.THROW, Answer.VOID);
         boolean data = startsWithAny(name, DATA);
@@ -60,6 +61,25 @@ public final class SoftShape1201 {
         if (!query) return new Decision(Treatment.THROW, Answer.VOID);
         if (r.getSort() == Type.ARRAY) return new Decision(Treatment.DEFAULT, Answer.NULL);
         return new Decision(Treatment.DEFAULT, answerOf(r.getInternalName()));
+    }
+
+    /**
+     * The name without the mod prefix that mixin accessor and invoker interfaces put in front ({@code byg_getReplaceableBlocks},
+     * {@code modid$getFoo}): the rest is what the member does. A name without such a prefix, or whose rest is not a known verb, stays as it is.
+     */
+    static String withoutModPrefix(String name) {
+        int cut = -1;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '_' || c == '$') {
+                cut = i;
+                break;
+            }
+            if (!(Character.isLowerCase(c) || Character.isDigit(c))) return name;
+        }
+        if (cut <= 0 || cut == name.length() - 1) return name;
+        String rest = name.substring(cut + 1);
+        return startsWithAny(rest, QUERY) || startsWithAny(rest, DATA) || startsWithAny(rest, FACTORY) ? rest : name;
     }
 
     static Answer answerOf(String internalName) {

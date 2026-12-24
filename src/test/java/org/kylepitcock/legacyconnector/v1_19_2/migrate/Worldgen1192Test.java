@@ -1,5 +1,6 @@
 package org.kylepitcock.legacyconnector.v1_19_2.migrate;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.SharedConstants;
@@ -29,6 +30,7 @@ import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +49,20 @@ class Worldgen1192Test {
     private static JsonObject file(Map<String, Supplier<byte[]>> out, String path) {
         assertTrue(out.containsKey(path), path + " in " + out.keySet());
         return JsonParser.parseString(new String(out.get(path).get(), StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    /** BYG 1.3.5 (1.16.5) writes its biome config from {@code BIOME.getKey(BIOME.getOrThrow(Biomes.BEACH))} at common setup, before a world exists. */
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void aVanillaBiomeReadByKeyBeforeAWorldIsTheGamesOwnAndNamesItsId() {
+        net.minecraft.core.Registry biomes = BuiltinRegistries1192.registry("BIOME");
+        Object beach = biomes.getOrThrow(net.minecraft.world.level.biome.Biomes.BEACH);
+        assertTrue(beach instanceof Biome);
+        assertEquals(net.minecraft.resources.ResourceLocation.withDefaultNamespace("beach"), biomes.getKey(beach));
+        assertEquals(java.util.Optional.of(net.minecraft.world.level.biome.Biomes.BEACH), biomes.getResourceKey(beach));
+        assertSame(beach, biomes.get(net.minecraft.world.level.biome.Biomes.BEACH), "the same object each time");
+        assertEquals(null, biomes.get(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("w1192test", "absent"))), "a mod's key is not the game's");
     }
 
     @Test
@@ -101,6 +117,91 @@ class Worldgen1192Test {
         for (var step : steps) for (var f : step.getAsJsonArray()) ids.add(f.getAsString());
         assertTrue(ids.contains("minecraft:trees_jungle"), ids.toString());
         assertTrue(biome.get("carvers").toString().contains("minecraft:cave"), biome.get("carvers").toString());
+    }
+
+    /**
+     * A carver a mod registered under its own id and also added to a biome as the object (1.16 BOP's origin cave carver in its origin valley): the
+     * biome names it by that id. Before, it got a second, generated id; the registry refused the duplicate value, the holder came from a registry of
+     * its own, and the whole biome was left out ("not valid in current registry set"), which failed BOP's world generation.
+     */
+    @Test
+    void aRegisteredCarverAddedAsTheObjectIsNamedByItsId() {
+        var carverConfig = new net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration(0.2F,
+                net.minecraft.world.level.levelgen.heightproviders.UniformHeight.of(net.minecraft.world.level.levelgen.VerticalAnchor.absolute(0),
+                        net.minecraft.world.level.levelgen.VerticalAnchor.absolute(120)),
+                net.minecraft.util.valueproviders.ConstantFloat.of(1.0F), net.minecraft.world.level.levelgen.VerticalAnchor.absolute(10),
+                net.minecraft.world.level.levelgen.carver.CarverDebugSettings.DEFAULT,
+                BuiltinRegistries1192.tag(net.minecraft.core.registries.Registries.BLOCK, net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES),
+                net.minecraft.util.valueproviders.ConstantFloat.of(1.0F), net.minecraft.util.valueproviders.ConstantFloat.of(1.0F),
+                net.minecraft.util.valueproviders.ConstantFloat.of(-0.7F));
+        var carver = new net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver<>(net.minecraft.world.level.levelgen.carver.WorldCarver.CAVE,
+                carverConfig);
+        @SuppressWarnings("unchecked")
+        var carvers = (net.minecraft.core.Registry<net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver<?>>) BuiltinRegistries1192.registry("CONFIGURED_CARVER");
+        BuiltinRegistries1192.register(carvers, "w1192test:origin_cave", carver);
+        BiomeGenerationSettings.PlainBuilder generation = new BiomeGenerationSettings.PlainBuilder();
+        generation.addCarver(GenerationStep.Carving.AIR, Holder.direct(carver));
+        Biome biome = new Biome.BiomeBuilder().hasPrecipitation(true).temperature(0.5F).downfall(0.5F)
+                .specialEffects(new BiomeSpecialEffects.Builder().fogColor(1).waterColor(2).waterFogColor(3).skyColor(4).build())
+                .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(DirectHolders1192.named(generation.build())).build();
+        @SuppressWarnings("unchecked")
+        net.minecraft.core.Registry<Biome> biomes = (net.minecraft.core.Registry<Biome>) BuiltinRegistries1192.registry("BIOME");
+        BuiltinRegistries1192.register(biomes, "w1192test:origin_valley", biome);
+        Map<String, Supplier<byte[]>> out = new TreeMap<>();
+        WorldgenData1192.files(out);
+        JsonObject written = file(out, "data/w1192test/worldgen/biome/origin_valley.json");
+        assertEquals("w1192test:origin_cave", written.getAsJsonObject("carvers").get("air").getAsString(), written.get("carvers").toString());
+        assertTrue(out.containsKey("data/w1192test/worldgen/configured_carver/origin_cave.json"));
+        // the biome object the mod keeps (its biome source hands it back) is found by the id it was registered under: the world's biome is the
+        // registry's copy read from this data, another object
+        assertEquals("w1192test:origin_valley", BuiltinRegistries1192.registeredHolder(net.minecraft.core.registries.Registries.BIOME, biome)
+                .flatMap(net.minecraft.core.Holder::unwrapKey).map(k -> k.location().toString()).orElseGet(() ->
+                        String.valueOf(WorldgenData1192.idOf(net.minecraft.core.registries.Registries.BIOME, biome))));
+    }
+
+    /**
+     * A feature added to a biome as an object before its feature type is registered (BOP's biomes are built before its features' registry event)
+     * keeps its place: only "Unregistered holder" reasons defer the decision to the data pack writer, anything else still drops it at once.
+     */
+    @Test
+    void onlyUnregisteredHoldersDeferTheDecision() {
+        assertTrue(DirectHolders1192.onlyUnregistered("Unregistered holder in ResourceKey[minecraft:root / minecraft:worldgen/feature]: Direct{x}; "
+                + "Unregistered holder in ResourceKey[minecraft:root / minecraft:worldgen/placement_modifier_type]: Direct{y}"));
+        assertTrue(DirectHolders1192.onlyUnregistered("Unregistered holder in ResourceKey[minecraft:root / minecraft:worldgen/feature]: Direct{x} | "
+                + "Can't access registry ResourceKey[minecraft:root / minecraft:block]"));
+        assertFalse(DirectHolders1192.onlyUnregistered("Not a JSON object: 3"));
+        assertFalse(DirectHolders1192.onlyUnregistered("Unregistered holder in ResourceKey[minecraft:root / minecraft:worldgen/feature]: Direct{x} | No key type"));
+        assertFalse(DirectHolders1192.onlyUnregistered(""));
+    }
+
+    /** What a biome names but the writer could not write is left out of the biome's data (an id without a file stops the registries loading). */
+    @Test
+    void aBiomeLeavesOutWhatWasNotWritten() {
+        JsonObject biome = JsonParser.parseString("{\"features\":[[\"a:kept\",\"a:gone\"],[],[\"a:gone\",\"minecraft:trees\"]],"
+                + "\"carvers\":{\"air\":[\"a:cave\",\"a:gone_carver\"],\"liquid\":\"a:gone_carver\"},\"temperature\":0.5}").getAsJsonObject();
+        WorldgenData1192.withoutUnwritten(net.minecraft.resources.ResourceLocation.parse("a:valley"), biome, java.util.Set.of("a:gone", "a:gone_carver"));
+        assertEquals("[[\"a:kept\"],[],[\"minecraft:trees\"]]", biome.get("features").toString());
+        assertEquals("{\"air\":[\"a:cave\"]}", biome.get("carvers").toString());
+        assertEquals(0.5, biome.get("temperature").getAsDouble());
+    }
+
+    /**
+     * Placed features written the same are kept apart by a pass-through step naming their id (vanilla's step list finds them by identity: index -1
+     * otherwise; one shared id instead is an order cycle across biomes listing them differently).
+     */
+    @Test
+    void featuresWrittenTheSameAreKeptApart() {
+        java.util.Set<String> written = new java.util.HashSet<>();
+        JsonElement first = JsonParser.parseString("{\"feature\":\"a:f\",\"placement\":[]}");
+        assertSame(first, WorldgenData1192.distinct(net.minecraft.resources.ResourceLocation.parse("a:one"), first, written));
+        JsonElement second = WorldgenData1192.distinct(net.minecraft.resources.ResourceLocation.parse("a:two"),
+                JsonParser.parseString("{\"feature\":\"a:f\",\"placement\":[]}"), written);
+        assertEquals("{\"feature\":\"a:f\",\"placement\":[{\"type\":\"legacyconnector:distinct\",\"of\":\"a:two\"}]}", second.toString());
+        assertEquals(new org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement("a:two"),
+                org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement.CODEC.codec().parse(com.mojang.serialization.JsonOps.INSTANCE,
+                        second.getAsJsonObject().getAsJsonArray("placement").get(0)).getOrThrow());
+        assertNotEquals(new org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement("a:two"),
+                new org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement("a:three"));
     }
 
     @Test

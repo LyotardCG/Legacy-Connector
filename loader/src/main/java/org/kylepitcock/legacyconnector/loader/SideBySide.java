@@ -64,6 +64,14 @@ public final class SideBySide {
     }
 
     /** The FML id a mod of {@code version} with this modern id loads as (the id itself when it is not an isolated unit). */
+    /**
+     * A reserved id unit ({@link SideBySidePlanner#reservedUnits}): an in-place mod with an id a well-known native mod uses keeps its packages and namespace
+     * and only loads under another FML id, so native mods' {@code ModList} checks do not see it. Its own code asks for its old id like its dependents do.
+     */
+    public static boolean reserved(Unit u) {
+        return u != null && u.roots().isEmpty() && u.newId().equals(LegacyModDecl.reservedId(u.modId()));
+    }
+
     public String newId(LegacyVersion version, String modId) {
         Unit u = unit(version, modId);
         return u == null ? modId : u.newId();

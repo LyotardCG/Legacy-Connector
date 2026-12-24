@@ -1,0 +1,10 @@
+# Hand written 1.10.2 -> 1.11.2 member forwards (format: forward/1.6.4/member-manual.tsv; read after forward/1.11.2/member-manual.tsv).
+# ItemStack.stackSize was a public field (1.11: private, getCount/setCount). A read is getCount(), a write setCount(value) (1.12.2 shim, through the helper).
+G	net/minecraft/item/ItemStack	stackSize	I	=	getCount	()I
+S	net/minecraft/item/ItemStack	stackSize	I	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	setStackSize	(Lnet/minecraft/item/ItemStack;I)V
+# InventoryPlayer's slot arrays were ItemStack[] (1.11: NonNullList): a read is a snapshot, empty slots null
+G	net/minecraft/entity/player/InventoryPlayer	mainInventory	[Lnet/minecraft/item/ItemStack;	static	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	mainInventory	(Lnet/minecraft/entity/player/InventoryPlayer;)[Lnet/minecraft/item/ItemStack;
+G	net/minecraft/entity/player/InventoryPlayer	armorInventory	[Lnet/minecraft/item/ItemStack;	static	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	armorInventory	(Lnet/minecraft/entity/player/InventoryPlayer;)[Lnet/minecraft/item/ItemStack;
+G	net/minecraft/entity/player/InventoryPlayer	offHandInventory	[Lnet/minecraft/item/ItemStack;	static	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	offHandInventory	(Lnet/minecraft/entity/player/InventoryPlayer;)[Lnet/minecraft/item/ItemStack;
+# 1.11 renamed the experience orb sound
+G	net/minecraft/init/SoundEvents	ENTITY_EXPERIENCE_ORB_TOUCH	Lnet/minecraft/util/SoundEvent;	sfield	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	ENTITY_EXPERIENCE_ORB_TOUCH

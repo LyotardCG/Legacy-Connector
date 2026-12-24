@@ -72,6 +72,11 @@ public final class PalladiumCommandFunction1201 implements Opcodes {
                     method.instructions.remove(discarded);
                     seen.merge(method.name, 1, Integer::sum);
                     legacy++;
+                } else if (HELPER.equals(call.owner) && "executeForResult".equals(call.name)) {
+                    // the generic forward row ran first (it answers the result too): the call is adapted, its POP stays
+                    requireExpectedMethod(node.name, method.name, expected);
+                    seen.merge(method.name, 1, Integer::sum);
+                    alreadyAdapted++;
                 } else if (HELPER.equals(call.owner) && "execute".equals(call.name)) {
                     if (!HELPER_DESC.equals(call.desc) || call.getOpcode() != INVOKESTATIC) {
                         throw new IllegalStateException(

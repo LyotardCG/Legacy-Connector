@@ -1,0 +1,17 @@
+# #634 Lucraft size changing (LucraftCore 1.12.2, the base PymTech's suits use): /sizechange 3 makes the player three times as big,
+# its box and its drawn model (shot lucraft634-big, third person front), and /sizechange 0.25 small (shot lucraft634-small)
+mods: 1.12.2 LucraftCore-1.12.2
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5 180 0
+wait 40
+expect CAM :: (function(){var C=Java.type("net.minecraft.client.CameraType");mc.execute(function(){mc.options.setCameraType(C.THIRD_PERSON_FRONT);});return "CAM ok";})()
+wait 20
+shot lucraft634-normal
+cmd /sizechange 3
+wait 60
+expect SIZE h=[3-9] :: (function(){var p=mc.player;return "SIZE h="+p.getBbHeight()+" w="+p.getBbWidth()+" eye="+p.getEyeHeight();})()
+shot lucraft634-big
+cmd /sizechange 0.25
+wait 60
+expect SIZE h=0\.[2-6] :: (function(){var p=mc.player;return "SIZE h="+p.getBbHeight()+" w="+p.getBbWidth()+" eye="+p.getEyeHeight();})()
+shot lucraft634-small

@@ -13,6 +13,9 @@ class LegacyConfigEntriesTest {
         assertTrue(autoSort.isBoolean());
         assertEquals("true", autoSort.defaultValue());
         assertTrue(autoSort.description().contains("mods/"));
+        var nativeApi = entries.stream().filter(e -> e.key().equals("experimental.nativeApiLibraries")).findFirst().orElseThrow();
+        assertTrue(nativeApi.isBoolean());
+        assertEquals("true", nativeApi.defaultValue());
         var quarantine = entries.stream().filter(e -> e.key().equals("quarantine.enabled")).findFirst().orElseThrow();
         assertTrue(quarantine.isBoolean());
         assertEquals("false", quarantine.defaultValue());

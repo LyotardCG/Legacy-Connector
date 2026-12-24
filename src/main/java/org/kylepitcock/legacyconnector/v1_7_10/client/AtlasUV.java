@@ -17,10 +17,56 @@ public final class AtlasUV {
 
     private AtlasUV() {}
 
+    private static final Map<String, Object> ANIMATED = new ConcurrentHashMap<>();
+    private static final Object NOT_ANIMATED = new Object();
+    private static volatile java.lang.invoke.MethodHandle sodiumMark;
+    private static volatile boolean sodiumChecked;
+
+    /**
+     * Sodium only advances the animation of atlas sprites that its own meshing or sprite-aware vertex consumers marked as drawn this frame; a legacy
+     * mod that reads an icon's UVs and draws them itself with the atlas bound (Fisk's flames over an animated icon) never marks it, so the sprite
+     * stood still. Reading the UVs on the render thread marks the sprite (no-op without Sodium).
+     */
+    public static void markActive(String spriteId) {
+        if (spriteId == null) return;
+        if (!sodiumChecked) {
+            synchronized (AtlasUV.class) {
+                if (!sodiumChecked) {
+                    try {
+                        Class<?> api = Class.forName("net.caffeinemc.mods.sodium.api.texture.SpriteUtil");
+                        Object instance = api.getField("INSTANCE").get(null);
+                        sodiumMark = java.lang.invoke.MethodHandles.lookup().unreflect(api.getMethod("markSpriteActive", net.minecraft.client.renderer.texture.TextureAtlasSprite.class)).bindTo(instance);
+                    } catch (ReflectiveOperationException | LinkageError e) {
+                        sodiumMark = null;
+                    }
+                    sodiumChecked = true;
+                }
+            }
+        }
+        java.lang.invoke.MethodHandle mark = sodiumMark;
+        if (mark == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        TextureAtlas atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
+        if (atlas == null) return;
+        try {
+            var sprite = ANIMATED.get(spriteId);
+            if (sprite == null) {
+                ResourceLocation rl = ResourceLocation.tryParse(spriteId);
+                if (rl == null) return;
+                var found = atlas.getSprite(rl);
+                sprite = found.contents().getUniqueFrames().count() > 1 ? found : NOT_ANIMATED;
+                ANIMATED.put(spriteId, sprite);
+            }
+            if (sprite != NOT_ANIMATED) mark.invoke((net.minecraft.client.renderer.texture.TextureAtlasSprite) sprite);
+        } catch (Throwable e) {
+            // not stitched yet, or Sodium changed its API: the sprite just does not animate
+        }
+    }
+
     /** The atlas was (re)stitched: sprite positions changed. */
     public static void invalidate() {
         generation++;
         CACHE.clear();
+        ANIMATED.clear();
     }
 
     /**
@@ -46,6 +92,7 @@ public final class AtlasUV {
         if (atlas != cachedAtlas) {
             generation++;
             CACHE.clear(); // resources reloaded: the atlas was rebuilt
+            ANIMATED.clear();
             cachedAtlas = atlas;
         }
         return CACHE.computeIfAbsent(spriteId, id -> {

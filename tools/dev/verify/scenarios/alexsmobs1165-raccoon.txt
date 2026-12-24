@@ -1,0 +1,14 @@
+# Alex's Mobs' raccoon declares a static isFood(ItemStack) of its own beside isBreedingItem (SRG func_70877_b), whose 1.16 Mojang name is
+# isFood too: SelfCallCollisions renames the static one (isFood$mod) with its calls, static methods being the mod's own whatever interfaces the
+# class has. A raccoon is spawned, asked isFood (the game's, which calls the mod's static one), and lives for a few seconds. Run quiet and off the
+# system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh alexsmobs1165-raccoon
+mods: 1.16.5 alexsmobs-1.12.1
+mods: 1.16.5 citadel-1.8.1-1.16.5
+cmd /gamemode creative @s
+wait 100
+expect ^raccoon egg (true|false) stick false :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var lvl=server.overworld(); var T=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.get(Java.type('net.minecraft.resources.ResourceLocation').parse('alexsmobs:raccoon')); var p=server.getPlayerList().getPlayers().get(0); var e=T.create(lvl); e.moveTo(p.getX() + 2, p.getY(), p.getZ(), 0, 0); lvl.addFreshEntity(e); var I=Java.type('net.minecraft.world.item.Items'); var S=Java.type('net.minecraft.world.item.ItemStack'); return 'raccoon egg ' + e.isFood(new S(I.EGG)) + ' stick ' + e.isFood(new S(I.STICK)); } })).get(); })()
+wait 200
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

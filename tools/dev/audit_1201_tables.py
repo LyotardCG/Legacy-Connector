@@ -10,6 +10,7 @@ The unit test loader/src/test/.../Mc1201TablesAuditTest runs the same checks on 
 committed 1.21.1 index), so a row that points at a missing class, an enum that became a class, or a class that lost most of its members fails the build
 unless it is listed with a reason in loader/src/test/resources/legacyconnector/audit/mc-classes-shape-waivers.txt.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import gzip, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -34,7 +35,7 @@ def load_index():
     hier = {}
     for line in gzip.open(FWD / "mc-hierarchy.tsv.gz", "rt", encoding="utf-8"):
         p = line.rstrip("\n").split("\t")
-        hier[p[0]] = [y for x in p[1:] for y in x.split(",") if y]
+        hier[p[0]] = [y for x in p[1:3] for y in x.split(",") if y]
     return idx, hier
 
 

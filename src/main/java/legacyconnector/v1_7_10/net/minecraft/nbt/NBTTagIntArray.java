@@ -4,15 +4,15 @@ import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.Tag;
 
 public class NBTTagIntArray extends NBTBase {
-    private final int[] data;
+    public int[] intArray;
 
     /** 1.6.4 tags carried a name: a bare named tag holds the default value. */
     public NBTTagIntArray(String name) {
         this(new int[0]);
     }
 
-    public NBTTagIntArray(int[] data) {
-        this.data = data == null ? new int[0] : data;
+    public NBTTagIntArray(int[] intArray) {
+        this.intArray = intArray == null ? new int[0] : intArray;
     }
 
     @Override
@@ -22,15 +22,15 @@ public class NBTTagIntArray extends NBTBase {
 
     @Override
     public NBTBase copy() {
-        return new NBTTagIntArray(data.clone());
+        return new NBTTagIntArray(intArray.clone());
     }
 
     @Override
     public Tag mcc$modern() {
-        return new IntArrayTag(data.clone());
+        return new IntArrayTag(intArray.clone());
     }
 
     public int[] getIntArray() {
-        return data;
+        return intArray;
     }
 }

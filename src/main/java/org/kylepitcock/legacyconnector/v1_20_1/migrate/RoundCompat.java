@@ -238,7 +238,7 @@ public final class RoundCompat {
         Map<ResourceLocation, net.minecraft.world.item.crafting.Recipe> out = new LinkedHashMap<>();
         for (Object o : manager.getAllRecipesFor(type)) {
             net.minecraft.world.item.crafting.RecipeHolder h = (net.minecraft.world.item.crafting.RecipeHolder) o;
-            out.put(h.id(), h.value());
+            out.put(h.id(), RecipeCompat.unwrap(h));
         }
         return out;
     }
@@ -247,7 +247,7 @@ public final class RoundCompat {
     public static java.util.Optional cachedGetRecipeFor(net.minecraft.world.item.crafting.RecipeManager.CachedCheck check, net.minecraft.world.Container container,
             net.minecraft.world.level.Level level) {
         return ((java.util.Optional<net.minecraft.world.item.crafting.RecipeHolder>) check.getRecipeFor(BridgeHelpers.input(checkType(check), container), level))
-                .map(net.minecraft.world.item.crafting.RecipeHolder::value);
+                .map(RecipeCompat::unwrap);
     }
 
     private static final java.util.Map<Class<?>, java.util.Optional<java.lang.reflect.Field>> CHECK_TYPE = new java.util.concurrent.ConcurrentHashMap<>();
@@ -363,10 +363,15 @@ public final class RoundCompat {
         return variant.height() * 16;
     }
 
-    /** {@code new BannerPattern(hashname)}: the asset id is the hash name in the layer's namespace. */
+    /**
+     * {@code new BannerPattern(hashname)}: 1.20.1 found the texture and the tooltip through the pattern's registry id, which the constructor does not
+     * know; until the entry is written as data under that id ({@link DataDrivenEntries1201#adapt}) the asset id is the hash name in the layer's
+     * namespace. A hash name that is no valid path (mods use their full id, {@code supplementaries:dragon}) keeps only its valid characters.
+     */
     public static net.minecraft.world.level.block.entity.BannerPattern newBannerPattern(String hashName) {
-        return new net.minecraft.world.level.block.entity.BannerPattern(ResourceLocation.fromNamespaceAndPath("legacyconnector", hashName),
-                "block.legacyconnector.banner." + hashName);
+        String path = hashName == null ? "pattern" : hashName.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9/._-]", "_");
+        return new net.minecraft.world.level.block.entity.BannerPattern(ResourceLocation.fromNamespaceAndPath("legacyconnector", path),
+                "block.legacyconnector.banner." + path);
     }
 
     /** The 1.20.1 names of the rarities declared to NeoForge's enum extender (their constant names there are {@code <MODID>_<NAME>}). */
@@ -381,10 +386,95 @@ public final class RoundCompat {
         if (declared != null) {
             EnumBind.set(declared, "color", color);
             EnumBind.set(declared, "styleModifier", (java.util.function.UnaryOperator<net.minecraft.network.chat.Style>) style -> style.withColor(color));
-            LEGACY_RARITY_NAMES.put(declared, name);
+            LEGACY_RARITY_NAMES.put(declared, legacyRarityName(name));
             return declared;
         }
         return EnumBind.undeclared(net.minecraft.world.item.Rarity.class, name, nearestRarity(color));
+    }
+
+    /** The name the mod passed to {@code create}: the loader rewrote it to the declared field (MODID_name), which the call now hands over. */
+    private static String legacyRarityName(String field) {
+        String original = EnumBind.originalName(net.minecraft.world.item.Rarity.class, field);
+        return original != null ? original : field;
+    }
+
+    /**
+     * {@code item.toString()}: up to 1.20.1 an item's {@code toString} was its registry path ({@code oak_planks}); 1.21.1 answers the whole id
+     * ({@code minecraft:oak_planks}). Mods and scripts built names from it (ATM7's sawmill script cuts {@code _planks} off and puts the namespace in
+     * front: {@code minecraft:minecraft:oak_boat}, which failed the script's whole recipe handler). An item class with its own {@code toString} keeps it;
+     * an item not registered yet answers as on 1.21.1.
+     */
+    public static String itemName(net.minecraft.world.item.Item item) {
+        return OWN_TO_STRING.get(item.getClass()) ? item.toString() : itemPath(item);
+    }
+
+    /**
+     * {@code super.toString()} in an item class that overrides it: {@code Item}'s own 1.20.1 answer, the registry path, without a virtual call (that would
+     * reach the override again). An item not registered yet answers as {@code Item.toString()} does on 1.21.1.
+     */
+    public static String itemPath(net.minecraft.world.item.Item item) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+        return id == null || (id.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getDefaultKey()) && item != net.minecraft.world.item.Items.AIR)
+                ? net.minecraft.core.registries.BuiltInRegistries.ITEM.wrapAsHolder(item).getRegisteredName() : id.getPath();
+    }
+
+    /**
+     * {@code ItemStack.toString()}: 1.20.1 answered {@code count + " " + item} with the item's 1.20.1 text (its registry path), 1.21.1 the item's whole
+     * id. Mods key maps and dedupe by this text (one result per item path, whichever mod's item it is).
+     */
+    public static String stackName(net.minecraft.world.item.ItemStack stack) {
+        return stack.getCount() + " " + itemName(stack.getItem());
+    }
+
+    /** {@link #stackName} of a value typed {@code Object} ({@code ObjectNames1201} names no game class). */
+    public static String stackNameOf(Object stack) {
+        return stackName((net.minecraft.world.item.ItemStack) stack);
+    }
+
+    /** {@link #itemName} of the receiver of a reflective {@code Item.toString()} call ({@code Early1201.methodInvoke} names no game class). */
+    public static String itemNameOf(Object item) {
+        return itemName((net.minecraft.world.item.Item) item);
+    }
+
+    /** Whether an item class declares its own {@code toString} (below {@code Item}). */
+    private static final ClassValue<Boolean> OWN_TO_STRING = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("toString").getDeclaringClass() != net.minecraft.world.item.Item.class;
+            } catch (NoSuchMethodException e) {
+                return false;
+            } catch (LinkageError | RuntimeException e) {
+                // getMethod resolves every method signature of the class: an item with a client-only type in one (a HumanoidModel for its armor
+                // model) cannot be reflected on a dedicated server. Its class files answer without loading any other type.
+                return declaresToString(type);
+            }
+        }
+    };
+
+    /** Whether a class between {@code type} and {@code Item} declares a concrete {@code toString()}, read from the class files (no other type is loaded). */
+    static boolean declaresToString(Class<?> type) {
+        for (Class<?> c = type; c != null && c != net.minecraft.world.item.Item.class && c != Object.class; c = c.getSuperclass()) {
+            String resource = c.getName().replace('.', '/') + ".class";
+            byte[] bytes;
+            try (java.io.InputStream in = c.getClassLoader() != null ? c.getClassLoader().getResourceAsStream(resource)
+                    : ClassLoader.getSystemResourceAsStream(resource)) {
+                if (in == null) continue;
+                bytes = in.readAllBytes();
+            } catch (java.io.IOException e) {
+                continue;
+            }
+            boolean[] found = {false};
+            new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (name.equals("toString") && descriptor.equals("()Ljava/lang/String;") && (access & org.objectweb.asm.Opcodes.ACC_ABSTRACT) == 0) found[0] = true;
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+            if (found[0]) return true;
+        }
+        return false;
     }
 
     /** {@code rarity.name()} / {@code toString()}: a declared rarity answers its 1.20.1 name, which mods build registry names from. */
@@ -429,26 +519,69 @@ public final class RoundCompat {
         };
     }
 
+    /**
+     * DFU 6's {@code KeyDispatchCodec.unsafe(typeKey, keyCodec, type, decoder, encoder)} (gone from 1.21.1's DFU 8, whose dispatch takes one map codec
+     * per key): a dispatch by a key field whose subtype decoder (chosen by key) and encoder (chosen by value) are plain ones over the whole map, the
+     * "unsafe" assumption of the old method.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static com.mojang.serialization.codecs.KeyDispatchCodec keyDispatchUnsafe(String typeKey, com.mojang.serialization.Codec keyCodec,
+            java.util.function.Function type, java.util.function.Function decoder, java.util.function.Function encoder) {
+        java.util.function.Function codecs = k -> ((com.mojang.serialization.DataResult) decoder.apply(k))
+                .map(d -> new UnsafeDispatchElement((com.mojang.serialization.Decoder) d, encoder));
+        return new com.mojang.serialization.codecs.KeyDispatchCodec(typeKey, keyCodec, type, codecs);
+    }
+
+    /** One subtype of {@link #keyDispatchUnsafe}: reads with the key's decoder and writes with the value's encoder, both over the whole map. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static final class UnsafeDispatchElement extends com.mojang.serialization.MapCodec {
+        private final com.mojang.serialization.Decoder decoder;
+        private final java.util.function.Function encoder;
+
+        UnsafeDispatchElement(com.mojang.serialization.Decoder decoder, java.util.function.Function encoder) {
+            this.decoder = decoder;
+            this.encoder = encoder;
+        }
+
+        @Override
+        public java.util.stream.Stream keys(com.mojang.serialization.DynamicOps ops) {
+            return java.util.stream.Stream.empty();
+        }
+
+        @Override
+        public com.mojang.serialization.DataResult decode(com.mojang.serialization.DynamicOps ops, com.mojang.serialization.MapLike input) {
+            if (decoder instanceof com.mojang.serialization.MapCodec.MapCodecCodec m) return m.codec().decode(ops, input);
+            return decoder.decode(ops, ops.createMap(input.entries())).map(p -> ((com.mojang.datafixers.util.Pair) p).getFirst());
+        }
+
+        @Override
+        public com.mojang.serialization.RecordBuilder encode(Object value, com.mojang.serialization.DynamicOps ops,
+                com.mojang.serialization.RecordBuilder prefix) {
+            com.mojang.serialization.DataResult chosen = (com.mojang.serialization.DataResult) encoder.apply(value);
+            java.util.Optional found = chosen.result();
+            if (found.isEmpty()) return prefix.withErrorsFrom(chosen);
+            com.mojang.serialization.Encoder e = (com.mojang.serialization.Encoder) found.get();
+            if (e instanceof com.mojang.serialization.MapCodec.MapCodecCodec m) return m.codec().encode(value, ops, prefix);
+            com.mojang.serialization.DataResult map = e.encodeStart(ops, value).flatMap(t -> ops.getMap(t));
+            java.util.Optional entries = map.result();
+            if (entries.isEmpty()) return prefix.withErrorsFrom(map);
+            ((com.mojang.serialization.MapLike) entries.get()).entries()
+                    .forEach(p -> prefix.add(((com.mojang.datafixers.util.Pair) p).getFirst(), ((com.mojang.datafixers.util.Pair) p).getSecond()));
+            return prefix;
+        }
+
+        @Override
+        public String toString() {
+            return "UnsafeDispatchElement[" + decoder + "]";
+        }
+    }
+
     @SuppressWarnings({"rawtypes"})
     private static Object toMapCodec(Object c) {
         if (c instanceof com.mojang.serialization.MapCodec) return c;
         if (c instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m) return m.codec();
         if (c instanceof com.mojang.serialization.Codec cc) return com.mojang.serialization.MapCodec.assumeMapUnsafe(cc);
         return c;
-    }
-
-    /** {@code new SmithingTemplateItem(5 components, 2 icon lists)}: 1.21.1 only adds the (empty) feature flag varargs. */
-    public static net.minecraft.world.item.SmithingTemplateItem newSmithingTemplate(net.minecraft.network.chat.Component a, net.minecraft.network.chat.Component b,
-            net.minecraft.network.chat.Component c, net.minecraft.network.chat.Component d, net.minecraft.network.chat.Component e,
-            java.util.List<ResourceLocation> base, java.util.List<ResourceLocation> additions) {
-        return new net.minecraft.world.item.SmithingTemplateItem(a, b, c, d, e, base, additions);
-    }
-
-    /** {@code new ServerGamePacketListenerImpl(server, connection, player)}: 1.21.1 also takes the listener cookie. */
-    public static net.minecraft.server.network.ServerGamePacketListenerImpl newGameListener(net.minecraft.server.MinecraftServer server,
-            net.minecraft.network.Connection connection, net.minecraft.server.level.ServerPlayer player) {
-        return new net.minecraft.server.network.ServerGamePacketListenerImpl(server, connection, player,
-                net.minecraft.server.network.CommonListenerCookie.createInitial(player.getGameProfile(), false));
     }
 
     /**
@@ -459,11 +592,21 @@ public final class RoundCompat {
         net.minecraft.network.chat.TextColor color = net.minecraft.network.chat.TextColor.parseColor(text).result().orElse(null);
         if (color == null && text != null && text.startsWith("#")) {
             try {
-                color = net.minecraft.network.chat.TextColor.fromRgb(Integer.parseInt(text.substring(1), 16));
+                color = fromRgb(Integer.parseInt(text.substring(1), 16));
             } catch (NumberFormatException e) {
                 return null;
             }
         }
+        return color;
+    }
+
+    /**
+     * {@code TextColor.fromRgb(int)}: up to 1.20.1 the colour kept the whole int (an {@code #AARRGGBB} parsed by a mod kept its alpha, read back
+     * with {@code getValue()}); 1.21.1 keeps 24 bits. A value with a high byte gets it back; the colour is a new object, as before.
+     */
+    public static net.minecraft.network.chat.TextColor fromRgb(int value) {
+        net.minecraft.network.chat.TextColor color = net.minecraft.network.chat.TextColor.fromRgb(value);
+        if ((value & 0xFF000000) != 0) ((org.kylepitcock.legacyconnector.mixin.TextColorValueAccess) (Object) color).legacyconnector$setValue(value);
         return color;
     }
 
@@ -496,11 +639,6 @@ public final class RoundCompat {
     }
 
     // ---- loot, spawning, capabilities, arrows ----
-
-    /** {@code LootContext.Builder.create(ResourceLocation)}: the random sequence is optional now. */
-    public static net.minecraft.world.level.storage.loot.LootContext createLootContext(net.minecraft.world.level.storage.loot.LootContext.Builder builder, ResourceLocation sequence) {
-        return builder.create(java.util.Optional.ofNullable(sequence));
-    }
 
     /** {@code ItemStack.areCapsCompatible(provider)}: capabilities are not attached to stacks here, so two stacks always agree. */
     public static boolean areCapsCompatible(ItemStack stack, Object other) {
@@ -579,8 +717,19 @@ public final class RoundCompat {
         }, null), legacyconnector.v1_20_1.ForgeApi1201.isolatedSavedDataName(loader, name));
     }
 
+    /**
+     * {@code SavedData.save(File)} in legacy code (also a mod's {@code super.save(file)} in its own override). Forge 1.20.1 wrote the file before the
+     * call returned; NeoForge 1.21.1 hands the write to an IO worker. A mod that saves to a temporary file and renames it right after (Ender IO's
+     * conduit networks: delete the file, {@code super.save(tmp)}, rename) found no temporary file yet: "Failed to rename ....dat.tmp", with its saved
+     * file already deleted, so the data was lost at the next start. The call now returns once the write has landed, as it did on 1.20.1.
+     */
     public static void saveSavedData(net.minecraft.world.level.saveddata.SavedData data, java.io.File file) {
-        data.save(file, MigrateContext.provider());
+        saveSavedData(data, file, MigrateContext.provider());
+    }
+
+    static void saveSavedData(net.minecraft.world.level.saveddata.SavedData data, java.io.File file, net.minecraft.core.HolderLookup.Provider registries) {
+        data.save(file, registries);
+        net.neoforged.neoforge.common.IOUtilities.waitUntilIOWorkerComplete();
     }
 
     public static net.minecraft.network.chat.MutableComponent fromJsonLenient(String json) {
@@ -645,6 +794,7 @@ public final class RoundCompat {
         if (declared != null) {
             EnumBind.set(declared, "color", net.minecraft.ChatFormatting.BLACK);
             EnumBind.set(declared, "styleModifier", modifier);
+            LEGACY_RARITY_NAMES.put(declared, legacyRarityName(name));
             return declared;
         }
         net.minecraft.network.chat.TextColor color = modifier.apply(net.minecraft.network.chat.Style.EMPTY).getColor();
@@ -711,7 +861,7 @@ public final class RoundCompat {
     public static net.minecraft.world.level.pathfinder.PathType createPathType(String name, float malus) {
         // NeoForge 1.21.1 does not let PathType be extended (no enum extension, no other hook for a new path type): the vanilla type that stands for
         // "some other block" with the same default malus, so a mob without its own malus for it paths around it as the mod's type made it do
-        net.minecraft.world.level.pathfinder.PathType standIn = PATH_STAND_INS.get(malus);
+        net.minecraft.world.level.pathfinder.PathType standIn = PathStandIns.PATH_STAND_INS.get(malus);
         if (standIn == null) {
             standIn = net.minecraft.world.level.pathfinder.PathType.OPEN;
             for (var t : net.minecraft.world.level.pathfinder.PathType.values()) {
@@ -725,13 +875,16 @@ public final class RoundCompat {
         return standIn;
     }
 
-    /** The vanilla path types that mean "another kind of block" for each default malus (BREACH, DAMAGE_FIRE: the only ones with theirs). */
-    private static final java.util.Map<Float, net.minecraft.world.level.pathfinder.PathType> PATH_STAND_INS = java.util.Map.of(
-            -1.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_OTHER,
-            0.0F, net.minecraft.world.level.pathfinder.PathType.OPEN,
-            4.0F, net.minecraft.world.level.pathfinder.PathType.BREACH,
-            8.0F, net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER,
-            16.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE);
+    /** Built on first use: a Minecraft class loaded by this helper's own initialiser could not be mixed into any more (HelperStaticInitTest). */
+    private static final class PathStandIns {
+        /** The vanilla path types that mean "another kind of block" for each default malus (BREACH, DAMAGE_FIRE: the only ones with theirs). */
+        static final java.util.Map<Float, net.minecraft.world.level.pathfinder.PathType> PATH_STAND_INS = java.util.Map.of(
+                -1.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_OTHER,
+                0.0F, net.minecraft.world.level.pathfinder.PathType.OPEN,
+                4.0F, net.minecraft.world.level.pathfinder.PathType.BREACH,
+                8.0F, net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER,
+                16.0F, net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE);
+    }
     private static final java.util.Set<String> PATH_WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
@@ -771,15 +924,6 @@ public final class RoundCompat {
     /** The (empty) feature flag varargs 1.21.1 added to {@code SmithingTemplateItem.createArmorTrimTemplate}. */
     public static net.minecraft.world.flag.FeatureFlag[] noFlags(ResourceLocation ignored) {
         return new net.minecraft.world.flag.FeatureFlag[0];
-    }
-
-    /** {@code new SimpleCookingSerializer(baker, cookingTime)}: the factory of 1.21.1 has no id; the recipe is made with the unknown id. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static net.minecraft.world.item.crafting.SimpleCookingSerializer newCookingSerializer(LegacyCookieBaker baker, int cookingTime) {
-        return new net.minecraft.world.item.crafting.SimpleCookingSerializer(
-                (net.minecraft.world.item.crafting.AbstractCookingRecipe.Factory) (group, category, ingredient, result, xp, time) ->
-                        baker.create(UNKNOWN_RECIPE, (String) group, (net.minecraft.world.item.crafting.CookingBookCategory) category,
-                                (net.minecraft.world.item.crafting.Ingredient) ingredient, (ItemStack) result, (Float) xp, (Integer) time), cookingTime);
     }
 
     /** {@code BlockParticleOption.codec(type)}: a {@code MapCodec} now; the 1.20.1 form is the plain codec of it. */
@@ -837,46 +981,6 @@ public final class RoundCompat {
             for (java.util.function.Predicate p : predicates) if (!p.test(t)) return false;
             return true;
         };
-    }
-
-    // ---- food and tempt ingredients of animals (static fields in 1.20.1; tags and lists inside the entities now) ----
-
-    private static net.minecraft.world.item.crafting.Ingredient ingredient(net.minecraft.world.level.ItemLike... items) {
-        return net.minecraft.world.item.crafting.Ingredient.of(items);
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient chickenFood() {
-        return ingredient(net.minecraft.world.item.Items.WHEAT_SEEDS, net.minecraft.world.item.Items.MELON_SEEDS, net.minecraft.world.item.Items.PUMPKIN_SEEDS,
-                net.minecraft.world.item.Items.BEETROOT_SEEDS, net.minecraft.world.item.Items.TORCHFLOWER_SEEDS, net.minecraft.world.item.Items.PITCHER_POD);
-    }
-
-    /** {@code Parrot.TAME_FOOD}: a set mods add their seeds to; 1.21.1 reads the item tag instead, so additions have no effect. */
-    public static java.util.Set<net.minecraft.world.item.Item> parrotTameFood() {
-        return new java.util.HashSet<>(java.util.List.of(net.minecraft.world.item.Items.WHEAT_SEEDS, net.minecraft.world.item.Items.MELON_SEEDS,
-                net.minecraft.world.item.Items.PUMPKIN_SEEDS, net.minecraft.world.item.Items.BEETROOT_SEEDS, net.minecraft.world.item.Items.TORCHFLOWER_SEEDS,
-                net.minecraft.world.item.Items.PITCHER_POD));
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient catTempt() {
-        return ingredient(net.minecraft.world.item.Items.COD, net.minecraft.world.item.Items.SALMON);
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient pigFood() {
-        return ingredient(net.minecraft.world.item.Items.CARROT, net.minecraft.world.item.Items.POTATO, net.minecraft.world.item.Items.BEETROOT);
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient horseFood() {
-        return ingredient(net.minecraft.world.item.Items.WHEAT, net.minecraft.world.item.Items.SUGAR, net.minecraft.world.level.block.Blocks.HAY_BLOCK,
-                net.minecraft.world.item.Items.APPLE, net.minecraft.world.item.Items.GOLDEN_CARROT, net.minecraft.world.item.Items.GOLDEN_APPLE,
-                net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE);
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient striderFood() {
-        return ingredient(net.minecraft.world.item.Items.WARPED_FUNGUS);
-    }
-
-    public static net.minecraft.world.item.crafting.Ingredient striderTempt() {
-        return ingredient(net.minecraft.world.item.Items.WARPED_FUNGUS, net.minecraft.world.item.Items.WARPED_FUNGUS_ON_A_STICK);
     }
 
     // ---- Architectury 9's interface-injected members of registry objects (added by its mixins to the 1.20.1 classes) ----
@@ -975,10 +1079,6 @@ public final class RoundCompat {
         };
     }
 
-    public static net.neoforged.neoforge.common.util.TriState triState(boolean value) {
-        return value ? net.neoforged.neoforge.common.util.TriState.TRUE : net.neoforged.neoforge.common.util.TriState.FALSE;
-    }
-
     /** {@code BlockState.canSustainPlant(level, pos, facing, plantable)}: asks the block; a block without an opinion lets the plant's own survival check decide. */
     public static boolean canSustainPlant(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter level,
             net.minecraft.core.BlockPos pos, net.minecraft.core.Direction facing, legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable) {
@@ -1033,8 +1133,7 @@ public final class RoundCompat {
 
     /** {@code config.save()} (receiver: see {@link #getConfigData}). */
     public static void saveConfig(Object config) {
-        var loaded = loadedConfigOf(config);
-        if (loaded != null) loaded.save();
+        ForgeConfigInternals1201.save(loadedConfigOf(config));
     }
 
     private static net.neoforged.fml.config.IConfigSpec.ILoadedConfig loadedConfigOf(Object config) {
@@ -1052,17 +1151,34 @@ public final class RoundCompat {
 
     /** Adapts the 1.20.1 one-method supplier to the two-method 1.21.1 interface. */
     public static net.minecraft.server.packs.repository.Pack.ResourcesSupplier packSupplier(LegacyResourcesSupplier legacy) {
-        return new net.minecraft.server.packs.repository.Pack.ResourcesSupplier() {
-            @Override
-            public net.minecraft.server.packs.PackResources openPrimary(net.minecraft.server.packs.PackLocationInfo info) {
-                return legacy.open(info.id());
-            }
+        return new FromLegacySupplier(legacy);
+    }
 
-            @Override
-            public net.minecraft.server.packs.PackResources openFull(net.minecraft.server.packs.PackLocationInfo info,
-                    net.minecraft.server.packs.repository.Pack.Metadata metadata) {
-                return legacy.open(info.id());
-            }
+    /** A 1.21.1 pack supplier over a mod's 1.20.1 one; {@link #packResources} hands the mod's own supplier back. */
+    private record FromLegacySupplier(LegacyResourcesSupplier legacy) implements net.minecraft.server.packs.repository.Pack.ResourcesSupplier {
+        @Override
+        public net.minecraft.server.packs.PackResources openPrimary(net.minecraft.server.packs.PackLocationInfo info) {
+            return legacy.open(info.id());
+        }
+
+        @Override
+        public net.minecraft.server.packs.PackResources openFull(net.minecraft.server.packs.PackLocationInfo info,
+                net.minecraft.server.packs.repository.Pack.Metadata metadata) {
+            return legacy.open(info.id());
+        }
+    }
+
+    /**
+     * 1.20.1's {@code Pack.resources} field, a one-method {@code open(id)} supplier. A mod's own supplier comes back as it was. Any other supplier
+     * opens the pack as {@code Pack.open()} does: the full pack, overlays included (1.20.1 had none). Another id opens it under that id.
+     */
+    public static LegacyResourcesSupplier packResources(net.minecraft.server.packs.repository.Pack pack) {
+        net.minecraft.server.packs.repository.Pack.ResourcesSupplier modern = pack.resources;
+        if (modern instanceof FromLegacySupplier wrapped) return wrapped.legacy();
+        return id -> {
+            if (id == null || id.equals(pack.getId())) return pack.open();
+            net.minecraft.server.packs.PackLocationInfo at = pack.location();
+            return modern.openFull(new net.minecraft.server.packs.PackLocationInfo(id, at.title(), at.source(), at.knownPackInfo()), pack.metadata);
         };
     }
 

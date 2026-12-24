@@ -73,6 +73,11 @@ public final class Liquids164 {
             }
         }
         Block block = fluid.getBlock();
+        if (block == null && fluid instanceof org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.ModernMirrorFluid mirror) {
+            // a modern mod's fluid: its own liquid block stands for it, as a 1.6.4 liquid was its block's id
+            var state = mirror.modern().defaultFluidState().createLegacyBlock();
+            if (!state.isAir()) block = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state);
+        }
         if (block != null) return new LiquidStack(Ids.blockId(block), stack.amount, 0);
         if (fluid == FluidRegistry.WATER) return new LiquidStack(9, stack.amount, 0);
         if (fluid == FluidRegistry.LAVA) return new LiquidStack(11, stack.amount, 0);

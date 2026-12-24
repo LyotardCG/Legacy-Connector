@@ -158,7 +158,6 @@ G	net/minecraft/client/Minecraft	statFileWriter	Lnet/minecraft/stats/StatFileWri
 R	net/minecraft/stats/StatBase	getName	()Ljava/lang/String;	static	legacyconnector/v1_6_4/forward/Forward164	statName	(Lnet/minecraft/stats/StatBase;)Ljava/lang/String;
 # Obfuscated getters/helpers the 1.7.10 shim has under another name (stub pass 2026-11-07)
 M	net/minecraft/block/BlockCocoa	func_72219_c	(I)I	func_149987_c
-M	net/minecraft/block/BlockColored	getBlockFromDye	(I)I	func_150032_b
 M	net/minecraft/village/MerchantRecipe	func_82784_g	()Z	isRecipeDisabled
 M	net/minecraft/item/ItemSword	func_82803_g	()F	func_150931_i
 M	net/minecraft/entity/EntityCreature	func_110174_bM	()F	getMaximumHomeDistance
@@ -166,6 +165,7 @@ M	net/minecraft/entity/EntityCreature	func_110174_bM	()F	getMaximumHomeDistance
 R	net/minecraftforge/common/MinecraftForge	getBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;)I	static	legacyconnector/v1_6_4/forward/Forward164	getBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;)I
 R	net/minecraft/client/Minecraft	getLogAgent	()Lnet/minecraft/logging/ILogAgent;	static	legacyconnector/v1_6_4/forward/Forward164	getLogAgent	(Ljava/lang/Object;)Lnet/minecraft/logging/ILogAgent;
 R	net/minecraft/server/MinecraftServer	getLogAgent	()Lnet/minecraft/logging/ILogAgent;	static	legacyconnector/v1_6_4/forward/Forward164	getLogAgent	(Ljava/lang/Object;)Lnet/minecraft/logging/ILogAgent;
+R	net/minecraft/server/MinecraftServer	getNetworkThread	()Lnet/minecraft/network/NetworkListenThread;	static	legacyconnector/v1_6_4/forward/Forward164	getNetworkThread	(Ljava/lang/Object;)Lnet/minecraft/network/NetworkListenThread;
 R	net/minecraft/client/resources/ResourcePackRepository	setRepositoryEntries	([Lnet/minecraft/client/resources/ResourcePackRepository$Entry;)V	static	legacyconnector/v1_6_4/forward/Forward164	setRepositoryEntries	(Lnet/minecraft/client/resources/ResourcePackRepository;[Ljava/lang/Object;)V
 M	net/minecraft/entity/EntityLiving	func_110163_bv	()V	enablePersistence
 M	net/minecraft/entity/EntityLiving	func_110159_bB	()V	updateLeashedState
@@ -186,6 +186,7 @@ M	net/minecraft/world/World	func_82739_e	(IIIII)V	playBroadcastSound
 M	net/minecraft/world/World	func_92088_a	(DDDDDDLnet/minecraft/nbt/NBTTagCompound;)V	makeFireworks
 M	net/minecraft/world/World	getLocationTensionFactor	(DDD)F	getTensionFactorForBlock
 M	net/minecraft/block/BlockBaseRailLogic	getNumberOfAdjacentTracks	()I	countAdjacentRails
+M	net/minecraft/block/BlockBaseRailLogic	func_94511_a	(ZZ)V	func_150655_a
 M	net/minecraft/tileentity/TileEntitySkull	func_82119_b	()I	getSkullRotation
 R	net/minecraft/tileentity/TileEntitySkull	setSkullType	(ILjava/lang/String;)V	static	legacyconnector/v1_6_4/forward/Forward164	setSkullType	(Lnet/minecraft/tileentity/TileEntitySkull;ILjava/lang/String;)V
 R	net/minecraft/tileentity/TileEntitySkull	getExtraType	()Ljava/lang/String;	static	legacyconnector/v1_6_4/forward/Forward164	skullExtraType	(Lnet/minecraft/tileentity/TileEntitySkull;)Ljava/lang/String;
@@ -198,7 +199,6 @@ R	net/minecraft/util/CombatTracker	func_94546_b	()Lnet/minecraft/util/ChatMessag
 M	net/minecraft/item/ItemDye	func_96603_a	(Lnet/minecraft/world/World;IIII)V	func_150918_a
 R	net/minecraft/client/renderer/texture/TextureAtlasSprite	getFrameTextureData	(I)[I	static	legacyconnector/v1_6_4/forward/Forward164	getFrameTextureData	(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;I)[I
 M	net/minecraft/item/ItemStack	func_111282_a	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/EntityLivingBase;)Z	interactWithEntity
-G	net/minecraft/stats/StatBase	statGuid	Ljava/lang/String;	field	statId	Ljava/lang/String;
 # 1.6.4 gap round (2026-11-17): obfuscated names and fields the 1.7.10 shim carries under their MCP names
 M	net/minecraft/entity/passive/EntityTameable	func_70907_r	()Lnet/minecraft/entity/ai/EntityAISit;	getAISit
 M	net/minecraft/entity/passive/EntitySheep	func_70894_j	(F)F	getHeadRotationPointY
@@ -253,3 +253,19 @@ S	net/minecraft/client/settings/GameSettings	chatVisibility	I	legacyconnector/v1
 # NetServerHandler took the 1.6.4 connection interface; EntityPlayerMP took the world and the name (also 1.5.2 and 1.4.7)
 C	net/minecraft/network/NetHandlerPlayServer	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/INetworkManager;Lnet/minecraft/entity/player/EntityPlayerMP;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/NetworkManager;Lnet/minecraft/entity/player/EntityPlayerMP;)V	args	0	1:legacyconnector/v1_6_4/forward/Forward164#connection#(Lnet/minecraft/network/INetworkManager;)Lnet/minecraft/network/NetworkManager;	2
 C	net/minecraft/entity/player/EntityPlayerMP	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/server/management/ItemInWorldManager;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/WorldServer;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/management/ItemInWorldManager;)V	args	0	1:legacyconnector/v1_6_4/forward/Forward164#worldServer#(Lnet/minecraft/world/World;)Lnet/minecraft/world/WorldServer;	2:legacyconnector/v1_6_4/forward/Forward164#profile#(Ljava/lang/String;)Lcom/mojang/authlib/GameProfile;	3
+# 1.7.10 rewrote NetServerHandler as NetHandlerPlayServer: every field took a new SRG id, so none matched by id; pairs from the two versions' own code
+# (tick counter, float kick timer, keep-alive bookkeeping, server, creative item spam counter, random, pending transaction map, first-move flag)
+F	net/minecraft/network/NetServerHandler	currentTicks	networkTickCount
+F	net/minecraft/network/NetServerHandler	ticksForFloatKick	floatingTickCount
+F	net/minecraft/network/NetServerHandler	mcServer	serverController
+F	net/minecraft/network/NetServerHandler	ticksOfLastKeepAlive	lastSentPingPacket
+F	net/minecraft/network/NetServerHandler	keepAliveTimeSent	lastPingTime
+F	net/minecraft/network/NetServerHandler	keepAliveRandomID	field_147378_h
+F	net/minecraft/network/NetServerHandler	creativeItemCreationSpamThresholdTally	itemDropThreshold
+F	net/minecraft/network/NetServerHandler	randomGenerator	field_147376_j
+F	net/minecraft/network/NetServerHandler	field_72586_s	field_147372_n
+F	net/minecraft/network/NetServerHandler	field_72584_h	field_147366_g
+# GuiNewChat: every field took a new SRG id in 1.7.10 (same-name ones resolve by name): the scroll position, the scrolled flag, the wrapped lines
+F	net/minecraft/client/gui/GuiNewChat	field_73768_d	scrollPos
+F	net/minecraft/client/gui/GuiNewChat	field_73769_e	isScrolled
+F	net/minecraft/client/gui/GuiNewChat	field_96134_d	field_146253_i

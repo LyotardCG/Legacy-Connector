@@ -1,0 +1,28 @@
+# 1.20.1 client test (CC: Tweaked and an add-on, from ATM 9): CC: Tweaked loads under computercraft_legacy (a reserved id, native mods must not see it);
+# the add-on asks for computercraft through its own isModLoaded(String) helper, so the id reaches ModList as a value the loader cannot rewrite. The
+# legacy ModList calls answer reserved ids, the add-on registers its turtle upgrade serialiser in CC's own registry, and the upgrade's data file loads
+# at server start (it failed with "Unknown upgrade type" before). Then a computer is placed and opened: its terminal text reaches the client only
+# through CC: Tweaked's own messages, whose readers it keeps as Function (1.20.1's FriendlyByteBuf.Reader was one; the layer adapts the translated
+# StreamDecoder), so a client terminal that shows the boot text proves those messages decode.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<dir with the 1.20.1 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh cctweaked1201-addon
+mods: 1.20.1 cc-tweaked-1.20.1-forge-1.116
+mods: 1.20.1 create-1.20.1-6
+mods: 1.20.1 createoreexcavation-1.20
+wait 40
+logabsent Unknown upgrade type
+logabsent Error loading turtle upgrade
+expect hosted :: Java.type('net.neoforged.fml.ModList').get().isLoaded('computercraft_legacy') ? 'hosted' : 'missing'
+expect registered :: Java.type('net.minecraft.core.registries.BuiltInRegistries').REGISTRY.get(Java.type('net.minecraft.resources.ResourceLocation').parse('computercraft:turtle_upgrade_serialiser')).containsKey(Java.type('net.minecraft.resources.ResourceLocation').parse('createoreexcavation:vein_finder')) ? 'registered' : 'missing'
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+wait 20
+cmd /setblock -2 149 0 computercraft:computer_advanced
+useat -2 149 0
+wait 100
+expect (?i)computerscreen :: mc.screen == null ? 'none' : String(mc.screen.getClass().getName())
+expect (?i)craftos :: (function(){try{var t=mc.screen.getMenu().getTerminal();var out='';for(var i=0;i<t.getHeight();i++)out+=t.getLine(i).toString()+'|';return out;}catch(e){return 'error '+e;}})()
+logabsent IncompatibleClassChangeError
+shot cctweaked1201-computer
+js mc.setScreen(null); "closed"

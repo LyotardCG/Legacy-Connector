@@ -43,7 +43,7 @@ class GenerationBuilder1165Test {
         MethodInsnNode byIndexOnForge = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, LAYER, "addFeature", "(ILjava/util/function/Supplier;)L" + BUILDER + ";", false);
         MethodInsnNode byIndexOnGame = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, BUILDER, "addFeature", "(ILjava/util/function/Supplier;)L" + BUILDER + ";", false);
         MethodInsnNode structures = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, LAYER, "getStructures", "()Ljava/util/List;", false);
-        // the layer class declares Forge's own members: the call stays
+        // Forge 36/37's getFeatures listed Supplier<ConfiguredFeature>s: a 1.16/1.17 call reads the supplier view (1.18.2 jars, which skip stage A2, keep the call)
         MethodInsnNode features = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, LAYER, "getFeatures", "(" + STEP + ")Ljava/util/List;", false);
         // a 1.18.2 jar's call by holder: the rule of the game Builder applies to the layer class (its super)
         MethodInsnNode byHolder = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, LAYER, "addFeature", "(" + STEP + "Lnet/minecraft/core/Holder;)L" + BUILDER + ";", false);
@@ -66,7 +66,7 @@ class GenerationBuilder1165Test {
         assertEquals(features1171 + "(L" + PLAIN + ";ILjava/util/function/Supplier;)L" + BUILDER + ";", calls.get(2));
         assertEquals(calls.get(2), calls.get(3));
         assertEquals("static org/kylepitcock/legacyconnector/v1_17_1/world/structure/Structures1171.structures(L" + PLAIN + ";)Ljava/util/List;", calls.get(4));
-        assertEquals(LAYER + ".getFeatures(" + STEP + ")Ljava/util/List;", calls.get(5));
+        assertEquals("static " + LAYER + ".legacyFeatures(L" + LAYER + ";" + STEP + ")Ljava/util/List;", calls.get(5));
         assertEquals("static org/kylepitcock/legacyconnector/v1_19_2/migrate/Worldgen1192.addFeature(L" + BUILDER + ";" + STEP + "Lnet/minecraft/core/Holder;)L" + BUILDER + ";", calls.get(6));
     }
 }

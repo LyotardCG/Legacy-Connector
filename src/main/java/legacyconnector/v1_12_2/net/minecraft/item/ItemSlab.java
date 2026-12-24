@@ -33,7 +33,7 @@ public class ItemSlab extends ItemBlock {
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
+    protected String defaultKey(ItemStack stack) {
         return singleSlab.getUnlocalizedName(stack.getMetadata());
     }
 

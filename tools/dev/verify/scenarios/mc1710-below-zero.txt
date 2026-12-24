@@ -1,0 +1,26 @@
+# 1.7.10 shim vanilla code below y 0 of a modern world (KyleBeep/Legacy-Connector#694 follow-up). Each check goes through a shim path the
+# loader's BuildHeightRewriter does not reach (it rewrites mod jars only), so the old build fails it:
+# - FELL: Natura's heat sand has no fall code of its own (it runs the shim's BlockFalling, which stopped at y < 0); set at y -40 over air it
+#   falls to the superflat ground (top at y -61). VillageNames' concrete powder carries its own (rewritten) copy and falls on both builds; it
+#   stays as the mod-code control.
+# - TREES: BiomesOPlenty's jungle tree (a WorldGenHugeTrees subclass calling the shim's func_150537_a room and soil checks, which refused
+#   anything below y 1 and 2) and the shim's huge mushroom (WorldGenBigMushroom) grown at y -60 on the superflat grass, called as a mod's
+#   sapling calls them (generate(world, random, x, y, z) on the live world).
+# Jars: SEARCH_EXTRA="<issues-1710 jars> <suite-jars/1.7.10>".
+mods: 1.7.10 VillageNames-1.7.10-5.0
+mods: 1.7.10 Mantle-1.7.10-0.3.2b
+mods: 1.7.10 natura-1.7.10-2.2.0.1
+mods: 1.7.10 BiomesOPlenty-1.7.10-2.1.0.1889
+world: minecraft:flat
+cmd /tp @s 4.5 -55 -3.5
+wait 40
+expect ^PLACED villagenames:\S+ natura:\S+ below=true :: (function(){var r='PLACED none';try{var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');var P=Java.type('net.minecraft.core.BlockPos');function find(ns,a,b){var it=B.BLOCK.keySet().iterator();while(it.hasNext()){var k=it.next();var p=k.getPath().toLowerCase();if(k.getNamespace()==ns&&p.indexOf(a)>=0&&(b==null||p.indexOf(b)>=0))return k;}return null;}var vn=find('villagenames','concrete_powder',null)||find('villagenames','powder',null);var hs=find('natura','heat','sand');if(vn==null||hs==null)return 'PLACED missing vn='+vn+' hs='+hs;r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();lv.setBlock(new P(2,-40,2),B.BLOCK.get(vn).defaultBlockState(),3);lv.setBlock(new P(6,-40,2),B.BLOCK.get(hs).defaultBlockState(),3);return 'PLACED '+vn+' '+hs+' below='+(lv.getBlockState(new P(2,-41,2)).isAir()&&lv.getBlockState(new P(6,-41,2)).isAir());}})).get();}catch(x){r='PLACED err '+x;}log.info(r);return r;})()
+wait 80
+expect ^FELL powder=-60 heatsand=-60 high=air :: (function(){var r='FELL none';try{var P=Java.type('net.minecraft.core.BlockPos');var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();function top(x,ns){for(var y=-40;y>=-64;y--){var n=String(B.BLOCK.getKey(lv.getBlockState(new P(x,y,2)).getBlock()));if(n.indexOf(ns+':')==0)return y;}return null;}var high=lv.getBlockState(new P(2,-40,2)).isAir()&&lv.getBlockState(new P(6,-40,2)).isAir();return 'FELL powder='+top(2,'villagenames')+' heatsand='+top(6,'natura')+' high='+(high?'air':'block');}})).get();}catch(x){r='FELL err '+x;}log.info(r);return r;})()
+shot below-zero-fall
+expect ^TREES jungle=true trunk=[1-9]\d* mushroom=true stem=[1-9] :: (function(){var r='TREES none';try{var P=Java.type('net.minecraft.core.BlockPos');var W=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World');var Mush=Java.type('legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenBigMushroom');var C=Java.type('java.lang.Class');var I=Java.type('java.lang.Integer');var name='biomesoplenty.common.world.features.trees.WorldGenBOPJungle';var cls=null;try{cls=C.forName(name,true,W.class.getClassLoader());}catch(e){cls=C.forName(name,true,Java.type('java.lang.Thread').currentThread().getContextClassLoader());}var ctor=cls.getConstructor(Java.type('java.lang.Boolean').TYPE,I.TYPE,I.TYPE,I.TYPE,I.TYPE);var gen=ctor.newInstance(false,10,20,3,3);r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();var w=W.mcc$wrap(lv);var jungle=gen.generate(w,new java.util.Random(7),12,-60,12);var mush=new Mush(0).generate(w,new java.util.Random(7),-12,-60,-12);var t=0,m=0;for(var y=-60;y<-20;y++){if(lv.getBlockState(new P(12,y,12)).is(Java.type('net.minecraft.tags.BlockTags').LOGS))t++;if(!lv.getBlockState(new P(-12,y,-12)).isAir())m++;}return 'TREES jungle='+jungle+' trunk='+t+' mushroom='+mush+' stem='+m;}})).get();}catch(x){r='TREES err '+x;}log.info(r);return r;})()
+cmd /tp @s 4.5 -50 30.5
+look 180 10
+wait 40
+shot below-zero-trees
+logabsent Exception in server tick loop

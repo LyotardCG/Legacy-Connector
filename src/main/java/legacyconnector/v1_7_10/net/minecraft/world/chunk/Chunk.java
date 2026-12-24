@@ -307,6 +307,12 @@ public class Chunk {
         if (live != null ? live.getLevel().isClientSide() : !(modern instanceof net.minecraft.world.level.chunk.ProtoChunk)) return null;
         if (modern.getMinBuildHeight() > y || modern.getMaxBuildHeight() <= y) return null;
         if (legacyconnector.v1_7_10.net.minecraft.world.World.mcc$inDeepPass()) return null;
+        if (live == null) {
+            // a proto chunk past what the generation region writes: a block placed there is a deferred write, not in the proto chunk yet
+            // (OreSpawn's giant trees write logs, then their metadata, through the chunk's storage; the metadata write read air back)
+            var pending = worldObj.mcc$pendingFarWrite(wx(x), y, wz(z));
+            if (pending != null) return pending;
+        }
         return modern.getBlockState(new net.minecraft.core.BlockPos(wx(x), y, wz(z)));
     }
 
@@ -371,6 +377,12 @@ public class Chunk {
                 if (org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites.write(sl, loaded, p, old,
                         org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(b, m))) return;
             }
+        }
+        if (block == null && !(worldObj.mcc$level() instanceof net.minecraft.world.level.Level)) {
+            // a metadata-only write during generation changes the metadata of whatever stands there then, also a block a write before it
+            // left queued past the region (as 1.7.10's storage kept the block id): never a write of the block read back now
+            worldObj.setBlockMetadataWithNotify(wx(x), y, wz(z), meta, 2);
+            return;
         }
         Block b = block != null ? block : getBlock(x, y, z);
         int m = meta >= 0 ? meta : getBlockMetadata(x, y, z);

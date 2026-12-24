@@ -61,6 +61,18 @@ class LegacyMixinSelectorRemappingTest {
         assertEquals("unrelated", remapper.mapString("unrelated"));
     }
 
+    @Test
+    void aLegacyPackageNameGoesWhereTheShimsClassesOfThatPackageAre() {
+        LegacyRemapper remapper = new LegacyRemapper(LegacyVersion.V1_12_2, new McpMappings(Map.of(), Map.of()), null, null);
+
+        // compared with getClass().getName() of a vanilla sound: the shim's classes of that package must match
+        assertEquals("legacyconnector.v1_12_2.net.minecraft.client.audio", remapper.mapString("net.minecraft.client.audio"));
+        assertEquals(SHIM + "net/minecraft/client/audio", remapper.mapString("net/minecraft/client/audio"));
+        // a class keeps mapping as a class, a package-shaped name outside the relocated roots is left alone
+        assertEquals("legacyconnector.v1_12_2.net.minecraft.client.audio.ISound", remapper.mapString("net.minecraft.client.audio.ISound"));
+        assertEquals("com.example.audio", remapper.mapString("com.example.audio"));
+    }
+
     private static Object value(AnnotationNode annotation, String key) {
         for (int i = 0; i < annotation.values.size(); i += 2) {
             if (key.equals(annotation.values.get(i))) return annotation.values.get(i + 1);

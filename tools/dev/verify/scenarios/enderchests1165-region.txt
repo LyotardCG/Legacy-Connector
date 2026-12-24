@@ -1,0 +1,21 @@
+# Forge 36's MinecraftForgeClient.getRegionRenderCache(level, pos) (1.16.5 Ender Chests: its chest renderer asks for the chunk-render region around
+# the chest and draws nothing when it is null). The layer copies the region from the client level and keeps it for a second; a chest in view asks
+# for it every frame, so the cache holds its section. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh enderchests1165-region
+mods: 1.16.5 enderchests-1.16-1.7.9
+mods: 1.16.5 shetiphiancore-1.16-3.8.6
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 152 6 minecraft:air
+cmd /setblock 0 149 2 enderchests:ender_chest
+cmd /tp @s 0.5 149 0.5 0 30
+cmd /effect give @s minecraft:night_vision 600 0
+wait 60
+expect enderchests :: (function(){ var be=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)); return be == null ? 'no block entity' : be.getClass().getName(); })()
+# the renderer asked for the region of the chest's section (and got one: it returns at once when the answer is null)
+expect ^regions [1-9] :: (function(){ var f=Java.type('legacyconnector.v1_20_1.net.minecraftforge.client.MinecraftForgeClient').class.getDeclaredField('REGIONS'); f.setAccessible(true); return 'regions ' + f.get(null).size(); })()
+expect ^block enderchests:ender_chest$ :: (function(){ var B=Java.type('legacyconnector.v1_20_1.net.minecraftforge.client.MinecraftForgeClient'); var r=B.getRegionRenderCache(mc.level, new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)); return r == null ? 'null region' : 'block ' + Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.getKey(r.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(0,149,2)).getBlock()); })()
+shot enderchests1165-region
+logabsent NoSuchMethodError
+logabsent Rendering Block Entity

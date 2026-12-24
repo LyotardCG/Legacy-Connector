@@ -62,10 +62,10 @@ public final class ChunkGeneratorB173 extends ChunkGenerator {
   try{
    LegacyModLocks.generation(LegacyModLocks.of(provider),()->{
     synchronized(provider){
-     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
      try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(provider.world,null)){
       legacy=provider.createChunkGenerator();
-     }finally{minecraft.world=previousWorld;}
+     }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}
     }
    });
    if(legacy==null){creationFailed=true;failure("create",0,0,new IllegalStateException("Provider returned no chunk source"));}
@@ -112,7 +112,7 @@ public final class ChunkGeneratorB173 extends ChunkGenerator {
    LegacyModLocks.generation(LegacyModLocks.of(provider),()->{
     synchronized(source){synchronized(provider.biomeSource==null?source:provider.biomeSource){
      synchronized(cache){var hit=cache.get(key);if(hit!=null){result[0]=hit;return;}}
-     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
      BiomeScratch scratch=independent&&provider.biomeSource!=null?new BiomeScratch(provider.biomeSource):null;
      try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(provider.world,null)){
       ChunkSource terrainSource=source;
@@ -129,7 +129,7 @@ public final class ChunkGeneratorB173 extends ChunkGenerator {
       result[0]=new Terrain(chunk.mcc$blocks().clone(),metadata);
       synchronized(cache){cache.put(key,result[0]);}
       long count=generated.incrementAndGet();if(count==1)LOG.info("Beta dimension {} original terrain completed at {},{} (32768 blocks)",dimension,x,z);
-     }finally{try{if(scratch!=null)scratch.restore();}finally{minecraft.world=previousWorld;}}
+     }finally{try{if(scratch!=null)scratch.restore();}finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}}
     }}
    });
    return result[0];
@@ -158,7 +158,7 @@ public final class ChunkGeneratorB173 extends ChunkGenerator {
    if(source==null||provider==null){failure("population unavailable",x,z,null);return;}
    LegacyModLocks.generation(LegacyModLocks.of(provider),()->{
     synchronized(source){synchronized(provider.biomeSource==null?source:provider.biomeSource){
-     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
      try(var generation=World.mcc$generation(level,this::terrainState);
          var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(provider.world,null)){
       try{
@@ -166,7 +166,7 @@ public final class ChunkGeneratorB173 extends ChunkGenerator {
        finally{try{BlockEntityViewsB173.flush();}finally{EntityViewsB173.flush();}}
        long count=populated.incrementAndGet();if(count==1)LOG.info("Beta dimension {} original population completed at {},{}",dimension,x,z);
       }catch(RuntimeException|Error error){org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenEntities.abort(level.getLevel());throw error;}
-     }finally{minecraft.world=previousWorld;}
+     }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}
     }}
    });
    // Native biome modifiers may add features to this owned dimension after its original population.

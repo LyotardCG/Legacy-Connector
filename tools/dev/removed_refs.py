@@ -14,6 +14,7 @@ usage: removed_refs.py <old> <new> <jar-dir> [--stage-dir DIR] [--mcp-classes TS
        --srg loader/build/generated/srg-mojang-1165/legacyconnector/mappings/1.16.5/srg-mojang.tsv
 Run `version_index.py diff <old> <new>` (or emit) first. Output: symbol TAB kind TAB jars TAB references, most jars first.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, pathlib, re, struct, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

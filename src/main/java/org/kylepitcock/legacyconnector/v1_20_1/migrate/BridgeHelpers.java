@@ -110,6 +110,8 @@ public final class BridgeHelpers {
     /** A {@link RecipeInput} as the {@link Container} 1.20.1 recipes were matched against (a crafting grid when the input is one). */
     public static Container container(RecipeInput input) {
         if (input instanceof ContainerInput ci) return ci.container();
+        Container origin = input == null ? null : CRAFT_ORIGINS.get(input);
+        if (origin != null) return origin;
         if (input instanceof CraftingInput grid) return new GridContainer(grid);
         return new GridContainer(input);
     }
@@ -117,16 +119,64 @@ public final class BridgeHelpers {
     /** A {@link Container} as the {@link RecipeInput} 1.21.1 recipes are matched against. */
     public static RecipeInput input(Container container) {
         if (container instanceof GridContainer g) return g.input;
-        if (container instanceof CraftingContainer cc) return cc.asCraftInput();
+        if (container instanceof CraftingContainer cc) return craftInput(cc);
         return new ContainerInput(container);
     }
+
+    /**
+     * The crafting input of a grid, the same object while the grid holds the same stacks: a lookup that tests every recipe of a type against one
+     * legacy container (a mod's {@code getRecipeFor} over thousands of recipes) made a new input and a new {@link #CRAFT_ORIGINS} entry per recipe,
+     * millions between two collections, and grew that map's tables to millions of slots.
+     */
+    static CraftingInput craftInput(CraftingContainer cc) {
+        LastInput last = LAST_INPUTS.get(cc);
+        if (last != null && last.holds(cc)) return last.input();
+        CraftingInput in = cc.asCraftInput();
+        if (in == CraftingInput.EMPTY) return in; // the shared empty input belongs to no container
+        CRAFT_ORIGINS.put(in, cc);
+        LAST_INPUTS.put(cc, LastInput.of(in, cc));
+        return in;
+    }
+
+    /** A grid's last input with the stacks it was made from (the same objects, and copies to see a stack changed in place). */
+    private record LastInput(CraftingInput input, ItemStack[] stacks, ItemStack[] copies) {
+        static LastInput of(CraftingInput input, CraftingContainer cc) {
+            int n = cc.getContainerSize();
+            ItemStack[] stacks = new ItemStack[n], copies = new ItemStack[n];
+            for (int i = 0; i < n; i++) {
+                stacks[i] = cc.getItem(i);
+                copies[i] = stacks[i].copy();
+            }
+            return new LastInput(input, stacks, copies);
+        }
+
+        boolean holds(CraftingContainer cc) {
+            if (cc.getContainerSize() != stacks.length) return false;
+            for (int i = 0; i < stacks.length; i++) {
+                ItemStack now = cc.getItem(i);
+                if (now != stacks[i] || !ItemStack.matches(now, copies[i])) return false;
+            }
+            return true;
+        }
+    }
+
+    // --- ATM8 client gaps
+    /**
+     * The container each crafting input was made from (weak identity keys), so 1.20.1 code handed the input back gets its own container, not a copy: a mod's
+     * inventory that extends the vanilla crafting container (and carries more, such as fluids) is cast back to its own type by the mod's recipe. Copied,
+     * the cast failed and the server crashed ticking the block (pack client run 40).
+     */
+    private static final java.util.concurrent.ConcurrentMap<RecipeInput, Container> CRAFT_ORIGINS = new com.google.common.collect.MapMaker().weakKeys().weakValues().makeMap();
+    /** Each grid's last input ({@link #craftInput}); the origins map holds its grids weakly, so a grid and its last input are collected together. */
+    private static final java.util.concurrent.ConcurrentMap<CraftingContainer, LastInput> LAST_INPUTS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    // --- END ATM8 client gaps
 
     /**
      * The input a recipe of this type takes in 1.21.1, from the container a 1.20.1 caller passed: vanilla's cooking and stonecutting recipes cast it to
      * {@code SingleRecipeInput} (the container's first slot), smithing to {@code SmithingRecipeInput} (slots 0-2); other types get {@link #input(Container)}.
      */
     public static RecipeInput input(net.minecraft.world.item.crafting.RecipeType<?> type, Container container) {
-        if (container instanceof GridContainer || container instanceof CraftingContainer) return input(container);
+        if (container instanceof GridContainer) return input(container);
         if (type == net.minecraft.world.item.crafting.RecipeType.SMELTING || type == net.minecraft.world.item.crafting.RecipeType.BLASTING
                 || type == net.minecraft.world.item.crafting.RecipeType.SMOKING || type == net.minecraft.world.item.crafting.RecipeType.CAMPFIRE_COOKING
                 || type == net.minecraft.world.item.crafting.RecipeType.STONECUTTING) {
@@ -135,6 +185,8 @@ public final class BridgeHelpers {
         if (type == net.minecraft.world.item.crafting.RecipeType.SMITHING && container.getContainerSize() >= 3) {
             return new net.minecraft.world.item.crafting.SmithingRecipeInput(container.getItem(0), container.getItem(1), container.getItem(2));
         }
+        // a crafting container used for another recipe type (a mod's machine inventory built on the vanilla grid) stays itself: the mod's recipe gets it back
+        if (container instanceof CraftingContainer) return type == net.minecraft.world.item.crafting.RecipeType.CRAFTING ? input(container) : new ContainerInput(container);
         return input(container);
     }
 
@@ -144,6 +196,9 @@ public final class BridgeHelpers {
             return input(net.minecraft.world.item.crafting.RecipeType.SMELTING, container);
         }
         if (recipe instanceof net.minecraft.world.item.crafting.SmithingRecipe) return input(net.minecraft.world.item.crafting.RecipeType.SMITHING, container);
+        if (container instanceof CraftingContainer && !(container instanceof GridContainer) && !(recipe instanceof net.minecraft.world.item.crafting.CraftingRecipe)) {
+            return new ContainerInput(container);
+        }
         return input(container);
     }
 

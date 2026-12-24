@@ -26,6 +26,11 @@ import net.minecraftforge.registries.RegisterEvent;
  * registered nothing at NeoForge's place is called once more after the block event ({@link #registeredNothing}): content a library queues at the block
  * event for a registry Forge posted later (Phosphophyllite's fluids) is still registered.
  * <p>
+ * The entity type event moves the same way, behind the item event: Forge 1.20.1 posted items before entity types, NeoForge 1.21.1 posts entity
+ * types between blocks and items. A library that keeps the item event and registers into it once the entity type event comes (Moonlight's block
+ * set items: one sign post, one hanging sign... per wood type of every mod) registered nothing, because the item event had not come yet
+ * ({@link #AFTER_ITEMS_IN_FORGE}). Held events reach each handler with the mod active that was active when NeoForge posted them.
+ * <p>
  * Forge 1.19.2 also posted a {@code RegisterEvent} for each built-in world generation registry ({@code ForgeRegistries.BIOMES}...), which NeoForge 1.21.1
  * never does (they are data). Forge posted them after the core registries (blocks, items: its order is the order the registries were made, and
  * the built-in world generation ones came after those), to every handler. Each translated handler that had the block event gets those events
@@ -33,6 +38,14 @@ import net.minecraftforge.registries.RegisterEvent;
  * which turns what it registers into files of the layer's data pack: a library that registers its biomes from its own handler (Cyclops Core's
  * biome configs) made none at all before, and a registrar that builds a mod's noise settings from that mod's blocks finds them registered by the
  * mod's own block handler (Structure Gel and Blue Skies' Everbright). A handler that does not ask for those registries ignores them, as on Forge.
+ * <p>
+ * Forge posted the block event first. A handler that only reads the event's key, to time work it queued at the block event (the loader routes such
+ * reads through {@link #timingKey}: a 1.19.2 block-set library builds its wood types from the registered blocks and registers every mod's queued
+ * wood-type blocks when the fluid event comes, and their items at the item event), ran on Forge once all blocks were there. NeoForge posts fluids,
+ * sound and game events before blocks: the handler found no modded blocks and an empty queue, and the blocks queued after it were never registered
+ * (a decoration mod's hanging signs, one per wood type). Such a handler gets a placeholder key at an event that comes before the block event, and the
+ * event again, with its real key, once every handler had the block event (before the item event, like the held mob effects). Handlers that register
+ * through the event keep NeoForge's place (translated fluid blocks need their fluid at construction).
  */
 public final class RegisterOrder1201 {
     private RegisterOrder1201() {}
@@ -40,7 +53,11 @@ public final class RegisterOrder1201 {
     /** Registries NeoForge fires before blocks that translated handlers get after the block event, as on Forge 1.20.1. */
     static final List<ResourceKey<? extends Registry<?>>> AFTER_BLOCKS_IN_FORGE = List.of(Registries.MOB_EFFECT);
 
-    private record Held(Consumer<Event> listener, ResourceKey<? extends Registry<?>> key) {}
+    /** Registries NeoForge fires before items that translated handlers get after the item event, as on Forge 1.20.1. */
+    static final List<ResourceKey<? extends Registry<?>>> AFTER_ITEMS_IN_FORGE = List.of(Registries.ENTITY_TYPE);
+
+    /** A held event of a translated handler, with the mod that was active when NeoForge posted it (the one it runs as when it gets it later). */
+    private record Held(Consumer<Event> listener, ResourceKey<? extends Registry<?>> key, net.neoforged.fml.ModContainer container) {}
 
     /** A {@code RegisterEvent.register(key, helper -> ...)} consumer that registered nothing before the block event, with the mod that gave it. */
     private record Late(ResourceKey<? extends Registry<?>> key, Consumer<?> consumer, net.minecraftforge.fml.ModContainer container) {}
@@ -49,12 +66,36 @@ public final class RegisterOrder1201 {
     private static final List<Held> HELD = new ArrayList<>();
     private static final List<Late> LATE = new ArrayList<>();
     private static boolean blocksSeen, released;
+    /** Handlers whose entity type event waits for the item event; delivered when the next register event comes after it. */
+    private static final List<Held> HELD_FOR_ITEMS = new ArrayList<>();
+    private static boolean itemsReleased;
     /** Handlers that had the block event and wait for the world generation events; delivered once the item event is through. */
     private static final List<Pending> DATA_PENDING = new ArrayList<>();
 
     /** A handler waiting for the world generation events, with the mod that was active when it had the block event (the one it runs as). */
     private record Pending(Consumer<Event> handler, net.minecraftforge.fml.ModContainer container) {}
     private static boolean itemsSeen, dataReleased;
+    /** The translated listener {@link #ordered} is running on this thread (the one a {@link #timingKey} read belongs to). */
+    private static final ThreadLocal<Consumer<Event>> CURRENT = new ThreadLocal<>();
+    /** The key a timing read gets for an event its handler has again later: equal to no registry's key. */
+    static final ResourceKey<? extends Registry<?>> HELD_KEY = ResourceKey.createRegistryKey(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "held_until_blocks"));
+
+    /**
+     * The key of a register event, for a translated handler that reads nothing else of it (see the class comment): the real key, except at an event
+     * that comes before the block event: then a placeholder, and the handler gets the event again once every handler had the block event.
+     */
+    public static ResourceKey<? extends Registry<?>> timingKey(RegisterEvent event) {
+        ResourceKey<? extends Registry<?>> key = event.getRegistryKey();
+        Consumer<Event> current = CURRENT.get();
+        if (current == null || key.equals(Registries.BLOCK)) return key;
+        synchronized (LOCK) {
+            if (blocksSeen || released) return key;
+            for (Held h : HELD) if (h.listener() == current && h.key().equals(key)) return HELD_KEY;
+            HELD.add(new Held(current, key, activeContainer()));
+        }
+        return HELD_KEY;
+    }
 
     /**
      * Forge 1.19.2/1.20.1 posted the block event before fluids, sound events and attributes (its order is the order the registries got their first
@@ -94,12 +135,17 @@ public final class RegisterOrder1201 {
             }
             ResourceKey<? extends Registry<?>> key = re.getRegistryKey();
             List<Held> release = null;
+            List<Held> releaseAfterItems = null;
             List<Late> late = null;
             List<Pending> data = null;
             boolean dataNow = false;
             synchronized (LOCK) {
                 if (!blocksSeen && AFTER_BLOCKS_IN_FORGE.contains(key)) {
-                    HELD.add(new Held(self, key));
+                    HELD.add(new Held(self, key, activeContainer()));
+                    return;
+                }
+                if (!itemsSeen && AFTER_ITEMS_IN_FORGE.contains(key)) {
+                    HELD_FOR_ITEMS.add(new Held(self, key, activeContainer()));
                     return;
                 }
                 if (key.equals(Registries.BLOCK)) {
@@ -110,6 +156,11 @@ public final class RegisterOrder1201 {
                     HELD.clear();
                     late = new ArrayList<>(LATE);
                     LATE.clear();
+                }
+                if (itemsSeen && !itemsReleased && !key.equals(Registries.ITEM)) {
+                    itemsReleased = true;
+                    releaseAfterItems = new ArrayList<>(HELD_FOR_ITEMS);
+                    HELD_FOR_ITEMS.clear();
                 }
                 if (key.equals(Registries.BLOCK)) {
                     if (dataReleased) dataNow = true;   // a handler that has the block event after the others had theirs: right after it
@@ -123,12 +174,20 @@ public final class RegisterOrder1201 {
                 }
             }
             if (late != null) rerun(late);
-            if (release != null) release(release);
+            if (release != null) release(release, AFTER_BLOCKS_IN_FORGE);
+            if (releaseAfterItems != null) release(releaseAfterItems, AFTER_ITEMS_IN_FORGE);
             if (data != null) deliverData(data);
             // the enchantment registration repeated under the vanilla key reaches only the listeners that registered nothing the first time
             if (org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.skipRepeat(self, re)) return;
             int enchantmentsBefore = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.sizeIfFirst(re);
-            listener.accept(event);
+            Consumer<Event> outer = CURRENT.get();
+            CURRENT.set(self);
+            try {
+                listener.accept(event);
+            } finally {
+                if (outer == null) CURRENT.remove();
+                else CURRENT.set(outer);
+            }
             org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.afterFirst(self, re, enchantmentsBefore);
             if (dataNow) for (RegisterEvent e : dataEvents()) self.accept(e);
         };
@@ -187,12 +246,26 @@ public final class RegisterOrder1201 {
     }
 
     /** Delivers the held events: registry by registry in Forge's order, each to the listeners in the order they had it. */
-    private static void release(List<Held> held) {
-        held.sort(Comparator.comparingInt(h -> AFTER_BLOCKS_IN_FORGE.indexOf(h.key())));
+    private static void release(List<Held> held, List<ResourceKey<? extends Registry<?>>> order) {
+        // the listed registries in their order, then the others by name (Forge's order after blocks and items)
+        held.sort(Comparator.<Held>comparingInt(h -> order.contains(h.key()) ? order.indexOf(h.key()) : order.size())
+                .thenComparing(h -> h.key().location().toString()));
         Map<ResourceKey<? extends Registry<?>>, RegisterEvent> events = new HashMap<>();
         for (Held h : held) {
             RegisterEvent e = events.computeIfAbsent(h.key(), RegisterOrder1201::newEvent);
-            if (e != null) h.listener().accept(e);
+            if (e == null) continue;
+            if (h.container() == null) {
+                h.listener().accept(e);
+                continue;
+            }
+            net.neoforged.fml.ModLoadingContext context = net.neoforged.fml.ModLoadingContext.get();
+            net.neoforged.fml.ModContainer before = activeContainer();
+            try {
+                context.setActiveContainer(h.container());
+                h.listener().accept(e);
+            } finally {
+                context.setActiveContainer(before);
+            }
         }
     }
 
@@ -241,6 +314,8 @@ public final class RegisterOrder1201 {
             HELD.clear();
             blocksSeen = false;
             released = false;
+            HELD_FOR_ITEMS.clear();
+            itemsReleased = false;
             DATA_PENDING.clear();
             itemsSeen = false;
             dataReleased = false;

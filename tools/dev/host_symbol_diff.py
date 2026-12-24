@@ -5,6 +5,7 @@ what happened to them between two host versions (jar sets given as classpath fil
 usage: hostdiff.py --classes DIR [--classes DIR ...] --old CPFILE --new CPFILE --out TSV [--summary JSON]
 CPFILE: one jar path per line.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, json, os, struct, sys, zipfile, collections, re
 
 PREFIXES = ('net/minecraft/', 'net/neoforged/', 'com/mojang/', 'cpw/mods/')
@@ -21,7 +22,9 @@ def parse(data, with_refs=True, with_annots=False):
             ln = struct.unpack_from('>H', data, pos + 1)[0]
             cp[i] = (1, data[pos + 3:pos + 3 + ln].decode('utf-8', 'replace'))
             pos += 3 + ln
-        elif t in (3, 4):
+        elif t == 3:
+            cp[i] = (3, struct.unpack_from('>i', data, pos + 1)[0]); pos += 5
+        elif t == 4:
             pos += 5
         elif t in (5, 6):
             pos += 9; i += 1
@@ -53,7 +56,7 @@ def parse(data, with_refs=True, with_annots=False):
     def elem(p):
         tag = chr(data[p]); p += 1
         if tag in 'BCDFIJSZs':
-            v = cp[struct.unpack_from('>H', data, p)[0]]; return (v[1] if tag == 's' else '#'), p + 2
+            v = cp[struct.unpack_from('>H', data, p)[0]]; return (v[1] if tag in 'sI' and v else '#'), p + 2
         if tag == 'e':
             a, b = struct.unpack_from('>HH', data, p); return utf(a) + '.' + utf(b), p + 4
         if tag == 'c':

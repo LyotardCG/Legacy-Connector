@@ -42,6 +42,7 @@ public final class Fluids1182 {
         final Supplier<? extends Fluid> still;
         final FluidAttributes1182.Builder builder;
         private volatile LegacyFluidType1182 type;
+        volatile boolean multiplies;
 
         Shared(Supplier<? extends Fluid> still, FluidAttributes1182.Builder builder) {
             this.still = still;
@@ -53,7 +54,10 @@ public final class Fluids1182 {
             LegacyFluidType1182 t = type;
             if (t == null) {
                 synchronized (this) {
-                    if (type == null) type = new LegacyFluidType1182(builder.build(still.get()));
+                    if (type == null) {
+                        type = new LegacyFluidType1182(builder.build(still.get()));
+                        type.multiplies = multiplies;
+                    }
                     t = type;
                 }
             }
@@ -67,7 +71,25 @@ public final class Fluids1182 {
         synchronized (SHARED) {
             SHARED.add(shared);
         }
-        return new BaseFlowingFluid.Properties(shared, still, flowing);
+        BaseFlowingFluid.Properties properties = new BaseFlowingFluid.Properties(shared, still, flowing);
+        BY_PROPERTIES.put(properties, shared);
+        return properties;
+    }
+
+    private static final Map<BaseFlowingFluid.Properties, Shared> BY_PROPERTIES = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Forge 36 to 40 {@code properties.canMultiply()}: the fluid's sources make new sources (two next to each other fill the block between, as
+     * water's), which NeoForge asks the fluid type; the legacy type of these properties answers so. Properties built around another type keep it.
+     */
+    public static BaseFlowingFluid.Properties canMultiply(BaseFlowingFluid.Properties properties) {
+        Shared shared = BY_PROPERTIES.get(properties);
+        if (shared != null) {
+            shared.multiplies = true;
+            LegacyFluidType1182 t = shared.type;
+            if (t != null) t.multiplies = true;
+        }
+        return properties;
     }
 
     /** {@code getFluidType()} of a fluid class that overrides {@code createAttributes()}: one type per fluid, built on first use. */

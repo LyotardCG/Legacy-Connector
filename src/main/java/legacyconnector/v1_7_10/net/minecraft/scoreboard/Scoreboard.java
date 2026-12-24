@@ -44,9 +44,24 @@ public class Scoreboard {
         return objective == null ? null : new ScoreObjective(this, objective);
     }
 
+    /**
+     * The view of a modern team, the same object for as long as anything holds it: 1.7.10's scoreboard kept one {@code ScorePlayerTeam} per
+     * team, and mods compare teams with {@code ==}. Held weakly, so the cache keeps neither the view nor the team alive.
+     */
     private ScorePlayerTeam view(PlayerTeam team) {
-        return team == null ? null : new ScorePlayerTeam(this, team);
+        if (team == null) return null;
+        synchronized (TEAM_VIEWS) {
+            var ref = TEAM_VIEWS.get(team);
+            ScorePlayerTeam view = ref == null ? null : ref.get();
+            if (view == null) {
+                view = new ScorePlayerTeam(this, team);
+                TEAM_VIEWS.put(team, new java.lang.ref.WeakReference<>(view));
+            }
+            return view;
+        }
     }
+
+    private static final java.util.Map<PlayerTeam, java.lang.ref.WeakReference<ScorePlayerTeam>> TEAM_VIEWS = new java.util.WeakHashMap<>();
 
     public ScoreObjective getObjective(String name) {
         return name == null ? null : view(modern.getObjective(name));

@@ -142,18 +142,27 @@ public final class BlockFamiliesSelfTest {
                         level.removeBlock(support,false);require(level.getBlockState(pos).isAir(),"unsupported torch drops");
                     } torches++;
                 } else if(block.getClass().getSimpleName().equals("BlockFactoryConveyor")) {
+                    // which way each metadata value runs, how fast, and which texture axis the belt sprite lies on are the mod's own choices
+                    // (they differ between MineFactory builds): the direction its own entity callback moves an item is the reference the
+                    // slopes and the other entities are checked against
+                    double[][] motion=conveyorMotion(level,pos,block);
                     for(int meta=0;meta<12;meta++){
                         var state=BlocksB173.modernState(block.id,meta);
                         var vertices=BlockRenderB173.capture(block,new BlockQueryB173(level,pos,state),pos.getX(),pos.getY(),pos.getZ());
                         require(vertices.size()==8,"original conveyor renderer emits both belt faces "+meta);
-                        var start=vertices.get(0);var end=vertices.get(1);int dir=meta&3;
-                        double dx=end.x()-start.x(),dz=end.z()-start.z();
-                        require((dir==0?dx:dir==1?dz:dir==2?-dx:-dz)>0.99,"original belt UV V direction agrees with motion "+meta);
+                        var start=vertices.get(0);var end=vertices.get(1);
+                        if(meta>=4&&meta<=7&&motion[meta]!=null){
+                            // a slope rises the way the mod's own callback carries entities up it
+                            double cx=pos.getX()+0.5,cz=pos.getZ()+0.5,ahead=0,behind=0;int na=0,nb=0;
+                            for(var v:vertices.subList(0,4)){double along=(v.x()-cx)*motion[meta][0]+(v.z()-cz)*motion[meta][1];
+                                if(along>0){ahead+=v.y();na++;}else{behind+=v.y();nb++;}}
+                            require(na>0&&nb>0&&ahead/na>behind/nb+0.5,"original slope rises with the mod's own motion "+meta);
+                        }
                         double low=vertices.stream().mapToDouble(v->v.y()).min().orElseThrow(),high=vertices.stream().mapToDouble(v->v.y()).max().orElseThrow();
                         require(Math.abs(high-low-(meta<4?0:1))<0.0001,"original slope geometry "+meta);
                         require(Math.abs(start.u()-end.u())<1e-6 && end.v()>start.v(),"belt texture retains original UVs");
                     }
-                    conveyor(level,player,pos,block);conveyors++;
+                    conveyor(level,player,pos,block,motion);conveyors++;
                 }
             }
             for(var item:ContentB173.items()) {
@@ -184,26 +193,70 @@ public final class BlockFamiliesSelfTest {
         } finally { saved.forEach((p,state)->level.setBlock(p,state,2));player.setShiftKeyDown(false);player.getInventory().clearContent(); }
         LOG.info("B1.7.3 ACTUAL BLOCK FAMILIES TEST: {} stairs, {} torches, {} doors, {} conveyors, {} pressure plates, {} furnaces, {} chests (both double-chest axes), {} fences passed",stairs,torches,doors,conveyors,plates,furnaces,chests,fences);
     }
-    private static void conveyor(ServerLevel level,ServerPlayer player,BlockPos pos,Block block) {
+    /** Unit horizontal direction {x, z} the conveyor's own callback moves a dropped item at each metadata value (12 values). */
+    private static double[][] conveyorMotion(ServerLevel level,BlockPos pos,Block block) {
+        clear(level,pos);
+        var item=new net.minecraft.world.entity.item.ItemEntity(level,pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
+        double[][] out=new double[12][];
+        try {
+            var kept=new java.util.ArrayList<Integer>();
+            for(int meta=0;meta<12;meta++) {
+                level.setBlock(pos,BlocksB173.modernState(block.id,meta),2);
+                // the mod's own placement callback may turn a lone conveyor to face its surroundings (Beta ran it too): a value it
+                // rewrites is measured as the value it left
+                var placed=level.getBlockState(pos);
+                if(!placed.is(block.mcc$modern)||placed.getValue(LegacyB173Block.META)!=meta)continue;
+                item.setPos(pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5);item.setDeltaMovement(Vec3.ZERO);
+                placed.entityInside(level,pos,item);
+                var m=item.getDeltaMovement();double length=Math.hypot(m.x,m.z);
+                require(length>0.05,"conveyor moves an item at "+meta+": "+m);
+                require(Math.abs(m.x)<1e-6||Math.abs(m.z)<1e-6,"conveyor moves along one axis at "+meta+": "+m);
+                out[meta]=new double[]{m.x/length,m.z/length};kept.add(meta);
+            }
+            var flat=new java.util.HashSet<String>();int flatKept=0;
+            for(int meta=0;meta<4;meta++)if(out[meta]!=null){flatKept++;flat.add(Math.round(out[meta][0])+","+Math.round(out[meta][1]));}
+            require(flatKept>0&&flat.size()==flatKept,"the flat conveyor values run different ways: "+flat);
+            LOG.info("b1.7.3 conveyor {}: {} of 12 metadata values stay as placed alone {}",block.getClass().getName(),kept.size(),kept);
+        } finally { item.discard(); }
+        return out;
+    }
+    private static void conveyor(ServerLevel level,ServerPlayer player,BlockPos pos,Block block,double[][] reference) {
         clear(level,pos);
         var item=new net.minecraft.world.entity.item.ItemEntity(level,pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE));
         var mob=net.minecraft.world.entity.EntityType.ZOMBIE.create(level);
         try {
             for(var entity:java.util.List.of(item,mob,player))for(int meta=0;meta<12;meta++) {
+                if(reference[meta]==null)continue;
                 level.setBlock(pos,BlocksB173.modernState(block.id,meta),2);
                 entity.setPos(pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5);entity.setDeltaMovement(Vec3.ZERO);
                 level.getBlockState(pos).entityInside(level,pos,entity);
-                var motion=entity.getDeltaMovement();int dir=meta&3;
-                require((dir==0?motion.x:dir==1?motion.z:dir==2?-motion.x:-motion.z)>0.19,"conveyor direction "+meta+" "+entity.getClass());
+                var motion=entity.getDeltaMovement();
+                require(motion.x*reference[meta][0]+motion.z*reference[meta][1]>0.05,"conveyor direction "+meta+" "+entity.getClass());
                 require((meta>=4 && meta<=7)?motion.y>0:motion.y==0,"conveyor slope "+meta);
                 require(level.getBlockState(pos).getCollisionShape(level,pos).bounds().maxY<0.2,"conveyor thin collision");
             }
             level.setBlock(pos,BlocksB173.modernState(block.id,0),2);
-            player.setShiftKeyDown(true);player.setDeltaMovement(Vec3.ZERO);level.getBlockState(pos).entityInside(level,pos,player);
-            require(player.getDeltaMovement().equals(Vec3.ZERO),"sneaking bypasses conveyor");player.setShiftKeyDown(false);
+            int leftMeta=level.getBlockState(pos).getValue(LegacyB173Block.META);
+            if(reference[leftMeta]==null){
+                // the first pass placed this value over air, where the mod's placement callback turned it; here it stayed
+                item.setPos(pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5);item.setDeltaMovement(Vec3.ZERO);
+                level.getBlockState(pos).entityInside(level,pos,item);
+                var m=item.getDeltaMovement();double length=Math.hypot(m.x,m.z);
+                require(length>0.05&&(Math.abs(m.x)<1e-6||Math.abs(m.z)<1e-6),"conveyor moves an item along one axis at "+leftMeta+": "+m);
+                reference[leftMeta]=new double[]{m.x/length,m.z/length};
+            }
+            var left=reference[leftMeta];
+            // older builds of a conveyor carry sneaking players and run when powered: those stops are checked where the mod's own
+            // class asks for them
+            boolean sneakStop=references(block.getClass(),"isSneaking"),powerStop=references(block.getClass(),"isEmittingRedstonePower");
+            LOG.info("b1.7.3 conveyor {}: sneaking stop {}, redstone stop {}",block.getClass().getName(),sneakStop,powerStop);
+            if(sneakStop){
+                player.setShiftKeyDown(true);player.setDeltaMovement(Vec3.ZERO);level.getBlockState(pos).entityInside(level,pos,player);
+                require(player.getDeltaMovement().equals(Vec3.ZERO),"sneaking bypasses conveyor");player.setShiftKeyDown(false);
+            }
             level.setBlock(pos.east(),Blocks.REDSTONE_BLOCK.defaultBlockState(),3);
             item.setDeltaMovement(Vec3.ZERO);level.getBlockState(pos).entityInside(level,pos,item);
-            require(item.getDeltaMovement().equals(Vec3.ZERO),"powered conveyor stops");level.removeBlock(pos.east(),false);
+            if(powerStop)require(item.getDeltaMovement().equals(Vec3.ZERO),"powered conveyor stops");level.removeBlock(pos.east(),false);
             level.setBlock(pos.east(),Blocks.STONE.defaultBlockState(),3);
             level.setBlock(pos.east().above(),Blocks.LEVER.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.LeverBlock.FACE,net.minecraft.world.level.block.state.properties.AttachFace.FLOOR)
@@ -212,12 +265,25 @@ public final class BlockFamiliesSelfTest {
             require(world.canTransferPower(pos.getX()+1,pos.getY(),pos.getZ()),"solid support receives strong power");
             require(!world.canTransferPower(pos.getX(),pos.getY(),pos.getZ()) && world.isEmittingRedstonePower(pos.getX(),pos.getY(),pos.getZ()),"strong and indirect Beta queries remain distinct");
             item.setDeltaMovement(Vec3.ZERO);level.getBlockState(pos).entityInside(level,pos,item);
-            require(item.getDeltaMovement().equals(Vec3.ZERO),"indirectly powered conveyor stops");
+            if(powerStop)require(item.getDeltaMovement().equals(Vec3.ZERO),"indirectly powered conveyor stops");
             level.removeBlock(pos.east().above(),false);level.removeBlock(pos.east(),false);
             item.setPos(pos.getX()+0.5,pos.getY()+0.1,pos.getZ()+0.5);item.setNoGravity(true);
-            double start=item.getX();for(int tick=0;tick<3;tick++)item.tick();
-            require(item.getX()>start+0.1,"actual item ticks move along conveyor");
+            double startX=item.getX(),startZ=item.getZ();for(int tick=0;tick<3;tick++)item.tick();
+            require((item.getX()-startX)*left[0]+(item.getZ()-startZ)*left[1]>0.1,"actual item ticks move along conveyor");
         } finally { item.discard();mob.discard();player.setShiftKeyDown(false); }
+    }
+    /** Whether the class file of {@code type} names {@code member} (a method it calls), read from its constant pool. */
+    private static boolean references(Class<?> type,String member){
+        try(var in=type.getClassLoader().getResourceAsStream(type.getName().replace('.','/')+".class")){
+            if(in==null)return true;
+            var bytes=in.readAllBytes();var name=member.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            outer:for(int i=0;i+name.length+2<=bytes.length;i++){
+                if((((bytes[i]&0xff)<<8)|(bytes[i+1]&0xff))!=name.length)continue;
+                for(int j=0;j<name.length;j++)if(bytes[i+2+j]!=name[j])continue outer;
+                return true;
+            }
+            return false;
+        }catch(java.io.IOException e){return true;}
     }
     private static void clear(ServerLevel level,BlockPos pos){
         for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int y=0;y<=2;y++)level.setBlock(pos.offset(x,y,z),Blocks.AIR.defaultBlockState(),2);

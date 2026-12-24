@@ -12,6 +12,7 @@ added is the one the layer uses now (so adding an entry changes nothing until so
 instead (a first draft for a mod with unreadable registry names, to review by hand). --compat <modid> writes a mod-specific list
 (compat/<modid>-<kind>.tsv, added to compat/index.txt) instead of the shared one. --sort only sorts the lists in place.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import os
 import sys

@@ -38,7 +38,23 @@ public final class RegistryOps1192 {
      * field follow the access (the built-in registry access stand-in follows the running world).
      */
     public static <T> net.minecraft.resources.RegistryOps<T> create(com.mojang.serialization.DynamicOps<T> ops, net.minecraft.core.RegistryAccess access) {
-        return net.minecraft.resources.RegistryOps.create(ops, new TagCreatingLookup(access));
+        net.minecraft.resources.RegistryOps<T> created = net.minecraft.resources.RegistryOps.create(ops, new TagCreatingLookup(access));
+        CREATED_WITH.put(created, access);
+        return created;
+    }
+
+    /** The access each ops of {@link #create} was made over (1.21.1's ops keep only their lookup). */
+    private static final java.util.Map<net.minecraft.resources.RegistryOps<?>, net.minecraft.core.RegistryAccess> CREATED_WITH =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * 1.19.2's field {@code RegistryOps.registryAccess} (read through a mod's access transformer): the access the ops were created over, else (ops the
+     * game made) the running world's, else the built-in access stand-in.
+     */
+    public static net.minecraft.core.RegistryAccess registryAccess(net.minecraft.resources.RegistryOps<?> ops) {
+        net.minecraft.core.RegistryAccess a = CREATED_WITH.get(ops);
+        if (a == null) a = BuiltinRegistries1192.worldAccess();
+        return a != null ? a : BuiltinRegistries1192.access();
     }
 
     /** Registry infos of a registry access whose tag lookups create a tag the registry does not hold yet (1.19.2's {@code getOrCreateTag}). */
@@ -100,6 +116,14 @@ public final class RegistryOps1192 {
         return stem.registries().compositeAccess();
     }
 
+    /** The server a mod's mixin last read the registries of (a server-constructor mixin, before the server is published). */
+    private static volatile java.lang.ref.WeakReference<net.minecraft.server.MinecraftServer> lastServer = new java.lang.ref.WeakReference<>(null);
+
+    /** Notes a server a legacy mod read the registries of, so its world data's settings find their dimension registry. */
+    public static void noteServer(net.minecraft.server.MinecraftServer server) {
+        if (server != null && lastServer.get() != server) lastServer = new java.lang.ref.WeakReference<>(server);
+    }
+
     /** The world stem a mod last asked for its registries (a server-constructor mixin reads the stem's registries, then its world data). */
     private static volatile net.minecraft.server.WorldStem lastStem;
     /** World generation settings handed out by {@link #worldGenSettings}, with the live dimension registry they stand for. */
@@ -116,6 +140,11 @@ public final class RegistryOps1192 {
         net.minecraft.server.WorldStem stem = lastStem;
         if (stem != null && stem.worldData() == data) {
             live = stem.registries().compositeAccess().registry(net.minecraft.core.registries.Registries.LEVEL_STEM).orElse(null);
+        }
+        if (live == null) {
+            // a server still in its constructor (not published yet) whose registries a mod's mixin read first
+            net.minecraft.server.MinecraftServer seen = lastServer.get();
+            if (seen != null && seen.getWorldData() == data) live = seen.registryAccess().registry(net.minecraft.core.registries.Registries.LEVEL_STEM).orElse(null);
         }
         if (live == null) {
             net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();

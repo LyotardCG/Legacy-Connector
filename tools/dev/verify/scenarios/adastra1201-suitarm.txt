@@ -1,0 +1,16 @@
+# A 1.20.1 renderer mixin that extends the target's superclass: javac gave it a setupRotations(LivingEntity, ..) bridge calling its @Shadow of the
+# player overload; 1.21.1 added a scale parameter, so both are gone. The compiler-made method is dropped (the target's own bridge does the same) and the
+# mixin applies: its first-person arm hook draws the space suit sleeve. Shots: first person with the suit (sleeve), third person (body turned normally).
+mods: 1.20.1 ad_astra-forge-1.20.1-1.15.20
+mods: 1.20.1 botarium-forge-1.20.1-2.3.4
+mods: 1.20.1 resourcefulconfig-forge-1.20.1-2.1.3
+mods: 1.20.1 resourcefullib-forge-1.20.1-2.1.29
+wait 40
+expect merged=true :: (function(){var ms=Java.type('net.minecraft.client.renderer.entity.player.PlayerRenderer').class.getDeclaredMethods();var m=false;for(var i=0;i<ms.length;i++)if((''+ms[i].getName()).indexOf('renderHand')>=0&&(''+ms[i].getName()).indexOf('adastra')>=0)m=true;return 'merged='+m;})()
+cmd /item replace entity @p armor.chest with ad_astra:space_suit
+cmd /item replace entity @p weapon.mainhand with minecraft:air
+wait 20
+shot suit-firstperson
+expect cam=ok :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam=ok';})()
+wait 20
+shot suit-thirdperson

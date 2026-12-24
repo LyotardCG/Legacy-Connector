@@ -1,0 +1,12 @@
+# 1.16.5 raw immediate mode reached in normal play (Immediate1165): Building Gadgets' mode menu (ModeRadialMenu.render: glBegin/glVertex2d/glEnd
+# for its segments). Before the layer emulated immediate mode, LWJGL aborted the JVM at its first glBegin. The menu is opened with a building
+# gadget and drawn once in the same step (it closes on its next tick when its key is not held); GL must report no error and its coloured
+# segments are counted. (JEI's ghost-ingredient drag uses the same calls; packs run a native JEI, so the legacy one is not driven here.)
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh gl1165-radial-menu
+mods: 1.16.5 buildinggadgets-1.16.5
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 90
+wait 40
+expect ^menu drawn gl 0 segments [1-9][0-9]*$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var GL11=Java.type('org.lwjgl.opengl.GL11'); var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var RL=Java.type('net.minecraft.resources.ResourceLocation'); var IS=Java.type('net.minecraft.world.item.ItemStack'); var st=new IS(BI.ITEM.get(RL.parse('buildinggadgets:gadget_building'))); var M=K.forName('com.direwolf20.buildinggadgets.client.screen.ModeRadialMenu', true, L); var menu=M.getConstructor(IS.class).newInstance(st); mc.setScreen(menu); while (GL11.glGetError()!=0) {} var w=mc.getWindow(); var g=new (Java.type('net.minecraft.client.gui.GuiGraphics'))(mc, mc.renderBuffers().bufferSource()); menu.render(g, Math.floor(w.getGuiScaledWidth()/2)+30, Math.floor(w.getGuiScaledHeight()/2), 0.0); g.flush(); var err=GL11.glGetError(); var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); var n=0; try { for (var y=0; y<img.getHeight(); y+=2) for (var x=0; x<img.getWidth(); x+=2) { var c=img.getPixelRGBA(x,y); var r=c&255, gg=(c>>8)&255, b=(c>>16)&255; if (Math.abs(r-gg) > 30 || Math.abs(r-b) > 30 || Math.abs(gg-b) > 30) n++; } } finally { img.close(); } mc.setScreen(null); return 'menu drawn gl ' + err + ' segments ' + n; })()
+logabsent FATAL ERROR in native method

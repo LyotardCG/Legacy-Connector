@@ -76,6 +76,37 @@ class PalladiumGeckoRenderLayer1201Test implements Opcodes {
     }
 
     @Test
+    void leavesTheCallAsItIsWhenThe1201GeckoLibIsHosted() {
+        // without the native 1.21.1 GeckoLib nothing folds the core package names: the hosted 1.20.1 GeoModel has the jar's own descriptor
+        MethodNode method = new MethodNode(ACC_PUBLIC, "renderArm", "()V", null, null);
+        method.instructions.add(new VarInsnNode(ALOAD, 0));
+        method.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, PalladiumGeckoRenderLayer1201.GEO_MODEL, "handleAnimations",
+                PalladiumGeckoRenderLayer1201.HOSTED_1201_HANDLE_ANIMATIONS_DESC, false));
+        method.instructions.add(new InsnNode(RETURN));
+        method.maxStack = 5;
+        ClassNode node = node(PalladiumGeckoRenderLayer1201.TARGET_CLASS, method);
+
+        assertEquals(0, PalladiumGeckoRenderLayer1201.apply(node));
+        assertEquals(3, method.instructions.size());
+        assertEquals(PalladiumGeckoRenderLayer1201.HOSTED_1201_HANDLE_ANIMATIONS_DESC,
+                ((MethodInsnNode) method.instructions.get(1)).desc);
+        assertEquals(5, method.maxStack);
+    }
+
+    @Test
+    void theModelLayerLeavesTheHostedCallToo() {
+        MethodNode method = new MethodNode(ACC_PUBLIC, "renderToBuffer", "()V", null, null);
+        method.instructions.add(new VarInsnNode(ALOAD, 0));
+        method.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, PalladiumGeckoRenderLayer1201.GEO_MODEL, "handleAnimations",
+                PalladiumGeckoRenderLayer1201.HOSTED_1201_HANDLE_ANIMATIONS_DESC, false));
+        method.instructions.add(new InsnNode(RETURN));
+        ClassNode node = node(PalladiumGeckoRenderLayerModel1201.TARGET_CLASS, method);
+
+        assertEquals(0, PalladiumGeckoRenderLayerModel1201.apply(node));
+        assertEquals(3, method.instructions.size());
+    }
+
+    @Test
     void doesNotRewriteTheSameLibraryCallInAnUnrelatedClass() {
         MethodNode method = new MethodNode(ACC_PUBLIC, "renderArm", "()V", null, null);
         method.instructions.add(new InsnNode(RETURN));

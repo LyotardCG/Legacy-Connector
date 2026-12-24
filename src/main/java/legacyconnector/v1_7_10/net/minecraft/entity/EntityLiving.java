@@ -68,7 +68,10 @@ public abstract class EntityLiving extends EntityLivingBase {
         this.tasks = new EntityAITasks();
         this.targetTasks = new EntityAITasks();
         // tasks mods add to a modern mob (vanilla's, or another mod's) run as its goals
-        if (modern instanceof org.kylepitcock.legacyconnector.mixin.MobGoalsAccess goals) {
+        // a vanilla mob on 1.7.10's old AI (zombie pigmen, spiders, endermen...: isAIEnabled false) never ran the task lists, so tasks a mod adds to it are no-ops there
+        // (Witchery adds a "target Elle" goal to every EntityZombie, which includes the pigman, and 1.7.10 pigmen ignored it); only vanilla types are skipped, other mods' mobs keep their goals
+        boolean oldAi = !isAIEnabled() && "minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(modern.getType()).getNamespace());
+        if (!oldAi && modern instanceof org.kylepitcock.legacyconnector.mixin.MobGoalsAccess goals) {
             this.tasks.mcc$host(goals.legacyconnector$goals(), false);
             this.targetTasks.mcc$host(goals.legacyconnector$targets(), true);
         }
@@ -316,7 +319,7 @@ public abstract class EntityLiving extends EntityLivingBase {
                 for (int y = net.minecraft.util.Mth.floor(box.minY); y <= net.minecraft.util.Mth.floor(box.maxY); y++) {
                     for (int z = net.minecraft.util.Mth.floor(box.minZ); z <= net.minecraft.util.Mth.floor(box.maxZ); z++) {
                         pos.set(x, y, z);
-                        if (!region.hasChunk(x >> 4, z >> 4)) continue;
+                        if (!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x >> 4, z >> 4)) continue;
                         var state = region.getBlockState(pos);
                         if (!state.getCollisionShape(region, pos).isEmpty() || !state.getFluidState().isEmpty()) return false;
                     }

@@ -28,6 +28,11 @@ public class DelegatingPackResources implements PackResources {
     private final PackMetadataSection packMeta;
     private final List<PackResources> delegates;
 
+    /** Forge 1.19.2's {@code DelegatingResourcePack(id, name, metadata, packs)} (renamed to this class in 1.19.3): a pack that is not built in. */
+    public DelegatingPackResources(String id, String name, PackMetadataSection metadata, List<? extends PackResources> packs) {
+        this(id, false, metadata, packs);
+    }
+
     public DelegatingPackResources(String id, boolean isBuiltin, PackMetadataSection metadata, List<? extends PackResources> packs) {
         this.packId = id;
         this.builtin = isBuiltin;

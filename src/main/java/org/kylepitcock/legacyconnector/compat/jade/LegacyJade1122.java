@@ -300,7 +300,7 @@ final class LegacyJade1122 {
 
         @Override
         public double getPartialFrame() {
-            return net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+            return net.minecraft.client.Minecraft.getInstance().getFrameTime();
         }
 
         @Override
@@ -358,7 +358,7 @@ final class LegacyJade1122 {
 
         @Override
         public double getPartialFrame() {
-            return net.minecraft.client.Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+            return net.minecraft.client.Minecraft.getInstance().getFrameTime();
         }
     }
 }

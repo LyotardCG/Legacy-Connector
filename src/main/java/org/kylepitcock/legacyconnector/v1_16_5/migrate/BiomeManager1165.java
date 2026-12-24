@@ -93,7 +93,8 @@ public final class BiomeManager1165 {
         List<BiomePlacement.Entry> out = new ArrayList<>();
         for (Map.Entry<BiomeType, List<BiomeEntry>> e : BIOMES.entrySet()) {
             for (BiomeEntry b : e.getValue()) {
-                if (b.weight > 0 && b.getKey().isFor(Registries.BIOME)) out.add(new BiomePlacement.Entry(b.getKey(), e.getKey().analog(), b.weight));
+                if (b.weight > 0 && b.getKey().isFor(Registries.BIOME)) out.add(new BiomePlacement.Entry(b.getKey(), e.getKey().analog(), b.weight)
+                        .withHill(org.kylepitcock.legacyconnector.v1_16_5.newbiome.HillVariants1165.of(b.getKey())));
             }
         }
         return out;

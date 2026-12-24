@@ -36,16 +36,26 @@ public interface LegacyBookAccess {
         return modern == null ? EMPTY : wrap(modern);
     }
 
-    /** Wraps a modern 1.21.1 {@link BookViewScreen.BookAccess} as a {@link LegacyBookAccess}. */
+    /**
+     * A modern 1.21.1 {@link BookViewScreen.BookAccess} as a {@link LegacyBookAccess}: the record itself (the layer's mixin makes it one), so the
+     * object a mod gets is the one the screen shows.
+     */
     static LegacyBookAccess wrap(BookViewScreen.BookAccess modern) {
         if (modern == null) return EMPTY;
+        if ((Object) modern instanceof LegacyBookAccess legacy) return legacy;
         return new Wrapped(modern);
+    }
+
+    /** The 1.21.1 record of a 1.20.1 written book access: its constructor's work (a mod's injection into it), put back and called where it is made. */
+    interface Made {
+        void lc$fromItem(ItemStack stack);
     }
 
     /** Converts a {@link LegacyBookAccess} (or already-modern {@link BookViewScreen.BookAccess}) to 1.21.1's record. */
     static BookViewScreen.BookAccess toModern(LegacyBookAccess access) {
         if (access == null) return BookViewScreen.EMPTY_ACCESS;
         if (access instanceof Wrapped w) return w.modern;
+        if ((Object) access instanceof BookViewScreen.BookAccess modern) return modern;
         int count = Math.max(0, access.getPageCount());
         List<Component> pages = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {

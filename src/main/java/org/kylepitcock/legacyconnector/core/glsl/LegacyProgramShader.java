@@ -89,6 +89,15 @@ public final class LegacyProgramShader extends ShaderInstance {
         alphaRef = ref;
     }
 
+    /**
+     * Overrides the method Iris (1.8, optional) adds to {@code ShaderInstance}: while a shader pack renders the level Iris drops every draw of a
+     * shader that is not one of its own, so a mod's program vanished under a pack. A legacy mod's program drew into the pack's buffers under
+     * OptiFine, as it does here; never into the shadow map. Without Iris nothing calls this.
+     */
+    public boolean iris$shouldSkipThis() {
+        return org.kylepitcock.legacyconnector.compat.IrisState.compatShadowPass();
+    }
+
     @Override
     public void apply() {
         super.apply();
@@ -219,18 +228,51 @@ public final class LegacyProgramShader extends ShaderInstance {
         }
     }
 
+    /** {@code gl_Fog}: GL's fog parameters as the mod's version layer keeps them ({@link LegacyGlFog}), the shader fog colour. */
     private void uploadFog() {
         float[] c = RenderSystem.getShaderFogColor();
-        float start = RenderSystem.getShaderFogStart(), end = RenderSystem.getShaderFogEnd();
+        LegacyGlFog.Params fog = LegacyGlFog.of(program.drawsThroughUploader, RenderSystem.getShaderFogStart(), RenderSystem.getShaderFogEnd());
+        float start = fog.start(), end = fog.end();
         set("lc_Fog.color", c[0], c[1], c[2], c[3]);
         set("lc_Fog.start", start);
         set("lc_Fog.end", end);
-        set("lc_Fog.density", 1f);
+        set("lc_Fog.density", fog.density());
         set("lc_Fog.scale", end > start ? 1f / (end - start) : 0f);
     }
 
-    /** The lighting state legacy code set (glLight, glMaterial, glLightModel; GL's initial values until then). */
+    /**
+     * The lighting state: for an older mod's program what its GL calls set (glLight, glMaterial, glLightModel; GL's initial values until then); for a
+     * 1.16 mod's program the game's two diffuse lights, which 1.16 set as GL lights ({@link LegacyFixedState#gameLighting}), in the eye space of the
+     * draw's model-view matrix.
+     */
     private void uploadLights() {
-        LegacyFixedState.current().forEachUniform(this::set);
+        if (!program.drawsThroughUploader) {
+            LegacyFixedState.current().forEachUniform(this::set);
+            return;
+        }
+        org.joml.Vector3f[] dirs = shaderLights();
+        LegacyFixedState.gameLighting(dirs == null || dirs[0] == null ? null : new float[] {dirs[0].x, dirs[0].y, dirs[0].z},
+                dirs == null || dirs[1] == null ? null : new float[] {dirs[1].x, dirs[1].y, dirs[1].z}, RenderSystem.getModelViewMatrix())
+                .forEachUniform(this::set);
+    }
+
+    private static volatile java.lang.reflect.Field shaderLightDirections;
+    private static volatile boolean shaderLightsFailed;
+
+    /** {@code RenderSystem}'s shader light directions (private; the game sets them with {@code setShaderLights}), or null when they cannot be read. */
+    private static org.joml.Vector3f[] shaderLights() {
+        if (shaderLightsFailed) return null;
+        try {
+            java.lang.reflect.Field f = shaderLightDirections;
+            if (f == null) {
+                f = RenderSystem.class.getDeclaredField("shaderLightDirections");
+                f.setAccessible(true);
+                shaderLightDirections = f;
+            }
+            return (org.joml.Vector3f[]) f.get(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            shaderLightsFailed = true;
+            return null;
+        }
     }
 }

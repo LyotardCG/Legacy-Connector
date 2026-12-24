@@ -9,12 +9,17 @@ The client log shows `io.netty.handler.codec.CorruptedFrameException: length wid
    large packet has been sent yet, so it is not a size problem. Mods that replace Minecraft's network pipeline are the first suspect,
    for example KryptonFNP (libdeflate compression, OpenSSL encryption, replaced frame decoder/prepender) or other
    packet-compression / Netty optimisers, particularly when the server and client run different NeoForge versions. Remove them
-   from the server (and client) to confirm. Legacy Connector adds no packet handling of its own to the pipeline.
-2. **A single frame over 2,097,151 bytes (after compression).** The recipe and tag sync packets grow with the number of mods.
-   At server start Legacy Connector measures them and logs an error naming the packet if one is over the limit (a warning above 75 %),
-   e.g. `the recipe sync packet is N KiB compressed, over the 2047 KiB network frame limit`. If you see it, disabling
-   `blocks.flattenSubtypes` in the Legacy Connector config reduces item, block, tag and recipe counts (it changes which legacy content
-   exists, so it is not a drop-in). A mod that lifts the packet limit would have to be installed on both sides; none was tested here.
+   from the server (and client) to confirm.
+2. **One side without Legacy Connector (or an old version).** Legacy content makes the join-time packets large, so the layer lifts
+   vanilla's two packet limits on both sides: a frame's length prefix may take 5 bytes instead of 3 (vanilla stops at 2,097,151 bytes
+   after compression, which is where "length wider than 21-bit" comes from), and a packet may be 64 MiB before compression instead of
+   8 MiB ("Badly compressed packet" / "Attempted to send packet over maximum protocol size"). A client or server without the layer, or with
+   a version before these limits were lifted, still enforces the vanilla ones. Run the same Legacy Connector version on both sides.
+
+At server start Legacy Connector measures the recipe and tag sync packets and logs an error naming the packet if one is over the 64 MiB
+limit (a warning above 75 %), e.g. `the recipe sync packet is N KiB before compression (M KiB compressed), over the 65536 KiB packet limit`.
+If you see it, disabling `blocks.flattenSubtypes` in the Legacy Connector config reduces item, block, tag and recipe counts (it changes
+which legacy content exists, so it is not a drop-in).
 
 ## "N translated mod(s) may not work fully" at startup
 
@@ -106,6 +111,17 @@ The heading under each mod says what kind of thing degraded; the numbers are how
 | legacy call failed (fallback used) | A mod's own method threw (or referenced a missing class) in a block callback and the layer used a default value instead of crashing | Report it with the mod and the exception shown |
 
 Each key appears once per mod however often it happens; `(layer)` or `(layer mixins)` means the call came from the layer itself. The list is capped per mod (200 keys per heading, the rest is counted as "+N more"). Content problems (missing textures and models, items without names) are a separate list: `/legacyconnector problems` and the "Runtime problems" section of `logs/legacyconnector-report.txt`.
+
+## Older NeoForge 21.1 builds
+
+Legacy Connector starts on any NeoForge 21.1 build. NeoForge added the looting hook (`EnchantedEntityLootEvent`) in 21.1.263; on an older build the log
+warns once and 1.20.1 mods' `LootingLevelEvent` listeners are not asked for the looting level of a kill. Update NeoForge to have them.
+
+## "Compat pass ... skipped" in the translation notes
+
+A few popular mods get a compatibility pass written against one version of the mod. When the installed version has another shape, the pass is
+skipped instead of failing the whole jar: the class is translated without it, the translation note and the log name the pass and the class, and what
+the pass adapted may be missing. Report it with the mod's version.
 
 ## Reporting
 

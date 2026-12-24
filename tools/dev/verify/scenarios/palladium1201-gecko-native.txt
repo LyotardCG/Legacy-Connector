@@ -1,0 +1,30 @@
+# Palladium 4.5.10 with the native 1.21.1 GeckoLib (4.9) installed instead of the pack's 1.20.1 one: the mods' GeckoLib 4.8 names are folded into
+# 4.9's (lib-classes.tsv) and the Palladium Gecko layer passes add 4.9's partial-tick argument to GeoModel.handleAnimations. Its GeckoLib render
+# layers ("geckolib:default", here Alien Evolution's Necrofriggian wings and cloak) in third and first person (GeckoRenderLayer.renderArm), and
+# a data reload. Companion of palladium1201-gecko-skin (hosted 1.20.1 GeckoLib). Jars: <test jars>.
+mods: 1.20.1 AlienEvo-1.1.3-forge
+mods: 1.20.1 palladium-4.5.10+1.20.1-forge
+mods: . geckolib__geckolib-neoforge-1.21.1-4.9.6
+mods: . kubejs-neoforge-2101.7.2
+mods: . rhino__rhino-2101.2.8
+mods: . architectury-api__architectury-13.0.12
+mods: . pehkui__Pehkui-3.8.3
+wait 60
+cmd /gamemode survival
+cmd /time set noon
+cmd /superpower set alienevo_aliens:necrofriggian @s
+cmd /ability unlock @s alienevo_aliens:necrofriggian all
+wait 40
+expect ^native$ :: (function(){var l=Java.type('net.neoforged.fml.ModList').get().getModContainerById('geckolib').get();return l.getModInfo().getVersion().toString().startsWith('4.9')?'native':'hosted '+l.getModInfo().getVersion();})()
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam';})()
+wait 20
+shot palladium1201-gecko-native-third
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').FIRST_PERSON);return 'cam';})()
+wait 20
+shot palladium1201-gecko-native-first
+cmd /reload
+wait 60
+expect ^cam$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_FRONT);return 'cam';})()
+wait 20
+shot palladium1201-gecko-native-reload
+logabsent skipped on net.threetag.palladium|Failed to handle packet|NoSuchMethodError|AbstractMethodError|IncompatibleClassChangeError

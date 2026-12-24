@@ -7,6 +7,7 @@ LegacyEntityHost with Projectile as its superclass, plus the Projectile-only mem
 legacy impact: shields). Edit LegacyEntityHost or PROJECTILE_ONLY, never the copy, and rerun this script; `--check` (part of
 `./gradlew check`) fails when the copy is out of date.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import pathlib
 import sys
 

@@ -84,6 +84,22 @@ class InventoryChangeTriggerTest {
         trigger.triggerListeners(advancements, inventory);
         assertEquals(2, count[0]);
         CriteriaTriggers.removeAllListenersForPlayer(advancements);
+        // a mod's subclass of the instance (no items, its own test of the inventory) is asked with the inventory itself
+        int[] asked = {0};
+        var own = new InventoryChangeTrigger.Instance(bounds, bounds, bounds, null) {
+            @Override public boolean test(legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer inv) {
+                asked[0]++;
+                return inv == inventory;
+            }
+        };
+        var ownListener = new legacyconnector.v1_12_2.net.minecraft.advancements.ICriterionTrigger.Listener<InventoryChangeTrigger.Instance>(own, null, "own");
+        ownListener.mcc$grant = () -> count[0]++;
+        trigger.addListener(advancements, ownListener);
+        trigger.triggerListeners(advancements, inventory);
+        assertEquals(1, asked[0]);
+        assertEquals(3, count[0]);
+        CriteriaTriggers.removeAllListenersForPlayer(advancements);
+        assertTrue(new InventoryChangeTrigger.Instance(bounds, bounds, bounds, null).test(inventory), "no items is any inventory");
     }
 
     @Test void matchAllListenersBeforeGrantCallbacksMutateInventory() throws Exception {
@@ -125,5 +141,94 @@ class InventoryChangeTriggerTest {
         assertEquals(1, candidates.size());
         assertTrue(candidates.get(0).isEmpty());
         assertTrue(slotsOnly.matches(inventory, candidates.get(0), 0, 41, 0));
+    }
+
+    /**
+     * The 1.12 readers of the vanilla triggers keep the conditions they read (what a coremod hook that rebuilds an advancement writes back), over every
+     * advancement file of the 1.12.2 client jar named by the environment variable {@code LC_MC1122_JAR} (skipped without it).
+     */
+    @Test void vanilla112AdvancementFilesKeepTheirConditions() throws Exception {
+        String jar = System.getenv("LC_MC1122_JAR");
+        org.junit.jupiter.api.Assumptions.assumeTrue(jar != null && new java.io.File(jar).isFile(), "LC_MC1122_JAR names no 1.12.2 client jar");
+        com.google.gson.JsonDeserializationContext context = new com.google.gson.JsonDeserializationContext() {
+            @Override public <T> T deserialize(com.google.gson.JsonElement json, java.lang.reflect.Type type) {
+                return new com.google.gson.Gson().fromJson(json, type);
+            }
+        };
+        List<String> wrong = new ArrayList<>();
+        int criteria = 0;
+        try (var zip = new java.util.zip.ZipFile(jar)) {
+            for (var entry : java.util.Collections.list(zip.entries())) {
+                String name = entry.getName();
+                if (!name.startsWith("assets/minecraft/advancements/") || !name.endsWith(".json")) continue;
+                com.google.gson.JsonObject root;
+                try (var in = new java.io.InputStreamReader(zip.getInputStream(entry), java.nio.charset.StandardCharsets.UTF_8)) {
+                    root = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+                }
+                for (var c : root.getAsJsonObject("criteria").entrySet()) {
+                    var criterion = c.getValue().getAsJsonObject();
+                    String trigger = criterion.get("trigger").getAsString();
+                    var conditions = criterion.has("conditions") ? criterion.getAsJsonObject("conditions") : new com.google.gson.JsonObject();
+                    var t = CriteriaTriggers.get(new ResourceLocation(trigger));
+                    criteria++;
+                    if (t == null) {
+                        wrong.add(name + "#" + c.getKey() + ": no trigger " + trigger);
+                        continue;
+                    }
+                    try {
+                        Object instance = t.deserializeInstance(conditions, context);
+                        var kept = instance instanceof AbstractCriterionInstance a ? a.mcc$conditions : null;
+                        if (!conditions.equals(kept)) wrong.add(name + "#" + c.getKey() + " (" + trigger + "): " + kept + " for " + conditions);
+                    } catch (RuntimeException | LinkageError e) {
+                        wrong.add(name + "#" + c.getKey() + " (" + trigger + "): " + e);
+                    }
+                }
+            }
+        }
+        assertTrue(criteria > 400, "read " + criteria + " criteria");
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + criteria + ":\n" + String.join("\n", wrong.subList(0, Math.min(40, wrong.size()))));
+    }
+
+    /** A display a mod built goes to the client in 1.12's form, each written by the mod's own object (with its extra data) and read back on its own. */
+    @Test void modDisplaysTravelIn112Form() {
+        var title = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString("Spells");
+        var description = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString("Cast one");
+        var own = new legacyconnector.v1_12_2.net.minecraft.advancements.DisplayInfo(legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY, title,
+                description, new ResourceLocation("mod:textures/gui/bg.png"), legacyconnector.v1_12_2.net.minecraft.advancements.FrameType.GOAL, true, true, false) {
+            @Override public void write(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+                super.write(buf);
+                buf.writeInt(0xFF00FF);
+            }
+        };
+        own.setPosition(3f, 4.5f);
+        java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.advancements.DisplayInfo> displays = new java.util.LinkedHashMap<>();
+        displays.put("mod:a", own);
+        displays.put("mod:b", new legacyconnector.v1_12_2.net.minecraft.advancements.DisplayInfo(legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY,
+                title, description, null, legacyconnector.v1_12_2.net.minecraft.advancements.FrameType.TASK, false, false, true));
+        var read = org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.read(
+                org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.write(displays));
+        assertEquals(java.util.List.of("mod:a", "mod:b"), java.util.List.copyOf(read.keySet()));
+        var a = read.get("mod:a");
+        assertEquals("Spells", a.getTitle().getUnformattedText());
+        assertEquals(legacyconnector.v1_12_2.net.minecraft.advancements.FrameType.GOAL, a.getFrame());
+        assertEquals("mod:textures/gui/bg.png", a.getBackground().toString());
+        assertEquals(4.5f, a.getY());
+        assertTrue(a.shouldShowToast());
+        assertTrue(read.get("mod:b").isHidden());
+        assertEquals(null, read.get("mod:b").getBackground());
+    }
+
+    /** 1.12's tests of the block instances (what a mod's own subclass falls back on): the block, then each listed property. */
+    @Test void blockInstancesTestTheBlockAndItsProperties() {
+        var stone = legacyconnector.v1_12_2.net.minecraft.init.Blocks.STONE;
+        var dirt = legacyconnector.v1_12_2.net.minecraft.init.Blocks.DIRT;
+        var state = stone.getDefaultState();
+        assertTrue(new EnterBlockTrigger.Instance(stone, null).test(state));
+        assertFalse(new EnterBlockTrigger.Instance(dirt, null).test(state));
+        assertTrue(new EnterBlockTrigger.Instance(null, null).test(state));
+        assertTrue(new PlacedBlockTrigger.Instance(stone, null, null, null).test(state, new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(0, 64, 0), null,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY));
+        assertFalse(new PlacedBlockTrigger.Instance(dirt, null, null, null).test(state, new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(0, 64, 0), null,
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY));
     }
 }

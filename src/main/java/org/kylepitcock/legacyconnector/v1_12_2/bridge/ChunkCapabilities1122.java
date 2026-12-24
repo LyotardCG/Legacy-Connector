@@ -47,11 +47,26 @@ public final class ChunkCapabilities1122 {
     }
 
     public static Data attach(Chunk view) {
+        if (!listened()) return null;
         var chunk = view.mcc$access();
-        if (chunk == null || !listened()) return null;
-        var data = data(chunk);
+        // a chunk a 1.12 generator builds from a primer gathered its capabilities in the constructor (a generator may fill its chunk data there)
+        var data = chunk != null ? data(chunk) : view.mcc$primerCapabilities(true);
+        if (data == null) return null;
         data.attach(view);
         return data;
+    }
+
+    /** The native chunk a generated primer chunk filled takes over the capabilities the generator saw (and wrote) on it. */
+    public static void adopt(Chunk generated, net.minecraft.world.level.chunk.ChunkAccess target) {
+        if (generated == null || target == null) return;
+        var data = generated.mcc$primerCapabilities(false);
+        if (data != null && data.providers != null) DATA.put(target, data);
+    }
+
+    /** A generated chunk became a level chunk: Forge saves the level chunk's own data, so it takes over what the proto chunk gathered. */
+    public static void promote(ChunkAccess proto, LevelChunk chunk) {
+        Data from = DATA.remove(proto);
+        if (from != null && from.providers != null) data(chunk).providers = from.providers;
     }
 
     /** The client wrapper is transient and owned by the native chunk, avoiding a global retention cycle. */
@@ -65,6 +80,8 @@ public final class ChunkCapabilities1122 {
     }
 
     public static final class Data {
+        public Data() {}
+
         private CompoundTag saved = new CompoundTag();
         private Map<ResourceLocation, ICapabilityProvider> providers;
         private Chunk clientView; // not serialized

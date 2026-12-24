@@ -19,7 +19,7 @@ public class ItemLeaves extends ItemBlock {
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
+    protected String defaultKey(ItemStack stack) {
         return super.getUnlocalizedName() + "." + leaves.getWoodType(stack.getMetadata()).getUnlocalizedName();
     }
 }

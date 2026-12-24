@@ -346,11 +346,44 @@ public final class NameMappings {
                 }
             }
             ResourceLocation id = mapped(kind, derived, legacyModId, legacyKeys);
+            if (kind == Kind.BLOCK_ITEM && id.equals(derived) && !org.kylepitcock.legacyconnector.core.flags.Flags.KEEP_ID_PREFIXES.on()) {
+                ResourceLocation unprefixed = unprefixed(derived);
+                if (unprefixed != null) {
+                    if (!OWN_IDS.contains(unprefixed) && (taken == null || !taken.test(unprefixed))) {
+                        OWN_IDS.add(unprefixed);
+                        ALIASES.computeIfAbsent(kind, k -> new LinkedHashMap<>()).putIfAbsent(derived, unprefixed);
+                        Object first = null;
+                        for (Object k : legacyKeys) if (first == null) first = k;
+                        record(kind, derived.getNamespace(), first, unprefixed, "prefix");
+                        return unprefixed;
+                    }
+                    if (PREFIX_KEPT.add(derived)) LOG.info("{} keeps its prefix: {} is already the id of other content", derived, unprefixed);
+                }
+            }
             if (!OWN_IDS.contains(id)) return id;
             ResourceLocation moved = unique(id.getNamespace(), id.getPath(), taken);
             LOG.warn("{} is the own name of other content of {}; {} becomes {}", id, legacyModId, derived, moved);
             return moved;
         }
+    }
+
+    /** Derived ids whose unprefixed form was taken (logged once each). */
+    private static final java.util.Set<ResourceLocation> PREFIX_KEPT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * {@code ns:foo} for a derived id {@code ns:item.foo} or {@code ns:tile.foo}, else null. Legacy mods often registered their content under
+     * its translation key ({@code GameRegistry.registerItem(item, item.getUnlocalizedName())}), and 1.7.10 showed that name nowhere; as a
+     * modern id the prefix only clutters /give, F3+H and JEI. The legacy name (findItem, findUniqueIdentifierFor, the ore dictionary) keeps
+     * it; the prefixed id stays an alias, so saved worlds keep their content.
+     */
+    public static ResourceLocation unprefixed(ResourceLocation derived) {
+        String path = derived.getPath();
+        for (String prefix : new String[] {"item.", "tile."}) {
+            if (path.startsWith(prefix) && path.length() > prefix.length() && path.charAt(prefix.length()) != '.') {
+                return new ResourceLocation(derived.getNamespace(), path.substring(prefix.length()));
+            }
+        }
+        return null;
     }
 
     /** The id the layer derived for a renamed id (its alias), or the id itself. */
@@ -405,6 +438,17 @@ public final class NameMappings {
                 // the name this subtype had on an earlier start (its own, or learned once its mod could name it): ids stay the same
                 // across starts even when the mod cannot name it this time
                 now = cached(base, derivedSub, taken);
+                // the mod names it now, differently (an earlier build named it from a stand-in's key): the name it gives wins, as on a fresh
+                // install, and the cached one stays a former name (aliased below)
+                String own = own(ownName, derivedSub.getPath(), base.getNamespace(), from.getNamespace(), legacyModId);
+                if (own != null && !own.equals(now.getPath()) && !own.equals(base.getPath())) {
+                    ResourceLocation renamed = new ResourceLocation(base.getNamespace(), own);
+                    if (!OWN_IDS.contains(renamed) && (taken == null || !taken.test(renamed))) {
+                        LOG.info("Subtype {} of {} was {}; its own name now makes it {} (the old id stays an alias)", sub, base, now, renamed);
+                        LearnedNames.rename(base.getNamespace(), derivedSub.getPath(), own);
+                        now = renamed;
+                    }
+                }
                 OWN_IDS.add(now);
                 source = "cached";
             } else if (ownName != null && ownNamesOn(kind)) {
@@ -453,8 +497,75 @@ public final class NameMappings {
                 ALIASES.computeIfAbsent(kind, k -> new LinkedHashMap<>()).putIfAbsent(derivedSub, now);
                 record(kind, base.getNamespace(), derivedSub.getPath(), now, source);
             }
+            for (String former : LearnedNames.formers(base.getNamespace(), derivedSub.getPath())) noteRenamed(kind, new ResourceLocation(base.getNamespace(), former), now);
             SUBTYPES.put(memo, now);
             return now;
+        }
+    }
+
+    /** Former subtype id -> its id now, per kind; a former id two subtypes claim is in {@link #AMBIGUOUS} instead. */
+    private static final Map<Kind, Map<ResourceLocation, ResourceLocation>> RENAMED = new EnumMap<>(Kind.class);
+    private static final Map<Kind, java.util.Set<ResourceLocation>> AMBIGUOUS = new EnumMap<>(Kind.class);
+
+    private static void noteRenamed(Kind kind, ResourceLocation former, ResourceLocation now) {
+        if (former.equals(now)) return;
+        var amb = AMBIGUOUS.computeIfAbsent(kind, k -> new java.util.HashSet<>());
+        if (amb.contains(former)) return;
+        var m = RENAMED.computeIfAbsent(kind, k -> new LinkedHashMap<>());
+        ResourceLocation prev = m.putIfAbsent(former, now);
+        if (prev != null && !prev.equals(now)) {
+            m.remove(former);
+            amb.add(former);
+        }
+    }
+
+    /**
+     * Former id -> id now of the subtypes renamed since an earlier start ({@link LearnedNames#formers}): the caller aliases each one whose
+     * id no other content holds, so stacks saved under the former id load as the renamed subtype.
+     */
+    public static Map<ResourceLocation, ResourceLocation> renamedSubtypes(Kind kind) {
+        synchronized (ALIASES) {
+            return Map.copyOf(RENAMED.getOrDefault(kind, Map.of()));
+        }
+    }
+
+    /**
+     * Each former id of a renamed subtype ({@link #renamedSubtypes}) becomes an alias of its id now in the item and block registries, so
+     * stacks and blocks saved under it load. A former id that other content holds now, or that two renamed subtypes both had, cannot be
+     * aliased: those are logged as lost. Safe to call more than once (1.12.2 after its subtypes are complete, every version at server start).
+     */
+    public static void aliasRenamedSubtypes() {
+        Kind kind = Kind.BLOCK_ITEM;
+        int aliased = 0;
+        for (var e : renamedSubtypes(kind).entrySet()) {
+            ResourceLocation former = e.getKey(), now = e.getValue();
+            var items = net.minecraft.core.registries.BuiltInRegistries.ITEM;
+            var blocks = net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+            if (items.containsKey(former) || blocks.containsKey(former)) {
+                if (LOST_RENAMES.add(former)) LOG.warn("Renamed subtype {}: its former id {} is other content's now; stacks saved under it are that content", now, former);
+                continue;
+            }
+            try {
+                if (items.containsKey(now)) org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(items, former, now);
+                if (blocks.containsKey(now)) org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(blocks, former, now);
+                aliased++;
+            } catch (IllegalArgumentException ex) {
+                if (LOST_RENAMES.add(former)) LOG.warn("Could not alias the former id {} of {}: {}", former, now, ex.getMessage());
+            }
+        }
+        for (ResourceLocation former : ambiguousRenames(kind)) {
+            if (LOST_RENAMES.add(former)) LOG.warn("Lost: the former subtype id {} was had by two renamed subtypes, so stacks saved under it do not load", former);
+        }
+        if (aliased > 0 && ALIASED_LOGGED.compareAndSet(false, true)) LOG.info("{} renamed subtype id(s) kept as aliases", aliased);
+    }
+
+    private static final java.util.Set<ResourceLocation> LOST_RENAMES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.concurrent.atomic.AtomicBoolean ALIASED_LOGGED = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** Former ids two renamed subtypes both had: no alias can say which one a saved stack was (a loss, logged by the caller). */
+    public static java.util.Set<ResourceLocation> ambiguousRenames(Kind kind) {
+        synchronized (ALIASES) {
+            return java.util.Set.copyOf(AMBIGUOUS.getOrDefault(kind, java.util.Set.of()));
         }
     }
 
@@ -624,7 +735,10 @@ public final class NameMappings {
             ALIASES.remove(kind);
             OWN_IDS.clear();
             OWN_BASES.clear();
+            PREFIX_KEPT.clear();
             SUBTYPES.clear();
+            RENAMED.remove(kind);
+            AMBIGUOUS.remove(kind);
         }
         synchronized (ACTIVE) {
             if (value == null) OWN_ON.remove(kind);

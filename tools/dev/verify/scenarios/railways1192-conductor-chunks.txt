@@ -1,0 +1,17 @@
+# A 1.19.2 mod that lets a player look through another entity (a train conductor) redirects the section position ChunkMap.getPlayers asks of the
+# player (ServerPlayer.getLastSectionPos), so block updates near the camera reach the player instead of only those near its body. 1.21.1's
+# getPlayers asks the player's chunk tracking view instead; the layer puts the old position question back (ChunkMap.lc$playerSection) and the
+# mod's redirect moves there. Checked: with the camera on a conductor about 20 chunks away, getPlayers for the conductor's chunk lists the player;
+# with the camera back on the player it does not (the player is outside the view distance there). The camera is set directly, as
+# ServerPlayer.setCamera would also move the player onto it.
+# Run: SEARCH_EXTRA="<atm8 pack mods folder> <folder with the Steam 'n' Rails 1.19.2 jar>" tools/dev/verify-client.sh railways1192-conductor-chunks
+mods: 1.19.2 Steam_Rails-1.5.3
+mods: 1.19.2 create-1.19.2-0.5.1.f
+world: minecraft:flat
+wait 60
+cmd /forceload add 320 0 336 16
+wait 5
+cmd /summon railways:conductor 328 -60 8
+wait 10
+expect ^RAIL possessed=true seen=true back=false at=.*$ :: (function(){var out='not run';server.executeBlocking(function(){try{var CP=Java.type('net.minecraft.world.level.ChunkPos');var AABB=Java.type('net.minecraft.world.phys.AABB');var lvl=server.overworld();var p=server.getPlayerList().getPlayers().get(0);var list=lvl.getEntities(null,new AABB(300,-70,-10,360,0,30));var c=null;for(var i=0;i<list.size();i++){if(list.get(i).getClass().getName().indexOf('ConductorEntity')>=0)c=list.get(i);}if(c==null){out='RAIL no conductor';return;}var map=lvl.getChunkSource().chunkMap;var pos=new CP(c.blockPosition());var SP=Java.type('net.minecraft.server.level.ServerPlayer');var fld=SP.class.getDeclaredField('camera');fld.setAccessible(true);fld.set(p,c);var H=Java.type('com.railwayteam.railways.content.conductor.ConductorPossessionController');var possessed=H.isPossessingConductor(p);var seen=map.getPlayers(pos,false).contains(p);fld.set(p,p);var back=map.getPlayers(pos,false).contains(p);out='RAIL possessed='+possessed+' seen='+seen+' back='+back+' at='+p.blockPosition().toShortString()+' cam='+c.blockPosition().toShortString();}catch(e){out='RAIL error '+e;}});log.info('SCENARIO '+out);return out;})()
+logabsent (?i)(Exception|Error).*(getCameraSectionPos|lc\$playerSection|ChunkMapMixin)

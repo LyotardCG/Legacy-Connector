@@ -45,7 +45,7 @@ import org.objectweb.asm.tree.MethodNode;
  */
 public final class CrossVersionFit {
     /** Bump when the result format or the rules change. */
-    private static final String FORMAT = "cross-version-fit 4";
+    private static final String FORMAT = "cross-version-fit 5";
 
     /**
      * @param fit    {@code family:modId} pairs: the mod (of another family) counts as loaded for that family's mods
@@ -60,6 +60,20 @@ public final class CrossVersionFit {
     public record Result(Set<String> fit, Map<String, LegacyVersion> owners, List<String> notes, Set<String> implemented, Classes classes,
             Map<LegacyVersion, CrossFillTable> fills) {
         public static final Result NONE = new Result(Set.of(), Map.of(), List.of(), Set.of(), new Classes(Map.of()), Map.of());
+
+        /**
+         * {@code <family>:<lower-case id>} of the other-version mods a family's code links to whose API differs there (the notes' "mods do not
+         * see" lines): a mod the family's code never links to is in neither this nor {@link #fit}.
+         */
+        public Set<String> unfit() {
+            Set<String> out = new java.util.TreeSet<>();
+            String see = " mods do not see ";
+            for (String n : notes) {
+                int i = n.indexOf(see), p = i < 0 ? -1 : n.indexOf(" (", i + see.length());
+                if (i > 0 && p > 0 && n.indexOf("): its API differs", p) > 0) out.add(n.substring(0, i) + ":" + n.substring(i + see.length(), p).toLowerCase(Locale.ROOT));
+            }
+            return out;
+        }
 
         /** What the rewritten calls of a translated jar depend on (part of its cache key). */
         public String fingerprint() {
@@ -77,6 +91,15 @@ public final class CrossVersionFit {
 
         Classes(Map<String, LegacyJar> jarOf) {
             this.jarOf = jarOf;
+        }
+
+        /** For tests: classes already read. */
+        static Classes of(Map<String, ClassNode> nodes) {
+            Map<String, LegacyJar> jars = new java.util.HashMap<>();
+            for (String n : nodes.keySet()) jars.put(n, null);
+            Classes c = new Classes(jars);
+            nodes.forEach((n, node) -> c.read.put(n, java.util.Optional.of(node)));
+            return c;
         }
 
         /** The jar that holds the class, or null. */
@@ -135,6 +158,18 @@ public final class CrossVersionFit {
 
     private CrossVersionFit() {}
 
+    /**
+     * {@code -Dlegacyconnector.crossFitEveryGap=true}: every reference that keeps a mod from counting as loaded for another version's mods goes
+     * to the log (the report names only the first), for writing the fills of {@code cross-fills.tsv} in one pass; the cached result is ignored.
+     */
+    private static final boolean EVERY_GAP = org.kylepitcock.legacyconnector.loader.LoaderFlags.CROSS_FIT_EVERY_GAP.on();
+    private static final List<String> GAPS = new ArrayList<>();
+
+    private static void gap(Map<String, String> bad, LegacyModDecl mod, String problem) {
+        bad.putIfAbsent(mod.legacyId.toLowerCase(Locale.ROOT), problem);
+        if (EVERY_GAP) GAPS.add(mod.legacyId + ": " + problem);
+    }
+
     public static Result compute(List<LegacyJar> jars, Path cacheDir) {
         return compute(jars, cacheDir, null);
     }
@@ -168,8 +203,9 @@ public final class CrossVersionFit {
         Set<String> implemented = new TreeSet<>();
         String key = key(byFamily, fills);
         Path cache = cacheDir == null ? null : cacheDir.resolve("cross-version-fit.txt");
-        Result cached = read(cache, key, owners, classes, fills);
+        Result cached = EVERY_GAP ? null : read(cache, key, owners, classes, fills);
         if (cached != null) return cached;
+        GAPS.clear();
 
         // per family: the other families' mod ids, and the ones some reference does not link to
         Map<LegacyVersion, Map<String, String>> unfit = new EnumMap<>(LegacyVersion.class);
@@ -224,6 +260,8 @@ public final class CrossVersionFit {
                 }
             }
         }
+        if (EVERY_GAP) for (String gap : new TreeSet<>(GAPS)) notes.add("cross-version gap: " + gap);
+        GAPS.clear();
         Result result = new Result(fit, owners, notes, implemented, classes, fills);
         write(cache, key, result);
         return result;
@@ -338,8 +376,7 @@ public final class CrossVersionFit {
                 LegacyJar target = jarOf.get(reflected);
                 if (target == null) continue;
                 for (LegacyModDecl mod : target.mods)
-                    bad.putIfAbsent(mod.legacyId.toLowerCase(Locale.ROOT), reflected.replace('/', '.') + " is reached by reflection (from "
-                            + entry.getName().replace(".class", "").replace('/', '.') + ")");
+                    gap(bad, mod, reflected.replace('/', '.') + " is reached by reflection (from " + entry.getName().replace(".class", "").replace('/', '.') + ")");
             }
             if (!referencesForeign(reader, bytes, buf, family, owners)) continue;
             ClassNode node = new ClassNode();
@@ -370,8 +407,7 @@ public final class CrossVersionFit {
                     if (target == null) continue;
                     for (LegacyModDecl mod : target.mods) used.add(mod.legacyId.toLowerCase(Locale.ROOT));
                     if (problem == null) continue;
-                    for (LegacyModDecl mod : target.mods)
-                        bad.putIfAbsent(mod.legacyId.toLowerCase(Locale.ROOT), problem + " (called from " + node.name.replace('/', '.') + ")");
+                    for (LegacyModDecl mod : target.mods) gap(bad, mod, problem + " (called from " + node.name.replace('/', '.') + ")");
                 }
             }
         }
@@ -381,20 +417,32 @@ public final class CrossVersionFit {
 
     /**
      * Whether every method that loads {@code owner} by name looks up only members it has, each in the plain shape a compiler writes
-     * ({@code Class.forName("...").getX("name", A.class, B.class)}); anything else is unproven.
+     * ({@code Class.forName("...").getX("name", A.class, B.class)}); anything else is unproven. A name no class-loading call takes (a coremod's
+     * target class, returned by its tweak) is data and fits, unless the class also loads classes by names it computes.
      */
     static boolean reflectionFits(ClassReader reader, String owner, Classes classes) {
         ClassNode node = new ClassNode();
         reader.accept(node, ClassReader.SKIP_FRAMES | ClassReader.SKIP_DEBUG);
-        boolean found = false;
+        // a class that loads classes by names it computes may load this one by its name: unproven
+        boolean loadsComputedNames = false;
+        for (MethodNode m : node.methods) {
+            for (AbstractInsnNode insn : m.instructions) {
+                if (insn instanceof MethodInsnNode mi && loadsClass(mi) && !(previous(insn) instanceof org.objectweb.asm.tree.LdcInsnNode)) loadsComputedNames = true;
+            }
+        }
+        boolean found = false, named = false;
         for (MethodNode m : node.methods) {
             boolean here = false;
             for (AbstractInsnNode insn : m.instructions) {
                 if (!(insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc) || !(ldc.cst instanceof String s) || !s.replace('.', '/').equals(owner)) continue;
+                named = true;
                 AbstractInsnNode next = insn.getNext();
-                if (!(next instanceof MethodInsnNode load) || !load.owner.equals("java/lang/Class") || !load.name.equals("forName") || !load.desc.startsWith("(Ljava/lang/String;)"))
-                    return false;
-                here = true;
+                if (next instanceof MethodInsnNode load && load.owner.equals("java/lang/Class") && load.name.equals("forName") && load.desc.startsWith("(Ljava/lang/String;)")) {
+                    here = true;
+                } else if (next instanceof MethodInsnNode load && loadsClass(load)) {
+                    return false; // loaded another way (a class loader's loadClass): unproven
+                }
+                // otherwise the name is data, not a reference (a coremod's target class, a log line): it cannot fail to link
             }
             if (!here) continue;
             boolean any = false;
@@ -425,7 +473,19 @@ public final class CrossVersionFit {
             if (!any) return false;
             found = true;
         }
-        return found;
+        return found || named && !loadsComputedNames;
+    }
+
+    /** {@code Class.forName(name...)} or a class loader's {@code loadClass(name...)}. */
+    private static boolean loadsClass(MethodInsnNode mi) {
+        if (!mi.desc.startsWith("(Ljava/lang/String;")) return false;
+        return mi.owner.equals("java/lang/Class") && mi.name.equals("forName") || mi.name.equals("loadClass") || mi.name.equals("findClass");
+    }
+
+    private static AbstractInsnNode previous(AbstractInsnNode insn) {
+        AbstractInsnNode p = insn.getPrevious();
+        while (p != null && p.getOpcode() < 0) p = p.getPrevious(); // labels and line numbers
+        return p;
     }
 
     private static boolean has(String owner, String finder, String name, String types, Classes classes) {

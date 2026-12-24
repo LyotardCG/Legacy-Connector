@@ -37,4 +37,25 @@ public final class CommandArgumentValidation {
         }
         return s;
     }
+
+    private static final java.util.Set<Class<?>> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * What the command tree sends for {@code argument}: null when its type is registered (or belongs to Minecraft, NeoForge or a native mod: those stay as
+     * they are and fail as they would); for a translated mod's type that was never registered, a word argument. Minecraft 1.18.2 sent such a type with an
+     * empty name ("will not be sent to client") and the player still joined; 1.21.1 refuses the whole command tree, so nobody could join (QuarryPlus's
+     * selector argument in the ATM 7 pack). The server parses the command with the mod's own type; the client only completes it as one word. Logged once
+     * per class.
+     */
+    public static com.mojang.brigadier.arguments.ArgumentType<?> unregisteredFallback(com.mojang.brigadier.arguments.ArgumentType<?> argument) {
+        if (argument == null) return null;
+        Class<?> c = argument.getClass();
+        if (net.minecraft.commands.synchronization.ArgumentTypeInfos.isClassRecognized(c) || !deferredToModLoading(c)) return null;
+        if (REPORTED.add(c)) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Commands").warn(
+                    "Argument type {} of mod {} was never registered; its command nodes are sent to clients as a word argument (Minecraft 1.18.2 sent "
+                            + "them without a type)", c.getName(), c.getModule().getName());
+        }
+        return com.mojang.brigadier.arguments.StringArgumentType.word();
+    }
 }

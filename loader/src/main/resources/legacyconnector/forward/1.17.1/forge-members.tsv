@@ -132,3 +132,17 @@ net/minecraftforge/client/event/RenderWorldLastEvent	getPartialTicks	getPartialT
 net/minecraftforge/client/event/TextureStitchEvent	getMap	getAtlas	hand
 net/minecraftforge/client/event/TextureStitchEvent$Post	getMap	getAtlas	hand
 net/minecraftforge/client/event/TextureStitchEvent$Pre	getMap	getAtlas	hand
+# mc1165-render (2026-12-18): Forge 38 named the mod pack lookup getPackFor (Forge 36/37 getResourcePackFor)
+net/minecraftforge/fmllegacy/packs/ResourcePackLoader	getResourcePackFor	getPackFor	hand
+# the item frame and block overlay render events' getters as Forge 40 names them (Forge 40.3.12 checked; NeoForge 21.1 has the same)
+# RenderNameplateEvent (RenderNameTagEvent from Forge 41) getters Forge 37 renamed (checked against Forge 36.2.42 and 40.3.12)
+net/minecraftforge/client/event/RenderNameplateEvent	getMatrixStack	getPoseStack	hand
+net/minecraftforge/client/event/RenderNameplateEvent	getRenderTypeBuffer	getMultiBufferSource	hand
+net/minecraftforge/client/event/RenderNameplateEvent	getPartialTicks	getPartialTick	hand
+net/minecraftforge/client/event/RenderItemInFrameEvent	getItem	getItemStack	hand
+net/minecraftforge/client/event/RenderItemInFrameEvent	getEntityItemFrame	getItemFrameEntity	hand
+net/minecraftforge/client/event/RenderItemInFrameEvent	getMatrix	getPoseStack	hand
+net/minecraftforge/client/event/RenderItemInFrameEvent	getBuffers	getMultiBufferSource	hand
+net/minecraftforge/client/event/RenderItemInFrameEvent	getLight	getPackedLight	hand
+net/minecraftforge/client/event/RenderBlockOverlayEvent	getMatrixStack	getPoseStack	hand
+net/minecraftforge/client/event/RenderBlockOverlayEvent	getBlockForOverlay	getBlockState	hand

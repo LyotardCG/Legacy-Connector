@@ -308,6 +308,10 @@ public class BlockStateContainer {
             if (v == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
                 return (T) p.mcc$valueOf(getBlock().getMetaFromState(this));
             }
+            if (v == null && getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
+                Comparable<?> known = vb.mcc$classValue(this, property);
+                if (known != null) return (T) known;
+            }
             if (v == null) {
                 // a vanilla block carries no properties here: the first allowed value stands in (a state read must not fail loading)
                 var allowed = property == null ? null : property.getAllowedValues();
@@ -321,6 +325,11 @@ public class BlockStateContainer {
             Comparable<?> current = property == null ? null : values.get(property);
             if (current == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
                 return getBlock().getStateFromMeta(p.mcc$metaOf(value));
+            }
+            if (current == null && getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
+                // a property of the vanilla block's 1.12 class (BlockTorch.FACING on Blocks.TORCH): that class's metadata for the value
+                IBlockState known = vb.mcc$withClassProperty(this, property, value);
+                if (known != null) return known;
             }
             if (current == null) return this; // vanilla blocks carry no properties here: the state stays as it is
             if (current.equals(value)) return this;
@@ -379,7 +388,24 @@ public class BlockStateContainer {
 
         @Override
         public String toString() {
-            return block.getRegistryName() + values.toString();
+            // 1.12's BlockStateBase.toString: name[prop=propertyName(value),...] (BuildCraft keys its schematics by it: toString() of an enum value would merge the quartz pillars)
+            StringBuilder sb = new StringBuilder().append(block.getRegistryName());
+            if (!values.isEmpty()) {
+                sb.append('[');
+                boolean first = true;
+                for (var e : values.entrySet()) {
+                    if (!first) sb.append(',');
+                    first = false;
+                    sb.append(e.getKey().getName()).append('=').append(valueName(e.getKey(), e.getValue()));
+                }
+                sb.append(']');
+            }
+            return sb.toString();
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static String valueName(legacyconnector.v1_12_2.net.minecraft.block.properties.IProperty property, Comparable value) {
+            return property.getName(value);
         }
     }
 }

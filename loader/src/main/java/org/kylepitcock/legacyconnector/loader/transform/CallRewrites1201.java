@@ -95,6 +95,9 @@ public final class CallRewrites1201 {
     private static final Map<String, String[]> STATICS = Map.of(
             "net/neoforged/bus/api/IEventBus.post(Lnet/neoforged/bus/api/Event;)Z",
             new String[] {"post", "(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;)Z"},
+            // the same call on Forge's concrete bus class (a mod that made its own EventBus, e.g. through BusBuilder, and calls it directly)
+            "net/neoforged/bus/EventBus.post(Lnet/neoforged/bus/api/Event;)Z",
+            new String[] {"post", "(Lnet/neoforged/bus/api/IEventBus;Lnet/neoforged/bus/api/Event;)Z"},
             "net/minecraft/server/level/ServerPlayer.awardRecipesByKey([Lnet/minecraft/resources/ResourceLocation;)V",
             new String[] {"awardRecipesByKey", "(Lnet/minecraft/server/level/ServerPlayer;[Lnet/minecraft/resources/ResourceLocation;)V"});
 
@@ -136,13 +139,104 @@ public final class CallRewrites1201 {
      * {@code StemGrownBlock} is gone: mods' fruit blocks extend a stand-in, but vanilla's melon and pumpkin are plain blocks, so
      * {@code (StemGrownBlock) Blocks.MELON} cannot be cast to it. Where such a value is only used as a fruit (the stem constructors,
      * {@code getStem}/{@code getAttachedStem}), the cast becomes a cast to {@code Block}. The constructor descriptor then names {@code Block},
-     * which the call table turns into 1.21.1's resource keys.
+     * which the call table turns into 1.21.1's resource keys. A type test {@code instanceof StemGrownBlock} asks {@code Round10Compat.isStemGrown}, so
+     * the melon and pumpkin pass it as they did in 1.20.1 (a machine that renders a stem crop checks its fruit block with it).
      */
     private static int rewriteStemGrownBlock(ClassNode node) {
         int rewritten = 0;
         for (MethodNode method : node.methods) {
-            if (method.instructions == null || method.instructions.size() == 0) continue;
+            rewritten += stemGrownCalls(method);
+        }
+        return rewritten + retypeStemGrown(node);
+    }
+
+    private static final String STEM_GROWN_DESC = "L" + STEM_GROWN + ";";
+
+    private static String stemGrownAsBlock(String desc) {
+        return desc == null || !desc.contains(STEM_GROWN_DESC) ? desc : desc.replace(STEM_GROWN_DESC, "L" + BLOCK + ";");
+    }
+
+    /**
+     * A value of type {@code StemGrownBlock} (a field, a parameter, a cast kept in a local) is a {@code Block} in the translated code: vanilla's melon
+     * and pumpkin, which mods keep in such fields, are not instances of the stand-in. The calls on it are the helpers' ({@code getStem},
+     * {@code getAttachedStem}) or {@code Block}'s own methods. A mod's own subclass still extends the stand-in (its constructor and super calls keep it).
+     */
+    private static int retypeStemGrown(ClassNode node) {
+        int rewritten = 0;
+        for (var field : node.fields) {
+            String desc = stemGrownAsBlock(field.desc);
+            if (!desc.equals(field.desc)) {
+                field.desc = desc;
+                field.signature = stemGrownAsBlock(field.signature);
+                rewritten++;
+            }
+        }
+        for (MethodNode method : node.methods) {
+            String desc = stemGrownAsBlock(method.desc);
+            if (!desc.equals(method.desc)) {
+                method.desc = desc;
+                method.signature = stemGrownAsBlock(method.signature);
+                rewritten++;
+            }
+            if (method.localVariables != null) {
+                for (var local : method.localVariables) {
+                    local.desc = stemGrownAsBlock(local.desc);
+                    local.signature = stemGrownAsBlock(local.signature);
+                }
+            }
+            if (method.instructions == null) continue;
+            for (AbstractInsnNode in : method.instructions.toArray()) {
+                if (in instanceof FieldInsnNode field) {
+                    String d = stemGrownAsBlock(field.desc);
+                    if (!d.equals(field.desc)) {
+                        field.desc = d;
+                        rewritten++;
+                    }
+                } else if (in instanceof MethodInsnNode call) {
+                    String d = stemGrownAsBlock(call.desc);
+                    if (!d.equals(call.desc)) {
+                        call.desc = d;
+                        rewritten++;
+                    }
+                    // a Block method called on a StemGrownBlock-typed value: the value is a Block now
+                    if (call.owner.equals(STEM_GROWN) && call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
+                        call.owner = BLOCK;
+                        rewritten++;
+                    }
+                } else if (in instanceof TypeInsnNode type && (type.getOpcode() == Opcodes.CHECKCAST || type.getOpcode() == Opcodes.ANEWARRAY)) {
+                    String d = type.desc.equals(STEM_GROWN) ? BLOCK : stemGrownAsBlock(type.desc);
+                    if (!d.equals(type.desc)) {
+                        type.desc = d;
+                        rewritten++;
+                    }
+                } else if (in instanceof org.objectweb.asm.tree.FrameNode frame) {
+                    retypeFrame(frame.local);
+                    retypeFrame(frame.stack);
+                } else if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy) {
+                    indy.desc = stemGrownAsBlock(indy.desc);
+                }
+            }
+        }
+        return rewritten;
+    }
+
+    private static void retypeFrame(java.util.List<Object> types) {
+        if (types == null) return;
+        for (int i = 0; i < types.size(); i++) {
+            if (STEM_GROWN.equals(types.get(i))) types.set(i, BLOCK);
+        }
+    }
+
+    private static int stemGrownCalls(MethodNode method) {
+        int rewritten = 0;
+        if (method.instructions != null && method.instructions.size() > 0) {
             for (AbstractInsnNode instruction : method.instructions.toArray()) {
+                if (instruction instanceof TypeInsnNode test && test.getOpcode() == Opcodes.INSTANCEOF && test.desc.equals(STEM_GROWN)) {
+                    // block instanceof StemGrownBlock: true for vanilla's melon and pumpkin too, as in 1.20.1 (Round10Compat.isStemGrown)
+                    method.instructions.set(test, new MethodInsnNode(Opcodes.INVOKESTATIC, STEM_HELPERS, "isStemGrown", "(Ljava/lang/Object;)Z", false));
+                    rewritten++;
+                    continue;
+                }
                 if (!(instruction instanceof MethodInsnNode call)) continue;
                 if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
                         && (call.owner.equals(STEM_BLOCK) || call.owner.equals(ATTACHED_STEM_BLOCK))
@@ -346,7 +440,10 @@ public final class CallRewrites1201 {
         return rewritten;
     }
 
-    /** {@code Enum.valueOf(Class, String)} by name (reflective mods): constants 1.21.1 renamed resolve through the helper. */
+    /**
+     * {@code Enum.valueOf(Class, String)} by name (reflective mods) and a renamed enum's own {@code valueOf(String)}: constants 1.21.1 renamed resolve
+     * through the helper.
+     */
     private static int rewriteEnumValueOf(ClassNode node) {
         int n = 0;
         for (MethodNode m : node.methods) {
@@ -357,11 +454,27 @@ public final class CallRewrites1201 {
                     c.owner = HELPERS;
                     c.name = "enumValueOf";
                     n++;
+                } else if (in instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESTATIC && "valueOf".equals(c.name)
+                        && RENAMED_ENUMS.contains(c.owner) && ("(Ljava/lang/String;)L" + c.owner + ";").equals(c.desc)
+                        && !c.owner.equals(node.name)) {
+                    // Operation.valueOf(json.get("operation")) (Apotheosis affixes): the enum's own valueOf with an old name
+                    m.instructions.insertBefore(c, new org.objectweb.asm.tree.LdcInsnNode(org.objectweb.asm.Type.getObjectType(c.owner)));
+                    m.instructions.insertBefore(c, new org.objectweb.asm.tree.InsnNode(Opcodes.SWAP));
+                    m.instructions.insertBefore(c, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, "enumValueOf",
+                            "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;", false));
+                    org.objectweb.asm.tree.TypeInsnNode cast = new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, c.owner);
+                    m.instructions.set(c, cast);
+                    in = cast;
+                    n++;
                 }
             }
         }
         return n;
     }
+
+    /** The vanilla enums whose constants 1.21.1 renamed ({@code Compat1201.ENUM_RENAMES}). */
+    private static final java.util.Set<String> RENAMED_ENUMS = java.util.Set.of(ATTRIBUTE_MODIFIER_OPERATION, EQUIPMENT_SLOT_TYPE,
+            "net/minecraft/world/level/storage/loot/LootContext$EntityTarget");
 
     /** {@code Enum.name()} (also on the renamed enums themselves): constants 1.21.1 renamed keep their 1.20.1 name. */
     private static int rewriteEnumName(ClassNode node) {
@@ -393,7 +506,100 @@ public final class CallRewrites1201 {
     /** Anonymous subclasses of NeoForge's now final {@code CompoundIngredient} that only open its constructor (a Forge 1.20.1 idiom). */
     static final String COMPOUND = "net/neoforged/neoforge/common/crafting/CompoundIngredient";
 
-    /** {@code compoundSubclasses}: the mod's classes that extend {@link #COMPOUND}; {@code new Sub(list)} becomes the factory call. */
+    /**
+     * {@code compoundSubclasses}: the classes that extend {@link #COMPOUND}, the jar's own and those of the other jars of the set (a library's subclass
+     * used by its dependents: Mantle's CompoundIngredient, called by Tinkers' Construct); {@code new Sub(list)} becomes the factory call.
+     */
+    static final String INGREDIENT = "net/minecraft/world/item/crafting/Ingredient";
+
+    /**
+     * A mod's subclass of the compound ingredient that only opened its constructor, often with a factory of its own
+     * ({@code static Sub of(Ingredient... parts) { return new Sub(Arrays.asList(parts)); }}, Forge 36 to 47). NeoForge's compound ingredient is a final
+     * record carried by a plain {@code Ingredient}, so {@code new Sub(list)} is built through the factory ({@link #apply(ClassNode, java.util.Set)}) and
+     * the subclass's type becomes {@code Ingredient} wherever the jar names it as a type: method and field descriptors, casts, arrays, frames and local
+     * variables. The class itself keeps its static methods and extends {@code Object} (it can no longer extend a final class); its constructor is never
+     * called any more.
+     */
+    static int retypeCompoundSubclasses(ClassNode node, java.util.Set<String> compoundSubclasses) {
+        return compoundSubclasses.isEmpty() ? 0 : retypeCompoundSubclasses(node, (java.util.function.Predicate<String>) compoundSubclasses::contains);
+    }
+
+    private static final java.util.regex.Pattern OBJECT_TYPE = java.util.regex.Pattern.compile("L([^;<]+)([;<])");
+
+    static int retypeCompoundSubclasses(ClassNode node, java.util.function.Predicate<String> compoundSubclasses) {
+        int[] n = {0};
+        java.util.function.UnaryOperator<String> desc = d -> {
+            if (d == null || d.indexOf('L') < 0) return d;
+            java.util.regex.Matcher m = OBJECT_TYPE.matcher(d);
+            StringBuilder out = null;
+            int last = 0;
+            while (m.find()) {
+                if (!compoundSubclasses.test(m.group(1))) continue;
+                if (out == null) out = new StringBuilder(d.length());
+                out.append(d, last, m.start()).append('L').append(INGREDIENT).append(m.group(2));
+                last = m.end();
+            }
+            if (out == null) return d;
+            n[0]++;
+            return out.append(d, last, d.length()).toString();
+        };
+        java.util.function.UnaryOperator<Object> frameType = t -> t instanceof String s && compoundSubclasses.test(s) ? INGREDIENT : t;
+        if (COMPOUND.equals(node.superName)) {
+            node.superName = "java/lang/Object";
+            for (MethodNode m : node.methods) {
+                if (!m.name.equals("<init>") || m.instructions == null) continue;
+                for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                    if (in instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(COMPOUND) && call.name.equals("<init>")) {
+                        // drop the super constructor's arguments (one list), keep the receiver for Object's
+                        InsnList drop = new InsnList();
+                        for (org.objectweb.asm.Type ignored : org.objectweb.asm.Type.getArgumentTypes(call.desc)) drop.add(new InsnNode(Opcodes.POP));
+                        m.instructions.insertBefore(call, drop);
+                        call.owner = "java/lang/Object";
+                        call.desc = "()V";
+                        n[0]++;
+                    }
+                }
+            }
+        }
+        for (org.objectweb.asm.tree.FieldNode f : node.fields) {
+            f.desc = desc.apply(f.desc);
+            f.signature = desc.apply(f.signature);
+        }
+        for (MethodNode m : node.methods) {
+            m.desc = desc.apply(m.desc);
+            m.signature = desc.apply(m.signature);
+            if (m.localVariables != null) {
+                for (org.objectweb.asm.tree.LocalVariableNode v : m.localVariables) {
+                    v.desc = desc.apply(v.desc);
+                    v.signature = desc.apply(v.signature);
+                }
+            }
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                if (in instanceof MethodInsnNode call) {
+                    call.desc = desc.apply(call.desc);
+                } else if (in instanceof org.objectweb.asm.tree.FieldInsnNode field) {
+                    field.desc = desc.apply(field.desc);
+                } else if (in instanceof TypeInsnNode type && type.getOpcode() != Opcodes.NEW) {
+                    if (compoundSubclasses.test(type.desc)) {
+                        // instanceof Sub stays: nothing is a Sub any more, as nothing built through the factory was one
+                        if (type.getOpcode() != Opcodes.INSTANCEOF) {
+                            type.desc = INGREDIENT;
+                            n[0]++;
+                        }
+                    } else {
+                        type.desc = desc.apply(type.desc);
+                    }
+                } else if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy) {
+                    indy.desc = desc.apply(indy.desc);
+                } else if (in instanceof org.objectweb.asm.tree.FrameNode frame) {
+                    if (frame.local != null) frame.local.replaceAll(frameType);
+                    if (frame.stack != null) frame.stack.replaceAll(frameType);
+                }
+            }
+        }
+        return n[0];
+    }
     /**
      * 1.20.1 accepted integer pixel dimensions for AmethystClusterBlock; 1.21.1
      * keeps the same height/xzOffset values as floats. At each exact legacy call,
@@ -442,6 +648,10 @@ public final class CallRewrites1201 {
     }
 
     static int apply(ClassNode node, java.util.Set<String> compoundSubclasses) {
+        return apply(node, (java.util.function.Predicate<String>) compoundSubclasses::contains);
+    }
+
+    static int apply(ClassNode node, java.util.function.Predicate<String> compoundSubclasses) {
         int n = rewritePalladiumPackMetadata(node)
                 + rewriteAmethystClusterConstructors(node)
                 + rewriteStemGrownBlock(node)
@@ -490,7 +700,7 @@ public final class CallRewrites1201 {
                         TypeInsnNode made = news.isEmpty() ? null : news.peek();
                         if (made != null && made.desc.equals(call.owner)) {
                             news.pop();
-                            if (compoundSubclasses.contains(call.owner) && call.desc.equals("(Ljava/util/List;)V") && made.getNext() != null && made.getNext().getOpcode() == Opcodes.DUP) {
+                            if (compoundSubclasses.test(call.owner) && call.desc.equals("(Ljava/util/List;)V") && made.getNext() != null && made.getNext().getOpcode() == Opcodes.DUP) {
                                 m.instructions.remove(made.getNext());
                                 m.instructions.remove(made);
                                 m.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, "compoundIngredient", "(Ljava/util/List;)Lnet/minecraft/world/item/crafting/Ingredient;", false));

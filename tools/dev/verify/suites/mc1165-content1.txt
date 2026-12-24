@@ -1,0 +1,5 @@
+# Minecraft 1.16.5: popular content mods from the 2026-12-20 top-80 survey (Waystones, Lootr, Comforts with Curios); jars in test-mods-1165/ (gitignored)
+1.16.5 Waystones_1.16.5
+1.16.5 lootr-1.16.5
+1.16.5 comforts-forge
+1.16.5 curios-forge

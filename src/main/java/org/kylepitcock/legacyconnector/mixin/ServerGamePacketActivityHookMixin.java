@@ -38,6 +38,8 @@ public abstract class ServerGamePacketActivityHookMixin {
     public ServerPlayer player;
 
     private void legacyconnector$active(java.util.function.Supplier<Object> packet) {
+        // the host's handling run again from inside a 1.6.4 handler override's super call: the hooks fired on the way in
+        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.reentering()) return;
         if (CoremodSitesWorld.PLAYER_PACKET.listed()) CoremodSitesWorld.playerPacket(player, packet);
     }
 

@@ -1,6 +1,8 @@
 package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.core.HolderLookup;
@@ -124,5 +126,41 @@ class RecipeIdPlaceholder1201Test {
         assertEquals(id, serializer.readId, "Forge 1.20.1 handed fromNetwork the recipe's own id, not a placeholder");
         assertEquals(id, RecipeCompat.getId(back));
         assertEquals(0, buf.readableBytes());
+    }
+
+    /** A legacy reader that catches its own failure and answers no recipe (a mod's reader logging "Error reading ... from packet"). */
+    public static final class NullAnsweringSerializer {
+        public void toNetwork(net.minecraft.network.FriendlyByteBuf buf, Recipe<?> recipe) {
+            buf.writeVarInt(7);
+        }
+
+        public Recipe<?> fromNetwork(ResourceLocation id, net.minecraft.network.FriendlyByteBuf buf) {
+            buf.readVarInt();
+            return null;
+        }
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void aNullAnswerOnASingleplayerConnectionTakesTheServersRecipe() {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("lctest", "null_answer");
+        net.minecraft.network.codec.StreamCodec codec = RecipeCompat.streamCodec(new NullAnsweringSerializer());
+        LegacyRecipe sent = new LegacyRecipe(id);
+        try {
+            LocalRecipes1201.localForTests = true;
+            var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY,
+                    net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            codec.encode(buf, sent);
+            assertSame(sent, codec.decode(buf), "the integrated server's recipe, as Forge 1.20.1's in-memory connection kept it");
+            assertEquals(0, buf.readableBytes());
+            LocalRecipes1201.localForTests = false;
+            var remote = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY,
+                    net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            codec.encode(remote, sent);
+            assertNull(codec.decode(remote), "a remote client: no recipe, as on Forge");
+        } finally {
+            LocalRecipes1201.localForTests = null;
+            LocalRecipes1201.clear();
+        }
     }
 }

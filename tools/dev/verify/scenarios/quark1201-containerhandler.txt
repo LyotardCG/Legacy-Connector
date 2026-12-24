@@ -1,0 +1,8 @@
+# Forge 1.19.2/1.20.1 gave every container block entity an item handler by default (BaseContainerBlockEntity.getCapability: an unsided InvWrapper),
+# so item pipes saw a mod's container that never answers the capability itself. The layer answers it again for hosted (non-vanilla) container
+# block entities, and NeoForge's block item handler lookup reaches it through the layer's bridge of legacy block entity types; a vanilla chest
+# keeps NeoForge's own handler.
+mods: 1.20.1 Zeta-1.0-30
+mods: 1.20.1 Quark-4.0-462
+wait 40
+expect ^CONTAINER slots=9 left=0 in=5 wrapper=\S+ chest=(?!none)\S+ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var BP=Java.type('net.minecraft.core.BlockPos');var CAP=Java.type('net.neoforged.neoforge.capabilities.Capabilities$ItemHandler').BLOCK;var IS=Java.type('net.minecraft.world.item.ItemStack');var y=lv.getMinBuildHeight()+4;var t=new BP(12,y,12);lv.setBlockAndUpdate(t,BR.BLOCK.get(RL.parse('quark:feeding_trough')).defaultBlockState());var c=new BP(14,y,12);lv.setBlockAndUpdate(c,Java.type('net.minecraft.world.level.block.Blocks').CHEST.defaultBlockState());var h=lv.getCapability(CAP,t,null);if(h==null)return 'CONTAINER none';var rest=h.insertItem(0,new IS(Java.type('net.minecraft.world.item.Items').WHEAT,5),false);var ch=lv.getCapability(CAP,c,null);return 'CONTAINER slots='+h.getSlots()+' left='+rest.getCount()+' in='+lv.getBlockEntity(t).getItem(0).getCount()+' wrapper='+h.getClass().getSimpleName()+' chest='+(ch==null?'none':ch.getClass().getSimpleName());}catch(x){return 'ERR '+x;}}})).join()

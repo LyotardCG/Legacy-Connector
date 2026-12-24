@@ -1,0 +1,23 @@
+# #323 Railcraft 6.15.2 for 1.4.7: every post block of the mod (wood, stone, metal and the 16 painted metal posts) is placed on a stone floor,
+# one row standing alone and one row of joined pairs, in daylight. Judge the shots: each post draws its centre column (and the rails between
+# joined posts) with its own texture; nothing is invisible. Railcraft's post renderer reads the world through Minecraft.theWorld, not the
+# block access it is given.
+mods: 1.4.7 Railcraft_1.4.7-6.15.2.0
+cmd /gamemode creative
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /fill -12 148 -6 30 148 10 minecraft:stone
+cmd /fill -12 149 -6 30 156 10 minecraft:air
+cmd /tp @s 9.5 151 -4.5 0 20
+wait 20
+expect ^POSTS [1-9] :: (function(){var BR=Java.type("net.minecraft.core.registries.BuiltInRegistries");var o=[];BR.BLOCK.keySet().forEach(function(k){var s=String(k);if(/^railcraft:/.test(s)&&/post/.test(s))o.push(s);});var r="POSTS "+o.length+" "+o.join(",");log.info(r);return r;})()
+expect ^PLACED [1-9] :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var BR=Java.type("net.minecraft.core.registries.BuiltInRegistries");var M=Java.type("org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore").META;var l=server.overworld();var ids=[];BR.BLOCK.keySet().forEach(function(k){var s=String(k);if(/^railcraft:/.test(s)&&/post/.test(s))ids.push(k);});ids.sort();var x=-10;var n=0;var o=[];ids.forEach(function(k){var b=BR.BLOCK.get(k);var st=b.defaultBlockState();var metas=st.hasProperty(M)?(/metal/.test(String(k))?16:3):1;for(var m=0;m<metas;m++){var s2=st.hasProperty(M)?st.setValue(M,java.lang.Integer.valueOf(m)):st;l.setBlockAndUpdate(new BP(x,149,0),s2);l.setBlockAndUpdate(new BP(x,149,4),s2);l.setBlockAndUpdate(new BP(x+1,149,4),s2);n++;x+=2;}o.push(String(k)+"x"+metas);});r="PLACED "+n+" "+o.join(",");});log.info(r);return r;})()
+wait 40
+shot posts-front
+look 300 35
+wait 10
+shot posts-angle
+cmd /tp @s 9.5 151 12.5 180 20
+wait 20
+shot posts-back
+logabsent RenderPost

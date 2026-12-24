@@ -15,13 +15,13 @@ public final class ToolViews {
         if (version == null) return List.of();
         List<Material> out = new ArrayList<>();
         switch (version) {
-            case V1_7_10, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_7_2 -> {
+            case V1_7_10, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2, V1_7_2 -> {
                 for (var m : legacyconnector.v1_7_10.net.minecraft.item.Item.ToolMaterial.values()) {
                     out.add(new Material(m.name(), m.getHarvestLevel(), m.getMaxUses(), m.getEfficiencyOnProperMaterial(), m.getDamageVsEntity(),
                             m.getEnchantability(), repair1710(m)));
                 }
             }
-            case V1_12_2, V1_11_2 -> {
+            case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> {
                 for (var m : legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial.values()) {
                     ItemStack repair = ItemStack.EMPTY;
                     try {

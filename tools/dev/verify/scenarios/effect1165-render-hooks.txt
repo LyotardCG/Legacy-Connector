@@ -1,0 +1,13 @@
+# 1.16.5 mob effects that draw their own icon through Forge 36's IForgeEffect.renderHUDEffect / renderInventoryEffect (Client1165.registerEffectHooks):
+# NeoForge asks the effect's client extensions (renderGuiIcon on the HUD, renderInventoryText in the inventory), which must run the mod's override.
+# Eidolon's Anchored effect binds its own texture (eidolon:textures/mob_effect/anchored.png) in both; each check starts with texture 0 bound and
+# expects the mod's texture afterwards. The HUD extension answers false, so the vanilla icon is still queued, as Forge 36 drew it.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh effect1165-render-hooks
+mods: 1.16.5 eidolon-0.2.7
+mods: 1.16.5 curios-forge-1.16.5-4.0.5.3
+cmd /effect give @s eidolon:anchored 600
+wait 40
+expect ^hud true inv true icon false$ :: (function(){ var RS=Java.type('com.mojang.blaze3d.systems.RenderSystem'); var RL=Java.type('net.minecraft.resources.ResourceLocation'); var GL11=Java.type('org.lwjgl.opengl.GL11'); var inst=null; var it=mc.player.getActiveEffects().iterator(); while (it.hasNext()) { var e=it.next(); if (String(e.getDescriptionId()).indexOf('eidolon')>=0) inst=e; } if (inst==null) return 'no effect'; var ext=Java.type('net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions').of(inst); var own=mc.getTextureManager().getTexture(RL.fromNamespaceAndPath('eidolon','textures/mob_effect/anchored.png')).getId(); var bound=function(){ return RS.getShaderTexture(0)==own || GL11.glGetInteger(32873)==own; }; var G=Java.type('net.minecraft.client.gui.GuiGraphics'); var g=new G(mc, mc.renderBuffers().bufferSource()); RS.setShaderTexture(0, 0); GL11.glBindTexture(3553, 0); var icon=ext.renderGuiIcon(inst, mc.gui, g, 10, 10, 0.0, 1.0); g.flush(); var hud=bound(); RS.setShaderTexture(0, 0); GL11.glBindTexture(3553, 0); var screen=new (Java.type('net.minecraft.client.gui.screens.inventory.InventoryScreen'))(mc.player); ext.renderInventoryText(inst, screen, g, 10, 40, 0); g.flush(); var inv=bound(); return 'hud '+hud+' inv '+inv+' icon '+icon; })()
+shot effect1165-render-hooks
+logabsent FATAL ERROR in native method

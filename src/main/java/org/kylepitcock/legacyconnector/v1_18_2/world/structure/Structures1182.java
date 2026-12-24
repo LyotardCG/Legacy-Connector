@@ -85,6 +85,34 @@ public final class Structures1182 {
         return manager.startsForStructure(section.chunk(), p);
     }
 
+    /**
+     * {@code ChunkGenerator.allConfigurations(registry, feature)} (1.18.2): the configured structures of a feature in the registry of configured
+     * structures (since 1.19 the registry of {@code Structure}s, which the stand-in is). The caller's code is typed for {@link ConfiguredStructureFeature1182}
+     * (a lambda over the stream casts to it), so for a view of a vanilla feature only the 1.18.2 structures of its type are given: 1.21.1's own structures
+     * of that type are no 1.18.2 configured features (noted once as degraded when there are some).
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static java.util.stream.Stream allConfigurations(net.minecraft.core.Registry registry, StructureFeature1182<?> feature) {
+        java.util.stream.Stream<Object> all = ((net.minecraft.core.Registry<Object>) registry).stream();
+        return configurationsOf(all, feature);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static java.util.stream.Stream configurationsOf(java.util.stream.Stream<?> structures, StructureFeature1182<?> feature) {
+        if (feature instanceof VanillaStructureFeature1182 vanilla) {
+            return structures.filter(s -> {
+                if (!(s instanceof net.minecraft.world.level.levelgen.structure.Structure structure) || structure.type() != vanilla.type()) return false;
+                if (s instanceof ConfiguredStructureFeature1182) return true;
+                org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.OTHER,
+                        "legacyconnector", "1.18.2 allConfigurations of a vanilla feature",
+                        () -> "A mod listed the configured structures of 1.18.2's " + vanilla.getRegistryName() + " feature; 1.21.1's own "
+                                + vanilla.getRegistryName() + " structures are no 1.18.2 configured features and are left out");
+                return false;
+            });
+        }
+        return structures.filter(s -> s instanceof ConfiguredStructureFeature1182<?> c && c.feature == feature);
+    }
+
     /** Registers 1.18.2's vanilla jigsaw features as structure types of the layer (their structures are written as data with these type ids). */
     public static void install(net.minecraftforge.eventbus.api.IEventBus layerBus) {
         layerBus.addListener((net.minecraftforge.registries.RegisterEvent e) -> e.register(net.minecraft.core.registries.Registries.STRUCTURE_TYPE, helper -> {
@@ -102,5 +130,38 @@ public final class Structures1182 {
     /** {@code StructureStart.getFeature()}: the 1.18.2 configured structure of the start, or null for a structure that is not one. */
     public static ConfiguredStructureFeature1182<?> getFeature(StructureStart start) {
         return start.getStructure() instanceof ConfiguredStructureFeature1182<?> c ? c : null;
+    }
+
+    /**
+     * 1.18.2's {@code StructureFeatures.register(key, structure)}: the structure goes into the built-in structure registry, the way 1.18.2's
+     * {@code BuiltinRegistries.register} put it there.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.minecraft.core.Holder<ConfiguredStructureFeature1182<?>> register(net.minecraft.resources.ResourceKey key,
+            ConfiguredStructureFeature1182 structure) {
+        net.minecraft.core.Registry registry = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.registry("STRUCTURES");
+        return (net.minecraft.core.Holder) org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.register(registry, key, structure);
+    }
+
+    private static final Map<net.minecraft.world.level.levelgen.structure.Structure, net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration>
+            FOREIGN_CONFIGS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** The configuration of a structure that is no 1.18.2 one: its own, equal to no other (1.18.2's vanilla structures had configurations no mod made). */
+    private static final class ForeignConfiguration implements net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration {
+    }
+
+    /**
+     * {@code ((ConfiguredStructureFeature) structure).config} (StructureFeatureRead1182Pass): a 1.18.2 structure's configuration; any other structure
+     * (vanilla's, a native mod's) has one of its own that matches no mod's, where the cast threw.
+     */
+    public static net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration configOf(
+            net.minecraft.world.level.levelgen.structure.Structure structure) {
+        if (structure instanceof ConfiguredStructureFeature1182<?> legacy) return legacy.config;
+        return FOREIGN_CONFIGS.computeIfAbsent(structure, s -> new ForeignConfiguration());
+    }
+
+    /** {@code configuredStructureFeature.biomes} (1.18.2's field; 1.19's {@code Structure.biomes()}): the biomes of any structure, the stand-in or not. */
+    public static net.minecraft.core.HolderSet<net.minecraft.world.level.biome.Biome> biomesOf(net.minecraft.world.level.levelgen.structure.Structure structure) {
+        return structure.biomes();
     }
 }

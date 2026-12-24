@@ -329,7 +329,6 @@ net/minecraft/core/registries/BuiltInRegistries	POTION	Lnet/minecraft/core/Defau
 net/minecraft/core/registries/BuiltInRegistries	PAINTING_VARIANT	Lnet/minecraft/core/DefaultedRegistry;	-	none	RoundCompat.paintingVariants
 # --- round 3 batch 8 (client)
 net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_LOCATION	Lnet/minecraft/client/resources/model/ModelResourceLocation;	MISSING_MODEL_VARIANT	-	-
-net/minecraft/client/gui/screens/Screen	BACKGROUND_LOCATION	Lnet/minecraft/resources/ResourceLocation;	MENU_BACKGROUND	-	-
 net/minecraft/client/gui/Gui	GUI_ICONS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	MiddleClientCompat.guiIcons
 net/neoforged/fml/common/EventBusSubscriber$Bus	FORGE	Lnet/neoforged/fml/common/EventBusSubscriber$Bus;	GAME	-	-
 net/minecraft/network/chat/ComponentContents	EMPTY	Lnet/minecraft/network/chat/ComponentContents;	-	none	RoundCompat.emptyContents
@@ -337,6 +336,7 @@ net/minecraft/world/item/crafting/CraftingBookCategory	CODEC	Lnet/minecraft/util
 net/minecraft/core/particles/ParticleTypes	AMBIENT_ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	MiscCompat.entityEffectParticle
 # --- round 4 batch 9
 net/minecraft/world/level/block/entity/BlockEntity	INFINITE_EXTENT_AABB	Lnet/minecraft/world/phys/AABB;	-	none	MiddleCompat.infiniteExtent
+net/neoforged/neoforge/common/extensions/IBlockEntityExtension	INFINITE_EXTENT_AABB	Lnet/minecraft/world/phys/AABB;	-	none	MiddleCompat.infiniteExtent
 net/neoforged/neoforge/common/Tags$Blocks	GLASS_WHITE	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.glassWhite
 net/neoforged/neoforge/common/Tags$Blocks	GLASS_ORANGE	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.glassOrange
 net/neoforged/neoforge/common/Tags$Blocks	GLASS_MAGENTA	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.glassMagenta
@@ -358,14 +358,6 @@ net/neoforged/neoforge/common/Tags$Items	HEADS	Lnet/minecraft/tags/TagKey;	-	non
 net/neoforged/neoforge/common/Tags$Biomes	IS_WATER	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.isWater
 net/minecraft/core/particles/BlockParticleOption	DESERIALIZER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
 net/minecraft/core/particles/ItemParticleOption	DESERIALIZER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
-net/minecraft/world/entity/animal/Chicken	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.chickenFood
-net/minecraft/world/entity/animal/Cat	TEMPT_INGREDIENT	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.catTempt
-net/minecraft/world/entity/animal/Ocelot	TEMPT_INGREDIENT	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.catTempt
-net/minecraft/world/entity/animal/Pig	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.pigFood
-net/minecraft/world/entity/animal/horse/AbstractHorse	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.horseFood
-net/minecraft/world/entity/monster/Strider	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.striderFood
-net/minecraft/world/entity/monster/Strider	TEMPT_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RoundCompat.striderTempt
-net/minecraft/world/entity/animal/Parrot	TAME_FOOD	Ljava/util/Set;	-	none	RoundCompat.parrotTameFood
 net/minecraft/advancements/critereon/NbtPredicate	ANY	Lnet/minecraft/advancements/critereon/NbtPredicate;	-	none	PredicateCompat.nbtAny
 net/minecraft/advancements/critereon/StatePropertiesPredicate	ANY	Lnet/minecraft/advancements/critereon/StatePropertiesPredicate;	-	none	PredicateCompat.stateAny
 net/minecraft/advancements/critereon/EnchantmentPredicate	NONE	[Lnet/minecraft/advancements/critereon/EnchantmentPredicate;	-	none	PredicateCompat.enchantmentNone
@@ -386,8 +378,10 @@ net/minecraft/client/renderer/entity/ItemRenderer	SPYGLASS_IN_HAND_MODEL	Lorg/ky
 net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_LOCATION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	MISSING_MODEL_VARIANT	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
 net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_VARIANT	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
 net/minecraft/world/level/gameevent/GameEvent	ENTITY_ROAR	Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_ACTION	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/client/renderer/RenderStateShard	POSITION_COLOR_TEX_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	Round9ClientCompat.positionColorTexShader
-net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	POSITION_COLOR_TEX_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	Round9ClientCompat.positionColorTexShader
+# DefaultVertexFormat.POSITION_COLOR_TEX (removed in 1.20.5): the layer's format in 1.20.1's element order (position, colour, uv); a reordered stand-in fed
+# programs of another order the wrong attributes
+com/mojang/blaze3d/vertex/DefaultVertexFormat	POSITION_COLOR_TEX	Lcom/mojang/blaze3d/vertex/VertexFormat;	-	none	PositionColorTexClient1201.format
+net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	POSITION_COLOR_TEX_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	PositionColorTexClient1201.shaderShard
 net/minecraft/client/gui/components/toasts/Toast	TEXTURE	Lnet/minecraft/resources/ResourceLocation;	-	none	Round9ClientCompat.toastTexture
 net/neoforged/neoforge/common/Tags$Items	GLASS_WHITE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
 net/neoforged/neoforge/common/Tags$Items	GLASS_ORANGE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
@@ -466,7 +460,9 @@ net/minecraft/world/inventory/InventoryMenu	TEXTURE_EMPTY_SLOTS	[Lnet/minecraft/
 net/minecraft/core/registries/BuiltInRegistries	ROOT_REGISTRY_NAME	Lnet/minecraft/resources/ResourceLocation;	-	none	Round11Compat.rootRegistryName
 net/minecraft/server/packs/FilePackResources	SPLITTER	Lcom/google/common/base/Splitter;	-	none	Round11ClientCompat.filePackSplitter
 net/minecraft/server/level/ChunkHolder	UNLOADED_LEVEL_CHUNK	Lcom/mojang/datafixers/util/Either;	-	none	Round11Compat.unloadedLevelChunk
+net/minecraft/server/level/ChunkHolder	UNLOADED_CHUNK	Lcom/mojang/datafixers/util/Either;	-	none	Round11Compat.unloadedChunk
 net/minecraft/client/gui/components/AbstractWidget	WIDGETS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	Round12ClientCompat.widgetsLocation
+net/minecraft/client/gui/screens/inventory/tooltip/ClientBundleTooltip	TEXTURE_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	Round12ClientCompat.bundleLocation
 net/minecraft/world/item/ArmorItem	ARMOR_MODIFIER_UUID_PER_TYPE	Ljava/util/EnumMap;	-	none	Round12Compat.armorModifierUuids
 net/minecraft/world/level/block/entity/Hopper	INSIDE	Lnet/minecraft/world/phys/shapes/VoxelShape;	-	none	Round12Compat.hopperInside
 net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_ARMOR_GLINT_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_ARMOR_ENTITY_GLINT_SHADER	-	-
@@ -476,6 +472,9 @@ net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	RENDERTYPE_GLINT
 # --- round 15 client
 net/minecraft/client/gui/components/AbstractWidget	ACCESSIBILITY_TEXTURE	Lnet/minecraft/resources/ResourceLocation;	-	none	Round15ClientCompat.accessibilityTexture
 net/minecraft/client/gui/screens/Screen	BACKGROUND_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	Round15ClientCompat.screenBackground
+net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	LIGHT_DIRT_BACKGROUND	Lnet/minecraft/resources/ResourceLocation;	-	none	MenuBackgrounds1201.lightDirtBackground
+net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	HEADER_SEPERATOR	Lnet/minecraft/resources/ResourceLocation;	-	none	MenuBackgrounds1201.headerSeparator
+net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	FOOTER_SEPERATOR	Lnet/minecraft/resources/ResourceLocation;	-	none	MenuBackgrounds1201.footerSeparator
 net/minecraft/client/gui/screens/TitleScreen	PANORAMA_OVERLAY	Lnet/minecraft/resources/ResourceLocation;	-	none	Round15ClientCompat.panoramaOverlay
 net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_TRANSLUCENT_SHADER	-	-
 net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_TRANSLUCENT_SHADER	-	-
@@ -515,3 +514,52 @@ net/neoforged/neoforge/fluids/FluidStack	CODEC	Lcom/mojang/serialization/Codec;	
 net/neoforged/fml/loading/FMLEnvironment	naming	Ljava/lang/String;	-	none	legacyconnector/v1_20_1/Early1201.naming
 # public in Forge 1.20.1, private in NeoForge 1.21.1
 net/neoforged/neoforge/client/model/data/MultipartModelData	PROPERTY	Lnet/neoforged/neoforge/client/model/data/ModelProperty;	-	none	LegacyMultipartBuilder.multipartProperty
+# --- ATM8 client gaps: shader shards gone since 1.20.5 (read as null, a mod's render type failed its class initializer: pack client run 31). The
+# block program (BLOCK format) -> rendertype_translucent (same format and samplers); new_entity -> rendertype_entity_translucent (NEW_ENTITY format)
+net/minecraft/client/renderer/RenderStateShard	BLOCK_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_TRANSLUCENT_SHADER	-	-
+net/minecraft/client/renderer/RenderStateShard	NEW_ENTITY_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_ENTITY_TRANSLUCENT_SHADER	-	-
+net/minecraft/client/renderer/RenderStateShard	POSITION_COLOR_TEX_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	PositionColorTexClient1201.shaderShard
+# --- END ATM8 client gaps
+# Forge's static brewing recipe list (a static @Accessor reads it); NeoForge keeps a registry per server: the layer's list of legacy brewing recipes
+net/neoforged/neoforge/common/brewing/BrewingRecipeRegistry	recipes	Ljava/util/List;	-	none	LegacyBrewing.recipes
+# Forge tool tags with no NeoForge name (forge-members.tsv renames bows, crossbows, fishing rods, shields): vanilla's tags for the five vanilla tool kinds, c:tools/spear for tridents
+net/neoforged/neoforge/common/Tags$Items	TOOLS_SWORDS	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.SWORDS	-	-
+net/neoforged/neoforge/common/Tags$Items	TOOLS_AXES	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.AXES	-	-
+net/neoforged/neoforge/common/Tags$Items	TOOLS_PICKAXES	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.PICKAXES	-	-
+net/neoforged/neoforge/common/Tags$Items	TOOLS_SHOVELS	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.SHOVELS	-	-
+net/neoforged/neoforge/common/Tags$Items	TOOLS_HOES	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.HOES	-	-
+net/neoforged/neoforge/common/Tags$Items	TOOLS_TRIDENTS	Lnet/minecraft/tags/TagKey;	net/neoforged/neoforge/common/Tags$Items.TOOLS_SPEAR	-	-
+# CriteriaTriggers.ENCHANTED_ITEM read by a jar that extends the trigger (SubclassStandIns1201: typed as the stand-in): its kept replacement
+net/minecraft/advancements/CriteriaTriggers	ENCHANTED_ITEM	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantedItemTrigger;	-	none	MiscCompat.legacyEnchantedItemTrigger
+# soft-linked 1.19.2/1.20.1 constants (ATM8 link survey): renamed tag and chunk status; game events 1.19.3 merged (dispensers and pistons emit block (de)activate)
+net/minecraft/tags/BiomeTags	ONLY_ALLOWS_SNOW_AND_GOLD_RABBITS	Lnet/minecraft/tags/TagKey;	SPAWNS_GOLD_RABBITS	-	-
+net/minecraft/world/level/chunk/status/ChunkStatus	HEIGHTMAPS	Lnet/minecraft/world/level/chunk/status/ChunkStatus;	SPAWN	-	-
+net/minecraft/world/level/gameevent/GameEvent	DISPENSE_FAIL	Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/world/level/gameevent/GameEvent	PISTON_EXTEND	Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/world/level/gameevent/GameEvent	PISTON_CONTRACT	Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_DEACTIVATE	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/client/gui/screens/TitleScreen	MINECRAFT_LOGO	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/gui/components/LogoRenderer.MINECRAFT_LOGO	-	-
+net/minecraft/client/gui/screens/TitleScreen	MINECRAFT_EDITION	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/gui/components/LogoRenderer.MINECRAFT_EDITION	-	-
+# Style.FORMATTING_CODEC (1.20.1 probe): 1.21.1's style codec (adds the optional click/hover events)
+net/minecraft/network/chat/Style	FORMATTING_CODEC	Lcom/mojang/serialization/Codec;	-	none	CallGaps1201.styleFormattingCodec
+# DefaultVertexFormat.BLIT_SCREEN: 1.20.1 had position, uv, colour; 1.21.1's is position only. The layer's format in 1.20.1's order (BlitScreenClient1201)
+com/mojang/blaze3d/vertex/DefaultVertexFormat	BLIT_SCREEN	Lcom/mojang/blaze3d/vertex/VertexFormat;	-	none	BlitScreenClient1201.format
+# the looting chance condition became the enchanted-bonus chance (1.21; the data converter turns random_chance_with_looting into it): a type comparison finds it
+net/minecraft/world/level/storage/loot/predicates/LootItemConditions	RANDOM_CHANCE_WITH_LOOTING	Lnet/minecraft/world/level/storage/loot/predicates/LootItemConditionType;	RANDOM_CHANCE_WITH_ENCHANTED_BONUS	-	-
+net/minecraft/advancements/critereon/BlockPredicate	ANY	Lnet/minecraft/advancements/critereon/BlockPredicate;	-	none	PredicateGaps1201.blockAny
+net/minecraft/advancements/critereon/FluidPredicate	ANY	Lnet/minecraft/advancements/critereon/FluidPredicate;	-	none	PredicateGaps1201.fluidAny
+net/minecraft/advancements/critereon/LightPredicate	ANY	Lnet/minecraft/advancements/critereon/LightPredicate;	-	none	PredicateGaps1201.lightAny
+# Forge 1.20.1 Potions.EMPTY_ID (the empty potion's key; 1.21 has no empty potion) and SharedConstants.DATA_FIX_TYPES_TO_OPTIMIZE (gone since 1.20.5)
+net/minecraft/world/item/alchemy/Potions	EMPTY_ID	Lnet/minecraft/resources/ResourceKey;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.emptyPotionId
+net/minecraft/SharedConstants	DATA_FIX_TYPES_TO_OPTIMIZE	Ljava/util/Set;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.dataFixTypesToOptimize
+# 1.20.1 Sheep.COLORARRAY_BY_COLOR (wool colours as float[] fractions; 1.21.1 COLOR_BY_DYE ints): a live view, put recolours the wool (DyeColors1201)
+net/minecraft/world/entity/animal/Sheep	COLORARRAY_BY_COLOR	Ljava/util/Map;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/DyeColors1201.sheepColorArrays
+# HttpUtil.DOWNLOAD_EXECUTOR (gone since 1.20.3): a listening view of the non-critical I/O pool
+net/minecraft/util/HttpUtil	DOWNLOAD_EXECUTOR	Lcom/google/common/util/concurrent/ListeningExecutorService;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.downloadExecutor
+# 1.21 dropped minecraft:music_discs (jukebox songs); NeoForge's c:music_discs holds the same discs
+net/minecraft/tags/ItemTags	MUSIC_DISCS	Lnet/minecraft/tags/TagKey;	net/neoforged/neoforge/common/Tags$Items.MUSIC_DISCS	-	-
+# ChunkStatus.POST_FEATURES (the heightmaps a chunk keeps after features; 1.20.1 and older): 1.21.1 names the same set FINAL_HEIGHTMAPS
+net/minecraft/world/level/chunk/status/ChunkStatus	POST_FEATURES	Ljava/util/EnumSet;	FINAL_HEIGHTMAPS	-	-
+# 1.20.1 ItemTags.TOOLS (minecraft:tools): gone in 1.21.1; the layer ships the tag with its 1.20.1 contents (data/minecraft/tags/item/tools.json)
+net/minecraft/tags/ItemTags	TOOLS	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.tools
+# SET_NBT became SET_CUSTOM_DATA (1.20.5, item components)
+net/minecraft/world/level/storage/loot/functions/LootItemFunctions	SET_NBT	Lnet/minecraft/world/level/storage/loot/functions/LootItemFunctionType;	SET_CUSTOM_DATA	-	-

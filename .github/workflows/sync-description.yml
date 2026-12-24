@@ -38,7 +38,7 @@ jobs:
       # edits description.md (py -3 tools/release/render_description.py <platform> .github/description/<platform>.md).
       - name: Publish the rendered pages to the site-data branch
         if: github.ref == 'refs/heads/master'
-        run: bash tools/compat/site_data.sh push "Rendered description pages of ${{ github.sha }}"
+        run: bash tools/compat/site_data.sh push-pages "Rendered description pages of ${{ github.sha }}"   # pages only: this checkout's data files are master's older copies
 
       - name: Update Modrinth
         env:

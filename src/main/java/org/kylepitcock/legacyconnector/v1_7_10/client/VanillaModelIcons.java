@@ -46,6 +46,30 @@ public final class VanillaModelIcons {
     private static final ConcurrentHashMap<Long, String> ITEM_CACHE = new ConcurrentHashMap<>();
 
     /** The 1.7.10 icon name of a vanilla item's render pass: the sprite of that layer of its modern model (layer 0 if it has fewer). */
+    private static final ConcurrentHashMap<Long, String> SPRITE_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * The modern sprite id ("extrabotany:item/lens_smelt") of render pass {@code pass} of an item's baked model, for items no 1.7.10 name
+     * stands for (another version's mod items a legacy renderer draws: a 1.12.2 add-on's lens on a 1.7.10 spreader). Null before the bake.
+     */
+    public static String itemSprite(net.minecraft.world.item.Item item, int pass) {
+        if (item == null || item == net.minecraft.world.item.Items.AIR) return null;
+        long key = (long) net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item) << 4 | (pass & 15);
+        String cached = SPRITE_CACHE.get(key);
+        if (cached != null) return cached.isEmpty() ? null : cached;
+        var renderer = Minecraft.getInstance().getItemRenderer();
+        var model = renderer == null ? null : renderer.getItemModelShaper().getItemModel(item);
+        if (model == null || model == Minecraft.getInstance().getModelManager().getMissingModel()) return null;
+        java.util.List<net.minecraft.client.renderer.texture.TextureAtlasSprite> layers = new java.util.ArrayList<>();
+        for (BakedQuad q : model.getQuads(null, null, RandomSource.create(42L), ModelData.EMPTY, null)) {
+            if (!layers.contains(q.getSprite())) layers.add(q.getSprite());
+        }
+        var sprite = layers.isEmpty() ? model.getParticleIcon(ModelData.EMPTY) : layers.get(Math.min(pass, layers.size() - 1));
+        String id = sprite == null ? null : sprite.contents().name().toString();
+        SPRITE_CACHE.put(key, id == null ? NONE : id);
+        return id;
+    }
+
     public static String itemName(net.minecraft.world.item.Item item, int pass) {
         if (item == null || item == net.minecraft.world.item.Items.AIR) return null;
         long key = (long) net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item) << 4 | (pass & 15);

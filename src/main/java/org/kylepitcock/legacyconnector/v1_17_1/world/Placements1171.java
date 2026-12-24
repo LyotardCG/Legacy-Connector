@@ -13,7 +13,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.stream.Stream;
 
-/** The two 1.17 decorators 1.18 dropped, as placement modifiers of the layer ({@code legacyconnector:heightmap_spread_double_1171}, {@code spread_32_above_1171}). */
+/** The two 1.17 decorators 1.18 dropped and mods' own decorators, as placement modifiers of the layer ({@code legacyconnector:heightmap_spread_double_1171}, {@code spread_32_above_1171}, {@code mod_decorator_1171}). */
 public final class Placements1171 {
     private Placements1171() {
     }
@@ -21,13 +21,71 @@ public final class Placements1171 {
     public static final PlacementModifierType<HeightmapSpreadDouble> HEIGHTMAP_SPREAD_DOUBLE = () -> HeightmapSpreadDouble.CODEC;
     public static final PlacementModifierType<Spread32Above> SPREAD_32_ABOVE = () -> Spread32Above.CODEC;
     public static final PlacementModifierType<ModDecorator> MOD_DECORATOR = () -> ModDecorator.CODEC;
+    public static final PlacementModifierType<ProbabilityFilter> PROBABILITY = () -> ProbabilityFilter.CODEC;
+    public static final PlacementModifierType<StateConditions> STATE_CONDITIONS = () -> StateConditions.CODEC;
 
     static void register(IEventBus modBus) {
         DeferredRegister<PlacementModifierType<?>> types = DeferredRegister.create(Registries.PLACEMENT_MODIFIER_TYPE, "legacyconnector");
         types.register("heightmap_spread_double_1171", () -> HEIGHTMAP_SPREAD_DOUBLE);
         types.register("spread_32_above_1171", () -> SPREAD_32_ABOVE);
         types.register("mod_decorator_1171", () -> MOD_DECORATOR);
+        types.register("probability_1171", () -> PROBABILITY);
+        types.register("state_conditions_1165", () -> STATE_CONDITIONS);
         types.register(modBus);
+    }
+
+    /** 1.16's per-position probability (its carving mask decorator kept each carved block with it): the position stays when {@code nextFloat() < probability}. */
+    public static final class ProbabilityFilter extends net.minecraft.world.level.levelgen.placement.PlacementFilter {
+        static final MapCodec<ProbabilityFilter> CODEC = com.mojang.serialization.Codec.FLOAT.fieldOf("probability").xmap(ProbabilityFilter::new, f -> f.probability);
+        private final float probability;
+
+        public ProbabilityFilter(float probability) {
+            this.probability = probability;
+        }
+
+        @Override
+        protected boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos pos) {
+            return random.nextFloat() < probability;
+        }
+
+        @Override
+        public PlacementModifierType<?> type() {
+            return PROBABILITY;
+        }
+    }
+
+    /**
+     * 1.16's simple block conditions: the position stays when the state below is one of {@code placeOn}, the state there one of {@code placeIn} and the
+     * state above one of {@code placeUnder} (exact states, as 1.16 compared them).
+     */
+    public static final class StateConditions extends net.minecraft.world.level.levelgen.placement.PlacementFilter {
+        private static final com.mojang.serialization.Codec<java.util.List<net.minecraft.world.level.block.state.BlockState>> STATES =
+                net.minecraft.world.level.block.state.BlockState.CODEC.listOf();
+        static final MapCodec<StateConditions> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(i -> i.group(
+                STATES.fieldOf("place_on").forGetter(c -> c.placeOn),
+                STATES.fieldOf("place_in").forGetter(c -> c.placeIn),
+                STATES.fieldOf("place_under").forGetter(c -> c.placeUnder)).apply(i, StateConditions::new));
+        private final java.util.List<net.minecraft.world.level.block.state.BlockState> placeOn;
+        private final java.util.List<net.minecraft.world.level.block.state.BlockState> placeIn;
+        private final java.util.List<net.minecraft.world.level.block.state.BlockState> placeUnder;
+
+        public StateConditions(java.util.List<net.minecraft.world.level.block.state.BlockState> placeOn, java.util.List<net.minecraft.world.level.block.state.BlockState> placeIn,
+                java.util.List<net.minecraft.world.level.block.state.BlockState> placeUnder) {
+            this.placeOn = java.util.List.copyOf(placeOn);
+            this.placeIn = java.util.List.copyOf(placeIn);
+            this.placeUnder = java.util.List.copyOf(placeUnder);
+        }
+
+        @Override
+        protected boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos pos) {
+            return placeOn.contains(context.getBlockState(pos.below())) && placeIn.contains(context.getBlockState(pos))
+                    && placeUnder.contains(context.getBlockState(pos.above()));
+        }
+
+        @Override
+        public PlacementModifierType<?> type() {
+            return STATE_CONDITIONS;
+        }
     }
 
     /** 1.17's heightmap_spread_double: a height between the world's bottom and twice the heightmap's height above it. */
@@ -55,10 +113,43 @@ public final class Placements1171 {
 
     /**
      * A mod's own 1.16/1.17 decorator with its configuration: its {@code getPositions}, with the chunk's {@link DecorationContext1171} and the placement's
-     * random as a {@code java.util.Random}. Built in code only: its codec writes nothing and reads a modifier that keeps the position.
+     * random as a {@code java.util.Random}. Its codec names the decorator's registered id and its configuration in the decorator's own codec
+     * ({@code {"type": "legacyconnector:mod_decorator_1171", "decorator": "mod:id", "config": {...}}}); an unknown decorator keeps the position.
      */
     public static final class ModDecorator extends PlacementModifier {
-        static final MapCodec<ModDecorator> CODEC = MapCodec.unit(() -> new ModDecorator(null, null));
+        static final MapCodec<ModDecorator> CODEC = new MapCodec<>() {
+            @Override
+            public <T> Stream<T> keys(com.mojang.serialization.DynamicOps<T> ops) {
+                return Stream.of(ops.createString("decorator"), ops.createString("config"));
+            }
+
+            @Override
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            public <T> com.mojang.serialization.DataResult<ModDecorator> decode(com.mojang.serialization.DynamicOps<T> ops, com.mojang.serialization.MapLike<T> input) {
+                T idValue = input.get("decorator");
+                if (idValue == null) return com.mojang.serialization.DataResult.success(new ModDecorator(null, null));
+                return net.minecraft.resources.ResourceLocation.CODEC.parse(ops, idValue).flatMap(id -> {
+                    FeatureDecorator1171<?> decorator = Features1171.decorator(id);
+                    if (decorator == null || decorator.configCodec() == null) {
+                        return com.mojang.serialization.DataResult.error(() -> "Unknown 1.16/1.17 decorator " + id);
+                    }
+                    T config = input.get("config");
+                    return ((com.mojang.serialization.Codec) decorator.configCodec()).parse(ops, config == null ? ops.emptyMap() : config)
+                            .map(c -> new ModDecorator(decorator, (DecoratorConfiguration1171) c));
+                });
+            }
+
+            @Override
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            public <T> com.mojang.serialization.RecordBuilder<T> encode(ModDecorator input, com.mojang.serialization.DynamicOps<T> ops,
+                    com.mojang.serialization.RecordBuilder<T> prefix) {
+                net.minecraft.resources.ResourceLocation id = Features1171.decoratorId(input.decorator);
+                if (id == null || input.decorator.configCodec() == null) return prefix;
+                prefix.add("decorator", ops.createString(id.toString()));
+                prefix.add("config", ((com.mojang.serialization.Codec) input.decorator.configCodec()).encodeStart(ops, input.config));
+                return prefix;
+            }
+        };
         private final FeatureDecorator1171<?> decorator;
         private final DecoratorConfiguration1171 config;
 

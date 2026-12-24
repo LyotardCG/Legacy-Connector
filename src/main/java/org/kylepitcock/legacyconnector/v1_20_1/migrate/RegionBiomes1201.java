@@ -27,7 +27,7 @@ public final class RegionBiomes1201 {
             // a chunk the region holds at the biomes status or later answers itself; one held earlier (getChunk would refuse it with a crash report, not
             // something to build per read) or outside the region comes from the biome source
             int cx = QuartPos.toSection(x), cz = QuartPos.toSection(z);
-            if (region.hasChunk(cx, cz)) {
+            if (org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, cx, cz)) {
                 net.minecraft.world.level.chunk.ChunkAccess chunk;
                 try {
                     chunk = region.getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY, false);

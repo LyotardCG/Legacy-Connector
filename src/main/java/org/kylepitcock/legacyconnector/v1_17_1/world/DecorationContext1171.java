@@ -42,4 +42,9 @@ public class DecorationContext1171 {
     public WorldGenLevel getLevel() {
         return context.getLevel();
     }
+
+    /** The 1.21.1 placement context this one reads (a configured decorator's {@code getPositions} runs its placement modifiers in it). */
+    public PlacementContext placementContext() {
+        return context;
+    }
 }

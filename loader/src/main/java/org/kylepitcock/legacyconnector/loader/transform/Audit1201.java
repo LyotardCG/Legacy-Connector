@@ -63,8 +63,17 @@ public final class Audit1201 {
         TranslationAudit.Result r = new TranslationAudit.Result();
         Mc1201Tables t = Mc1201Tables.forSource(source);
         if (translated != null) scanTranslated(translated, live, r);
-        if (original != null) scanOriginal(original, t, SrgMojangTable.loadChain(source), r);
+        if (original != null) scanOriginal(original, t, SrgMojangTable.loadChain(source), ForwardStage.A1_1165.source().equals(source) ? Mcp1165Names.get() : null,
+                translated != null ? declaredMethods(translated) : Map.of(), r);
         if (allow != null) allow.apply(r);
+        return r;
+    }
+
+    /** The original-jar scan of a 1.16.5 jar with the given 1.16 name table (tests: the generated table is not on their class path). */
+    static TranslationAudit.Result runOriginal1165(Path original, Mcp1165Names mcp) throws IOException {
+        TranslationAudit.Result r = new TranslationAudit.Result();
+        String source = ForwardStage.A1_1165.source();
+        scanOriginal(original, Mc1201Tables.forSource(source), SrgMojangTable.loadChain(source), mcp, Map.of(), r);
         return r;
     }
 
@@ -83,7 +92,33 @@ public final class Audit1201 {
         return b.toString();
     }
 
-    private static void scanOriginal(Path jar, Mc1201Tables t, Map<String, String> srg, TranslationAudit.Result r) throws IOException {
+    /** The methods (name + descriptor) each class of the translated jar declares. */
+    private static Map<String, Set<String>> declaredMethods(Path jar) throws IOException {
+        Map<String, Set<String>> out = new HashMap<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            for (var en = zip.entries(); en.hasMoreElements();) {
+                ZipEntry e = en.nextElement();
+                if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
+                try (InputStream in = zip.getInputStream(e)) {
+                    ClassNode n = new ClassNode();
+                    new ClassReader(in.readAllBytes()).accept(n, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                    Set<String> methods = new java.util.HashSet<>();
+                    for (MethodNode m : n.methods) methods.add(m.name + m.desc);
+                    out.put(n.name, methods);
+                } catch (RuntimeException ignored) {
+                    // unreadable class
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * {@code translated}: the methods of the translated jar's classes. An override the tables do not carry over can still be there: the translator
+     * writes the 1.21.1 form beside the old one (a 1.18.2 animateTick with java.util.Random gets the RandomSource one), and that is not a loss.
+     */
+    private static void scanOriginal(Path jar, Mc1201Tables t, Map<String, String> srg, Mcp1165Names mcp, Map<String, Set<String>> translated,
+            TranslationAudit.Result r) throws IOException {
         Map<String, ClassNode> own = new HashMap<>();
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             for (var en = zip.entries(); en.hasMoreElements();) {
@@ -103,7 +138,6 @@ public final class Audit1201 {
             }
         }
         Mc1201Hierarchy h = new Mc1201Hierarchy();
-        Map<String, Set<String>> ancestorCache = new HashMap<>();
         for (ClassNode c : own.values()) {
             r.classes++;
             if ((c.access & Opcodes.ACC_INTERFACE) != 0 && c.methods.isEmpty()) continue;
@@ -113,12 +147,14 @@ public final class Audit1201 {
                 if (!SRG_METHOD.matcher(m.name).matches()) continue;
                 String moj = srg.get(m.name);
                 if (moj == null) continue;
-                checkOverride(c, m, moj, own, h, t, ancestorCache, r);
+                checkOverride(c, m, moj, own, h, t, translated.getOrDefault(c.name, Set.of()), r);
             }
             for (MethodNode m : c.methods) {
                 if (m.instructions == null) continue;
                 for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
-                    if (in instanceof LdcInsnNode l && l.cst instanceof String s && SRG_NAME.matcher(s).matches()) reflect(s, c.name + "." + m.name, srg, t, r);
+                    if (!(in instanceof LdcInsnNode l) || !(l.cst instanceof String s)) continue;
+                    if (SRG_NAME.matcher(s).matches()) reflect(s, c.name + "." + m.name, srg, t, r);
+                    else if (mcp != null && mcp.available() && Mcp1165Names.SRG_ID.matcher(s).matches()) reflect1165(s, c.name + "." + m.name, mcp, t, r);
                 }
             }
         }
@@ -139,15 +175,108 @@ public final class Audit1201 {
             return;
         }
         boolean method = s.charAt(0) == 'm';
+        if (exists(moj, method, t)) return;
+        r.add(TranslationAudit.REFLECT_UNRESOLVED, moj + (method ? "()" : "") + "  [" + s + "; no 1.21.1 member of that name]", site);
+    }
+
+    /**
+     * A 1.16 SRG id in a string constant ({@code ObfuscationReflectionHelper.findField(FlatGenerationSettings.class, "field_202247_j")}): the loader
+     * renames it to the 1.16 Mojang name, which then has to name a 1.21.1 member (directly, through a member rename of the stage chain, or as a reflected
+     * stand-in the layer answers by name); otherwise the lookup throws at run time, often in a class initializer, which the link survey does not see.
+     */
+    private static void reflect1165(String s, String site, Mcp1165Names mcp, Mc1201Tables t, TranslationAudit.Result r) {
+        String moj = mcp.memberName(s);
+        if (moj == null) {
+            r.add(TranslationAudit.REFLECT_UNRESOLVED, s + "  [no 1.16.5 mapping for this SRG name]", site);
+            return;
+        }
+        boolean method = s.startsWith("func_");
+        if (Mcp1165Names.REFLECTED_FIELD_STAND_INS.contains(moj) || exists(moj, method, t)) return;
+        r.add(TranslationAudit.REFLECT_UNRESOLVED, moj + (method ? "()" : "") + "  [" + s + "; no 1.21.1 member of that name]", site);
+    }
+
+    /** Whether some 1.21.1 class has a member of that simple name, as is or after a member rename of the jar's stage chain. */
+    private static boolean exists(String name, boolean method, Mc1201Tables t) {
         Set<String> names = McMembers1201.allNames()[method ? 0 : 1];
-        if (names.contains(moj)) return;
-        for (var e : t.members.entrySet()) {   // renamed in 1.21.1: the new name exists
+        if (names.contains(name)) return true;
+        // a member the layer answers by its access rows: a reflected field by the helper of its $get$/$set$ or mc-fields row (runtime
+        // FieldAccessRows1201), a reflected method by a stand-in of its call row (ReflectiveAdapters1201; any other missing method is a soft link)
+        if (accessRowNames()[method ? 0 : 1].contains(name)) return true;
+        // a field of a stand-in class the layer hosts a game class as (1.16's ItemGroup is LegacyCreativeModeTab1192, which has langId)
+        if (!method && standInFieldNames().contains(name)) return true;
+        for (var e : t.members.entrySet()) {   // renamed by 1.21.1: the new name exists
             String key = e.getKey();
             int dot = key.lastIndexOf('.', key.indexOf('(') < 0 ? key.length() : key.indexOf('('));
             String from = key.substring(dot + 1).replaceAll("[(:*].*$", "");
-            if (from.equals(moj) && names.contains(e.getValue())) return;
+            if (from.equals(name) && names.contains(e.getValue())) return true;
         }
-        r.add(TranslationAudit.REFLECT_UNRESOLVED, moj + (method ? "()" : "") + "  [" + s + "; no 1.21.1 member of that name]", site);
+        return false;
+    }
+
+    private static volatile Map<String, Set<String>> layerFields = Map.of();
+    private static volatile Set<String> standInFieldNames;
+
+    /**
+     * The fields of the layer's classes by class (internal names), when the caller has indexed them (the offline survey, {@code Gap1201}); the game's
+     * translation-time audit has none and checks against 1.21.1's members only.
+     */
+    public static void layerFields(Map<String, Set<String>> fields) {
+        layerFields = Map.copyOf(fields);
+        standInFieldNames = null;
+    }
+
+    /** Field names of the stand-in classes the stages' {@code mc-classes.tsv} rows map game classes to (empty without {@link #layerFields}). */
+    static Set<String> standInFieldNames() {
+        Set<String> r = standInFieldNames;
+        if (r != null) return r;
+        Set<String> names = new HashSet<>();
+        Map<String, Set<String>> fields = layerFields;
+        if (!fields.isEmpty()) {
+            for (ForwardStage stage : ForwardStage.ALL) {
+                for (String l : lines(stage, "mc-classes.tsv")) {
+                    String[] p = l.split("\\t");
+                    if (p.length >= 2) names.addAll(fields.getOrDefault(p[1], Set.of()));
+                }
+            }
+        }
+        standInFieldNames = names;
+        return names;
+    }
+
+    private static volatile Set<String>[] accessRowNames;
+
+    /** Names the forward stages' rows answer when 1.21.1 lacks the member: [0] methods of mc-calls rows, [1] fields of access and mc-fields rows. */
+    @SuppressWarnings("unchecked")
+    static Set<String>[] accessRowNames() {
+        Set<String>[] r = accessRowNames;
+        if (r != null) return r;
+        Set<String> methods = new HashSet<>(), fields = new HashSet<>();
+        for (ForwardStage stage : ForwardStage.ALL) {
+            for (String l : lines(stage, "mc-calls.tsv")) {
+                String[] p = l.split("\t");
+                if (p.length < 4) continue;
+                if (p[1].startsWith("$get$") || p[1].startsWith("$set$")) fields.add(p[1].substring(5));
+                else if (!p[1].startsWith("<")) methods.add(p[1]);
+            }
+            for (String l : lines(stage, "mc-fields.tsv")) {
+                String[] p = l.split("\t");
+                if (p.length >= 6 && p[4].equals("none") && p[5].indexOf('.') > 0) fields.add(p[1]);
+            }
+        }
+        r = new Set[] {methods, fields};
+        accessRowNames = r;
+        return r;
+    }
+
+    private static List<String> lines(ForwardStage stage, String file) {
+        List<String> out = new ArrayList<>();
+        try (InputStream in = stage.open(file)) {
+            if (in == null) return out;
+            for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) if (!l.isBlank() && !l.startsWith("#")) out.add(l);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return out;
     }
 
     /** Minecraft ancestors of a class (original names), nearest first, and whether the chain leaves Minecraft and the jar (another mod's class). */
@@ -180,7 +309,7 @@ public final class Audit1201 {
     }
 
     private static void checkOverride(ClassNode c, MethodNode m, String moj, Map<String, ClassNode> own, Mc1201Hierarchy h, Mc1201Tables t,
-            Map<String, Set<String>> cache, TranslationAudit.Result r) {
+            Set<String> translatedMethods, TranslationAudit.Result r) {
         Chain ch = chain(c.name, own, h, t.classes);
         if (ch.mc().isEmpty()) return;
         String newDesc = renameDesc(m.desc, t.classes);
@@ -192,6 +321,8 @@ public final class Audit1201 {
                 if (mem == null) continue;
                 String name = t.renamedMember(a, moj, m.desc);
                 if (mem.methods().contains(name + newDesc)) return;
+                // the translated class overrides the 1.21.1 method of that name (the translator wrote it beside the old one)
+                for (String d : mem.methods()) if (d.startsWith(name + "(") && translatedMethods.contains(d)) return;
                 for (String d : mem.methods()) if (d.startsWith(name + "(") && sameNameOtherDesc == null) sameNameOtherDesc = ancestor + "." + d;
             }
             for (String[] row : t.overrides) if (row[0].equals(a) && row[1].equals(moj) && (row[2].equals(m.desc) || row[2].equals(newDesc))) return;

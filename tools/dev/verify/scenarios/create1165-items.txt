@@ -1,0 +1,27 @@
+# 1.16.5 Create's custom-rendered items (wrench, handheld worldshaper, extendo grip, symmetry wand): its model bake handler swaps
+# their models for wrappers that bake their partial models with the bakery the event handed over (CustomRenderedItemModel.loadPartials). Since
+# 1.19.3 the bake event comes before the new atlases are installed, so those bakes must take their sprites from the bake itself
+# (Bakery1192.baker, BakeTextures); before, the handler threw "atlas is not initialized" and the items drew without their custom models.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh create1165-items
+mods: 1.16.5 flywheel-1.16
+mods: 1.16.5 create-mc1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /gamerule doMobSpawning false
+cmd /item replace entity @s hotbar.0 with create:wrench
+cmd /item replace entity @s hotbar.1 with create:handheld_worldshaper
+cmd /item replace entity @s hotbar.2 with create:extendo_grip
+cmd /item replace entity @s hotbar.3 with create:wand_of_symmetry
+slot 0
+wait 20
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+shot create1165-items-wrench
+slot 1
+wait 10
+shot create1165-items-worldshaper
+slot 2
+wait 10
+shot create1165-items-grip
+logabsent atlas is not initialized
+logabsent NullPointerException

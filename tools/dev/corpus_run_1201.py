@@ -28,6 +28,7 @@ CORPUS_GRADLE_ARGS adds Gradle properties to the launch (e.g. -PserverHeap=10G f
 
 Server lock: each start takes one of the three /tmp/legacyconnector-server.lock slots (tools/dev/agent-tasks/BRIEF.md) and always releases it.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, io, json, os, pathlib, random, re, shutil, signal, socket, subprocess, tempfile, time, urllib.parse, urllib.request, zipfile
 
 try:
@@ -304,9 +305,9 @@ def native_jar(slug, ndir):
         with open(ndir / "downloads.tsv", "a", encoding="utf-8") as log:
             log.write("%s\t%s\t%d\t%s\t%s\t%s\n" % (slug, f["filename"], len(data), hashlib.sha1(data).hexdigest(), f["url"], time.strftime("%Y-%m-%d")))
         dfile = ndir / "deps.json"
-        dmap = json.loads(dfile.read_text()) if dfile.exists() else {}
+        dmap = json.loads(dfile.read_text(encoding="utf-8")) if dfile.exists() else {}
         dmap[dest.name] = sorted({d["project_id"] for d in v.get("dependencies", []) if d.get("dependency_type") == "required" and d.get("project_id")})
-        dfile.write_text(json.dumps(dmap, indent=0, sort_keys=True))
+        dfile.write_text(json.dumps(dmap, indent=0, sort_keys=True), encoding="utf-8")
         return dest
     return None
 
@@ -324,7 +325,7 @@ def native_closure(slug, ndir):
         if not j:
             continue
         out.append(j)
-        dmap = json.loads(dfile.read_text()) if dfile.exists() else {}
+        dmap = json.loads(dfile.read_text(encoding="utf-8")) if dfile.exists() else {}
         todo.extend(dmap.get(j.name, []))
     return out
 
@@ -407,7 +408,7 @@ def stale_lock(slot):
     """A slot whose owner is gone: its process does not run, or the pid now belongs to a process started after the slot was taken (a stopped run that
     could not release it: a killed process runs no signal handler)."""
     try:
-        text = pathlib.Path(slot, "owner").read_text()
+        text = pathlib.Path(slot, "owner").read_text(encoding="utf-8")
         taken = os.path.getmtime(os.path.join(slot, "owner"))
     except OSError:
         return False   # being written right now, or not ours to judge
@@ -431,7 +432,7 @@ def take_lock():
             try:
                 os.mkdir(s)
                 HELD.append(s)
-                pathlib.Path(s, "owner").write_text("corpus_run_1201 pid %d in %s\n" % (os.getpid(), ROOT))
+                pathlib.Path(s, "owner").write_text("corpus_run_1201 pid %d in %s\n" % (os.getpid(), ROOT), encoding="utf-8")
                 return s
             except FileExistsError:
                 continue
@@ -446,7 +447,7 @@ def free_memory_gb():
                                  capture_output=True, text=True, timeout=60).stdout.strip()
             return int(out) / 1024 / 1024
         if os.path.exists("/proc/meminfo"):
-            for l in open("/proc/meminfo"):
+            for l in open("/proc/meminfo", encoding="utf-8"):
                 if l.startswith("MemAvailable:"):
                     return int(l.split()[1]) / 1024 / 1024
     except Exception:
@@ -507,7 +508,7 @@ def prepare_direct(autostop, env):
         # the legacy libraries (Scala 2.11, trove, ...) as in the distributable jar, handed to FML only when a legacy mod needs them: on the dev class path they
         # enter the module layer and clash with a native mod bundling the same packages ("Modules scala.library and kotori_scala export package scala.compat")
         "-PembeddedLibs"] + os.environ.get("CORPUS_GRADLE_ARGS", "").split()
-    with open(log, "w") as out:
+    with open(log, "w", encoding="utf-8") as out:
         rc = subprocess.run(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
     if rc != 0 or not launch.exists() or launch.stat().st_size == 0:
         print("writeServerSubTestLaunch failed (%s): one Gradle run per start" % log, flush=True)
@@ -537,7 +538,7 @@ def start(run_dir, autostop, timeout):
             env["LEGACYCONNECTOR_SHARED_CACHE"] = SHARED_CACHE[0]
         if "JAVA_HOME" not in env and not WINDOWS:
             env["JAVA_HOME"] = subprocess.run(["/usr/libexec/java_home", "-v", "21"], capture_output=True, text=True).stdout.strip()
-        with open(glog, "w") as out:
+        with open(glog, "w", encoding="utf-8") as out:
             if DIRECT[0]:
                 argv, extra = DIRECT[0]
                 env.update(extra)
@@ -871,7 +872,7 @@ def native_by_id(mid, ndir):
     """The native NeoForge 1.21.1 build that provides mod id mid: the Modrinth project whose slug is the id, else a search hit; a jar counts only when its
     neoforge.mods.toml declares mid. Answers (also "none") are cached in <ndir>/by-id.json."""
     cfile = ndir / "by-id.json"
-    cache = json.loads(cfile.read_text()) if cfile.exists() else {}
+    cache = json.loads(cfile.read_text(encoding="utf-8")) if cfile.exists() else {}
     if mid in cache:
         hit = cache[mid]
         return native_jar(hit, ndir) if hit else None   # also a jar stored under the project id (tCkE8p2N__Placebo-...), which a slug glob misses
@@ -887,7 +888,7 @@ def native_by_id(mid, ndir):
             found = (slug, j)
             break
     cache[mid] = found[0] if found else ""
-    cfile.write_text(json.dumps(cache, indent=0, sort_keys=True))
+    cfile.write_text(json.dumps(cache, indent=0, sort_keys=True), encoding="utf-8")
     return found[1] if found else None
 
 
@@ -958,10 +959,10 @@ def setup(run_dir, jars, natives, port):
             continue
         have |= ids
         shutil.copy2(j, run_dir / "mods" / j.name)
-    (run_dir / "eula.txt").write_text("eula=true\n")
+    (run_dir / "eula.txt").write_text("eula=true\n", encoding="utf-8")
     (run_dir / "server.properties").write_text(
         "server-port=%d\nquery.port=%d\nonline-mode=false\nlevel-seed=1710\nlevel-type=minecraft\\:normal\nview-distance=3\nsimulation-distance=3\n"
-        "max-tick-time=-1\nenable-rcon=false\nspawn-protection=0\nenforce-secure-profile=false\n" % (port, port))
+        "max-tick-time=-1\nenable-rcon=false\nspawn-protection=0\nenforce-secure-profile=false\n" % (port, port), encoding="utf-8")
     if PACK_FILES[0]:   # --pack-files: the pack's own config/, defaultconfigs/, kubejs/ ... as a player's instance ships them (copied, never changed at the source)
         for d in sorted(pathlib.Path(PACK_FILES[0]).iterdir()):
             if d.is_dir():
@@ -1282,12 +1283,12 @@ def main():
     lib_pk = lib_packages(ndir, libs)
     lib_pk.update(pack_library_packages(index, libs))
     icache_file = out / "implicit-deps-v2.json"
-    icache = json.loads(icache_file.read_text()) if icache_file.exists() else {}
+    icache = json.loads(icache_file.read_text(encoding="utf-8")) if icache_file.exists() else {}
     for p, i in index.items():
         # classes naming a library the jar declares optional are its integration with it (Mekanism's CraftTweaker support), not a need of it
         i["impl"] = implicit_deps(p, i["ids"], lib_pk, icache) - i["ids"] - i.get("opt", set()) - i["deps"]
         i["deps"] |= i["impl"]
-    icache_file.write_text(json.dumps(icache, indent=0, sort_keys=True))
+    icache_file.write_text(json.dumps(icache, indent=0, sort_keys=True), encoding="utf-8")
     by_id = {}
     for p, i in index.items():
         for mid in i["ids"]:
@@ -1297,7 +1298,7 @@ def main():
     for i in index.values():
         used_as_dep |= i["deps"]
     resfile = out / "results.json"
-    results = json.loads(resfile.read_text()) if resfile.exists() else {}
+    results = json.loads(resfile.read_text(encoding="utf-8")) if resfile.exists() else {}
 
     no_lib = set()   # libraries.tsv ids whose native build broke a translated dependent (the fallback): the set's own jar runs translated
 
@@ -1438,7 +1439,7 @@ def main():
             else:
                 rest.append(p)
         look.save()
-        resfile.write_text(json.dumps(results, indent=1))
+        resfile.write_text(json.dumps(results, indent=1), encoding="utf-8")
         for n, slug in unclear.items():
             pending_notes[n] = "native build unclear: a 1.21.1 build of '%s' exists on Modrinth, matched by mod id only (may be a third-party port)" % slug
         print("official native 1.21.1 build exists (not measured): %d" % (len(seeds) - len(rest)), flush=True)
@@ -1493,7 +1494,7 @@ def main():
                 r["nativeUnclear"] = pending_notes[s.name]
             r["ids"] = sorted(index[s]["ids"])
             results[s.name] = r
-        resfile.write_text(json.dumps(results, indent=1))
+        resfile.write_text(json.dumps(results, indent=1), encoding="utf-8")
 
     if carried:
         merge(carried)
@@ -1696,10 +1697,10 @@ def main():
         bp = pathlib.Path(a.baseline)
         if a.write_baseline:
             bp.write_text("# jars that load on the headless server (tools/dev/corpus_run_1201.py --baseline ... --write-baseline); a regression is one of these that no longer loads\n"
-                          + "".join(n + "\n" for n, r in sorted(results.items()) if r["status"] == "loads"))
+                          + "".join(n + "\n" for n, r in sorted(results.items()) if r["status"] == "loads"), encoding="utf-8")
             print("baseline written:", bp)
         elif bp.exists():
-            want = [l.strip() for l in bp.read_text().splitlines() if l.strip() and not l.startswith("#")]
+            want = [l.strip() for l in bp.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
             bad = [n for n in want if n in results and results[n]["status"] != "loads"]
             print("baseline: %d jars, %d regressed%s" % (len(want), len(bad), "".join("\n  REGRESSION %s: %s" % (n, results[n].get("cause", "")[:200]) for n in bad)))
             raise SystemExit(1 if bad else 0)

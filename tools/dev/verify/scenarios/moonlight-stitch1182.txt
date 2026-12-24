@@ -1,0 +1,19 @@
+# Native Moonlight + Supplementaries + Supplementaries Squared beside hosted 1.18.2 mods with a TextureStitchEvent.Pre handler (IE, Patchouli).
+# Moonlight's dynamic resources (Supplementaries Squared) read every atlas definition while they generate inside the first reload; the legacy
+# stitch event is asked only by the atlas loader's own read (AtlasDefinitionReadMixin), so that scan neither waits for the mods' client setup
+# nor freezes a definition without the legacy sprites. Before, each early read waited up to 120 s ("Client setup had not finished after 120 s").
+# Pass: no such wait, IE's stitch-requested textures are in the block atlas, and the load time is close to moonlight-native1211 (the same native
+# mods alone; compare the "loaded in" lines). The jars are the user's (gitignored): SEARCH_EXTRA="<native jars> <ATM7 jar folder>".
+mods: . moonlight-1.21.1-3.9.5-neoforge
+mods: . supplementaries-1.21.1-4.1.8-neoforge
+mods: . suppsquared-neoforge-1.21-1.2.18
+mods: 1.18.2 ImmersiveEngineering-1.18.2-8.4.0-161
+mods: 1.18.2 Patchouli-1.18.2-71.1
+world: minecraft:flat
+wait 10
+expect ^loaded in [0-9]+ s$ :: (function(){ var s=Math.round(Java.type('java.lang.management.ManagementFactory').getRuntimeMXBean().getUptime()/1000); log.info('moonlight-stitch1182 loaded in '+s+' s'); return 'loaded in '+s+' s'; })()
+expect ^stitched [1-9][0-9]* missing 0$ :: (function(){ try { var D=Java.type('java.lang.Class').forName('blusunrize.immersiveengineering.client.DynamicModelLoader', true, Java.type('java.lang.Thread').currentThread().getContextClassLoader()); var f=D.getDeclaredField('manualTextureRequests'); f.setAccessible(true); var req=f.get(null); var atlas=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS); var miss=Java.type('net.minecraft.client.renderer.texture.MissingTextureAtlasSprite').getLocation(); var bad=[]; var it=req.iterator(); while (it.hasNext()) { var k=it.next(); if (atlas.getSprite(k).contents().name().equals(miss)) bad.push(String(k)); } log.info('moonlight-stitch1182 missing: ' + bad.join(' ')); return 'stitched ' + req.size() + ' missing ' + bad.length; } catch (e) { return 'error ' + e; } })()
+shot moonlight-stitch1182
+logabsent had not finished after
+logabsent ie_obj not found
+logabsent NoClassDefFoundError

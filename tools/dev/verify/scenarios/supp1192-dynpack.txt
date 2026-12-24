@@ -1,0 +1,19 @@
+# A 1.19.2 library's runtime-generated resource pack in a real client: the decoration mod generates a hanging sign blockstate, block model and
+# item model per wood type of the other mods (here one wood mod) into its own pack at resource reload. In a pack run every generated
+# blockstate was missing ("missing model for variant"). Every hanging sign, the generated ones (ids with a folder) included, must have a model
+# other than the missing model (nor its missingno sprite). Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-atm8/supp VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh supp1192-dynpack
+mods: 1.19.2 moonlight-1.19.2
+mods: 1.19.2 supplementaries-1.19.2
+mods: 1.19.2 The_Undergarden-1.19.2
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode creative @s
+cmd /setblock 2 151 0 supplementaries:undergarden/hanging_sign_smogstem[axis=z]
+cmd /setblock 2 151 2 supplementaries:hanging_sign_oak[axis=z]
+look 270 0
+wait 40
+shot supp1192-dynpack
+expect ^signs ([1-9][0-9]*) modelled \1 generated [1-9] :: (function(){var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var mm=mc.getModelManager();var miss=mm.getMissingModel();var n=0,ok=0,g=0,bad=[];var it=BR.BLOCK.keySet().iterator();while(it.hasNext()){var k=''+it.next();if(k.indexOf('supplementaries:')!=0||k.indexOf('hanging_sign_')<0)continue;n++;if(k.indexOf('/')>=0)g++;var b=BR.BLOCK.get(RL.parse(k));var m=mm.getBlockModelShaper().getBlockModel(b.defaultBlockState());if(m!==miss&&(''+m.getParticleIcon().contents().name()).indexOf('missingno')<0)ok++;else bad.push(k);}return 'signs '+n+' modelled '+ok+' generated '+g+(bad.length?' missing '+bad.join(' '):'');})()
+logabsent Exception loading blockstate definition: 'supplementaries:blockstates/undergarden
+logabsent Missing textures in model supplementaries:(undergarden/|hanging_sign|sign_post)

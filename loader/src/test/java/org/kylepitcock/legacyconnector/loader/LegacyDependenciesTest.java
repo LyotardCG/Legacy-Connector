@@ -157,4 +157,39 @@ class LegacyDependenciesTest {
         // Malformed legacy ranges fall back to unbounded instead of throwing
         assertEquals("null", LegacyDependencies.missingDependencyIssue("dep", "Mod", "${version}", "", null).translationArgs().get(3).toString());
     }
+
+    @Test
+    void aDependencyInstalledOnlyForAnotherVersionWhoseApiDiffersIsMissing() {
+        // EnderIO 1.12.2 needs EnderCore 1.12.2; only EnderCore 1.7.10 is installed (a different API)
+        LegacyJar enderio = jar("enderio", "Ender IO", "5.3.72", "required-after:endercore@[0.5.76,)");
+        enderio.version = LegacyVersion.V1_12_2;
+        LegacyJar core1710 = jar("endercore", "EnderCore", "0.2.0.40", "");
+        core1710.version = LegacyVersion.V1_7_10;
+        List<LegacyJar> jars = List.of(enderio, core1710);
+        // check() counts the id as present: the dependent then fails on the library's missing classes
+        assertTrue(LegacyDependencies.check(jars, Set.of("enderio", "endercore"), List.of(), false).isEmpty());
+        // the fit found EnderIO's calls into EnderCore missing in the 1.7.10 copy
+        var problems = LegacyDependencies.otherVersionOnly(jars, Set.of("1.12.2:endercore"), Set.of(), false);
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0).fatal());
+        assertTrue(problems.get(0).message().contains("endercore") && problems.get(0).message().contains("for Minecraft 1.12.2")
+                && problems.get(0).message().contains("1.7.10") && problems.get(0).message().contains("mods/1.12.2/"), problems.get(0).message());
+        // the other version's copy links, or no code links to it (a dependency used by data only): not judged
+        assertTrue(LegacyDependencies.otherVersionOnly(jars, Set.of(), Set.of(), false).isEmpty());
+        // a modern mod or bridge provides the id
+        assertTrue(LegacyDependencies.otherVersionOnly(jars, Set.of("1.12.2:endercore"), Set.of("endercore"), false).isEmpty());
+        // the dependent's own version has a copy
+        LegacyJar core1122 = jar("endercore", "EnderCore", "0.5.78", "");
+        core1122.version = LegacyVersion.V1_12_2;
+        assertTrue(LegacyDependencies.otherVersionOnly(List.of(enderio, core1710, core1122), Set.of("1.12.2:endercore"), Set.of(), false).isEmpty());
+        // a 1.7.2 or 1.6.4 dependent is in the 1.7.10 family: a 1.7.10 copy is its own version's
+        LegacyJar addon172 = jar("addon", "Addon", "1", "required-after:endercore");
+        addon172.version = LegacyVersion.V1_7_10;
+        assertTrue(LegacyDependencies.otherVersionOnly(List.of(addon172, core1710), Set.of("1.7.10:endercore"), Set.of(), false).isEmpty());
+        // the fit's notes name the pairs
+        var fitResult = new org.kylepitcock.legacyconnector.loader.transform.CrossVersionFit.Result(Set.of(), java.util.Map.of(),
+                List.of("1.12.2 mods do not see endercore (1.7.10): its API differs, com.enderio.core.common.BlockEnder.<init> with 1 parameter(s) is missing",
+                        "cross-version gap: something"), Set.of(), org.kylepitcock.legacyconnector.loader.transform.CrossVersionFit.Result.NONE.classes(), java.util.Map.of());
+        assertEquals(Set.of("1.12.2:endercore"), fitResult.unfit());
+    }
 }

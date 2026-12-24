@@ -28,6 +28,21 @@ public class ShapelessOreRecipe extends ShapelessRecipes {
         if (v != null) r.recipeItems.addAll(v);
     }
 
+    /** 1.11.2 (no recipe groups): the same recipe without a group, as 1.12's constructors make it for a null group. */
+    public ShapelessOreRecipe(Block result, Object... recipe) {
+        this((ResourceLocation) null, new ItemStack(result), recipe);
+    }
+
+    /** 1.11.2, see above. */
+    public ShapelessOreRecipe(Item result, Object... recipe) {
+        this((ResourceLocation) null, new ItemStack(result), recipe);
+    }
+
+    /** 1.11.2, see above. */
+    public ShapelessOreRecipe(ItemStack result, Object... recipe) {
+        this((ResourceLocation) null, result, recipe);
+    }
+
     public ShapelessOreRecipe(ResourceLocation group, Block result, Object... recipe) {
         this(group, new ItemStack(result), recipe);
     }
@@ -61,5 +76,15 @@ public class ShapelessOreRecipe extends ShapelessRecipes {
         com.google.gson.JsonObject copy = json.deepCopy();
         copy.addProperty("type", "forge:ore_shapeless");
         return (ShapelessOreRecipe) legacyconnector.v1_12_2.net.minecraftforge.common.crafting.CraftingHelper.getRecipe(copy, context);
+    }
+
+    /** 1.11.2's ingredients: stacks, or an ore's stacks as a list. */
+    public legacyconnector.v1_12_2.net.minecraft.util.NonNullList<Object> getInput() {
+        legacyconnector.v1_12_2.net.minecraft.util.NonNullList<Object> out = legacyconnector.v1_12_2.net.minecraft.util.NonNullList.create();
+        for (var ing : getIngredients()) {
+            Object o = ShapedOreRecipe.mcc$legacyInput(ing);
+            if (o != null) out.add(o);
+        }
+        return out;
     }
 }

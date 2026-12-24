@@ -137,7 +137,14 @@ public final class Hosts1122 {
         // FML prefixed the translation key with the mod id: "entity.<modid>.<name>.name". Mods building their entries with
         // EntityEntryBuilder name them "<modid>.<name>" themselves (Scape and Run: Parasites' "srparasites.ada_longarms"), and 1.12
         // used that name as it is: prefixing it again gave "entity.srparasites.srparasites.ada_longarms.name", which no lang file has
-        String key = name.startsWith(ns + ".") ? "entity." + name + ".name" : "entity." + ns + "." + name + ".name";
+        // A name that already carries a namespace ("mymod:fooBar", whose lang has entity.mymod:fooBar.name) is used as it is too.
+        boolean own = name.startsWith(ns + ".") || name.indexOf(':') > 0;
+        String key = own ? "entity." + name + ".name" : "entity." + ns + "." + name + ".name";
+        // the modern type's description id (entity.mymod.foo_bar: vanilla code, other mods' screens) shows the same text
+        String plain = "entity." + name + ".name", prefixed = "entity." + ns + "." + name + ".name";
+        // built from the id, never asked of the type: EntityType caches its description id on first use from its registry key, and the type
+        // is not registered yet here (it would keep the defaulted registry's fallback, entity.minecraft.pig, for good)
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyLang.alias(net.minecraft.Util.makeDescriptionId("entity", id), () -> java.util.List.of(key, plain, prefixed));
         Info info = new Info(cls, id, type, kind, key, name, entry.mcc$factory);
         // indexed before the registry callbacks so the type's factory can already resolve its class
         BY_CLASS.put(cls, info);
@@ -148,6 +155,37 @@ public final class Hosts1122 {
         registerSpawnEgg(entry.getEgg() != null ? entry.getEgg() : legacyconnector.v1_12_2.net.minecraft.entity.EntityList.ENTITY_EGGS.get(entry.getRegistryName()),
                 id, type, kind);
         return info;
+    }
+
+    /**
+     * A registry override (Forge 1.12's ForgeRegistry): {@code replacement} was registered under the name of {@code original}. The modern
+     * entity type made for the original now creates the replacement's class, when both are hosted by the same kind of modern entity;
+     * otherwise the type keeps creating the original's class (the registry and legacy lookups still answer the replacement).
+     */
+    public static synchronized void adoptOverride(EntityEntry original, EntityEntry replacement) {
+        Class<?> oc = original.getEntityClass(), rc = replacement.getEntityClass();
+        Info info = oc == null ? null : BY_CLASS.get(oc);
+        if (info == null) {
+            LOG.info("Registry override: entity {} replaces {} under {}; the first had no modern type, so it is registered as a new one",
+                    rc == null ? "?" : rc.getName(), oc == null ? "?" : oc.getName(), replacement.getRegistryName());
+            register(replacement);
+            return;
+        }
+        if (rc == null || !Entity.class.isAssignableFrom(rc) || EntityPlayer.class.isAssignableFrom(rc)) {
+            LOG.warn("Registry override of entity {}: {} is no 1.12.2 entity class; the modern type keeps creating {}", replacement.getRegistryName(),
+                    rc == null ? "null" : rc.getName(), oc.getName());
+            return;
+        }
+        Kind kind = kindOf(rc);
+        if (kind != info.kind()) {
+            LOG.warn("Registry override of entity {}: the modern type {} was made for a {} entity and {} is a {} one, so it keeps creating {}",
+                    replacement.getRegistryName(), info.id(), info.kind(), rc.getName(), kind, oc.getName());
+            return;
+        }
+        Info next = new Info(rc, info.id(), info.type(), kind, info.translationKey(), info.fallbackName(), replacement.mcc$factory);
+        BY_TYPE.put(info.type(), next);
+        BY_CLASS.putIfAbsent(rc, next);
+        LOG.info("Registry override: {} now creates {} in place of {}", info.id(), rc.getName(), oc.getName());
     }
 
     /** Registered entries by their legacy registry name: {id, type, kind}, for eggs a mod adds to {@code EntityList.ENTITY_EGGS} after registering the entity. */
@@ -335,9 +373,13 @@ public final class Hosts1122 {
         }
     }
 
-    /** A host for a legacy object a mod constructed itself; null when the world is not a real level. */
+    /**
+     * A host for a legacy object a mod constructed itself; null when the world is not a real level. The host is made on the level object, as
+     * vanilla makes an entity during generation (on the region's level, added through the region): a mod constructing an entity in its
+     * structure or chunk generation reads no blocks through it here.
+     */
     public static Host1122 adopt(Entity legacy, World world) {
-        Level level = world == null ? null : world.mcc$level();
+        Level level = world == null ? null : world.mcc$levelObject();
         if (level == null || isParticle(legacy.getClass())) return null;
         Info info = info(legacy.getClass());
         Kind kind = info != null ? info.kind() : kindOf(legacy.getClass());

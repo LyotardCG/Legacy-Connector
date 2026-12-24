@@ -3,7 +3,6 @@ package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
 
 /**
@@ -22,26 +21,6 @@ public final class LegacyTradeFields {
     /** {@code EmeraldForItems.cost}: how many of it. */
     public static int emeraldForItemsCost(VillagerTrades.EmeraldForItems listing) {
         return listing.itemStack.count();
-    }
-
-    /** {@code ItemsForEmeralds.numberOfItems}: the count of the sold stack. */
-    public static int itemsForEmeraldsCount(VillagerTrades.ItemsForEmeralds listing) {
-        return listing.itemStack.getCount();
-    }
-
-    /** {@code ItemsAndEmeraldsToItems.fromItem} (a stack in 1.20.1): the item the villager takes, with its count. */
-    public static ItemStack itemsAndEmeraldsFrom(VillagerTrades.ItemsAndEmeraldsToItems listing) {
-        return listing.fromItem.itemStack();
-    }
-
-    /** {@code ItemsAndEmeraldsToItems.fromCount}. */
-    public static int itemsAndEmeraldsFromCount(VillagerTrades.ItemsAndEmeraldsToItems listing) {
-        return listing.fromItem.count();
-    }
-
-    /** {@code ItemsAndEmeraldsToItems.toCount}: the count of the result stack. */
-    public static int itemsAndEmeraldsToCount(VillagerTrades.ItemsAndEmeraldsToItems listing) {
-        return listing.toItem.getCount();
     }
 
     /** {@code SuspiciousStewForEmerald.effect}: the (first) effect of the stew, null when it has none. */

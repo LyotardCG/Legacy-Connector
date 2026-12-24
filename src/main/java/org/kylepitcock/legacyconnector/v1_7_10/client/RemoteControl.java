@@ -42,6 +42,27 @@ public final class RemoteControl {
 
     /** Called every client tick. */
     public void tick(Minecraft mc) {
+        if (connecting) {
+            // after "connect": in the server's world (a remote level), or the server refused / the time ran out
+            if (mc.level != null && mc.player != null && mc.getSingleplayerServer() == null && mc.getConnection() != null) {
+                if (++connectTicks > 60) {
+                    connecting = false;
+                    switchingServer = false;
+                    finish("connected " + connectAddress);
+                }
+            } else if (mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen screen) {
+                connecting = false;
+                switchingServer = false;
+                String reason = screen.getTitle().getString();
+                mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+                finish("connect failed: " + reason);
+            } else if (++connectWaited > 20 * 60) {
+                connecting = false;
+                switchingServer = false;
+                finish("connect failed: not in the server's world after 60 s");
+            }
+            return;
+        }
         if (reloading) {
             // after "reload": the world is open again and the player is in it
             if (mc.level != null && mc.player != null && ++reloadTicks > 60) {
@@ -203,11 +224,13 @@ public final class RemoteControl {
                 double x = Double.parseDouble(a[0]), y = Double.parseDouble(a[1]);
                 int button = a.length > 2 ? Integer.parseInt(a[2]) : 0;
                 moveMouse(mc, x, y);
-                if (mc.screen != null) {
-                    mc.screen.mouseClicked(x, y, button);
-                    mc.screen.mouseReleased(x, y, button);
-                }
+                if (mc.screen != null) click(mc.screen, x, y, button);
                 waitTicks = 5;
+            }
+            // holds a mouse button (0 left, 1 right, 2 middle) for legacy mods that poll Mouse.isButtonDown: "forcebutton 2 on", "forcebutton 2 off"
+            case "forcebutton" -> {
+                org.kylepitcock.legacyconnector.core.input.MouseButtons.force(Integer.parseInt(a[0]), !"off".equals(a.length > 1 ? a[1] : "on"));
+                waitTicks = 3;
             }
             // holds an LWJGL 2 key code for legacy mods that poll Keyboard.isKeyDown: "forcekey 41 on"
             case "forcekey" -> {
@@ -297,6 +320,25 @@ public final class RemoteControl {
                 reloadTicks = 0;
                 mc.createWorldOpenFlows().openWorld(id, () -> mc.setScreen(null));
             }
+            case "connect" -> {
+                // leaves the singleplayer world and joins a server (a dedicated test server the scenario harness started: header `server:`);
+                // finishes once the player is in the server's world, or with the reason it failed
+                connectAddress = a.length > 0 ? a[0] : "127.0.0.1";
+                if (mc.level != null) {
+                    mc.level.disconnect();
+                    mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("connect")));
+                }
+                var title = new net.minecraft.client.gui.screens.TitleScreen();
+                mc.setScreen(title);
+                net.minecraft.client.gui.screens.ConnectScreen.startConnecting(title, mc,
+                        net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(connectAddress),
+                        new net.minecraft.client.multiplayer.ServerData("test server", connectAddress, net.minecraft.client.multiplayer.ServerData.Type.OTHER),
+                        false, null);
+                connecting = true;
+                switchingServer = true;
+                connectTicks = 0;
+                connectWaited = 0;
+            }
             case "quit" -> {
                 finishLater("bye");
                 mc.stop();
@@ -306,11 +348,32 @@ public final class RemoteControl {
     }
 
     private boolean reloading;
+    private boolean connecting;
+    /** True while a "connect" step leaves one world for a server's: the screenshot test must not end the game on that disconnect. */
+    private static volatile boolean switchingServer;
+
+    public static boolean switchingServer() {
+        return switchingServer;
+    }
+    private int connectTicks, connectWaited;
+    private String connectAddress;
     private int reloadTicks;
     private String later;
 
     private void finishLater(String text) {
         later = text;
+    }
+
+    /**
+     * A click as the game's mouse handler delivers it: NeoForge's screen mouse events around the screen's own handling, so widgets that mods add
+     * through screen events (a recipe switch button, a JEI overlay) get it too.
+     */
+    static void click(net.minecraft.client.gui.screens.Screen screen, double x, double y, int button) {
+        // MouseHandler.onPress: a Pre listener that takes the click ends it there; otherwise the screen, then the Post event
+        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPre(screen, x, y, button))
+            net.neoforged.neoforge.client.ClientHooks.onScreenMouseClickedPost(screen, x, y, button, screen.mouseClicked(x, y, button));
+        if (!net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPre(screen, x, y, button))
+            net.neoforged.neoforge.client.ClientHooks.onScreenMouseReleasedPost(screen, x, y, button, screen.mouseReleased(x, y, button));
     }
 
     private void moveMouse(Minecraft mc, double guiX, double guiY) throws ReflectiveOperationException {

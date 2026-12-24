@@ -1,0 +1,10 @@
+# 1.20.1 DispenserBlockEntity.addItem(stack) overrides answer 1.21.1's insertItem(stack) (B3 G-155, 53761a0e3). A dispense behavior hands
+# its remainder (an emptied bucket) back to the dispenser; Integrated Tunnels' simulated dispenser overrides addItem to pass it to the
+# network storage the export wrapper drains into. On the server: a simulated dispenser over a storage that records insertions takes a bucket
+# through 1.21.1's insertItem; nothing is left and the storage got the bucket (before: the call never reached the override).
+mods: 1.20.1 IntegratedTunnels-1.20.1
+mods: 1.20.1 IntegratedDynamics-1.20.1
+mods: 1.20.1 CyclopsCore-1.20.1
+mods: 1.20.1 CommonCapabilities-1.20.1
+wait 40
+expect ^DISPENSER left=none stored=1 minecraft:bucket$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lvl=server.overworld();var IS=Java.type('net.minecraft.world.item.ItemStack');var Items=Java.type('net.minecraft.world.item.Items');var got=[];var St=Java.type('org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage');var store=new (Java.extend(St,{insert:function(s,sim){if(!sim)got.push(''+s);return IS.EMPTY;}}))();var BP=Java.type('net.minecraft.core.BlockPos');var pos=new BP(0,149,4);var state=Java.type('net.minecraft.world.level.block.Blocks').DISPENSER.defaultBlockState();var src=new (Java.type('net.minecraft.core.dispenser.BlockSource'))(lvl,pos,state,null);var D=Java.type('java.lang.Class').forName('org.cyclops.integratedtunnels.core.ItemHandlerWorldEntityExportWrapper$SimulatedTileEntityDispenser');var c=D.getDeclaredConstructors()[0];c.setAccessible(true);var d=c.newInstance(store,src);var left=d.insertItem(new IS(Items.BUCKET));return 'DISPENSER left='+(left.isEmpty()?'none':''+left)+' stored='+got.join(',');}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,15);k++){o+=' | '+st[k];}return o;}}})).get()

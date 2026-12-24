@@ -57,7 +57,8 @@ public class CPacketPlayerDigging implements Packet<INetHandlerPlayServer> {
     public net.minecraft.network.protocol.game.ServerboundPlayerActionPacket mcc$modern() {
         return new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(
                 net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.values()[action.ordinal()], position.mcc$modern(),
-                facing == null ? net.minecraft.core.Direction.DOWN : facing.mcc$modern());
+                facing == null ? net.minecraft.core.Direction.DOWN : facing.mcc$modern(),
+                org.kylepitcock.legacyconnector.core.ClientPrediction.sequence());
     }
 
     public enum Action {

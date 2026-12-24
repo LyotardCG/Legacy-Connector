@@ -18,7 +18,14 @@ public final class CapabilityDispatcher implements ICapabilityProvider, ICapabil
 
     @SuppressWarnings("unchecked")
     public CapabilityDispatcher(Map<ResourceLocation, ICapabilityProvider> list, List<Runnable> listeners, ICapabilityProvider parent) {
-        if (parent != null) caps.add(parent);
+        if (parent != null) {
+            caps.add(parent);
+            // Forge saved a serializable parent (an item's initCapabilities provider) under "Parent"
+            if (parent instanceof legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<?> s) {
+                writers.add((legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<Tag>) s);
+                names.add("Parent");
+            }
+        }
         list.forEach((key, value) -> {
             caps.add(value);
             if (value instanceof legacyconnector.v1_20_1.net.minecraftforge.common.util.INBTSerializable<?> s) {

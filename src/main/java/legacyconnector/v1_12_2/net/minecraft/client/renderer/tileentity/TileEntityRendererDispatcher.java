@@ -29,6 +29,8 @@ public class TileEntityRendererDispatcher {
     public double entityZ;
 
     private TileEntityRendererDispatcher() {
+        // vanilla's own renderers of its tile entities, which mods' blocks also make
+        mcc$register(legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityMobSpawner.class, new TileEntityMobSpawnerRenderer());
     }
 
     public synchronized void mcc$register(Class<? extends TileEntity> cls, TileEntitySpecialRenderer<? extends TileEntity> renderer) {
@@ -100,11 +102,16 @@ public class TileEntityRendererDispatcher {
         render(tileentityIn, partialTicks, destroyStage);
     }
 
-    /** Forge's fast-renderer batch: each renderer draws its own batch here. */
+    /** Whether a fast-renderer batch is open (between {@link #preDrawBatch} and {@link #drawBatch}). */
+    public boolean drawingBatch;
+
+    /** Forge's fast-renderer batch: each renderer draws its own batch here, so the batch only marks itself open. */
     public void preDrawBatch() {
+        drawingBatch = true;
     }
 
     public void drawBatch(int pass) {
+        drawingBatch = false;
     }
 
     private legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer fontRenderer;

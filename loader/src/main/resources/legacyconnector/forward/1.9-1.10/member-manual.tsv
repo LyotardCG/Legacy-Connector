@@ -1,0 +1,4 @@
+# Hand written 1.9/1.10 -> 1.12.2 member forwards shared by 1.9.x and 1.10.x jars (format: forward/1.6.4/member-manual.tsv; read after forward/1.11.2 and 1.10.2).
+# EntityList.NAME_TO_CLASS / CLASS_TO_NAME were the string-keyed maps of the entity registry; the helper's maps are live views of the 1.12 registry (old vanilla names mapped)
+G	net/minecraft/entity/EntityList	NAME_TO_CLASS	Ljava/util/Map;	sfield	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	NAME_TO_CLASS
+G	net/minecraft/entity/EntityList	CLASS_TO_NAME	Ljava/util/Map;	sfield	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	CLASS_TO_NAME

@@ -1,0 +1,33 @@
+# 1.16.5 Create replaces the FULL chunk status (ChunkUtil.init: same parent and generation worker, and a loading worker that answers
+# ChunkHolder.UNLOADED_CHUNK_FUTURE for a chunk /create util chunk unload marked). The layer records the replacement and runs its workers in
+# FULL's place (ChunkStatuses1165, GenerationChunkHolderLegacyStatusMixin). A forced chunk far from the player loads; the command unloads it;
+# a new load request fails while it is marked, with 1.16's own error ("Chunk not there when requested"; only Create's loading worker refuses,
+# and the server must not hang on the holder's future); after /create util chunk clear (which only unmarks: its reForce adds and removes the
+# forced ticket in one tick) a new request loads it again.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh create1165-chunk-unload
+mods: 1.16.5 flywheel-1.16
+mods: 1.16.5 create-mc1.16.5
+cmd /gamerule doMobSpawning false
+js load(String((java.lang.System.getenv("LC_REPO_ROOT") ? java.nio.file.Paths.get(java.lang.System.getenv("LC_REPO_ROOT")) : mc.gameDirectory.toPath().resolve("../..")).resolve("tools/dev/verify/scenarios/create1165-chunk-unload.js").normalize().toAbsolutePath())); "loaded"
+expect ^loaded=false$ :: chunkLoaded(25, 25)
+cmd /forceload add 400 400
+wait 60
+expect ^loaded=true$ :: chunkLoaded(25, 25)
+cmd /create util chunk unload 400 400
+wait 60
+expect ^loaded=false$ :: chunkLoaded(25, 25)
+cmd /forceload remove 400 400
+wait 20
+cmd /forceload add 400 400
+wait 60
+expect ^loaded=false$ :: chunkLoaded(25, 25)
+cmd /create util chunk clear
+wait 20
+cmd /forceload remove 400 400
+wait 20
+cmd /forceload add 400 400
+wait 60
+expect ^loaded=true$ :: chunkLoaded(25, 25)
+logabsent Chunk status 'full' of a 1.16 mod failed
+logabsent answered a chunk without running the status

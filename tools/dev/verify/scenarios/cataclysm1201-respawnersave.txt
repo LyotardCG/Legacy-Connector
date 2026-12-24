@@ -1,0 +1,8 @@
+# 1.20.1 ContainerSingleItem.getFirstItem() (1.21.1: getTheItem): Cataclysm's boss respawner block entity saves its item through it. The call was
+# soft-linked to a default (an empty stack), so the item a player put in was gone after a reload. The 1.20.1 call rows read slot 0 of the
+# block entity's own container methods, as the 1.20.1 default did. A diamond put in slot 0 is in the saved tag and back in a block entity loaded from it.
+mods: 1.20.1 L_Enders_Cataclysm-3.16
+mods: 1.20.1 lionfishapi-2.4
+mods: 1.20.1 curios-forge-5.14.1
+wait 40
+expect ^RESPAWNER saved=true reloaded=minecraft:diamond$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var BP=Java.type('net.minecraft.core.BlockPos');var p=new BP(8,lv.getMaxBuildHeight()-20,8);lv.getChunk(p);var st=BR.BLOCK.get(RL.parse('cataclysm:boss_respawner')).defaultBlockState();lv.setBlock(p,st,3);var be=lv.getBlockEntity(p);var Items=Java.type('net.minecraft.world.item.Items');var IS=Java.type('net.minecraft.world.item.ItemStack');be.setItem(0,new IS(Items.DIAMOND));var tag=be.saveWithoutMetadata(lv.registryAccess());var be2=be.getType().create(p,st);be2.loadWithComponents(tag,lv.registryAccess());var r=be2.getItem(0);lv.removeBlock(p,false);return 'RESPAWNER saved='+(tag.toString().indexOf('minecraft:diamond')>=0)+' reloaded='+BR.ITEM.getKey(r.getItem());}catch(e){return 'ERR '+e;}}})).get()

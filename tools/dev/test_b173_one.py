@@ -4,11 +4,13 @@
 No shared configs, worlds, caches, Prism files or existing test sets are changed.
 Dependencies must be reviewed explicitly; this tool never installs API jar patches.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import datetime
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -73,6 +75,29 @@ def stage(inventory, archive_name, root, label):
     return game, manifest
 
 
+def add_data(inventory, archive_name, prefix, game, manifest):
+    """Copy the archive folder a mod's readme says to put in the minecraft folder (Millenaire's millenaire/) into the game directory."""
+    report = json.loads(inventory.read_text(encoding='utf-8'))
+    outer = archive_name.split('!')[0]
+    source = (Path(report['summary']['input']).resolve() / outer).resolve()
+    if not prefix.endswith('/'): prefix += '/'
+    count = 0
+    with zipfile.ZipFile(io.BytesIO(as_zip(source.read_bytes()))) as z:
+        for entry in z.infolist():
+            if not entry.filename.startswith(prefix): continue
+            name = entry.filename[len(prefix):]
+            if not name: continue
+            if '\\' in name or name.startswith('/') or '..' in name.split('/') or ':' in name:
+                raise ValueError('Unsafe archive resource path: ' + name)
+            target = game / name
+            # empty folders matter: a mod may list one it never creates (Millenaire's buildingplans/custom)
+            if entry.is_dir(): target.mkdir(parents=True, exist_ok=True); continue
+            target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(z.read(entry)); count += 1
+    manifest['data_folder'] = {'prefix': prefix, 'files': count}
+    (game / 'audit-manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+    return count
+
+
 def assess(game, manifest, exit_code):
     text = (game / 'test.log').read_text(encoding='utf-8', errors='replace')
     problems = [line for line in text.splitlines() if re.search(r'failed during construction:|failed during (?:postInit|init)|Exception caught during firing event|Encountered an unexpected exception|BUILD FAILED|\b[1-9]\d* (?:legacy callbacks )?(?:failed|failures)\b|B1\.7\.3 .* TEST failed\b|\bof legacyconnector_b173\..* failed\b|^[\w.$]+(?:Exception|Error)(?::|$)', line)]
@@ -92,7 +117,9 @@ def assess(game, manifest, exit_code):
 
 
 def run(game, manifest):
-    command = ['gradlew.bat', 'runServerSubTest', '-PsubTestDir=' + game.relative_to(REPO).as_posix(), '-PautostopTicks=300', '--console=plain']
+    # an absolute wrapper path: Windows does not look up a bare program name in the working directory without a shell
+    wrapper = REPO / ('gradlew.bat' if os.name == 'nt' else 'gradlew')
+    command = [str(wrapper), 'runServerSubTest', '-PsubTestDir=' + game.relative_to(REPO).as_posix(), '-PautostopTicks=300', '--console=plain']
     with (game / 'test.log').open('w', encoding='utf-8') as out:
         result = subprocess.run(command, cwd=REPO, stdout=out, stderr=subprocess.STDOUT)
     return assess(game, manifest, result.returncode)
@@ -104,8 +131,14 @@ if __name__ == '__main__':
     parser.add_argument('--root', default='')
     parser.add_argument('--label', required=True)
     parser.add_argument('--inventory', type=Path, default=REPO / 'build/b173-archive-audit/inventory.json')
+    parser.add_argument('--data', default='', help='Folder of the outer archive to copy into the game directory (the "put in minecraft folder" part)')
+    parser.add_argument('--level', default='', help='Level type instead of the flat world, e.g. minecraft:normal (world generation mods)')
     parser.add_argument('--run', action='store_true')
     args = parser.parse_args()
     game, manifest = stage(args.inventory, args.archive, args.root, args.label)
+    if args.data: print('data files', add_data(args.inventory, args.archive, args.data, game, manifest), flush=True)
+    if args.level:
+        (game / 'server.properties').write_text('server-ip=127.0.0.1\nserver-port=0\nonline-mode=false\nlevel-type=' + args.level
+                                                + '\ngenerate-structures=true\nlevel-seed=1234\n', encoding='utf-8')
     print(game, flush=True)
     if args.run: raise SystemExit(run(game, manifest))

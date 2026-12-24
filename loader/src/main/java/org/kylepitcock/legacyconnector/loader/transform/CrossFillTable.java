@@ -19,6 +19,8 @@ import org.kylepitcock.legacyconnector.loader.LegacyVersion;
  * init     class                                    set up once at run time when the mod (as family:id of its older version) counts as loaded
  * class    old class  fill class                    a class the older version lacks, or one whose Minecraft superclass its add-ons need of their own
  * members  api class  fill class  name,name,...     members the older version's class lacks (run time: core.crossversion.CrossFills)
+ * adapt    from  to  owner  method                  a hook of version's coremods applied to the older version's class passes a {@code from} where it
+ *                                                   takes a {@code to}: {@code owner.method(Object)} converts it ({@link ForeignCoremods})
  * </pre>
  */
 public final class CrossFillTable {
@@ -54,7 +56,7 @@ public final class CrossFillTable {
                 case "members" -> {
                     if (active) for (String m : c[3].split(",")) members.computeIfAbsent(c[1], k -> new HashSet<>()).add(m.strip());
                 }
-                case "init" -> { } // the run time's (core.crossversion.CrossFills)
+                case "init", "adapt" -> { } // the run time's (core.crossversion.CrossFills); ForeignCoremods reads adapt rows itself
                 default -> throw new IOException("unknown row in " + RESOURCE + ": " + l);
             }
         }

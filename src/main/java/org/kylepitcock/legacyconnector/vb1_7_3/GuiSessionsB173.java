@@ -46,7 +46,7 @@ public final class GuiSessionsB173 {
         final Map<Integer,String> paths=new HashMap<>();int nextTexture;int width=320,height=240;boolean initialized,suspended;int lastTick=Integer.MIN_VALUE;int[] metrics=new int[0];
         /** The menu whose screen this is (its slots stay native on the client), 0 for a screen of its own. */
         int menu;
-        Session(ServerPlayer player,Screen gui){this.player=player;this.gui=gui;minecraft.world=legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level());minecraft.currentScreen=gui;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,PlayerViewB173.of(player));}
+        Session(ServerPlayer player,Screen gui){this.player=player;this.gui=gui;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level()));minecraft.currentScreen=gui;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,PlayerViewB173.of(player));}
     }
     public static void open(ServerPlayer player,Screen gui){
         install();Session previous=SESSIONS.remove(player.getUUID());if(previous!=null)GuiDrawB173.withSink(new Capture(previous),()->run(previous,()->previous.gui.removed()));

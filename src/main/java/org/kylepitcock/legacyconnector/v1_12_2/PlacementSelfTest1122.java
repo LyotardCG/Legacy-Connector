@@ -49,6 +49,11 @@ public final class PlacementSelfTest1122 {
                 } catch (RuntimeException | LinkageError ex) {
                     LOG.warn("1.12.2 item placement test failed", ex);
                 }
+                try {
+                    LOG.info("1.12.2 TAB SELF TEST:{}", org.kylepitcock.legacyconnector.v1_12_2.bridge.CreativeTabBridge1122.selfTest());
+                } catch (RuntimeException | LinkageError ex) {
+                    LOG.warn("1.12.2 tab self test failed", ex);
+                }
             }
         });
     }

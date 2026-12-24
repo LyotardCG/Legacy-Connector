@@ -132,7 +132,7 @@ public final class KeyBindingsB173 {
         finally{output.release();}
     }
     private static void invoke(ServerPlayer player,Registration registration,boolean screen,Map<String,Held> states){
-        var minecraft=new KeyMinecraft();minecraft.world=legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level());
+        var minecraft=new KeyMinecraft();legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level()));
         try{
             MenusB173.withActor(player,()->Minecraft.mcc$scope(minecraft,()->{
                 try(var views=EntityViewsB173.callbackScope()){

@@ -4,12 +4,15 @@ import java.util.HashMap;
 import java.util.Map;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.InsnList;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 /**
  * Call-site rewrites for Java 8 -> Java 21 behaviour changes that cannot be fixed by renaming a class.
@@ -24,7 +27,27 @@ public final class JavaCompatRedirects {
     /** Key: {@code owner.name+desc} as it appears after relocation. */
     private static final Map<String, MethodInsnNode> INVOKES = new HashMap<>();
 
+    /** JDK constructors whose call goes to a factory in {@code ModJarFiles}: owner + descriptor -> factory name. */
+    private static final Map<String, String> CONSTRUCTOR_REDIRECTS = new HashMap<>();
+
     static {
+        // A hosted mod's file opened by path (getFilePath(), getPrimaryPath()) is the class-only translation: opened with the files its
+        // original serves, as the game reads the mod (ModJarFiles; Patchouli 1.16 walking every mod's books)
+        for (String desc : new String[] {"(Ljava/nio/file/Path;)", "(Ljava/nio/file/Path;Ljava/lang/ClassLoader;)", "(Ljava/nio/file/Path;Ljava/util/Map;)",
+                "(Ljava/nio/file/Path;Ljava/util/Map;Ljava/lang/ClassLoader;)", "(Ljava/net/URI;Ljava/util/Map;)",
+                "(Ljava/net/URI;Ljava/util/Map;Ljava/lang/ClassLoader;)"}) {
+            staticToStatic("java/nio/file/FileSystems", "newFileSystem", desc + "Ljava/nio/file/FileSystem;", COMPAT + "ModJarFiles", "newFileSystem");
+        }
+        for (String desc : new String[] {"(Ljava/lang/String;)V", "(Ljava/io/File;)V", "(Ljava/io/File;I)V", "(Ljava/lang/String;Ljava/nio/charset/Charset;)V",
+                "(Ljava/io/File;Ljava/nio/charset/Charset;)V", "(Ljava/io/File;ILjava/nio/charset/Charset;)V"}) {
+            CONSTRUCTOR_REDIRECTS.put("java/util/zip/ZipFile" + desc, "zipFile");
+        }
+        for (String desc : new String[] {"(Ljava/lang/String;)V", "(Ljava/lang/String;Z)V", "(Ljava/io/File;)V", "(Ljava/io/File;Z)V", "(Ljava/io/File;ZI)V",
+                "(Ljava/io/File;ZILjava/lang/Runtime$Version;)V"}) {
+            CONSTRUCTOR_REDIRECTS.put("java/util/jar/JarFile" + desc, "jarFile");
+        }
+        // The game thread was "Client thread" before 1.13 and mods tell the sides apart by that name; it is "Render thread" now.
+        virtualToStatic("java/lang/Thread", "getName", "()Ljava/lang/String;", COMPAT + "ThreadCompat");
         // Java 8 accepted oversized UUID components that Java 21 rejects.
         staticToStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", COMPAT + "UuidCompat", "fromString");
         // Java 15 removed the JDK Nashorn provider; use the host engine when the requested provider is absent.
@@ -37,6 +60,9 @@ public final class JavaCompatRedirects {
         // SRG names built at run time (production mods reflect with them) resolve to the shim's MCP names (SrgNames).
         virtualToStatic("java/lang/Class", "getField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/Class", "getFields", "()[Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
+        // shim classes of game classes list their fields in the legacy (Forge-patched) class's order (mods take fields by position); the forward
+        // pipeline reaches the same method through Early1201.classGetDeclaredFields (forge-call-rewrites.tsv)
+        virtualToStatic("java/lang/Class", "getDeclaredFields", "()[Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
         virtualToStatic("java/lang/Class", "getMethod", "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;", COMPAT + "ReflectionCompat");
         // Class names put together at run time are still the legacy ones (literals were relocated): looked up in the legacy API when absent.
         // an agent transformer a coremod registers is scoped to legacy class loaders (InstrumentationCompat: it would otherwise hook the whole JVM)
@@ -84,6 +110,10 @@ public final class JavaCompatRedirects {
         staticToStatic("javax/imageio/ImageIO", "read", "(Ljava/net/URL;)Ljava/awt/image/BufferedImage;", COMPAT + "NetCompat", "read");
         // Java 11 removed Unsafe.fieldOffset(Field) (deprecated since 1.7): the object or static field offset it gave (LibrarianLib's field access)
         virtualToStatic("sun/misc/Unsafe", "fieldOffset", "(Ljava/lang/reflect/Field;)I", COMPAT + "UnsafeCompat");
+        // Java 11 removed Unsafe.defineClass and Java 17 defineAnonymousClass (Objenesis, cglib: a mod's bundled class generators)
+        virtualToStatic("sun/misc/Unsafe", "defineClass",
+                "(Ljava/lang/String;[BIILjava/lang/ClassLoader;Ljava/security/ProtectionDomain;)Ljava/lang/Class;", COMPAT + "UnsafeCompat");
+        virtualToStatic("sun/misc/Unsafe", "defineAnonymousClass", "(Ljava/lang/Class;[B[Ljava/lang/Object;)Ljava/lang/Class;", COMPAT + "UnsafeCompat");
         // Java 20+: Thread.stop/suspend/resume throw UnsupportedOperationException.
         virtualToStatic("java/lang/Thread", "stop", "()V", COMPAT + "JdkCompat");
         // Java 9+: Arrays.asList(array).toArray() is an Object[] (it was the array's own type on Java 8).
@@ -199,6 +229,11 @@ public final class JavaCompatRedirects {
         staticToStatic("joptsimple/internal/Strings", "join", "(Ljava/util/List;Ljava/lang/String;)Ljava/lang/String;", COMPAT + "LibraryCompat", "joinStrings");
         // Netty 4.1: ChannelPromiseAggregator.add(ChannelPromise...) is inherited from PromiseAggregator.add(Promise...) and returns that type.
         virtualToStatic("io/netty/channel/ChannelPromiseAggregator", "add", "([Lio/netty/channel/ChannelPromise;)Lio/netty/channel/ChannelPromiseAggregator;", COMPAT + "LibraryCompat");
+        // Netty 4.1: ByteBuf.forEachByte/forEachByteDesc take the ByteProcessor that 4.0's ByteBufProcessor now extends (Minecraft 1.7.10 to 1.11 shipped 4.0).
+        for (String name : new String[] {"forEachByte", "forEachByteDesc"}) {
+            virtualToStatic("io/netty/buffer/ByteBuf", name, "(Lio/netty/buffer/ByteBufProcessor;)I", COMPAT + "LibraryCompat");
+            virtualToStatic("io/netty/buffer/ByteBuf", name, "(IILio/netty/buffer/ByteBufProcessor;)I", COMPAT + "LibraryCompat");
+        }
         // LWJGL 2 -> 3: typed-buffer overloads got explicit suffixes (glUniform1(int, FloatBuffer) -> glUniform1fv).
         String gl20 = "org/lwjgl/opengl/GL20";
         staticToStatic(gl20, "glGetShader", "(IILjava/nio/IntBuffer;)V", COMPAT + "GlCompat", "glGetShaderiv");
@@ -463,13 +498,45 @@ public final class JavaCompatRedirects {
         return 1;
     }
 
+    /**
+     * Method references to a redirected library method ({@code Property::getValue} in a lambda's bootstrap arguments) take the redirect the call
+     * would: a virtual method turned static becomes a static handle whose first parameter is the receiver (LambdaMetafactory accepts it, the
+     * lambda's own type is unchanged), a renamed method a handle of the new name. Super calls ({@code invokespecial}) stay, as for calls.
+     *
+     * @return the number of handles rewritten
+     */
+    static int redirectHandles(InvokeDynamicInsnNode indy) {
+        int count = 0;
+        for (int i = 0; i < indy.bsmArgs.length; i++) {
+            if (!(indy.bsmArgs[i] instanceof Handle h)) continue;
+            int tag = h.getTag();
+            if (tag != Opcodes.H_INVOKEVIRTUAL && tag != Opcodes.H_INVOKEINTERFACE && tag != Opcodes.H_INVOKESTATIC) continue;
+            MethodInsnNode target = INVOKES.get(h.getOwner() + "." + h.getName() + h.getDesc());
+            if (target == null) continue;
+            int newTag = switch (target.getOpcode()) {
+                case Opcodes.INVOKESTATIC -> Opcodes.H_INVOKESTATIC;
+                case Opcodes.INVOKEVIRTUAL -> tag == Opcodes.H_INVOKESTATIC ? -1 : Opcodes.H_INVOKEVIRTUAL;
+                case Opcodes.INVOKEINTERFACE -> tag == Opcodes.H_INVOKESTATIC ? -1 : Opcodes.H_INVOKEINTERFACE;
+                default -> -1;
+            };
+            if (newTag < 0) continue;
+            indy.bsmArgs[i] = new Handle(newTag, target.owner, target.name, target.desc, target.itf);
+            count++;
+        }
+        return count;
+    }
+
     /** @return number of rewritten call sites */
     public static int apply(ClassNode node) {
         if (runsOutsideTheGame(node.name)) return 0;
-        int count = unusedWindowSuper(node);
+        int count = unusedWindowSuper(node) + guardDeserialization(node);
         for (MethodNode method : node.methods) {
             InsnList insns = method.instructions;
             for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+                if (insn instanceof InvokeDynamicInsnNode indy) {
+                    count += redirectHandles(indy);
+                    continue;
+                }
                 if (insn instanceof MethodInsnNode call && typedToArray(method, call)) {
                     count++;
                     continue;
@@ -574,6 +641,14 @@ public final class JavaCompatRedirects {
                         insn = prev == null ? insns.getFirst() : prev;
                         count++;
                     } else if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
+                            && CONSTRUCTOR_REDIRECTS.containsKey(call.owner + call.desc)) {
+                        // new ZipFile(file) / new JarFile(file) -> ModJarFiles (a subclass's super(..) call has no NEW and stays)
+                        AbstractInsnNode replaced = rewriteConstructor(insns, call, CONSTRUCTOR_REDIRECTS.get(call.owner + call.desc), COMPAT + "ModJarFiles");
+                        if (replaced != null) {
+                            insn = replaced;
+                            count++;
+                        }
+                    } else if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
                             && CONSTRUCTOR_FACTORIES.containsKey(call.owner) && !node.name.equals(call.owner)) {
                         // new Stopwatch(...) -> Stopwatch.createUnstarted(...), new AttributeKey(n) -> AttributeKey.valueOf(n)
                         AbstractInsnNode replaced = rewriteConstructor(insns, call, CONSTRUCTOR_FACTORIES.get(call.owner));
@@ -677,7 +752,53 @@ public final class JavaCompatRedirects {
      */
     private static int addFilterLifeCycle(ClassNode node) {
         if ((node.access & Opcodes.ACC_INTERFACE) != 0 || node.interfaces == null || !node.interfaces.contains(LOG4J_FILTER)) return 0;
-        for (MethodNode m : node.methods) if (m.name.equals("stop") && m.desc.equals("()V")) return 0;
+        int added = addFilterArities(node);
+        for (MethodNode m : node.methods) if (m.name.equals("stop") && m.desc.equals("()V")) return added;
+        return added + addLifeCycleMethods(node);
+    }
+
+    private static final String FILTER_HEAD = "(Lorg/apache/logging/log4j/core/Logger;Lorg/apache/logging/log4j/Level;Lorg/apache/logging/log4j/Marker;"
+            + "Ljava/lang/String;";
+    private static final String FILTER_RESULT = ")Lorg/apache/logging/log4j/core/Filter$Result;";
+
+    /**
+     * log4j 2.6 added {@code filter(logger, level, marker, message, p0 .. p9)} overloads with one to ten parameters, which a logger calls for a
+     * parameterized message instead of the varargs one; a beta9 filter has only {@code filter(..., String, Object...)} (DragonAPI's log
+     * filters: an AbstractMethodError on the first such log call). A class that implements Filter itself and has the varargs method gets each
+     * missing overload, packing its parameters into an array for the varargs method.
+     */
+    static int addFilterArities(ClassNode node) {
+        String varargs = FILTER_HEAD + "[Ljava/lang/Object;" + FILTER_RESULT;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (MethodNode m : node.methods) if (m.name.equals("filter")) have.add(m.desc);
+        if (!have.contains(varargs)) return 0;
+        int added = 0;
+        for (int n = 1; n <= 10; n++) {
+            String desc = FILTER_HEAD + "Ljava/lang/Object;".repeat(n) + FILTER_RESULT;
+            if (have.contains(desc)) continue;
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "filter", desc, null, null);
+            InsnList insns = m.instructions;
+            insns.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            for (int slot = 1; slot <= 4; slot++) insns.add(new VarInsnNode(Opcodes.ALOAD, slot));
+            insns.add(new org.objectweb.asm.tree.IntInsnNode(Opcodes.BIPUSH, n));
+            insns.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Object"));
+            for (int i = 0; i < n; i++) {
+                insns.add(new InsnNode(Opcodes.DUP));
+                insns.add(new org.objectweb.asm.tree.IntInsnNode(Opcodes.BIPUSH, i));
+                insns.add(new VarInsnNode(Opcodes.ALOAD, 5 + i));
+                insns.add(new InsnNode(Opcodes.AASTORE));
+            }
+            insns.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, node.name, "filter", varargs, false));
+            insns.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = 9;
+            m.maxLocals = 5 + n;
+            node.methods.add(m);
+            added++;
+        }
+        return added;
+    }
+
+    private static int addLifeCycleMethods(ClassNode node) {
         for (String[] def : new String[][] {{"initialize", "()V"}, {"start", "()V"}, {"stop", "()V"}}) {
             MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, def[0], def[1], null, null);
             m.instructions.add(new InsnNode(Opcodes.RETURN));
@@ -708,6 +829,57 @@ public final class JavaCompatRedirects {
      * type naming the NEW instruction; once the NEW is replaced by a factory call that entry is gone (the JVM rejects the class with "bad offset
      * for Uninitialized"), so the entries are taken out of the frames. Both slots (NEW and DUP) go.
      */
+    private static final String DESERIALIZATION = COMPAT + "LegacyDeserialization";
+    private static final String OIS = "java/io/ObjectInputStream";
+
+    /**
+     * Puts hosted code's Java deserialization behind the layer's filter ({@code compat/jdk/LegacyDeserialization}, deny by default):
+     * {@code new ObjectInputStream(in)} becomes its factory, the super call of the mod's own {@code ObjectInputStream} subclass is followed by
+     * the guard, {@code setObjectInputFilter} keeps the guard and adds the mod's filter, and commons-lang3's
+     * {@code SerializationUtils.deserialize} (commons-lang 2 is relocated to it before this runs) reads through a guarded stream. Every
+     * rewrite keeps the operand stack shape, so no frame needs recomputing; the caller is found on the stack at run time. Runs for every
+     * legacy version (both pipelines).
+     */
+    public static int guardDeserialization(ClassNode node) {
+        if (runsOutsideTheGame(node.name) || node.name.startsWith(COMPAT)) return 0;
+        int count = 0;
+        boolean subclass = OIS.equals(node.superName);
+        for (MethodNode method : node.methods) {
+            InsnList insns = method.instructions;
+            for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
+                if (!(insn instanceof MethodInsnNode call)) continue;
+                if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>") && call.owner.equals(OIS)
+                        && call.desc.equals("(Ljava/io/InputStream;)V")) {
+                    AbstractInsnNode replaced = rewriteConstructor(insns, call, "objectInputStream", DESERIALIZATION);
+                    if (replaced != null) {
+                        insn = replaced;
+                        count++;
+                    } else if (subclass && method.name.equals("<init>")) {
+                        // super(in) of the mod's own subclass: the stream is built; guard it before the constructor goes on
+                        InsnList guard = new InsnList();
+                        guard.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                        guard.add(new MethodInsnNode(Opcodes.INVOKESTATIC, DESERIALIZATION, "guard", "(L" + OIS + ";)V", false));
+                        AbstractInsnNode last = guard.getLast();
+                        insns.insert(call, guard);
+                        insn = last;
+                        count++;
+                    }
+                } else if ((call.getOpcode() == Opcodes.INVOKEVIRTUAL) && call.name.equals("setObjectInputFilter")
+                        && call.desc.equals("(Ljava/io/ObjectInputFilter;)V")) {
+                    insns.set(call, insn = new MethodInsnNode(Opcodes.INVOKESTATIC, DESERIALIZATION, "setObjectInputFilter",
+                            "(L" + OIS + ";Ljava/io/ObjectInputFilter;)V", false));
+                    count++;
+                } else if (call.getOpcode() == Opcodes.INVOKESTATIC && call.owner.equals("org/apache/commons/lang3/SerializationUtils")
+                        && call.name.equals("deserialize")
+                        && (call.desc.equals("(Ljava/io/InputStream;)Ljava/lang/Object;") || call.desc.equals("([B)Ljava/lang/Object;"))) {
+                    insns.set(call, insn = new MethodInsnNode(Opcodes.INVOKESTATIC, DESERIALIZATION, "deserialize", call.desc, false));
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
     private static void dropUninitializedFrames(InsnList insns, TypeInsnNode newInsn) {
         java.util.Set<Object> labels = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (AbstractInsnNode p = newInsn.getPrevious(); p != null && p.getOpcode() == -1; p = p.getPrevious()) {

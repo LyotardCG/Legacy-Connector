@@ -40,6 +40,14 @@ public abstract class Entity implements ICommandSender {
     @Deprecated
     public double prevPosX;
     private double mcc$local_prevPosX;
+    /** Phantom field: the distance walked (limb swing of capes and bobbing), the modern {@code walkDist}. */
+    @Deprecated
+    public float distanceWalkedModified;
+    private float mcc$local_distanceWalkedModified;
+    /** Phantom field: the distance walked until the last tick, the modern {@code walkDistO}. */
+    @Deprecated
+    public float prevDistanceWalkedModified;
+    private float mcc$local_prevDistanceWalkedModified;
     /** Phantom field: accesses are redirected to {@code mcc$get$prevPosY}. */
     @Deprecated
     public double prevPosY;
@@ -208,11 +216,34 @@ public abstract class Entity implements ICommandSender {
     /** {@link #mcc$posYShift} for shim code outside the subclasses (renderers, hosts). */
     public double mcc$yShift() {
         if (mcc$posYShift != 0) return mcc$posYShift;
-        // 1.7.10: the bounding box starts at posY - yOffset (+ ySize), so a mod's own non-living entity that set yOffset
-        // (primed explosives: height / 2, drawn centred on posY by the original renderer) has posY above its bottom
+        double placed = mcc$shiftAtPosition;
+        return placed == placed ? placed : mcc$offsetShift();
+    }
+
+    /**
+     * 1.7.10: the bounding box starts at posY - yOffset (+ ySize), so a mod's own non-living entity that set yOffset
+     * (primed explosives: height / 2, drawn centred on posY by the original renderer) has posY above its bottom.
+     */
+    private double mcc$offsetShift() {
         if (yOffset != 0 && mcc$entity != null && !(this instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase)
                 && mcc$hosted()) return yOffset;
         return 0;
+    }
+
+    /**
+     * The yOffset shift as of the last {@link #setPosition} (NaN: none yet, the current yOffset counts). 1.7.10 placed the box at
+     * {@code posY - yOffset} when the position was set; changing yOffset afterwards moved neither posY nor the box until the next
+     * setPosition. A mod that sets a position in a base constructor and its own yOffset after it (then places the entity with
+     * setPosition(posX, posY + offset, posZ)) kept its posY; reading the current yOffset instead moved posY with every change.
+     */
+    private double mcc$shiftAtPosition = Double.NaN;
+
+    /** Records the shift a position written now is placed with, and answers it. */
+    private double mcc$placeShift() {
+        mcc$shiftAtPosition = Double.NaN;
+        double shift = mcc$yShift();
+        if (mcc$posYShift == 0) mcc$shiftAtPosition = shift;
+        return shift;
     }
     /** How much less this entity is pushed by collisions (0: fully, 1: not at all). */
     public float entityCollisionReduction;
@@ -415,11 +446,33 @@ public abstract class Entity implements ICommandSender {
 
     public static double mcc$get$posY(Entity e) {
         var m = e.mcc$entity;
+        if (m != null && e.mcc$posYPending == e.mcc$posYPending) return e.mcc$posYPending;
         return m != null ? m.getY() + e.mcc$yShift() : e.mcc$local_posY;
+    }
+
+    /**
+     * A {@code posY} written by legacy code on a player whose {@code moveEntity} a coremod took over ({@link #mcc$posYFromBox}), held until
+     * the next move; NaN: none.
+     */
+    private double mcc$posYPending = Double.NaN;
+
+    /**
+     * 1.7.10 derived {@code posY} from the bounding box at the end of every {@code moveEntity}: a {@code posY} field write moved neither the
+     * box nor the player, it only held until the next move. A coremod that takes the player's movement over relies on that (Player API's
+     * movement mods lower {@code posY} after each move while the box stays on the ground); the modern position is where the box comes
+     * from, so on those players such a write is held for legacy reads only. {@link #setPosition} still moves the player.
+     */
+    private static boolean mcc$posYFromBox(net.minecraft.world.entity.Entity m) {
+        return m instanceof net.minecraft.world.entity.player.Player && org.kylepitcock.legacyconnector.core.swap.ClassSwaps.ACTIVE
+                && org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.wants(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE);
     }
 
     public static void mcc$set$posY(Entity e, double v) {
         var m = e.mcc$entity;
+        if (m != null && mcc$posYFromBox(m)) {
+            e.mcc$posYPending = v;
+            return;
+        }
         if (m != null) {
             mcc$writePos(e, m, m.getX(), v - e.mcc$yShift(), m.getZ());
         } else {
@@ -439,6 +492,28 @@ public abstract class Entity implements ICommandSender {
         } else {
             e.mcc$local_posZ = v;
         }
+    }
+
+    public static float mcc$get$distanceWalkedModified(Entity e) {
+        var m = e.mcc$entity;
+        return m != null ? m.walkDist : e.mcc$local_distanceWalkedModified;
+    }
+
+    public static void mcc$set$distanceWalkedModified(Entity e, float v) {
+        var m = e.mcc$entity;
+        if (m != null) m.walkDist = v;
+        else e.mcc$local_distanceWalkedModified = v;
+    }
+
+    public static float mcc$get$prevDistanceWalkedModified(Entity e) {
+        var m = e.mcc$entity;
+        return m != null ? m.walkDistO : e.mcc$local_prevDistanceWalkedModified;
+    }
+
+    public static void mcc$set$prevDistanceWalkedModified(Entity e, float v) {
+        var m = e.mcc$entity;
+        if (m != null) m.walkDistO = v;
+        else e.mcc$local_prevDistanceWalkedModified = v;
     }
 
     public static double mcc$get$prevPosX(Entity e) {
@@ -536,7 +611,10 @@ public abstract class Entity implements ICommandSender {
      * wrote the server's near-zero motion to the client every tick, which cancelled every jump).
      */
     private static void mcc$velocityChanged(net.minecraft.world.entity.Entity m) {
-        if (!(m instanceof net.minecraft.server.level.ServerPlayer)) m.hurtMarked = true;
+        if (m instanceof net.minecraft.server.level.ServerPlayer) return;
+        // a mob's motion writes inside its own update are routine movement (Invasion's mobs wrote every tick: 150+ velocity packets a second)
+        if (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost.mcc$inOwnTick(m)) return;
+        m.hurtMarked = true;
     }
 
     public static double mcc$get$motionX(Entity e) {
@@ -818,13 +896,29 @@ public abstract class Entity implements ICommandSender {
 
     public static float mcc$get$width(Entity e) {
         var m = e.mcc$entity;
+        if (m instanceof net.minecraft.world.entity.player.Player p) return mcc$legacyPlayerSize(p, false);
         return m != null ? m.getBbWidth() : e.mcc$local_width;
+    }
+
+    /**
+     * A player's size as 1.7.10 code reads it: the same in every pose (1.7.10 had no crouching or swimming size), i.e. a legacy write's size
+     * while one holds and the standing size otherwise, so a mod that adds to the height and later takes the same amount off writes the
+     * default back (which ends its override).
+     */
+    private static float mcc$legacyPlayerSize(net.minecraft.world.entity.player.Player p, boolean height) {
+        float set = height ? org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedHeight(p) : org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedWidth(p);
+        if (set == set) return set;
+        var standing = p.getDimensions(net.minecraft.world.entity.Pose.STANDING);
+        return height ? standing.height : standing.width;
     }
 
     public static void mcc$set$width(Entity e, float v) {
         var m = e.mcc$entity;
         if (m != null) {
-            // read-only in modern Minecraft;
+            // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
+            var host = e.mcc$host();
+            if (host != null) host.mcc$setSize(v, m.getBbHeight());
+            else org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setWidth(m, v);
         } else {
             e.mcc$local_width = v;
         }
@@ -832,13 +926,17 @@ public abstract class Entity implements ICommandSender {
 
     public static float mcc$get$height(Entity e) {
         var m = e.mcc$entity;
+        if (m instanceof net.minecraft.world.entity.player.Player p) return mcc$legacyPlayerSize(p, true);
         return m != null ? m.getBbHeight() : e.mcc$local_height;
     }
 
     public static void mcc$set$height(Entity e, float v) {
         var m = e.mcc$entity;
         if (m != null) {
-            // read-only in modern Minecraft;
+            // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
+            var host = e.mcc$host();
+            if (host != null) host.mcc$setSize(m.getBbWidth(), v);
+            else org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setHeight(m, v);
         } else {
             e.mcc$local_height = v;
         }
@@ -876,6 +974,7 @@ public abstract class Entity implements ICommandSender {
             }
         } else {
             e.mcc$local_stepHeight = v;
+            if (m != null) org.kylepitcock.legacyconnector.core.LegacyStepHeight.set(m, v);
         }
     }
 
@@ -1175,7 +1274,8 @@ public abstract class Entity implements ICommandSender {
 
     /** Legacy y is {@code posY}: the modern feet y plus {@link #mcc$posYShift} (eye level for the local player, mid-height for carts). */
     public void setPosition(double x, double y, double z) {
-        if (mcc$entity != null) mcc$entity.setPos(x, y - mcc$yShift(), z);
+        mcc$posYPending = Double.NaN;
+        if (mcc$entity != null) mcc$entity.setPos(x, y - mcc$placeShift(), z);
         else {
             mcc$set$posX(this, x);
             mcc$set$posY(this, y);
@@ -1191,8 +1291,10 @@ public abstract class Entity implements ICommandSender {
 
     /** {@code y} is where the entity stands (the modern y): 1.7.10 added {@code yOffset} to it to get posY. */
     public void setLocationAndAngles(double x, double y, double z, float yaw, float pitch) {
-        if (mcc$entity != null) mcc$entity.moveTo(x, y, z, yaw, pitch);
-        else {
+        if (mcc$entity != null) {
+            mcc$placeShift();
+            mcc$entity.moveTo(x, y, z, yaw, pitch);
+        } else {
             setPosition(x, y + mcc$yShift(), z);
             mcc$set$rotationYaw(this, yaw);
             mcc$set$rotationPitch(this, pitch);
@@ -1201,7 +1303,7 @@ public abstract class Entity implements ICommandSender {
 
     /** Unlike {@link #setLocationAndAngles}, {@code y} is the legacy posY. */
     public void setPositionAndRotation(double x, double y, double z, float yaw, float pitch) {
-        if (mcc$entity != null) mcc$entity.moveTo(x, y - mcc$yShift(), z, yaw, pitch);
+        if (mcc$entity != null) mcc$entity.moveTo(x, y - mcc$placeShift(), z, yaw, pitch);
         else {
             setPosition(x, y, z);
             mcc$set$rotationYaw(this, yaw);
@@ -1241,6 +1343,7 @@ public abstract class Entity implements ICommandSender {
             try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE)) {
                 mcc$entity.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(dx, dy, dz));
             }
+            mcc$posYPending = Double.NaN; // 1.7.10 took posY from the moved box here
         } else setPosition(mcc$x() + dx, mcc$y() + dy, mcc$z() + dz);
     }
 
@@ -1313,7 +1416,9 @@ public abstract class Entity implements ICommandSender {
     }
 
     public float getShadowSize() {
-        return mcc$get$height(this) / 2.0F;
+        float size = mcc$get$height(this) / 2.0F;
+        var hooks = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.SHADOW_SIZE;
+        return hooks.active() && hooks.modify(0, size, this) instanceof Number n ? n.floatValue() : size;
     }
 
     public Vec3 getLookVec() {
@@ -1579,6 +1684,36 @@ public abstract class Entity implements ICommandSender {
         return item;
     }
 
+    private boolean mcc$legacyConstructorArgsTaken;
+
+    /**
+     * The arguments of the 1.7.10 constructor this object stands for, once per object (null after the first call, and when the class gives none): a
+     * coremod's code inserted at the end of that constructor runs with them at the end of the shim's constructors (loader
+     * {@code CoremodConstructorTails}; Player API creates its per-player objects there).
+     */
+    public Object[] mcc$takeLegacyConstructorArgs() {
+        if (mcc$legacyConstructorArgsTaken) return null;
+        mcc$legacyConstructorArgsTaken = true;
+        return mcc$legacyConstructorArgs();
+    }
+
+    /** {@link #mcc$takeLegacyConstructorArgs()} in the shape of the constructor {@code desc} (legacy names) the coremod changed: an older version's. */
+    public Object[] mcc$takeLegacyConstructorArgs(String desc) {
+        if (mcc$legacyConstructorArgsTaken) return null;
+        mcc$legacyConstructorArgsTaken = true;
+        return mcc$legacyConstructorArgs(desc);
+    }
+
+    /** The arguments for the constructor {@code desc}; the 1.7.10 constructor's unless a class knows an older shape. */
+    protected Object[] mcc$legacyConstructorArgs(String desc) {
+        return mcc$legacyConstructorArgs();
+    }
+
+    /** The arguments of the 1.7.10 constructor this object stands for; classes whose legacy constructor coremods change give them. */
+    protected Object[] mcc$legacyConstructorArgs() {
+        return null;
+    }
+
     public void setSize(float width, float height) {
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
@@ -1590,8 +1725,8 @@ public abstract class Entity implements ICommandSender {
                 mcc$bbLive.maxY = mcc$bbLive.minY + height;
                 mcc$bbLive.maxZ = mcc$bbLive.minZ + width;
             }
-        } else if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity) {
-            // players and vanilla mobs: the modern entity takes its size from its type and pose, so the size is kept on the side
+        } else {
+            // players, vanilla mobs and other modern entities: the modern entity takes its size from its type and pose, so the size is an override
             org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
         }
         // 1.7.10 picked the tracker's position rounding from the width (HBM's TrackerUtil reads it)
@@ -1617,6 +1752,7 @@ public abstract class Entity implements ICommandSender {
                 case SIZE_4 -> (frac < 0.0D ? frac < -0.1875D : frac < 0.1875D) ? ceil : floor;
                 case SIZE_5 -> (frac < 0.0D ? frac < -0.1875D : frac < 0.1875D) ? floor : ceil;
                 case SIZE_6 -> frac > 0.0D ? ceil : floor;
+                default -> floor; // a size added at run time (EnumHelper.addEntitySize): vanilla's default branch
             };
         }
     }
@@ -1708,7 +1844,11 @@ public abstract class Entity implements ICommandSender {
     }
 
     public void readFromNBT(NBTTagCompound tag) {
-        if (mcc$entity != null) mcc$entity.load(tag.mcc$modern());
+        if (mcc$entity != null) {
+            mcc$entity.load(tag.mcc$modern());
+            // EntityPlayerMP.readEntityFromNBT also applied the stored game mode, which 1.21.1's load leaves out
+            org.kylepitcock.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, tag.mcc$modern());
+        }
         if (!mcc$hosted()) readEntityFromNBT(tag);
     }
 
@@ -1888,8 +2028,13 @@ public abstract class Entity implements ICommandSender {
             else modern.moveTo(mcc$entity.position());
         }
         var host = mcc$host();
-        if (host != null) host.mcc$superThunderHit(level, modern);
-        else mcc$entity.thunderHit(level, modern);
+        if (host != null) {
+            // 1.7.10 Entity.onStruckByLightning: fire damage (none for an isImmuneToFire entity: Witchery's Elle spawns inside a bolt and stays at full health),
+            // one more tick of fire, and eight seconds of burning when it was not burning. The modern thunderHit hurts with the lightning source, which fire immunity does not stop.
+            dealFireDamage(5);
+            mcc$entity.setRemainingFireTicks(mcc$entity.getRemainingFireTicks() + 1);
+            if (mcc$entity.getRemainingFireTicks() == 0) setFire(8);
+        } else mcc$entity.thunderHit(level, modern);
     }
 
     // ------------------------------------------------------------------ riding

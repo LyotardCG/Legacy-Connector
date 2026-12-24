@@ -247,7 +247,11 @@ public class BiomeGenBase {
     private static int mcc$resolveIdConflict(int id, String owner, Class<?> cls) {
         if (owner == null || id < 0 || id >= biomeList.length) return id;
         BiomeGenBase taken = biomeList[id];
-        if (taken == null || taken.mcc$owner == null || taken.mcc$owner.equals(owner)) return id;
+        if (taken == null || taken.mcc$owner != null && taken.mcc$owner.equals(owner)) return id;
+        // a vanilla biome: 1.7.10 mods overwrote the slot. For a 1.6.4/1.5.2/1.4.7 mod the slots above 1.6.4's last vanilla biome were free
+        // (a 1.5.2 mod's oil biomes default to 160/161, 1.7.10's mutated Mega Taiga ones): such a biome moves to a free id like a clash
+        // between two mods, and the vanilla biome stays.
+        if (taken.mcc$owner == null && (id <= mcc$lastIdEraVanillaBiome() || !legacyconnector.v1_6_4.net.minecraft.util.Ids.idEraClass(cls))) return id;
         // from the top down: mods' configs default to low ids (ASJCore's Helheim to 40), and a biome built later checks that its
         // configured id still holds its own biome, so a moved biome must not take an id another mod has yet to fill
         int free = -1;
@@ -259,8 +263,20 @@ public class BiomeGenBase {
         RESERVED_IDS.add(free);
         MOVED.put(cls.getName() + "@" + id, free);
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").warn("Biome id {} of {} ({}) is already used by {} ({}); it gets the free id {} instead",
-                id, owner, cls.getSimpleName(), taken.mcc$owner, taken.getClass().getSimpleName(), free);
+                id, owner, cls.getSimpleName(), taken.mcc$owner == null ? "minecraft" : taken.mcc$owner, taken.getClass().getSimpleName(), free);
         return free;
+    }
+
+    private static int mcc$lastIdEraVanilla = -1;
+
+    /** The highest vanilla biome id of 1.6.4 (22, Jungle Hills); 1.5.2 and 1.4.7 had the same list. */
+    public static int mcc$lastIdEraVanillaBiome() {
+        if (mcc$lastIdEraVanilla < 0) {
+            int max = 0;
+            for (var e : legacyconnector.v1_6_4.net.minecraft.util.VanillaIds.get().biomes) max = Math.max(max, e.id());
+            mcc$lastIdEraVanilla = max;
+        }
+        return mcc$lastIdEraVanilla;
     }
 
     /** Ids handed out by {@link #mcc$resolveIdConflict} (the slot is filled at the end of the constructor). */

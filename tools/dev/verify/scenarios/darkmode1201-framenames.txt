@@ -1,0 +1,17 @@
+# Dark Mode Everywhere 1.20.1 (ATM9 O-F-3): the mod decides per draw call whether its dark shader applies by the caller's stack frame,
+# "class:method", matched against a list of Forge 1.20.1 names (SRG ids such as CubeMap:m_108849_ for the title panorama). On 1.21.1 the
+# frames carry Mojang names; the layer answers getMethodName() in a 1.20.1 jar with the SRG id (through 1.21.1's renames), so the list matches.
+# The mod caches every caller it was asked about with its verdict (ClientProxy.BLACKLISTED_ELEMENTS): those of Minecraft methods must read as SRG ids,
+# and the panorama's caller must be on the list (drawn without the dark shader, as on Forge 1.20.1).
+mods: 1.20.1 DarkModeEverywhere-1.20.1
+title
+wait 40
+# the dark shader only runs (and asks for callers) while one is selected: pick the first shader of the mod's list
+expect ^SHADER [^ ]+$ :: (function(){var P=Java.type('com.buuz135.darkmodeeverywhere.ClientProxy');var v=P.SHADER_VALUES;for(var i=0;i<v.size();i++){if(v.get(i)!=null){P.SELECTED_SHADER_VALUE=v.get(i);return 'SHADER '+i;}}return 'NONE '+v.size();})()
+wait 60
+shot darkmode1201-title
+# a Minecraft caller reads class:m_<n>_ (methods new in 1.21.1 keep their Mojang names; the step lists both counts)
+expect ^FRAMES srg=[1-9] :: (function(){try{var P=Java.type('com.buuz135.darkmodeeverywhere.ClientProxy');var a=Java.from(new java.util.ArrayList(P.BLACKLISTED_ELEMENTS.keySet()));var srg=0,moj=0,ex=[];for(var i=0;i<a.length;i++){var e=''+a[i];if(e.indexOf('net.minecraft.')!=0)continue;var m=e.substring(e.lastIndexOf(':')+1);if(/^m_\d+_$/.test(m))srg++;else moj++;if(ex.length<8)ex.push(e+'='+P.BLACKLISTED_ELEMENTS.getBoolean(a[i]));}return 'FRAMES srg='+srg+' mojang='+moj+' total='+a.length+' '+ex.join(' ');}catch(e){return 'ERR '+e;}})()
+# the panorama (CubeMap's render, m_108849_ on Forge 1.20.1) is on the default list: no dark shader on it
+expect ^PANORAMA blacklisted=true :: (function(){var P=Java.type('com.buuz135.darkmodeeverywhere.ClientProxy');var a=Java.from(new java.util.ArrayList(P.BLACKLISTED_ELEMENTS.keySet()));for(var i=0;i<a.length;i++){var e=''+a[i];if(e.indexOf('CubeMap')>=0)return 'PANORAMA blacklisted='+P.BLACKLISTED_ELEMENTS.getBoolean(a[i])+' '+e;}return 'PANORAMA none';})()
+logabsent (?i)NoSuchMethodError.*Frames1201|NoClassDefFoundError.*Frames1201|Soft-linked symbol executed.*darkmodeeverywhere

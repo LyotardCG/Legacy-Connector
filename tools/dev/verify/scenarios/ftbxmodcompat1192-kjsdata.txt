@@ -1,0 +1,14 @@
+# Soft link of a method another jar's mixin adds (63538a18a): FTB XMod Compat's FTBQuestsKubeJSWrapper.getServerDataFromPlayer(player) calls
+# Player.kjs$getData(), which KubeJS's PlayerMixin adds to Player. Before the fix the soft link judged it missing and the add-on got a stand-in
+# answering null (a NullPointerException here). On the server the wrapper reads the player's KubeJS data and answers the "ftbquests" entry FTB XMod
+# Compat attaches when the player joins (FTBQuestsKubeJSPlayerData).
+mods: 1.19.2 ftb-xmod-compat-forge-1.2.3
+mods: 1.19.2 kubejs-forge-1902
+mods: 1.19.2 rhino-forge-1902
+mods: 1.19.2 architectury-6
+mods: 1.19.2 ftb-quests-forge-1902
+mods: 1.19.2 ftb-teams-forge-1902
+mods: 1.19.2 ftb-library-forge-1902
+mods: 1.19.2 item-filters-forge-1902
+wait 40
+expect ^KJSDATA ok FTBQuestsKubeJSPlayerData :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var p=server.getPlayerList().getPlayers().get(0);var W=Java.type('dev.ftb.mods.ftbxmodcompat.ftbquests.kubejs.FTBQuestsKubeJSWrapper');var d=W.INSTANCE.getServerDataFromPlayer(p);var raw=p.getClass().getMethod('kjs$getData').invoke(p);return (d!=null?'KJSDATA ok':'KJSDATA none')+' '+(d==null?'null':d.getClass().getSimpleName())+' raw='+(raw==null?'null':raw.getClass().getSimpleName());}catch(x){return 'ERR '+x;}}})).get()

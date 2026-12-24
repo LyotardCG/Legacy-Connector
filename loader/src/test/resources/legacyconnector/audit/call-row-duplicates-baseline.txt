@@ -1,0 +1,3 @@
+# Call keys (stage TAB table TAB owner name desc) that two rows of one table send to different helpers, frozen on 2026-12-18 (Mc1201TablesAuditTest).
+# The loader keeps the LAST row of a key (mc-calls.tsv, lib-calls.tsv, forge-call-rewrites.tsv), so the earlier row is dead. This list may only
+# shrink: delete the dead row (or merge the two helpers) and remove its line here; a new duplicate fails the test.

@@ -6,11 +6,9 @@ com/mojang/blaze3d/platform/MemoryTracker	createByteBuffer	(I)Ljava/nio/ByteBuff
 com/mojang/blaze3d/vertex/BufferBuilder	getState	()Lcom/mojang/blaze3d/vertex/BufferBuilder$State;	getSortState	gen
 com/mojang/blaze3d/vertex/BufferBuilder	restoreState	(Lcom/mojang/blaze3d/vertex/BufferBuilder$State;)V	restoreSortState	gen
 com/mojang/realmsclient/gui/screens/RealmsConfigureWorldScreen	WORLD_TITLE	:Lnet/minecraft/network/chat/Component;	WORLD_LIST_TITLE	gen
-com/mojang/realmsclient/gui/screens/RealmsLongRunningMcoTaskScreen	buttonsClear	()V	lambda$error$2	gen
 com/mojang/realmsclient/gui/screens/RealmsPlayerScreen	access$1200	(Lcom/mojang/realmsclient/gui/screens/RealmsPlayerScreen;)Lnet/minecraft/client/gui/Font;	access$300	gen
 com/mojang/realmsclient/gui/screens/RealmsPlayerScreen	access$300	(I)I	access$000	gen
 com/mojang/realmsclient/gui/screens/RealmsSelectWorldTemplateScreen	access$600	(I)I	access$100	gen
-net/minecraft/client/gui/screens/ConfirmLinkScreen	init	()V	<clinit>	gen
 net/minecraft/client/gui/screens/LanguageSelectScreen$LanguageSelectionList	access$200	(Lnet/minecraft/client/gui/screens/LanguageSelectScreen$LanguageSelectionList;)I	access$000	gen
 net/minecraft/client/gui/screens/debug/GameModeSwitcherScreen	access$500	(Lnet/minecraft/client/gui/screens/debug/GameModeSwitcherScreen;)Lnet/minecraft/client/renderer/entity/ItemRenderer;	access$000	gen
 net/minecraft/client/gui/screens/inventory/AbstractFurnaceScreen	tick	()V	containerTick	gen
@@ -46,11 +44,7 @@ net/minecraft/gametest/framework/GameTestTicker	singleton	:Lnet/minecraft/gamete
 net/minecraft/network/ConnectionProtocol$PacketSet	idToConstructor	:Ljava/util/List;	idToDeserializer	gen
 net/minecraft/network/protocol/game/ClientGamePacketListener	handleRemoveEntity	(Lnet/minecraft/network/protocol/game/ClientboundRemoveEntitiesPacket;)V	handleRemoveEntities	gen
 net/minecraft/network/protocol/game/ClientboundAwardStatsPacket	getId	(Lnet/minecraft/stats/Stat;)I	getStatIdCap	gen
-net/minecraft/network/protocol/game/ClientboundBossEventPacket	<init>	()V	<clinit>	gen
-net/minecraft/network/protocol/game/ClientboundBossEventPacket$1	<clinit>	()V	<init>	gen
 net/minecraft/network/protocol/game/ServerboundContainerClickPacket	getItem	()Lnet/minecraft/world/item/ItemStack;	getCarriedItem	gen
-net/minecraft/network/protocol/game/ServerboundInteractPacket	<init>	()V	<clinit>	gen
-net/minecraft/network/protocol/status/ServerboundStatusRequestPacket	read	(Lnet/minecraft/network/FriendlyByteBuf;)V	<init>	gen
 net/minecraft/resources/RegistryWriteOps	registryHolder	:Lnet/minecraft/core/RegistryAccess;	registryAccess	gen
 net/minecraft/server/level/ChunkMap	getEntityTickingRangeFuture	(Lnet/minecraft/world/level/ChunkPos;)Ljava/util/concurrent/CompletableFuture;	prepareEntityTickingChunk	gen
 net/minecraft/server/level/ServerLevel	dumpBlockEntities	(Ljava/io/Writer;)V	dumpBlockEntityTickers	gen
@@ -59,8 +53,6 @@ net/minecraft/server/packs/VanillaPackResources	JAR_FILESYSTEM_BY_TYPE	:Ljava/ut
 net/minecraft/server/packs/resources/ReloadableResourceManager	createFullReload	(Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;Ljava/util/concurrent/CompletableFuture;Ljava/util/List;)Lnet/minecraft/server/packs/resources/ReloadInstance;	createReload	gen
 net/minecraft/server/packs/resources/SimpleReloadableResourceManager	createFullReload	(Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;Ljava/util/concurrent/CompletableFuture;Ljava/util/List;)Lnet/minecraft/server/packs/resources/ReloadInstance;	createReload	gen
 net/minecraft/tags/FluidTags	getWrappers	()Ljava/util/List;	getStaticTags	gen
-net/minecraft/tags/TagLoader	name	:Ljava/lang/String;	PATH_SUFFIX	gen
-net/minecraft/tags/TagManager	<init>	()V	<clinit>	gen
 net/minecraft/util/Mth	roundUp	(II)I	roundToward	gen
 net/minecraft/util/datafix/fixes/JigsawRotationFix	renames	:Ljava/util/Map;	RENAMES	gen
 net/minecraft/world/BossEvent	percent	:F	progress	gen
@@ -68,7 +60,6 @@ net/minecraft/world/entity/ai/sensing/Sensing	canSee	(Lnet/minecraft/world/entit
 net/minecraft/world/entity/animal/Dolphin	access$300	(Lnet/minecraft/world/entity/animal/Dolphin;)Ljava/util/Random;	access$000	gen
 net/minecraft/world/entity/animal/Squid	access$100	(Lnet/minecraft/world/entity/animal/Squid;)Z	access$000	gen
 net/minecraft/world/entity/item/FallingBlockEntity	fallDamageAmount	:F	fallDamagePerDistance	gen
-net/minecraft/world/entity/item/PrimedTnt	life	:I	DEFAULT_FUSE_TIME	gen
 net/minecraft/world/entity/monster/Ravager	canSee	(Lnet/minecraft/world/entity/Entity;)Z	hasLineOfSight	gen
 net/minecraft/world/entity/monster/Shulker	access$500	(Lnet/minecraft/world/entity/monster/Shulker;)Ljava/util/Random;	access$000	gen
 net/minecraft/world/entity/monster/Shulker	findAttachableFace	(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Direction;	findAttachableSurface	gen
@@ -81,7 +72,6 @@ net/minecraft/world/entity/raid/Raider	access$500	(Lnet/minecraft/world/entity/r
 net/minecraft/world/item/AxeItem	STRIPABLES	:Ljava/util/Map;	STRIPPABLES	gen
 net/minecraft/world/item/BucketItem	emptyBucket	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/BlockHitResult;)Z	emptyContents	gen
 net/minecraft/world/item/crafting/ShapedRecipe	itemFromJson	(Lcom/google/gson/JsonObject;)Lnet/minecraft/world/item/ItemStack;	itemStackFromJson	gen
-net/minecraft/world/level/CollisionGetter	noBlockCollision	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/BiPredicate;)Z	hasBlockCollision	gen
 net/minecraft/world/level/Level	updatingBlockEntities	:Z	tickingBlockEntities	gen
 net/minecraft/world/level/LevelAccessor	getHeight	()I	getLogicalHeight	gen
 net/minecraft/world/level/block/AnvilBlock	onBroken	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/item/FallingBlockEntity;)V	onBrokenAfterFall	gen
@@ -89,7 +79,6 @@ net/minecraft/world/level/chunk/ChunkStatus	getStatus	(I)Lnet/minecraft/world/le
 net/minecraft/world/level/levelgen/feature/VoidStartPlatformFeature	PLATFORM_ORIGIN	:Lnet/minecraft/core/BlockPos;	PLATFORM_OFFSET	gen
 net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment	foliagePos	()Lnet/minecraft/core/BlockPos;	pos	gen
 net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment	foliagePos	:Lnet/minecraft/core/BlockPos;	pos	gen
-net/minecraft/world/level/levelgen/structure/BoundingBox	<init>	()V	<clinit>	gen
 net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftCorridor	placeCobWeb	(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Ljava/util/Random;FIII)V	maybePlaceCobWeb	gen
 net/minecraft/world/level/levelgen/structure/StructureStart	boundingBox	:Lnet/minecraft/world/level/levelgen/structure/BoundingBox;	cachedBoundingBox	gen
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getLandNode	(IIIIDLnet/minecraft/core/Direction;Lnet/minecraft/world/level/pathfinder/BlockPathTypes;)Lnet/minecraft/world/level/pathfinder/Node;	findAcceptedNode	gen
@@ -103,3 +92,52 @@ net/minecraft/world/level/levelgen/structure/BoundingBox	z0	:I	minZ	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	x1	:I	maxX	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	y1	:I	maxY	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	z1	:I	maxZ	hand
+# rendering and client, round 3 (session mc1165-render, 2026-12-17): Forge 36's KeyBinding.getKeyModifierDefault is NeoForge's getDefaultKeyModifier
+net/minecraft/client/KeyMapping	getKeyModifierDefault	()Lnet/neoforged/neoforge/client/settings/KeyModifier;	getDefaultKeyModifier	hand
+# Forge 36's KeyBinding.hasKeyCodeModifierConflict is NeoForge's hasKeyModifierConflict (the same test)
+net/minecraft/client/KeyMapping	hasKeyCodeModifierConflict	(Lnet/minecraft/client/KeyMapping;)Z	hasKeyModifierConflict	hand
+# world generation data round 3 (2026-12-17): 1.16's tree leaves provider is 1.17's foliage provider
+net/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration	leavesProvider	:Lnet/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProvider;	foliageProvider	hand
+# level, chunk and server round 3 (2026-12-17): 1.16's util IntRange getters (UniformInt)
+net/minecraft/util/valueproviders/UniformInt	getMinInclusive	()I	getMinValue	hand
+net/minecraft/util/valueproviders/UniformInt	getMaxInclusive	()I	getMaxValue	hand
+# level, chunk and server round 4 (2026-12-17): 1.16 Properties.materialColor read by mods is the game's mapColor
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	materialColor	:Ljava/util/function/Function;	mapColor	hand
+# rendering round 5 (session mc1165-render, 2026-12-18): 1.16 QuadrupedModel.leg0-3 are 1.17's named legs (same order as createBodyMesh)
+net/minecraft/client/model/QuadrupedModel	leg0	:Lnet/minecraft/client/model/geom/ModelPart;	rightHindLeg	hand
+net/minecraft/client/model/QuadrupedModel	leg1	:Lnet/minecraft/client/model/geom/ModelPart;	leftHindLeg	hand
+net/minecraft/client/model/QuadrupedModel	leg2	:Lnet/minecraft/client/model/geom/ModelPart;	rightFrontLeg	hand
+net/minecraft/client/model/QuadrupedModel	leg3	:Lnet/minecraft/client/model/geom/ModelPart;	leftFrontLeg	hand
+# rendering round 10 (session mc1165-render): 1.16 model parts and offsets 1.17 renamed (ArmorStandModel's sticks, AgeableModel's baby head offsets)
+net/minecraft/client/model/ArmorStandModel	bodyStick1	:Lnet/minecraft/client/model/geom/ModelPart;	rightBodyStick	hand
+net/minecraft/client/model/ArmorStandModel	bodyStick2	:Lnet/minecraft/client/model/geom/ModelPart;	leftBodyStick	hand
+net/minecraft/client/model/AgeableListModel	yHeadOffset	:F	babyYHeadOffset	hand
+net/minecraft/client/model/AgeableListModel	zHeadOffset	:F	babyZHeadOffset	hand
+# rendering round 10 level (session mc1165-render): 1.16 playingRecords, the item glint texture
+net/minecraft/client/renderer/LevelRenderer	playingRecords	:Ljava/util/Map;	playingJukeboxSongs	hand
+net/minecraft/client/renderer/entity/ItemRenderer	ENCHANT_GLINT_LOCATION	:Lnet/minecraft/resources/ResourceLocation;	ENCHANTED_GLINT_ITEM	hand
+
+# chunk packet (round 10, wide rows): the client handler of the merged packet (mixins into it)
+net/minecraft/client/multiplayer/ClientPacketListener	handleLevelChunk	(net/minecraft/network/protocol/game/ClientboundLevelChunkPacket;)V	handleLevelChunkWithLight	hand
+net/minecraft/network/protocol/game/ClientGamePacketListener	handleLevelChunk	(net/minecraft/network/protocol/game/ClientboundLevelChunkPacket;)V	handleLevelChunkWithLight	hand
+
+# server levels and players (round 10, fork B): renamed in 1.17-1.21 with the same work
+net/minecraft/server/MinecraftServer	getAverageTickTime	()F	getCurrentSmoothedTickTime	hand
+net/minecraft/server/level/ServerLevel	loadFromChunk	(Lnet/minecraft/world/entity/Entity;)Z	addWithUUID	hand
+net/minecraft/server/players/PlayerList	setLevel	(Lnet/minecraft/server/level/ServerLevel;)V	addWorldborderListener	hand
+# chunk entity queries and chunk access (round 10, fork B): 1.18 renamed the chunk's addBlockEntity (it registers the ticker too, as 1.16's level did)
+net/minecraft/world/level/chunk/LevelChunk	addBlockEntity	(Lnet/minecraft/world/level/block/entity/BlockEntity;)V	addAndRegisterBlockEntity	hand
+# TagLoader: 1.16 load(Map) built the tag collection, 1.17 named it build(Map); 1.16's name field ("item") has no 1.17 counterpart (the gen row
+# matched it to the static PATH_SUFFIX ".json"): it stays name and is answered by a helper (mc-calls)
+net/minecraft/tags/TagLoader	load	(Ljava/util/Map;)Lnet/minecraft/tags/TagCollection;	build	hand
+net/minecraft/tags/TagLoader	name	:Ljava/lang/String;	name	hand
+# 1.17 renamed the rabbit model's ears (Xaero's minimap reads them for radar icons)
+net/minecraft/client/model/RabbitModel	earLeft	:Lnet/minecraft/client/model/geom/ModelPart;	leftEar	hand
+net/minecraft/client/model/RabbitModel	earRight	:Lnet/minecraft/client/model/geom/ModelPart;	rightEar	hand
+# 1.17 split GameType's display name into a long and a short one (the old one is the long "gameMode.<name>"), 1.18 renamed LevelSummary's conversion check
+net/minecraft/world/level/GameType	getDisplayName	()Lnet/minecraft/network/chat/Component;	getLongDisplayName	hand
+net/minecraft/world/level/storage/LevelSummary	isRequiresConversion	()Z	requiresManualConversion	hand
+# ContainerEventHandler.magicalSpecialHackyFocus(listener) only called setFocused(listener); 1.17 dropped the alias
+net/minecraft/client/gui/components/events/ContainerEventHandler	magicalSpecialHackyFocus	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V	setFocused	hand
+# Forge 36's own ParticleManager.renderParticles(..., ClippingHelper) overload is Forge 40's (and 1.20.1 Forge's) ParticleEngine.render (same parameters)
+net/minecraft/client/particle/ParticleEngine	renderParticles	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;FLnet/minecraft/client/renderer/culling/Frustum;)V	render	hand

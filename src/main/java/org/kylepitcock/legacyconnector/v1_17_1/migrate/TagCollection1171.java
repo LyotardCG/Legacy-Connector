@@ -15,8 +15,15 @@ import net.minecraft.resources.ResourceLocation;
 public interface TagCollection1171<T> {
     Map<ResourceLocation, Tag1171<T>> getAllTags();
 
+    /**
+     * The tag of that name. A {@code forge:} name the collection does not hold is looked up under the {@code c:} name the loader moved that data to
+     * ({@link org.kylepitcock.legacyconnector.v1_20_1.migrate.ConventionTags1201#map}): a mod's lookup by string meets the converted data packs.
+     */
     default Tag1171<T> getTag(ResourceLocation name) {
-        return getAllTags().get(name);
+        Map<ResourceLocation, Tag1171<T>> all = getAllTags();
+        Tag1171<T> t = all.get(name);
+        if (t == null && name != null && "forge".equals(name.getNamespace())) t = all.get(org.kylepitcock.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(name));
+        return t;
     }
 
     default Tag1171<T> getTagOrEmpty(ResourceLocation name) {
@@ -25,7 +32,7 @@ public interface TagCollection1171<T> {
     }
 
     default boolean hasTag(ResourceLocation name) {
-        return getAllTags().containsKey(name);
+        return getTag(name) != null;
     }
 
     default ResourceLocation getId(Tag1171<T> tag) {
@@ -36,6 +43,13 @@ public interface TagCollection1171<T> {
 
     default ResourceLocation getId(Tag1171.Named<T> tag) {
         return tag.getName();
+    }
+
+    /** 1.16-1.17's {@code getIdOrThrow(tag)}: the tag's name, or an {@code IllegalStateException} for a tag this collection does not hold. */
+    default ResourceLocation getIdOrThrow(Tag1171<T> tag) {
+        ResourceLocation id = getId(tag);
+        if (id == null) throw new IllegalStateException("Unrecognized tag");
+        return id;
     }
 
     default Collection<ResourceLocation> getAvailableTags() {
@@ -64,6 +78,9 @@ public interface TagCollection1171<T> {
             @SuppressWarnings("unchecked")
             Registry<T> r = (Registry<T>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(registry.location());
             if (r != null) r.getTagNames().forEach(k -> out.put(k.location(), new NamedTag1171<>(k)));
+            // tags this reload loaded that the registry does not hold bound yet (a recipe serializer looking one up while recipes parse)
+            for (ResourceLocation name : PendingTags1171.of(registry).keySet())
+                out.computeIfAbsent(name, n -> new NamedTag1171<>(net.minecraft.tags.TagKey.create(registry, n)));
             return out;
         };
     }

@@ -1,0 +1,34 @@
+# 1.16.5 VoxelMap: the minimap and its radar's mob icons. VoxelMap renders each mob into an icon through its own EntityMeshBuilder and MeshData:
+# MeshData reads the builder's 1.16 vertexCounts queue and buffer after end() (Vertex1165.vertexCounts/buffer, from the mesh the 1.16 end() row
+# keeps), and EntityMeshBuilder keeps 1.16's GenericHeadModel (SkullModel) fields and answers a DragonHeadModel for a mob wearing a dragon head: the
+# value type is SkullModelBase (forward/1.16.5/mc-widened.tsv), else the verifier rejected the class. A cow, a pig and a villager with a dragon
+# head (the test world is peaceful) stand on a stone floor next to the player; their icons are requested through VoxelMap's EntityMapImageManager.requestImageForMob, none may fail, and the
+# finished icons (VoxelMap's own sprite images) must hold drawn pixels. The shot shows the minimap with the radar.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh voxelmap1165-radar
+mods: 1.16.5 voxelmap-forge-1.16.5
+cmd /gamerule doMobSpawning false
+cmd /time set day
+wait 60
+cmd /fill ~-12 ~-1 ~-12 ~12 ~-1 ~12 minecraft:stone
+cmd /fill ~4 ~ ~-6 ~6 ~2 ~-4 minecraft:oak_planks
+cmd /summon cow ~3 ~ ~2 {NoAI:1b}
+cmd /summon pig ~-3 ~ ~2 {NoAI:1b}
+cmd /summon villager ~0 ~ ~4 {NoAI:1b,ArmorItems:[{},{},{},{id:"minecraft:dragon_head",Count:1b}]}
+wait 60
+expect ^icons 3 failed 0$ :: (function(){var out='not run';mc.execute(function(){try{var VC=Java.type('com.mamiyaotaru.voxelmap.VoxelConstants');var mgr=VC.getVoxelMapInstance().getFullRadar().getEntityMapImageManager();var n=0;var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(e===mc.player)continue;if(mgr.requestImageForMob(e,false)!=null)n++;}var f=mgr.getClass().getDeclaredField('failedIconTypes');f.setAccessible(true);out='icons '+n+' failed '+f.get(mgr).size();}catch(x){out='error '+x;}});java.lang.Thread.sleep(500);return out;})()
+wait 100
+expect ^sprites done [1-9][0-9]* of [1-9][0-9]*$ :: (function(){var out='not run';mc.execute(function(){try{var VC=Java.type('com.mamiyaotaru.voxelmap.VoxelConstants');var mgr=VC.getVoxelMapInstance().getFullRadar().getEntityMapImageManager();var c=mgr.getClass();var d=c.getDeclaredField('doneSpriteCreations');d.setAccessible(true);var t=c.getDeclaredField('totalSpriteCreations');t.setAccessible(true);out='sprites done '+d.getInt(mgr)+' of '+t.getInt(mgr);}catch(x){out='error '+x;}});java.lang.Thread.sleep(500);return out;})()
+expect ^drawn( [a-z_]+ [1-9][0-9]*){3}$ :: (function(){var out='not run';mc.execute(function(){try{var VC=Java.type('com.mamiyaotaru.voxelmap.VoxelConstants');var mgr=VC.getVoxelMapInstance().getFullRadar().getEntityMapImageManager();var af=mgr.getClass().getDeclaredField('textureAtlas');af.setAccessible(true);var atlas=af.get(mgr);var parts=[];var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(e===mc.player)continue;var sp=mgr.requestImageForMob(e,false);var name=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType()).getPath();if(sp==null||sp===atlas.getFailedImage()||sp===atlas.getMissingImage()){parts.push(name+' none');continue;}var img=sp.getTextureData();if(img==null){parts.push(name+' nodata');continue;}var n=0;for(var y=0;y<img.getHeight();y++)for(var x=0;x<img.getWidth();x++)if(((img.getPixelRGBA(x,y)>>>24)&255)>0)n++;parts.push(name+' '+n);}parts.sort();out='drawn '+parts.join(' ');}catch(x){out='error '+x;}});java.lang.Thread.sleep(500);return out;})()
+# skin icons: VoxelMap turns a downloaded player skin into its icon in ImageUtils.bufferedImageFromHttpTexture, which called a static @Invoker of
+# 1.16's static HttpTexture.processLegacySkin (an instance method in 1.21.1; Mixin refused the invoker: "Accessor method is static"). The
+# translation drops that invoker and calls the layer's helper. The offline player has no downloaded skin, so the step writes a legacy 64x32
+# skin to a file, gives VoxelMap's method an HttpTexture of that file (its own voxelmap$getFile accessor reads it) and expects the 64x64 layout
+expect ^skin 64x64$ :: (function(){var out='not run';mc.execute(function(){try{var NI=Java.type('com.mojang.blaze3d.platform.NativeImage');var f=java.io.File.createTempFile('lc-legacy-skin','.png');f.deleteOnExit();var img=new NI(64,32,true);img.writeToFile(f);img.close();var RL=Java.type('net.minecraft.resources.ResourceLocation');var HT=Java.type('net.minecraft.client.renderer.texture.HttpTexture');var tex=new HT(f,'a legacy skin',RL.withDefaultNamespace('missingno'),true,null);var U=Java.type('com.mamiyaotaru.voxelmap.util.ImageUtils').class;var A=Java.type('com.mamiyaotaru.voxelmap.mixins.AccessorHttpTexture').class;var m=U.getDeclaredMethod('bufferedImageFromHttpTexture',A);m.setAccessible(true);var r=m.invoke(null,tex);out=r==null?'skin null':'skin '+r.getWidth()+'x'+r.getHeight();}catch(x){out='error '+x;}});java.lang.Thread.sleep(500);return out;})()
+shot voxelmap1165-minimap
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError
+logabsent NoSuchFieldError
+logabsent ClassCastException
+logabsent Accessor method is static

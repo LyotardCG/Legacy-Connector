@@ -30,6 +30,12 @@ public abstract class PlayerSwapLocalMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.LIVING_UPDATE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
+    @Inject(method = "serverAiStep", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapServerAiStep(CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.ACTION_STATE)
+                && PlayerSwapRuntime.call(this, SwapSlot.ACTION_STATE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
     @Inject(method = "rideTick", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapRideTick(CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.RIDE)

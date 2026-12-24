@@ -103,7 +103,12 @@ public final class LegacyRemapper extends Remapper {
     }
 
     /** Member renames of a forward version (1.6.4 to 1.7.10 names), null for the others. */
-    private final ForwardMembers members;
+    private ForwardMembers members;
+
+    /** Member renames of a source version hosted as another one (1.8.9 on 1.12.2: {@code getConfigurationManager} is {@code getPlayerList}); wins over the host's own. */
+    public void sourceMembers(ForwardMembers table) {
+        if (table != null && !table.isEmpty()) this.members = table;
+    }
 
     /** The MCP name of a (possibly notch-named) legacy class, as the forward tables and the 1.6.4 hierarchy data use them. */
     private String legacyClass(String name) {
@@ -690,6 +695,14 @@ public final class LegacyRemapper extends Remapper {
         if (!looksLikeClassName(s)) return s;
         boolean dotted = s.indexOf('.') >= 0;
         String internal = dotted ? s.replace('.', '/') : s;
+        // A package the legacy version had, named without a trailing separator ("net.minecraft.client.audio", compared with
+        // getClass().getName()): its classes are the shim's, so it goes where the trailing-separator form below goes, not to the
+        // synthesized API as if it were a class.
+        if (LegacyVersion.isRelocatedRoot(internal + "/")
+                && org.kylepitcock.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(version).isPackageOnly(internal)) {
+            String pkg = version.linkPrefix() + internal;
+            return dotted ? pkg.replace('/', '.') : pkg;
+        }
         String mapped = mapStringClass(internal);
         if (mapped.equals(internal)) {
             // Prefix checks such as name.startsWith("net.minecraft.") are relocated as well.

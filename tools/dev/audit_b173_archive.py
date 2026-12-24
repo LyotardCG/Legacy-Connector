@@ -5,6 +5,7 @@ Class identity comes from this_class, not the zip filename. A replacement means
 different bytes from both original client/server copies, not a semantic diff.
 Nested archives and install roots are separate units; never auto-install a bundle.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import collections
 import csv

@@ -124,10 +124,16 @@ public abstract class EntityLivingBase extends Entity {
     private float mcc$local_jumpMovementFactor = 0.02F;
 
     public static boolean mcc$get$isJumping(EntityLivingBase e) {
+        // a player's flag is the game's own (the local player's input sets it each tick): a coremod's movement code (Smart Moving) reads the jump key here
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) return org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.jumping(p);
         return e.mcc$local_isJumping;
     }
 
     public static void mcc$set$isJumping(EntityLivingBase e, boolean v) {
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) {
+            p.setJumping(v);
+            return;
+        }
         e.mcc$local_isJumping = v;
         if (v) e.mcc$jumpPulse = true;
     }
@@ -394,7 +400,10 @@ public abstract class EntityLivingBase extends Entity {
     public boolean isOnLadder() {
         // a hosted mob's modern onClimbable asks this method when the mod overrides it: the base answers with the vanilla rule instead
         if (mcc$host() != null) return mcc$host().mcc$superOnClimbable();
-        return mcc$entity != null && mcc$living().onClimbable();
+        if (mcc$entity == null) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.LADDER)) {
+            return mcc$living().onClimbable();
+        }
     }
 
     public boolean isPlayerSleeping() {
@@ -614,6 +623,25 @@ public abstract class EntityLivingBase extends Entity {
      * turret looks for targets here) overrides it, and {@link #mcc$serverAiStep} is what the host calls.
      */
     protected void updateEntityActionState() {
+        mcc$forwardActionState();
+    }
+
+    /**
+     * Inside the swap slot's dispatch of a coremod's override of {@link #updateEntityActionState} (Player API on the player: Smart Moving reads the
+     * jump flag there), the override's super call is the modern {@code serverAiStep}, run here; true when it ran.
+     */
+    protected final boolean mcc$forwardActionState() {
+        if (!(mcc$entity instanceof net.minecraft.world.entity.LivingEntity living)
+                || !org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) return false;
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) {
+            ((org.kylepitcock.legacyconnector.mixin.LivingEntityServerAiStepInvoker) living).legacyconnector$serverAiStep();
+        }
+        return true;
+    }
+
+    /** The swap slot's call of {@link #updateEntityActionState} (protected). */
+    public static void mcc$swapActionState(EntityLivingBase entity) {
+        entity.updateEntityActionState();
     }
 
     public void mcc$serverAiStep() {
@@ -684,7 +712,19 @@ public abstract class EntityLivingBase extends Entity {
 
     /** Vanilla movement for one tick; legacy flying/swimming mobs override this. */
     public void moveEntityWithHeading(float strafe, float forward) {
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superTravel(strafe, forward);
+        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
+            h.mcc$superTravel(strafe, forward);
+            return;
+        }
+        // any other living entity (a player, a vanilla mob): the game's travel; inside a swap dispatch (a coremod's override of this method
+        // calling super) with the vertical input of the game's call, which 1.7.10's two arguments do not carry
+        if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
+            var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TRAVEL);
+            double up = pending != null && pending[2] instanceof net.minecraft.world.phys.Vec3 v ? v.y : 0.0;
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TRAVEL)) {
+                living.travel(new net.minecraft.world.phys.Vec3(strafe, up, forward));
+            }
+        }
     }
 
     public void moveFlying(float strafe, float forward, float friction) {
@@ -711,7 +751,21 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected void jump() {
-        if (mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost m) m.mcc$jump();
+        if (mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost m) {
+            m.mcc$jump();
+            return;
+        }
+        // any other living entity: the game's jump (a coremod's override of this method calling super lands here)
+        if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
+            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.JUMP)) {
+                living.jumpFromGround();
+            }
+        }
+    }
+
+    /** {@link #jump} for the class swap's dispatch ({@code PlayerSwaps1710}), which sits outside this package. */
+    public static void mcc$swapJump(EntityLivingBase entity) {
+        entity.jump();
     }
 
     public float getRotationYawHead() {
@@ -774,8 +828,14 @@ public abstract class EntityLivingBase extends Entity {
         return legacyconnector.v1_7_10.net.minecraft.scoreboard.Scoreboard.mcc$wrap(team.getScoreboard()).getTeam(team.getName());
     }
 
+    /**
+     * 1.7.10: {@code isOnTeam(other.getTeam())}, so a mod's own {@code getTeam()} override decides; the modern rule (owners, raiders) still
+     * counts for the game's own entities.
+     */
     public boolean isOnSameTeam(EntityLivingBase other) {
-        return mcc$entity != null && other != null && other.mcc$entity != null && mcc$entity.isAlliedTo(other.mcc$entity);
+        if (other == null) return false;
+        if (isOnTeam(other.getTeam())) return true;
+        return mcc$entity != null && other.mcc$entity != null && mcc$entity.isAlliedTo(other.mcc$entity);
     }
 
     public boolean canBreatheUnderwater() {
@@ -844,9 +904,13 @@ public abstract class EntityLivingBase extends Entity {
         return getSoundPitch();
     }
 
-    /** 1.7.10 {@code !worldObj.isRemote}: despite the name, true on the logical server. */
+    /**
+     * 1.7.10 {@code !worldObj.isRemote}: despite the name, true on the logical server; {@code EntityClientPlayerMP} answers true as well (the local
+     * player moves itself), which mods read to run their own movement for the entity this side controls (a flight modifier's travel hook). 1.21.1 says
+     * the same of the local player with {@code isEffectiveAi}; on the server the answer stays the plain side check (a mob's NoAI flag is not 1.7.10's).
+     */
     public boolean isClientWorld() {
-        return mcc$entity != null && !mcc$entity.level().isClientSide();
+        return mcc$entity != null && (!mcc$entity.level().isClientSide() || mcc$entity.isEffectiveAi());
     }
 
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getItemIcon(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int pass) {

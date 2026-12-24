@@ -35,6 +35,14 @@ public class GL15 extends org.lwjgl.opengl.GL15 {
     }
 
     public static void glBindBuffer(int target, int buffer) {
+        if (!ClientArrays.emulatedTarget(target)) {
+            // pixel pack/unpack and the other targets the GPU reads itself: a real buffer (an emulated id gets one on its first bind there),
+            // and 0 really unbinds (a pixel unpack buffer left bound would feed every later texture upload)
+            if (RenderSystem.isOnRenderThread()) {
+                org.lwjgl.opengl.GL15.glBindBuffer(target, ClientArrays.isEmulated(buffer) ? ClientArrays.realBuffer(buffer) : buffer);
+            }
+            return;
+        }
         ClientArrays.bind(target, buffer);
         if (buffer != 0 && !ClientArrays.isEmulated(buffer) && RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL15.glBindBuffer(target, buffer);
     }

@@ -1,0 +1,49 @@
+# 1.16.5 entity models that extend vanilla models (loss rows 19-21): Twilight Forest's deer (QuadrupedModel), bighorn (SheepModel), boar
+# (PigModel), kobold, redcap, minotaur and troll (BipedModel), lich minion and rising zombie (ZombieModel) and skeleton druid (SkeletonModel)
+# are built through the 1.16 constructors of those models (the vanilla layer definition baked with the 1.16 arguments) and edit the inherited
+# parts. Night with night vision keeps the undead from burning; by the shots the rising zombie has turned into a vanilla zombie and the lich
+# minion may be gone, so the count allows 8 to 10. The shots show each mob in one row, from the front and from the side, with its own shape and texture (no missing parts, no
+# misplaced limbs).
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh models1165-twilight
+mods: 1.16.5 twilightforest-1.16.5
+cmd /fill -12 148 -6 12 148 10 minecraft:grass_block
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 18000
+cmd /effect give @s minecraft:night_vision infinite 0 true
+cmd /difficulty easy
+cmd /summon twilightforest:deer -9 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:bighorn_sheep -7 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:wild_boar -5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:kobold -3 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:redcap -1.5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:minotaur 0.5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:skeleton_druid 2.5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:lich_minion 4.5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:rising_zombie 6.5 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /summon twilightforest:troll 9 149 5 {NoAI:1b,Rotation:[180f,0f]}
+cmd /tp @s 0.5 150 -3.5 0 10
+wait 60
+expect listed :: (function(){ var out=[]; mc.level.entitiesForRendering().forEach(function(e){ var k=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType())); if (k.indexOf('player')<0) out.push(k+'@'+Math.round(e.getX()*10)/10+','+Math.round(e.getY()*10)/10+' '+mc.getEntityRenderDispatcher().getRenderer(e).getClass().getSimpleName()); }); log.info('models1165-twilight list '+out.join(' | ')); return 'listed'; })()
+# A 1.16 model whose super constructor set the texture size (the minotaur's BipedModel(0, 0, 64, 64)) cuts its own parts for that size, not 1.16's
+# default 64 x 32 (else its body and arms sample the wrong half of the texture and show holes).
+expect ^64x64$ :: (function(){ var r='none'; mc.level.entitiesForRendering().forEach(function(e){ if (String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType()))=='twilightforest:minotaur') { var m=mc.getEntityRenderDispatcher().getRenderer(e).getModel(); var P=Java.type('org.kylepitcock.legacyconnector.v1_16_5.migrate.Parts1165'); r=P.texWidth(m)+'x'+P.texHeight(m); } }); return r; })()
+expect ^(8|9|10)$ :: (function(){ var n=0; mc.level.entitiesForRendering().forEach(function(e){ if (String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType())).indexOf('twilightforest:')==0) n++; }); log.info('models1165-twilight entities '+n); return String(n); })()
+shot models1165-twilight-front
+cmd /tp @s -6.5 150 2 0 15
+wait 20
+shot models1165-twilight-quadrupeds
+cmd /tp @s -0.5 150 2.2 0 15
+wait 20
+shot models1165-twilight-bipeds
+cmd /tp @s 5.5 150 2 0 15
+wait 20
+shot models1165-twilight-undead
+cmd /tp @s -13 150 1 -90 15
+wait 20
+shot models1165-twilight-side
+logabsent Exception rendering entity
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent ArrayIndexOutOfBounds

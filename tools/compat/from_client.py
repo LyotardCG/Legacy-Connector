@@ -14,6 +14,7 @@ Earlier "client" entries of the same mod and version are replaced; a mod rated i
 (works > partial > loads > fails). Player reports and maintainer entries outrank these on the site unless a newer in-game entry
 exists (see merge() in docs/assets/site.js), startup-test (corpus) entries rank below them. The file is compacted afterwards (compact_mods.py).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import compact_mods  # noqa: E402
@@ -70,9 +71,12 @@ if mc == "1.20.1":
         content[m.group(1)] = (int(m.group(3)), int(m.group(2)), int(m.group(4)))
     for m in re.finditer(r"Mod (\S+) threw in its (\w+) handler", text):
         failed.setdefault(norm(m.group(1)), f"{m.group(2)} (a handler threw; contained, the mod is incomplete)")
-    m = re.search(r"Legacy 1\.20\.1 mods whose load-phase handlers threw [^:]*: \[(.*?)\]", text)
-    for mid in (m.group(1).split(", ") if m else []):
-        failed.setdefault(norm(mid), "loading (a load-phase handler threw; contained, the mod is incomplete)")
+    # the load-complete summary prints {modid=reason, ...}: mods that cannot run here (left out on the next launch) and mods kept after a contained throw
+    for kind, why in (("that cannot run here", "loading (uses something 1.21.1 lacks; left out on the next launch)"),
+                      ("whose load-phase handlers threw", "loading (a load-phase handler threw; contained, the mod is incomplete)")):
+        m = re.search(r"Legacy 1\.20\.1 mods " + kind + r" \(.*?\): \{(.*)\}\s*$", text, re.M)
+        for mid in (re.findall(r"(?:^|, )([A-Za-z0-9_.\-]+)=", m.group(1)) if m else []):
+            failed.setdefault(norm(mid), why)
     # a jar whose mod was not hosted in this start (left out, or loaded natively instead) is not rated from it
     mods = {k: v for k, v in mods.items() if k in hosted}
 

@@ -1,0 +1,13 @@
+# A 1.20.1 library's mixin on Item sets an item's block-entity-without-level renderer at client setup by writing Forge's Item.renderProperties,
+# which NeoForge 1.21.1 does not have: the write goes to NeoForge's item client extensions, so the mod's variant chests draw as chests in
+# the hand and the hotbar (before: the shadow was missing and the items drew nothing).
+mods: 1.20.1 Zeta-1.0-30
+mods: 1.20.1 Quark-4.0-462
+cmd /gamemode creative
+wait 40
+expect BEWLR item=quark:bamboo_chest renderer=org\.violetmoon\.[A-Za-z.$0-9]+ :: try{var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var X=Java.type('net.neoforged.neoforge.client.extensions.common.IClientItemExtensions');var item=BI.ITEM.get(RL.parse('quark:bamboo_chest'));var r=X.of(item).getCustomRenderer();var v=X.of(BI.ITEM.get(RL.parse('minecraft:stone'))).getCustomRenderer();'BEWLR item='+BI.ITEM.getKey(item)+' renderer='+(r==null?'none':(r===v?'vanilla':r.getClass().getName()));}catch(e){'ERR '+e;}
+cmd /item replace entity @s hotbar.0 with quark:bamboo_chest
+cmd /item replace entity @s hotbar.1 with quark:nether_brick_chest
+cmd /item replace entity @s hotbar.2 with quark:ancient_chest
+wait 20
+shot quark1201-chests

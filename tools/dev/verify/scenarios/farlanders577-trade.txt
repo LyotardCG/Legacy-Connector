@@ -1,0 +1,19 @@
+# #577 The Farlanders 1.20.1: a right click on a farlander opens its trades. Its mobInteract asks getOffers() before its own isClientSide
+# check; 1.20.1 built the list on the client too, 1.21.1 throws "Cannot load Villager offers on the client" (the client crashed on the click).
+# The interaction is the client's own right-click path (gameMode.interact: the packet to the server, then mobInteract on the client).
+# The farlander is summoned with Level:1: its readAdditionalSaveData sets the trade level from the tag (0 when absent, no trades), as in 1.20.1.
+# Shot farlanders577-trade (the trade screen).
+mods: 1.20.1 structure_gel-1.20.1-2.16.2
+mods: 1.20.1 farlanders-1.20.1-1.4.1
+cmd /gamemode creative
+cmd /fill -3 148 -3 3 148 3 minecraft:stone
+cmd /tp @s 0.5 149 -1.5 0 0
+wait 40
+cmd /summon farlanders:farlander 0.5 149 0.5 {NoAI:1b,Level:1}
+wait 40
+expect CLIENT_OFFERS ok n=[1-9]\d* :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var e=null;mc.level.entitiesForRendering().forEach(function(x){if(String(R.ENTITY_TYPE.getKey(x.getType()))=="farlanders:farlander")e=x;});if(e==null)return "CLIENT_OFFERS none";try{var r="CLIENT_OFFERS ok n="+e.getOffers().size();log.info(r);return r;}catch(err){var r="CLIENT_OFFERS threw "+err;log.info(r);return r;}})()
+expect INTERACT (SUCCESS|CONSUME) :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),H=Java.type("net.minecraft.world.InteractionHand");var e=null;mc.level.entitiesForRendering().forEach(function(x){if(String(R.ENTITY_TYPE.getKey(x.getType()))=="farlanders:farlander")e=x;});if(e==null)return "INTERACT none";try{var r="INTERACT "+mc.gameMode.interact(mc.player,e,H.MAIN_HAND);log.info(r);return r;}catch(err){var r="INTERACT threw "+err;log.info(r);return r;}})()
+wait 40
+expect SCREEN .*MerchantScreen.* :: (function(){var r="SCREEN "+(mc.screen==null?"none":mc.screen.getClass().getName());log.info(r);return r;})()
+shot farlanders577-trade
+logabsent Cannot load Villager offers on the client

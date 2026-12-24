@@ -63,9 +63,33 @@ public final class ProviderSpawns1710 {
                     if (modern == null || modern.getCategory() == MobCategory.MISC || listed(e, modern)) continue;
                     e.addSpawnerData(data(modern, entry.itemWeight, entry.minGroupCount, entry.maxGroupCount));
                 }
+                registeredSpawns(e, level, list, type, pos.getX(), pos.getZ());
             } catch (RuntimeException | LinkageError failure) {
                 LegacyCall.failed("getPossibleCreatures", provider, failure, null);
             }
+        }
+    }
+
+    /**
+     * FML's {@code EntityRegistry.addSpawn} put its entry into each named biome's own list; here it becomes a biome modifier and that list stays
+     * as the biome made it. A provider that answers with its biome's list ({@code getBiomeGenForCoords(x, z).getSpawnableList(type)}: a mod's
+     * own dimensions) therefore lacked every mob the mod added with addSpawn, and replacing the biome's list with it left
+     * nothing to spawn (#644). When the answer is that biome's own list, the addSpawn entries of that biome and type join it, as in 1.7.10.
+     */
+    private static void registeredSpawns(LevelEvent.PotentialSpawns e, ServerLevel level, List<?> list, EnumCreatureType type, int x, int z) {
+        BiomeGenBase biome;
+        try {
+            biome = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level).getBiomeGenForCoords(x, z);
+            if (biome == null || biome.getSpawnableList(type) != list) return;
+        } catch (RuntimeException | LinkageError failure) {
+            return;
+        }
+        for (var s : legacyconnector.v1_7_10.cpw.mods.fml.common.registry.EntityRegistry.mcc$spawns()) {
+            if (s.type() != type || s.weight() <= 0 || s.biomes().stream().noneMatch(b -> b == biome)) continue;
+            EntityType<?> modern = SpawnClasses.modernType(s.entityClass());
+            // a type has one modern category (as the biome modifiers place it): a mob the mod added as creature and monster joins its own list only
+            if (modern == null || modern.getCategory() != e.getMobCategory() || listed(e, modern)) continue;
+            e.addSpawnerData(data(modern, s.weight(), s.min(), s.max()));
         }
     }
 

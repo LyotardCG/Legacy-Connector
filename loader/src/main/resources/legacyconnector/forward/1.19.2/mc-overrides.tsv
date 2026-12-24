@@ -12,3 +12,9 @@ net/minecraft/world/entity/Entity	positionRider	(Lnet/minecraft/world/entity/Ent
 # PackResources.getName() is packId() since 1.19.3: a mod pack class's getName is its packId (else 1.21.1's default packId asks location(), whose
 # generated body asks packId(): a stack overflow on world load, Moonlight's dynamic packs). Calls of it on PackResources: mc-members.tsv.
 net/minecraft/server/packs/PackResources	getName	()Ljava/lang/String;	packId
+
+# AbstractWidget.isHovered(): 1.19.2 had only the isHovered FIELD (and isHoveredOrFocused()); 1.19.4 added the method, and 1.21.1's isHoveredOrFocused()
+# calls this.isHovered(). A 1.19.2 widget's own isHovered()Z (JourneyMap's Button answers super.isHoveredOrFocused()) became an accidental override of
+# it: every render of such a widget recursed until StackOverflowError. Up to 1.19.2 no widget could mean the game's method, so the mod's own keeps its
+# body under isHovered$1192, and its class's own calls follow it.
+net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	isHovered$1192

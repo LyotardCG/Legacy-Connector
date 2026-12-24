@@ -31,6 +31,14 @@ public class SoundManager {
         this.loaded = engineLoaded;
     }
 
+    /** Phantom: 1.7.10's private {@code playingSounds} (id -> sound). Mods check it by reflection before adding a looping sound again. */
+    @Deprecated
+    private java.util.Map playingSounds;
+
+    public static java.util.Map mcc$get$playingSounds(SoundManager manager) {
+        return manager.sndHandler == null ? new java.util.HashMap<>() : manager.sndHandler.mcc$playingSounds();
+    }
+
     public void reloadSoundSystem() {
         net.minecraft.client.Minecraft.getInstance().getSoundManager().reload();
     }

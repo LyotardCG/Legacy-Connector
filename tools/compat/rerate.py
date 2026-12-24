@@ -17,6 +17,7 @@ Rows without a jar or with a required dependency that is not available are liste
 The summary (old -> new status per row) is printed at the end and written to build/devtools/rerate-<date>.txt.
 Unit tests: python -m unittest tools/compat/test_rerate.py (a fake runner replaces the server).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, json, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -202,7 +203,7 @@ def free_gb():
             out = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
                                  capture_output=True, text=True, timeout=60).stdout.strip()
             return int(out) / 1024 / 1024
-        for line in open("/proc/meminfo"):
+        for line in open("/proc/meminfo", encoding="utf-8"):
             if line.startswith("MemAvailable"):
                 return int(line.split()[1]) / 1024 / 1024
     except Exception:

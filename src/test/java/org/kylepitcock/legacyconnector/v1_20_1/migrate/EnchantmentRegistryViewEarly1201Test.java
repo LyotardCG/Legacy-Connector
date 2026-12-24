@@ -32,4 +32,17 @@ class EnchantmentRegistryViewEarly1201Test {
         assertEquals(id, view.getKey(e));
         assertEquals(java.util.Optional.of(ResourceKey.create(Registries.ENCHANTMENT, id)), view.getResourceKey(e));
     }
+
+    /** A data library keeps {@code Registry.ENCHANTMENT.byNameCodec()} in a static field built while mods load and decodes "minecraft:unbreaking" with it. */
+    @Test
+    void theNameCodecBuiltBeforeAnyWorldReadsAVanillaEnchantment() {
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        net.minecraft.core.Registry<Object> view = (net.minecraft.core.Registry) HolderCompat.enchantmentRegistry();
+        com.mojang.serialization.Codec<Object> codec = view.byNameCodec();
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("minecraft", "unbreaking");
+        var decoded = codec.parse(com.mojang.serialization.JsonOps.INSTANCE, new com.google.gson.JsonPrimitive(id.toString()));
+        Object e = decoded.getOrThrow();
+        assertEquals(id, view.getKey(e));
+        assertEquals(new com.google.gson.JsonPrimitive(id.toString()), codec.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, e).getOrThrow());
+    }
 }

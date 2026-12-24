@@ -1,0 +1,70 @@
+# Quark 1.19.2 with AutoRegLib: one client for every check of this mod set (sections below, in an order where no step undoes an earlier one;
+# the villager-tier section reloads data packs, so it runs last).
+# Run: SEARCH_EXTRA=<atm8 pack mods folder> tools/dev/verify-client.sh quark1192
+mods: 1.19.2 Quark-3.4
+mods: 1.19.2 AutoRegLib
+world: minecraft:flat
+
+# --- tab-books (was quark1192-tab-books)
+# 1.19.2 put-back EnchantedBookItem.fillItemCategory (9e09dd047): when a creative tab is built, its enchanted books go through the put-back and stay listed
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect ^[1-9][0-9]+$ :: var T = Java.type("net.minecraft.world.item.CreativeModeTabs"); var R = Java.type("net.minecraft.core.registries.BuiltInRegistries"); var I = Java.type("net.minecraft.world.item.Items"); T.tryRebuildTabContents(mc.player.connection.enabledFeatures(), true, mc.level.registryAccess()); var n = 0; var it = R.CREATIVE_MODE_TAB.getOrThrow(T.INGREDIENTS).getDisplayItems().iterator(); while (it.hasNext()) { if (it.next().is(I.ENCHANTED_BOOK)) n++; } "" + n
+logabsent (Exception|Error)[^\n]*fillItemCategory|fillItemCategory[^\n]*(Exception|Error)
+# Quark 1.19.2 hides a potion's vanilla attribute lines (it draws them as icons) through a ModifyVariable in PotionUtils.addPotionTooltip. The layer's
+# put-back of that method (LegacyPotionUtils) keeps the mixin, and the potion items' tooltips go through it when hooked (7a65a03b5).
+wait 60
+expect ^hooked=true header=0 :: (function(){var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var DC=Java.type('net.minecraft.core.component.DataComponents');var PC=Java.type('net.minecraft.world.item.alchemy.PotionContents');var P=Java.type('net.minecraft.world.item.alchemy.Potions');var TC=Java.type('net.minecraft.world.item.Item$TooltipContext');var TF=Java.type('net.minecraft.world.item.TooltipFlag');var H=Java.type('org.kylepitcock.legacyconnector.mixinplugin.LegacyHookTargets');Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils').getColor(new IS(I.POTION));var s=new IS(I.POTION);s.set(DC.POTION_CONTENTS,new PC(P.STRENGTH));var l=s.getTooltipLines(TC.of(mc.level),mc.player,TF.NORMAL);var t=[];for(var i=0;i<l.size();i++)t.push(l.get(i).getString());var hk=H.hooked('org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPotionUtils','addPotionTooltip','(Lnet/minecraft/world/item/ItemStack;Ljava/util/List;F)V');var hdr=0;for(var j=0;j<t.length;j++)if(t[j].indexOf('When Applied')>=0||t[j].indexOf('When Drank')>=0)hdr++;var r='hooked='+hk+' header='+hdr+' lines='+t.join(' | ');log.info('POTIONTIP '+r);return r;})()
+logabsent PotionUtilsMixin[^\n]*(fail|could not|Invalid|not applied)
+logabsent InvalidInjectionException
+
+# --- banner (was quark1192-banner)
+# 1.19.2 BannerDuplicateRecipe.matches/assemble(CraftingContainer) -> (CraftingInput) (9e09dd047): a legacy @ModifyConstant on the layer limit applies; copying a banner works
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+cmd /give @s minecraft:white_banner[banner_patterns=[{pattern:"minecraft:stripe_top",color:"red"},{pattern:"minecraft:stripe_bottom",color:"blue"}]]
+wait 10
+expect banner_duplicate :: var out = "?"; server.executeBlocking(function() { var p = server.getPlayerList().getPlayers().get(0); var IS = Java.type("net.minecraft.world.item.ItemStack"); var Items = Java.type("net.minecraft.world.item.Items"); var CI = Java.type("net.minecraft.world.item.crafting.CraftingInput"); var RT = Java.type("net.minecraft.world.item.crafting.RecipeType"); var input = CI.of(2, 1, Java.to([p.getInventory().getItem(0), new IS(Items.WHITE_BANNER)], "java.util.List")); var r = server.getRecipeManager().getRecipeFor(RT.CRAFTING, input, server.overworld()); out = r.isPresent() ? r.get().id() + " -> " + r.get().value().assemble(input, server.registryAccess()) : "no recipe"; }); out
+logabsent (Exception|Error)[^\n]*BannerDuplicateRecipe|BannerDuplicateRecipe[^\n]*(Exception|Error)
+
+# --- bees (was quark1192-bees)
+# 1.19.2 put-back BeehiveBlockEntity.removeIgnoredBeeTags (9e09dd047): a legacy redirect on the hive's tag cleanup applies (Quark keeps a bee's UUID through the hive)
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+cmd /setblock 2 149 0 minecraft:beehive[facing=south]
+wait 5
+expect ^same$ :: var out = "?"; server.executeBlocking(function() { var L = server.overworld(); var BP = Java.type("net.minecraft.core.BlockPos"); var ET = Java.type("net.minecraft.world.entity.EntityType"); var RS = Java.type("net.minecraft.world.level.block.entity.BeehiveBlockEntity$BeeReleaseStatus"); var pos = new BP(2, 149, 0); var be = L.getBlockEntity(pos); var bee = ET.BEE.create(L); bee.moveTo(2.5, 150.5, 1.5, 0, 0); L.addFreshEntity(bee); var id = bee.getUUID(); be.addOccupant(bee); be.emptyAllLivingFromHive(null, L.getBlockState(pos), RS.EMERGENCY); out = L.getEntity(id) != null ? "same" : "new uuid"; }); out
+logabsent (Exception|Error)[^\n]*removeIgnoredBeeTags|removeIgnoredBeeTags[^\n]*(Exception|Error)
+
+# --- jukebox (was quark1192-jukebox)
+# 1.19.2 put-back LevelRenderer.playStreamingMusic (9e09dd047): a vanilla disc still plays through the put-back; a legacy cancel there (Quark's ambient discs) stops 1.21.1's playing
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+cmd /setblock 2 149 0 minecraft:jukebox
+wait 5
+js var out = "?"; server.executeBlocking(function() { var BP = Java.type("net.minecraft.core.BlockPos"); var IS = Java.type("net.minecraft.world.item.ItemStack"); var Items = Java.type("net.minecraft.world.item.Items"); server.overworld().getBlockEntity(new BP(2, 149, 0)).setTheItem(new IS(Items.MUSIC_DISC_CAT)); out = "inserted"; }); out
+wait 20
+expect ^1$ :: var f = mc.levelRenderer.getClass().getDeclaredField("playingJukeboxSongs"); f.setAccessible(true); "" + f.get(mc.levelRenderer).size()
+shot quark1192-jukebox-vanilla
+cmd /setblock 2 149 0 minecraft:air
+cmd /setblock -2 149 0 minecraft:jukebox
+wait 5
+js var out = "?"; server.executeBlocking(function() { var BP = Java.type("net.minecraft.core.BlockPos"); var IS = Java.type("net.minecraft.world.item.ItemStack"); var R = Java.type("net.minecraft.core.registries.BuiltInRegistries"); var RL = Java.type("net.minecraft.resources.ResourceLocation"); var item = R.ITEM.get(RL.parse("quark:music_disc_drips")); if (item == Java.type("net.minecraft.world.item.Items").AIR) { out = "no ambient disc"; return; } server.overworld().getBlockEntity(new BP(-2, 149, 0)).setTheItem(new IS(item)); out = "inserted"; }); out
+wait 20
+expect ^0$ :: var f = mc.levelRenderer.getClass().getDeclaredField("playingJukeboxSongs"); f.setAccessible(true); "" + f.get(mc.levelRenderer).size()
+logabsent (Exception|Error)[^\n]*playStreamingMusic|playStreamingMusic[^\n]*(Exception|Error)
+
+# --- villager-tier (was quark1192-villager-tier)
+# 1.19.2 put-back MerchantOffer(CompoundTag) / createTag (9e09dd047): data a legacy mixin keeps in an offer's tag (Quark's quark:tier) survives a save and reload
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+js var out = "?"; server.executeBlocking(function() { var L = server.overworld(); var ET = Java.type("net.minecraft.world.entity.EntityType"); var VP = Java.type("net.minecraft.world.entity.npc.VillagerProfession"); var v = ET.VILLAGER.create(L); v.setVillagerData(v.getVillagerData().setProfession(VP.FARMER).setLevel(2)); v.moveTo(3.5, 149, 0.5, 0, 0); v.setPersistenceRequired(); L.addFreshEntity(v); var o = v.getOffers().get(0); o.quark$setTier(3); java.lang.System.setProperty("lc.villager", v.getUUID().toString()); out = "tier " + o.quark$getTier(); }); out
+reload
+wait 40
+expect ^3$ :: var out = "?"; server.executeBlocking(function() { var v = server.overworld().getEntity(java.util.UUID.fromString(java.lang.System.getProperty("lc.villager"))); out = v == null ? "no villager" : "" + v.getOffers().get(0).quark$getTier(); }); out
+logabsent (Exception|Error)[^\n]*MerchantOffer|MerchantOffer[^\n]*(Exception|Error)

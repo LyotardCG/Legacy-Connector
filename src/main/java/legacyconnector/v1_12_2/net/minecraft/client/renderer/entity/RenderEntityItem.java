@@ -40,7 +40,11 @@ public class RenderEntityItem extends Render<EntityItem> {
     @Override
     public void doRender(EntityItem entity, double x, double y, double z, float entityYaw, float partialTicks) {
         var host = entity.mcc$entity;
-        if (host != null && !(host instanceof net.minecraft.world.entity.item.ItemEntity)) {
+        boolean bob = shouldBob(), spread = shouldSpreadItems();
+        if (host != null && (!bob || !spread)) {
+            // a subclass that keeps the item still or its copies together (a display, a pedestal): the modern renderer always does both
+            mcc$drawStill(entity, x, y, z, partialTicks, bob, spread);
+        } else if (host != null && !(host instanceof net.minecraft.world.entity.item.ItemEntity)) {
             // a mod's subclass: the game's item renderer draws a stand-in with its stack, age and bob phase
             var shown = new net.minecraft.world.entity.item.ItemEntity(host.level(), host.getX(), host.getY(), host.getZ(), entity.mcc$modernStack().copy());
             shown.setId(host.getId());
@@ -51,6 +55,56 @@ public class RenderEntityItem extends Render<EntityItem> {
             LegacyEntityRenderer1122.drawModern(host, x, y, z, entityYaw, partialTicks);
         }
         super.doRender(entity, x, y, z, entityYaw, partialTicks);
+    }
+
+    /**
+     * 1.12's drawing of a dropped stack (transformModelCount): lifted by its ground scale, bobbing only when {@link #shouldBob}, turning
+     * with its age, the copies of a stack spread only when {@link #shouldSpreadItems} (else one model stands for them all).
+     */
+    private void mcc$drawStill(EntityItem entity, double x, double y, double z, float partialTicks, boolean bob, boolean spread) {
+        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pose();
+        var buffers = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.buffers();
+        net.minecraft.world.item.ItemStack stack = entity.mcc$modernStack();
+        if (pose == null || buffers == null || stack == null || stack.isEmpty()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var items = mc.getItemRenderer();
+        var level = entity.mcc$entity.level();
+        var model = items.getModel(stack, level, null, entity.mcc$entity.getId());
+        int light = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.vertexLight();
+        float age = EntityItem.mcc$get$age(entity) + partialTicks, hover = EntityItem.mcc$get$hoverStart(entity);
+        float lift = bob ? net.minecraft.util.Mth.sin(age / 10.0F + hover) * 0.1F + 0.1F : 0.0F;
+        float groundScale = model.getTransforms().getTransform(net.minecraft.world.item.ItemDisplayContext.GROUND).scale.y();
+        pose.pushPose();
+        try {
+            pose.translate(x, y + lift + 0.25F * groundScale, z);
+            pose.mulPose(com.mojang.math.Axis.YP.rotation(age / 20.0F + hover));
+            if (spread) {
+                // 1.20.1's ItemEntityRenderer.render, which has no method of its own for the copies
+                var random = net.minecraft.util.RandomSource.create(net.minecraft.world.item.Item.getId(stack.getItem()) + stack.getDamageValue());
+                int count = stack.getCount(), copies = count > 48 ? 5 : count > 32 ? 4 : count > 16 ? 3 : count > 1 ? 2 : 1;
+                boolean solid = model.isGui3d();
+                if (!solid) pose.translate(0.0F, 0.0F, -0.09375F * (copies - 1) * 0.5F);
+                for (int i = 0; i < copies; i++) {
+                    pose.pushPose();
+                    if (i > 0) {
+                        float dx = (random.nextFloat() * 2.0F - 1.0F) * 0.15F, dy = (random.nextFloat() * 2.0F - 1.0F) * 0.15F;
+                        if (solid) pose.translate(dx, dy, (random.nextFloat() * 2.0F - 1.0F) * 0.15F);
+                        else pose.translate(dx * 0.5F, dy * 0.5F, 0.0F);
+                    }
+                    items.render(stack, net.minecraft.world.item.ItemDisplayContext.GROUND, false, pose, buffers, light,
+                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, model);
+                    pose.popPose();
+                    if (!solid) pose.translate(0.0F, 0.0F, 0.09375F);
+                }
+            } else {
+                items.render(stack, net.minecraft.world.item.ItemDisplayContext.GROUND, false, pose, buffers, light,
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, model);
+            }
+        } catch (RuntimeException e) {
+            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a still dropped item", e);
+        } finally {
+            pose.popPose();
+        }
     }
 
     @Override

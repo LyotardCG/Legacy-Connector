@@ -9,6 +9,7 @@ shows "Engine mod: not needed" unless a better-sourced entry (maintainer, client
 partial), in which case nothing is added.  In docs/data/probe.json every run's per-mod list is reclassified the same way and its counts moved to "engine".
 Future probe runs do this themselves (probe.py annotate_engine); this script is for data that already exists.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import collections
 import datetime
@@ -17,6 +18,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import compact_mods  # noqa: E402
 import engine_mods  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -113,7 +115,7 @@ def main():
     print(f"mods.json: {added} engine mods un-hidden and listed; {changed} entries written or updated; engine mods per version: " + ", ".join(f"{k} {v}" for k, v in sorted(per_mc.items())))
     print(f"probe.json: {moved} per-mod rows reclassified as engine")
     if not a.dry_run:
-        MODS.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        compact_mods.save(data, MODS)  # one entry and one spelling per mod
         PROBE.write_text(json.dumps(h, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

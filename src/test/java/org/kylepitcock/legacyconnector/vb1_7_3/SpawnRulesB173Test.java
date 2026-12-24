@@ -41,6 +41,29 @@ class SpawnRulesB173Test {
         assertTrue(tag.contains("minecraft:forest"));assertTrue(tag.contains("c:"));
         assertEquals(1,JsonParser.parseString(tag).getAsJsonObject().getAsJsonArray("values").asList().stream().filter(v->v.isJsonPrimitive()&&v.getAsString().equals("minecraft:forest")).count());
     }
+    /** More Creeps registers monsters in CREATURE: the entry stays in that list (Beta spawned it from there and counted it by class). */
+    @Test void entryKeepsItsBetaCategoryWhenTheHostFamilyDiffers() throws Exception {
+        var dist=net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);dist.set(null,net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(List.of(),List.of(),List.of(),List.of(),Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();net.minecraft.server.Bootstrap.bootStrap();
+        var registry=new SpawnRulesB173.Registry();registry.add(Creature.class,6,SpawnGroup.CREATURE,null);
+        Map<String,Supplier<byte[]>> out=new LinkedHashMap<>();
+        SpawnRulesB173.contribute(out,registry.entries(),c->ResourceLocation.parse("minecraft:zombie"),SpawnRulesB173::biomeIds,
+                c->net.minecraft.world.entity.EntityType.ZOMBIE);
+        assertEquals(1,out.size(),out.keySet().toString());
+        var modifier=JsonParser.parseString(new String(out.values().iterator().next().get(),StandardCharsets.UTF_8)).getAsJsonObject();
+        // add_spawns would file it under the zombie's own MONSTER list: the layer's modifier names the CREATURE list
+        assertEquals("legacyconnector:beta_spawn_override",modifier.get("type").getAsString());
+        assertEquals("minecraft:zombie",modifier.get("entity").getAsString());
+        assertEquals("creature",modifier.get("category").getAsString());
+        assertEquals(6,modifier.get("weight").getAsInt());
+        // a MISC host has no spawn list (SpawnerData would turn it into a pig)
+        out.clear();
+        SpawnRulesB173.contribute(out,registry.entries(),c->ResourceLocation.parse("minecraft:item"),SpawnRulesB173::biomeIds,
+                c->net.minecraft.world.entity.EntityType.ITEM);
+        assertTrue(out.isEmpty(),out.keySet().toString());
+    }
     @Test void skipsUnhostedZeroWeightAndUnbridgedBiomeEntries() {
         var registry=new SpawnRulesB173.Registry();Map<String,Supplier<byte[]>> out=new LinkedHashMap<>();
         registry.add(Creature.class,6,SpawnGroup.CREATURE,null);

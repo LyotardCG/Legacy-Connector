@@ -1,0 +1,31 @@
+# Forge 36's RenderTooltipEvent.Pre/Color built with their 1.16 arguments, also by a mod's subclass (1.16.5 Iceberg: RenderTooltipExtEvent.Pre and
+# .Color extend them and pass those arguments to super; its Tooltips.calculateRect posts a Pre of its own; =args rows in forward/1.16.5/mc-calls.tsv).
+# Legendary Tooltips draws item tooltips through Iceberg; the inventory tooltip of a hovered item goes that way. Run quiet and off the system
+# drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh iceberg1165-tooltip
+mods: 1.16.5 Iceberg-1.16.5-1.0.30
+mods: 1.16.5 LegendaryTooltips-1.16.5-1.1.5
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /clear @s
+cmd /give @s minecraft:diamond_sword
+wait 30
+# the subclasses built with Forge 36's arguments, and Iceberg's own Pre (the rectangle it measures)
+expect ^pre true x 10 color -267386864 rect true$ :: (function(){ try { var stack=new (Java.type('net.minecraft.world.item.ItemStack'))(Java.type('net.minecraft.world.item.Items').DIAMOND_SWORD); var lines=new (Java.type('java.util.ArrayList'))(); lines.add(Java.type('net.minecraft.network.chat.Component').literal('Diamond Sword')); var pose=new (Java.type('com.mojang.blaze3d.vertex.PoseStack'))(); var e=new (Java.type('com.anthonyhilyard.iceberg.events.RenderTooltipExtEvent$Pre'))(stack, lines, pose, 10, 10, 640, 360, 200, mc.font, false); var c=new (Java.type('com.anthonyhilyard.iceberg.events.RenderTooltipExtEvent$Color'))(stack, lines, pose, 10, 10, mc.font, (0xf0100010|0), (0x505000ff|0), (0x5028007f|0), false); var r=Java.type('com.anthonyhilyard.iceberg.util.Tooltips').calculateRect(stack, pose, lines, 10, 10, 640, 360, 200, mc.font); return 'pre ' + (e instanceof Java.type('net.neoforged.neoforge.client.event.RenderTooltipEvent$Pre')) + ' x ' + e.getX() + ' color ' + c.getBackgroundStart() + ' rect ' + (r != null); } catch (x) { return 'js error ' + x; } })()
+# count the tooltip events Iceberg's subclasses post while a real tooltip is drawn
+js (function(){ var S=Java.type('java.lang.System'); S.setProperty('lc.iceberg.pre', '0'); Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').LOWEST, true, Java.type('net.neoforged.neoforge.client.event.RenderTooltipEvent$Pre').class, new (Java.type('java.util.function.Consumer'))(function(ev){ if (String(ev.getClass().getName()).indexOf('iceberg') >= 0) S.setProperty('lc.iceberg.pre', String(parseInt(S.getProperty('lc.iceberg.pre')) + 1)); })); return 'listening'; })()
+inv
+wait 30
+expect (?i)CreativeModeInventoryScreen|InventoryScreen :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+# hover the first hotbar slot of the inventory (screen coordinates of the slot's centre)
+js (function(){ var s=mc.screen; var slot=null; s.getMenu().slots.forEach(function(x){ if (slot == null && x.getItem().getItem() == Java.type('net.minecraft.world.item.Items').DIAMOND_SWORD) slot=x; }); if (slot == null) return 'no sword slot'; var w=mc.getWindow(); var gx=(s.getGuiLeft() + slot.x + 8) * w.getGuiScale(); var gy=(s.getGuiTop() + slot.y + 8) * w.getGuiScale(); Java.type('org.lwjgl.glfw.GLFW').glfwSetCursorPos(w.getWindow(), gx, gy); return 'hover ' + gx + ' ' + gy; })()
+wait 30
+expect ^drawn ok$ :: (function(){ try { var g=new (Java.type('net.minecraft.client.gui.GuiGraphics'))(mc, mc.renderBuffers().bufferSource()); g.renderTooltip(mc.font, new (Java.type('net.minecraft.world.item.ItemStack'))(Java.type('net.minecraft.world.item.Items').DIAMOND_SWORD), 40, 40); g.flush(); return 'drawn ok'; } catch (x) { return 'js error ' + x; } })()
+shot iceberg1165-tooltip
+js 'iceberg pre events ' + Java.type('java.lang.System').getProperty('lc.iceberg.pre')
+js mc.setScreen(null); "closed"
+logabsent NoSuchMethodError
+logabsent VerifyError
+logabsent Exception caught during firing event

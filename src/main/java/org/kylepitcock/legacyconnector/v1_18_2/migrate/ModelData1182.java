@@ -46,4 +46,15 @@ public final class ModelData1182 {
     public static ModelData.Builder withProperty(ModelData.Builder builder, ModelProperty property) {
         return builder.with(property, null);
     }
+
+    /**
+     * Forge 1.18.2's static {@code ModelDataManager.requestModelDataRefresh(blockEntity)} (PneumaticCraft refreshes a block's model data from a network
+     * packet): NeoForge's manager is per level, {@code requestRefresh} an instance method of it. The block entity's client level's manager is asked;
+     * outside a client level nothing is refreshed, as Forge did nothing there.
+     */
+    public static void requestRefresh(net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        if (blockEntity == null) return;
+        var manager = org.kylepitcock.legacyconnector.v1_20_1.migrate.Round10Compat.modelDataManager((net.minecraft.world.level.BlockGetter) blockEntity.getLevel());
+        if (manager != null) manager.requestRefresh(blockEntity);
+    }
 }

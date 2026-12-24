@@ -206,6 +206,11 @@ public abstract class AbstractIngredient extends Ingredient {
 
         @Override
         public Stream<ItemStack> getItems() {
+            // an adopted owner: Ingredient.getItems() runs on the owner itself, either because its class keeps the inherited method or because its own
+            // getItems() called super. 1.20.1's base answered the values the ingredient was built with, never the subclass's override: asking the owner
+            // here handed the override's expanded list back to its own super call (Tinkers' material ingredient listed its material stacks as the plain
+            // ones, tagged each with every material again, and JEI's cast pages failed on a part no material fits)
+            if (adopted) return valueItems();
             if (!enter()) return valueItems();
             try {
                 return Arrays.stream(owner.getItems());

@@ -100,11 +100,30 @@ public final class ArchitecturyRegistryCompat {
                     default: break;
                 }
             }
+            Object answer;
             try {
-                return method.invoke(target(), args);
+                answer = method.invoke(target(), args);
             } catch (java.lang.reflect.InvocationTargetException e) {
                 throw e.getCause();
             }
+            return vanillaFallback(method, args, answer);
+        }
+    }
+
+    /**
+     * The legacy registry holds the mods' enchantments only; 1.20.1's registry (the one {@code RegistrarManager.get(ENCHANTMENTS)} gave) held vanilla's too.
+     * {@code get(id)} and {@code contains(id)} for a vanilla id answer as it did: the stand-in of that enchantment ({@link LegacyEnchantment#ofId}), the same
+     * object the layer's {@code Registry} view gives for it.
+     */
+    static Object vanillaFallback(Method method, Object[] args, Object answer) {
+        if (args == null || args.length != 1 || !(args[0] instanceof net.minecraft.resources.ResourceLocation id)) return answer;
+        switch (method.getName()) {
+            case "get":
+                return answer == null && HolderCompat.VANILLA_ENCHANTMENTS.contains(id) ? LegacyEnchantment.ofId(id) : answer;
+            case "contains":
+                return Boolean.FALSE.equals(answer) && HolderCompat.VANILLA_ENCHANTMENTS.contains(id) ? Boolean.TRUE : answer;
+            default:
+                return answer;
         }
     }
 }

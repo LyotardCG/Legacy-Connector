@@ -382,3 +382,6 @@ software/bernie/geckolib/renderer/layer/ItemArmorGeoLayer	ARMOR_PATH_CACHE	Ljava
 # PuzzlesLib 8 to 21.1: LOAD_V2 is LOAD (its listener type kept the shape, lib-classes.tsv); ItemTossCallback.EVENT is ItemEntityEvents.TOSS
 fuzs/puzzleslib/api/event/v1/entity/ServerEntityLevelEvents	LOAD_V2	Lfuzs/puzzleslib/api/event/v1/core/EventInvoker;	LOAD	-	-
 fuzs/puzzleslib/api/event/v1/entity/player/ItemEntityEvents$Toss	EVENT	Lfuzs/puzzleslib/api/event/v1/core/EventInvoker;	fuzs/puzzleslib/api/event/v1/entity/player/ItemEntityEvents.TOSS	-	-
+# Jade 11 default storage providers (Jade 15: ItemStorageProvider/FluidStorageProvider.Extension; the calls on them go to JadeCompat, lib-calls.tsv)
+snownee/jade/addon/universal/ItemStorageProvider	INSTANCE	Lsnownee/jade/addon/universal/ItemStorageProvider;	-	none	JadeCompat.itemStorageDefault
+snownee/jade/addon/universal/FluidStorageProvider	INSTANCE	Lsnownee/jade/addon/universal/FluidStorageProvider;	-	none	JadeCompat.fluidStorageDefault

@@ -41,15 +41,38 @@ final class DynamicItemMeshes1122 {
             var mesh = ModelLoader.mcc$mesh(item);
             // Variants declared with an earlier mesh already use the generated mesh-property model. Preserve that path. A mesh set in
             // ModelBakeEvent (IC2 registers its models, variants and meshes there) has only the models the event put.
-            if (mesh == null || before.contains(mesh) && !FROM_BAKE.contains(mesh) && !ModelLoader.mcc$variantList(item).isEmpty()) continue;
-            if (!before.contains(mesh)) FROM_BAKE.add(mesh);
+            if (mesh == null) continue;
+            java.util.Set<String> unregistered = null;
+            if (before.contains(mesh) && !FROM_BAKE.contains(mesh) && !ModelLoader.mcc$variantList(item).isEmpty()) {
+                // ... except for the locations the mesh returns that are no registered variant and that the mod put a model under in the
+                // event (Botania's lexicon: the variants are the 2D books, the mesh returns lexicon_3d_default / lexicon_3d_elven, which
+                // only its ModelBakeEvent fills with a model choosing the 2D book of that kind): the generated model cannot select those
+                unregistered = putOutsideVariants(item, named);
+                if (unregistered.isEmpty()) continue;
+            } else if (!before.contains(mesh)) FROM_BAKE.add(mesh);
             for (var modern : ItemBridge1122.variants(item).values()) {
                 if (modern == null) continue;
                 var key = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(modern), "inventory");
                 var base = models.get(key);
-                if (base != null && !(base instanceof View)) models.put(key, new View(base, mesh, named));
+                if (base != null && !(base instanceof View)) models.put(key, new View(base, mesh, named, unregistered));
             }
         }
+    }
+
+    /** The names put in ModelBakeEvent under the item's namespace that are none of its registered variants. */
+    private static java.util.Set<String> putOutsideVariants(legacyconnector.v1_12_2.net.minecraft.item.Item item, Map<String, BakedModel> named) {
+        if (item.getRegistryName() == null) return java.util.Set.of();
+        String prefix = item.getRegistryName().getNamespace() + ":";
+        java.util.Set<String> variants = new java.util.HashSet<>();
+        for (var v : ModelLoader.mcc$variantList(item)) {
+            variants.add(v instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation m ? m.toString()
+                    : new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation(v, "inventory").toString());
+        }
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String name : named.keySet()) {
+            if (name.startsWith(prefix) && !variants.contains(name)) out.add(name);
+        }
+        return out;
     }
 
     private static final class View extends BakedModelWrapper<BakedModel> {
@@ -81,11 +104,15 @@ final class DynamicItemMeshes1122 {
         };
 
         private final Map<String, BakedModel> named;
+        /** Null: any location. Else the only locations this view selects (put in the event, no registered variant); the generated model does the rest. */
+        private final java.util.Set<String> only;
 
-        View(BakedModel base, legacyconnector.v1_12_2.net.minecraft.client.renderer.ItemMeshDefinition mesh, Map<String, BakedModel> named) {
+        View(BakedModel base, legacyconnector.v1_12_2.net.minecraft.client.renderer.ItemMeshDefinition mesh, Map<String, BakedModel> named,
+                java.util.Set<String> only) {
             super(base);
             this.mesh = mesh;
             this.named = named;
+            this.only = only;
         }
 
         /**
@@ -94,6 +121,7 @@ final class DynamicItemMeshes1122 {
          */
         private BakedModel select(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation location) {
             BakedModel put = named.get(location.toString());
+            if (only != null) return only.contains(location.toString()) ? put : null;
             if (put != null) return put;
             var manager = Minecraft.getInstance().getModelManager();
             var direct = manager.getModel(new ModelResourceLocation(location.mcc$modern(), location.getVariant()));

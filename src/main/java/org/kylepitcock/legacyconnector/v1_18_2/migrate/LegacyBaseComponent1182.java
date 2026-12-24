@@ -30,4 +30,14 @@ public class LegacyBaseComponent1182 extends MutableComponent {
     public LegacyBaseComponent1182 plainCopy() {
         return new LegacyBaseComponent1182(getContents());
     }
+
+    /** 1.18.2's {@code visitSelf(consumer)}: this component's own text, without its siblings (1.21.1: its contents). */
+    public <T> java.util.Optional<T> visitSelf(net.minecraft.network.chat.FormattedText.ContentConsumer<T> consumer) {
+        return getContents().visit(consumer);
+    }
+
+    /** 1.18.2's {@code visitSelf(consumer, style)}. */
+    public <T> java.util.Optional<T> visitSelf(net.minecraft.network.chat.FormattedText.StyledContentConsumer<T> consumer, Style style) {
+        return getContents().visit(consumer, style);
+    }
 }

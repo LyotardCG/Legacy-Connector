@@ -72,4 +72,18 @@ class RegistryHandleIdentityTest {
         org.junit.jupiter.api.Assertions.assertTrue(ForgeRegistries.ITEMS.containsKey(net.minecraft.resources.ResourceLocation.withDefaultNamespace("stone")));
         org.junit.jupiter.api.Assertions.assertTrue(ForgeRegistries.ITEMS.containsKey(net.minecraft.resources.ResourceLocation.withDefaultNamespace("air")));
     }
+
+    /** Forge 36-47's private {@code RegistryManager.registries}, which mods find by scanning the declared fields: every registry by name, one handle each. */
+    @Test
+    void theRegistriesByNameAreADeclaredField() throws Exception {
+        java.lang.reflect.Field f = null;
+        for (java.lang.reflect.Field d : RegistryManager.class.getDeclaredFields()) if (d.getName().equals("registries")) f = d;
+        org.junit.jupiter.api.Assertions.assertNotNull(f);
+        f.setAccessible(true);
+        var all = (com.google.common.collect.BiMap<?, ?>) f.get(RegistryManager.ACTIVE);
+        assertSame(ForgeRegistries.BLOCKS, all.get(Registries.BLOCK.location()));
+        assertSame(ForgeRegistries.ITEMS, all.get(Registries.ITEM.location()));
+        org.junit.jupiter.api.Assertions.assertEquals(Registries.GAME_EVENT.location(), all.inverse().get(RegistryManager.ACTIVE.getRegistry(Registries.GAME_EVENT)));
+        org.junit.jupiter.api.Assertions.assertTrue(all.size() > 50, "registries: " + all.size());
+    }
 }

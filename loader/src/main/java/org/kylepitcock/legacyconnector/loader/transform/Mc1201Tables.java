@@ -43,7 +43,8 @@ public final class Mc1201Tables {
      * answered by {@code helper} (static, receiver as Object first, then the parameters). {@code requires}: a method ({@code name+desc}) the class or a
      * mod ancestor must declare for the default to apply (the helper calls it), or null.
      */
-    record Default(String owner, String name, String desc, String helper, String requires) {}
+    /** {@code also}: a second type the class must extend, whose own chain must not implement the method either (null: none); see mc-defaults.tsv. */
+    record Default(String owner, String name, String desc, String helper, String requires, String also) {}
 
     final Map<String, String> classes = new HashMap<>();
     /** key: owner.name+desc (desc "*" for any) to the new name. */
@@ -56,6 +57,11 @@ public final class Mc1201Tables {
     final List<String[]> overrides = new ArrayList<>();
     /** lib-lambdas.tsv: functional interface + sam name + old descriptor to its row (interface, sam, old descriptor, new descriptor, converters). */
     final java.util.Map<String, String[]> lambdas = new java.util.HashMap<>();
+    /**
+     * coremod-targets.tsv: a vanilla method a legacy JavaScript coremod patches that 1.21.1 no longer has (key {@code owner.name+desc}, slashed) to the
+     * 1.21.1 method with the same local slots for what the patch reads ({@code [newOwner, newName, newDesc]}); see {@link JsCoremods1201#guarded(String, Map)}.
+     */
+    final Map<String, String[]> coremodTargets = new HashMap<>();
 
     private Map<String, Call> specialByDesc;
 
@@ -174,6 +180,7 @@ public final class Mc1201Tables {
             for (var e : one.calls.entrySet()) t.calls.putIfAbsent(e.getKey(), e.getValue());
             for (var e : one.fields.entrySet()) t.fields.putIfAbsent(e.getKey(), e.getValue());
             for (var e : one.lambdas.entrySet()) t.lambdas.putIfAbsent(e.getKey(), e.getValue());
+            for (var e : one.coremodTargets.entrySet()) t.coremodTargets.putIfAbsent(e.getKey(), e.getValue());
             t.bridges.addAll(one.bridges);
             t.defaults.addAll(one.defaults);
             t.overrides.addAll(one.overrides);
@@ -223,6 +230,10 @@ public final class Mc1201Tables {
         return out;
     }
 
+    static boolean isInitializer(String name) {
+        return name.equals("<init>") || name.equals("<clinit>");
+    }
+
     /** The tables of one stage (engine entry point: the stage is the only thing that differs between 1.20.1 and later stages). */
     static Mc1201Tables load(ForwardStage stage) {
         Mc1201Tables t = new Mc1201Tables();
@@ -234,7 +245,11 @@ public final class Mc1201Tables {
             t.classes.put(f[0], f[1]);
             if (!generated) handClasses.add(f[0]);
         }
-        for (String[] f : rows(stage, "mc-members.tsv", 4)) t.members.put(f[0] + "." + f[1] + f[2], f[3]);
+        for (String[] f : rows(stage, "mc-members.tsv", 4)) {
+            // a constructor or static initializer is never renamed (renaming one to the other writes a call the JVM rejects: "Bad method name")
+            if (isInitializer(f[1]) || isInitializer(f[3])) continue;
+            t.members.put(f[0] + "." + f[1] + f[2], f[3]);
+        }
         for (String[] f : rows(stage, "mc-calls.tsv", 5)) {
             String helper = f[3].contains("/") || f[3].startsWith("=") ? f[3] : stage.helperPackage() + f[3];
             String hdesc = f.length > 5 && !f[5].equals("-") ? f[5] : null;
@@ -247,8 +262,9 @@ public final class Mc1201Tables {
             List<String> args = f[5].equals("-") ? List.of() : List.of(f[5].split(","));
             t.bridges.add(new Bridge(f[0], f[1], f[2], f[3], f[4], args, f[6].equals("-") ? null : f[6], f[7].equals("-") ? -1 : Integer.parseInt(f[7])));
         }
+        for (String[] f : rows(stage, "coremod-targets.tsv", 6)) t.coremodTargets.put(f[0] + "." + f[1] + f[2], new String[] {f[3], f[4], f[5]});
         for (String[] f : rows(stage, "mc-defaults.tsv", 4)) {
-            t.defaults.add(new Default(f[0], f[1], f[2], f[3], f.length > 4 && !f[4].equals("-") ? f[4] : null));
+            t.defaults.add(new Default(f[0], f[1], f[2], f[3], f.length > 4 && !f[4].equals("-") ? f[4] : null, f.length > 5 && !f[5].equals("-") ? f[5] : null));
         }
         return t;
     }
@@ -296,7 +312,87 @@ public final class Mc1201Tables {
         if (r == null) r = members.get(owner + "." + name + (desc.startsWith(":") ? ":*" : "*"));
         // a bare name (an @Accessor's explicit value: no descriptor) may name a field
         if (r == null && desc.equals("*")) r = members.get(owner + "." + name + ":*");
+        if (r == null && desc.equals("*")) r = anyDescriptor(owner, name);
+        if (r == null) r = inheritedRename(owner, name, desc);
         return r != null ? r : name;
+    }
+
+    /** "owner.name" to the new names of its rows of every descriptor (a bare name's lookup takes them when they agree). */
+    private volatile Map<String, Set<String>> byName;
+
+    /**
+     * The new name of a bare name ({@code @Accessor("backgroundLocation")}: no descriptor) that rows rename only for a given descriptor (the field row
+     * {@code backgroundLocation:Lnet/minecraft/resources/ResourceLocation;}): the rows' new name when every row of that owner and name gives the same one.
+     */
+    private String anyDescriptor(String owner, String name) {
+        Map<String, Set<String>> m = byName;
+        if (m == null) {
+            m = new HashMap<>();
+            for (Map.Entry<String, String> e : members.entrySet()) {
+                String key = e.getKey();
+                int dot = key.indexOf('.');
+                int end = dot + 1;
+                while (end < key.length() && "(:*".indexOf(key.charAt(end)) < 0) end++;
+                m.computeIfAbsent(key.substring(0, end), k -> new HashSet<>()).add(e.getValue());
+            }
+            byName = m;
+        }
+        Set<String> names = m.get(owner + "." + name);
+        return names != null && names.size() == 1 ? names.iterator().next() : null;
+    }
+
+    /** The old names the member rows rename: the walk over super types starts only for one of them. */
+    private volatile Set<String> renamedNames;
+
+    private Set<String> renamedNames() {
+        Set<String> n = renamedNames;
+        if (n == null) {
+            n = new java.util.HashSet<>();
+            for (String key : members.keySet()) {
+                int dot = key.indexOf('.');
+                int end = dot + 1;
+                while (end < key.length() && "(:*".indexOf(key.charAt(end)) < 0) end++;
+                n.add(key.substring(dot + 1, end));
+            }
+            renamedNames = n;
+        }
+        return n;
+    }
+
+    /**
+     * The row of a Minecraft super type of {@code owner}, for a renamed member reached through a Minecraft subclass: 1.20.1 code names the class it
+     * reads the member through ({@code IntegratedServer.tickTimes} is MinecraftServer's {@code tickTimesNanos}, {@code BlockState.spawnParticlesOnBreak}
+     * BlockStateBase's {@code spawnTerrainParticles}), the rows the class that declares it. Null for a mod class (Mc1201Migration follows those), and
+     * never past a class that still declares the old name in 1.21.1: that member keeps its name.
+     */
+    private String inheritedRename(String owner, String name, String desc) {
+        if (owner == null || members.isEmpty() || !renamedNames().contains(name)) return null;
+        List<String> supers = Mc1201Hierarchy.minecraftSupersOf(owner);
+        if (supers.isEmpty() || declaresIn1211(owner, name, desc)) return null;
+        for (String s : supers) {
+            String r = members.get(s + "." + name + desc);
+            if (r == null) r = members.get(s + "." + name + (desc.startsWith(":") ? ":*" : "*"));
+            if (r == null && desc.equals("*")) r = members.get(s + "." + name + ":*");
+            if (r == null && desc.equals("*")) r = anyDescriptor(s, name);
+            if (r != null) return r;
+            if (declaresIn1211(s, name, desc)) return null;
+        }
+        return null;
+    }
+
+    /** Whether the 1.21.1 class declares a member of that old name (desc as in {@link #renamedMember}; {@code *} and {@code :*} match any). */
+    private static boolean declaresIn1211(String owner, String name, String desc) {
+        McMembers1201.Members m = McMembers1201.get(owner);
+        if (m == null) return false;
+        if (desc.startsWith(":")) {
+            if (!desc.equals(":*")) return m.fields().contains(name + desc);
+            for (String f : m.fields()) if (f.startsWith(name + ":")) return true;
+            return false;
+        }
+        if (!desc.equals("*")) return m.methods().contains(name + desc);
+        for (String x : m.methods()) if (x.startsWith(name + "(")) return true;
+        for (String f : m.fields()) if (f.startsWith(name + ":")) return true;
+        return false;
     }
 
     /** The rows of {@code mc-X.tsv} followed by those of {@code lib-X.tsv} (the 1.20.1 library bridges: same formats, kept in their own files). */

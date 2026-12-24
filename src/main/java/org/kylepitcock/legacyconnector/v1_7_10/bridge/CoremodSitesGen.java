@@ -95,6 +95,37 @@ public final class CoremodSitesGen {
             new Class<?>[] {WORLD, int.class, int.class, int.class, java.util.Random.class, BLOCK},
             "net/minecraft/block/BlockMycelium.func_149674_a(Lnet/minecraft/world/World;IIILjava/util/Random;)V#replace:func_147449_b(IIILnet/minecraft/block/Block;)Z");
 
+    private static final String BUTTON_CHECK = "net/minecraft/block/BlockButton.func_150046_n(Lnet/minecraft/world/World;III)V";
+    /**
+     * BlockButton's arrow check (wooden buttons): a hook answers the entity class whose members in the button's box press it (instead of EntityArrow).
+     * Place: 1.21's {@code ButtonBlock.checkPressed} (buttons arrows can press), whose press it decides then. Values: the class, whether the button
+     * reacts to arrows.
+     */
+    public static final Site BUTTON_PRESS_CLASS = CoremodSites.site("button pressed by entities of a class", new Class<?>[] {Class.class, boolean.class},
+            BUTTON_CHECK + "#after:ldc Lnet/minecraft/entity/projectile/EntityArrow;").returns(Class.class);
+    /**
+     * BlockButton's arrow check, when nothing was found: a hook answers whether the button is pressed all the same. Values: false, the block, world, x, y,
+     * z, whether the button reacts to arrows.
+     */
+    public static final Site BUTTON_PRESSED = CoremodSites.site("button pressed (nothing found)",
+            new Class<?>[] {boolean.class, BLOCK, WORLD, int.class, int.class, int.class, boolean.class}, BUTTON_CHECK + "#after:iconst_0").returns(boolean.class);
+
+    /** {@link #BUTTON_PRESS_CLASS} and {@link #BUTTON_PRESSED} from 1.21's {@code ButtonBlock.checkPressed}: whether the button is pressed. */
+    public static boolean buttonPressed(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
+            boolean pressed) {
+        if (level.isClientSide()) return pressed;
+        legacyconnector.v1_7_10.net.minecraft.world.World world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+        if (BUTTON_PRESS_CLASS.active() && BUTTON_PRESS_CLASS.modify(0, legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class, true)
+                instanceof Class<?> type && type != legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class) {
+            net.minecraft.world.phys.AABB box = state.getShape(level, pos).bounds().move(pos);
+            pressed = !level.getEntities((net.minecraft.world.entity.Entity) null, box, e -> type.isInstance(EntityBridge.wrap(e))).isEmpty();
+        }
+        if (!pressed && BUTTON_PRESSED.active()) {
+            pressed = Boolean.TRUE.equals(BUTTON_PRESSED.modify(0, false, BlockBridge.legacyBlock(state), world, pos.getX(), pos.getY(), pos.getZ(), true));
+        }
+        return pressed;
+    }
+
     /**
      * Entity.pushOutOfBlocks (items and experience orbs inside a block), its check of the block: true leaves the entity where it is. Values: entity, the
      * block boxes its box collides with, the block's x, y, z.
@@ -102,6 +133,24 @@ public final class CoremodSitesGen {
     public static final Site PUSH_OUT = CoremodSites.site("entity pushed out of a block",
             new Class<?>[] {ENTITY, java.util.List.class, int.class, int.class, int.class},
             "net/minecraft/entity/Entity.func_145771_j(DDD)Z#replace:func_147469_q(III)Z").returns(boolean.class);
+
+    /**
+     * ChunkProviderServer.populate, before the call of GameRegistry.generateWorld (the mods' IWorldGenerators of the chunk): a hook answering true skips
+     * that pass for the chunk (a space mod keeps other mods' ores out of its worlds). Asked where the layer runs every generator of a chunk in one pass, the
+     * chunks of mod dimensions; in the game's own dimensions each generator runs from a placed feature of its own, with no single pass to skip (as 1.12.2's
+     * {@code CoremodSitesGame1122b.GENERATORS}). Values: chunk x, z, the world, the chunk generator, the chunk provider.
+     */
+    public static final Site SKIP_GENERATORS = CoremodSites.site("mods' world generators of a chunk skipped",
+            new Class<?>[] {int.class, int.class, WORLD, legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider.class,
+                    legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider.class},
+            "net/minecraft/world/gen/ChunkProviderServer.func_73153_a(Lnet/minecraft/world/chunk/IChunkProvider;II)V#after:getfield "
+                    + "net/minecraft/world/gen/ChunkProviderServer.field_73251_h Lnet/minecraft/world/WorldServer;").returns(boolean.class);
+
+    /** {@link #SKIP_GENERATORS}: whether a hook skips the mods' generators of the chunk. */
+    public static boolean generatorsSkipped(int chunkX, int chunkZ, Object world, Object generator, Object provider) {
+        if (!SKIP_GENERATORS.listed() || !SKIP_GENERATORS.active() || world == null) return false;
+        return SKIP_GENERATORS.cancels(chunkX, chunkZ, world, generator, provider);
+    }
 
     /** Initialises the class (the start report counts these places). */
     public static void touch() {}

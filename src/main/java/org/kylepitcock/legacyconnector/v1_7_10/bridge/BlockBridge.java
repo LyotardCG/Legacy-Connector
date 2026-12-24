@@ -96,7 +96,26 @@ public final class BlockBridge {
 
     public static RegistryNamespaced legacyRegistry() {
         return new legacyconnector.v1_7_10.cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry<Block>(name -> byName(name), o -> o instanceof Block b0 ? nameOf(b0) : null, BlockBridge::byId, o -> o instanceof Block b1 ? idOf(b1) : -1,
-                () -> all().iterator());
+                () -> all().iterator(), BlockBridge::addDirect);
+    }
+
+    /**
+     * A mod's direct {@code Block.blockRegistry.addObject(id, name, block)} (MCreator mods) of a block nothing registered yet: registered as through
+     * GameRegistry.registerBlock, an unprefixed name under the active mod's id. False for what stays the registry's own default (a swap of a held entry).
+     */
+    static synchronized boolean addDirect(String name, Object obj) {
+        if (!(obj instanceof Block block) || name == null || nameOf(block) != null) return false;
+        int colon = name.indexOf(':');
+        String domain = colon < 0 ? null : name.substring(0, colon);
+        if (domain != null && domain.equals("minecraft")) return false;
+        if (domain == null && (LegacyModContainer1710.active() == null || byName("minecraft:" + name) != null)) return false; // a vanilla name is a swap
+        try {
+            register(block, ItemBlock.class, name.substring(colon + 1), domain, new Object[0]);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Could not register {} written directly to the block registry: {}", name, e.toString());
+            return false;
+        }
     }
 
     /**
@@ -277,9 +296,79 @@ public final class BlockBridge {
         }
         if (!org.kylepitcock.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) return;
         for (var modern : moderns) {
-            var slot = (org.kylepitcock.legacyconnector.core.perf.LegacySlot) modern;
-            if (slot.legacyconnector$slot1710() == original) slot.legacyconnector$setSlot1710(replacement);
+            if (modern instanceof org.kylepitcock.legacyconnector.core.perf.LegacySlot slot && slot.legacyconnector$slot1710() == original) {
+                slot.legacyconnector$setSlot1710(replacement);
+            }
         }
+    }
+
+    /**
+     * A mod put a block object of its own into another mod's block's registry slot (its id and name through the registry's tables, the
+     * owner's static field, the item block's block field), as 1.7.10 add-ons did to extend another mod's block with a subclass: from now on
+     * the original's modern blocks (base, flattened members, deepslate twin) run the replacement, and the replacement answers the original's
+     * name, id and item. The modern blocks, their states, ids and items are unchanged; only the legacy code behind them changes. Works
+     * after the registries are frozen (add-ons swap in postInit). A replacement that registered a modern block of its own stays a name/id
+     * alias. Answers whether the block was adopted.
+     */
+    public static boolean adoptModBlock(Block replacement, Block original) {
+        java.util.List<org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter> hosts;
+        String name;
+        synchronized (BlockBridge.class) {
+            hosts = adoptModBlockLocked(replacement, original);
+            if (hosts == null) return false;
+            name = NAMES.get(original);
+        }
+        // outside this class's lock: ItemBridge's lock is taken before this one elsewhere, and the cache rebuild runs legacy code
+        ItemBridge.adoptBlock(original, replacement);
+        // what the replacement's constructor set (hardness, sound, light...), and the state caches built from the original's answers
+        org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore.refreshSwapped(hosts);
+        String by = swapOwner(replacement);
+        LOG.info("Registry swap: {} now runs {} in place of {} (by {}; {} modern block(s){})", name != null ? name : "an unnamed block",
+                replacement.getClass().getName(), original.getClass().getName(), by, hosts.size(),
+                original.getClass().isInstance(replacement) ? "" : "; not a subclass: every hook was read again from its class");
+        String lost = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore.hostLimits(hosts.get(0), original, replacement);
+        if (lost != null) LOG.warn("Registry swap of {}: {}", name != null ? name : original.getClass().getName(), lost);
+        return true;
+    }
+
+    /** The table part of {@link #adoptModBlock}: the hosts rebound, or null when the swap is no adoption. */
+    private static java.util.List<org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter> adoptModBlockLocked(Block replacement, Block original) {
+        if (replacement == original || replacement.mcc$modern != null || original.mcc$modern == null) return null;
+        var hosts = org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore.rebindAll(original, replacement);
+        if (hosts.isEmpty()) return null;
+        replacement.mcc$modern = original.mcc$modern;
+        String name = NAMES.get(original);
+        if (name != null) {
+            BY_NAME.put(name, replacement);
+            NAMES.put(replacement, name);
+        }
+        Integer id = IDS.get(original);
+        if (id != null) {
+            BY_ID.put(id, replacement);
+            IDS.put(replacement, id);
+            replacement.mcc$registeredIdPlusOne = id + 1;
+        }
+        int at = MOD_BLOCKS.indexOf(original);
+        if (at >= 0) MOD_BLOCKS.set(at, replacement);
+        IdCache.invalidate();
+        MODERN_WRAPPERS.replaceAll((modern, legacy) -> legacy == original ? replacement : legacy);
+        PER_STATE_BLOCKS.replaceAll((state, legacy) -> legacy == original ? replacement : legacy);
+        if (org.kylepitcock.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) {
+            for (var modern : BuiltInRegistries.BLOCK) {
+                if (modern instanceof org.kylepitcock.legacyconnector.core.perf.LegacySlot slot && slot.legacyconnector$slot1710() == original) {
+                    slot.legacyconnector$setSlot1710(replacement);
+                }
+            }
+        }
+        return hosts;
+    }
+
+    /** The legacy mod that swapped a block in: the one whose code is running, else the owner of the replacement's class. */
+    private static String swapOwner(Block replacement) {
+        var active = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        if (active != null) return active.getModId();
+        String owner = modIdOf(replacement.getClass());
+        return owner != null ? owner : "an unknown mod";
     }
 
     /** Called from the wrapper constructor: copies modern properties into the legacy fields. */
@@ -417,7 +506,38 @@ public final class BlockBridge {
         return BuiltInRegistries.BLOCK.containsKey(id) || BuiltInRegistries.ITEM.containsKey(id);
     }
 
-    public static synchronized void register(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
+    public static void register(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
+        // another version's add-on's block that extends a mod's block registers when that version's registry gets it (Hybrids1710), not from
+        // the parent's constructor (a 1.7.10 mod's setBlockName registering itself)
+        if (Hybrids1710.heldBack(block, name)) return;
+        // a block of a numeric-id version that took another block's id (cleared, then constructed there) holds that block's place: no block of its own
+        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.adoptOnRegister(block)) return;
+        CONSTRUCTED_BY.put(block, constructingClass());
+        registerLocked(block, itemClass, name, modId, itemArgs);
+    }
+
+    /**
+     * Per registered mod block, the mod class that made it (the first caller outside the block's own constructors and this layer: Botania's
+     * {@code ModBlocks}). Its static fields are what a mod's later release registered from (1.12.2 Botania's registry event registered what its
+     * {@code ModBlocks} fields held), which {@link Hybrids1710#registerUnclaimed} reads.
+     */
+    private static final java.util.Map<Block, Class<?>> CONSTRUCTED_BY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+    private static Class<?> constructingClass() {
+        return WALKER.walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass)
+                .filter(c -> !Block.class.isAssignableFrom(c) && !c.getName().startsWith("legacyconnector.") && !c.getName().startsWith("org.kylepitcock.")
+                        && !c.getName().startsWith("java.") && !c.getName().startsWith("jdk."))
+                .findFirst().orElse(null));
+    }
+
+    /** The mod class that made {@code block} when it registered, or null. */
+    static Class<?> constructedBy(Block block) {
+        return block == null ? null : CONSTRUCTED_BY.get(block);
+    }
+
+    private static synchronized void registerLocked(Block block, Class<? extends ItemBlock> itemClass, String name, String modId, Object[] itemArgs) {
         if (NAMES.containsKey(block)) {
             LOG.warn("Legacy block {} registered twice (as {})", block, name);
             return;
@@ -471,6 +591,42 @@ public final class BlockBridge {
         }
     }
 
+    /**
+     * The registered block whose name, compared without case, underscores and dots, is {@code namespace:path}: how another version names it
+     * (1.12.2 Botania's {@code botania:terraplate} for 1.7.10's {@code Botania:terraPlate}). Null when none.
+     */
+    static synchronized Block byLooseName(String namespace, String path) {
+        String want = loose(path);
+        for (Map.Entry<String, Block> e : BY_NAME.entrySet()) {
+            String n = e.getKey();
+            int c = n.indexOf(':');
+            if (c < 0 || !loose(n.substring(c + 1)).equals(want)) continue;
+            String domain = n.substring(0, c);
+            if (domain.equalsIgnoreCase(namespace) || Ids.modernModId(domain).equals(namespace)) return e.getValue();
+        }
+        return null;
+    }
+
+    private static String loose(String s) {
+        return s.replace("_", "").replace(".", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A plain item block for a registered block that has none (another version's add-on's item block of it); answers its modern item. */
+    static net.minecraft.world.item.Item plainItemBlock(Block block) {
+        var modern = modernBlock(block);
+        var existing = net.minecraft.world.item.Item.BY_BLOCK.get(modern);
+        if (existing != null && existing != net.minecraft.world.item.Items.AIR) return existing;
+        String legacyName;
+        synchronized (BlockBridge.class) {
+            legacyName = NAMES.get(block);
+        }
+        ItemBlock item = instantiateItemBlock(ItemBlock.class, block, new Object[0]);
+        if (item == null || legacyName == null) return null;
+        ItemBridge.registerBlockItem(item, block, BuiltInRegistries.BLOCK.getKey(modern), legacyName);
+        var made = net.minecraft.world.item.Item.BY_BLOCK.get(modern);
+        return made != null && made != net.minecraft.world.item.Items.AIR ? made : ItemBridge.toModern(item, 1, 0).getItem();
+    }
+
     /** Old id -> renamed id in a registry (a renamed legacy block or item, core/NameMappings): existing worlds and recipes resolve. */
     static void aliasRenamed(net.minecraft.core.Registry<?> registry, ResourceLocation old, ResourceLocation now) {
         if (!aliasable(old, now, registry::containsKey, id -> org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.resolve(registry, id))) return;
@@ -499,7 +655,7 @@ public final class BlockBridge {
     /**
      * Forge 1.5.2/1.6.4 blocks that a mod constructed (which put them in {@code Block.blocksList}) and never passed to
      * {@code GameRegistry.registerBlock}: the game still had them, with whatever item the mod wrote to {@code Item.itemsList}
-     * (Forestry's ore block). They are registered under their unlocalized name, for the mod whose package owns the class.
+     * (Forestry's ore block). They are registered under their unlocalized name, for the mod whose phase constructed them ({@link #implicitOwner}).
      */
     public static synchronized int registerImplicit() {
         int[] total = {0};
@@ -579,11 +735,18 @@ public final class BlockBridge {
      */
     public static synchronized boolean registerImplicitNow(Block block) {
         if (implicitSweepDone || block == null || block.mcc$vanilla != null || !hasIdBasedMods()) return false;
-        // only fluid blocks (Mystcraft's): they register as blocks without an item. Any other block may still be registered by its mod with an ItemBlock class of its own
-        // (Forestry's subtype items) after it asked for the item; registering it here first took that class away and dropped 30 items.
-        if (block.getMaterial() == null || !block.getMaterial().isLiquid()) return false;
         int id = legacyconnector.v1_6_4.net.minecraft.util.Ids.claimedBlockId(block);
         if (id <= 0 || legacyconnector.v1_6_4.net.minecraft.util.Ids.block(id) != block) return false;
+        // a block whose mod wrote its own ItemBlock into Item.itemsList (Item.itemsList[id] = new ItemBlock(id - 256): Mystcraft's crystal, Forestry's
+        // ore) had that item from then on, and the mod may build stacks of it in the same phase (Mystcraft's symbols, in its init): registered now
+        // with that item, as registerImplicitDeclared does for the rest after every init
+        if (block.mcc$modern == null && !NAMES.containsKey(block)
+                && legacyconnector.v1_6_4.net.minecraft.util.Ids.item(id) instanceof ItemBlock own && own.mcc$block() == block) {
+            return registerImplicitOne(block, id) && ItemBridge.fromBlock(block) != null;
+        }
+        // otherwise only fluid blocks (Mystcraft's): they register as blocks without an item. Any other block may still be registered by its mod with an ItemBlock class
+        // of its own (Forestry's subtype items) after it asked for the item; registering it here first took that class away and dropped 30 items.
+        if (block.getMaterial() == null || !block.getMaterial().isLiquid()) return false;
         if (block.mcc$modern != null) return ensureItemBlock(block, id);
         // A block the mod has not registered yet is left alone here: mods build stacks of their blocks before they call
         // GameRegistry.registerBlock(block, itemClass), and registering it now with a plain ItemBlock would drop that item class and its
@@ -618,9 +781,7 @@ public final class BlockBridge {
     }
 
     private static boolean registerImplicitOne(Block block, int id) {
-        // an instance of a shim class itself (new Block(id, material)): owned by the mod whose phase constructed it, if any
-        org.kylepitcock.legacyconnector.core.LegacyModRecord owner = block.getClass().getName().startsWith("legacyconnector.")
-                ? legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(block) : ownerOf(block.getClass());
+        org.kylepitcock.legacyconnector.core.LegacyModRecord owner = implicitOwner(block);
         if (owner == null) return false;
         String name = block.getUnlocalizedName();
         name = name != null && !name.isEmpty() && !name.equals("tile.null") ? name.replaceFirst("^tile\\.", "") : "block" + id;
@@ -642,6 +803,18 @@ public final class BlockBridge {
             LOG.warn("Could not register the unregistered legacy block {} (id {}): {}", block, id, e.toString());
             return false;
         }
+    }
+
+    /**
+     * The mod an id-era block or item that was never registered belongs to: the mod whose phase constructed it, as FML 1.4.7-1.6.4 gave the id
+     * to the active mod. Only an object made outside any phase falls back to its class's package; an instance of a shim class itself
+     * ({@code new Block(id, material)}) names no mod package and has no owner then. The package alone is ambiguous when several mods of a jar
+     * share it (each module's main class in one package): the first of them in discovery order took every module's blocks.
+     */
+    public static org.kylepitcock.legacyconnector.core.LegacyModRecord implicitOwner(Object obj) {
+        org.kylepitcock.legacyconnector.core.LegacyModRecord owner = legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(obj);
+        if (owner != null || obj.getClass().getName().startsWith("legacyconnector.")) return owner;
+        return ownerOf(obj.getClass());
     }
 
     /** Id of the legacy mod that owns {@code cls} (its package, else the longest shared package prefix), or null. */
@@ -852,6 +1025,9 @@ public final class BlockBridge {
     /** Namespaces of the mods that registered a world generator. */
     private static final java.util.Set<String> GENERATOR_MODS = new java.util.HashSet<>();
 
+    /** Storage-named rock blocks already logged (a block is considered again for each generator its mod registers). */
+    private static final java.util.Set<ResourceLocation> STORAGE_NAMED_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private static void considerHiddenOre(Block block, String ns) {
         if (!(block.mcc$modern instanceof LegacyBlockAdapter adapter) || adapter.deepVariant() != null || adapter.isDeepVariant()
                 || adapter instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyEntityHost) return;
@@ -865,8 +1041,39 @@ public final class BlockBridge {
         } catch (RuntimeException | LinkageError e) {
             return;
         }
+        if (storageNamed(block, id.getPath())) {
+            // a block of metal or gems is rock of the right hardness, but no ore (no deepslate twin or ore background); an earlier build's twin
+            // id reads as the block. Logged: the name alone decides here, so a hidden ore named like a storage block would show up in this line
+            if (STORAGE_NAMED_LOGGED.add(id)) LOG.info("No deepslate twin for {}: rock of ore hardness from a mod with a world generator, but its name says a storage block", id);
+            skippedTwin(id);
+            return;
+        }
         if (BuiltInRegistries.BLOCK.containsKey(new ResourceLocation(id.getNamespace(), id.getPath() + "_deepslate"))) return;
         registerDeepVariantUnchecked(block, adapter, id);
+    }
+
+    /**
+     * Whether the registry or unlocalized name says a storage block: "block" as a word ({@code blockUranium}, {@code uranium_block}, {@code tile.block.tin}),
+     * or as the start or end of a one-word lowercase name ({@code blockuraniumblock}, {@code tinblock}), or "storage".
+     */
+    static boolean storageNamed(Block block, String path) {
+        List<String> texts = new ArrayList<>();
+        texts.add(path);
+        try {
+            String n = block.getUnlocalizedName();
+            if (n != null) texts.add(n);
+        } catch (RuntimeException | LinkageError e) {
+            // the registry name alone
+        }
+        for (String text : texts) {
+            for (String word : text.replaceAll("([a-z0-9])([A-Z])", "$1 $2").toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+")) {
+                if (word.equals("block") || word.equals("blocks") || word.equals("storage")) return true;
+                // "oreredanttrollblock": a one-word name that starts with "ore" is an ore whatever it ends in (a storage block is named for its metal)
+                if (word.length() > 8 && word.startsWith("ore")) continue;
+                if (word.length() > 5 && (word.startsWith("block") || word.endsWith("block"))) return true;
+            }
+        }
+        return false;
     }
 
     private static final List<Block> DEEP_VARIANTS = new ArrayList<>();
@@ -980,6 +1187,16 @@ public final class BlockBridge {
     }
 
     // ------------------------------------------------------------------ lookups
+
+    /**
+     * Makes {@code block} the answer to {@code GameRegistry.findBlock} for {@code legacyName} ("Mod:name"): a stand-in's block for a library
+     * hosted at another version ({@code StandIns}); its stacks come from {@code ItemBridge.aliasBlockItem}.
+     */
+    public static synchronized Block aliasName(String legacyName, Block block) {
+        BY_NAME.put(legacyName, block);
+        NAMES.putIfAbsent(block, legacyName);
+        return block;
+    }
 
     public static synchronized Block byName(String name) {
         String full = name.indexOf(':') < 0 ? "minecraft:" + name : name;
@@ -1216,6 +1433,10 @@ public final class BlockBridge {
     private static int vanillaMeta(BlockState state) {
         Block wrapper = rawLegacyBlock(state);
         if (wrapper.mcc$vanilla == null || wrapper.mcc$vanilla.legacyId() < 0) return 0;
+        // a chest (single, or either half of a pair) has no state table: its metadata is the facing, 2 north, 3 south, 4 west, 5 east, as in 1.7.10
+        if (state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && state.hasProperty(net.minecraft.world.level.block.ChestBlock.FACING)) {
+            return state.getValue(net.minecraft.world.level.block.ChestBlock.FACING).get3DDataValue();
+        }
         // nearest: a state 1.7.10 never had as such (a lower door half hinged right, a waterlogged stair) reads as the legacy state
         // sharing most of its properties, not as the block's first metadata (a door's facing would read as east)
         int key = VanillaFlattening.nearestLegacyKey(state);

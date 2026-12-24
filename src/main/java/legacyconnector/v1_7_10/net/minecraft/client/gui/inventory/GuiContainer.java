@@ -121,6 +121,11 @@ public abstract class GuiContainer extends GuiScreen {
         return ySize;
     }
 
+    /** True when the GUI's own initGui never set an origin (it did not call super.initGui): vanilla then leaves guiLeft/guiTop at 0. */
+    public boolean mcc$originUnset() {
+        return guiLeft == 0 && guiTop == 0;
+    }
+
     public void mcc$setOrigin(int left, int top) {
         this.guiLeft = left;
         this.guiTop = top;

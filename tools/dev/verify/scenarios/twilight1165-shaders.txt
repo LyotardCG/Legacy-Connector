@@ -1,0 +1,70 @@
+# Twilight Forest 1.16.5's own GLSL programs (ShaderManager: legacy GLSL with gl_Vertex, gl_ModelViewProjectionMatrix, gl_MultiTexCoord0, compiled
+# by the mod's private reloadShaders, the only path the 1.16 jar reaches, through its /tfreload command) compile and link, and the shader grab-bag
+# (drawn with the starburst program by its own item renderer) is drawn in hand. TF uses the programs only with Immersive Engineering loaded (its IE
+# shaders and grab-bags). IE's split models (basic_split: posts, workbench, every metal multiblock) name their base model by
+# ModelLoader.defaultModelGetter() while their file is read, before 1.21.1 has a model bakery: the posts and the workbench must be drawn (shot
+# ie-split), and no split model falls back to an empty one. A Metal Press built from IE's template and formed with the hammer
+# draws as the assembled multiblock (shot ie-metal-press); forming needs the client's copy of IE's templates (synced through an accessor
+# whose field 1.21.1 retyped). The press's piston is a dynamic model IE parses in its TextureStitchEvent.Pre handler with the model loaders it
+# registers in ModelRegistryEvent: the legacy stitch event runs after client setup and ModelRegistryEvent, as in Forge 36, also on the first load
+# (no "ie_obj not found"); Patchouli's book (Botania's lexicon) still opens in the same run. Its program list (initShaderList) fills 8 of the 11 program fields; ender portal, bloom and outline stay 0, as in 1.16. Loading IE's section models also checks that a model's list of its own model data copies into an IModelData array.
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh twilight1165-shaders
+mods: 1.16.5 twilightforest-1.16.5
+mods: 1.16.5 ImmersiveEngineering-1.16.5
+mods: 1.16.5 Botania-1.16.5
+mods: 1.16.5 Patchouli-1.16
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /gamemode creative @s
+cmd /time set 6000
+cmd /give @s twilightforest:shader_bag_common
+cmd /setblock 2 149 3 immersiveengineering:treated_post
+cmd /setblock 0 149 3 immersiveengineering:steel_post
+cmd /setblock -2 149 3 immersiveengineering:workbench
+cmd /tp @s 0.5 150 0.5 0 20
+wait 40
+expect ^programs 8/11 use true$ :: (function(){ var C=Java.type('java.lang.Class'); var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var S=C.forName('twilightforest.client.shader.ShaderManager',true,L); var R=S.getDeclaredMethod('reloadShaders'); var P=Java.type('java.lang.System'); if (P.getProperty('lc.tfShaders') == null) { R.setAccessible(true); R.invoke(null); P.setProperty('lc.tfShaders','1'); } var names=['enderPortalShader','twilightSkyShader','fireflyShader','auroraShader','carminiteShader','towerDeviceShader','yellowCircuitShader','bloomShader','starburstShader','shieldShader','outlineShader']; var n=0, out=[]; for (var i=0;i<names.length;i++){ var v=S.getField(names[i]).getInt(null); out.push(names[i]+'='+v); if (v>0) n++; } var use=S.getMethod('useShaders').invoke(null); log.info('twilight1165-shaders '+out.join(' ')); return 'programs '+n+'/11 use '+use; })()
+slot 0
+wait 20
+shot twilight1165-shaders-grabbag
+shot twilight1165-shaders-ie-split
+cmd /setblock -1 149 6 immersiveengineering:steel_scaffolding_standard
+cmd /setblock 0 149 6 immersiveengineering:rs_engineering
+cmd /setblock 1 149 6 immersiveengineering:steel_scaffolding_standard
+cmd /setblock -1 150 6 immersiveengineering:conveyor_basic[facing=east]
+cmd /setblock 0 150 6 minecraft:piston[facing=down]
+cmd /setblock 1 150 6 immersiveengineering:conveyor_basic[facing=east]
+cmd /setblock 0 151 6 immersiveengineering:heavy_engineering
+cmd /give @s immersiveengineering:hammer
+cmd /tp @s 0.5 150 0.5 0 10.6
+wait 20
+slot 1
+use
+wait 40
+expect ^formed .*metal_press.*$ :: 'formed ' + mc.level.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(0, 150, 6)).getBlock().builtInRegistryHolder().key().location()
+shot twilight1165-shaders-ie-metal-press
+expect ^dynamic models [1-9][0-9]* unbaked [1-9][0-9]* missing 0$ :: (function(){ try { var m=mc.getModelManager(); var miss=m.getMissingModel(); var D=Java.type('java.lang.Class').forName('blusunrize.immersiveengineering.client.DynamicModelLoader', true, Java.type('java.lang.Thread').currentThread().getContextClassLoader()); var f=D.getDeclaredField('requestedModels'); f.setAccessible(true); var req=f.get(null).values(); var u=D.getDeclaredField('unbakedModels'); u.setAccessible(true); var bad=[]; var it=req.iterator(); while (it.hasNext()) { var k=it.next(); var b=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.ModelLocationCompat').getModel(m, k); if (b == null || b === miss) bad.push(String(k)); } log.info('twilight1165-shaders dynamic models missing: ' + bad.join(' ')); return 'dynamic models ' + req.size() + ' unbaked ' + u.get(null).size() + ' missing ' + bad.length; } catch (e) { return 'error ' + e; } })()
+cmd /give @s botania:lexicon
+slot 2
+wait 20
+useitem
+wait 40
+expect (?i)book|patchouli|lexicon :: mc.screen == null ? 'none' : mc.screen.getClass().getName()
+shot twilight1165-shaders-patchouli-book
+js mc.setScreen(null); "closed"
+# a resource reload (F3+T) after the first load: the stitch does not wait for client setup again (done well under the 120 s limit) and the
+# dynamic models bake again
+js var P=Java.type('java.lang.System'); P.clearProperty('lc.reloadMs'); var t=P.currentTimeMillis(); mc.reloadResourcePacks().thenRun(function(){ P.setProperty('lc.reloadMs', String(P.currentTimeMillis()-t)); }); 'reloading'
+wait 400
+expect ^reloaded in [0-9]+ ms$ :: (function(){ var v=Java.type('java.lang.System').getProperty('lc.reloadMs'); return v == null ? 'not reloaded yet' : (Number(v) < 60000 ? 'reloaded in ' + v + ' ms' : 'slow reload ' + v + ' ms'); })()
+expect ^dynamic models [1-9][0-9]* unbaked [1-9][0-9]* missing 0$ :: (function(){ try { var m=mc.getModelManager(); var miss=m.getMissingModel(); var D=Java.type('java.lang.Class').forName('blusunrize.immersiveengineering.client.DynamicModelLoader', true, Java.type('java.lang.Thread').currentThread().getContextClassLoader()); var f=D.getDeclaredField('requestedModels'); f.setAccessible(true); var req=f.get(null).values(); var u=D.getDeclaredField('unbakedModels'); u.setAccessible(true); var bad=[]; var it=req.iterator(); while (it.hasNext()) { var k=it.next(); var b=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.ModelLocationCompat').getModel(m, k); if (b == null || b === miss) bad.push(String(k)); } log.info('twilight1165-shaders dynamic models missing: ' + bad.join(' ')); return 'dynamic models ' + req.size() + ' unbaked ' + u.get(null).size() + ' missing ' + bad.length; } catch (e) { return 'error ' + e; } })()
+inv
+wait 20
+shot twilight1165-shaders-inventory
+logabsent Could not compile
+logabsent Could not link
+logabsent GL_INVALID_OPERATION
+logabsent Legacy model loader immersiveengineering:basic_split failed
+logabsent ArrayStoreException
+logabsent query model bakery before
+logabsent ie_obj' not found

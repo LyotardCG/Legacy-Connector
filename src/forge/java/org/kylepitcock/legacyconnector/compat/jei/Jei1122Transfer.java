@@ -105,7 +105,8 @@ final class Jei1122Transfer {
     static mezz.jei.api.recipe.transfer.IRecipeTransferError modern(mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper helper, IRecipeTransferError legacy) {
         if (legacy == null) return null;
         if (legacy.getType() == IRecipeTransferError.Type.INTERNAL) return helper.createInternalError();
-        String message = legacy instanceof Error e && e.message() != null ? e.message() : "";
+        String message = legacy instanceof Error e && e.message() != null ? e.message()
+                : legacy instanceof legacyconnector.v1_12_2.mezz.jei.transfer.RecipeTransferErrorTooltip t ? String.join("\n", t.mcc$message()) : "";
         return helper.createUserErrorWithTooltip(Component.literal(message));
     }
 

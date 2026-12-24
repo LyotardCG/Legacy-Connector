@@ -1,0 +1,23 @@
+# A 1.16.5 bobber subclass in a real client: Aquaculture's rods throw its own AquaFishingBobberEntity (built through 1.16's
+# FishingBobberEntity(player, world, luck, lure) constructor). Casting must spawn the hook on the server and its copy on the client (spawn
+# packet, client-side construction), owned by the player, and the line must draw (shot). Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-atm6 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh aquaculture1165-bobber
+mods: 1.16.5 Aquaculture-1.16.5
+cmd /fill -6 147 -6 6 147 6 minecraft:stone
+cmd /fill -6 148 -12 6 148 -2 minecraft:water
+cmd /fill -6 148 -1 6 148 6 minecraft:stone
+cmd /gamemode survival @s
+cmd /gamerule doMobSpawning false
+cmd /time set 6000
+cmd /tp @s 0.5 149 2.5 180 10
+cmd /give @s aquaculture:iron_fishing_rod
+wait 40
+slot 0
+useitem
+wait 30
+shot aquaculture1165-bobber
+expect ^server hooks 1 aqua 1$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var n=0,a=0;var it=server.overworld().getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(e instanceof Java.type('net.minecraft.world.entity.projectile.FishingHook')){n++;if((''+e.getClass().getName()).indexOf('AquaFishingBobber')>=0)a++;}}return 'server hooks '+n+' aqua '+a;}})).get()
+expect ^client hooks 1 aqua 1 owned$ :: (function(){var n=0,a=0,own='';var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(e instanceof Java.type('net.minecraft.world.entity.projectile.FishingHook')){n++;if((''+e.getClass().getName()).indexOf('AquaFishingBobber')>=0)a++;own=e.getPlayerOwner()===mc.player?' owned':' not owned';}}return 'client hooks '+n+' aqua '+a+own;})()
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError
+logabsent AbstractMethodError

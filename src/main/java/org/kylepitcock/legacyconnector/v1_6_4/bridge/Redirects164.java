@@ -37,6 +37,15 @@ public final class Redirects164 {
         if (block != null) block.setHarvestLevel(toolClass, level);
     }
 
+    /**
+     * 1.4.7 / 1.5.2's {@code bucket.tryPlaceContainedLiquid(world, x, y, z, i, j, k)}: the doubles only placed the Nether fizz, the liquid
+     * went to block {@code i, j, k}; 1.6 dropped the doubles.
+     */
+    public static boolean tryPlaceContainedLiquid(legacyconnector.v1_7_10.net.minecraft.item.ItemBucket bucket,
+            legacyconnector.v1_7_10.net.minecraft.world.World world, double x, double y, double z, int i, int j, int k) {
+        return bucket != null && bucket.tryPlaceContainedLiquid(world, i, j, k);
+    }
+
     /** ... and the variant for one metadata value. */
     public static void setBlockHarvestLevel(legacyconnector.v1_7_10.net.minecraft.block.Block block, int metadata, String toolClass, int level) {
         if (block != null) block.setHarvestLevel(toolClass, level, metadata);

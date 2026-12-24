@@ -31,6 +31,30 @@ class LoadGuard1201Test {
         org.junit.jupiter.api.Assertions.assertTrue(LoadGuard1201.failed().get("somemod").contains("built and never registered"));
     }
 
+    /** A mod written before 1.18.2 built objects it never registered as a matter of course: they are left out, and the mod is not marked failed. */
+    @Test
+    void unregisteredObjectsOfAModWrittenBefore1182AreLeftOutWithoutAFailure() {
+        Object ofMod = new StringBuilder("lookup helper");
+        java.util.Set<Object> drop = LoadGuard1201.containUnregistered("minecraft:item", java.util.List.of(ofMod), o -> "oldmod", mod -> "1.16.5");
+        org.junit.jupiter.api.Assertions.assertTrue(drop.contains(ofMod));
+        org.junit.jupiter.api.Assertions.assertFalse(LoadGuard1201.failed().containsKey("oldmod"));
+    }
+
+    /** The class a missing member belongs to: another mod's class keeps the failing mod (a version mismatch of two mods), the host's never does. */
+    @Test
+    void theOwnerOfAMissingMemberIsReadFromTheJvmMessage() {
+        assertEquals("com.example.other.impl.Config",
+                LoadGuard1201.memberOwner("'void com.example.other.impl.Config.<init>(net.neoforged.fml.config.ModConfig)'"));
+        assertEquals("com.example.other.Api", LoadGuard1201.memberOwner("'int com.example.other.Api.count'"));
+        assertEquals("com.example.other.Api$Inner", LoadGuard1201.memberOwner("'java.util.List com.example.other.Api$Inner.all()'"));
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.memberOwner("no member here"));
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.memberOwner(null));
+        // a member of Minecraft or NeoForge missing is a gap of the layer: never put on another mod
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.otherModsMember("somemod",
+                new NoSuchMethodError("'void net.minecraft.world.level.Level.oldMethod()'")));
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.otherModsMember("somemod", new IllegalStateException("'void com.example.A.b()'")));
+    }
+
     @Test
     void nonEventTypeFallsBackToInferredListenerRegistration() {
         var bus = BusBuilder.builder().build();
@@ -98,11 +122,43 @@ class LoadGuard1201Test {
         LoadGuard1201.gameListener("gamemod", throwing, true, () -> false).accept(new ListenerEvent());
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
                 () -> LoadGuard1201.gameListener("gamemod", throwing, false, () -> true).accept(loot), "containment off: as the bus would have");
+        // a missing API (soft link) in a handler of an unrelated event does not crash the game after loading either
+        Consumer<Event> soft = event -> { throw new org.kylepitcock.legacyconnector.v1_20_1.migrate.SoftLinkException("m", "a.B.c()", "unavailable"); };
+        LoadGuard1201.gameListener("gamemod", soft, true, () -> true).accept(new ListenerEvent());
+        org.junit.jupiter.api.Assertions.assertThrows(org.kylepitcock.legacyconnector.v1_20_1.migrate.SoftLinkException.class,
+                () -> LoadGuard1201.gameListener("gamemod", soft, false, () -> true).accept(new ListenerEvent()), "containment off: as the bus would have");
+        // a mod left out for a missing API: a later failure of its handlers (its static init never finished) is contained after loading too
+        Consumer<Event> uninitialized = event -> { throw new NoClassDefFoundError("Could not initialize class leftout.Main"); };
+        org.junit.jupiter.api.Assertions.assertThrows(NoClassDefFoundError.class,
+                () -> LoadGuard1201.gameListener("leftoutmod", uninitialized, true, () -> true).accept(new ListenerEvent()));
+        LoadGuard1201.LEFT_OUT.add("leftoutmod");
+        try {
+            LoadGuard1201.gameListener("leftoutmod", uninitialized, true, () -> true).accept(new ListenerEvent());
+        } finally {
+            LoadGuard1201.LEFT_OUT.remove("leftoutmod");
+        }
         assertTrue(LoadGuard1201.containedGameEvent(net.neoforged.neoforge.event.RegisterCommandsEvent.class));
         assertTrue(LoadGuard1201.containedGameEvent(net.neoforged.neoforge.event.level.LevelEvent.Load.class));
         assertTrue(LoadGuard1201.containedGameEvent(net.neoforged.neoforge.event.level.LevelEvent.Unload.class));
+        assertTrue(LoadGuard1201.containedGameEvent(net.neoforged.neoforge.client.event.ScreenEvent.Opening.class));
+        assertTrue(LoadGuard1201.containedGameEvent(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles.class));
         assertTrue(!LoadGuard1201.containedGameEvent(ListenerEvent.class));
         assertTrue(org.kylepitcock.legacyconnector.core.problems.LegacyProblems.count("gamemod", org.kylepitcock.legacyconnector.core.problems.LegacyProblems.Kind.RUNTIME_ERROR) >= 2, "counted on the mod (once per event)");
+    }
+
+    @Test
+    void aSetupEventPostedAgainAfterARolledBackReloadReachesALegacyHandlerOnce() {
+        int[] runs = {0};
+        Consumer<Event> handler = LoadGuard1201.legacyListener("oncemod", event -> runs[0]++, true, () -> false, c -> false);
+        handler.accept(new net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent(null, null));
+        handler.accept(new net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent(null, null)); // the reload ran again
+        assertEquals(1, runs[0], "one-shot lifecycle event: the legacy handler ran once");
+        handler.accept(new OtherModEvent());
+        handler.accept(new OtherModEvent());
+        assertEquals(3, runs[0], "other mod bus events (texture stitch, model bake) run every time");
+        assertTrue(LoadGuard1201.oneShot(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class));
+        assertTrue(LoadGuard1201.oneShot(net.neoforged.fml.event.lifecycle.InterModProcessEvent.class));
+        assertTrue(!LoadGuard1201.oneShot(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult.class));
     }
 
     public static final class AdditiveModEvent extends Event implements net.neoforged.fml.event.IModBusEvent {}
@@ -124,6 +180,7 @@ class LoadGuard1201Test {
         assertTrue(LoadGuard1201.additiveModEvent(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Block.class), "subclasses count");
         assertTrue(LoadGuard1201.additiveModEvent(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers.class));
         assertTrue(LoadGuard1201.additiveModEvent(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional.class));
+        assertTrue(LoadGuard1201.additiveModEvent(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted.class));
         assertTrue(!LoadGuard1201.additiveModEvent(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult.class), "edits shared models: rethrown");
         assertTrue(!LoadGuard1201.additiveModEvent(net.neoforged.fml.event.config.ModConfigEvent.Reloading.class));
         for (String name : LoadGuard1201.ADDITIVE_MOD_EVENTS) {
@@ -132,6 +189,19 @@ class LoadGuard1201Test {
     }
 
     /** Forge 1.20.1 caught each overlay's failure (Pre handler included): the overlay is skipped for the frame, the client does not crash. */
+    @Test
+    void aHandlerThatLosesARaceOnItsOwnCacheDoesNotCrashTheGame() {
+        java.util.Map<String, String> cache = new java.util.HashMap<>();
+        // what the losing thread sees: the other thread's write lands while its computeIfAbsent runs
+        Consumer<Event> racing = event -> cache.computeIfAbsent("set", k -> { cache.put("other" + cache.size(), "x"); return "items"; });
+        LoadGuard1201.gameListener("racemod", racing, true, () -> true).accept(new ListenerEvent());
+        assertTrue(!cache.containsKey("set"), "the failed computation left nothing behind");
+        Consumer<Event> wrapped = event -> { throw new IllegalStateException("tick", new java.util.ConcurrentModificationException()); };
+        LoadGuard1201.gameListener("racemod", wrapped, true, () -> true).accept(new ListenerEvent());
+        org.junit.jupiter.api.Assertions.assertThrows(java.util.ConcurrentModificationException.class,
+                () -> LoadGuard1201.gameListener("racemod", racing, false, () -> true).accept(new ListenerEvent()), "containment off: as the bus would have");
+    }
+
     @Test
     void aFailingOverlayPreHandlerSkipsTheOverlayAsForgeDid() {
         Consumer<Event> throwing = event -> { throw new java.util.NoSuchElementException("No value present"); };

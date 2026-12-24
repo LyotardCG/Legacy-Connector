@@ -1,0 +1,44 @@
+# Forge 1.16 mixins of methods 1.21.1 moved to another class or reshaped (Armourer's Workshop 3.4.0-beta.3, in <test jars>/test-mods-1165-blockers):
+# ItemRenderer.renderGuiItem/tryRenderGuiItem -> GuiGraphics.renderFakeItem/renderItem (split-off copy), ClientWorld.onEntityRemoved ->
+# ClientLevel$EntityCallbacks.onTrackingEnd, BlockModel.bake (baker), the trident draw point, read-only shadows of BoatRenderer.model and
+# ModelPart.children. Checks: the hooks are merged into their 1.21.1 targets, the boat model read, no mixin apply failure, hotbar/inventory/boat/trident shots.
+mods: 1.16.5 armourersworkshop-forge-1.16.5
+cmd /fill -6 148 -12 6 148 6 minecraft:stone
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+# --- Armourer's Workshop (run on the server thread: Level.getBlockEntity answers null elsewhere): build and save a sword skin on the server, put it in the hand
+cmd /setblock 0 150 -8 armourers_workshop:armourer
+wait 10
+expect ^saved :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();function T(n){return C.forName(n,true,L).static;}var BP=Java.type('net.minecraft.core.BlockPos');var RL=Java.type('net.minecraft.resources.ResourceLocation');var REG=Java.type('net.minecraft.core.registries.BuiltInRegistries');var lvl=server.overworld();var be=lvl.getBlockEntity(new BP(0,150,-8));if(be==null){var bs=lvl.getBlockState(new BP(0,150,-8));throw 'no block entity; state '+bs+' hasBE '+bs.hasBlockEntity()+' block '+bs.getBlock().getClass().getName()+' newBE '+bs.getBlock().newBlockEntity(new BP(0,150,-8),bs);}var ST=T('moe.plushie.armourers_workshop.core.skin.SkinTypes');var PT=T('moe.plushie.armourers_workshop.core.skin.part.SkinPartTypes');var WU=T('moe.plushie.armourers_workshop.builder.other.WorldUtils');be.setSkinType(ST.ITEM_SWORD);var tr=be.transform();var r=WU.getResolvedBuildingSpace(PT.ITEM_SWORD);var cube=REG.BLOCK.get(RL.parse('armourers_workshop:skin-cube')).defaultBlockState();var PC=T('moe.plushie.armourers_workshop.core.skin.texture.SkinPaintColor');var OD=T('moe.plushie.armourers_workshop.core.utils.OpenDirection');var cx=r.x+(r.width>>1),cz=r.z+(r.depth>>1),n=0;for(var y=0;y<Math.min(r.height,10);y++){for(var dx=-1;dx<=1;dx++){var p=tr.mul(cx+dx,r.y+y,cz);lvl.setBlock(p,cube,3);var cb=lvl.getBlockEntity(p);var vals=OD.values();for(var i=0;i<vals.length;i++)cb.setColor(vals[i],PC.of((y<3?0xFF3060FF:0xFFE0E0E0)|0));n++;}}var skin=WU.saveSkinFromWorld(lvl,tr,be.skinProperties(),ST.ITEM_SWORD,be.paintData());var id=T('moe.plushie.armourers_workshop.core.skin.SkinLoader').getInstance().saveSkin('',skin);var SD=T('moe.plushie.armourers_workshop.core.skin.SkinDescriptor');var st=new SD(id,ST.ITEM_SWORD).asItemStack();var pl=server.getPlayerList().getPlayers().get(0);pl.getInventory().setItem(1,st);out='saved '+id+' cubes '+n+' space '+r}catch(x){out='error: '+x;}});out
+slot 1
+cmd /give @s minecraft:trident
+cmd /give @s armourers_workshop:armourer
+cmd /give @s armourers_workshop:skin-cube 16
+cmd /summon minecraft:boat 0.5 149 -3.5 {Type:"spruce"}
+cmd /summon minecraft:trident 2.5 150.5 -3.5 {NoGravity:1b,pickup:0b}
+cmd /tp @s 0.5 149 1.5 180 20
+wait 60
+expect ^hooks gui=[1-9][0-9]* level=[1-9][0-9]* bake=[1-9][0-9]* trident=[1-9][0-9]* boat=[1-9][0-9]*$ :: var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();function n(c){var ms=C.forName(c,true,L).getDeclaredMethods();var k=0;for(var i=0;i<ms.length;i++)if(ms[i].getName().indexOf('aw2$')>=0)k++;return k;}'hooks gui='+n('net.minecraft.client.gui.GuiGraphics')+' level='+n('net.minecraft.client.multiplayer.ClientLevel$EntityCallbacks')+' bake='+n('net.minecraft.client.renderer.block.model.BlockModel')+' trident='+n('net.minecraft.client.renderer.entity.ThrownTridentRenderer')+' boat='+n('net.minecraft.client.renderer.entity.BoatRenderer')
+expect ^boat model BoatModel$ :: var r=mc.getEntityRenderDispatcher().renderers.get(Java.type('net.minecraft.world.entity.EntityType').BOAT);'boat model '+Java.type('org.kylepitcock.legacyconnector.v1_16_5.migrate.BoatModels1165').model(r).getClass().getSimpleName()
+shot aw-moved-hooks-world
+# entity clean-up (onEntityRemoved -> onTrackingEnd): when an entity leaves the client world the skin mod clears its render data (its skins),
+# so no ghost skin stays behind. An armor stand holds the saved skin sword; it is found on the client by type and place (tags are server-side).
+cmd /summon minecraft:armor_stand -2.5 149 -3.5 {ShowArms:1b}
+wait 5
+expect ^armed :: var out='not run';server.executeBlocking(function(){try{var it=server.overworld().getAllEntities().iterator();while(it.hasNext()){var x=it.next();if(x.getType()==Java.type('net.minecraft.world.entity.EntityType').ARMOR_STAND&&Math.abs(x.getX()+2.5)<0.1){x.setItemSlot(Java.type('net.minecraft.world.entity.EquipmentSlot').MAINHAND,server.getPlayerList().getPlayers().get(0).getInventory().getItem(1).copy());out='armed '+x.getMainHandItem().getItem();}}}catch(e){out='error: '+e;}});out
+wait 40
+expect ^ghost before [1-9] :: var D=Java.type('java.lang.Class').forName('moe.plushie.armourers_workshop.core.client.other.EntityRenderData',true,Java.type('java.lang.Thread').currentThread().getContextClassLoader()).static;function skins(d){var f=Java.type('java.lang.Class').forName('moe.plushie.armourers_workshop.core.client.other.EntitySlotsHandler',true,Java.type('java.lang.Thread').currentThread().getContextClassLoader()).getDeclaredField('allSkins');f.setAccessible(true);return f.get(d).size();}var it=mc.level.entitiesForRendering().iterator();var e=null;while(it.hasNext()){var x=it.next();if(x.getType()==Java.type('net.minecraft.world.entity.EntityType').ARMOR_STAND&&Math.abs(x.getX()+2.5)<0.1)e=x;}if(e!=null)Java.type('java.lang.System').getProperties().put('legacyconnector.test.awghost',e);e==null?'ghost before: no stand':'ghost before '+skins(D.of(e,true))
+shot aw-moved-hooks-stand
+cmd /kill @e[type=minecraft:armor_stand]
+wait 20
+expect ^ghost after 0$ :: var D=Java.type('java.lang.Class').forName('moe.plushie.armourers_workshop.core.client.other.EntityRenderData',true,Java.type('java.lang.Thread').currentThread().getContextClassLoader()).static;function skins(d){var f=Java.type('java.lang.Class').forName('moe.plushie.armourers_workshop.core.client.other.EntitySlotsHandler',true,Java.type('java.lang.Thread').currentThread().getContextClassLoader()).getDeclaredField('allSkins');f.setAccessible(true);return f.get(d).size();}var d=D.of(Java.type('java.lang.System').getProperties().get('legacyconnector.test.awghost'),false);'ghost after '+(d==null?0:skins(d))
+inv
+wait 20
+shot aw-moved-hooks-inv
+logabsent Mixin apply for mod armourers_workshop failed
+# rerouted shadows are no loss: the skin mod gets no degraded line
+logabsent \[mixin\] armourers_workshop:

@@ -1,0 +1,22 @@
+# A 1.16 chunk generator that extends ChunkGenerator itself and never writes a carving step gets 1.16's (GeneratorBridge1165.defaultCarvers): the
+# carvers its biomes list carve the chunks within 8. RFTools Dimensions' normal terrain (NormalChunkGenerator) over one vanilla biome (its sample
+# descriptor normaltest.json: desert, whose carvers are 1.21's caves and canyons): air in the stone below y 40 is what the carvers opened; without
+# them the terrain is solid there.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh rftoolsdim1165-carvers
+mods: 1.16.5 rftoolsdim-1.16
+mods: 1.16.5 rftoolsbase-1.16
+mods: 1.16.5 mcjtylib-1.16
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+wait 100
+cmd /rftoolsdim create carvetest normaltest 1234
+wait 60
+cmd /execute in rftoolsdim:carvetest run tp @s 8 120 8
+wait 300
+expect ^rft .*chunkgenerator .*air [1-9][0-9]+ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var RL=Java.type('net.minecraft.resources.ResourceLocation'); var RK=Java.type('net.minecraft.resources.ResourceKey'); var R=Java.type('net.minecraft.core.registries.Registries'); var BP=Java.type('net.minecraft.core.BlockPos'); var lvl=server.getLevel(RK.create(R.DIMENSION, RL.parse('rftoolsdim:carvetest'))); if (lvl == null) return 'rft no level'; var air=0, stone=0; for (var x=-24; x<40; x++) for (var z=-24; z<40; z++) for (var y=10; y<40; y++) { var s=lvl.getBlockState(new BP(x,y,z)); if (s.isAir()) air++; else if (!s.getFluidState().isEmpty()) {} else stone++; } return 'rft ' + lvl.getChunkSource().getGenerator().getClass().getSimpleName().toLowerCase() + ' stone ' + stone + ' air ' + air; } catch (e) { return 'rft error ' + e; } } })).get(); })()
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError
+logabsent failed in applyCarvers

@@ -132,7 +132,10 @@ public final class GeneratedPack implements PackResources {
             BUILDING.decrementAndGet();
         }
         if (type == PackType.SERVER_DATA) org.kylepitcock.legacyconnector.forge.compat.data.DataFormat120.apply(files);
-        if (type == PackType.CLIENT_RESOURCES && !recipes) addLegacyAtlasFolders(files);
+        if (type == PackType.CLIENT_RESOURCES && !recipes) {
+            addLegacyAtlasFolders(files);
+            addLateAtlasSprites(files);
+        }
         LoggerFactory.getLogger("LegacyConnector/Pack").info("[LegacyConnector/Perf] {} pack built in {} ms; contributors over 100 ms:{}",
                 type == PackType.SERVER_DATA ? "data" : "asset", (System.nanoTime() - started) / 1_000_000, slow.isEmpty() ? " none" : slow);
         dump();
@@ -142,6 +145,101 @@ public final class GeneratedPack implements PackResources {
         }
         LoggerFactory.getLogger("LegacyConnector/Pack").info("Generated {} {} file(s) for legacy mods (opened by {})", files.size(),
                 type == PackType.SERVER_DATA ? "data" : "asset", openedBy());
+    }
+
+    /** A contributor's class, or for a lambda the class that declared it (its name up to "$$Lambda"). */
+    /** Sprites of one atlas definition ({@code minecraft:blocks} for {@code assets/minecraft/atlases/blocks.json}), asked when the atlas loads. */
+    public interface LateAtlasSprites {
+        java.util.Collection<ResourceLocation> sprites(ResourceLocation definition);
+    }
+
+    private static final List<LateAtlasSprites> LATE_ATLAS_SPRITES = new CopyOnWriteArrayList<>();
+    private static final Set<ResourceLocation> LATE_ATLAS_DEFINITIONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Sprites that are only known after the pack was built but before the atlases read their definitions, for the atlas definitions named: the
+     * generated definition asks {@code provider} when the atlas loader opens it, not when the pack is built. A resource reload builds this pack first
+     * and only then runs the reload listeners, and some of them (e.g. NeoForge's geometry loader event at the start of the model reload, which
+     * carries legacy {@code ModelRegistryEvent}s) still name sprites before the atlases are scheduled.
+     */
+    public static void addLateAtlasSprites(java.util.Collection<ResourceLocation> definitions, LateAtlasSprites provider) {
+        LATE_ATLAS_DEFINITIONS.addAll(definitions);
+        LATE_ATLAS_SPRITES.add(provider);
+    }
+
+    /** Set while the atlas loader itself reads an atlas definition ({@code SpriteSourceList.load}, {@code AtlasDefinitionReadMixin}). */
+    private static final ThreadLocal<Boolean> ATLAS_LOADER_READ = new ThreadLocal<>();
+
+    /** The atlas loader starts reading a definition on this thread; returns the previous mark for {@link #atlasLoaderReadDone}. */
+    public static Boolean atlasLoaderReadStart() {
+        Boolean previous = ATLAS_LOADER_READ.get();
+        ATLAS_LOADER_READ.set(Boolean.TRUE);
+        return previous;
+    }
+
+    public static void atlasLoaderReadDone(Boolean previous) {
+        if (previous == null) ATLAS_LOADER_READ.remove();
+        else ATLAS_LOADER_READ.set(previous);
+    }
+
+    /**
+     * A late atlas definition: the providers are asked only when the atlas loader reads it. Any other reader (a mod scanning the atlas
+     * definitions while its own resources generate inside the reload) gets the definition without the late sprites, at once: the providers
+     * post legacy stitch events that wait for the mods' client setup. Never cached ({@link PackSpill}): each read is asked again, so the atlas
+     * read after such an early one still gets the full set, and a later reload gets the sprites added since.
+     */
+    private record LateAtlasDefinition(String path, ResourceLocation definition, Supplier<byte[]> existing) implements PackSpill.Uncached {
+        @Override
+        public byte[] get() {
+            if (ATLAS_LOADER_READ.get() == null) {
+                byte[] base = existing == null ? null : existing.get();
+                return base != null ? base : "{\"sources\":[]}".getBytes(StandardCharsets.UTF_8);
+            }
+            return lateAtlasDefinition(path, definition, existing);
+        }
+    }
+
+    private static void addLateAtlasSprites(Map<String, Supplier<byte[]>> out) {
+        if (LATE_ATLAS_SPRITES.isEmpty()) return;
+        for (ResourceLocation definition : LATE_ATLAS_DEFINITIONS) {
+            String path = "assets/" + definition.getNamespace() + "/atlases/" + definition.getPath() + ".json";
+            out.put(path, new LateAtlasDefinition(path, definition, out.get(path)));
+        }
+    }
+
+    private static byte[] lateAtlasDefinition(String path, ResourceLocation definition, Supplier<byte[]> existing) {
+        com.google.gson.JsonObject atlas;
+        try {
+            atlas = existing == null ? new com.google.gson.JsonObject()
+                    : com.google.gson.JsonParser.parseString(new String(existing.get(), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (RuntimeException e) {
+            LoggerFactory.getLogger("LegacyConnector/Pack").warn("The generated atlas configuration {} could not be read; the late sprites go into a new one", path, e);
+            atlas = new com.google.gson.JsonObject();
+        }
+        com.google.gson.JsonArray sources = atlas.has("sources") ? atlas.getAsJsonArray("sources") : new com.google.gson.JsonArray();
+        Set<String> seen = new HashSet<>();
+        for (var source : sources) {
+            if (source.isJsonObject() && source.getAsJsonObject().has("resource")) seen.add(source.getAsJsonObject().get("resource").getAsString());
+        }
+        for (LateAtlasSprites provider : LATE_ATLAS_SPRITES) {
+            java.util.Collection<ResourceLocation> sprites;
+            try {
+                sprites = provider.sprites(definition);
+            } catch (RuntimeException | LinkageError e) {
+                LoggerFactory.getLogger("LegacyConnector/Pack").warn("Late atlas sprites of {} failed for {}: {}", provider, definition, e.toString());
+                continue;
+            }
+            if (sprites == null) continue;
+            for (ResourceLocation sprite : sprites) {
+                if (!seen.add(sprite.toString())) continue;
+                com.google.gson.JsonObject single = new com.google.gson.JsonObject();
+                single.addProperty("type", "single");
+                single.addProperty("resource", sprite.toString());
+                sources.add(single);
+            }
+        }
+        atlas.add("sources", sources);
+        return atlas.toString().getBytes(StandardCharsets.UTF_8);
     }
 
 

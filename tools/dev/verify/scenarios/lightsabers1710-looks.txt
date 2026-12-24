@@ -1,0 +1,28 @@
+# #567 looks (Advanced Lightsabers 1.2.2, 1.7.10): the ignited blade (white core, coloured additive glow), the hilt at the belt when the saber
+# is not held, in first and third person, at night so the glow shows. Sabers without focusing crystals (a cracked crystal draws a jagged core on
+# purpose). The force powers' looks (heal particles, lightning arms, stealth and speed shaders) are checked in lightsabers-force-held.
+# Judge the shots against 1.7.10.
+mods: 1.7.10 AdvancedLightsabers-1.7.10
+cmd /fill -6 148 -12 6 148 6 minecraft:stone
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 18000
+cmd /gamemode creative
+cmd /tp @s 0.5 149 4.5 180 0
+wait 40
+expect ^sabers [1-9][0-9]* red [0-9.]+,[0-9.]+,[0-9.]+ green [0-9.]+,[0-9.]+,[0-9.]+ held true active true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var item=C.forName('com.fiskmods.lightsabers.common.item.ModItems',true,L).getField('lightsaber').get(null);var LD=C.forName('com.fiskmods.lightsabers.common.lightsaber.LightsaberData',true,L);var IB=C.forName('com.fiskmods.lightsabers.common.item.ItemLightsaberBase',true,L);var list=new java.util.ArrayList();item.getSubItems(item,null,list);var red=null,green=null,rs=-9,gs=-9,rc=null,gc=null;for(var i=0;i<list.size();i++){var s=list.get(i);if(LD.getMethod('getFocusingCrystals',s.getClass()).invoke(null,s).length>0)continue;var c=LD.getMethod('get',s.getClass()).invoke(null,s).getRGB(s);var r=c[0]-c[1]-c[2],g=c[1]-c[0]-c[2];if(r>rs){rs=r;red=s;rc=c;}if(g>gs){gs=g;green=s;gc=c;}}var set=IB.getMethod('setActive',red.getClass(),Java.type('java.lang.Boolean').TYPE);set.invoke(null,red,true);set.invoke(null,green,true);Java.type('java.lang.System').getProperties().put('lc.test.saber.green',green.mcc$modern());var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').MAIN_HAND,red.mcc$modern());var f=function(c){return c[0].toFixed(2)+','+c[1].toFixed(2)+','+c[2].toFixed(2);};out='sabers '+list.size()+' red '+f(rc)+' green '+f(gc)+' held '+!p.getMainHandItem().isEmpty()+' active '+IB.getMethod('isActive',red.getClass()).invoke(null,Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack').mcc$wrap(p.getMainHandItem()));}catch(e){out='error '+e;}});out
+wait 40
+shot looks-fp-red
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").THIRD_PERSON_FRONT); "tp"
+look 0 10
+wait 20
+shot looks-tp-red
+# the saber in another hotbar slot: 1.7.10 drew it at the belt
+expect ^belt true$ :: var out='not run';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var inv=p.getInventory();inv.setItem(3,p.getMainHandItem().copy());p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').MAIN_HAND,Java.type('net.minecraft.world.item.ItemStack').EMPTY);out='belt '+!inv.getItem(3).isEmpty();}catch(e){out='error '+e;}});out
+wait 20
+shot looks-tp-belt
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").THIRD_PERSON_BACK); "tpb"
+wait 20
+shot looks-tpb-belt
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").FIRST_PERSON); "fp"
+logabsent A coremod hook failed

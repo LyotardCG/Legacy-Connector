@@ -60,6 +60,7 @@ The full ranked lists (top 40 symbols for all jars, for abandoned jars, owner cl
   Croptopia, GregTech, Hyperbox, QuarryPlus, MrCrayfish's Furniture, Reliquary, Super Factory Manager.
 - The 17 abandoned jars that already link are mostly small: AE2 Insert Export Card, BotanyTrees, Clean Swing Through Grass, Logprot, More Dragon Eggs, No Trample, PigPen, Polymorphic Energistics, ProjectRed Illumination/Integration/Transmission,
   Refined Polymorphism, SparseStructuresReforged, stylecolonies, SuperMartijn642's Config Library, kotlinforforge, JCPlugin.
+- Engine and performance mods are never hosted (`engine-mods.tsv`), as for every version; the pack's profiler Observable is one of them (since 2026-12-20; install Spark or its NeoForge build).
 
 ## 5. Reading the result
 
@@ -71,6 +72,13 @@ A re-run after the other 1.20.1 agents merge shows how far each moves; the basel
 ```
 export JAVA_HOME="/c/Program Files/Java/jdk-21"            # JDK 21; needs one ./gradlew build (build/moddev/artifacts) in the repo or main checkout
 python tools/compat/atm9_run.py "<instance>/minecraft/mods" [--out build/atm9] [--baseline docs/data/atm9-baseline.json] [--write]
+```
+
+In a fresh checkout or a remote job's worktree (no earlier build), build first: the 1.20.1 probe needs `build/moddev/artifacts/neoforge-*-merged.jar`
+and the layer's classes, and stops with "no build/moddev/artifacts/neoforge-*-merged.jar" otherwise:
+
+```
+./gradlew -q createMinecraftArtifacts compileJava generateShimIndex && python3 tools/compat/atm9_run.py "<instance>/minecraft/mods" --out build/devtools/atm9 --no-native
 ```
 
 About 6 minutes for 506 jars, plus the Modrinth lookups the first time (about 0.25 s per request, cached in `<out>/native-cache.json`; `--no-native` reuses the cache only). Without `--write` the compat site data stays untouched;

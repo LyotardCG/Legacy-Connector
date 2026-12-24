@@ -100,7 +100,7 @@ class CommandFunction1201MigrationTest implements Opcodes {
                 + ";Ljava/util/List;)L" + MODERN_FUNCTION + ";";
         String executeDesc = "(L" + MODERN_FUNCTION + ";L" + commandSourceStack + ";)I";
         String fromLinesHelperDesc = fromLinesDesc;
-        String executeHelperDesc = "(L" + manager + ";L" + MODERN_FUNCTION + ";L" + commandSourceStack + ";)V";
+        String executeHelperDesc = "(L" + manager + ";L" + MODERN_FUNCTION + ";L" + commandSourceStack + ";)I";
         String helperOwner = "org/kylepitcock/legacyconnector/v1_20_1/migrate/CommandFunctionCompat";
 
         ClassNode parser = cls("example/LegacyFunctionParser");
@@ -138,7 +138,7 @@ class CommandFunction1201MigrationTest implements Opcodes {
         counts.add(Mc1201Migration.apply(parser, hierarchy));
         counts.add(Mc1201Migration.apply(caller, hierarchy));
 
-        assertEquals(2, counts.calls, "fromLines and the discarded execute result should be migrated");
+        assertEquals(3, counts.calls, "fromLines and both execute calls (result discarded or used) should be migrated");
 
         MethodInsnNode fromLines = null;
         for (AbstractInsnNode instruction : parse.instructions) {
@@ -153,12 +153,12 @@ class CommandFunction1201MigrationTest implements Opcodes {
         MethodInsnNode execute = null;
         for (AbstractInsnNode instruction : discardedResult.instructions) {
             if (instruction instanceof MethodInsnNode method) execute = method;
-            assertTrue(instruction.getOpcode() != Opcodes.POP, "the obsolete int-result POP must be removed");
         }
+        assertEquals(Opcodes.POP, execute.getNext().getOpcode(), "the helper answers the count, so a discarded result keeps its POP");
         assertNotNull(execute);
         assertEquals(Opcodes.INVOKESTATIC, execute.getOpcode());
         assertEquals(helperOwner, execute.owner);
-        assertEquals("execute", execute.name);
+        assertEquals("executeForResult", execute.name);
         assertEquals(executeHelperDesc, execute.desc);
 
         MethodInsnNode stillObserved = null;
@@ -166,9 +166,9 @@ class CommandFunction1201MigrationTest implements Opcodes {
             if (instruction instanceof MethodInsnNode method) stillObserved = method;
         }
         assertNotNull(stillObserved);
-        assertEquals(manager, stillObserved.owner,
-                "a caller that observes the old synchronous command count must not receive a fabricated value");
-        assertEquals(executeDesc, stillObserved.desc);
+        assertEquals(helperOwner, stillObserved.owner, "a caller that uses the count gets the function's command count from the helper");
+        assertEquals("executeForResult", stillObserved.name);
+        assertEquals(executeHelperDesc, stillObserved.desc);
         assertEquals(Opcodes.IRETURN, stillObserved.getNext().getOpcode());
     }
 

@@ -1,0 +1,12 @@
+# The chunk rate of the game's own overworld with the same mods as quark1165-realistic (row 94's cost check: 1.16's terrain against 1.21.1's noise
+# router, both with the performance mods). Same measure: 36 chunks to warm up, then 144 new ones to full status. Run it together with
+# quark1165-realistic, e.g.
+#   SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh quark1165-realistic quark1165-normal-rate
+mods: 1.16.5 Quark-r2.4-322
+mods: 1.16.5 AutoRegLib-1.6-49
+world: minecraft:normal
+cmd /gamemode creative @s
+wait 200
+expect ^rate [0-9]+ ms :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var cs=server.overworld().getChunkSource(); var CS=Java.type('net.minecraft.world.level.chunk.status.ChunkStatus'); var run=function(x0, n){ var fs=[]; for (var x=0; x<n; x++) for (var z=0; z<n; z++) fs.push(cs.getChunkFuture(x0+x, x0+z, CS.FULL, true)); server.managedBlock(new (Java.type('java.util.function.BooleanSupplier'))({ getAsBoolean: function(){ for (var i=0; i<fs.length; i++) if (!fs[i].isDone()) return false; return true; } })); }; run(150, 6); var t0=Java.type('java.lang.System').nanoTime(); run(300, 12); return 'rate ' + Math.round((Java.type('java.lang.System').nanoTime()-t0)/1e6) + ' ms for 144 chunks'; } })).get(); })()
+logabsent IncompatibleClassChangeError:
+logabsent NoSuchMethodError:

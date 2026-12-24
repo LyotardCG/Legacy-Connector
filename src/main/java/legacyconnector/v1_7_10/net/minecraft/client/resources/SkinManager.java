@@ -64,6 +64,8 @@ public class SkinManager {
      * (right away when it was loaded before).
      */
     public ResourceLocation loadSkin(MinecraftProfileTexture texture, final MinecraftProfileTexture.Type type, final SkinAvailableCallback callback) {
+        var hooks = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKIN_LOAD;
+        if (hooks.active()) hooks.fire(texture, type, callback);
         final ResourceLocation location = new ResourceLocation("skins/" + texture.getHash());
         if (textureManager.getTexture(location) != null) {
             if (callback != null) callback.onSkinAvailable(type, location);

@@ -12,6 +12,19 @@ import net.minecraft.resources.ResourceLocation;
 public class TagContainer1171 {
     static final TagContainer1171 HOST = new TagContainer1171();
 
+    /** The container over the host registries. */
+    public static TagContainer1171 host() {
+        return HOST;
+    }
+
+    /** 1.16.5's {@code TagContainer.EMPTY} ({@code ITagCollectionSupplier.TAG_COLLECTION_SUPPLIER}): no tags in any registry. */
+    public static final TagContainer1171 EMPTY = new TagContainer1171() {
+        @Override
+        public <T> TagCollection1171<T> getOrEmpty(ResourceKey<? extends Registry<T>> registry) {
+            return TagCollection1171.empty();
+        }
+    };
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     public <T> TagCollection1171<T> getOrEmpty(ResourceKey<? extends Registry<T>> registry) {
         return TagCollection1171.of((ResourceKey) registry);
@@ -50,6 +63,18 @@ public class TagContainer1171 {
 
     public TagCollection1171<net.minecraft.world.entity.EntityType<?>> getEntityTypes() {
         return getOrEmpty(net.minecraft.core.registries.Registries.ENTITY_TYPE);
+    }
+
+    /** Forge 36's {@code ITagCollectionSupplier.getCustomTypeCollection(registry)}: the tags of a Forge registry (a mod's own one too). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public <T> TagCollection1171<T> getCustomTypeCollection(legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry<T> registry) {
+        return getOrEmpty((ResourceKey) registry.getRegistryKey());
+    }
+
+    /** Forge 36's {@code ITagCollectionSupplier.getCustomTypeCollection(registryName)}. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public <T> TagCollection1171<T> getCustomTypeCollection(ResourceLocation registryName) {
+        return getOrEmpty((ResourceKey) ResourceKey.createRegistryKey(registryName));
     }
 
     /** 1.17 bound the client's received tags globally; the host binds its own. */

@@ -1,0 +1,8 @@
+# Value types widened since 1.16.5 (host names): old class, new type, helper (none), kind. WidenedTypes rewrites the mod's code to the new type where it
+# used the old class as a value type; new, super classes and instanceof keep the old class.
+# 1.16 GenericHeadModel (SkullModel): 1.16's DragonHeadModel extended it, 1.21.1's extends SkullModelBase (a mod's head-model field or method answering
+# either: VoxelMap's EntityMeshBuilder.skullModel).
+net/minecraft/client/model/SkullModel	net/minecraft/client/model/SkullModelBase		class
+# 1.16 SegmentedModel (ListModel): many vanilla models that were one in 1.16 (tropical fish, squid, ghast, slime, pufferfish...) are hierarchical since
+# 1.17, so a mod's (SegmentedModel) renderer.getModel() cast failed (JourneyMap's mob icons); its own members go to ListModelCalls1165 (any receiver).
+net/minecraft/client/model/ListModel	net/minecraft/client/model/EntityModel	org/kylepitcock/legacyconnector/v1_16_5/client/ListModelCalls1165	class

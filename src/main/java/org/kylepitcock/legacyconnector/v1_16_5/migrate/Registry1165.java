@@ -8,10 +8,11 @@ import legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry;
 import legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModContainer;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.registries.NewRegistryEvent;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModLoadingContext;
+import net.neoforged.neoforge.registries.NewRegistryEvent;
 import org.kylepitcock.legacyconnector.v1_18_2.Buses1182;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +35,7 @@ public final class Registry1165 {
         // Forge 36 events NeoForge has no counterpart for, posted from NeoForge's (a listener registration does not initialize the event class)
         UseHoeEvent1165.install();
         TagsUpdated1165.install();
+        Events1165.install();
         layerBus.addListener((NewRegistryEvent e) -> {
             current = e;
             try {
@@ -53,6 +55,8 @@ public final class Registry1165 {
             if (made instanceof ForgeRegistryWrapper w && builder.mcc$name() != null) {
                 MADE.put(builder.mcc$name(), w.mcc$registry());
                 if (builder.mcc$type() != null) org.kylepitcock.legacyconnector.v1_20_1.ObjectHolders1201.registryType(builder.mcc$type(), w.mcc$registry());
+                // the mod fills it in its RegistryEvent.Register<type> handler
+                org.kylepitcock.legacyconnector.v1_18_2.Registry1182.modRegistry(ResourceKey.createRegistryKey(builder.mcc$name()), builder.mcc$type());
             }
             return made;
         }
@@ -60,12 +64,24 @@ public final class Registry1165 {
         ResourceKey key = ResourceKey.createRegistryKey(builder.mcc$name());
         Registry registry = builder.mcc$toNeo(key).create();
         MADE.put(key.location(), registry);
+        builder.mcc$runCreate(key);
         if (builder.mcc$type() != null) org.kylepitcock.legacyconnector.v1_20_1.ObjectHolders1201.registryType(builder.mcc$type(), registry);
+        org.kylepitcock.legacyconnector.v1_18_2.Registry1182.modRegistry(key, builder.mcc$type());
         ModContainer container = ModLoadingContext.get().getActiveContainer();
         IEventBus bus = container == null ? null : container.getEventBus();
         if (bus == null) LOG.warn("Legacy Connector: registry {} made outside a mod's construction is not added to the game", key.location());
         else bus.addListener(NewRegistryEvent.class, (Consumer<NewRegistryEvent>) e -> e.register(registry));
         return new ForgeRegistryWrapper(registry);
+    }
+
+    /**
+     * A registry a legacy mod made with {@code RegistryBuilder.create()}, by name, or null. NeoForge adds a registry made in its
+     * {@code NewRegistryEvent} to the registry of registries only after the event, while Forge 36's {@code create()} made it a registry at once:
+     * a mod that looks its new registry up right after making it ({@code RegistryManager.ACTIVE.getRegistry(Type.class)}, a
+     * {@code DeferredRegister.create} in a class the handler loads) gets it from here.
+     */
+    public static Registry<?> made(ResourceLocation name) {
+        return name == null ? null : MADE.get(name);
     }
 
     /**

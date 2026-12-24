@@ -34,7 +34,25 @@ public enum LegacyVersion {
      * Added in API 0.4 (PATCH-compatible): Minecraft 1.11.2 mods (alpha). They are translated like 1.12.2 mods and run on the 1.12.2 shim and bridges, so objects behave
      * as for {@link #V1_12_2}; only the version the mod was written for differs. Declared after 1.7.2 so the ordinals of the other constants stay.
      */
-    V1_11_2("1.11.2");
+    V1_11_2("1.11.2"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.10.2 mods (alpha). They are translated like 1.12.2 mods and run on the 1.12.2 shim and bridges, so objects behave
+     * as for {@link #V1_12_2}; only the version the mod was written for differs. Declared after 1.11.2 so the ordinals of the other constants stay.
+     */
+    V1_10_2("1.10.2"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.9.4 mods (alpha), translated like 1.12.2 mods through the 1.9.4 to 1.12.2 stage chain; objects behave as for {@link #V1_12_2}.
+     */
+    V1_9_4("1.9.4"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.8.9 mods (alpha), hosted like 1.12.2 ones; only the version the mod was written for differs. Declared last so the ordinals of the other constants stay.
+     */
+    V1_8_9("1.8.9"),
+    /**
+     * Added in API 0.4 (PATCH-compatible): Minecraft 1.3.2 mods (alpha, {@code versions.minecraft132}). Translated to 1.4.7 and run on the same shim and bridges as {@link #V1_2_5}, so objects
+     * and numeric ids behave as for {@link #V1_4_7}. Declared last so the ordinals of the other constants stay.
+     */
+    V1_3_2("1.3.2");
     private final String id;
 
     LegacyVersion(String id) {
@@ -57,13 +75,13 @@ public enum LegacyVersion {
      * version is its own family. Added in API 0.2.
      */
     public LegacyVersion family() {
-        if (this == V1_11_2) return V1_12_2;
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_7_2 ? V1_7_10 : this;
+        if (this == V1_11_2 || this == V1_10_2 || this == V1_9_4 || this == V1_8_9) return V1_12_2;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_3_2 || this == V1_7_2 ? V1_7_10 : this;
     }
 
     /** True for 1.2.5, 1.4.7, 1.5.2 and 1.6.4: blocks and items have numeric ids (a separate id space per version). Added in API 0.2. */
     public boolean usesNumericIds() {
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_3_2;
     }
 
     /**

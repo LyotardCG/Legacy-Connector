@@ -11,12 +11,14 @@ import com.google.gson.stream.JsonReader;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.FieldVisitor;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -384,9 +386,11 @@ public final class Data1192 {
         }
         int fromModels = sprites.size();
         if (classes != null) {
+            Map<String, List<String>> folders = textureFolders(out);
             for (String s : codeStrings(classes)) {
                 String key = codeSprite(s, namespaces, out);
                 if (key != null) sprites.add(key);
+                else sprites.addAll(codeSpriteFolder(s, namespaces, out, folders));
             }
         }
         int fromCode = sprites.size() - fromModels;
@@ -455,7 +459,8 @@ public final class Data1192 {
     /** Adds a model texture reference ({@code ns:path} or {@code path}) unless it is a variable, malformed or already in the atlas by directory. */
     static void addSprite(String ref, Set<String> sprites) {
         if (ref.isEmpty() || ref.startsWith("#") || ref.endsWith(".png") || ref.indexOf(' ') >= 0) return;
-        String full = withNamespace(ref);
+        String renamed = DataConverter1201.renamedTexture(withNamespace(ref));
+        String full = renamed != null ? withNamespace(renamed) : withNamespace(ref);
         int colon = full.indexOf(':');
         String ns = full.substring(0, colon);
         String path = full.substring(colon + 1);
@@ -488,6 +493,63 @@ public final class Data1192 {
         return null;
     }
 
+    /** The jar's textures by folder: {@code "ns:a/b"} to the file names (without {@code .png}) directly in {@code assets/ns/textures/a/b/}. */
+    static Map<String, List<String>> textureFolders(Map<String, byte[]> entries) {
+        Map<String, List<String>> out = new HashMap<>();
+        for (String n : entries.keySet()) {
+            if (!n.startsWith("assets/") || !n.endsWith(".png")) continue;
+            int slash = n.indexOf('/', 7);
+            if (slash < 0 || !n.startsWith("/textures/", slash)) continue;
+            String rel = n.substring(slash + "/textures/".length(), n.length() - 4);
+            int last = rel.lastIndexOf('/');
+            if (last < 0) continue;
+            out.computeIfAbsent(n.substring(7, slash) + ":" + rel.substring(0, last), k -> new ArrayList<>()).add(rel.substring(last + 1));
+        }
+        return out;
+    }
+
+    /**
+     * The sprites a string constant names as the start of a texture name the code completes ({@code "part/cable/core/covered"} + {@code "/" + color},
+     * {@code "part/cable/smart/channels_"} + a number): a texture folder of the jar (with or without the last {@code /}) gives every sprite-sized
+     * texture directly in it, a folder and a file-name start ending in {@code _} the textures there that start with it. 1.19.2 stitched such names
+     * through a geometry's materials; 1.21.1 stitches only what the atlas lists.
+     */
+    static List<String> codeSpriteFolder(String s, Set<String> namespaces, Map<String, byte[]> entries, Map<String, List<String>> folders) {
+        if (s.isEmpty() || s.length() > 200 || s.contains(".png") || s.contains("textures/") || s.startsWith("#")) return List.of();
+        int colon = s.indexOf(':');
+        String path = colon < 0 ? s : s.substring(colon + 1);
+        if (!path.matches("[a-z0-9_.-]+(/[a-z0-9_.-]+)*(/|_)?") || path.indexOf('/') < 0 && !path.endsWith("/")) return List.of();
+        for (String dir : NOT_BLOCK_SPRITE_DIRS) if (path.startsWith(dir)) return List.of();
+        String folder;
+        String start;
+        if (path.endsWith("/")) {
+            folder = path.substring(0, path.length() - 1);
+            start = "";
+        } else if (path.endsWith("_")) {
+            int last = path.lastIndexOf('/');
+            if (last < 0) return List.of();
+            folder = path.substring(0, last);
+            start = path.substring(last + 1);
+        } else {
+            folder = path;
+            start = "";
+        }
+        List<String> out = new ArrayList<>();
+        Iterable<String> candidates = colon < 0 ? namespaces : List.of(s.substring(0, colon));
+        for (String ns : candidates) {
+            List<String> files = folders.get(ns + ":" + folder);
+            if (files == null) continue;
+            for (String f : files) {
+                if (!f.startsWith(start)) continue;
+                int[] size = pngSize(entries.get("assets/" + ns + "/textures/" + folder + "/" + f + ".png"));
+                if (size == null || size[0] > MAX_CODE_SPRITE || size[0] == 0) continue;
+                if (size[1] > MAX_CODE_SPRITE && size[1] % size[0] != 0) continue;
+                out.add(ns + ":" + folder + "/" + f);
+            }
+        }
+        return out;
+    }
+
     /** Width and height from a PNG's header, or null when it is not one. */
     static int[] pngSize(byte[] png) {
         if (png.length < 24 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return null;
@@ -515,6 +577,15 @@ public final class Data1192 {
                             @Override
                             public void visitLdcInsn(Object value) {
                                 if (value instanceof String s) out.add(s);
+                            }
+
+                            /** A string concatenation's recipe: its constant pieces (between the \u0001 argument marks). */
+                            @Override
+                            public void visitInvokeDynamicInsn(String name, String descriptor, Handle bsm, Object... args) {
+                                for (Object a : args) {
+                                    if (!(a instanceof String recipe)) continue;
+                                    for (String piece : recipe.split("[\u0001\u0002]")) if (!piece.isEmpty()) out.add(piece);
+                                }
                             }
                         };
                     }

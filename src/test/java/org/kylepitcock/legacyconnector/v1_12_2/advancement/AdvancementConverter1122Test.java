@@ -228,4 +228,90 @@ class AdvancementConverter1122Test {
                 + "\"background\":\"mod:textures/blocks/cheese.png\"},\"criteria\":{}}");
         assertEquals("mod:textures/blocks/cheese.png", own.json.getAsJsonObject("display").get("background").getAsString());
     }
+
+    @Test
+    void advancementsModsBuildInCodeKeepTheirConditionsOrTheirInstance() {
+        var vanilla = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.ConstructBeaconTrigger.Instance(
+                new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds(2f, 4f));
+        var own = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.AbstractCriterionInstance(
+                new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("mod:cast_spell"));
+        java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.advancements.Criterion> criteria = new java.util.LinkedHashMap<>();
+        criteria.put("beacon", new legacyconnector.v1_12_2.net.minecraft.advancements.Criterion(vanilla));
+        criteria.put("spell", new legacyconnector.v1_12_2.net.minecraft.advancements.Criterion(own));
+        var builder = new legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder(
+                new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("mod:root"), null, null, criteria, new String[][] {{"beacon", "spell"}});
+        BuiltAdvancements1122.reset();
+        JsonObject legacy = BuiltAdvancements1122.legacyJson("mod:a", builder);
+        assertEquals("mod:root", legacy.get("parent").getAsString());
+        var r = AdvancementConverter1122.convert(legacy, R);
+        var beacon = criterion(r, "beacon");
+        assertEquals("minecraft:construct_beacon", beacon.get("trigger").getAsString());
+        assertEquals(2, beacon.getAsJsonObject("conditions").getAsJsonObject("level").get("min").getAsInt());
+        var spell = criterion(r, "spell").getAsJsonObject("conditions");
+        assertEquals("mod:cast_spell", spell.get("trigger").getAsString());
+        String ref = spell.getAsJsonObject("conditions").get(BuiltAdvancements1122.REF).getAsString();
+        assertTrue(BuiltAdvancements1122.instance(ref) == own, "the mod's trigger gets the instance the mod built");
+        assertEquals(2, r.json.getAsJsonArray("requirements").get(0).getAsJsonArray().size());
+        // a negated requirement (read by a coremod's completion hook) names a criterion that is never met, so 1.21 accepts the requirements
+        var negated = new legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder(null, null, null, criteria,
+                new String[][] {{"beacon"}, {"!spell"}});
+        var n = AdvancementConverter1122.convert(BuiltAdvancements1122.legacyJson("mod:n", negated), R);
+        assertEquals("minecraft:impossible", criterion(n, "!spell").get("trigger").getAsString());
+        // a mod's subclass of vanilla's inventory instance keeps its instance (its own test) through the legacy trigger
+        var bounds = legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds.UNBOUNDED;
+        var extended = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.InventoryChangeTrigger.Instance(bounds, bounds, bounds, null) {};
+        java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.advancements.Criterion> inv = new java.util.LinkedHashMap<>();
+        inv.put("has", new legacyconnector.v1_12_2.net.minecraft.advancements.Criterion(extended));
+        var e = AdvancementConverter1122.convert(BuiltAdvancements1122.legacyJson("mod:e",
+                new legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder(null, null, null, inv, new String[][] {{"has"}})), R);
+        var has = criterion(e, "has");
+        assertEquals("legacyconnector:legacy", has.get("trigger").getAsString());
+        assertEquals("minecraft:inventory_changed", has.getAsJsonObject("conditions").get("trigger").getAsString());
+        String extendedRef = has.getAsJsonObject("conditions").getAsJsonObject("conditions").get(BuiltAdvancements1122.REF).getAsString();
+        assertTrue(BuiltAdvancements1122.instance(extendedRef) == extended);
+        // so does a mod's subclass of placed_block's instance (its own test; as vanilla conditions it would match any block)
+        var placed = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PlacedBlockTrigger.Instance(null, null, null, null) {};
+        java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.advancements.Criterion> plant = new java.util.LinkedHashMap<>();
+        plant.put("wheat", new legacyconnector.v1_12_2.net.minecraft.advancements.Criterion(placed));
+        var p = BuiltAdvancements1122.convert(BuiltAdvancements1122.legacyJson("mod:p",
+                new legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder(null, null, null, plant, new String[][] {{"wheat"}})), R);
+        var wheat = p.getAsJsonObject("criteria").getAsJsonObject("wheat");
+        assertEquals("legacyconnector:legacy", wheat.get("trigger").getAsString());
+        assertEquals("minecraft:placed_block", wheat.getAsJsonObject("conditions").get("trigger").getAsString());
+        assertTrue(BuiltAdvancements1122.instance(wheat.getAsJsonObject("conditions").getAsJsonObject("conditions").get(BuiltAdvancements1122.REF).getAsString()) == placed);
+        // vanilla's own instance of placed_block stays the modern trigger
+        java.util.Map<String, legacyconnector.v1_12_2.net.minecraft.advancements.Criterion> plain = new java.util.LinkedHashMap<>();
+        plain.put("any", new legacyconnector.v1_12_2.net.minecraft.advancements.Criterion(
+                new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.PlacedBlockTrigger.Instance(null, null, null, null)));
+        var q = BuiltAdvancements1122.convert(BuiltAdvancements1122.legacyJson("mod:q",
+                new legacyconnector.v1_12_2.net.minecraft.advancements.Advancement.Builder(null, null, null, plain, new String[][] {{"any"}})), R);
+        assertEquals("minecraft:placed_block", q.getAsJsonObject("criteria").getAsJsonObject("any").get("trigger").getAsString());
+        BuiltAdvancements1122.reset();
+        assertTrue(BuiltAdvancements1122.instance(ref) == null);
+    }
+
+    @Test
+    void predicatesModsBuildInCodeAreTheir112Json() {
+        var five = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds(5f, 5f);
+        var upTo = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds(null, 10f);
+        var distance = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.DistancePredicate(null, upTo, null, null, null);
+        var levitation = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.LevitationTrigger.Instance(distance, five);
+        assertEquals(JsonParser.parseString("{\"distance\":{\"y\":{\"max\":10.0}},\"duration\":5.0}"), levitation.mcc$conditions);
+        var location = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.LocationPredicate(
+                legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds.UNBOUNDED, upTo,
+                legacyconnector.v1_12_2.net.minecraft.advancements.critereon.MinMaxBounds.UNBOUNDED, (legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation) null,
+                "Village", "overworld");
+        var entity = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.EntityPredicate(
+                new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft:zombie"), distance, location, null, null);
+        var tame = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TameAnimalTrigger.Instance(entity);
+        var e = tame.mcc$conditions.getAsJsonObject("entity");
+        assertEquals("minecraft:zombie", e.get("type").getAsString());
+        assertEquals("Village", e.getAsJsonObject("location").get("feature").getAsString());
+        assertEquals(10f, e.getAsJsonObject("location").getAsJsonObject("position").getAsJsonObject("y").get("max").getAsFloat());
+        assertTrue(entity.test(null, null) == false, "an entity condition needs an entity");
+        var damage = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.DamagePredicate(five, null, null, Boolean.TRUE, null);
+        var hurt = new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.EntityHurtPlayerTrigger.Instance(damage);
+        assertEquals(JsonParser.parseString("{\"damage\":{\"dealt\":5.0,\"blocked\":true}}"), hurt.mcc$conditions);
+        assertEquals(JsonParser.parseString("{}"), new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.TameAnimalTrigger.Instance().mcc$conditions);
+    }
 }

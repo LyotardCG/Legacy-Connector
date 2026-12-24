@@ -3,14 +3,30 @@
 
   client.py run <scenario> [...]       run scenarios (tools/dev/verify/scenarios/<name>.txt) in a real client, one at a time
 
-A scenario file: header lines `mods: <version-folder> <jar fragment>` and `world: <preset>`, then one step per line:
+A scenario file: header lines `mods: <version-folder> <jar fragment>` (folder `.`: the mods folder itself), `world: <preset>` and
+`script: <version> <file>` (a legacy script beside the scenario, copied to legacy-scripts/<version>/) and `data: <zip fragment>` (a zip found
+like the jars, extracted into the game directory: the part of a mod's archive its readme puts in the minecraft folder) and `server: [port]` (a
+dedicated server with the same jars, started before the client in its own folder beside the game directory; default port VERIFY_SERVER_PORT or
+25760; a bare `connect` step joins it) and `steps: <scenario>` (the steps of another scenario file run at that point, with this file's jars
+and world: one check list for two jar sets, e.g. the same mod family on two Minecraft versions; only the steps are taken, a missing or circular
+reference fails the scenario), then one step per line:
   any RemoteControl verb as is (cmd /..., wait n, slot n, look yaw pitch, use, useitem, holduse n, creative, ...)
   expect <regex> :: <JavaScript>   evaluate the JavaScript in the game; fails unless the answer matches the regex (re.search); retried for 15 s
   shot <name>                      screenshot, copied to build/devtools/verify-client/<scenario>/<name>.png
   logabsent <regex>                fails when logs/latest.log of the game contains the pattern
+  serverlogabsent <regex>          the same for the scenario's dedicated server (needs `server:`)
   # comment
+
+Speed: one Gradle run per client.py run (writeScreenshotTestLaunch) builds the game and writes the client's java command; every scenario then
+starts java itself in its game directory (tools/dev/quick-shots.sh, LAUNCH_FILE) instead of a Gradle run of its own. VERIFY_CLIENT_GRADLE=1: a
+Gradle run per scenario as before. VERIFY_CLIENT_JOBS=N: up to N clients at once (scenarios with a `server:` header still run one at a time,
+after the others); a client starts only while VERIFY_CLIENT_MIN_FREE_GB (default 6) of memory is free (Linux MemAvailable, Windows FreePhysicalMemory; checked again every minute).
+Performance mods: PERFMODS (default <JAR_ROOT>/run-perfmods). A missing folder fails the run unless NOPERF=1 says to test without them.
 """
+import concurrent.futures
+import json
 import os
+import shlex
 import re
 import shutil
 import subprocess
@@ -19,13 +35,46 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-JAR_ROOT = os.environ.get("JAR_ROOT", "Y:/Programming/Minecraft/Retrofit")
+def _main_checkout():
+    """The checkout holding the gitignored jar folders: the parent of the shared .git directory (also from a worktree), else this checkout."""
+    try:
+        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True,
+                                timeout=30).stdout.strip()
+        if common:
+            return os.path.dirname(common.rstrip("/\\"))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ROOT
+
+
+JAR_ROOT = os.environ.get("JAR_ROOT") or _main_checkout()
+PERFMODS = os.environ.get("PERFMODS") or os.path.join(JAR_ROOT, "run-perfmods")
 SEARCH = ("test-mods-issues/113 test-mods-issues/328 test-mods-issues/329 test-mods-issues/310 test-mods-issues/335 test-mods-issues/327 test-mods-issues/248 test-mods-mcarchive/1.4.7 test-mods-issues/268 test-mods-issues/331 test-mods-issues/284 test-mods-issues/298 test-mods-issues/311 test-mods test-mods2 test-mods3 test-mods-1122 test-mods-147 test-mods-152 test-mods-164 test-mods-1710-extra test-mods-1201-a "
           "test-mods-1201-terramity test-mods-b173 run-subtest/mods run-subtest/mods.aside-20261113 run-screenshots/mods "
           "run-screenshots/mods.aside-20261113 run-subtest/mods-user").split()
+
+
+def split_search_extra(value, root=None):
+    """SEARCH_EXTRA's folders: separated by os.pathsep (';' on Windows, ':' elsewhere) when the value has one, else one folder when the whole
+    value is a folder (absolute, or relative to JAR_ROOT; a path with spaces such as ".../GIT WORK/..."), else separated by whitespace
+    (the old form, still read)."""
+    value = (value or "").strip()
+    if not value:
+        return []
+    if os.pathsep in value and not (os.pathsep == ":" and re.match(r"^[A-Za-z]:[\\/]", value) and value.count(":") == 1):
+        return [v.strip() for v in value.split(os.pathsep) if v.strip()]
+    if os.path.isdir(os.path.join(root or JAR_ROOT, value)):
+        return [value]
+    return value.split()
+
+
+# SEARCH_EXTRA: more jar folders searched first (absolute, or relative to JAR_ROOT), e.g. a test-mods folder on another drive; see split_search_extra
+SEARCH = split_search_extra(os.environ.get("SEARCH_EXTRA", "")) + SEARCH
+# VERIFY_CLIENT_DIR: where the game directories go (default run-verify-client in this checkout), e.g. a folder on a data drive
+CLIENT_DIR = os.path.abspath(os.environ.get("VERIFY_CLIENT_DIR") or os.path.join(ROOT, "run-verify-client"))
 EXT = (".jar", ".zip", ".litemod")
 # Iris Veil Compat crashes the mixin phase without the Veil library, which a real pack gets through Create Aeronautics/Sable
-WORLD_TIMEOUT = 480
+WORLD_TIMEOUT = int(os.environ.get("VERIFY_WORLD_TIMEOUT", "480"))   # seconds from the start of quick-shots.sh (the build included) to the player in the world
 EXPECT_RETRY = 15
 
 
@@ -42,8 +91,10 @@ class Step:
 
 
 class Scenario:
-    def __init__(self, name, mods, world, steps):
-        self.name, self.mods, self.world, self.steps = name, mods, world, steps
+    def __init__(self, name, mods, world, steps, scripts=(), data=(), server=None, steps_from=()):
+        self.name, self.mods, self.world, self.steps, self.scripts, self.data = name, mods, world, steps, list(scripts), list(data)
+        self.server = server  # port of the dedicated server the scenario joins, or None
+        self.steps_from = list(steps_from)  # the scenarios whose steps a `steps:` line took, in order (nested ones too)
 
 
 def _check_regex(name, no, pat):
@@ -53,8 +104,25 @@ def _check_regex(name, no, pat):
         raise ScenarioError("%s:%d: bad regex: %s" % (name, no, e))
 
 
-def parse_scenario(name, text):
-    mods, world, steps = [], "minecraft:flat", []
+def included_steps(name, ref, no, scenario_dir, seen):
+    """The steps of scenario `ref` for a `steps:` line of `name` (line `no`), and the names they came from (nested references included)."""
+    if not ref or os.path.basename(ref) != ref or ref.endswith(".txt"):
+        raise ScenarioError("%s:%d: steps needs '<scenario name>' (a file of the scenario folder, without .txt)" % (name, no))
+    if ref in seen:
+        raise ScenarioError("%s:%d: steps from %s is circular (%s)" % (name, no, ref, " -> ".join(list(seen) + [ref])))
+    path = os.path.join(scenario_dir or os.path.join(HERE, "scenarios"), ref + ".txt")
+    if not os.path.isfile(path):
+        raise ScenarioError("%s:%d: steps from %s: no such scenario (%s)" % (name, no, ref, path))
+    with open(path, encoding="utf-8") as f:
+        other = parse_scenario(ref, f.read(), scenario_dir, seen + [ref])
+    return other.steps, [ref] + other.steps_from
+
+
+def parse_scenario(name, text, scenario_dir=None, seen=None):
+    """scenario_dir: where `steps:` references are looked up (default: the scenarios folder); seen: the chain of names being parsed."""
+    mods, world, steps, scripts, data, server = [], "minecraft:flat", [], [], [], None
+    seen = list(seen) if seen else [name]
+    steps_from = []
     for no, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -65,8 +133,27 @@ def parse_scenario(name, text):
             if len(parts) != 2:
                 raise ScenarioError("%s:%d: mods needs '<version-folder> <jar fragment>'" % (name, no))
             mods.append((parts[0], parts[1].strip()))
+        elif low.startswith("server:"):
+            val = line[7:].strip()
+            if val and not val.isdigit():
+                raise ScenarioError("%s:%d: server takes an optional port number" % (name, no))
+            server = int(val) if val else int(os.environ.get("VERIFY_SERVER_PORT", "25760"))
         elif low.startswith("world:"):
             world = line[6:].strip()
+        elif low.startswith("steps:"):
+            taken, names = included_steps(name, line[6:].strip(), no, scenario_dir, seen)
+            steps.extend(taken)
+            steps_from.extend(names)
+        elif low.startswith("script:"):
+            parts = line[7:].strip().split(None, 1)
+            if len(parts) != 2 or os.path.basename(parts[1]) != parts[1]:
+                raise ScenarioError("%s:%d: script needs '<version> <file beside the scenario>'" % (name, no))
+            scripts.append((parts[0], parts[1].strip()))
+        elif low.startswith("data:"):
+            frag = line[5:].strip()
+            if not frag:
+                raise ScenarioError("%s:%d: data needs '<zip fragment>'" % (name, no))
+            data.append(frag)
         elif low.startswith("expect "):
             rest = line[7:]
             if " :: " not in rest:
@@ -77,17 +164,26 @@ def parse_scenario(name, text):
                 raise ScenarioError("%s:%d: empty regex or JavaScript" % (name, no))
             _check_regex(name, no, pat)
             steps.append(Step("expect", line, no, pattern=pat, js=js))
-        elif low.startswith("logabsent "):
-            pat = line[10:].strip()
+        elif low.startswith("logabsent ") or low.startswith("serverlogabsent "):
+            kind = low.split()[0]
+            pat = line[len(kind):].strip()
             _check_regex(name, no, pat)
-            steps.append(Step("logabsent", line, no, pattern=pat))
+            steps.append(Step(kind, line, no, pattern=pat))
         elif low.startswith("shot "):
             steps.append(Step("shot", line, no, text=line[5:].strip().split()[0]))
         else:
             steps.append(Step("control", line, no, text=line))
     if not steps:
         raise ScenarioError("%s: no steps" % name)
-    return Scenario(name, mods, world, steps)
+    if server is None and any(st.kind == "control" and st.text.split()[0] == "connect" and len(st.text.split()) == 1 for st in steps):
+        raise ScenarioError("%s: a bare 'connect' needs a 'server:' header" % name)
+    if server is None and any(st.kind == "serverlogabsent" for st in steps):
+        raise ScenarioError("%s: 'serverlogabsent' needs a 'server:' header" % name)
+    if server is not None:
+        for st in steps:
+            if st.kind == "control" and st.text.strip() == "connect":
+                st.text = "connect 127.0.0.1:%d" % server  # not localhost: it may resolve to ::1 where the server is not bound
+    return Scenario(name, mods, world, steps, scripts, data, server, steps_from)
 
 
 def matches(pattern, answer):
@@ -105,7 +201,7 @@ def log_hit(pattern, log_text):
 
 def step_timeout(step):
     """Seconds a step may take to answer: a minute plus the ticks it holds keys or waits."""
-    if step.line.startswith("reload"):
+    if step.line.startswith(("reload", "connect")):
         return 240
     m = re.match(r"(wait|holduse|walk|attack|sneak|jump)\s+(?:\w+\s+)?(\d+)", step.line)
     return 60 + (int(m.group(2)) / 10 if m else 0)
@@ -113,15 +209,129 @@ def step_timeout(step):
 
 def bad_control_answer(answer):
     a = answer.strip()
-    return a.startswith(("error:", "unknown command", "use: no block", "screenshot failed", "holdkey: no key"))
+    return a.startswith(("error:", "unknown command", "use: no block", "screenshot failed", "holdkey: no key", "connect failed"))
 
 
 def format_result(name, status, detail=""):
     return "%-22s %s%s" % (name, status, (" " + detail) if detail else "")
 
 
-def find_jar(fragment, roots=None):
+# Minecraft versions a jar's folder or file name can name. A file name's version is its first whole dotted number that is one of these
+# ("forestry_1.12.2-5.8.2" is 1.12.2, "Baubles-1.12-1.5.2" is 1.12.x, "citadel-1.8.1-1.16.5" is 1.16.5: 1.8.1 is Citadel's own version,
+# and "alexsmobs-1.12.1" names none). A two-part number names the family (1.12 -> 1.12.x), only from 1.12 on, where mods name their family
+# that way; an older two-part number ("1.7", "1.10") is far more often a mod's own version.
+MC_VERSIONS = ("b1.7.3", "1.2.5", "1.4.7", "1.5.2", "1.6.4", "1.7.2", "1.7.10", "1.8", "1.8.8", "1.8.9", "1.9", "1.9.4", "1.10.2",
+               "1.11.2", "1.12", "1.12.2", "1.16", "1.16.5", "1.17", "1.17.1", "1.18", "1.18.2", "1.19", "1.19.2", "1.20", "1.20.1",
+               "1.21", "1.21.1")
+_FILE_VERSIONS = set(MC_VERSIONS) - {"1.8", "1.9", "1.17"}
+_DOTTED = re.compile(r"(?<![\d.])b?\d+(?:\.\d+)+")
+
+
+def folder_version(path, root=None):
+    """The Minecraft version the nearest folder of a jar is named for (1.2.5, 1_2_5 or 1-2-5; below `root` when given, the root's own name
+    included), or None."""
+    rel = os.path.relpath(path, os.path.dirname(root)) if root else path
+    for part in reversed(re.split(r"[\\/]", rel)[:-1]):
+        part = re.sub(r"[_-]", ".", part)  # a folder may spell the version 1_2_5 or 1-2-5
+        if part in MC_VERSIONS:
+            return part
+    return None
+
+
+def file_version(path):
+    """The Minecraft version a jar's file name names: its first whole dotted number that is one (see MC_VERSIONS), or None."""
+    for m in _DOTTED.finditer(os.path.basename(path)[:-4]):
+        if m.group(0) in _FILE_VERSIONS:
+            return m.group(0)
+    return None
+
+
+def jar_version(path, root=None):
+    """The Minecraft version a jar is for: the one its file name names (file_version), else its folder's (folder_version); None when neither
+    names one. The file name comes first: a native jei-1.21.1-... filed in 1.12.2/ beside the legacy jars it serves is a 1.21.1 jar."""
+    return file_version(path) or folder_version(path, root)
+
+
+def version_matches(jar_ver, wanted):
+    """Whether a jar marked `jar_ver` is for `wanted`: the same version, or `jar_ver` names its family (1.12 for 1.12.2)."""
+    return jar_ver == wanted or wanted.startswith(jar_ver + ".")
+
+
+def _vkey(v):
+    """A release version as a comparable tuple (1.20.1 -> (1, 20, 1)); None for anything else (b1.7.3, snapshots)."""
+    return tuple(int(x) for x in v.split(".")) if re.fullmatch(r"\d+(?:\.\d+)*", v or "") else None
+
+
+_NAME_RANGE = re.compile(r"(?<![\d.])(?=(\d+(?:\.\d+)+)-(\d+(?:\.\d+)+)(?![\d.]))")   # overlapping: "3.3.0-1.18-1.20.4" holds 1.18-1.20.4
+
+
+def _in_maven_range(spec, wanted):
+    """Whether `wanted` lies in a Maven version range ("[1.19, 1.20.1]", "[1.13,)", "[1.20.1]", unions "[a,b),[c,d)"); a bare version is a soft
+    requirement and only matches itself."""
+    w = _vkey(wanted)
+    if w is None:
+        return False
+    spec = spec.replace(" ", "")
+    if not spec.startswith(("[", "(")):
+        return spec == wanted
+    for lo_br, body, hi_br in re.findall(r"([\[(])([^\])]*)([\])])", spec):
+        lo, _, hi = body.partition(",") if "," in body else (body, None, body)
+        lk, hk = _vkey(lo) if lo else None, _vkey(hi) if hi else None
+        if lo and lk is None or hi and hk is None:
+            continue
+        if lk is not None and (w < lk or (lo_br == "(" and w == lk)):
+            continue
+        if hk is not None and (w > hk or (hi_br == ")" and w == hk)):
+            continue
+        return True
+    return False
+
+
+def declared_range(path):
+    """The Minecraft version range a jar's own metadata declares (META-INF/mods.toml, its minecraft dependency), or None."""
+    if not path.lower().endswith(".jar"):
+        return None
+    try:
+        import zipfile
+        with zipfile.ZipFile(path) as z:
+            toml = z.read("META-INF/mods.toml").decode("utf-8", "replace")
+    except Exception:  # not a zip, no mods.toml: no declared range
+        return None
+    for block in re.split(r"\[\[\s*dependencies\.", toml)[1:]:
+        if re.search(r'modId\s*=\s*"minecraft"', block):
+            m = re.search(r'versionRange\s*=\s*"([^"]*)"', block)
+            return m.group(1) if m else None
+    return None
+
+
+def jar_serves(path, marked, wanted, by_name=True):
+    """Whether a jar marked `marked` (jar_version) runs on `wanted`: its mark names it, its file name holds a version range containing it
+    ("CrashAssistant-forge-1.19-1.20.1", "packetfixer-3.3.0-1.18-1.20.4"), or its own metadata declares a Minecraft range containing it (a mod's
+    own version read as Minecraft's: "EuphoriaPatcher-1.7.2-r5.6.1" declares [1.13,)). A mark from a version folder (the name names none; by_name False) is meant:
+    only the mark counts then."""
+    if marked and version_matches(marked, wanted):
+        return True
+    if not by_name:
+        return False
+    w = _vkey(wanted)
+    if w is not None:
+        for lo, hi in _NAME_RANGE.findall(os.path.basename(path)):
+            lk, hk = _vkey(lo), _vkey(hi)
+            if (lo in MC_VERSIONS or hi in MC_VERSIONS) and lk[0] == hk[0] == 1 and lk <= hk and lk <= w and (w <= hk or wanted.startswith(hi + ".")):
+                return True
+    spec = declared_range(path)
+    return bool(spec) and _in_maven_range(spec, wanted)
+
+
+def find_jar(fragment, roots=None, version=None):
+    """The jar whose file name contains `fragment` (case ignored), from the first search root that has one. With `version` (a scenario's
+    version column; '.' = a version-independent jar, e.g. a native NeoForge 1.21.1 one) a jar marked for that version (folder or file name,
+    see jar_version) wins over an unmarked one, and a jar marked for another version is never taken: the search goes on to the next root. A
+    tie between different jars of the winning kind is printed (the sorted first is taken), so a run never picks among look-alikes silently;
+    a fragment that only other versions' jars match is printed too and stays missing."""
     frag = fragment.lower()
+    want = None if version in (None, "", ".") else version
+    others = []
     for r in (roots or [os.path.join(JAR_ROOT, s) for s in SEARCH] + [os.path.join(JAR_ROOT, "1.12.2 test mods")]):
         if not os.path.isdir(r):
             continue
@@ -130,12 +340,62 @@ def find_jar(fragment, roots=None):
             for f in fn:
                 if f.lower().endswith(EXT) and frag in f.lower():
                     hits.append(os.path.join(dp, f))
-        if hits:
+        if not hits:
+            continue
+        if version is None:
             return sorted(hits)[0]
+        marked = {h: jar_version(h, r) for h in hits}
+        if want:
+            tiers = ([h for h in hits if marked[h] and jar_serves(h, marked[h], want, by_name=file_version(h) is not None)],
+                     [h for h in hits if marked[h] is None])
+        else:  # '.': a jar for the host (1.21.1), then one marked nowhere; never one marked for a legacy version (a Forge 1.18 Kotlin for
+            # Forge filed in 1.18.2/)
+            tiers = ([h for h in hits if marked[h] and version_matches(marked[h], "1.21.1")], [h for h in hits if marked[h] is None])
+        for tier in tiers:
+            if tier:
+                tier = sorted(tier)
+                names = sorted({os.path.basename(t) for t in tier}, key=str.lower)
+                if len(names) > 1:
+                    print("jar: %s %s matches %d different jars (%s); taking %s" % (version, fragment, len(names), ", ".join(names),
+                          os.path.basename(tier[0])), flush=True)
+                return tier[0]
+        others += ["%s (%s)" % (os.path.basename(h), marked[h]) for h in sorted(hits)]
+    if others:
+        print("jar: %s %s matches only other versions' jars: %s" % (version, fragment, ", ".join(others)), flush=True)
     return None
 
 
 # ---- runner ----
+
+MTIME_SLACK = 2.0
+
+
+def crash_report(game_dir, since=0.0):
+    """The newest crash report of the game directory written at or after `since` (epoch seconds), or None."""
+    d = os.path.join(game_dir, "crash-reports")
+    try:
+        names = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")]
+    except OSError:
+        return None
+    # file times come from a coarser clock than time.time() (NTFS: the system tick), so a report written right after `since` can carry a time
+    # a few milliseconds before it; a report older than the run is older by far more than this slack
+    names = [n for n in names if os.path.getmtime(n) >= since - MTIME_SLACK]
+    return max(names, key=os.path.getmtime) if names else None
+
+
+def crash_summary(path):
+    """The crash's own words: NeoForge's mod loading failure message, else the report's description."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return ""
+    for key in ("Failure message:", "Description:"):
+        for line in text.splitlines():
+            if line.strip().startswith(key):
+                return line.strip()[len(key):].strip()
+    return ""
+
 
 class Client:
     def __init__(self, game_dir):
@@ -144,8 +404,17 @@ class Client:
         self.cout = os.path.join(game_dir, "control", "out")
         self.proc = None
         self.n = 0
+        # a crash report written after this time fails the run at once: after a crash at mod loading the game stays open on its error
+        # screen (the process does not exit) and would never answer, so the run waited out the whole world timeout
+        self.started = time.time()
+
+    # Scenarios load their scripts from the checkout as mc.gameDirectory.toPath().resolve("../../tools/..."), which is the checkout only
+    # when the game directory is run-verify-client/<scenario>; with VERIFY_CLIENT_DIR elsewhere the path is made absolute here
+    GAME_RELATIVE = 'mc.gameDirectory.toPath().resolve("../../'
 
     def send(self, line, timeout):
+        if self.GAME_RELATIVE in line:
+            line = line.replace(self.GAME_RELATIVE, 'new java.io.File(%s).toPath().resolve("' % json.dumps(ROOT.replace("\\", "/")))
         self.n += 1
         cid = "v%04d" % self.n
         os.makedirs(self.cin, exist_ok=True)
@@ -162,6 +431,10 @@ class Client:
                     return f.read().strip()
             if self.proc is not None and self.proc.poll() is not None:
                 raise RuntimeError("the game exited (code %s)" % self.proc.returncode)
+            crash = crash_report(self.dir, self.started)
+            if crash:
+                why = crash_summary(crash)
+                raise RuntimeError("the game crashed: %s%s" % (crash, (" (" + why + ")") if why else ""))
             time.sleep(0.2)
         raise TimeoutError("no answer to '%s' within %ds" % (line[:80], timeout))
 
@@ -174,48 +447,266 @@ class Client:
 
 
 def kill_client(game_dir):
+    if os.name != "nt":  # Linux/macOS runners: the same match through /proc or ps
+        subprocess.run([sys.executable, os.path.join(HERE, "kill_java.py"), "client", ROOT, os.path.abspath(game_dir)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
     ps = os.path.join(HERE, "kill-client.ps1")
     subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps, "-Root", ROOT, "-GameDir", os.path.abspath(game_dir)],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def prepare(jars, game_dir):
-    for sub in ("mods", "saves", "logs", "control", "crash-reports", os.path.join(".legacyconnector", "cache")):
+def extract_data(archive, game_dir):
+    """Extract a data zip into the game directory (folders included: a mod may list an empty one it never creates). Returns the file count."""
+    import zipfile
+    root = os.path.realpath(game_dir)
+    count = 0
+    with zipfile.ZipFile(archive) as z:
+        for e in z.infolist():
+            name = e.filename.replace("\\", "/")
+            target = os.path.realpath(os.path.join(root, name))
+            if not name or name.startswith("/") or ".." in name.split("/") or ":" in name or not target.startswith(root + os.sep):
+                raise ScenarioError("unsafe path in data archive %s: %s" % (archive, e.filename))
+            if e.is_dir():
+                os.makedirs(target, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as f:
+                f.write(z.read(e))
+            count += 1
+    return count
+
+
+def perf_jars(perf, mods_dir):
+    """The jars of the performance mod folder to copy into a game's mods folder, as quick-shots.sh chooses them (tools/dev/perfmods_filter.py),
+    with one printed line per jar left out: a jar acting only on a shaderpack the game folder does not hold (EuphoriaPatcher without a
+    Complementary pack copies a download link to the system clipboard on every start, and hidden test clients share the user's clipboard), and
+    a jar whose mandatory dependency is absent (Iris Veil Compat without Veil)."""
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    import perfmods_filter
+    info = {os.path.join(perf, f): perfmods_filter.read_jar(os.path.join(perf, f)) for f in sorted(os.listdir(perf)) if f.endswith(".jar")}
+    for jar in list(info):
+        why = perfmods_filter.shaderpack_ok(info[jar][0], mods_dir)
+        if why:
+            print("perfmods: skipping %s (%s)" % (os.path.basename(jar), why), flush=True)
+            del info[jar]
+    kept, skipped = perfmods_filter.select(info)
+    for jar, missing in skipped.items():
+        print("perfmods: skipping %s (needs %s, not present)" % (os.path.basename(jar), ", ".join(missing)), flush=True)
+    return kept
+
+
+def prepare(jars, game_dir, scripts=(), data=()):
+    # VERIFY_KEEP_SAVES=1: keep the saves of an earlier run (a scenario that reopens a world an earlier build or setting saved)
+    keep = ("saves",) if os.environ.get("VERIFY_KEEP_SAVES") else ()
+    for sub in tuple(x for x in ("mods", "saves", "logs", "control", "crash-reports", "legacy-scripts", os.path.join(".legacyconnector", "cache"),
+                os.path.join(".legacyconnector", "kubejs")) if x not in keep):
         shutil.rmtree(os.path.join(game_dir, sub), ignore_errors=True)
     os.makedirs(os.path.join(game_dir, "mods"), exist_ok=True)
-    perf = os.path.join(JAR_ROOT, "run-perfmods")
+    perf = PERFMODS
     if os.path.isdir(perf) and not os.environ.get("NOPERF"):
-        sys.path.insert(0, os.path.join(HERE, ".."))
-        import perfmods_filter  # skips jars whose mandatory dependency is absent (Iris Veil Compat without Veil)
-        kept, skipped = perfmods_filter.select({os.path.join(perf, f): perfmods_filter.read_jar(os.path.join(perf, f))
-                                                for f in os.listdir(perf) if f.endswith(".jar")})
-        for jar, missing in skipped.items():
-            print("perfmods: skipping %s (needs %s, not present)" % (os.path.basename(jar), ", ".join(missing)))
-        for jar in kept:
+        for jar in perf_jars(perf, os.path.join(game_dir, "mods")):
             shutil.copy2(jar, os.path.join(game_dir, "mods", os.path.basename(jar)))
     for ver, jar in jars:
         d = os.path.join(game_dir, "mods", ver)
         os.makedirs(d, exist_ok=True)
         shutil.copy2(jar, d)
+    for ver, name in scripts:
+        d = os.path.join(game_dir, "legacy-scripts", ver)
+        os.makedirs(d, exist_ok=True)
+        shutil.copy2(os.path.join(HERE, "scenarios", name), d)
+    for archive in data:
+        print("data: %d file(s) from %s" % (extract_data(archive, game_dir), os.path.basename(archive)))
+
+
+def server_properties(port, world):
+    """server.properties of a scenario's dedicated server: offline (the test client has no account), its own port, the scenario's world type."""
+    props = ["server-port=%d" % port, "query.port=%d" % port, "online-mode=false", "enforce-secure-profile=false", "spawn-protection=0",
+             "level-seed=1710", "max-tick-time=-1", "level-type=" + world.replace(":", "\\:"), "gamemode=survival"]
+    if world == "minecraft:flat":  # a flat world needs its layers (an empty generator-settings logs "No key layers")
+        props.append('generator-settings={"layers"\\:[{"block"\\:"minecraft\\:bedrock","height"\\:1},{"block"\\:"minecraft\\:dirt","height"\\:2},'
+                     '{"block"\\:"minecraft\\:grass_block","height"\\:1}],"biome"\\:"minecraft\\:plains"}')
+    return "\n".join(props + [""])
+
+
+def offline_uuid(name):
+    """The UUID an offline-mode server gives a player name (Java's UUID.nameUUIDFromBytes of "OfflinePlayer:<name>")."""
+    import hashlib
+    import uuid
+    h = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode("utf-8")).digest())
+    h[6] = (h[6] & 0x0F) | 0x30
+    h[8] = (h[8] & 0x3F) | 0x80
+    return str(uuid.UUID(bytes=bytes(h)))
+
+
+def server_ops(names):
+    """ops.json making the test client's player an operator (level 4), so its commands (TooManyItems' /give in multiplayer) are allowed."""
+    return json.dumps([{"uuid": offline_uuid(n), "name": n, "level": 4, "bypassesPlayerLimit": False} for n in names], indent=2)
+
+
+SERVER_OVERRIDES = {"legacyconnector.autostopTicks": "0", "legacytest.autostop": "false", "legacyconnector.entitySelfTest": "false",
+                    "legacyconnector.assetsSelfTest": "false"}
+
+
+def server_command(lines):
+    """The java command written by writeServerSubTestLaunch, made a plain long-lived server: no autostop, no self tests (they register test
+    content the joining client does not have), not marked as an unattended test. The properties sit in an @argfile, and the last -D wins, so
+    the overrides follow the JVM argfile (or the java executable when there is none); inline copies are rewritten as well."""
+    out, at = [], 1
+    for a in lines:
+        if a.startswith("-D") and "=" in a and a[2:].split("=", 1)[0] in SERVER_OVERRIDES:
+            k = a[2:].split("=", 1)[0]
+            a = "-D%s=%s" % (k, SERVER_OVERRIDES[k])
+        out.append(a)
+        if a.startswith("@") and "VmArgs" in a:
+            at = len(out)
+    return out[:at] + ["-D%s=%s" % kv for kv in SERVER_OVERRIDES.items()] + out[at:]
+
+
+class Server:
+    """A scenario's dedicated server (header `server:`): the same jars as the client, java started directly from writeServerSubTestLaunch."""
+
+    def __init__(self, game_dir, port):
+        self.dir, self.port, self.proc, self.log = game_dir + "-server", port, None, None
+
+    def latest_log(self):
+        """The server's logs/latest.log so far ("" before it exists)."""
+        try:
+            with open(os.path.join(self.dir, "logs", "latest.log"), encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def start(self, jars, world, out_dir, timeout):
+        for sub in ("mods", "world", "logs", "crash-reports", os.path.join(".legacyconnector", "cache")):
+            shutil.rmtree(os.path.join(self.dir, sub), ignore_errors=True)
+        os.makedirs(os.path.join(self.dir, "mods"), exist_ok=True)
+        for ver, jar in jars:
+            d = os.path.join(self.dir, "mods", ver)
+            os.makedirs(d, exist_ok=True)
+            shutil.copy2(jar, d)
+        with open(os.path.join(self.dir, "eula.txt"), "w") as f:
+            f.write("eula=true\n")
+        with open(os.path.join(self.dir, "server.properties"), "w") as f:
+            f.write(server_properties(self.port, world))
+        # VERIFY_SERVER_OPS: player names made operators (default Dev, the development client's name)
+        with open(os.path.join(self.dir, "ops.json"), "w") as f:
+            f.write(server_ops(os.environ.get("VERIFY_SERVER_OPS", "Dev").split()))
+        # SERVER_LAUNCH_FILE: the server command written by the run's one Gradle call beside the client's (prepare_launch). A Gradle call of its
+        # own here would build a new snapshot loader jar and delete the one the client's written launch names: the client would start
+        # without the loader (no legacy mods) and the join fail on registry entries only the server has
+        launch, envf = os.environ.get("SERVER_LAUNCH_FILE", ""), os.environ.get("SERVER_LAUNCH_ENV", "")
+        if not (launch and os.path.isfile(launch)):
+            glog = os.path.join(out_dir, "server-gradle.log")
+            with open(glog, "w") as g:
+                r = subprocess.run([os.environ.get("BASH_EXE", "bash"), "./gradlew", "writeServerSubTestLaunch", "-q"], cwd=ROOT, stdout=g, stderr=subprocess.STDOUT)
+            launch = os.path.join(ROOT, "build", "moddev", "serverSubTestLaunch.txt")
+            envf = os.path.join(ROOT, "build", "moddev", "serverSubTestLaunchEnv.txt")
+            if r.returncode != 0 or not os.path.isfile(launch):
+                raise RuntimeError("writeServerSubTestLaunch failed (see %s)" % glog)
+        err = stale_launch_error(launch, "server")
+        if err:
+            raise RuntimeError(err)
+        with open(launch, encoding="utf-8") as f:
+            cmd = server_command([l.rstrip("\r\n") for l in f if l.strip()])
+        env = dict(os.environ)
+        if os.path.isfile(envf):
+            for kv in open(envf, encoding="utf-8").read().splitlines():
+                if "=" in kv:
+                    k, v = kv.split("=", 1)
+                    env[k] = v
+        self.log = os.path.join(out_dir, "server.log")
+        self.out = open(self.log, "w")
+        self.proc = subprocess.Popen(cmd, cwd=self.dir, env=env, stdin=subprocess.PIPE, stdout=self.out, stderr=subprocess.STDOUT, text=True)
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.proc.poll() is not None:
+                raise RuntimeError("the dedicated server exited (%d) before it was ready (see %s)" % (self.proc.returncode, self.log))
+            with open(self.log, encoding="utf-8", errors="replace") as f:
+                if re.search(r"\]: Done \(", f.read()):
+                    return
+            time.sleep(2)
+        raise RuntimeError("the dedicated server was not ready after %ds (see %s)" % (timeout, self.log))
+
+    def stop(self):
+        if self.proc is None:
+            return
+        try:
+            if self.proc.poll() is None:
+                self.proc.stdin.write("stop\n")
+                self.proc.stdin.flush()
+                self.proc.wait(60)
+        except Exception:
+            pass
+        if self.proc.poll() is None:
+            self.proc.kill()
+        self.out.close()
+        sl = os.path.join(self.dir, "logs", "latest.log")
+        if os.path.isfile(sl):
+            shutil.copy2(sl, os.path.join(os.path.dirname(self.log), "server-latest.log"))
+
+
+def shot_dir(game_dir):
+    """The -PshotDir value: relative to the checkout when the game directory is inside it (quick-shots.sh splits EXTRA on spaces), else absolute."""
+    try:
+        rel = os.path.relpath(game_dir, ROOT)
+    except ValueError:  # another drive
+        rel = ".."
+    if not rel.startswith(".."):
+        return rel.replace(os.sep, "/")
+    if " " in game_dir:
+        raise ValueError("VERIFY_CLIENT_DIR must not contain spaces: %s" % game_dir)
+    return game_dir.replace(os.sep, "/")
 
 
 def run_scenario(sc, out_root):
     jars, missing = [], []
     for ver, frag in sc.mods:
-        j = find_jar(frag)
+        j = find_jar(frag, version=ver)
+        print("jar: %s %s -> %s" % (ver, frag, j or "(none)"), flush=True)  # what a PASS ran on, checkable afterwards
         (jars.append((ver, j)) if j else missing.append(frag))
+    data = []
+    for frag in sc.data:
+        d = find_jar(frag)
+        print("jar: data %s -> %s" % (frag, d or "(none)"), flush=True)
+        (data.append(d) if d else missing.append(frag))
     if missing:
         return "SKIP", "missing: " + ", ".join(missing)
-    game_dir = os.path.join(ROOT, "run-verify-client", sc.name)
+    for _, name in sc.scripts:
+        if not os.path.isfile(os.path.join(HERE, "scenarios", name)):
+            return "FAIL", "missing script " + name
+    game_dir = os.path.join(CLIENT_DIR, sc.name)
     shots = os.path.join(out_root, sc.name)
     shutil.rmtree(shots, ignore_errors=True)
     os.makedirs(shots, exist_ok=True)
-    prepare(jars, game_dir)
+    prepare(jars, game_dir, sc.scripts, data)
+    server = None
+    if sc.server is not None:
+        server = Server(game_dir, sc.server)
+        try:
+            server.start(jars, sc.world, shots, WORLD_TIMEOUT)
+        except RuntimeError as e:
+            server.stop()
+            return "FAIL", str(e)
+    launch = os.environ.get("LAUNCH_FILE", "")
+    if launch and os.path.isfile(launch):
+        err = stale_launch_error(launch, "client")
+        if err:
+            print(err, file=sys.stderr, flush=True)
+            if server is not None:
+                server.stop()
+            return "FAIL", err
     cl = Client(game_dir)
-    env = dict(os.environ, SCENARIO="control", WORLD=sc.world, EXTRA="-PshotDir=run-verify-client/" + sc.name)
+    # VERIFY_EXTRA: more Gradle properties for the client (-PembeddedLibs for a scenario with a native Scala provider, whose module the
+    # layer's own Scala library on the development class path would otherwise clash with)
+    extra = ("-PshotDir=" + shot_dir(game_dir) + " " + os.environ.get("VERIFY_EXTRA", "")).strip()
+    # LC_REPO_ROOT: the checkout, for scenario JavaScript that loads its helper files (the game folder may be elsewhere: VERIFY_CLIENT_DIR)
+    env = dict(os.environ, SCENARIO="control", WORLD=sc.world, EXTRA=extra, LC_REPO_ROOT=ROOT, QUICK_PERF_DONE="1")
     env.setdefault("JAVA_HOME", "C:/Program Files/Java/jdk-21")
     glog = open(os.path.join(shots, "gradle.log"), "w")
     cl.proc = subprocess.Popen([os.environ.get("BASH_EXE", "bash"), "tools/dev/quick-shots.sh"], cwd=ROOT, env=env, stdout=glog, stderr=subprocess.STDOUT)
+    import threading
+    threading.Thread(target=lower_priority, args=(cl.proc.pid,), daemon=True).start()
     status, detail = "PASS", ""
     try:
         end = time.time() + WORLD_TIMEOUT
@@ -234,7 +725,7 @@ def run_scenario(sc, out_root):
         cl.send("wait 40", 60)
         for st in sc.steps:
             try:
-                bad = run_step(cl, st)
+                bad = run_step(cl, st, server)
             except (TimeoutError, RuntimeError) as e:
                 bad = str(e)
             if bad:
@@ -262,14 +753,19 @@ def run_scenario(sc, out_root):
         lg = os.path.join(game_dir, "logs", "latest.log")
         if os.path.isfile(lg):
             shutil.copy2(lg, os.path.join(shots, "latest.log"))
+        if server is not None:
+            server.stop()
     return status, detail
 
 
-def run_step(cl, st):
+def run_step(cl, st, server=None):
     """Runs one step; returns None when it passed, else the failure text."""
     if st.kind == "logabsent":
         hit = log_hit(st.pattern, cl.log())
         return "log contains: " + hit[:200] if hit else None
+    if st.kind == "serverlogabsent":
+        hit = log_hit(st.pattern, server.latest_log() if server is not None else "")
+        return "server log contains: " + hit[:200] if hit else None
     if st.kind == "expect":
         end = time.time() + EXPECT_RETRY
         while True:
@@ -282,35 +778,309 @@ def run_step(cl, st):
     if st.kind == "shot":
         ans = cl.send("shot " + st.text, 60)
         return None if ans.startswith("saved") else ans
-    ans = cl.send(st.line, step_timeout(st))
+    ans = cl.send(st.text or st.line, step_timeout(st))
+    if st.line.startswith("js "):
+        print("  js -> " + ans[:2000], file=sys.stderr, flush=True)   # a probe's answer, kept in the run's log
     return ("answered: " + ans[:300]) if bad_control_answer(ans) else None
+
+
+def free_gb():
+    """Free memory in GB: Linux MemAvailable (/proc/meminfo), Windows Win32_OperatingSystem.FreePhysicalMemory; None where it cannot be read."""
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                                 capture_output=True, text=True, timeout=60).stdout.strip()
+            return int(out) / 1048576   # KB
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return None
+
+
+def wait_for_memory(min_free):
+    """Before a client starts: wait while less than min_free GB is free, checking once a minute."""
+    told = False
+    while True:
+        g = free_gb()
+        if g is None or g >= min_free:
+            return
+        if not told:
+            print("only %.1f GB free, waiting for %.1f GB (checked every minute)" % (g, min_free), file=sys.stderr, flush=True)
+            told = True
+        time.sleep(60)
+
+
+def with_heap(lines):
+    """The client's java command with a heap: VERIFY_CLIENT_HEAP (default 3G) as -Xmx and VERIFY_CLIENT_HEAP_MIN (default 1G) as -Xms, put before
+    -cp so they come after the captured JVM arguments file and win over a heap given there (the written launch had none: the JVM default, a
+    quarter of the machine's memory, or the build's 12G screenshot default). A -PshotHeap=<size> in VERIFY_EXTRA is the default for -Xmx too.
+    An empty value leaves that flag out."""
+    flags = []
+    shot = re.search(r"(?:^|\s)-PshotHeap=(\S+)", os.environ.get("VERIFY_EXTRA", ""))
+    mx = os.environ.get("VERIFY_CLIENT_HEAP", shot.group(1) if shot else "3G").strip()
+    ms = os.environ.get("VERIFY_CLIENT_HEAP_MIN", "1G").strip()
+    if mx:
+        flags.append("-Xmx" + mx)
+    if ms:
+        flags.append("-Xms" + ms)
+    if not flags or not lines:
+        return lines
+    at = lines.index("-cp") if "-cp" in lines else 1   # without -cp: right after the java executable
+    return lines[:at] + flags + lines[at:]
+
+
+def _descendants(pid, table):
+    """The process ids below pid in a (pid, parent pid, name) table."""
+    out, todo = [], [pid]
+    while todo:
+        p = todo.pop()
+        for c, parent, name in table:
+            if parent == p and c not in out and c != pid:
+                out.append(c)
+                todo.append(c)
+    return out
+
+
+def _process_table():
+    """(pid, parent pid, name) of every process, or [] when it cannot be read."""
+    try:
+        import psutil  # optional
+        return [(p.pid, p.ppid(), p.name()) for p in psutil.process_iter()]
+    except Exception:
+        pass
+    if os.name == "nt":
+        ps = "Get-CimInstance Win32_Process | ForEach-Object { '{0},{1},{2}' -f $_.ProcessId,$_.ParentProcessId,$_.Name }"
+        try:
+            out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=60).stdout
+        except (OSError, subprocess.SubprocessError):
+            return []
+        rows = []
+        for line in out.splitlines():
+            parts = line.strip().split(",", 2)
+            if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+                rows.append((int(parts[0]), int(parts[1]), parts[2]))
+        return rows
+    return []
+
+
+def lower_priority(root_pid, wait=180, quiet=False):
+    """Sets the java processes started below root_pid (the client's launcher shell: Git Bash does not hand a lower priority on to the java it
+    starts) to below normal priority, by their process ids, once each; waits up to `wait` seconds for java to appear. VERIFY_CLIENT_PRIORITY=normal
+    turns it off. Runs in a thread of its own."""
+    if os.environ.get("VERIFY_CLIENT_PRIORITY", "").lower() == "normal":
+        return
+    done, end = set(), time.time() + wait
+    while time.time() < end:
+        table = _process_table()
+        names = {p: n for p, _, n in table}
+        java = [p for p in _descendants(root_pid, table) if names.get(p, "").lower().startswith("java") and p not in done]
+        for p in java:
+            ok = False
+            try:
+                import psutil  # optional
+                proc = psutil.Process(p)
+                proc.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 10)
+                ok = True
+            except Exception:
+                if os.name == "nt":
+                    ok = subprocess.run(["powershell.exe", "-NoProfile", "-Command", "(Get-Process -Id %d).PriorityClass = 'BelowNormal'" % p],
+                                        capture_output=True, timeout=60).returncode == 0
+                else:
+                    ok = subprocess.run(["renice", "-n", "10", "-p", str(p)], capture_output=True, timeout=60).returncode == 0
+            done.add(p)
+            if not quiet:
+                print("client java %d: %s" % (p, "below normal priority" if ok else "priority not changed"), file=sys.stderr, flush=True)
+        if done:
+            return
+        time.sleep(3)
+
+
+def _argfile_tokens(path):
+    """The arguments of a java @argfile or written launch (one per line; a quoted line is one argument with its backslashes doubled)."""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if len(line) >= 2 and line[0] == line[-1] == '"':
+                out.append(line[1:-1].replace("\\\\", "\\"))
+            else:
+                out.append(line)
+    return out
+
+
+def missing_launch_entries(launch):
+    """The class path entries a written java launch names that no longer exist: the -cp list and every line of the file
+    -DlegacyClassPath.file names (also inside @argfiles). Any Gradle call that rebuilds :loader:jar deletes the snapshot loader jar a kept
+    launch names, and the game then starts with no legacy mods at all, without an error."""
+    missing = []
+    seen = set()
+
+    def check(p):
+        p = p.strip()
+        if p and p not in seen:
+            seen.add(p)
+            if not os.path.exists(p):
+                missing.append(p)
+
+    def walk(path, depth):
+        toks = _argfile_tokens(path)
+        for i, a in enumerate(toks):
+            if a.startswith("@") and depth < 2:
+                if os.path.isfile(a[1:]):
+                    walk(a[1:], depth + 1)
+                else:
+                    missing.append(a[1:])
+            elif a in ("-cp", "-classpath", "--class-path") and i + 1 < len(toks):
+                for e in toks[i + 1].split(os.pathsep):
+                    check(e)
+            elif a.startswith("-DlegacyClassPath.file="):
+                f = a.split("=", 1)[1]
+                if not os.path.isfile(f):
+                    missing.append(f)
+                    continue
+                with open(f, encoding="utf-8") as cp:
+                    for e in cp.read().splitlines():
+                        check(e)
+    walk(launch, 0)
+    return missing
+
+
+def stale_launch_error(launch, what):
+    """None, or the error for a written launch that names files a later Gradle call deleted."""
+    missing = missing_launch_entries(launch)
+    if not missing:
+        return None
+    return ("the written %s launch %s is stale: %d class path entr%s no longer exist (first: %s); a Gradle call rebuilt the loader jar "
+            "since it was written. Rerun without REUSE (a fresh launch)" % (what, launch, len(missing), "y" if len(missing) == 1 else "ies", missing[0]))
+
+
+def prepare_launch(out_root, servers=False):
+    """One Gradle run for the whole run: builds the game and writes the client's java command (writeScreenshotTestLaunch), copied to
+    <out_root>/launch so a Gradle run of another job in this checkout cannot change it underneath. Returns the environment that makes
+    quick-shots.sh start java directly, or {} (then every scenario runs its own Gradle start, as before). servers: a scenario has a
+    dedicated server; the same Gradle run writes its command too (one snapshot loader jar for both)."""
+    if os.environ.get("VERIFY_CLIENT_GRADLE") == "1":
+        return {}
+    d = os.path.join(out_root, "launch")
+    os.makedirs(d, exist_ok=True)
+    props = ["-PshotScenario=control", "-PshotWorldType=minecraft:flat", "-PshotTour=0", "-PshotRenderDistance=4", "-PshotBlocksPerMod=12",
+             "-PshotItemsPerMod=12", "-PshotWidth=640", "-PshotHeight=360", "-PshotDir=" + shot_dir(os.path.join(CLIENT_DIR, "_launch"))]
+    props += os.environ.get("VERIFY_EXTRA", "").split()
+    tasks = "writeScreenshotTestLaunch writeServerSubTestLaunch" if servers else "writeScreenshotTestLaunch"
+    cmd = "./gradlew " + tasks + " -q --max-workers=2 " + " ".join(shlex.quote(a) for a in props)
+    env = dict(os.environ)
+    env.setdefault("JAVA_HOME", "C:/Program Files/Java/jdk-21")
+    with open(os.path.join(d, "gradle.log"), "w") as log:
+        rc = subprocess.run([os.environ.get("BASH_EXE", "bash"), "-c", cmd], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+    moddev = os.path.join(ROOT, "build", "moddev")
+    names = ("screenshotTestLaunch.txt", "screenshotTestLaunchEnv.txt", "screenshotTestRunVmArgs.txt", "screenshotTestRunProgramArgs.txt")
+    if rc != 0 or not all(os.path.isfile(os.path.join(moddev, n)) for n in names):
+        print("writeScreenshotTestLaunch failed (see %s): every scenario starts through Gradle" % os.path.join(d, "gradle.log"), file=sys.stderr)
+        return {}
+    for n in names:
+        shutil.copy2(os.path.join(moddev, n), os.path.join(d, n))
+    lines = []
+    with open(os.path.join(d, "screenshotTestLaunch.txt"), encoding="utf-8") as f:
+        for a in f.read().splitlines():
+            if a.startswith("@") and a.rstrip().endswith("screenshotTestRunVmArgs.txt"):
+                a = "@" + os.path.join(d, "screenshotTestRunVmArgs.txt")
+            elif a.startswith("@") and a.rstrip().endswith("screenshotTestRunProgramArgs.txt"):
+                a = "@" + os.path.join(d, "screenshotTestRunProgramArgs.txt")   # quick-shots.sh copies it into each game directory
+            lines.append(a)
+    lines = with_heap(lines)
+    with open(os.path.join(d, "screenshotTestLaunch.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    print("client launch written once (%s); scenarios start java directly" % d, file=sys.stderr, flush=True)
+    env = {"LAUNCH_FILE": os.path.join(d, "screenshotTestLaunch.txt"), "LAUNCH_ENV": os.path.join(d, "screenshotTestLaunchEnv.txt")}
+    if servers:
+        for n in ("serverSubTestLaunch.txt", "serverSubTestLaunchEnv.txt"):
+            if os.path.isfile(os.path.join(moddev, n)):
+                shutil.copy2(os.path.join(moddev, n), os.path.join(d, n))
+        if os.path.isfile(os.path.join(d, "serverSubTestLaunch.txt")):
+            env["SERVER_LAUNCH_FILE"] = os.path.join(d, "serverSubTestLaunch.txt")
+            env["SERVER_LAUNCH_ENV"] = os.path.join(d, "serverSubTestLaunchEnv.txt")
+    return env
+
+
+def run_named(n, out_root):
+    """(line, failed) for one scenario name."""
+    p = os.path.join(HERE, "scenarios", n + ".txt")
+    if not os.path.isfile(p):
+        return format_result(n, "FAIL", "unknown scenario"), True
+    try:
+        with open(p, encoding="utf-8") as f:
+            sc = parse_scenario(n, f.read())
+        print("=== scenario %s" % n, file=sys.stderr, flush=True)
+        for ref in sc.steps_from:
+            print("steps from %s" % ref, file=sys.stderr, flush=True)
+        status, detail = run_scenario(sc, out_root)
+        return format_result(n, status, detail), status == "FAIL"
+    except ScenarioError as e:
+        return format_result(n, "FAIL", str(e)), True
+
+
+def has_server(n):
+    p = os.path.join(HERE, "scenarios", n + ".txt")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return any(re.match(r"\s*server:", l) for l in f)
+    except OSError:
+        return False
 
 
 def main(argv):
     names = argv or sorted(f[:-4] for f in os.listdir(os.path.join(HERE, "scenarios")) if f.endswith(".txt"))
     out_root = os.path.join(ROOT, "build", "devtools", "verify-client")
-    results, failed = [], False
-    for n in names:
-        p = os.path.join(HERE, "scenarios", n + ".txt")
-        if not os.path.isfile(p):
-            line = format_result(n, "FAIL", "unknown scenario")
-            failed = True
-        else:
-            try:
-                with open(p, encoding="utf-8") as f:
-                    sc = parse_scenario(n, f.read())
-                print("=== scenario %s" % n, file=sys.stderr, flush=True)
-                status, detail = run_scenario(sc, out_root)
-                failed |= status == "FAIL"
-                line = format_result(n, status, detail)
-            except ScenarioError as e:
-                line = format_result(n, "FAIL", str(e))
-                failed = True
-        print(line, flush=True)
-        results.append(line)
+    if not os.environ.get("NOPERF") and not os.path.isdir(PERFMODS):
+        # a run without them would still say "perf mods on": several defects only show with Sodium/C2ME (CLAUDE.md, graphical tests)
+        print("no performance mods folder %s: set PERFMODS=<folder with the perf mod jars> (or JAR_ROOT), or NOPERF=1 to test without them"
+              % PERFMODS, file=sys.stderr)
+        return 2
+    launch = prepare_launch(out_root, any(has_server(n) for n in names))
+    os.environ.update(launch)
+    jobs = max(1, int(os.environ.get("VERIFY_CLIENT_JOBS", "1") or 1))
+    if jobs > 1 and not launch:
+        # a Gradle-started client's command line does not name its game directory, so stopping one would stop the others too
+        print("VERIFY_CLIENT_JOBS needs the direct start (no VERIFY_CLIENT_GRADLE=1, launch written): one client at a time", file=sys.stderr)
+        jobs = 1
+    min_free = float(os.environ.get("VERIFY_CLIENT_MIN_FREE_GB", "6"))
+    results = {}
+    if jobs > 1:
+        alone = [n for n in names if has_server(n)]   # a dedicated server: its port and kill-server are per checkout, so one at a time
+        together = [n for n in names if n not in alone]
+        with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+            futs = {}
+            for n in together:
+                while True:   # one client at a time while memory is short, and a short gap so their startups do not all peak at once
+                    running = sum(1 for f in futs.values() if not f.done())
+                    g = free_gb()
+                    if g is None or g >= min_free:
+                        break
+                    time.sleep(60 if running == 0 else 10)
+                futs[n] = pool.submit(run_named, n, out_root)
+                time.sleep(15)
+            for n, f in futs.items():
+                results[n] = f.result()
+                print(results[n][0], flush=True)
+    else:
+        alone = names
+    for n in alone:
+        wait_for_memory(min_free)
+        results[n] = run_named(n, out_root)
+        print(results[n][0], flush=True)
+    lines = [results[n][0] for n in names]
+    failed = any(results[n][1] for n in names)
     os.makedirs(out_root, exist_ok=True)
     with open(os.path.join(out_root, "report.txt"), "w", encoding="utf-8") as f:
-        f.write("\n".join(results) + "\n")
+        f.write("\n".join(lines) + "\n")
     return 1 if failed else 0
 
 

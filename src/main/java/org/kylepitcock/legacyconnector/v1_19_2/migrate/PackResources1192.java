@@ -81,24 +81,41 @@ public final class PackResources1192 {
         return () -> root.getRootResource(name);
     }
 
-    /** The 1.21.1 {@code listResources}: every id the pack's {@code getResources} lists, each opened through the pack's (1.21.1) getResource. */
+    /**
+     * The 1.21.1 {@code listResources}: every id the pack's {@code getResources} lists, each opened through the pack's (1.21.1) getResource. The pack
+     * keeps data under the old folder names ({@code recipes}, {@code tags/blocks}), so it is asked in that spelling and its files are handed over in the
+     * 1.21.1 one ({@link #listed}).
+     */
     public static void list(Object self, PackType type, String namespace, String path, PackResources.ResourceOutput out) {
-        Collection<ResourceLocation> ids = ((Listing) self).getResources(type, namespace, path, id -> true);
+        Collection<ResourceLocation> ids = ((Listing) self).getResources(type, namespace, org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.path(type, path),
+                id -> true);
         if (ids == null) return;
         PackResources pack = (PackResources) self;
         for (ResourceLocation id : ids) {
             IoSupplier<InputStream> supplier = pack.getResource(type, id);
-            if (supplier != null) out.accept(id, supplier);
+            if (supplier != null) listed(type, path, id, supplier, out);
         }
     }
 
     /** The 1.21.1 {@code listResources} of a 1.18.2 pack: every id its {@code getResources} lists at any depth, each opened through the pack. */
     public static void list1182(Object self, PackType type, String namespace, String path, PackResources.ResourceOutput out) {
-        Collection<ResourceLocation> ids = ((Listing1182) self).getResources(type, namespace, path, Integer.MAX_VALUE, name -> true);
+        Collection<ResourceLocation> ids = ((Listing1182) self).getResources(type, namespace,
+                org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.path(type, path), Integer.MAX_VALUE, name -> true);
         if (ids == null) return;
         for (ResourceLocation id : ids) {
-            if (self instanceof Open open) out.accept(id, () -> open.getResource(type, id));
+            if (self instanceof Open open) listed(type, path, id, () -> open.getResource(type, id), out);
         }
+    }
+
+    /**
+     * One file of an old pack's listing, under its 1.21.1 location and, for a recipe, in the 1.21.1 shape (the JSON the mod's code wrote at run time,
+     * which the loader's converter never saw). A pack that matches by prefix lists a neighbouring folder too ({@code recipe} finds {@code recipes/...}):
+     * only files inside the folder asked for are handed over (Selene's generated packs: ids {@code /name} and unread {@code result.item} before).
+     */
+    static void listed(PackType type, String path, ResourceLocation id, IoSupplier<InputStream> in, PackResources.ResourceOutput out) {
+        ResourceLocation modern = org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.modernLocation(type, id);
+        if (!path.isEmpty() && !modern.getPath().equals(path) && !modern.getPath().startsWith(path.endsWith("/") ? path : path + "/")) return;
+        out.accept(modern, org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.content(in, type, modern));
     }
 
     /** Whether opening finds the file: a stream (closed again at once), not null or a missing-file exception. */

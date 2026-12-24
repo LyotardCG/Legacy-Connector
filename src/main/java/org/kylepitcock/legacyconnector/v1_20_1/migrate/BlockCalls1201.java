@@ -19,14 +19,18 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * calls (not {@code super} ones) here, and the method is invoked through a handle, with the same virtual dispatch.
  */
 public final class BlockCalls1201 {
-    private static final MethodHandle SHAPE = handle("getShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
-    private static final MethodHandle COLLISION = handle("getCollisionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
-    private static final MethodHandle VISUAL = handle("getVisualShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
-    private static final MethodHandle SUPPORT = handle("getBlockSupportShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
-    private static final MethodHandle INTERACTION = handle("getInteractionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
-    private static final MethodHandle OCCLUSION = handle("getOcclusionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
-    private static final MethodHandle MENU = handle("getMenuProvider", MenuProvider.class, BlockState.class, Level.class, BlockPos.class);
-    private static final MethodHandle RENDER = handle("getRenderShape", RenderShape.class, BlockState.class);
+    /** Built on first use: a Minecraft class loaded by this helper's own initialiser could not be mixed into any more (HelperStaticInitTest). */
+    private static final class Handles {
+        static final MethodHandle SHAPE = handle("getShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
+        static final MethodHandle COLLISION = handle("getCollisionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
+        static final MethodHandle VISUAL = handle("getVisualShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class, CollisionContext.class);
+        static final MethodHandle SUPPORT = handle("getBlockSupportShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
+        static final MethodHandle INTERACTION = handle("getInteractionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
+        static final MethodHandle OCCLUSION = handle("getOcclusionShape", VoxelShape.class, BlockState.class, BlockGetter.class, BlockPos.class);
+        static final MethodHandle MENU = handle("getMenuProvider", MenuProvider.class, BlockState.class, Level.class, BlockPos.class);
+        static final MethodHandle RENDER = handle("getRenderShape", RenderShape.class, BlockState.class);
+        static final MethodHandle PATHFINDABLE = handle("isPathfindable", boolean.class, BlockState.class, net.minecraft.world.level.pathfinder.PathComputationType.class);
+    }
 
     private BlockCalls1201() {}
 
@@ -46,7 +50,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         try {
-            return (VoxelShape) SHAPE.invokeExact(self, state, level, pos, ctx);
+            return (VoxelShape) Handles.SHAPE.invokeExact(self, state, level, pos, ctx);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -54,7 +58,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getCollisionShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         try {
-            return (VoxelShape) COLLISION.invokeExact(self, state, level, pos, ctx);
+            return (VoxelShape) Handles.COLLISION.invokeExact(self, state, level, pos, ctx);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -62,7 +66,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getVisualShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         try {
-            return (VoxelShape) VISUAL.invokeExact(self, state, level, pos, ctx);
+            return (VoxelShape) Handles.VISUAL.invokeExact(self, state, level, pos, ctx);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -70,7 +74,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getBlockSupportShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos) {
         try {
-            return (VoxelShape) SUPPORT.invokeExact(self, state, level, pos);
+            return (VoxelShape) Handles.SUPPORT.invokeExact(self, state, level, pos);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -78,7 +82,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getInteractionShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos) {
         try {
-            return (VoxelShape) INTERACTION.invokeExact(self, state, level, pos);
+            return (VoxelShape) Handles.INTERACTION.invokeExact(self, state, level, pos);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -86,7 +90,7 @@ public final class BlockCalls1201 {
 
     public static VoxelShape getOcclusionShape(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos) {
         try {
-            return (VoxelShape) OCCLUSION.invokeExact(self, state, level, pos);
+            return (VoxelShape) Handles.OCCLUSION.invokeExact(self, state, level, pos);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -94,7 +98,7 @@ public final class BlockCalls1201 {
 
     public static MenuProvider getMenuProvider(BlockBehaviour self, BlockState state, Level level, BlockPos pos) {
         try {
-            return (MenuProvider) MENU.invokeExact(self, state, level, pos);
+            return (MenuProvider) Handles.MENU.invokeExact(self, state, level, pos);
         } catch (Throwable t) {
             throw rethrow(t);
         }
@@ -102,7 +106,16 @@ public final class BlockCalls1201 {
 
     public static RenderShape getRenderShape(BlockBehaviour self, BlockState state) {
         try {
-            return (RenderShape) RENDER.invokeExact(self, state);
+            return (RenderShape) Handles.RENDER.invokeExact(self, state);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** {@code block.isPathfindable(state, level, pos, type)}: 1.20.5 dropped the level and position (the bridge of a mod's own override drops them too). */
+    public static boolean isPathfindable(BlockBehaviour self, BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.pathfinder.PathComputationType type) {
+        try {
+            return (boolean) Handles.PATHFINDABLE.invokeExact(self, state, type);
         } catch (Throwable t) {
             throw rethrow(t);
         }

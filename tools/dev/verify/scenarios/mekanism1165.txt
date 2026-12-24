@@ -1,0 +1,40 @@
+# 1.16.5 Mekanism (+ Generators, Additions, Tools) from ATM 6 in a client: the mods load, machines, a generator, an energy cube and cables place
+# and keep their block entities, a machine's screen opens, a generator feeds the cube through a cable. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh mekanism1165
+mods: 1.16.5 Mekanism-1.16.5
+mods: 1.16.5 MekanismGenerators-1.16.5
+mods: 1.16.5 MekanismAdditions-1.16.5
+mods: 1.16.5 MekanismTools-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+cmd /gamemode creative @s
+wait 40
+expect ^mekanism mekanismgenerators mekanismadditions mekanismtools$ :: (function(){ var L=Java.type('net.neoforged.fml.ModList').get(); return ['mekanism','mekanismgenerators','mekanismadditions','mekanismtools'].map(function(id){ return L.isLoaded(id) ? id : 'missing:' + id; }).join(' '); })()
+expect mekanism \d{3} :: (function(){ var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK; var n=0; R.keySet().forEach(function(k){ if(k.getNamespace()=='mekanism') n++; }); return 'mekanism ' + n; })()
+cmd /setblock 2 149 0 mekanism:metallurgic_infuser
+cmd /setblock 2 149 2 mekanism:basic_energy_cube
+cmd /setblock 3 149 2 mekanism:basic_universal_cable
+cmd /setblock 4 149 2 mekanismgenerators:solar_generator
+cmd /setblock -2 149 0 mekanism:enrichment_chamber
+cmd /tp @s 0.5 149 0.5
+look 270 30
+wait 60
+expect Infuser :: (function(){ var P=Java.type('net.minecraft.core.BlockPos'); var be=mc.level.getBlockEntity(new P(2,149,0)); return be == null ? 'no block entity' : be.getClass().getName(); })()
+expect EnergyCube :: (function(){ var P=Java.type('net.minecraft.core.BlockPos'); var be=mc.level.getBlockEntity(new P(2,149,2)); return be == null ? 'no block entity' : be.getClass().getName(); })()
+expect Cable|Transmitter :: (function(){ var P=Java.type('net.minecraft.core.BlockPos'); var be=mc.level.getBlockEntity(new P(3,149,2)); return be == null ? 'no block entity' : be.getClass().getName(); })()
+expect Solar :: (function(){ var P=Java.type('net.minecraft.core.BlockPos'); var be=mc.level.getBlockEntity(new P(4,149,2)); return be == null ? 'no block entity' : be.getClass().getName(); })()
+shot mekanism1165-blocks
+# a machine's screen opens (right-click on the infuser, east of the player)
+look 270 20
+use
+wait 30
+expect Screen|GuiMetallurgic|Infuser :: mc.screen == null ? 'no screen' : mc.screen.getClass().getName()
+shot mekanism1165-infuser-gui
+js (function(){ mc.setScreen(null); return 'closed'; })()
+wait 20
+logabsent VerifyError
+logabsent NoSuchMethodError
+logabsent NoSuchFieldError
+logabsent AbstractMethodError
+logabsent Legacy 1.16.5 mod 'mekanism' cannot run here
+logabsent Legacy 1.16.5 mod 'mekanismgenerators' cannot run here

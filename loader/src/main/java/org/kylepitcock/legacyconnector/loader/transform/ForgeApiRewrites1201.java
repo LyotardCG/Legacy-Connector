@@ -175,12 +175,22 @@ public final class ForgeApiRewrites1201 {
                 // there): the wildcard rule would send the call to NeoForge's capability lookup, which knows nothing of it, so the duct had no capability
                 if (anyReceiver && call.name.equals("getCapability") && call.desc.equals(ONE_ARG_GET_CAPABILITY_DESC) && hierarchy != null
                         && !call.owner.startsWith("[") && hierarchy.declaredIn(call.owner, call.name, call.desc) == Mc1201Hierarchy.Origin.MOD) continue;
+                // the buffer rules (FriendlyByteBuf.readRegistryId(), readRegistryIdSafe(cls)) take any receiver because Forge's buffer methods came from an
+                // interface, but their helper reads a FriendlyByteBuf: a mod class of another shape with a method of that name (CodeChickenLib's PacketCustom,
+                // whose MCDataInput default reads the registry name and id) ran its own method on Forge 36; the helper cast it to the buffer
+                // (ClassCastException on every packet that read one). Only a game, NeoForge or layer owner, or a FriendlyByteBuf subclass, goes to the helper
+                if (anyReceiver && call.name.startsWith("readRegistryId") && hierarchy != null && !call.owner.startsWith("net/minecraft/")
+                        && !call.owner.startsWith("net/neoforged/") && !call.owner.startsWith("legacyconnector/")
+                        && !hierarchy.isSubclassOf(call.owner, FRIENDLY_BYTE_BUF)) continue;
                 // a super call (a mod event's own setResult that calls super.setResult) reaches the rule as a virtual call does: Event has no such method
                 boolean superCall = call.getOpcode() == Opcodes.INVOKESPECIAL && !call.name.equals("<init>");
                 String eventRule = helper == null && (call.getOpcode() == Opcodes.INVOKEVIRTUAL || superCall) ? rules.get("@event." + call.name + call.desc) : null;
                 if (eventRule != null && !call.owner.equals("net/neoforged/bus/api/ICancellableEvent")
                         && (call.owner.startsWith("net/neoforged/") || call.owner.startsWith(FACADE_EVENTS) && call.owner.contains("Event")
-                                || modEvents != null && modEvents.test(call.owner))
+                                || modEvents != null && modEvents.test(call.owner)
+                                // a forward stage's stand-in event (Forge 1.18's RenderLevelLastEvent is RenderLevelLast1182, an Event): only the
+                                // cancel flag, whose helpers answer as the stand-ins that declare it do (non-cancellable: false; ICancellableEvent: its flag)
+                                || CANCEL_METHODS.contains(call.name) && Mc1201Hierarchy.standInEvent(call.owner))
                         // a mod event class that declares the method itself (an override that also records the result): its own method is called
                         && !(hierarchy != null && !call.owner.startsWith("net/neoforged/")
                                 && hierarchy.declaredIn(call.owner, call.name, call.desc) == Mc1201Hierarchy.Origin.MOD)) {
@@ -314,7 +324,13 @@ public final class ForgeApiRewrites1201 {
     }
 
     static final String FACADE_EVENTS = "legacyconnector/v1_20_1/net/minecraftforge/";
+    /** Forge Event's cancel flag methods and getPhase ({@code @event.} rules), which also apply to a forward stage's stand-in events. */
+    private static final java.util.Set<String> CANCEL_METHODS = java.util.Set.of("setCanceled", "isCanceled", "isCancelable",
+            // Forge's Event.getPhase() (JourneyMap's HUD handler asks it on RenderGameOverlayEvent.PostLayer): NeoForge's Event and no stand-in has it
+            "getPhase");
     static final String CANCELABLE = "Lnet/minecraftforge/eventbus/api/Cancelable;";
+    /** The same annotation after the class remap, which moves the whole Forge event bus package to NeoForge's (no such annotation exists there). */
+    static final String CANCELABLE_REMAPPED = "Lnet/neoforged/bus/api/Cancelable;";
     static final String CANCELLABLE_EVENT = "net/neoforged/bus/api/ICancellableEvent";
 
     /**
@@ -326,7 +342,8 @@ public final class ForgeApiRewrites1201 {
         boolean annotated = false;
         for (var list : java.util.List.of(node.visibleAnnotations == null ? java.util.List.<org.objectweb.asm.tree.AnnotationNode>of() : node.visibleAnnotations,
                 node.invisibleAnnotations == null ? java.util.List.<org.objectweb.asm.tree.AnnotationNode>of() : node.invisibleAnnotations)) {
-            for (var a : list) if (CANCELABLE.equals(a.desc)) annotated = true;
+            // the pass runs after the remap: the annotation carries the event bus package's new name by then
+            for (var a : list) if (CANCELABLE.equals(a.desc) || CANCELABLE_REMAPPED.equals(a.desc)) annotated = true;
         }
         if (!annotated || node.interfaces.contains(CANCELLABLE_EVENT)) return false;
         node.interfaces.add(CANCELLABLE_EVENT);
@@ -373,6 +390,7 @@ public final class ForgeApiRewrites1201 {
         return helper.toLowerCase().contains("getcapability") ? CAPS : HELPERS;
     }
 
+    static final String FRIENDLY_BYTE_BUF = "net/minecraft/network/FriendlyByteBuf";
     static final String TAIL = "legacyconnector/v1_20_1/ForgeApiTail1201";
     static final String EARLY = "legacyconnector/v1_20_1/Early1201";
     static final String TAIL_CLIENT = "legacyconnector/v1_20_1/ForgeApiTailClient1201";

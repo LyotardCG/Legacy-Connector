@@ -81,6 +81,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** Binds this stack as a live view of a modern stack (see {@link #mcc$backing}). */
     public void mcc$bind(net.minecraft.world.item.ItemStack backing) {
+        mcc$shareCaps(backing);
         this.mcc$backing = backing;
         this.mcc$seenTag = stackTagCompound == null ? null : stackTagCompound.mcc$modern().copy();
     }
@@ -180,6 +181,11 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (mcc$backing != null) mcc$backing.setCount(Math.max(0, stackSize));
     }
 
+    /** Minecraft 1.9 to 1.10: replaces the stack's item. */
+    public void setItem(Item item) {
+        this.item = item;
+    }
+
     /** The item of the stack; an empty stack has the air item (mods read the registry name of any stack's item). */
     public Item getItem() {
         return item != null ? item : legacyconnector.v1_12_2.net.minecraft.init.Items.AIR;
@@ -242,15 +248,20 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /** The stored damage/metadata value (read through to a view's modern stack for damageable items). */
     public int mcc$rawDamage() {
         var b = mcc$backing;
-        if (b != null && b.isDamageableItem()) itemDamage = b.getDamageValue();
+        if (b != null && (b.isDamageableItem() || mcc$stackDurability())) itemDamage = b.getDamageValue();
         return itemDamage;
+    }
+
+    /** The item's durability depends on the stack: its damage lives in the modern stack's damage value although that item has no durability. */
+    private boolean mcc$stackDurability() {
+        return item != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(item);
     }
 
     public void mcc$setRawDamage(int damage) {
         this.itemDamage = damage;
         mcc$changed();
         var b = mcc$backing;
-        if (b != null && b.isDamageableItem()) b.setDamageValue(Math.max(0, damage));
+        if (b != null && (b.isDamageableItem() || mcc$stackDurability())) b.setDamageValue(Math.max(0, damage));
         else if (b != null && !b.isEmpty() && item != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
     }
 
@@ -311,7 +322,24 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     public boolean hasDisplayName() {
         NBTTagCompound display = getSubCompound("display");
-        return display != null && display.hasKey("Name", 8);
+        return display != null && display.hasKey("Name", 8) || mcc$modernName() != null;
+    }
+
+    /**
+     * A name given by modern code (anvil, rename command) lives in the custom name component, not in the legacy {@code display} tag; 1.12 code
+     * that checks a stack's display name (a ritual wanting a sword renamed) reads it from here (#695). Null when the stack has none.
+     */
+    public String mcc$modernName() {
+        // Forge 1.20.1: the name is in display.Name in both, but as JSON text when modern code wrote it
+        NBTTagCompound display = getSubCompound("display");
+        String text = display != null && display.hasKey("Name", 8) ? display.getString("Name") : "";
+        if (!text.startsWith("{") && !text.startsWith("\"")) return null;
+        try {
+            var name = net.minecraft.network.chat.Component.Serializer.fromJson(text);
+            return name == null ? null : name.getString();
+        } catch (com.google.gson.JsonParseException e) {
+            return null; // a legacy name that only looks like JSON
+        }
     }
 
     public ItemStack setStackDisplayName(String name) {
@@ -474,9 +502,16 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 && areItemStackShareTagsEqual(a, b);
     }
 
-    /** Whether the capability data of two stacks match (Forge); stacks here carry none apart from their tag. */
+    /**
+     * Whether the capability data of two stacks match (Forge): equal when both stacks' serializable capabilities save the same data, or
+     * neither has any.
+     */
     public boolean areCapsCompatible(ItemStack other) {
-        return true;
+        var mine = mcc$capabilities() instanceof legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher d ? d : null;
+        var theirs = other != null && other.mcc$capabilities() instanceof legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher d
+                ? d : null;
+        if (mine == null) return theirs == null || theirs.areCompatible(null);
+        return mine.areCompatible(theirs);
     }
 
     /** The modern player behind a legacy entity, when it is one in creative mode. */
@@ -551,6 +586,21 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /** Capability data handed over by {@link #copy()} (Forge: copy = serialise + deserialise the capabilities). */
     private NBTTagCompound mcc$capNbt;
 
+    /** Makes the capabilities this stack already made the ones every legacy view of {@code modern} answers with (Forge: one ItemStack object). */
+    public void mcc$shareCaps(net.minecraft.world.item.ItemStack modern) {
+        if (mcc$capabilitiesMade && mcc$capabilities != null && modern != null && !modern.isEmpty()) {
+            Object[] known = CAPS.get(modern);
+            if (known == null || known[0] != item) CAPS.put(modern, new Object[] {item, mcc$capabilities});
+        }
+    }
+
+    /** The capability providers of a modern stack that is replaced by another one standing for the same legacy stack. */
+    public static void mcc$moveCaps(net.minecraft.world.item.ItemStack from, net.minecraft.world.item.ItemStack to) {
+        if (from == to || from == null || to == null || to.isEmpty()) return;
+        Object[] known = CAPS.get(from);
+        if (known != null) CAPS.put(to, known);
+    }
+
     public void mcc$capKey(net.minecraft.world.item.ItemStack modern) {
         this.mcc$capKey = modern == null || modern.isEmpty() ? null : new java.lang.ref.WeakReference<>(modern);
     }
@@ -575,8 +625,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 if (provider == null) provider = legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidUtil.bucketCapabilities(this);
                 var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
                 java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider> attached = java.util.Map.of();
-                if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.class)) {
-                    var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent<>(ItemStack.class, this);
+                if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.Item.class)) {
+                    var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.Item(getItem(), this);
                     bus.post(event);
                     attached = event.getCapabilities();
                 }
@@ -721,6 +771,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public String getDisplayName() {
+        String renamed = mcc$modernName();
+        if (renamed != null) return renamed;
         NBTTagCompound display = getSubCompound("display");
         if (display != null && display.hasKey("Name", 8)) return display.getString("Name");
         if (item == null) return "";

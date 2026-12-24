@@ -96,7 +96,7 @@ public class NetworkManager {
         if (mcc$netHandler != null) return mcc$netHandler;
         var player = mcc$player();
         if (player != null) {
-            return new NetHandlerPlayServer((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP)
+            return legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$get$playerNetServerHandler((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP)
                     org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
         }
         if (isClientSide) return legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE;

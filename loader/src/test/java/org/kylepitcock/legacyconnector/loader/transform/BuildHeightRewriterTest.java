@@ -404,4 +404,73 @@ class BuildHeightRewriterTest implements Opcodes {
                 ALOAD + " 0", String.valueOf(GETFIELD), String.valueOf(LDC), String.valueOf(DCMPL), String.valueOf(IFLE),
                 String.valueOf(RETURN)), ops(m));
     }
+
+    /** Billund's {@code getStud}: {@code gridY = (y - ((y % 5) + 5) % 5) / 5; if (gridY < 0) return} asks the world's bottom; the remainder local is left alone. */
+    @Test
+    void blockCoordinateDerivedByDivisionIsComparedWithTheBottom() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC | ACC_STATIC, "(L" + WORLD + ";III)V");
+        m.maxLocals = 8;
+        // mod (slot 4) = ((y % 5) + 5) % 5
+        m.visitVarInsn(ILOAD, 2); m.visitInsn(ICONST_5); m.visitInsn(IREM); m.visitInsn(ICONST_5); m.visitInsn(IADD); m.visitInsn(ICONST_5); m.visitInsn(IREM);
+        m.visitVarInsn(ISTORE, 4);
+        // gridY (slot 5) = (y - mod) / 5
+        m.visitVarInsn(ILOAD, 2); m.visitVarInsn(ILOAD, 4); m.visitInsn(ISUB); m.visitInsn(ICONST_5); m.visitInsn(IDIV);
+        m.visitVarInsn(ISTORE, 5);
+        Label l = new Label();
+        m.visitVarInsn(ILOAD, 4); m.visitJumpInsn(IFLT, l);
+        m.visitVarInsn(ILOAD, 5); m.visitJumpInsn(IFLT, l);
+        m.visitInsn(RETURN);
+        m.visitLabel(l);
+        m.visitInsn(RETURN);
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        List<String> o = ops(m);
+        assertEquals(true, o.contains(helperCall("bottom")), o.toString());
+        // the remainder's own sign test stays a sign test
+        assertEquals(true, o.contains(IFLT + ""), o.toString());
+    }
+
+    @Test
+    void voidPosYShiftsThePlainZeroThreshold() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC, "()V");
+        Label out = new Label();
+        // if (this.posY < 0.0D) kill(): Galacticraft's rockets
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+        m.visitInsn(DCONST_0);
+        m.visitInsn(DCMPG);
+        m.visitJumpInsn(IFGE, out);
+        m.visitLabel(out);
+        m.visitInsn(RETURN);
+
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        assertEquals(List.of(
+                ALOAD + " 0", String.valueOf(GETFIELD), ALOAD + " 0", String.valueOf(LDC),
+                INVOKESTATIC + " shiftBottom(Llegacyconnector/v1_7_10/net/minecraft/entity/Entity;D)D",
+                String.valueOf(DCMPG), String.valueOf(IFGE), String.valueOf(RETURN)), ops(m));
+    }
+
+    /** Starminer's burning screen: {@code double y = player.getPosition(f).yCoord; if (y < -20.0D) draw red}: the threshold counts from the bottom of the viewed world. */
+    @Test
+    void voidThresholdOnTheCameraPositionHeightIsShifted() {
+        ClassNode n = node();
+        MethodNode m = method(n, ACC_PUBLIC | ACC_STATIC, "(Lmod/Placer;F)V");
+        m.maxLocals = 6;
+        Label out = new Label();
+        m.visitVarInsn(ALOAD, 0);
+        m.visitVarInsn(FLOAD, 1);
+        m.visitMethodInsn(INVOKEVIRTUAL, "mod/Placer", "getPosition", "(F)Llegacyconnector/v1_7_10/net/minecraft/util/Vec3;", false);
+        m.visitFieldInsn(GETFIELD, "legacyconnector/v1_7_10/net/minecraft/util/Vec3", "yCoord", "D");
+        m.visitVarInsn(DSTORE, 3);
+        m.visitVarInsn(DLOAD, 3);
+        m.visitLdcInsn(-20.0D);
+        m.visitInsn(DCMPG);
+        m.visitJumpInsn(IFGE, out);
+        m.visitLabel(out);
+        m.visitInsn(RETURN);
+
+        assertEquals(1, BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_7_10));
+        assertEquals(true, ops(m).contains(INVOKESTATIC + " shiftBottomView(D)D"), ops(m).toString());
+    }
 }

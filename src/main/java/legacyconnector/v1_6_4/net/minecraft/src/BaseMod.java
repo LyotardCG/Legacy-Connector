@@ -147,7 +147,18 @@ public abstract class BaseMod {
     /** The client left a server ({@code BaseMod.clientDisconnect}); the base class does nothing. */
     public void clientDisconnect(legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient handler) {}
 
-    /** A custom payload packet reached the client ({@code BaseMod.clientCustomPayload}); the base class does nothing. */
+    /** A custom payload on a channel the mod registered reached the client ({@code BaseMod.clientCustomPayload}); the base class hands it to {@link #receiveCustomPacket}. */
     public void clientCustomPayload(legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient handler,
-            legacyconnector.v1_6_4.net.minecraft.network.packet.Packet250CustomPayload packet) {}
+            legacyconnector.v1_6_4.net.minecraft.network.packet.Packet250CustomPayload packet) {
+        receiveCustomPacket(packet);
+    }
+
+    /**
+     * A custom payload on a channel the mod registered reached the server from the player of {@code handler} ({@code BaseMod.serverCustomPayload}); the base
+     * class hands it to the server build's {@code receiveCustomPacket(packet, player)}.
+     */
+    public void serverCustomPayload(legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer handler,
+            legacyconnector.v1_6_4.net.minecraft.network.packet.Packet250CustomPayload packet) {
+        receiveCustomPacket(packet, handler == null ? null : handler.playerEntity);
+    }
 }

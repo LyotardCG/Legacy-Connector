@@ -1,0 +1,43 @@
+# Pixelmon 9.1.13 (1.16.5) client setup, second batch. Each check is a generic fix; Pixelmon is the mod that showed them.
+# - ClientProxy.registerRenderers puts its own player renderer into 1.16's EntityRenderDispatcher.playerRenderers ("default", "slim"). 1.21.1's
+#   map is immutable and is built again on every reload, so the put threw UnsupportedOperationException. That stopped the rest of client setup,
+#   and the rich presence it creates later was null on join. The field is now a live view (SkinRenderers1165): the mod's renderer takes the game's
+#   place after every reload.
+# - The title screen modifier finds the vanilla buttons by translation key ("menu.online" and others): x instanceof TranslatableComponent is decided
+#   by the component's contents (ComponentTests1182), so the game's own components match.
+# - Pixelmon sets Lifecycle.EXPERIMENTAL to the stable lifecycle the Java 8 way (Field.modifiers, then Field.set on a static final): FinalFields1201.
+# - The bundled client reset library logs with FMLHandshakeHandler.LOGGER/FMLHSMARKER and adds a message to Forge's handshake channel: the facade has them.
+# - Stacks Pixelmon adds to the creative search tree (poke balls, cards) are search-only entries of the creative tabs (LegacySearchRegistry).
+# - ClientProxy.init swaps the game's server pack finder for its own (Minecraft.clientPackSource, the finder's assetIndex, the repository's
+#   sources): 1.16's finder and asset index are stand-ins over 1.21.1's pack sources (DownloadingPackFinder1165, AssetIndex1165, PackSources1165),
+#   and its own download runs as the queue's download (ServerPackDownloads1165).
+# - The title screen modifier adds buttons through Screen.addButton, opened by its access transformer: the line follows the 1.17 rename.
+# - The default server list downloads with 1.16's HttpUtil.downloadTo (HttpUtil1165).
+# Run quiet and off the system drive, e.g.
+#   SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh pixelmon1165-client
+mods: 1.16.5 Pixelmon-1.16.5-9.1.13
+data: pixelmon1165-nostarter
+cmd /gamemode creative @s
+wait 100
+expect ^renderers pixel pixel$ :: (function(){ var m=mc.getEntityRenderDispatcher().getSkinMap(); var M=Java.type('net.minecraft.client.resources.PlayerSkin$Model'); function n(r){ return r == null ? 'none' : (String(r.getClass().getName()).indexOf('PixelRenderPlayer') >= 0 ? 'pixel' : String(r.getClass().getName())); } return 'renderers ' + n(m.get(M.WIDE)) + ' ' + n(m.get(M.SLIM)); })()
+expect ^presence ok$ :: (function(){ return Java.type('com.pixelmonmod.pixelmon.client.ClientProxy').getRichPresence() != null ? 'presence ok' : 'presence null'; })()
+expect ^lifecycle stable$ :: (function(){ var L=Java.type('com.mojang.serialization.Lifecycle'); return L.experimental() === L.stable() ? 'lifecycle stable' : 'lifecycle experimental'; })()
+# the creative screen builds the tabs (1.21.1 builds them nowhere else): the search tab holds the stacks Pixelmon added
+inv
+wait 40
+expect ^search [1-9][0-9]* of [1-9][0-9]*$ :: (function(){ var R=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacySearchRegistry'); var added=R.creativeStacks(); var shown=Java.type('net.minecraft.world.item.CreativeModeTabs').searchTab().getSearchTabDisplayItems(); var IS=Java.type('net.minecraft.world.item.ItemStack'); var n=0; for (var i=0; i<added.size(); i++) { var a=added.get(i); var it=shown.iterator(); while (it.hasNext()) { if (IS.isSameItemSameComponents(it.next(), a)) { n++; break; } } } return 'search ' + n + ' of ' + added.size(); })()
+js mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.TitleScreen'))()); 'title'
+wait 40
+expect ^pixelmon button$ :: (function(){ var s=mc.screen; var it=s.children().iterator(); while (it.hasNext()) { var w=it.next(); if (w.getMessage && String(w.getMessage().getString()).length > 0 && w.getClass().getName().indexOf('pixelmon') >= 0) return 'pixelmon button'; } return 'no pixelmon button'; })()
+shot pixelmon-title
+logabsent "realmsButton" is null
+logabsent Failed to patch lifecycle fields
+logabsent does not have member field 'org.apache.logging.log4j.Logger LOGGER'
+# a failure in registerRenderers itself (the layer's attribution line names the mod's top frame); with perf mods ModernFix logs a stack through it for
+# every renderer layer added off the render thread (Pixelmon builds its player renderers in client setup, on a worker thread as in 1.16): not this
+logabsent Exception at com\.pixelmonmod\.pixelmon\.client\.ClientProxy\.registerRenderers
+logabsent getRichPresence()" is null
+logabsent IncompatibleClassChangeError:
+logabsent NoSuchMethodError:
+logabsent AbstractMethodError:
+logabsent VerifyError:

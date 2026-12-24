@@ -117,18 +117,6 @@ public final class Round10Compat {
                 type, usesSelector);
     }
 
-    /**
-     * {@code ModFileScanData.getTargets()} (Forge 1.20.1: the file's mod ids to their language loaders): 1.21.1 has no such map. Callers ask whether a
-     * file holds a mod ({@code getTargets().get(modId) != null}, Titanium's annotation scan), so the answer maps each mod id of the file to its mod info.
-     */
-    public static java.util.Map<String, Object> scanTargets(net.neoforged.neoforgespi.language.ModFileScanData data) {
-        java.util.Map<String, Object> targets = new java.util.LinkedHashMap<>();
-        if (data == null) return targets;
-        for (net.neoforged.neoforgespi.language.IModFileInfo file : data.getIModInfoData())
-            for (net.neoforged.neoforgespi.language.IModInfo mod : file.getMods()) targets.put(mod.getModId(), mod);
-        return targets;
-    }
-
     /** {@code FriendlyByteBuf.writeGameProfile(profile)}: 1.21.1 writes a profile through {@code ByteBufCodecs.GAME_PROFILE}, the same wire form. */
     public static void writeGameProfile(net.minecraft.network.FriendlyByteBuf buf, com.mojang.authlib.GameProfile profile) {
         net.minecraft.network.codec.ByteBufCodecs.GAME_PROFILE.encode(buf, profile);
@@ -196,6 +184,8 @@ public final class Round10Compat {
 
     /** {@code MapDecoration.getType()}: the legacy enum constant standing for the decoration's type (null for a type the 1.20.1 enum does not know). */
     public static LegacyMapDecorationType decorationType(net.minecraft.world.level.saveddata.maps.MapDecoration decoration) {
+        LegacyMapDecorationType own = MapDecorations1201.legacyType(decoration.type());
+        if (own != null) return own;
         for (LegacyMapDecorationType type : LegacyMapDecorationType.values()) {
             try {
                 if (type.holder().equals(decoration.type())) return type;
@@ -220,6 +210,14 @@ public final class Round10Compat {
     }
 
     // ---- stem grown blocks --------------------------------------------------------------------------------------------------------------------
+
+    /**
+     * {@code block instanceof StemGrownBlock}: a mod fruit (the stand-in) or vanilla's melon and pumpkin, which were {@code StemGrownBlock}s in 1.20.1 and
+     * are plain blocks in 1.21.1.
+     */
+    public static boolean isStemGrown(Object block) {
+        return block instanceof LegacyStemGrownBlock || block == net.minecraft.world.level.block.Blocks.MELON || block == net.minecraft.world.level.block.Blocks.PUMPKIN;
+    }
 
     /** {@code StemGrownBlock.getStem()} (the class is {@code Block} now): a mod fruit's own answer, the stem of the vanilla melon and pumpkin, null for another block. */
     public static net.minecraft.world.level.block.StemBlock stemOf(net.minecraft.world.level.block.Block block) {

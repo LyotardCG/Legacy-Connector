@@ -26,6 +26,13 @@ class HookActorStateB173Test {
         @Override public boolean OnTickInGUI(Minecraft minecraft,Screen screen){label="gui";return true;}
     }
     static class GlobalTimer {static int ticks;static void tick(){ticks++;}}
+    static class Key {static int presses;}
+    static class ArrayHook extends BaseMod {
+        static Key[] keys={new Key()};
+        static int copies;
+        @Override public String Version(){return "array";}
+        @Override public boolean OnTickInGame(Minecraft minecraft){Key[] copy=keys.clone();copies+=copy.length;return true;}
+    }
     static class PoisonHelper {
         static int poisonTime;
         static long clock;
@@ -43,7 +50,7 @@ class HookActorStateB173Test {
     }
     static class HelperHook extends BaseMod {
         @Override public String Version(){return "helper";}
-        @Override public boolean OnTickInGame(Minecraft mc){new PoisonHelper();PoisonHelper.world(mc==null?null:mc.world);PoisonHelper.tick();return true;}
+        @Override public boolean OnTickInGame(Minecraft mc){new PoisonHelper();PoisonHelper.world(mc==null?null:Minecraft.mcc$get$world(mc));PoisonHelper.tick();return true;}
     }
     static class SharedLedgerHelper {
         static final List<Double> remaining=new ArrayList<>();
@@ -60,7 +67,7 @@ class HookActorStateB173Test {
     static class LedgerHook extends BaseMod {
         static int oldHierarchyCounter;
         @Override public String Version(){return "ledger";}
-        @Override public boolean OnTickInGame(Minecraft mc){oldHierarchyCounter++;SharedLedgerHelper.world(mc==null?null:mc.world);LedgerClockCaller.tick();PoisonHelper.tick();return true;}
+        @Override public boolean OnTickInGame(Minecraft mc){oldHierarchyCounter++;SharedLedgerHelper.world(mc==null?null:Minecraft.mcc$get$world(mc));LedgerClockCaller.tick();PoisonHelper.tick();return true;}
     }
     @Test void twoActorHooksShareLedgerClockWithoutNarrowingOldHierarchyOrPurePoisonState(){
         var fields=HookActorStateB173.fields(LedgerHook.class);
@@ -179,7 +186,7 @@ class HookActorStateB173Test {
     static class LazyHelper {
         static legacyconnector.vb1_7_3.net.minecraft.world.World initializedWorld;
         static int timer;
-        static {initializedWorld=Minecraft.mcc$instance().world;InitializationObserver.initialized=true;}
+        static {initializedWorld=Minecraft.mcc$get$world(Minecraft.mcc$instance());InitializationObserver.initialized=true;}
         static void tick(){timer++;}
     }
     static class LazyHook extends BaseMod {
@@ -189,14 +196,18 @@ class HookActorStateB173Test {
     @Test void discoveryDoesNotInitializeHelpersAndFirstScalarReadUsesEstablishedWorldContext(){
         assertFalse(InitializationObserver.initialized);
         assertEquals(1,HookActorStateB173.fields(LazyHook.class).size());assertFalse(InitializationObserver.initialized);
-        var world=new legacyconnector.vb1_7_3.net.minecraft.world.World(){};var minecraft=Minecraft.mcc$instance();var previous=minecraft.world;
+        var world=new legacyconnector.vb1_7_3.net.minecraft.world.World(){};var minecraft=Minecraft.mcc$instance();var previous=Minecraft.mcc$get$world(minecraft);
         try(var context=Minecraft.mcc$context(world,null);var actor=HookActorStateB173.open(UUID.randomUUID(),List.of(LazyHook.class))){
             assertTrue(InitializationObserver.initialized);assertSame(world,LazyHelper.initializedWorld);assertEquals(0,LazyHelper.timer);
-        }finally{minecraft.world=previous;}
+        }finally{Minecraft.mcc$set$world(minecraft,previous);}
     }
     @BeforeEach void reset(){
         HookActorStateB173.clear();Original.enabled=false;Original.unreachable=false;Original.label=null;Original.counter=17;
         Original.sharedArray=new int[]{0};Original.sharedList.clear();Parent.inherited=false;GlobalTimer.ticks=0;
+    }
+    @Test void anArrayOfAHelperTypeIsNoClassToInspect(){
+        var names=HookActorStateB173.fields(ArrayHook.class).stream().map(java.lang.reflect.Field::getName).collect(java.util.stream.Collectors.toSet());
+        assertEquals(Set.of("copies"),names);
     }
     @Test void discoversOnlyHookReachableScalarWritesAcrossOriginalAncestry(){
         var names=HookActorStateB173.fields(Original.class).stream().map(java.lang.reflect.Field::getName).collect(java.util.stream.Collectors.toSet());

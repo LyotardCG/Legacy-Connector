@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * {@code Item.maxStackSize}). A write made while mods load (a mod that scales every tool's durability in its common setup) is kept and becomes the
  * item's default component in {@link ModifyDefaultComponentsEvent}, which NeoForge posts after common setup, the way a native mod changes an item's
  * defaults; a write during that event is applied at once. A read answers the value written last, else the item's component. A write after the default
- * components were built is not applied (logged once per item and field): the items' stacks already share those defaults.
+ * components were built replaces the item's default component map: stacks made from then on carry it, existing stacks keep theirs.
+ * Mods' accessor setters of those fields and of {@code isFireResistant}, {@code rarity} and {@code foodProperties} (their components) go the same way.
  */
 public final class ItemComponentFields1201 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ItemComponentFields1201");
@@ -59,8 +60,57 @@ public final class ItemComponentFields1201 {
     }
 
     public static void setInt(Field field, Object target, int value) {
-        Item item = item(field, target);
-        String name = field.getName();
+        writeInt(item(field, target), field.getName(), value);
+    }
+
+    /** A mod's accessor setter of 1.20.1 {@code Item.maxStackSize}: as a reflective write (kept until the default components are built). */
+    public static void setMaxStackSize(Item item, int value) {
+        writeInt(item, ComponentFields1201.MAX_STACK_SIZE, value);
+    }
+
+    /** A mod's accessor setter of 1.20.1 {@code Item.maxDamage}. */
+    public static void setMaxDamage(Item item, int value) {
+        writeInt(item, ComponentFields1201.MAX_DAMAGE, value);
+    }
+
+    /** A mod's accessor setter of 1.20.1 {@code Item.isFireResistant}: the fire resistant component, set or removed. */
+    public static void setFireResistant(Item item, boolean value) {
+        writeComponent(item, DataComponents.FIRE_RESISTANT, value ? net.minecraft.util.Unit.INSTANCE : null);
+    }
+
+    /** A mod's accessor setter of 1.20.1 {@code Item.rarity}: the rarity component. */
+    public static void setRarity(Item item, net.minecraft.world.item.Rarity value) {
+        writeComponent(item, DataComponents.RARITY, value);
+    }
+
+    /** A mod's accessor setter of 1.20.1 {@code Item.foodProperties}: the food component, set or removed. */
+    public static void setFoodProperties(Item item, net.minecraft.world.food.FoodProperties value) {
+        writeComponent(item, DataComponents.FOOD, value);
+    }
+
+    /** The values of other default components legacy code wrote (an absent value: removed), by item, until the default components are built. */
+    private static final Map<Item, Map<DataComponentType<?>, java.util.Optional<?>>> PENDING_COMPONENTS = new ConcurrentHashMap<>();
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static <T> void writeComponent(Item item, DataComponentType<T> type, T value) {
+        if (!applied) {
+            PENDING_COMPONENTS.computeIfAbsent(item, k -> new ConcurrentHashMap<>()).put(type, java.util.Optional.ofNullable(value));
+            return;
+        }
+        if (net.neoforged.neoforge.internal.RegistrationEvents.canModifyComponents()) {
+            DataComponentPatch.Builder b = DataComponentPatch.builder();
+            if (value == null) b.remove(type);
+            else b.set(type, value);
+            item.modifyDefaultComponentsFrom(b.build());
+            return;
+        }
+        DataComponentPatch.Builder b = DataComponentPatch.builder();
+        if (value == null) b.remove(type);
+        else b.set(type, value);
+        applyLate(item, b.build(), String.valueOf(type));
+    }
+
+    private static void writeInt(Item item, String name, int value) {
         if (!applied) {
             PENDING.computeIfAbsent(item, k -> new ConcurrentHashMap<>()).put(name, value);
             return;
@@ -70,8 +120,23 @@ public final class ItemComponentFields1201 {
                     name.equals(ComponentFields1201.MAX_STACK_SIZE) ? value : null));
             return;
         }
-        if (WARNED.add(item + "." + name)) {
-            LOG.warn("legacy code set {} of {} to {} after the default components were built; the change is not applied", name, item, value);
+        applyLate(item, patch(item, name.equals(ComponentFields1201.MAX_DAMAGE) ? value : null,
+                name.equals(ComponentFields1201.MAX_STACK_SIZE) ? value : null), name);
+    }
+
+    /**
+     * A write after the default components were built (a script mod's item modification runs after common setup): 1.20.1 kept these as plain fields that
+     * every stack read, so a late write still counted. The item's default component map is replaced as NeoForge's own modification builds it; stacks
+     * made from then on carry the change, stacks that exist already keep the defaults they were made with (logged once per item and field).
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void applyLate(Item item, DataComponentPatch patch, String what) {
+        if (patch.isEmpty()) return;
+        DataComponentMap.Builder b = DataComponentMap.builder().addAll(item.components());
+        for (Map.Entry<DataComponentType<?>, java.util.Optional<?>> e : patch.entrySet()) b.set((DataComponentType) e.getKey(), e.getValue().orElse(null));
+        item.components = b.build();
+        if (WARNED.add(item + "." + what)) {
+            LOG.info("legacy code set {} of {} after the default components were built; applied to stacks made from now on", what, item);
         }
     }
 
@@ -89,6 +154,16 @@ public final class ItemComponentFields1201 {
         }
         PENDING.clear();
         if (n > 0) LOG.info("{} item(s) took max damage or stack size written by legacy code through reflection", n);
+        int m = 0;
+        for (Map.Entry<Item, Map<DataComponentType<?>, java.util.Optional<?>>> e : PENDING_COMPONENTS.entrySet()) {
+            DataComponentPatch.Builder b = DataComponentPatch.builder();
+            for (Map.Entry<DataComponentType<?>, java.util.Optional<?>> c : e.getValue().entrySet()) put(b, c.getKey(), c.getValue());
+            DataComponentPatch patch = b.build();
+            event.modify(e.getKey(), builder -> copy(patch, builder));
+            m++;
+        }
+        PENDING_COMPONENTS.clear();
+        if (m > 0) LOG.info("{} item(s) took fire resistance, rarity or food written by legacy code", m);
     }
 
     private static DataComponentPatch patch(Item item, Integer newDamage, Integer newStack) {
@@ -106,6 +181,12 @@ public final class ItemComponentFields1201 {
             else b.set(type, e.getValue());
         }
         return b.build();
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void put(DataComponentPatch.Builder b, DataComponentType type, java.util.Optional<?> value) {
+        if (value.isPresent()) b.set(type, value.get());
+        else b.remove(type);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

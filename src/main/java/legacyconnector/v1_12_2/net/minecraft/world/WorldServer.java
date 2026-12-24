@@ -134,7 +134,10 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
         return worldTeleporter;
     }
 
+    /** Restarts the entity ticking of a world without players (vanilla stops it after 300 ticks empty): mods call it after adding entities there. */
     public void resetUpdateEntityTick() {
+        net.minecraft.server.level.ServerLevel level = server();
+        if (level != null) level.resetEmptyTime();
     }
 
     public BlockPos getSpawnCoordinate() {
@@ -283,5 +286,21 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
     public legacyconnector.v1_12_2.net.minecraft.entity.EntityTracker getEntityTracker() {
         if (mcc$tracker == null) mcc$tracker = new legacyconnector.v1_12_2.net.minecraft.entity.EntityTracker(this);
         return mcc$tracker;
+    }
+
+    /** Phantom: the chunk watchers ({@link #getPlayerChunkMap()}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.server.management.PlayerChunkMap playerChunkMap;
+
+    public static legacyconnector.v1_12_2.net.minecraft.server.management.PlayerChunkMap mcc$get$playerChunkMap(WorldServer w) {
+        return w.getPlayerChunkMap();
+    }
+
+    /** Phantom: the server ({@link #getMinecraftServer()}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server;
+
+    public static legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer mcc$get$server(WorldServer w) {
+        return w.getMinecraftServer();
     }
 }

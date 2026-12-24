@@ -49,11 +49,26 @@ public class EffectRenderer {
     public void addEffect(EntityFX fx) {
         // a tile entity or entity renderer that spawns particles while it draws runs a second time in Iris's shadow pass
         if (fx == null || org.kylepitcock.legacyconnector.compat.IrisState.compatShadowPass()) return;
-        int layer = Math.max(0, Math.min(3, fx.getFXLayer()));
+        int layer = mcc$layerOf(fx.getFXLayer());
         List<EntityFX> list = fxLayers[layer];
         if (list.size() >= MAX_PER_LAYER) list.remove(0);
         list.add(fx);
         if (mcc$DEBUG) mcc$debug(fx, layer);
+    }
+
+    /**
+     * The list a particle of this layer goes to: 0 to 3; past 3 only when a coremod steps the unlit pass through more layers
+     * ({@code CoremodSites.Client.PARTICLE_NEXT_LAYER}, which goes with the mod's own larger layer array), else the lit layer.
+     */
+    @SuppressWarnings("unchecked")
+    private int mcc$layerOf(int layer) {
+        if (layer < 0) return 0;
+        if (layer < fxLayers.length) return layer;
+        if (layer > 63 || !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PARTICLE_NEXT_LAYER.listed()) return 3;
+        List<EntityFX>[] grown = java.util.Arrays.copyOf(fxLayers, layer + 1);
+        for (int i = fxLayers.length; i < grown.length; i++) grown[i] = new ArrayList<>();
+        fxLayers = grown;
+        return layer;
     }
 
     /** {@code -Dlegacyconnector.particleDebug=true}: logs which legacy particle classes spawn within 8 blocks of the camera (class, layer, icon, count). */
@@ -158,7 +173,22 @@ public class EffectRenderer {
      */
     public void mcc$render(float partialTicks, float rx, float rxz, float rz, float ryz, float rxy, net.minecraft.client.renderer.culling.Frustum frustum,
             boolean cullBuiltIn, boolean cullMods) {
-        mcc$renderLayers(0, fxLayers.length - 1, partialTicks, rx, rxz, rz, ryz, rxy, frustum, cullBuiltIn, cullMods);
+        mcc$renderUnlit(partialTicks, rx, rxz, rz, ryz, rxy, frustum, cullBuiltIn, cullMods);
+        mcc$renderLayers(3, 3, partialTicks, rx, rxz, rz, ryz, rxy, frustum, cullBuiltIn, cullMods);
+    }
+
+    /**
+     * 1.7.10's renderParticles loop: layers 0 to 2; with a coremod stepping it ({@code PARTICLE_NEXT_LAYER}) every list the hooks step to (a mod's layer 4
+     * past the lit layer 3).
+     */
+    private void mcc$renderUnlit(float partialTicks, float rx, float rxz, float rz, float ryz, float rxy,
+            net.minecraft.client.renderer.culling.Frustum frustum, boolean cullBuiltIn, boolean cullMods) {
+        boolean stepped = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PARTICLE_NEXT_LAYER.active();
+        int end = stepped ? fxLayers.length : 3;
+        for (int layer = 0; layer < end; layer = stepped ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.nextParticleLayer(layer) : layer + 1) {
+            if (layer == 3) continue; // the lit layer is drawn by its own pass
+            mcc$renderLayers(layer, layer, partialTicks, rx, rxz, rz, ryz, rxy, frustum, cullBuiltIn, cullMods);
+        }
     }
 
     /** The culling of the frame being drawn, for renderParticles / renderLitParticles (set by the layer's particle pass). */
@@ -207,7 +237,9 @@ public class EffectRenderer {
             if (list.isEmpty()) continue;
             if (layer == 0) RenderContext.bindTexture(TextureLocations.modern(particleTextures.getResourceDomain(), particleTextures.getResourcePath()));
             if (layer == 1 || layer == 2) RenderContext.bindTexture(TextureLocations.modern(BLOCKS.getResourceDomain(), BLOCKS.getResourcePath()));
-            if (layer <= 2) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F); // renderParticles reset the colour per layer: a particle's glColor tinted the next layers
+            if (layer != 3) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F); // renderParticles reset the colour per layer: a particle's glColor tinted the next layers
+            if (layer != 3 && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PARTICLE_LAYER_TEXTURE.active())
+                org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PARTICLE_LAYER_TEXTURE.fire(layer);
             List<EntityFX> snapshot = mcc$snapshot;
             snapshot.clear();
             for (int i = 0, n = list.size(); i < n; i++) snapshot.add(list.get(i)); // (addAll copies through a new array)
@@ -237,7 +269,7 @@ public class EffectRenderer {
 
     /** 1.7.10: draws the unlit layers (0 to 2) facing the camera basis of ActiveRenderInfo. */
     public void renderParticles(Entity viewer, float partialTicks) {
-        mcc$renderLayers(0, 2, partialTicks, ActiveRenderInfo.rotationX, ActiveRenderInfo.rotationXZ, ActiveRenderInfo.rotationZ,
+        mcc$renderUnlit(partialTicks, ActiveRenderInfo.rotationX, ActiveRenderInfo.rotationXZ, ActiveRenderInfo.rotationZ,
                 ActiveRenderInfo.rotationYZ, ActiveRenderInfo.rotationXY, mcc$frameFrustum, mcc$frameCullBuiltIn, mcc$frameCullMods);
     }
 
@@ -314,6 +346,8 @@ public class EffectRenderer {
     public String getStatistics() {
         int n = 0;
         for (List<EntityFX> list : fxLayers) n += list.size();
+        var count = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PARTICLE_COUNT;
+        if (count.active() && count.replace(n, (Object) fxLayers) instanceof Number hooked) n = hooked.intValue();
         return String.valueOf(n);
     }
 }

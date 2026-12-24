@@ -55,7 +55,7 @@ public final class BiomeSourceB173 extends BiomeSource {
    LegacyModLocks.generation(LegacyModLocks.of(provider),()->{
     var manager=provider.biomeSource;
     synchronized(manager){
-     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+     var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
      var actor=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$currentPlayerContext();
      try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(provider.world,actor!=null&&actor.world==provider.world?actor:null)){
      var legacy=manager.getBiome((x<<2)+2,(z<<2)+2);
@@ -63,7 +63,7 @@ public final class BiomeSourceB173 extends BiomeSource {
      var holder=key==null?null:byKey.get(key);
      if(holder!=null)result.set(holder);
      else failure(()->new IllegalStateException("Unregistered legacy biome "+(legacy==null?"null":legacy.getClass().getName())));
-     }finally{minecraft.world=previousWorld;}
+     }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);}
     }
    });
    return result.get();

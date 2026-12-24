@@ -16,6 +16,30 @@ import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.GuiBridge;
 
 public abstract class EntityPlayer extends EntityLivingBase implements legacyconnector.v1_7_10.cpw.mods.fml.common.network.Player {
+    /** Phantom: the cloak position of the last tick, x, the modern xCloakO (redirected to {@code mcc$get$field_71091_bM}; 1.7.10 named it only field_71091_bM). */
+    @Deprecated
+    public double field_71091_bM;
+    /** Phantom: the cloak position of the last tick, y, the modern yCloakO (redirected to {@code mcc$get$field_71096_bN}; 1.7.10 named it only field_71096_bN). */
+    @Deprecated
+    public double field_71096_bN;
+    /** Phantom: the cloak position of the last tick, z, the modern zCloakO (redirected to {@code mcc$get$field_71097_bO}; 1.7.10 named it only field_71097_bO). */
+    @Deprecated
+    public double field_71097_bO;
+    /** Phantom: the cloak (chasing) position, x, the modern xCloak (redirected to {@code mcc$get$field_71094_bP}; 1.7.10 named it only field_71094_bP). */
+    @Deprecated
+    public double field_71094_bP;
+    /** Phantom: the cloak (chasing) position, y, the modern yCloak (redirected to {@code mcc$get$field_71095_bQ}; 1.7.10 named it only field_71095_bQ). */
+    @Deprecated
+    public double field_71095_bQ;
+    /** Phantom: the cloak (chasing) position, z, the modern zCloak (redirected to {@code mcc$get$field_71085_bR}; 1.7.10 named it only field_71085_bR). */
+    @Deprecated
+    public double field_71085_bR;
+    /** Phantom: the walking bob of the camera, the modern {@code bob} (redirected to {@code mcc$get$cameraYaw}). */
+    @Deprecated
+    public float cameraYaw;
+    /** Phantom: the walking bob of the last tick, the modern {@code oBob}. */
+    @Deprecated
+    public float prevCameraYaw;
     /** Phantom: redirected to {@link #mcc$get$eyeHeight}/{@link #mcc$set$eyeHeight} (Forge's field; mods change it, Thermal Dynamics' ducts). */
     @Deprecated
     public float eyeHeight;
@@ -33,6 +57,16 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         if (p.mcc$entity != null && !Float.isNaN(v)) {
             org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setEyeHeight(p.mcc$entity, 1.62F + (v - p.getDefaultEyeHeight()));
         }
+    }
+
+    /**
+     * How far the modern player's standing eye was moved for a mod's {@link #eyeHeight} (0 when no mod set one, or when the size bridge is not
+     * linked and the modern eye stays where it was).
+     */
+    public float mcc$appliedEyeChange() {
+        if (Float.isNaN(mcc$eyeHeightOverride) || mcc$entity == null
+                || !org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.appliesEyeHeight()) return 0.0F;
+        return mcc$eyeHeightOverride - getDefaultEyeHeight();
     }
 
     /**
@@ -105,6 +139,72 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
 
     public Player mcc$player() {
         return (Player) mcc$entity;
+    }
+
+    // ------------------------------------------------------------------ cloak and camera bob (capes drawn by mods follow the player with these)
+
+    public static double mcc$get$field_71091_bM(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.xCloakO : 0.0D;
+    }
+
+    public static void mcc$set$field_71091_bM(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.xCloakO = v;
+    }
+
+    public static double mcc$get$field_71096_bN(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.yCloakO : 0.0D;
+    }
+
+    public static void mcc$set$field_71096_bN(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.yCloakO = v;
+    }
+
+    public static double mcc$get$field_71097_bO(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.zCloakO : 0.0D;
+    }
+
+    public static void mcc$set$field_71097_bO(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.zCloakO = v;
+    }
+
+    public static double mcc$get$field_71094_bP(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.xCloak : 0.0D;
+    }
+
+    public static void mcc$set$field_71094_bP(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.xCloak = v;
+    }
+
+    public static double mcc$get$field_71095_bQ(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.yCloak : 0.0D;
+    }
+
+    public static void mcc$set$field_71095_bQ(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.yCloak = v;
+    }
+
+    public static double mcc$get$field_71085_bR(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.zCloak : 0.0D;
+    }
+
+    public static void mcc$set$field_71085_bR(EntityPlayer p, double v) {
+        if (p.mcc$entity instanceof Player m) m.zCloak = v;
+    }
+
+    public static float mcc$get$cameraYaw(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.bob : 0.0F;
+    }
+
+    public static void mcc$set$cameraYaw(EntityPlayer p, float v) {
+        if (p.mcc$entity instanceof Player m) m.bob = v;
+    }
+
+    public static float mcc$get$prevCameraYaw(EntityPlayer p) {
+        return p.mcc$entity instanceof Player m ? m.oBob : 0.0F;
+    }
+
+    public static void mcc$set$prevCameraYaw(EntityPlayer p, float v) {
+        if (p.mcc$entity instanceof Player m) m.oBob = v;
     }
 
     public static legacyconnector.v1_7_10.net.minecraft.inventory.Container mcc$get$inventoryContainer(EntityPlayer p) {
@@ -215,7 +315,10 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     public void addExhaustion(float amount) {
-        mcc$player().causeFoodExhaustion(amount);
+        // a swapped player's modern causeFoodExhaustion asks this method: the guard lets the base's call through to the vanilla rule
+        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.EXHAUSTION)) {
+            mcc$player().causeFoodExhaustion(amount);
+        }
     }
 
     public void addExperience(int amount) {
@@ -552,14 +655,16 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         addStat(stat, 1);
     }
 
-    private static final String ACHIEVEMENTS_TAG = "legacyconnector_achievements";
+    /** The record's key; the record itself is Achievements1710's (under PlayerPersisted, kept through death). */
+    private static final String ACHIEVEMENTS_TAG = org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.RECORD_TAG;
 
     /** Achievements earned are remembered in the player's persistent data; other stats count in the modern statistics. */
     public boolean hasAchievementUnlocked(legacyconnector.v1_7_10.net.minecraft.stats.Achievement achievement) {
-        var data = mcc$player().getPersistentData();
-        if (data.contains(ACHIEVEMENTS_TAG, 9)) {
-            for (var tag : data.getList(ACHIEVEMENTS_TAG, 8)) if (tag.getAsString().equals(achievement.statId)) return true;
+        if (achievement.mcc$advancement != null) {
+            return org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.advancementDone(achievement.mcc$advancement,
+                    mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp ? sp : null);
         }
+        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.recorded(mcc$player(), achievement.statId)) return true;
         return mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp
                 && Boolean.TRUE.equals(org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.vanillaUnlocked(sp, achievement));
     }
@@ -581,10 +686,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
             }
             return;
         }
-        var data = mcc$player().getPersistentData();
-        var list = data.getList(ACHIEVEMENTS_TAG, 8);
-        list.add(net.minecraft.nbt.StringTag.valueOf(achievement.statId));
-        data.put(ACHIEVEMENTS_TAG, list);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.record(mcc$player(), achievement.statId);
         if (mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
             // the generated advancement announces it (vanilla toast and chat line); vanilla's own achievements are the game's
             // advancements already. Only an achievement without an advancement keeps 1.7.10's line, in chat.

@@ -5,6 +5,7 @@ holder and unwraps it), a renamed one is listed for manual curation.
 
 usage: gen_mc_fields_1201.py <gap-report.txt> <neoforge-merged.jar>   (prints rows to stdout; review before pasting into mc-fields.tsv)
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import re, struct, sys, zipfile
 
 

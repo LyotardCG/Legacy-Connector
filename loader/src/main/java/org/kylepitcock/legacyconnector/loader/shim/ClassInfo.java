@@ -24,6 +24,31 @@ public final class ClassInfo {
     public String[] originalSupers;
     /** The name the class has in its own jar before translation (a default-package class is renamed into a package), set like {@link #originalSupers}. */
     public String originalName;
+    /**
+     * For a mixin accessor interface of a 1.20.1 peer jar: the accessors and invokers its own translation stands in (they leave the interface, or the interface
+     * its config), keyed {@code owner.name+desc} to the helper, in the forms of {@code Mixin1201.Stats.standIns} and {@code instanceStandIns}. Another jar
+     * of the set that calls them (an add-on calling its base mod's accessor) redirects its calls the same way. Empty for every other class.
+     */
+    public final Map<String, String> staticStandIns = new HashMap<>();
+    public final Map<String, String> instanceStandIns = new HashMap<>();
+    /**
+     * Invokers of a peer jar's mixin accessor interface that its translation re-declares with the 1.21.1 descriptor ({@code Mixin1201.Reshaped}, encoded):
+     * {@code owner.name+oldDesc} to "newDesc|old index per new parameter|supplier per new parameter". Another jar's calls go through the same bridge.
+     */
+    public final Map<String, String> reshapedInvokers = new HashMap<>();
+    /**
+     * For a class of an in-place (Forge 1.16.5 to 1.20.1) peer jar: its own methods that its translation renamed because they collided with a game method
+     * the class calls by SRG id ({@code SelfCallCollisions}), as {@code name+desc} in the jar's names before translation. Another jar of the set that calls
+     * or overrides them follows the rename. Empty for every other class.
+     */
+    public final java.util.Set<String> selfCallRenamed = new java.util.HashSet<>();
+    /**
+     * For a mixin class of a peer jar: the classes it targets, and the methods it declares that are not {@code @Shadow} ({@code name+desc}). Those
+     * members exist on the targets once Mixin has run, so another jar of the set calling them (an add-on calling KubeJS's {@code Player.kjs$getData()})
+     * links. Empty for every other class.
+     */
+    public List<String> mixinTargets = List.of();
+    public java.util.Set<String> mixinMethods = java.util.Set.of();
 
     public ClassInfo(String name, String superName, List<String> interfaces, int access) {
         this.name = name;

@@ -54,6 +54,52 @@ public final class PredicateCompat {
         return new ItemPredicate(set, count == null ? MinMaxBounds.Ints.ANY : count, DataComponentPredicate.EMPTY, subs);
     }
 
+    // ---- the old fields, read back from the record (access rows of mc-calls.tsv; Mekanism reads them by name to rebuild loot predicates) ----------
+
+    /** 1.20.1's {@code ItemPredicate.tag}: the item tag the predicate's set is, or null for a set of items or none. */
+    public static TagKey<Item> itemPredicateTag(ItemPredicate predicate) {
+        return predicate.items().flatMap(set -> set instanceof HolderSet.Named<Item> named ? Optional.of(named.key()) : Optional.empty()).orElse(null);
+    }
+
+    /** 1.20.1's {@code ItemPredicate.items}: the items of a set that is not a tag, or null (no set, or a tag). */
+    public static Set<Item> itemPredicateItems(ItemPredicate predicate) {
+        Optional<HolderSet<Item>> set = predicate.items();
+        if (set.isEmpty() || set.get() instanceof HolderSet.Named<Item>) return null;
+        Set<Item> out = new java.util.LinkedHashSet<>();
+        for (var holder : set.get()) out.add(holder.value());
+        return out;
+    }
+
+    /** {@code ItemPredicate.durability}: the bounds of its damage sub-predicate, or ANY. */
+    public static MinMaxBounds.Ints itemPredicateDurability(ItemPredicate predicate) {
+        return predicate.subPredicates().get(ItemSubPredicates.DAMAGE) instanceof ItemDamagePredicate damage ? damage.durability() : MinMaxBounds.Ints.ANY;
+    }
+
+    /** {@code ItemPredicate.enchantments}: the enchantment predicates of its enchantments sub-predicate, or none ({@code EnchantmentPredicate.NONE}). */
+    public static EnchantmentPredicate[] itemPredicateEnchantments(ItemPredicate predicate) {
+        return enchantmentsOf(predicate.subPredicates().get(ItemSubPredicates.ENCHANTMENTS));
+    }
+
+    /** {@code ItemPredicate.storedEnchantments}: those of its stored enchantments sub-predicate (an enchanted book's), or none. */
+    public static EnchantmentPredicate[] itemPredicateStoredEnchantments(ItemPredicate predicate) {
+        return enchantmentsOf(predicate.subPredicates().get(ItemSubPredicates.STORED_ENCHANTMENTS));
+    }
+
+    private static EnchantmentPredicate[] enchantmentsOf(ItemSubPredicate sub) {
+        return sub instanceof ItemEnchantmentsPredicate e ? e.enchantments().toArray(new EnchantmentPredicate[0]) : enchantmentNone();
+    }
+
+    /** {@code ItemPredicate.potion}: the one potion its potions sub-predicate names, or null (none, or several: the old field held one). */
+    public static Potion itemPredicatePotion(ItemPredicate predicate) {
+        if (!(predicate.subPredicates().get(ItemSubPredicates.POTIONS) instanceof ItemPotionsPredicate potions) || potions.potions().size() != 1) return null;
+        return potions.potions().get(0).value();
+    }
+
+    /** {@code ItemPredicate.nbt}: the NBT predicate of its custom data sub-predicate, or ANY. */
+    public static NbtPredicate itemPredicateNbt(ItemPredicate predicate) {
+        return predicate.subPredicates().get(ItemSubPredicates.CUSTOM_DATA) instanceof ItemCustomDataPredicate data ? data.value() : nbtAny();
+    }
+
     /** {@code NbtPredicate.ANY}: matches every tag. */
     public static NbtPredicate nbtAny() {
         return new NbtPredicate(new CompoundTag());

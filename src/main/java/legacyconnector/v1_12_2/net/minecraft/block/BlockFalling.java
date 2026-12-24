@@ -21,7 +21,7 @@ public class BlockFalling extends Block {
     }
 
     private void mcc$scheduleFall(World world, BlockPos pos) {
-        var level = world == null ? null : world.mcc$level();
+        // through the accessor only: during generation it is the region, whose scheduled ticks go to the proto chunk (the real level is never read)
         var access = world == null ? null : world.mcc$access();
         if (access != null && mcc$modern instanceof net.minecraft.world.level.block.Block modern) access.scheduleTick(pos.mcc$modern(), modern, tickRate(world));
     }

@@ -76,9 +76,10 @@ def main(tsrg):
         elif why != 'blank':
             skipped.append(why)
     text = open(FORGE, encoding='utf-8').read()
+    tail = text[text.index(END) + len(END):].strip('\n') if END in text else ''  # hand-written entries below the section stay
     if BEGIN in text:
         text = text[:text.index(BEGIN)].rstrip('\n') + '\n'
-    text += '\n'.join([BEGIN] + sorted(set(out)) + [END]) + '\n'
+    text += '\n'.join([BEGIN] + sorted(set(out)) + [END] + ([tail] if tail else [])) + '\n'
     open(FORGE, 'w', encoding='utf-8', newline='\n').write(text)
     print(f'{len(set(out))} entries written, {len(skipped)} upstream entries have no 1.20.1 member')
     for s in skipped:

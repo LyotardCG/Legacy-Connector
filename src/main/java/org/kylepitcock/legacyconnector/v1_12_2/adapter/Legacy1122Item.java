@@ -5,8 +5,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** The modern item for one metadata variant of a 1.12.2 item. */
-public class Legacy1122Item extends net.minecraft.world.item.Item {
-    private final Item legacy;
+public class Legacy1122Item extends net.minecraft.world.item.Item implements CustomUseAction1122 {
+    /** Volatile: a registry override rebinds it ({@link #mcc$rebind}). */
+    private volatile Item legacy;
     private final int meta;
 
     public Legacy1122Item(Item legacy, int meta, Properties properties) {
@@ -19,6 +20,12 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
         return legacy;
     }
 
+    /** A registry override (1.12's ForgeRegistry) put another legacy item where this one's was: this modern item now runs it. */
+    public void mcc$rebind(Item replacement) {
+        this.legacy = replacement;
+        this.callbacks = null;
+    }
+
     public int meta() {
         return meta;
     }
@@ -26,6 +33,27 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     @Override
     public String getDescriptionId() {
         return legacy.getUnlocalizedName() + ".name";
+    }
+
+    /**
+     * The stack's key as 1.12's getItemStackDisplayName looked it up: getUnlocalizedNameInefficiently (a subtype's own key, an
+     * ItemBlock that names itself after its block's namespaced key), so vanilla and native code translating the stack find the mod's text.
+     */
+    @Override
+    public String getDescriptionId(ItemStack stack) {
+        String key = stackKey(legacy, stack);
+        return key != null ? key : getDescriptionId();
+    }
+
+    /** The key 1.12 named a stack of {@code legacy} by ({@code getUnlocalizedNameInefficiently} + ".name"), or null when it gives none. */
+    static String stackKey(legacyconnector.v1_12_2.net.minecraft.item.Item legacy, ItemStack stack) {
+        try {
+            var legacyStack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack);
+            String name = legacyStack == null || legacyStack.isEmpty() ? null : legacy.getUnlocalizedNameInefficiently(legacyStack);
+            return name == null || name.isEmpty() ? null : name + ".name";
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     @Override
@@ -46,7 +74,7 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
 
     // ------------------------------------------------------------------ hooks the legacy item overrides (see ItemCallbacks1122)
 
-    private ItemCallbacks1122 callbacks;
+    private volatile ItemCallbacks1122 callbacks;
 
     private ItemCallbacks1122 cb() {
         var c = callbacks;
@@ -102,6 +130,11 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) {
         var modern = super.getUseAnimation(stack);
         return cb().useAction ? cb().useAction(stack, modern) : modern;
+    }
+
+    @Override
+    public boolean legacyconnector$customUseAction(ItemStack stack) {
+        return cb().useAction && cb().customUseAction(stack);
     }
 
     /**
@@ -333,9 +366,63 @@ public class Legacy1122Item extends net.minecraft.world.item.Item {
     }
 
     @Override
+    public net.minecraft.network.chat.Component getHighlightTip(ItemStack stack, net.minecraft.network.chat.Component displayName) {
+        return cb().highlightTip ? cb().highlightTip(stack, displayName) : super.getHighlightTip(stack, displayName);
+    }
+
+    /** The legacy item's own font for this stack (Forge's getFontRenderer), or null for the game's. */
+    public legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer mcc$fontRenderer(ItemStack stack) {
+        return cb().fontRenderer ? cb().fontRenderer(stack) : null;
+    }
+
+    @Override
+    public String getCreatorModId(ItemStack stack) {
+        String id = cb().creatorModId ? cb().creatorModId(stack) : null;
+        return id != null ? id : super.getCreatorModId(stack);
+    }
+
+    @Override
     public boolean isFoil(ItemStack stack) {
         boolean modern = super.isFoil(stack);
         return cb().effect ? cb().effect(stack, modern) : modern;
+    }
+
+    /** Reading a stack-dependent maximum converts the stack, which reads its damage: nested reads answer the component's value. */
+    private static final ThreadLocal<Boolean> READING_MAX = new ThreadLocal<>();
+
+    private boolean stackDurability() {
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(legacy);
+    }
+
+    /** A stack-dependent maximum ({@code Item.getMaxDamage(ItemStack)} of the legacy item): Tinkers' tools read theirs from their stats. */
+    @Override
+    public int getMaxDamage(ItemStack stack) {
+        if (!stackDurability() || READING_MAX.get() != null) return super.getMaxDamage(stack);
+        READING_MAX.set(Boolean.TRUE);
+        try {
+            return Math.max(0, legacy.getMaxDamage(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack)));
+        } catch (RuntimeException | LinkageError e) {
+            return super.getMaxDamage(stack);
+        } finally {
+            READING_MAX.remove();
+        }
+    }
+
+    /** With a stack-dependent maximum the damage is kept as the legacy item set it: 1.12 stored it as it was, the legacy item clamps it itself. */
+    @Override
+    public int getDamage(ItemStack stack) {
+        if (!stackDurability()) return super.getDamage(stack);
+        return stack.getTag() == null ? 0 : Math.max(0, stack.getTag().getInt("Damage"));
+    }
+
+    @Override
+    public void setDamage(ItemStack stack, int damage) {
+        if (!stackDurability()) {
+            super.setDamage(stack, damage);
+            return;
+        }
+        if (damage > 0) stack.getOrCreateTag().putInt("Damage", damage);
+        else stack.removeTagKey("Damage");
     }
 
     @Override

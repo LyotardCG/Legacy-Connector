@@ -51,7 +51,7 @@ class ArchiveAuditTests(unittest.TestCase):
             (source / 'changed.zip').write_bytes(archive_bytes({'net/minecraft/client/Minecraft.class': changed}))
             (source / 'broken.zip').write_bytes(b'')
             with contextlib.redirect_stdout(io.StringIO()): audit.run(source, root / 'out')
-            result = json.loads((root / 'out/inventory.json').read_text())
+            result = json.loads((root / 'out/inventory.json').read_text(encoding="utf-8"))
             rows = {u['archive']: u for u in result['units']}
             self.assertEqual(rows['changed.zip']['status'], 'base-class-replacements')
             self.assertEqual(rows['original.zip']['unchanged_vanilla'], ['net/minecraft/client/Minecraft'])
@@ -62,7 +62,7 @@ class ArchiveAuditTests(unittest.TestCase):
             game = Path(temp)
             (game / 'test.log').write_text('b1.7.3 mod Example constructed\n'
                 'java.lang.ClassNotFoundException: example.Dependency\n'
-                'B1.7.3 GUI TEST: 0 failed;\nBUILD SUCCESSFUL\n')
+                'B1.7.3 GUI TEST: 0 failed;\nBUILD SUCCESSFUL\n', encoding="utf-8")
             manifest = {}
             with contextlib.redirect_stdout(io.StringIO()): status = isolated.assess(game, manifest, 0)
             self.assertEqual(status, 1)
@@ -75,7 +75,7 @@ class ArchiveAuditTests(unittest.TestCase):
             report = {'summary': {'input': str(directory)},
                       'files': [{'path': 'mod.zip', 'sha256': 'wrong'}],
                       'units': [{'archive': 'mod.zip', 'root': '', 'status': 'no-base-class-replacements', 'dynamic_patch_references': []}]}
-            inventory = directory / 'inventory.json'; inventory.write_text(json.dumps(report))
+            inventory = directory / 'inventory.json'; inventory.write_text(json.dumps(report), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, 'changed since audit'):
                 isolated.stage(inventory, 'mod.zip', '', 'test')
 
@@ -83,12 +83,12 @@ class ArchiveAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             game = Path(temp)
             log = 'b1.7.3 mod Core 1.0 constructed\nB1.7.3 GUI TEST: 0 failed;\nBUILD SUCCESSFUL\n'
-            (game / 'test.log').write_text(log)
+            (game / 'test.log').write_text(log, encoding="utf-8")
             manifest = {'entrypoints': ['mod_Core', 'mod_Energy']}
             with contextlib.redirect_stdout(io.StringIO()): status = isolated.assess(game, manifest, 0)
             self.assertEqual(status, 1)
             self.assertEqual(manifest['missing_entrypoints'], ['Energy'])
-            (game / 'test.log').write_text(log + 'b1.7.3 mod Energy 1.0 constructed\n')
+            (game / 'test.log').write_text(log + 'b1.7.3 mod Energy 1.0 constructed\n', encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()): status = isolated.assess(game, manifest, 0)
             self.assertEqual(status, 0)
 
@@ -102,7 +102,7 @@ class ArchiveAuditTests(unittest.TestCase):
                             'B1.7.3 RECIPE COUNT TEST failed for example:recipe']:
                 with self.subTest(failure=failure):
                     (game / 'test.log').write_text('b1.7.3 mod Example 1.0 constructed\n' + failure +
-                                                 '\nB1.7.3 GUI TEST: 0 failed;\nBUILD SUCCESSFUL\n')
+                                                 '\nB1.7.3 GUI TEST: 0 failed;\nBUILD SUCCESSFUL\n', encoding="utf-8")
                     manifest = {'entrypoints': ['mod_Example']}
                     with contextlib.redirect_stdout(io.StringIO()): status = isolated.assess(game, manifest, 0)
                     self.assertEqual(status, 1)

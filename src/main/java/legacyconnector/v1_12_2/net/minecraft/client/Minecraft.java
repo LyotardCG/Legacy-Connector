@@ -48,7 +48,9 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public legacyconnector.v1_12_2.net.minecraft.entity.Entity pointedEntity;
 
     public FontRenderer fontRenderer = CLIENT ? FontRenderer.mcc$INSTANCE : null;
-    public FontRenderer standardGalacticFontRenderer = CLIENT ? FontRenderer.mcc$INSTANCE : null;
+    /** 1.12's enchanting-table alphabet: a renderer on the game's own Standard Galactic sheet (mods write hidden names with it). */
+    public FontRenderer standardGalacticFontRenderer = CLIENT
+            ? new FontRenderer(null, new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("textures/font/ascii_sga.png"), null, false) : null;
     /** The mods' particles (ticked and drawn by the layer). */
     public final legacyconnector.v1_12_2.net.minecraft.client.particle.ParticleManager effectRenderer = CLIENT ? new legacyconnector.v1_12_2.net.minecraft.client.particle.ParticleManager() : null;
     public legacyconnector.v1_12_2.net.minecraft.client.multiplayer.PlayerControllerMP playerController =
@@ -59,8 +61,26 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         return legacyconnector.v1_12_2.net.minecraft.client.resources.LanguageManager.mcc$INSTANCE;
     }
 
+    /** Phantom: the toast overlay, as {@link #getToastGui()} gives it. */
+    @Deprecated
+    private legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast toastGui;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast mcc$get$toastGui(Minecraft mc) {
+        return mc.getToastGui();
+    }
+
+    /** A mod's own toast stack replaces the game's (1.12.2's stack runs in place of the modern one, {@code GuiToast.mcc$install}). */
+    public static void mcc$set$toastGui(Minecraft mc, legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast value) {
+        legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$install(value);
+    }
+
+    /** The tutorial (1.12.2's, over the modern one; see {@link legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial}). */
+    public legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial getTutorial() {
+        return legacyconnector.v1_12_2.net.minecraft.client.tutorial.Tutorial.mcc$instance();
+    }
+
     public legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast getToastGui() {
-        return legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$INSTANCE;
+        return legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.GuiToast.mcc$current();
     }
 
     /** The game directory (mods build paths from it). */
@@ -267,11 +287,16 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
-        return mc().screen == null && mc().mouseHandler.isMouseGrabbed();
+        // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylepitcock.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
+    /** The modern game's focus is its mouse grab (no screen open): a write grabs or releases it. */
     public static void mcc$set$inGameHasFocus(Minecraft m, boolean focus) {
-        // the game owns the mouse grab; setIngameFocus/setIngameNotInFocus do the switching
+        var mc = mc();
+        if (mc == null || mc.mouseHandler == null || focus == mc.mouseHandler.isMouseGrabbed()) return;
+        if (!focus) mc.mouseHandler.releaseMouse();
+        else if (mc.screen == null) mc.mouseHandler.grabMouse();
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.entity.Entity mcc$get$pointedEntity(Minecraft m) {

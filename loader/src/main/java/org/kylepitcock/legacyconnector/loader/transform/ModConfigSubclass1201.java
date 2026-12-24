@@ -74,8 +74,30 @@ final class ModConfigSubclass1201 {
                 }
             }
         }
-        if (!subclasses.isEmpty()) widenOwnConfigParameters(nodes);
+        if (!subclasses.isEmpty()) {
+            widenOwnConfigParameters(nodes);
+            convertConfigReturns(nodes);
+        }
         return subclasses.size();
+    }
+
+    /**
+     * The jar's methods that return a {@code ModConfig} (a library's factory that makes its own config object, adds it to the container and returns
+     * it) return the FML config of the value ({@code LegacyModConfig.modConfigOf}: the registered config, or one with the same type, spec and file).
+     * A moved subclass is no {@code ModConfig}, and the verifier rejected the method ("Bad return type"). A real {@code ModConfig} passes unchanged.
+     */
+    static void convertConfigReturns(List<ClassNode> nodes) {
+        String ret = ")L" + MOD_CONFIG + ";";
+        for (ClassNode n : nodes) {
+            for (MethodNode m : n.methods) {
+                if (m.instructions == null || !m.desc.endsWith(ret)) continue;
+                for (AbstractInsnNode in : m.instructions.toArray()) {
+                    if (in.getOpcode() == Opcodes.ARETURN) {
+                        m.instructions.insertBefore(in, new MethodInsnNode(Opcodes.INVOKESTATIC, LEGACY, "modConfigOf", "(Ljava/lang/Object;)L" + MOD_CONFIG + ";", false));
+                    }
+                }
+            }
+        }
     }
 
     /**

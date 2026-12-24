@@ -16,6 +16,7 @@ class is bucketed against the 1.7.10 shim source tree (src/main/java/legacyconne
 "present" is a lower bound for "will link": the loader also synthesizes API classes missing from the shim.
 Plus the numeric-id API, the old network API and the old lifecycle annotations (see the sets below).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, json, os, re, struct, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -364,7 +365,7 @@ def main():
         out['per_jar'][j] = dict(classes=p['classes'], buckets=dict(d), numeric=dict(p['numeric']), ann={k: v for k, v in p['ann'].items()},
                                  net=sorted(c for c in p['refs'] if c in NET_CLASSES))
     if a.json:
-        json.dump(out, open(a.json, 'w'), indent=1)
+        json.dump(out, open(a.json, 'w', encoding="utf-8"), indent=1)
     emit(a, out, per, bk, users, uses)
 
 

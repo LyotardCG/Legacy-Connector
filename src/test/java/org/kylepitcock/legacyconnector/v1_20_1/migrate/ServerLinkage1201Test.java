@@ -38,6 +38,7 @@ class ServerLinkage1201Test {
             "LegacyBookAccess", // BookViewScreen.BookAccess (client screen API)
             "LegacyBookAccess$Wrapped",
             "LegacyMultipartBuilder", // MultipartModelData.Builder (client model data)
+            "LegacySkins", // SkinManager calls (client skin API)
             "LegacySearchRegistry"); // client SearchRegistry
 
     private static boolean clientName(String name) {

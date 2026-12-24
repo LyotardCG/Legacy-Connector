@@ -5,10 +5,11 @@ usage: python3 tools/dev/fetch_test_mods_1122.py        (run from the repository
 
 The jars are only for local link checks and server tests: test-mods/ is gitignored, never commit or redistribute them.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import hashlib, json, os, urllib.request
 
 UA = {"User-Agent": "KyleBeep/legacy-connector-linkcheck"}
-manifest = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-mods-1.12.2.json")))
+manifest = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-mods-1.12.2.json"), encoding="utf-8"))
 for e in manifest:
     dest = os.path.join(e["folder"], e["file"])
     if os.path.exists(dest) or "url" not in e:

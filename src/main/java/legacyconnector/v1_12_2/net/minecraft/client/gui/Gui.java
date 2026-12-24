@@ -112,7 +112,22 @@ public class Gui {
 
     public static void drawModalRectWithCustomSizedTexture(int x, int y, float u, float v, int width, int height, float textureWidth, float textureHeight) {
         var gui = RenderContext.gui();
-        if (gui != null) gui.blit(RenderContext.texture(), x, y, u, v, width, height, (int) textureWidth, (int) textureHeight);
+        if (gui != null) {
+            gui.blit(RenderContext.texture(), x, y, u, v, width, height, (int) textureWidth, (int) textureHeight);
+            return;
+        }
+        // outside a gui frame (an item or entity renderer drawing a flat image in the world, as MDX's spear does): 1.12's immediate quad
+        // at the current matrix, with the bound texture
+        float f = 1.0F / textureWidth;
+        float f1 = 1.0F / textureHeight;
+        var tessellator = legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator.getInstance();
+        var buffer = tessellator.getBuffer();
+        buffer.begin(7, legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.DefaultVertexFormats.POSITION_TEX);
+        buffer.pos(x, y + height, 0.0D).tex(u * f, (v + height) * f1).endVertex();
+        buffer.pos(x + width, y + height, 0.0D).tex((u + width) * f, (v + height) * f1).endVertex();
+        buffer.pos(x + width, y, 0.0D).tex((u + width) * f, v * f1).endVertex();
+        buffer.pos(x, y, 0.0D).tex(u * f, v * f1).endVertex();
+        tessellator.draw();
     }
 
     public static void drawScaledCustomSizeModalRect(int x, int y, float u, float v, int uWidth, int vHeight, int width, int height, float tileWidth, float tileHeight) {

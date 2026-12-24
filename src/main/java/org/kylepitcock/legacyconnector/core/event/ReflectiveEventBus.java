@@ -72,7 +72,7 @@ public final class ReflectiveEventBus {
             int z = k.indexOf('\u0000');
             now.add(k);
             org.kylepitcock.legacyconnector.core.degraded.Degraded.set(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.EVENT_NEVER_POSTED,
-                    k.substring(0, z), k.substring(z + 1), e.getValue(), () -> "subscribed (handlers listed as the count) but the layer never posted this event");
+                    k.substring(0, z), k.substring(z + 1), e.getValue(), () -> "subscribed (handlers listed as the count) and not posted during this session: what triggers it may not have happened while the game ran (a respawn, a dimension change, bone meal), or the layer has no source for it");
         }
         for (String old : NEVER_POSTED_KEYS) {
             if (!now.contains(old)) {
@@ -587,6 +587,24 @@ public final class ReflectiveEventBus {
         List<ListenerView> out = new ArrayList<>();
         for (Listener l : dispatchCache.computeIfAbsent(eventType, this::collect)) {
             out.add(new ListenerView(l.name, l.priority, l.owner, event -> {
+                try {
+                    l.handle.invoke(event);
+                } catch (RuntimeException | Error e) {
+                    throw e;
+                } catch (Throwable t) {
+                    throw new RuntimeException(t);
+                }
+            }));
+        }
+        return out;
+    }
+
+    /** Every registered object (a {@link Class} for static handlers) with its listeners, in registration order: Forge's {@code listeners} map as legacy code reads it. */
+    public synchronized Map<Object, List<ListenerView>> listenersByOwner() {
+        Map<Object, List<ListenerView>> out = new java.util.LinkedHashMap<>();
+        for (Listener l : listeners) {
+            if (l.owner == null) continue;
+            out.computeIfAbsent(l.owner, k -> new ArrayList<>()).add(new ListenerView(l.name, l.priority, l.owner, event -> {
                 try {
                     l.handle.invoke(event);
                 } catch (RuntimeException | Error e) {

@@ -1,0 +1,21 @@
+# Too Much TNT 1.7.10 (#694): the house TNTs (House, Wood House, Brick House) build a house where they go off instead of a crater. The mod builds
+# only where the block at y 0 of the column is an opaque cube (ExplosionHouseTNT.doExplosionB: world.getBlock(x, 0, z).isOpaqueCube(), 1.7.10's
+# bedrock floor); a 1.21 superflat world is all below y 0 (bedrock at -64, ground at -61), so y 0 is air there. Checks: a House TNT lit on the
+# ground at y -60 and one on a stone pad at y 100 each leave cobblestone walls (the low one off the column x=0 z=0, where the legacy view
+# already answered bedrock at y 0). Before the loader's WorldFloorReadRewriter neither house was built. Run quiet, e.g.
+#   SEARCH_EXTRA=<test jars>/issue694 tools/dev/verify-client.sh toomuchtnt1710-house
+mods: 1.7.10 Too-Much-TNT-Mod-1.7.10
+world: minecraft:flat
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+cmd /gamemode creative @s
+cmd /tp @s 0.5 -60 -20.5
+cmd /setblock 30 99 0 minecraft:stone
+wait 40
+# light a House TNT at (x, y, z): place it and a redstone block beside it; the block primes it as 1.7.10's BlockTNT does
+expect ^placed 2$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK; var P=Java.type('net.minecraft.core.BlockPos'); var B=Java.type('net.minecraft.world.level.block.Blocks'); var house=null; var it=R.keySet().iterator(); while (it.hasNext()) { var k=it.next(); var p=k.getPath(); if (k.getNamespace().indexOf('toomuchtnt')>=0 && p.indexOf('housetnt')>=0 && p.indexOf('wood')<0 && p.indexOf('brick')<0) house=R.get(k); } if (house==null) return 'no house block'; var l=server.overworld(); var n=0; [[0,-60,10],[30,100,0]].forEach(function(q){ l.setBlockAndUpdate(new P(q[0],q[1],q[2]), house.defaultBlockState()); l.setBlockAndUpdate(new P(q[0]+1,q[1],q[2]), B.REDSTONE_BLOCK.defaultBlockState()); n++; }); return 'placed '+n; } catch (ex) { return 'error '+ex; } } })).get(); })()
+wait 160
+expect ^houses low \d\d+ high \d\d+$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var P=Java.type('net.minecraft.core.BlockPos'); var B=Java.type('net.minecraft.world.level.block.Blocks'); var l=server.overworld(); function count(cx,cy,cz){ var n=0; for (var x=cx-8;x<=cx+8;x++) for (var y=cy-6;y<=cy+10;y++) for (var z=cz-8;z<=cz+8;z++) if (l.getBlockState(new P(x,y,z)).is(B.COBBLESTONE)) n++; return n; } return 'houses low '+count(0,-60,10)+' high '+count(30,100,0); } catch (ex) { return 'error '+ex; } } })).get(); })()
+shot toomuchtnt-house
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError

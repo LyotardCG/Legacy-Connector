@@ -45,6 +45,16 @@ public final class ProjectileTargetCompat {
         return ItemStack.EMPTY;
     }
 
+    /** 1.20.1's {@code ammo.is(Items.FIREWORK_ROCKET)} of the shot: the projectile is a firework rocket. */
+    public static boolean firework(Projectile projectile) {
+        return projectile instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity;
+    }
+
+    /** The shot is an arrow (1.20.1 built it through {@code getArrow}; a firework rocket took the other branch). */
+    public static boolean arrow(Projectile projectile) {
+        return projectile instanceof AbstractArrow;
+    }
+
     /** The per-projectile sound pitch 1.21.1 no longer passes (it plays one shot sound): the neutral pitch. */
     public static float soundPitch() {
         return 1.0F;

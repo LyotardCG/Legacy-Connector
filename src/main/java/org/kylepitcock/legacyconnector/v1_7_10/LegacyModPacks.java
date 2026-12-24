@@ -103,6 +103,23 @@ public final class LegacyModPacks extends AbstractPackResources {
         return out;
     }
 
+    /**
+     * The custom pack of a legacy mod that has {@code location} when the plain pack over the mod's jar does not (a file the mod serves
+     * itself: Fisk's Heroes serves its HeroPacks' assets this way), or null. 1.7.10 kept these packs in the game's resource packs, so
+     * legacy lookups found such files too.
+     */
+    public static IResourcePack customPackWith(legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation location) {
+        for (IResourcePack[] pair : packs()) {
+            try {
+                if (pair[1] == null || !pair[0].resourceExists(location) || pair[1].resourceExists(location)) continue;
+                return pair[0];
+            } catch (RuntimeException | LinkageError e) {
+                // a broken pack serves nothing
+            }
+        }
+        return null;
+    }
+
     @Override
     public IoSupplier<InputStream> getRootResource(String... elements) {
         if (elements.length == 1 && elements[0].equals(PACK_META)) {
@@ -181,12 +198,18 @@ public final class LegacyModPacks extends AbstractPackResources {
     }
 
     /**
-     * The game only plays sound files it found by listing {@code sounds/}. A legacy pack cannot list, but its sounds.json
-     * names its sound files, so those are listed (the ones only the custom pack has).
+     * The game only plays sound files it found by listing {@code sounds/}, and stitches into its atlases the textures it found by
+     * listing their folders. A legacy pack cannot list, but its sounds.json names its sound files, and the icons mods registered name
+     * their textures, so those are listed with their .mcmeta (the ones only these packs have: Fisk's Heroes' HeroPack suit icons).
      */
     @Override
     public void listResources(PackType type, String namespace, String path, ResourceOutput output) {
-        if (type != PackType.CLIENT_RESOURCES || !(path.equals("sounds") || path.startsWith("sounds/"))) return;
+        if (type != PackType.CLIENT_RESOURCES) return;
+        if (path.equals("textures") || path.startsWith("textures/")) {
+            listIcons(type, namespace, path, output);
+            return;
+        }
+        if (!(path.equals("sounds") || path.startsWith("sounds/"))) return;
         IoSupplier<InputStream> json = getResource(type, new ResourceLocation(namespace, "sounds.json"));
         if (json == null) return;
         com.google.gson.JsonObject root;
@@ -208,6 +231,23 @@ public final class LegacyModPacks extends AbstractPackResources {
                 IoSupplier<InputStream> data = getResource(type, file);
                 if (data != null) output.accept(file, data);
             }
+        }
+    }
+
+    private void listIcons(PackType type, String namespace, String path, ResourceOutput output) {
+        Set<String> listed = new HashSet<>();
+        for (String id : legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap.mcc$spriteIds()) {
+            int colon = id.indexOf(':');
+            if (!id.substring(0, colon).equals(namespace)) continue;
+            ResourceLocation file = ResourceLocation.tryBuild(namespace, "textures/" + id.substring(colon + 1) + ".png");
+            if (file == null || !file.getPath().startsWith(path + "/") || !listed.add(file.getPath())) continue;
+            IoSupplier<InputStream> data = getResource(type, file);
+            if (data == null) continue;
+            output.accept(file, data);
+            // the game takes a texture's animation only from a listed .mcmeta beside it
+            ResourceLocation meta = file.withSuffix(".mcmeta");
+            IoSupplier<InputStream> animation = getResource(type, meta);
+            if (animation != null) output.accept(meta, animation);
         }
     }
 

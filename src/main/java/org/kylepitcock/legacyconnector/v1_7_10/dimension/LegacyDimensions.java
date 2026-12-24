@@ -206,6 +206,15 @@ public final class LegacyDimensions {
         // dimension 0: the overworld of a world created with a mod's world type that has its own chunk generator (LegacyWorldPresets);
         // dimension 1: the End of a mod that replaced its provider (ReplacedEnd)
         var level = dimension == 0 ? server.overworld() : server.getLevel(dimension == 1 ? Level.END : levelKey(dimension));
+        return provider(level, dimension);
+    }
+
+    /**
+     * The provider of one level of dimension {@code dimension} (null if the level is null or the provider cannot be built). A save can load
+     * two levels of one id (the named key and the old {@code legacyconnector:dim_<id>}): each has its own provider, and a generator asks
+     * for its own level's (LegacyChunkGenerator.bind).
+     */
+    public static WorldProvider provider(net.minecraft.server.level.ServerLevel level, int dimension) {
         if (level == null) return null;
         if (BROKEN.contains(dimension)) return null;
         try {
@@ -237,6 +246,12 @@ public final class LegacyDimensions {
     /** The provider object of a level: the mod's class for mod dimensions, the shim's plain one otherwise. */
     public static WorldProvider newProvider(Level level) {
         Integer id = idOf(level.dimension().location());
+        // a level that exists under a named dimension's old plain key (a save loading both keys) is that dimension: idOf does not know a
+        // named dimension by its number, but the level must get the mod's provider, not the plain one (its terrain came out as the overworld's)
+        if (id == null) {
+            Integer plain = plainIdOf(level.dimension().location());
+            if (plain != null && DimensionManager.mcc$registered(plain)) id = plain;
+        }
         if (id == null && level.dimension() == Level.END && ReplacedEnd.provider() != null) id = 1;
         if (id != null) {
             Class<?> cls = id == 1 ? ReplacedEnd.provider() : DimensionManager.mcc$modDimensions().get(id);

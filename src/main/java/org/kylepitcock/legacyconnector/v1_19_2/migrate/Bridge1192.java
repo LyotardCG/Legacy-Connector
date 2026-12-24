@@ -30,4 +30,9 @@ public final class Bridge1192 {
     public static String releaseTarget(WorldVersion version) {
         return version.getName();
     }
+
+    /** {@code GameVersion.getWorldVersion()}: the world data version (what 1.21.1's {@code getDataVersion().getVersion()} answers), not the protocol. */
+    public static int worldVersion(WorldVersion version) {
+        return version.getDataVersion().getVersion();
+    }
 }

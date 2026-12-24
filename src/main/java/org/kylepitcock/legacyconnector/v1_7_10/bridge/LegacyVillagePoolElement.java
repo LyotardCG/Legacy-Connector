@@ -317,13 +317,19 @@ public final class LegacyVillagePoolElement extends StructurePoolElement {
         try {
             int mode = mode(rotation);
             if (shape(mode) == null) return false;
-            Group group = build(offset.getX(), offset.getY() + PLAN_Y, offset.getZ(), mode, handler.hashCode(), true);
+            // planned high enough for 1.7.10's "minY > 10" village test (canVillageGoDeeper) however low the street lies: a street below
+            // y -54 (a flat world's surface is -61) put the plan under it and no building was ever made there (#105)
+            int planY = PLAN_Y + Math.max(0, -offset.getY());
+            Group group = build(offset.getX(), offset.getY() + planY, offset.getZ(), mode, handler.hashCode(), true);
             if (group.parts().isEmpty()) return false;
             StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+            // village self test: the mod blocks this piece sets itself in this chunk (not what neighbouring chunks' features put in its box)
+            BoundingBox pieceBox = getBoundingBox(manager, offset, rotation);
+            var counted = org.kylepitcock.legacyconnector.core.worldgen.VillagePieceCount.before(level, pieceBox, box);
             World world = World.mcc$wrap(level);
             Random rand = new Random(random.nextLong());
             // planned at PLAN_Y: down to the street the jigsaw put it on (the village's stand-ins too, which components may keep)
-            for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -PLAN_Y, 0);
+            for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -planY, 0);
             int ground = group.parts().get(0).getBoundingBox().minY;
             for (StructureComponent component : group.parts()) {
                 // ground level already found (no 1.7.10 averaging)
@@ -335,6 +341,7 @@ public final class LegacyVillagePoolElement extends StructurePoolElement {
                     if (REPORTED.incrementAndGet() <= 12) LOG.warn("Legacy village building {} failed at {}", component.getClass().getName(), offset, e);
                 }
             }
+            org.kylepitcock.legacyconnector.core.worldgen.VillagePieceCount.after(level, offset, rotation, counted);
             return true;
         } finally {
             org.kylepitcock.legacyconnector.core.ServerWork.exit();

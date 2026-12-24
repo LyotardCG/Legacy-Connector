@@ -43,10 +43,43 @@ public final class Round10ClientCompat {
      */
     public static BufferBuilder particleHandOver(Object type, Tesselator tesselator) {
         BufferBuilder started = CompatBufferBuilder.handOver(tesselator);
-        if (started != null || MOD_BEGIN.get() != null) return started;
+        if (MOD_BEGIN.get() != null) return started;
+        if (started != null) {
+            // the engine draws this builder itself: the type's own end (its state reset after the draw) runs once it has (flushParticleEnd)
+            java.lang.reflect.Method end = endMethod(type.getClass());
+            if (end != null) PENDING_END.set(new PendingEnd(type, end, tesselator));
+            return started;
+        }
         java.lang.reflect.Method end = endMethod(type.getClass());
         if (end == null) return null;
         return new EndHookBuilder(type, end, tesselator);
+    }
+
+    private record PendingEnd(Object type, java.lang.reflect.Method end, Tesselator tesselator) {}
+
+    private static final ThreadLocal<PendingEnd> PENDING_END = new ThreadLocal<>();
+    private static volatile boolean pendingEndWarned;
+
+    /**
+     * The particle engine drew the particles of a mod type whose 1.20.1 begin started the builder (ParticleEngineLegacyEnd1201Mixin calls this before
+     * the next type's begin and before its final state reset): the type's own {@code end(Tesselator)} runs now, as 1.20.1 ran it after the draw. It
+     * resets the state its begin set (depth test, depth mask, blending); its {@code tesselator.end()} has nothing left to draw.
+     */
+    public static void flushParticleEnd() {
+        PendingEnd p = PENDING_END.get();
+        if (p == null) return;
+        PENDING_END.remove();
+        CompatBufferBuilder.AFTER_ENGINE_DRAW.set(Boolean.TRUE);
+        try {
+            p.end().invoke(p.type(), p.tesselator());
+        } catch (Throwable e) {
+            if (!pendingEndWarned) {
+                pendingEndWarned = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Particles").warn("end(Tesselator) of particle render type {} failed (logged once)", p.type().getClass().getName(), e);
+            }
+        } finally {
+            CompatBufferBuilder.AFTER_ENGINE_DRAW.remove();
+        }
     }
 
     private static final java.util.Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> END_METHODS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -193,11 +226,6 @@ public final class Round10ClientCompat {
 
     // ---- screens ------------------------------------------------------------------------------------------------------------------------------
 
-    /** {@code new BookViewScreen.WrittenBookAccess(stack)}: the written-book view of an item stack is {@code BookAccess.fromItem} now. */
-    public static net.minecraft.client.gui.screens.inventory.BookViewScreen.BookAccess bookAccess(net.minecraft.world.item.ItemStack stack) {
-        return net.minecraft.client.gui.screens.inventory.BookViewScreen.BookAccess.fromItem(stack);
-    }
-
     /** {@code JoinMultiplayerScreen.setToolTip(List<Component>)}: the tooltip is drawn in the next render pass (1.21.1's {@code setTooltipForNextRenderPass}). */
     public static void setToolTip(net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen screen, java.util.List<net.minecraft.network.chat.Component> lines) {
         if (lines == null) return;
@@ -267,5 +295,10 @@ public final class Round10ClientCompat {
         }
         net.minecraft.client.renderer.blockentity.BannerRenderer.renderPatterns(pose, buffers, light, overlay, flag, material, banner, base,
                 new net.minecraft.world.level.block.entity.BannerPatternLayers(layers));
+    }
+
+    /** Forge 1.16.5–1.20.1 {@code Camera.setAnglesInternal(yaw, pitch)}: NeoForge 1.21.1 uses {@code Camera.setRotation(yaw, pitch)}. */
+    public static void cameraSetAnglesInternal(Camera camera, float yaw, float pitch) {
+        camera.setRotation(yaw, pitch);
     }
 }

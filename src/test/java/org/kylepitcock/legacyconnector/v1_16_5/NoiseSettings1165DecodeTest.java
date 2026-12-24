@@ -34,6 +34,13 @@ class NoiseSettings1165DecodeTest {
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "surface_builder_1165"),
                 org.kylepitcock.legacyconnector.v1_16_5.world.LegacySurfaceRule1165.CODEC);
         rules.freeze();
+        // and its density function for 1.16's random density offset
+        var densities = (net.minecraft.core.MappedRegistry<?>) net.minecraft.core.registries.BuiltInRegistries.DENSITY_FUNCTION_TYPE;
+        frozen.set(densities, false);
+        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.DENSITY_FUNCTION_TYPE,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "random_density_1165"),
+                org.kylepitcock.legacyconnector.v1_16_5.world.RandomDensity1165.CODEC);
+        densities.freeze();
     }
 
     private static final String VOID_ISLANDS = """

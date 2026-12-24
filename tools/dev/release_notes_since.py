@@ -5,6 +5,7 @@ note is wanted: `python tools/dev/release_notes_since.py v0.3.0 > notes.md`).
 
 usage: release_notes_since.py <first-tag> [--last <tag>]   (needs the gh CLI, authenticated)
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, json, subprocess, sys
 
 

@@ -191,6 +191,11 @@ public abstract class WorldProvider {
     public void onPlayerRemoved(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player) {
     }
 
+    /** 1.8: the dimension's name. */
+    public String getDimensionName() {
+        return getDimensionType().getName();
+    }
+
     public abstract DimensionType getDimensionType();
 
     /** Pre-1.11 name of {@code !hasSkyLight()}, still called by some 1.12 mods. */

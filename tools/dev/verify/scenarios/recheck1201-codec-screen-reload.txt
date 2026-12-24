@@ -1,0 +1,25 @@
+# Four 1.20.1 paths 1.21.1 reshaped, each checked through the mod's own code:
+# - a mixin into a loot function's old JSON Serializer (Supplementaries' custom map decoration): the wrapped exploration_map codec reads the extra
+#   field into the function and writes it back (LootSerializerHooks1201); before, the mixin was dropped and the field ignored;
+# - a 1.20.1 WarningScreen subclass (Create's Android warning) opens and places its two buttons through initButtons (LegacyWarningScreen); before,
+#   1.21.1's abstract addFooterButtons had no body;
+# - a mixin into PrimaryLevelData.parse (Better End Island's dragon fight data): the data written with the level comes back when the level data is
+#   parsed (mixin-targets row for the 1.21.1 parameters); before, the injection was dropped and the data reset on every load;
+# - an author-only data pack reload (guideme's runDatapackReload): Forge's loadResourcePacks and the old loadResources signature link and run.
+mods: 1.20.1 moonlight-1.20-2.16
+mods: 1.20.1 supplementaries-1.20-3.1.40
+mods: 1.20.1 create-1.20.1-6
+mods: 1.20.1 YungsApi-1.20-Forge-4.0.6
+mods: 1.20.1 YungsBetterEndIsland-1.20-Forge-2.0.6
+mods: 1.20.1 guideme-20.1.13
+wait 40
+expect ^deco supplementaries:test true true$ :: (function(){var J=Java.type('com.google.gson.JsonParser');var O=Java.type('com.mojang.serialization.JsonOps');var F=Java.type('net.minecraft.world.level.storage.loot.functions.LootItemFunctions');var fn=F.TYPED_CODEC.parse(O.INSTANCE,J.parseString('{"function":"minecraft:exploration_map","destination":"minecraft:on_treasure_maps","custom_decoration":"supplementaries:test"}')).getOrThrow();var back=F.TYPED_CODEC.encodeStart(O.INSTANCE,fn).getOrThrow();return 'deco '+fn['supplementaries$getCustomDecoration']()+' '+(Java.type('net.minecraft.core.registries.BuiltInRegistries').LOOT_FUNCTION_TYPE.get(Java.type('net.minecraft.resources.ResourceLocation').withDefaultNamespace('exploration_map')).codec().getClass().getName().indexOf('Hooked')>=0)+' '+back.getAsJsonObject().has('custom_decoration');})()
+expect ^screen 2$ :: (function(){var P=Java.type('com.simibubi.create.compat.pojav.PojavWarningScreen');var T=Java.type('net.minecraft.client.gui.screens.TitleScreen');var s=new P(new T());mc.setScreen(s);return 'screen '+s.children().size();})()
+wait 5
+shot pojav-warning
+expect ^closed$ :: (function(){mc.setScreen(null);return 'closed';})()
+expect ^fight 7$ :: (function(){var E=Java.type('com.yungnickyoung.minecraft.betterendisland.world.ExtraFightData');var P=Java.type('net.minecraft.world.level.storage.PrimaryLevelData');var W=Java.type('net.minecraft.world.level.storage.PrimaryLevelData$SpecialWorldProperty');var D=Java.type('com.mojang.serialization.Dynamic');var N=Java.type('net.minecraft.nbt.NbtOps');var L=Java.type('com.mojang.serialization.Lifecycle');var w=server.getWorldData();w.setExtraEndDragonFightData(new E(false,true,7));var tag=w.createTag(server.registryAccess(),null);var p=P.parse(new D(N.INSTANCE,tag),w.getLevelSettings(),W.FLAT,w.worldGenOptions(),L.stable());return 'fight '+p.getExtraEndDragonFightData().numTimesDragonKilled();})()
+expect ^reload ok$ :: (function(){Java.type('guideme.internal.GuideOnStartup').runDatapackReload();return 'reload ok';})()
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent loot serializer handler .* failed

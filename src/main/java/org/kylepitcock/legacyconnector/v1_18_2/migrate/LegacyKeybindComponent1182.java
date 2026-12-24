@@ -13,6 +13,17 @@ public class LegacyKeybindComponent1182 extends LegacyBaseComponent1182 {
         return ((KeybindContents) getContents()).getName();
     }
 
+    /** 1.16-1.18's {@code getNestedComponent()}: the key's current name (the key mapping's on a client, the name itself without one). */
+    public net.minecraft.network.chat.Component getNestedComponent() {
+        try {
+            java.lang.reflect.Method m = KeybindContents.class.getDeclaredMethod("getNestedComponent");
+            m.setAccessible(true);
+            return (net.minecraft.network.chat.Component) m.invoke(getContents());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("KeybindContents has no getNestedComponent()", e);
+        }
+    }
+
     @Override
     public LegacyKeybindComponent1182 plainCopy() {
         return new LegacyKeybindComponent1182(getName());

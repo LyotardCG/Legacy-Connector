@@ -2,6 +2,7 @@
 usage: py -3 tools/dev/render_ore_slice.py <ore-probe.json> <out.png> [<second.json> <label A> <label B>]
 With two result files the images are stacked (before above, after below). A line marks y=0 (the old world floor) and y=-64.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import colorsys
 import json
 import sys
@@ -19,7 +20,7 @@ def colour(i, n):
 
 
 def render(path, title):
-    data = json.load(open(path))
+    data = json.load(open(path, encoding="utf-8"))
     zs = [s[0] for s in data["slice"]] or [0]
     zmin, zmax = -80, 95
     w, h = (zmax - zmin + 1) * SCALE, (YMAX - YMIN + 1) * SCALE

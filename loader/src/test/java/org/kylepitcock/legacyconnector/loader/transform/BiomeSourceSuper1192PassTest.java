@@ -59,6 +59,37 @@ class BiomeSourceSuper1192PassTest implements Opcodes {
         assertTrue(n.methods.stream().anyMatch(m -> m.name.equals("collectPossibleBiomes")));
     }
 
+    /** A multi-noise subclass's {@code super(parameters, Optional<PresetInstance>)} calls 1.21.1's {@code MultiNoiseBiomeSource(Either)} through the helper. */
+    @Test
+    void aMultiNoiseSubclassCallsTheEitherConstructor() {
+        ClassNode n = new ClassNode();
+        n.version = V17;
+        n.access = ACC_PUBLIC;
+        n.name = "test/DimensionBiomeSource";
+        n.superName = BiomeSourceSuper1192Pass.MULTI_NOISE;
+        String old = "(Lnet/minecraft/world/level/biome/Climate$ParameterList;Ljava/util/Optional;)V";
+        MethodNode init = new MethodNode(ACC_PUBLIC, "<init>", old, null, null);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new VarInsnNode(ALOAD, 2));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, BiomeSourceSuper1192Pass.MULTI_NOISE, "<init>", old, false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxLocals = 3;
+        init.maxStack = 3;
+        n.methods.add(init);
+        assertEquals(1, BiomeSourceSuper1192Pass.apply(n));
+        MethodInsnNode helper = null, superCall = null;
+        for (AbstractInsnNode i : init.instructions) {
+            if (i instanceof MethodInsnNode c && c.getOpcode() == INVOKESTATIC) helper = c;
+            if (i instanceof MethodInsnNode c && c.getOpcode() == INVOKESPECIAL) superCall = c;
+        }
+        assertEquals("org/kylepitcock/legacyconnector/v1_19_2/migrate/MultiNoisePresets1192", helper.owner);
+        assertEquals("(Lnet/minecraft/world/level/biome/Climate$ParameterList;Ljava/util/Optional;)Lcom/mojang/datafixers/util/Either;", helper.desc);
+        assertEquals("(Lcom/mojang/datafixers/util/Either;)V", superCall.desc);
+        assertTrue(n.fields.isEmpty());
+        n.accept(new ClassWriter(ClassWriter.COMPUTE_MAXS));
+    }
+
     @Test
     void otherClassesStay() {
         ClassNode n = new ClassNode();

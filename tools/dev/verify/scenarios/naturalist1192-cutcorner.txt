@@ -1,0 +1,17 @@
+# 1.19.2 Mob.canCutCorner(type) (1.20 moved it to PathNavigation): Naturalist's BetterGroundPathNavigation (lions, rhinos) asks it on every path
+# step; the call threw (SoftLinkException), so those mobs could not follow a path. A batch B row answers it with 1.19.2's rule. A Naturalist lion
+# told to walk ten blocks gets there, and the stand-in never ran.
+mods: 1.19.2 naturalist-forge-4.0.3-1.19.2
+mods: 1.19.2 geckolib-forge-1.19-3.1.40
+# the lion's walk (x 30 to 40) stays in loaded, ticking chunks however busy the box is: a path is not planned into chunks that are not loaded
+cmd /forceload add 16 16 63 47
+wait 40
+expect ^LION nav=BetterGroundPathNavigation$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var y=lv.getMinBuildHeight()+4;var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var e=BR.ENTITY_TYPE.get(RL.parse('naturalist:lion')).create(lv);e.moveTo(30.5,y,30.5,0,0);e.setPersistenceRequired();lv.addFreshEntity(e);Java.type('java.lang.System').setProperty('lc.lion',''+e.getUUID());return 'LION nav='+e.getNavigation().getClass().getSimpleName();}catch(x){return 'ERR '+x;}}})).join()
+wait 40
+expect ^PATH ground=true path=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var y=lv.getMinBuildHeight()+4;var e=lv.getEntity(Java.type('java.util.UUID').fromString(Java.type('java.lang.System').getProperty('lc.lion')));var ok=e.getNavigation().moveTo(40.5,y,30.5,1.0);Java.type('java.lang.System').setProperty('lc.pathTick',''+server.getTickCount());return 'PATH ground='+e.onGround()+' path='+ok;}catch(x){return 'ERR '+x;}}})).join()
+# the walk is measured in server ticks: on a loaded box the server runs behind the client, so the check below first waits until the server
+# has run 300 ticks since the path started (at most two minutes)
+wait 200
+expect ^TICKS ok :: (function(){var S=Java.type('java.lang.System');var T=Java.type('java.lang.Thread');var t0=parseInt(S.getProperty('lc.pathTick'));var end=S.currentTimeMillis()+120000;while(server.getTickCount()<t0+300&&S.currentTimeMillis()<end)T.sleep(100);var n=server.getTickCount()-t0;return (n>=300?'TICKS ok ':'TICKS short ')+n;})()
+expect ^MOVED x=(3[6-9]|4[0-2])$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var y=lv.getMinBuildHeight()+4;var e=lv.getEntity(Java.type('java.util.UUID').fromString(Java.type('java.lang.System').getProperty('lc.lion')));return 'MOVED x='+Math.round(e.getX());}catch(x){return 'ERR '+x;}}})).join()
+logabsent canCutCorner

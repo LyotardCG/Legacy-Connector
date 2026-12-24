@@ -7,7 +7,7 @@ wait 40
 cmd /setblock 1 -30 0 buildcraft_energy:engineblock
 cmd /setblock 1 -29 0 minecraft:redstone_block
 wait 20
-cmd /setblock 0 -30 0 buildcraft_core:miningwellblock
+cmd /setblock 0 -30 0 buildcraft_factory:miningwellblock
 wait 100
 expect orient=[^0] :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var l=server.overworld();var e=l.getBlockEntity(new BP(1,-30,0)).legacy();e.switchOrientation();r="orient="+e.orientation+" well="+l.getBlockEntity(new BP(0,-30,0)).legacy().getPowerProvider().getEnergyStored();});return r;})()
 wait 500

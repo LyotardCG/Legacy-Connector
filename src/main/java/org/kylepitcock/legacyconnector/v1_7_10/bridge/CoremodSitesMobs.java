@@ -120,6 +120,88 @@ public final class CoremodSitesMobs {
     public static final Site PANE_CONNECTS = CoremodSites.site("pane connects to a block", new Class<?>[] {BLOCK, BLOCK},
             "net/minecraft/block/BlockPane.func_150098_a(Lnet/minecraft/block/Block;)Z#const:1").returns(boolean.class);
 
+    /**
+     * BlockPane.canPaneConnectTo (Forge's method: the block world, the neighbour's x, y, z and the side from the pane to it), whose whole rule a hook
+     * replaced (the value it returns is the method's). Place: every {@code attachsTo} call of 1.21's {@code IronBarsBlock} (placement, the four sides;
+     * neighbour updates, the side that changed), where the neighbour and side are known; like {@link #PANE_CONNECTS} it can only add connections
+     * (1.21's rule already joins panes to panes and solid sides, which is what 1.7.10's was, so a hook's "no" only repeats it).
+     * A coremod that replaced the method is swapped in place on the shim's BlockPane too ({@link CoremodSites#SWAPPED}); 1.21's IronBarsBlock never calls
+     * that method, so this place takes the hook under its swapped key as well.
+     */
+    private static final String PANE_CONNECTS_AT_KEY =
+            "net/minecraft/block/BlockPane.canPaneConnectTo(Lnet/minecraft/world/IBlockAccess;IIILnet/minecraftforge/common/util/ForgeDirection;)Z"
+                    + "#replace:getOpposite()Lnet/minecraftforge/common/util/ForgeDirection;";
+    public static final Site PANE_CONNECTS_AT = CoremodSites.site("pane connects to the neighbour at a side",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess.class, int.class, int.class, int.class,
+                    legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.class},
+            PANE_CONNECTS_AT_KEY, CoremodSites.SWAPPED + PANE_CONNECTS_AT_KEY).returns(boolean.class);
+
+    /** {@link #PANE_CONNECTS_AT}: whether a hook joins the pane to its neighbour at {@code neighbour}, which lies on {@code side} of it. */
+    public static boolean paneConnectsAt(net.minecraft.world.level.LevelAccessor level, net.minecraft.core.BlockPos neighbour, net.minecraft.core.Direction side) {
+        if (!PANE_CONNECTS_AT.active() || level == null || side.getAxis().isVertical()) return false;
+        Object world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+        if (world == null) return false;
+        Object[] answer = PANE_CONNECTS_AT.answer(world, neighbour.getX(), neighbour.getY(), neighbour.getZ(),
+                legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.getOrientation(side.get3DDataValue()));
+        return answer != null && Boolean.TRUE.equals(answer[0]);
+    }
+
+    /**
+     * PotionAttackDamage.func_111183_a (the attack damage amount of Strength and Weakness at an amplifier), taken over by the hook. Place: the attack
+     * damage template of 1.21's Strength and Weakness, which gets the hook as its amount curve and the operation of the potion's 1.7.10 modifier
+     * (Strength multiplies the total, Weakness adds). Values: the legacy potion, amplifier, its 1.7.10 modifier; returns the amount.
+     */
+    public static final Site ATTACK_DAMAGE_AMOUNT = CoremodSites.site("strength and weakness attack damage amount",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.potion.Potion.class, int.class,
+                    legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier.class},
+            "net/minecraft/potion/PotionAttackDamage.func_111183_a(ILnet/minecraft/entity/ai/attributes/AttributeModifier;)D#const:1").returns(double.class);
+
+    /**
+     * EntityList's static initialiser, last thing: the hook adds to the entity tables (eggs for vanilla mobs, name mappings). Run once when every mod
+     * is constructed (the tables are the shim's, filled at its own class initialisation); an egg put there for a vanilla mob 1.21 has no egg for
+     * becomes one ({@code EntityList.mcc$egg}). Value: none (a static initialiser has no instance).
+     */
+    public static final Site ENTITY_TABLES = CoremodSites.site("entity tables set up",
+            new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.entity.EntityList.class}, "net/minecraft/entity/EntityList.<clinit>()V#tail");
+
+    private static boolean entityTablesDone;
+    private static boolean damageCurvesDone;
+
+    /** After the mods' postInit, registries still open: the places that change what 1.21 registered. Each runs once, both sides. */
+    public static synchronized void afterPostInit() {
+        if (!entityTablesDone && ENTITY_TABLES.listed() && ENTITY_TABLES.active()) {
+            entityTablesDone = true;
+            ENTITY_TABLES.fire((Object) null);
+        }
+        damageCurves();
+    }
+
+    /** Strength and Weakness get the hook's amounts (also asked at server start: the hooks may not have been callable after postInit). */
+    public static synchronized void damageCurves() {
+        if (!damageCurvesDone && ATTACK_DAMAGE_AMOUNT.listed() && ATTACK_DAMAGE_AMOUNT.active()) {
+            damageCurvesDone = true;
+            damageCurve(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, legacyconnector.v1_7_10.net.minecraft.potion.Potion.damageBoost);
+            damageCurve(net.minecraft.world.effect.MobEffects.WEAKNESS, legacyconnector.v1_7_10.net.minecraft.potion.Potion.weakness);
+        }
+    }
+
+    private static void damageCurve(net.minecraft.world.effect.MobEffect effect, legacyconnector.v1_7_10.net.minecraft.potion.Potion potion) {
+        legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier legacy = null;
+        for (var m : potion.func_111186_k().values()) legacy = m;
+        if (legacy != null) CURVES.put(effect, java.util.Map.entry(potion, legacy));
+    }
+
+    /** Forge 1.20.1: an effect asks {@code getAttributeModifierValue} each time, so the hook answers there (EffectDamageCurveMixin); null: vanilla's. */
+    private static final java.util.Map<net.minecraft.world.effect.MobEffect, java.util.Map.Entry<legacyconnector.v1_7_10.net.minecraft.potion.Potion,
+            legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier>> CURVES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static Double damageCurve(net.minecraft.world.effect.MobEffect effect, int amplifier) {
+        var curve = CURVES.isEmpty() ? null : CURVES.get(effect);
+        if (curve == null) return null;
+        Object[] a = ATTACK_DAMAGE_AMOUNT.answer(curve.getKey(), amplifier, curve.getValue());
+        return a != null && a[0] instanceof Number n ? n.doubleValue() : curve.getKey().func_111183_a(amplifier, curve.getValue());
+    }
+
     /** Initialises the class (the start report counts these places). */
     public static void touch() {}
 

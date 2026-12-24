@@ -17,6 +17,7 @@ lib-bridges.tsv and lib-fields.tsv. Rules (every row is derived from the two jar
 
 What no rule covers is listed in <work>/unmapped.tsv with the reason, per symbol: that file is the worklist (and the documentation of what stays unsupported).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, pathlib, re, struct, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

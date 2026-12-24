@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import org.kylepitcock.legacyconnector.loader.LegacyJar;
+import org.kylepitcock.legacyconnector.loader.LegacyVersion;
 import org.kylepitcock.legacyconnector.loader.mapping.McpMappings;
 import org.kylepitcock.legacyconnector.loader.shim.ShimIndex;
 import org.objectweb.asm.ClassWriter;
@@ -37,6 +38,7 @@ import org.objectweb.asm.tree.MethodNode;
  * additions include an interface that no jar with mods owns is left alone.
  */
 public final class CoremodAdditionMixins {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("Legacy Connector");
     static final String PACKAGE = "mcc_coremod/";
     /** The run time's per-object state of added fields (over {@code CoremodState}, with initialisers and reflection). */
     static final String STATE = CoremodAddedFields.FIELDS;
@@ -47,11 +49,55 @@ public final class CoremodAdditionMixins {
     private CoremodAdditionMixins() {}
 
     static void record(String mc, List<CoremodHookScan.Change> changes) {
+        INTERFACE_ADDED.clear();
         CHANGES.put(mc, List.copyOf(changes));
+    }
+
+    /** Linked owner -> the methods (name + linked descriptor) coremods added to it beside an added interface; built on first ask, dropped by clear(). */
+    private static final Map<String, Set<String>> INTERFACE_ADDED = new ConcurrentHashMap<>();
+
+    /**
+     * Whether a coremod of this start added this public instance method to the Minecraft class {@code owner} (linked names) together with an interface:
+     * the mixin of the jar that owns the interface ({@link #addTo}) adds it to the shim class, so a call from any jar of the set links to it (Smart Moving
+     * 1.6.4 calls Player API's {@code getMcField} accessor on the client player class itself, not through Player API's interface).
+     */
+    static boolean addedThroughInterface(String owner, String nameAndDesc) {
+        if (CHANGES.isEmpty()) return false;
+        return INTERFACE_ADDED.computeIfAbsent(owner, CoremodAdditionMixins::interfaceAdded).contains(nameAndDesc);
+    }
+
+    private static Set<String> interfaceAdded(String owner) {
+        Set<String> out = new HashSet<>();
+        for (var e : CHANGES.entrySet()) {
+            LegacyVersion version = null;
+            for (LegacyVersion v : LegacyVersion.values()) if (v.id().equals(e.getKey())) version = v;
+            if (version == null) continue;
+            List<String> prefixes = version.linkPrefix().equals(version.shimPrefix()) ? List.of(version.shimPrefix()) : List.of(version.shimPrefix(), version.linkPrefix());
+            String legacy = null;
+            for (String prefix : prefixes) if (owner.startsWith(prefix)) legacy = owner.substring(prefix.length());
+            if (legacy == null) continue;
+            for (CoremodHookScan.Change c : e.getValue()) {
+                if (!c.before().name.equals(legacy) || c.before().interfaces.containsAll(c.after().interfaces)) continue;
+                Set<String> old = new HashSet<>();
+                for (MethodNode m : c.before().methods) old.add(m.name + m.desc);
+                for (MethodNode m : c.after().methods) {
+                    if (old.contains(m.name + m.desc) || m.name.startsWith("<") || (m.access & Opcodes.ACC_PUBLIC) == 0
+                            || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) continue;
+                    out.add(m.name + linked(m.desc, prefixes.get(prefixes.size() - 1)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A descriptor in Minecraft's legacy names as the linked code spells it: its Minecraft classes under the shim prefix. */
+    static String linked(String desc, String prefix) {
+        return desc.replace("Lnet/minecraft/", "L" + prefix + "net/minecraft/");
     }
 
     /** Drops the recorded changes once every jar of the start is translated (they hold two ClassNodes per changed class). */
     public static void clear() {
+        INTERFACE_ADDED.clear();
         CHANGES.clear();
         CoremodAddedFields.clear();
     }
@@ -71,7 +117,7 @@ public final class CoremodAdditionMixins {
      */
     static int addTo(LegacyJar jar, Map<String, byte[]> classes, ShimIndex shim) {
         List<CoremodHookScan.Change> changes = CHANGES.get(jar.version.id());
-        if (changes == null || !jar.hasMods()) return 0;
+        if (changes == null || !jar.hasMods() && jar.containerMod == null) return 0;
         Map<String, ClassNode> mixins = new LinkedHashMap<>();
         Set<String> done = new HashSet<>();
         McpMappings mappings = McpMappings.forVersion(jar.version);
@@ -89,7 +135,8 @@ public final class CoremodAdditionMixins {
                     return false;
                 };
                 boolean ownTransformer = classes.containsKey(c.transformer().replace('.', '/'));
-                mixin = mixin(c.before(), c.after(), packageOf(jar), classes.keySet(), done, ownTransformer, shim == null || shim.contains(shimClass), shimHas);
+                mixin = mixin(c.before(), c.after(), packageOf(jar), classes.keySet(), done, ownTransformer, shim == null || shim.contains(shimClass), shimHas,
+                        CoremodInPlaceSwaps.selector(jar.version, shim), c.transformer(), CoremodInPlaceSwaps.inherits(shim, jar.version, c.before().name));
             } catch (RuntimeException e) {
                 continue; // an unreadable change: the class stays as the shim has it
             }
@@ -111,13 +158,25 @@ public final class CoremodAdditionMixins {
         return mixin(before, after, pkg, jarClasses, done, false, true, n -> false);
     }
 
+    static ClassNode mixin(ClassNode before, ClassNode after, String pkg, Set<String> jarClasses, Set<String> done, boolean ownTransformer, boolean shimHasClass,
+            Predicate<String> shimHas) {
+        return mixin(before, after, pkg, jarClasses, done, ownTransformer, shimHasClass, shimHas, m -> m, "");
+    }
+
     /**
      * {@code ownTransformer}: the change was made by a transformer of the jar being translated; then the added methods of a class that got no interface are
      * applied as well (a coremod that adds an override or a helper method that its own hooks or mod code call). {@code shimHasClass}: the shim has the class.
-     * {@code shimHas}: the shim class declares a method of that (SRG or legacy) name; such a method is left alone.
+     * {@code shimHas}: the shim class declares a method of that (SRG or legacy) name; such a method is left alone (never copied), unless the transformer
+     * replaced it: then it is swapped in place ({@link CoremodInPlaceSwaps}; {@code selector} gives its injection target in the translated shim class).
      */
     static ClassNode mixin(ClassNode before, ClassNode after, String pkg, Set<String> jarClasses, Set<String> done, boolean ownTransformer, boolean shimHasClass,
-            Predicate<String> shimHas) {
+            Predicate<String> shimHas, java.util.function.Function<String, String> selector, String transformer) {
+        return mixin(before, after, pkg, jarClasses, done, ownTransformer, shimHasClass, shimHas, selector, transformer, m -> false);
+    }
+
+    /** {@code shimInherits}: a shim superclass of the class declares the method ({@code name+desc}, SRG): a replaced one is swapped as an override. */
+    static ClassNode mixin(ClassNode before, ClassNode after, String pkg, Set<String> jarClasses, Set<String> done, boolean ownTransformer, boolean shimHasClass,
+            Predicate<String> shimHas, java.util.function.Function<String, String> selector, String transformer, Predicate<String> shimInherits) {
         if (!shimHasClass) return null;
         List<String> interfaces = new ArrayList<>();
         boolean addedInterface = false;
@@ -136,6 +195,13 @@ public final class CoremodAdditionMixins {
         }
         Set<String> oldMethods = new HashSet<>();
         for (MethodNode m : before.methods) oldMethods.add(m.name + m.desc);
+        List<String> leftAlone = new ArrayList<>();
+        List<CoremodInPlaceSwaps.Swap> swaps = new ArrayList<>();
+        for (CoremodInPlaceSwaps.Swap s : CoremodInPlaceSwaps.find(before, after, shimHas, shimInherits, leftAlone)) {
+            if (done.add(before.name + " swap " + s.method())) swaps.add(s);
+        }
+        Map<String, CoremodInPlaceSwaps.Swap> movedOriginals = new java.util.HashMap<>();
+        for (CoremodInPlaceSwaps.Swap s : swaps) if (s.moved() != null) movedOriginals.put(s.moved(), s);
 
         ClassNode mixin = new ClassNode();
         // Mixin takes only an interface mixin for an interface target (a coremod that added a default method or a super interface to one): its added
@@ -152,18 +218,55 @@ public final class CoremodAdditionMixins {
         mixin.invisibleAnnotations = new ArrayList<>(List.of(target));
         for (MethodNode m : after.methods) {
             if (oldMethods.contains(m.name + m.desc) || m.name.startsWith("<") || (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) != 0) continue;
-            if (methodsOnly && shimHas.test(m.name)) continue;
+            // a method the shim class declares itself is never copied, also beside an added interface: Mixin would take an added override of the
+            // same signature as an implicit overwrite and drop the shim's legacy implementation (its hook is replayed at the place the hook scan
+            // lists for it, CoremodHookDiscovery.inherited)
+            if (shimHas.test(m.name)) continue;
             if (!done.add(before.name + " " + m.name + m.desc)) continue;
-            MethodNode copy = new MethodNode((m.access & ~(Opcodes.ACC_FINAL | Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC, m.name, m.desc, m.signature,
-                    m.exceptions == null ? null : m.exceptions.toArray(new String[0]));
-            m.accept(copy);
-            state(copy.instructions, before.name, added);
-            copy.maxStack += 2;
-            for (AbstractInsnNode insn : copy.instructions) if (insn instanceof InvokeDynamicInsnNode && mixin.version < Opcodes.V1_8) mixin.version = Opcodes.V1_8;
-            mixin.methods.add(copy);
+            CoremodInPlaceSwaps.Swap moved = movedOriginals.get(m.name + m.desc);
+            if (moved != null) {
+                // the original body, moved aside by the transformer: the shim's own method stands for it (an inherited one: the superclass's)
+                mixin.methods.add(moved.inherited() ? CoremodInPlaceSwaps.superCall(m, after.superName, moved) : CoremodInPlaceSwaps.movedOriginal(m, before.name, moved));
+                continue;
+            }
+            mixin.methods.add(copy(m, before.name, added, mixin));
+        }
+        for (CoremodInPlaceSwaps.Swap s : swaps) {
+            if (!s.inherited()) {
+                CoremodInPlaceSwaps.apply(mixin, after, s, selector.apply(s.method()));
+                continue;
+            }
+            // the shim class inherits the method: the transformer's body becomes its override, like a method the transformer added
+            for (MethodNode m : after.methods) if ((m.name + m.desc).equals(s.method()) && done.add(before.name + " " + m.name + m.desc)) mixin.methods.add(copy(m, before.name, added, mixin));
+        }
+        // code inserted at the end of a constructor runs at the end of the shim class's constructors (CoremodConstructorTails)
+        List<String> ctorLeftAlone = new ArrayList<>();
+        int tails = 0;
+        for (CoremodConstructorTails.Tail tail : CoremodConstructorTails.find(before, after, ctorLeftAlone)) {
+            if (!done.add(before.name + " ctor " + tail.desc())) continue;
+            CoremodConstructorTails.apply(mixin, before.name, tail, tails++, code -> state(code, before.name, added));
+        }
+        if (tails > 0 || !ctorLeftAlone.isEmpty()) {
+            LOG.info("Legacy Connector: coremod transformer {} added code at the end of {} constructor(s) of {}{}", transformer.isEmpty() ? "?" : transformer, tails,
+                    before.name, ctorLeftAlone.isEmpty() ? "" : "; left alone: " + ctorLeftAlone);
+        }
+        if (!swaps.isEmpty() || !leftAlone.isEmpty()) {
+            LOG.info("Legacy Connector: coremod transformer {} replaced {} method(s) of {}: swapped in place on the shim class: {}{}", transformer.isEmpty() ? "?" : transformer,
+                    swaps.size() + leftAlone.size(), before.name, swaps.stream().map(CoremodInPlaceSwaps.Swap::method).toList(), leftAlone.isEmpty() ? "" : "; left alone: " + leftAlone);
         }
         if (methodsOnly && mixin.methods.isEmpty()) return null;
         return mixin;
+    }
+
+    /** A method of the transformed class as a public method of the mixin (added fields read through the per-object state). */
+    private static MethodNode copy(MethodNode m, String owner, Set<String> added, ClassNode mixin) {
+        MethodNode copy = new MethodNode((m.access & ~(Opcodes.ACC_FINAL | Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC, m.name, m.desc, m.signature,
+                m.exceptions == null ? null : m.exceptions.toArray(new String[0]));
+        m.accept(copy);
+        state(copy.instructions, owner, added);
+        copy.maxStack += 2;
+        for (AbstractInsnNode insn : copy.instructions) if (insn instanceof InvokeDynamicInsnNode && mixin.version < Opcodes.V1_8) mixin.version = Opcodes.V1_8;
+        return copy;
     }
 
     /** Reads and writes of an added instance field become calls of the per-object state (the same calls as direct accesses elsewhere: {@link CoremodAddedFields}). */

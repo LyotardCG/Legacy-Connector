@@ -112,10 +112,25 @@ public class CreativeTabs {
         return false;
     }
 
+    /**
+     * 1.12 asked every item for its stacks in this tab ({@code Item.getSubItems} checks the item's tabs itself): an item that never set a tab and
+     * lists its stacks only when asked for a given one ({@code if (tab == MyTabs.ITEMS)}) showed there.
+     */
     public void displayAllRelevantItems(NonNullList<ItemStack> items) {
+        mcc$defaultDisplay(items);
+    }
+
+    /** 1.8 to 1.10's form (a plain list): a mod's override is bridged to the one above; its {@code super} call lands here, on the default listing. */
+    public void displayAllRelevantItems(java.util.List<ItemStack> items) {
+        NonNullList<ItemStack> target = items instanceof NonNullList<ItemStack> n ? n : NonNullList.create();
+        mcc$defaultDisplay(target);
+        if (target != items) items.addAll(target);
+    }
+
+    public final void mcc$defaultDisplay(NonNullList<ItemStack> items) {
         for (Item item : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValues()) {
             try {
-                if (java.util.Arrays.asList(item.getCreativeTabs()).contains(this)) item.getSubItems(this, items);
+                item.getSubItems(this, items);
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Tabs").warn("Item {} failed to list its stacks", item.getRegistryName(), e);
             }

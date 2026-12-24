@@ -39,6 +39,12 @@ public final class BlockSelfTest {
     private static final List<BlockPos> PLACED = new ArrayList<>();
     private static final List<String> NAMES = new ArrayList<>();
     private static int ticks = -1;
+    /**
+     * Chunks of the grid this test force-loaded: with no player on the server only the few chunks around spawn tick, so a block
+     * placed further out never got a block tick or a neighbour update in the 60 ticks and counted as kept whatever it does
+     * (a decaying fluid level, a block without support). Released when the test ends.
+     */
+    private static final java.util.List<net.minecraft.world.level.ChunkPos> FORCED = new java.util.ArrayList<>();
     private static int placed;
     private static final Map<String, Integer> tilesWritten = new java.util.TreeMap<>();
     private static final Map<String, String> tilesWriteThrew = new java.util.TreeMap<>();
@@ -49,7 +55,9 @@ public final class BlockSelfTest {
     /**
      * A tile entity block whose legacy {@code createTileEntity} gives nothing for this metadata: the mod never places that value (ReactorCraft's
      * pipe block has machines at 2 and 3 only, BetterStorage's door and armor stand keep their container in the lower half), and 1.7.10 fails
-     * there the same way. Placing it only reports the mod's own null tile entity as a problem.
+     * there the same way. Placing it only reports the mod's own null tile entity as a problem. Such a value is still tried: a mod may make the tile
+     * entity itself when the block is placed (Thermal Expansion 2's conduits return none from createTileEntity on a server and set theirs in
+     * onBlockAdded), and the value is left out only when no tile entity of the mod's own stands there afterwards.
      */
     private static boolean unusedTileMeta(ServerLevel level, LegacyBlockAdapter adapter, int meta) {
         try {
@@ -59,6 +67,49 @@ public final class BlockSelfTest {
             return false; // unknown: test it
         }
     }
+    /**
+     * 1.12.2's counterpart of {@link #unusedTileMeta}: a state the block says has a tile entity ({@code hasTileEntity(state)}, Forge's default for an
+     * {@code ITileEntityProvider}) whose {@code createTileEntity(world, state)} gives none (an {@code ITileEntityProvider} answering null for that
+     * metadata: Nature's Aura's ancient leaves keep theirs at the metadata values with bit 2 only). 1.12 leaves such a state without a tile entity, so
+     * the host stands empty there the same way.
+     */
+    private static boolean unusedTileState1122(ServerLevel level, org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block block, int meta) {
+        try {
+            var legacy = block.legacy();
+            var state = legacy.getStateFromMeta(meta);
+            if (!legacy.hasTileEntity(state)) return false;
+            return legacy.createTileEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level), state) == null;
+        } catch (RuntimeException | LinkageError e) {
+            return false; // unknown: test it
+        }
+    }
+
+    /**
+     * Places a value {@link #unusedTileMeta} or {@link #unusedTileState1122} found no tile entity for at the trial spot, tells whether the mod's own tile entity stands there afterwards
+     * and takes the block away again. Failures count as none made: the value is then left out as before.
+     */
+    private static boolean makesOwnTile(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.world.level.block.Block modernBlock) {
+        boolean made;
+        try {
+            level.setBlock(pos, state, 3);
+            if (!level.getBlockState(pos).is(modernBlock)) {
+                level.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+                level.setBlock(pos, state, 3);
+            }
+            BlockEntity be = level.getBlockEntity(pos);
+            made = be instanceof LegacyBlockEntity l && l.legacy() != null
+                    || be instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity h && h.legacy() != null;
+        } catch (RuntimeException | LinkageError e) {
+            made = false;
+        }
+        try {
+            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16 | 32);
+        } catch (RuntimeException | LinkageError e) {
+            // left as it is: the trial spot is not in the test's list
+        }
+        return made;
+    }
+
     private static boolean stopping;
 
     private BlockSelfTest() {}
@@ -92,8 +143,19 @@ public final class BlockSelfTest {
         // Inside the spawn chunks (already loaded): generating chunks one by one from here would take minutes.
         int baseX = spawn.getX() - 40, baseZ = spawn.getZ() - 40, y0 = level.getMaxBuildHeight() - 60;
         List<net.minecraft.world.level.block.Block> blocks = new ArrayList<>();
-        for (Block legacy : BlockBridge.modBlocks()) if (legacy.mcc$modern != null) blocks.add(legacy.mcc$modern);
+        // legacy fluid blocks: each cell is walled in (glass around and under it), or a denser neighbour's flow displaces it (Forge
+        // 1.7.10's BlockFluidBase.canDisplace) and the cell is air once that flow recedes, which the "gone" list then counts as lost
+        java.util.Set<net.minecraft.world.level.block.Block> fluidBlocks = new java.util.HashSet<>();
+        for (Block legacy : BlockBridge.modBlocks()) {
+            if (legacy.mcc$modern == null) continue;
+            blocks.add(legacy.mcc$modern);
+            if (legacy instanceof legacyconnector.v1_7_10.net.minecraftforge.fluids.BlockFluidBase
+                    || legacy instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockLiquid) fluidBlocks.add(legacy.mcc$modern);
+        }
         for (var b : BuiltInRegistries.BLOCK) if (b instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) blocks.add(b);
+        java.util.List<String> leftOut = new java.util.ArrayList<>();
+        // where a value without a tile entity is tried: 12 below the grid's middle, so the try and its removal touch no tested block
+        BlockPos trial = new BlockPos(baseX + 41, y0 - 12, baseZ + 41);
         for (var modernBlock : blocks) {
             var key = BuiltInRegistries.BLOCK.getKey(modernBlock);
             if (key == null) continue;
@@ -108,15 +170,25 @@ public final class BlockSelfTest {
                         skipped++;
                         continue;
                     }
-                    if (modernBlock instanceof LegacyBlockAdapter adapter && unusedTileMeta(level, adapter, meta)) {
-                        unusedMetas++;
-                        continue;
-                    }
                     BlockState state = modernBlock.defaultBlockState();
                     if (modernBlock instanceof LegacyBlockAdapter) {
                         state = state.setValue(LegacyBlockAdapter.META, meta);
                     } else if (modernBlock instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block m) {
                         state = m.stateForMeta(meta);
+                    }
+                    boolean noTile = modernBlock instanceof LegacyBlockAdapter adapter ? unusedTileMeta(level, adapter, meta)
+                            : modernBlock instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block b1122 && unusedTileState1122(level, b1122, meta);
+                    if (noTile && !makesOwnTile(level, trial, state, modernBlock)) {
+                        unusedMetas++;
+                        if (leftOut.size() < 40) leftOut.add(name);
+                        continue;
+                    }
+                    if (fluidBlocks.contains(modernBlock)) {
+                        var glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
+                        for (var d : new net.minecraft.core.Direction[] {net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH,
+                                net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.DOWN}) {
+                            level.setBlock(pos.relative(d), glass, 2);
+                        }
                     }
                     level.setBlock(pos, state, 3);
                     if (!level.getBlockState(pos).is(modernBlock)) {
@@ -148,11 +220,20 @@ public final class BlockSelfTest {
             }
         }
         startFluids(level, baseX, baseZ + 84, y0 + 20);
+        // every grid chunk ticks for the test (they are loaded already: forcing them generates nothing)
+        java.util.Set<Long> gridChunks = new java.util.HashSet<>();
+        for (BlockPos pos : PLACED) gridChunks.add(net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        for (long c : gridChunks) {
+            var cp = new net.minecraft.world.level.ChunkPos(c);
+            if (level.getForcedChunks().contains(c) || !level.hasChunk(cp.x, cp.z)) continue;
+            if (level.setChunkForced(cp.x, cp.z, true)) FORCED.add(cp);
+        }
         biomeArrayTest(level, spawn);
         ticks = 0;
         SelfTestClock.begin(server, "block", 60);
-        LOG.info("Placed {} legacy blocks for the self test ({} outside the loaded area, {} metadata values without the mod's own tile entity left out)",
-                placed, skipped, unusedMetas);
+        LOG.info("Placed {} legacy blocks for the self test ({} outside the loaded area, {} metadata values without the mod's own tile entity left out{})",
+                placed, skipped, unusedMetas, leftOut.isEmpty() ? "" : ": " + String.join(", ", leftOut));
+        if (org.kylepitcock.legacyconnector.core.flags.Flags.CONTENT_IDS.on() || System.getenv("LEGACYCONNECTOR_CONTENT_IDS") != null) LOG.info("Placed block names: {}", new java.util.TreeSet<>(NAMES));
     }
 
     /**
@@ -366,6 +447,9 @@ public final class BlockSelfTest {
                 }
             }
         }
+        for (var cp : FORCED) level.setChunkForced(cp.x, cp.z, false);
+        LOG.info("Block self test: {} grid chunk(s) force-loaded so every placed block ticked", FORCED.size());
+        FORCED.clear();
         LOG.info("PICK SELF TEST: {} placed mod block(s) pick a vanilla item instead of their own: {}", PICK_FOREIGN.size(), PICK_FOREIGN);
         if (Flags.NEI_DUMP.on()) org.kylepitcock.legacyconnector.compat.nei.NeiBridge.dump();
         LOG.info("Tile entities that wrote their NBT: {}; whose write threw: {}", tilesWritten, tilesWriteThrew);

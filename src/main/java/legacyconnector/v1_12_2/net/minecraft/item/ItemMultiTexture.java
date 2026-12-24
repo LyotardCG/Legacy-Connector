@@ -29,7 +29,7 @@ public class ItemMultiTexture extends ItemBlock {
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
+    protected String defaultKey(ItemStack stack) {
         return super.getUnlocalizedName() + "." + nameFunction.apply(stack);
     }
 

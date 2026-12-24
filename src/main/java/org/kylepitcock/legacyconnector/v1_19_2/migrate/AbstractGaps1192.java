@@ -68,6 +68,12 @@ public final class AbstractGaps1192 {
         return found.orElse(null);
     }
 
+    /** {@code OwnableEntity.level()} (1.20 declares it, as an entity getter): a 1.19.2 owned entity has only Entity's level(), without the bridge javac
+     * writes for it since; vanilla's {@code getOwner()} default asks it. */
+    public static net.minecraft.world.level.EntityGetter ownerLevel(Object entity) {
+        return ((net.minecraft.world.entity.Entity) entity).level();
+    }
+
     /** {@code TooltipFlag.isCreative()} (1.19.3) of a mod's own tooltip flag: 1.19.2 tooltips had no creative flag. */
     public static boolean isCreative(Object flag) {
         return false;

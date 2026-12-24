@@ -1,0 +1,2 @@
+# Starminer 0.9.9 alone (issue 106): coremod hook placement; jar in test-mods-sm (gitignored)
+1.7.10 Starminer

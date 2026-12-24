@@ -1,0 +1,21 @@
+# Prehistoric Nature (lepidodendron 63.02, LLibrary, Patchouli) with its Precambrian dimension (pnprecambrian 6.0), issue 247: "a blue plane
+# under water". The dimension's sky renderer (a copy of 1.12's renderSky) draws its dark lower plane when the eye is below the horizon (63);
+# drawn as geometry that wrote depth, it hid all terrain behind it (in a trench: floor and walls cut off at one flat edge, tinted by the
+# water fog). Since b5535af9d (v0.5.3) legacy sky geometry writes no depth. The scenario goes to an Ediacaran trench with the eye below the
+# horizon and takes shots looking down and level: the floor and walls must show, with no flat edge across them.
+mods: 1.12.2 lepidodendron-1.12.2-63.02
+mods: 1.12.2 Patchouli-1.0-23.6
+mods: 1.12.2 llibrary-1.7.19-1.12.2
+mods: 1.12.2 pnprecambrian-1.12.2-6.0
+wait 100
+expect ^horizon 63 tp floor [0-9]+ .*biome lepidodendron:ediacaran_trench$ :: (function(){var r='none';server.executeBlocking(function(){var lv=null;server.getAllLevels().forEach(function(l){var n=String(l.dimension().location());if(lv==null&&n.indexOf('precambrian')>=0)lv=l;});var HT=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types');var BP=Java.type('net.minecraft.core.BlockPos');var names=[];lv.registryAccess().registryOrThrow(Java.type('net.minecraft.core.registries.Registries').BIOME).keySet().forEach(function(k){var n=String(k);if(n.indexOf('ediacaran')>=0||n.indexOf('frondose')>=0)names.push(n);});log.info('PN247 biomes '+names.join(','));var found=lv.findClosestBiome3d(function(h){var n=String(h.unwrapKey().get().location());return n.indexOf('ediacaran_trench')>=0;},new BP(0,64,0),6400,32,64);if(found==null){r='no frondose biome';return;}var p=found.getFirst();lv.getChunk(p.getX()>>4,p.getZ()>>4);var f=lv.getHeight(HT.OCEAN_FLOOR,p.getX(),p.getZ());var w=lv.getHeight(HT.WORLD_SURFACE,p.getX(),p.getZ());var sp=server.getPlayerList().getPlayers().get(0);sp.teleportTo(lv,p.getX()+0.5,Math.min(f+12,58),p.getZ()+0.5,0,25);var hz=-1;try{hz=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122').wrap(lv).provider.getHorizon();}catch(e){hz=String(e);}r='horizon '+hz+' tp floor '+f+' surface '+w+' at '+p.getX()+','+p.getZ()+' biome '+found.getSecond().unwrapKey().get().location();});log.info('PN247 '+r);return r;})()
+cmd /gamemode spectator
+wait 300
+shot pn-down
+cmd /tp @s ~ ~ ~ 0 5
+wait 20
+shot pn-level
+cmd /tp @s ~ ~-6 ~ 0 40
+wait 20
+shot pn-low
+logabsent The legacy sky of dimension .*Precambrian.* failed

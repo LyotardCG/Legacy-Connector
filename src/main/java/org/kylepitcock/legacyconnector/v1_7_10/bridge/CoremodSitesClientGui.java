@@ -53,6 +53,25 @@ public final class CoremodSitesClientGui {
             "net/minecraft/client/gui/inventory/GuiContainerCreative.func_146976_a(FII)V#replace:func_73729_b(IIIIII)V");
 
     /**
+     * GuiContainerCreative.handleMouseInput: the mouse wheel turn (Mouse.getEventDWheel, 120 a notch) passed through a hook before the item list scrolls
+     * (Fisk's Superheroes cycles its suit pack filter while the pointer is on its button and answers 0). Place: the vertical scroll of 1.21's
+     * {@code mouseScrolled} (one notch = 1.0). Values: the wheel turn, the creative inventory (its legacy view, holding the buttons mods added).
+     */
+    public static final Site CREATIVE_SCROLL = CoremodSites.site("creative inventory mouse wheel",
+            new Class<?>[] {int.class, legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainerCreative.class},
+            "net/minecraft/client/gui/inventory/GuiContainerCreative.func_146274_d()V#after:invokestatic org/lwjgl/input/Mouse.getEventDWheel()I").returns(int.class);
+
+    /** {@link #CREATIVE_SCROLL}: the vertical scroll after the hooks. */
+    public static double creativeScroll(CreativeModeInventoryScreen screen, double scrollY) {
+        if (!CREATIVE_SCROLL.active() || scrollY == 0.0) return scrollY;
+        if (!(org.kylepitcock.legacyconnector.v1_7_10.client.ModernViews1710.openView(screen)
+                instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainerCreative view)) return scrollY;
+        int wheel = (int) Math.round(scrollY * 120.0);
+        Object answer = CREATIVE_SCROLL.modify(0, wheel, view);
+        return answer instanceof Number n && n.intValue() != wheel ? n.intValue() / 120.0 : scrollY;
+    }
+
+    /**
      * GuiContainer.drawScreen: stands in for the first {@code drawItemStack} (the stack at the pointer). Values: the GUI, the stack, x, y (GUI
      * coordinates), the count text, the item renderer, the font, the stack being spread by touch dragging (null: none).
      */
@@ -194,6 +213,46 @@ public final class CoremodSitesClientGui {
 
     private static final Map<CreativeModeTab, legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs> LEGACY_TABS = new IdentityHashMap<>();
     private static int legacyTabsKnown = -1;
+
+    private static java.lang.reflect.Field selectedTabField;
+
+    /** The creative screen's selected tab ({@code CreativeModeInventoryScreen.selectedTab}, static), or null. */
+    public static CreativeModeTab selectedCreativeTab() {
+        try {
+            java.lang.reflect.Field f = selectedTabField;
+            if (f == null) {
+                f = CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+                f.setAccessible(true);
+                selectedTabField = f;
+            }
+            return (CreativeModeTab) f.get(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The creative screen selects a tab (opening runs it for the tab already selected): 1.7.10's {@code setCurrentCreativeTab} listed the tab again
+     * every time ({@code displayAllReleventItems}), and mods rely on it, e.g. a tab whose listing follows a filter the mod's own button cycles. The modern
+     * tab's contents were built once; a legacy tab is built again here, before the screen fills its grid from it. Other tabs are left alone.
+     */
+    public static void relistIfLegacyTab(CreativeModeTab tab) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (tab == null || mc.player == null || mc.level == null) return;
+        if (!CreativeTabBridge.isLegacyTab(net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab))) return;
+        try {
+            boolean op = mc.options.operatorItemsTab().get() && mc.player.canUseGameMasterBlocks();
+            tab.buildContents(new CreativeModeTab.ItemDisplayParameters(mc.player.connection.enabledFeatures(), op, mc.level.registryAccess()));
+        } catch (RuntimeException | LinkageError ex) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("Listing the creative tab again failed: {}", ex.toString());
+        }
+    }
+
+    /** The 1.7.10 tab index of a modern tab (see {@link #legacyTab}), or -1 for a tab 1.7.10 never had. */
+    public static int legacyTabIndex(CreativeModeTab modern) {
+        var tab = modern == null ? null : legacyTab(modern);
+        return tab == null ? -1 : tab.getTabIndex();
+    }
 
     /** The legacy tab of a modern tab: a mod's tab, a built-in tab (the first of the 1.7.10 tabs merged into it) or a mirrored tab; null for tabs 1.7.10 never had. */
     private static legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs legacyTab(CreativeModeTab modern) {

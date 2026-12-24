@@ -7,6 +7,7 @@ Output rows: kind TAB owner TAB member TAB descriptor TAB jars TAB sample-jar
 kind is c (class referenced, incl. annotations by descriptor) or m (member reference on a Forge class). Jars counted once per symbol.
 Pure Python class file reader; jar contents are not executed. Used by docs/agent-notes/worker-g7-1201-2026-12-12.md (area audit).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, pathlib, struct, sys, zipfile, re
 
 def parse(data):
@@ -68,7 +69,7 @@ def main():
         for k in seen:
             if k[1] and (k[1].startswith("net/minecraftforge/") or k[1].startswith("cpw/mods/")):
                 cnt[k] += 1; sample.setdefault(k, j.name)
-    with open(out, "w") as f:
+    with open(out, "w", encoding="utf-8") as f:
         for k, v in cnt.most_common():
             f.write("\t".join([k[0], k[1], k[2], k[3], str(v), sample[k]]) + "\n")
     print(len(jars), "jars,", len(cnt), "symbols")

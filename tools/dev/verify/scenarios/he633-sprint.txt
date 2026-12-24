@@ -1,0 +1,15 @@
+# #633 HeroesExpansion 1.12.2: "sprinting with a speed power flickers the screen". Gives the super soldier power (LucraftCore's AbilitySprint adds a
+# movement speed modifier while sprinting), records every client tick the client's speed and field of view and the server's modifier while the
+# player sprints, then reports how often each changed. A modifier re-added every tick, or a client value jumping back and forth, is the flicker.
+mods: 1.12.2 LucraftCore-1.12.2
+mods: 1.12.2 HeroesExpansion-1.12.2
+cmd /fill -4 148 -4 4 148 60 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 10
+cmd /gamemode survival
+wait 40
+cmd /superpower @s heroesexpansion:super_soldier
+wait 40
+expect REC .* :: (function(){var r="REC";try{var L=new java.util.ArrayList();var A=Java.type("net.minecraft.world.entity.ai.attributes.Attributes");var NF=Java.type("net.neoforged.neoforge.common.NeoForge");var EP=Java.type("net.neoforged.bus.api.EventPriority");var CT=Java.type("net.neoforged.neoforge.client.event.ClientTickEvent$Post");var fn=new java.util.function.Consumer({accept:function(ev){try{if(L.size()>=200)return;var p=mc.player;if(p==null)return;var sp=server.getPlayerList().getPlayers().get(0);var si=sp.getAttribute(A.MOVEMENT_SPEED);var ids=[];var it=si.getModifiers().iterator();while(it.hasNext()){var m=it.next();ids.push(m.id()+"#"+java.lang.System.identityHashCode(m));}L.add(p.isSprinting()+"|"+p.getAttribute(A.MOVEMENT_SPEED).getValue()+"|"+p.getFieldOfViewModifier()+"|"+si.getValue()+"|"+ids.join(","));}catch(x){}}});NF.EVENT_BUS.addListener(EP.NORMAL,false,CT.class,fn);java.lang.System.getProperties().put("he633.samples",L);r+=" listening";}catch(x){r+=" err "+x;}log.info(r);return r;})()
+walk forward 40 sprint
+wait 5
+expect SAMPLES .* :: (function(){var L=java.lang.System.getProperties().get("he633.samples");var r="SAMPLES n="+L.size();var prev=null,changesC=0,changesS=0,changesF=0,prevS=null,prevF=null;var sprint=0;var seen={};for(var i=0;i<L.size();i++){var f=(""+L.get(i)).split("|");if(f[0]=="true")sprint++;if(prev!=null&&prev!=f[1])changesC++;if(prevF!=null&&prevF!=f[2])changesF++;if(prevS!=null&&prevS!=f[4])changesS++;prev=f[1];prevF=f[2];prevS=f[4];seen[f[1]+" / "+f[3]]=(seen[f[1]+" / "+f[3]]||0)+1;}r+=" sprinting="+sprint+" clientSpeedChanges="+changesC+" fovChanges="+changesF+" serverModifierChanges="+changesS+" values(client / server)="+JSON.stringify(seen);var tail=[];for(var j=Math.max(0,L.size()-6);j<L.size();j++)tail.push(""+L.get(j));r+=" last="+tail.join(" ; ");log.info(r);return r;})()

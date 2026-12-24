@@ -1,0 +1,27 @@
+# Call redirects shared by 1.9.x and 1.10.x jars (see ForwardRedirects; same format as forward/1.11.2/call-redirects.tsv). Read after forward/1.11.2 and 1.10.2; {S} = the 1.12.2 shim prefix.
+# Class names are the 1.12.2 ones (class-renames.tsv applies first). Helpers: org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194 (docs/wiki/Legacy-1.9.4.md).
+# --- chat: 1.9/1.10 addChatComponentMessage(component) went to the action bar
+virtual	*	sendStatusMessage	(L{S}net/minecraft/util/text/ITextComponent;)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	sendStatusMessage
+# --- registration the way 1.9/1.10 did it (1.11 removed registerBlock, registerItem, findItem)
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/String;)L{S}net/minecraft/block/Block;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/Class;Ljava/lang/String;)L{S}net/minecraft/block/Block;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Object;)L{S}net/minecraft/block/Block;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerItem	(L{S}net/minecraft/item/Item;Ljava/lang/String;)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerItem
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerItem	(L{S}net/minecraft/item/Item;Ljava/lang/String;)L{S}net/minecraft/item/Item;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerItemReturning
+static	net/minecraftforge/fml/common/registry/GameRegistry	findItem	(Ljava/lang/String;Ljava/lang/String;)L{S}net/minecraft/item/Item;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	findItem
+static	net/minecraftforge/fml/common/registry/GameRegistry	findBlock	(Ljava/lang/String;Ljava/lang/String;)L{S}net/minecraft/block/Block;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	findBlock
+# --- MinecraftServer.getServer() was a static
+static	net/minecraft/server/MinecraftServer	getServer	()L{S}net/minecraft/server/MinecraftServer;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	minecraftServer
+# --- the string-named entity registry (1.11 keyed it by ResourceLocation)
+static	net/minecraftforge/fml/common/registry/EntityRegistry	registerModEntity	(Ljava/lang/Class;Ljava/lang/String;ILjava/lang/Object;IIZ)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerModEntity
+static	net/minecraftforge/fml/common/registry/EntityRegistry	registerModEntity	(Ljava/lang/Class;Ljava/lang/String;ILjava/lang/Object;IIZII)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	registerModEntity
+static	net/minecraft/entity/EntityList	getEntityStringFromClass	(Ljava/lang/Class;)Ljava/lang/String;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	getEntityStringFromClass
+static	net/minecraft/entity/EntityList	createEntityByName	(Ljava/lang/String;L{S}net/minecraft/world/World;)L{S}net/minecraft/entity/Entity;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	createEntityByName
+static	net/minecraft/entity/EntityList	getEntityNameList	()Ljava/util/List;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	getEntityNameList
+virtual	*	setEntityName	(Ljava/lang/String;)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	setEntityName
+# --- ore recipes: 1.9/1.10 answered an ArrayList, ItemStack helpers answered null for null
+virtual	*	getInput	()Ljava/util/ArrayList;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	shapelessInputs
+static	net/minecraft/item/ItemStack	copyItemStack	(L{S}net/minecraft/item/ItemStack;)L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	copyItemStack
+static	net/minecraftforge/common/ForgeHooks	defaultRecipeGetRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	defaultRecipeGetRemainingItems
+virtual	*	getRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;L{S}net/minecraft/world/World;)[L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	getRemainingItemsOf
+virtual	*	getRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	recipeRemainingItems

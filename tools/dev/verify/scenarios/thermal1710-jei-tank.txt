@@ -1,0 +1,43 @@
+# #293 Thermal Expansion 1.7.10: the fluid in a machine's tank gauge is an ingredient JEI can look up (R / U on it). A Fluid Transposer is
+# placed, its tank filled with water through the legacy fluid API (a side that takes it, else the tank itself), its GUI opened; GAUGES lists what the layer reads from the CoFH GUI, UNDER
+# what the JEI handler answers at the gauge's centre. Then the tank a recipe page draws (Magma Crucible, Thermal's NEI handler shown in JEI):
+# with the mouse on the tank it drew (the handler's own tank rectangle: NEI x 153-169, y 19-79), JEI's show-recipe key goes to the handler as NEI's gui.recipe key and the handler's own lookup
+# (GuiCraftingRecipe.openRecipeGui("liquid", fluid)) shows the fluid's recipes: JEI's focus becomes that fluid as an output.
+mods: 1.7.10 CoFHCore-[1.7.10]3.1.4
+mods: 1.7.10 ThermalFoundation-[1.7.10]1.2.6
+mods: 1.7.10 ThermalExpansion-[1.7.10]4.1.5
+mods: . jei-1.21.1-neoforge-19.76
+mods: . mezz_config-1.21.1-neoforge-0.7.5
+cmd /fill -6 148 -4 6 148 8 minecraft:stone
+cmd /fill -6 149 -4 6 158 8 minecraft:air
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /gamemode creative
+cmd /clear @s
+expect ^GIVEN .*transposer :: (function(){var r="";server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var IS=Java.type("net.minecraft.world.item.ItemStack");var LS=Java.type("legacyconnector.v1_7_10.net.minecraft.item.ItemStack");var p=server.getPlayerList().getPlayers().get(0);var found=null;R.ITEM.keySet().forEach(function(k){if(found!=null||!/^thermalexpansion:/.test(String(k)))return;var st=new IS(R.ITEM.get(k));var l=LS.mcc$wrap(st);var n=l==null?"":String(l.getUnlocalizedName()).toLowerCase();if(/transposer/.test(n)&&!/augment|item/.test(n))found=[String(k),st,n];});if(found!=null){p.getInventory().setItem(0,found[1]);r="GIVEN "+found[0]+" "+found[2];}else r="GIVEN none";});log.info(r);return r;})()
+slot 0
+useat 0 148 3
+wait 10
+expect ^FILLED [1-9] :: (function(){var r="";server.executeBlocking(function(){var W=Java.type("legacyconnector.v1_7_10.net.minecraft.world.World");var FS=Java.type("legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack");var FR=Java.type("legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry");var FD=Java.type("legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection");var w=W.mcc$wrap(server.overworld());var te=w.getTileEntity(0,149,3);var n=0;if(te!=null){var ds=FD.values();for(var i=0;i<ds.length&&n==0;i++){try{n=te.fill(ds[i],new FS(FR.WATER,4000),true);}catch(e){}}if(n==0){for(var c=te.getClass();c!=null&&n==0;c=c.getSuperclass()){try{var f=c.getDeclaredField("tank");f.setAccessible(true);n=f.get(te).fill(new FS(FR.WATER,4000),true);}catch(e){}}}}r="FILLED "+(te==null?"no-tile":n)+" "+(te==null?"":te.getClass().getSimpleName());});log.info(r);return r;})()
+cmd /clear @s
+slot 0
+look 0 30
+wait 5
+useat 0 149 3
+wait 20
+expect ^GAUGES [1-9] :: (function(){var T=Java.type("org.kylepitcock.legacyconnector.compat.cofh.CofhGuiTanks");var s=mc.screen;var leg=null;try{leg=s.legacy();}catch(e){}var g=leg==null?null:T.gauges(leg);var o=[];if(g!=null)for(var i=0;i<g.size();i++){var x=g.get(i);o.push(x.x()+","+x.y()+" "+x.width()+"x"+x.height()+" "+x.fluid().getFluid());}var r="GAUGES "+(g==null?0:g.size())+" screen="+(s==null?"none":s.getClass().getSimpleName())+" legacy="+(leg==null?"none":leg.getClass().getName())+" "+o.join(";");log.info(r);return r;})()
+expect ^UNDER .*water :: (function(){var I=Java.type("mezz.jei.common.Internal");var T=Java.type("org.kylepitcock.legacyconnector.compat.cofh.CofhGuiTanks");var s=mc.screen;var g=T.gauges(s.legacy()).get(0);var x=s.getGuiLeft()+g.x()+g.width()/2;var y=s.getGuiTop()+g.y()+g.height()/2;var o=[];I.getJeiRuntime().getScreenHelper().getClickableIngredientUnderMouse(s,x,y).forEach(function(c){o.push(String(c.getTypedIngredient().getIngredient()));});var r="UNDER "+x+","+y+" "+o.length+" "+o.join(";");log.info(r);return r;})()
+shot te-transposer-gui
+js mc.setScreen(null)
+wait 5
+js mc.setScreen(new (Java.type("net.minecraft.client.gui.screens.inventory.InventoryScreen"))(mc.player)); var rt=Java.type("mezz.jei.common.Internal").getJeiRuntime(); var cats=rt.getRecipeManager().createRecipeCategoryLookup().get().toList(); var pick=null; for (var i=0;i<cats.size();i++){ if (String(cats.get(i).getTitle().getString()).indexOf("Magma Crucible")>=0) pick=cats.get(i); } log.info("JEIPICK "+(pick==null?"none":pick.getTitle().getString())); if (pick!=null) rt.getRecipesGui().showTypes(java.util.List.of(pick.getRecipeType())); "ok"
+wait 30
+expect ^TANK \d+,\d+ :: (function(){var st="start";try{var s=mc.screen;function fld(o,n){var c=o.getClass();while(c!=null){try{var f=c.getDeclaredField(n);f.setAccessible(true);return f.get(o);}catch(e){if(!(e instanceof Java.type("java.lang.NoSuchFieldException")))throw e;c=c.getSuperclass();}}return null;}st="layouts";var lays=fld(fld(s,"layouts"),"recipeLayoutsWithButtons");var lay=Java.type("mezz.jei.gui.recipes.IRecipeLayoutWithButtons").class.getMethod("getRecipeLayout").invoke(lays.get(0));var r=Java.type("mezz.jei.api.gui.IRecipeLayoutDrawable").class.getMethod("getRect").invoke(lay);var out=[r.getX()+156,r.getY()+33];st="move";var sc=mc.getWindow().getGuiScale();var m=Java.type("net.minecraft.client.MouseHandler").class.getDeclaredMethod("onMove",java.lang.Long.TYPE,java.lang.Double.TYPE,java.lang.Double.TYPE);m.setAccessible(true);m.invoke(mc.mouseHandler,mc.getWindow().getWindow(),out[0]*sc+0.5,out[1]*sc+0.5);var res="TANK "+out[0]+","+out[1];log.info(res);return res;}catch(e){var t="TANK-ERR "+st+" "+e;log.info(t);return t;}})()
+wait 5
+# JEI takes keys from the screen key events, not from Screen.keyPressed: press R the way the keyboard does
+js var k=mc.keyboardHandler; var w=mc.getWindow().getWindow(); k.keyPress(w,82,19,1,0); k.keyPress(w,82,19,0,0); "ok"
+wait 10
+expect ^FOCUS 1 OUTPUT:[a-z0-9_]+:[a-z0-9_]+ :: (function(){try{var s=mc.screen;var f=s.getClass().getDeclaredField("logic");f.setAccessible(true);var fs=f.get(s).getFocuses();var o=[];for(var i=0;i<fs.size();i++){var t=fs.get(i).getTypedValue().getIngredient();o.push(fs.get(i).getRole()+":"+(t.getFluid?Java.type("net.minecraft.core.registries.BuiltInRegistries").FLUID.getKey(t.getFluid()):t));}var r="FOCUS "+fs.size()+" "+o.join(";")+" cat="+f.get(s).getSelectedRecipeCategory().getTitle().getString();log.info(r);return r;}catch(e){var t="FOCUS-ERR "+e+" screen="+mc.screen;log.info(t);return t;}})()
+shot jei-tank-fluid-recipes
+logabsent failed on a key or click

@@ -30,7 +30,12 @@ Back to [Home](Home.md); see also [Entities](Entities.md). The GL emulation is c
   captures its quads (`RenderBlocks` implements the face renderers) and they become the block's baked quads.
   Tile entity special renderers (`TileEntitySpecialRenderer`) run in the render context like entity renderers.
 - **Items:** Forge `IItemRenderer`s and 3D `ISimpleBlockRenderingHandler` inventory renders draw through a
-  `builtin/entity` model. `AdvancedModelLoader` loads Wavefront OBJ models for renderers.
+  `builtin/entity` model. `AdvancedModelLoader` loads Wavefront OBJ models for renderers. Items whose icon follows the stack
+  draw through that model too; a tool among them (`isFull3D`, no item renderer) gets item/handheld's hand transforms, so it is held
+  upright as 1.7.10's `RenderPlayer` held it. 1.12.2 Forge blockstate `transform`s become display sections read back as XYZ angles
+  from the composed matrix, also at y = 90 degrees (gimbal lock), where a hand view such as `{y: -90}, {z: 25}` used to lose its
+  second turn (a Thermal Innovation Fluxbore was drawn turned towards the camera). Scenarios `held-tools-1710` and `held-tools-1122`
+  shoot held tools in first and third person.
 - **Display lists** (`glGenLists`/`glNewList`/`glCallList`) are recorded and replayed (`DisplayLists`) against the matrix, colour and texture current at the call; a finished list keeps its actions in an array (found by id without boxing) and its Tessellator draws as assembled quads with their face normals (from the second call on), so a call per frame only writes vertices. Lists with state changes replay those changes as they were recorded. `glIsList` answers whether an id was compiled,
   because model libraries (Traincraft's bundled TMT) call their cached list only while it is true and drop their geometry after compiling it.
 - **Immediate mode in the core profile:** `GL11` emulates every vertex, texture coordinate, normal and colour overload (`glVertex2d`/`3i`/`4f`...,
@@ -125,7 +130,7 @@ carry: `gl_Vertex` = `Position`, `gl_Color` = `Color`, `gl_Normal` = `Normal`, `
 (0..240 like the old raw coordinates), `gl_ModelViewMatrix`/`gl_ProjectionMatrix`/`gl_ModelViewProjectionMatrix`/`gl_NormalMatrix`/`ftransform()` =
 the game's `ModelViewMat`/`ProjMat`, `gl_TextureMatrix[0]` = `TextureMat`, `gl_TextureMatrix[1]` = 1.7.10's lightmap matrix (0..240 to texture space), `gl_TexCoord[n]`, `gl_FrontColor`, `gl_FogFragCoord` are declared stage
 interfaces, and `gl_Fog`, `gl_LightSource[]`, `gl_LightModel`, `gl_FrontMaterial`, `gl_FrontLightProduct[]` are uniform structs the layer sets
-(fog from the game's fog; lights, material and light model from the emulated `glLight`/`glMaterial`/`glLightModel` state of `core/glsl/LegacyFixedState`, GL's initial values until legacy code sets them; light positions are kept in eye space, transformed by the modelview of the call). A fragment input the vertex stage never
+(fog: GL's linear range and density as the mod's version layer keeps them, `core/glsl/LegacyGlFog`, the frame's fog and density 1 where it set none; lights, material and light model from the emulated `glLight`/`glMaterial`/`glLightModel` state of `core/glsl/LegacyFixedState`, GL's initial values until legacy code sets them; light positions are kept in eye space, transformed by the modelview of the call; a 1.16 mod's program reads the game's two diffuse lights instead, as 1.16's `setupLevelDiffuseLighting` set them). A fragment input the vertex stage never
 writes becomes a plain variable (as undefined as it was), and a program with only one stage gets the other as the fixed-function pipeline did
 (transform, colour, texture coordinate and fog; colour times texture).
 
@@ -161,6 +166,15 @@ reference (`glAlphaFunc` `GL_GREATER`/`GL_GEQUAL`). `glGetInteger(GL_CURRENT_PRO
   world shader, lights and gas) runs in a screen render context: the hooks' own matrices apply and their plain textured copy back onto the frame
   skips the lightmap, as in 1.12.
 
+**Buffer targets** (1.7.10/1.12.2 `GL15`, `ClientArrays`): buffer ids are kept in memory for the vertex and index arrays only. An id bound to any other
+target (pixel unpack/pack buffers for texture uploads, ...) gets a real GL buffer on its first bind there, and binding 0 there unbinds, so data,
+mapping and uploads through it reach the driver.
+
+**Stencil bits** (1.7.10 `MinecraftForgeClient`): Forge 1.7.10 answered 8 stencil bits when it created the display with a stencil buffer; the
+layer always answers 8, and the first bit a mod takes (`reserveStencilBit`) gives the main render target its stencil buffer (the 1.21 target has
+none by default). OpenMods Lib takes Forge's bits then, so its own framebuffer stencil hooks (its fallback without Forge bits) have nothing to
+do. Client scenario `openblocks1710-sky`.
+
 **User vertex attributes** (`core/glsl/UserAttributes`): `glEnableVertexAttribArray`, `glVertexAttribPointer` (over the emulated buffer objects, or client memory),
 `glVertexAttribDivisor`, `glVertexAttrib4f`, vertex array objects (emulated while `render.legacyShaders` is on) and instanced draws are recorded. A
 `glDrawArrays`/`glDrawElements`/`glDrawArraysInstanced`/`glDrawElementsInstanced` while a program with user attributes is bound, and one of them has an
@@ -172,11 +186,38 @@ geometry, with the game's view matrix times the legacy matrix stack as `ModelVie
 (`GL_POINTS`), integer GLSL attributes, geometry shaders and uniform blocks (nothing in the local mod library but HydroEnergy's GL 3.3 water uses them),
 `glDrawElementsInstanced` with a client-memory index buffer.
 Lines and model-buffer draws (`RenderContext.modelBuffer`, GL lines) go through the bound program too. With Iris, a program never draws into the shadow pass.
+Under an Iris shader pack a program draws into the pack's buffers, as mods' programs did under OptiFine: while a pack renders the level Iris drops
+every draw of a shader that is not one of its own (unless its `allowUnknownShaders` option is on), so `LegacyProgramShader` answers Iris's
+`iris$shouldSkipThis()` itself (no in the world, yes in the shadow pass). Before, every mod program drawn in the world vanished under a pack
+(Botania's pylon glow and mana, checked with Complementary Reimagined r5.10.1 and BSL v10.1.9). A program that colours sky pixels (the
+Betweenlands' starfield) stays hidden under packs that compute their own sky in the composite passes, as vanilla's stars do.
+
+**1.16.5** mods reach the same programs: `ShaderLoader`/`ShaderLinkHelper` programs through `v1_16_5/client/Shaders1165`, and programs
+built with raw `GL20`, `ARBShaderObjects` or `GlStateManager` shader calls through `RawPrograms1165`, which keeps the real program (for
+mods that draw their own vertex arrays with it) and gives it a virtual twin. A 1.16 mod binds its program in a render type's setup and
+draws through `BufferUploader`, where 1.21.1's `ShaderInstance` replaces the bound program; `BufferUploaderLegacyProgramMixin` draws such a
+draw with the bound program's shader for the draw's vertex format.
 
 **Post-processing chains** (`assets/<mod>/shaders/post/*.json`, `shaders/program/*.json|vsh|fsh`; `EntityRenderer.loadShader`, `ShaderGroup`):
 their JSON and conventions (`Position`, `ProjMat`, `InSize`, `OutSize`, `DiffuseSampler`) are the game's own `PostChain` format, only the GLSL was
 old. `ProgramLegacyGlslMixin` hands every source `Program.compileShaderInternal` is about to compile to `LegacyShaderSources`, which translates
 text with a version below 150 (or removed built-ins) stage by stage (`GlslTranslator.stage`) and leaves everything else alone.
+
+**Vanilla post chains that 1.21.1 dropped.** Every legacy version (1.7.10 to 1.20.1) shipped 22 post chains and about 27 programs; 1.21.1
+keeps only `invert`, `blur`, `entity_outline`, `spider`, `creeper` and `transparency`. Mods load vanilla chains by name (`desaturate`,
+`flip`, `phosphor`, `scan_pincushion`, Quark's retro filters) and their own chains name vanilla programs (`deconverge`, `phosphor`,
+`bumpy`, `outline_watercolor`, `ntsc_*`). The layer ships its own GLSL 150 versions under the old names: the chains in
+`assets/minecraft/shaders/post`, the program definitions (same uniforms and defaults) in `assets/minecraft/shaders/program`, the
+sources in `assets/legacyconnector/shaders/program/legacy_*`, and the 4x4 ordered-dither texture `textures/effect/dither.png` the `notch`
+chain reads. They compute the same effects; they are written for the layer, not copied. Programs: `antialias`, `blobs`, `blobs2`, `bumpy`,
+`deconverge`, `downscale`, `flip`, `fxaa`, `notch`, `ntsc_encode`, `ntsc_decode`, `outline`, `outline_combine`, `outline_soft`,
+`outline_watercolor`, `overlay`, `phosphor`, `scan_pincushion`, `wobble` (`blur` and `sobel`: see the 1.12.2 fix for #553). A resource
+pack or mod with its own copy of one of these files still wins.
+
+1.12.2 and older lowercased resource paths, so a mod's shader JSON may name a program or texture with capitals (Thaumcraft 6's
+`sunscorned` chain uses `"vertex": "bloomVertexBase"`), which 1.21.1 rejects. The loader lowercases the program names in a mod's
+`shaders/program/*.json` (`vertex`, `fragment`) and `shaders/post/*.json` (pass names, texture auxtargets) when it converts the jar
+(`LegacyShaderConverter.lowercaseShaderRefs`); the files are lowercased by the same conversion, target names are left alone.
 
 Limits: geometry shaders, `#include`, uniform blocks, user vertex attributes fed by `glVertexAttribPointer` (no vertex arrays of the mod reach
 the program), render targets a mod binds itself for a draw the layer batches (flushed on `glBindFramebuffer`), `gl_Fog` as a whole value,
@@ -203,13 +244,59 @@ changed in between and are put back (loader `transform/Shaders1201`, runtime `v1
 
 Shader attributes are bound the same way in both versions (the vertex format's names), and post-processing chains kept their file format.
 
+## Shader packs: layer-built programs
+
+Some core programs that 1.16.5-1.20.1 code draws with are gone from 1.21.1 (`block` and `new_entity` after 1.19.4, the rest in 1.20.5): `getBlockShader`, `getNewEntityShader`,
+`getPositionColorTexShader`, `getPositionTexColorNormalShader` and `getPositionTexLightmapColorShader`. Their 1.20.1 call rows (stage D, which
+every 1.16.5-1.19.2 jar passes last) answer programs the layer builds itself. While an Iris shader pack renders the level, Iris 1.8.14 skips
+every draw whose program is not one of its own (`MixinShaderInstance.iris$shouldSkipThis`, unless its `allowUnknownShaders` option is on), and
+answers its own programs for vanilla's `GameRenderer` getters. A layer-built program would therefore draw nothing under a pack. Iris has no way
+to take an extra program (its `ShaderKey` is a fixed enum, and its API registers none), so the layer hands the draw to a vanilla getter instead:
+
+- `v1_20_1/migrate/LayerPrograms1201.pick(own, vanilla)` answers the layer's program normally, and the vanilla getter of the same vertex format
+  and element order when the program did not load or while `IrisState.overridingShaders()`: block → `rendertype_solid`, new entity →
+  `rendertype_entity_translucent`, position_tex_color_normal → `rendertype_clouds`, position_color_tex → `rendertype_beacon_beam`.
+  The element order matters, not only the elements: a draw feeds attribute *i* from the mesh's *i*-th element, and a program binds its
+  attribute names in its own format's order.
+- `position_tex_lightmap_color` has no vanilla program in its element order. Its 1.17-1.20.4 code is `position_tex_color`'s (texture times
+  colour, below alpha 0.1 dropped, times `ColorModulator`; the lightmap coordinates are declared and never applied), so
+  `v1_20_1/migrate/LightmapColorDraws1201` repacks such a mesh at upload without the lightmap element and draws it with `position_tex_color`
+  (`CompatBufferBuilder.end`, the `BufferUploader.drawWithShader` row, `Render1182.upload`). It does this under a pack, and whenever the
+  current program is a `POSITION_TEX_COLOR` one (the getter's fallback when the layer's program did not load). Meshes with a sorted index
+  buffer are drawn unchanged.
+- 1.16.5 Tesselator draws pick their program by format (`Render1165.shaderFor`); 1.16's `POSITION_COLOR_TEX` maps to the layer's 1.20.1
+  format and its program (`PositionColorTexClient1201`).
+
+Without a pack, every draw uses the layer's own program as before. The screen blit program (`BlitScreenClient1201`) is left as it is: screen blits
+happen outside the pack's level render, where Iris skips nothing.
+
 ## Iris and Sodium
 
 Checked against Iris 1.8.14 and Sodium 0.8.13 (NeoForge 1.21.1) by reading their bytecode. While a shader pack is in use every legacy draw of
 the level goes through a render type whose shader is one of vanilla's `GameRenderer` getters, which Iris overrides with the gbuffers program
 of the current phase (the emulation's own fixed-function programs, see "Fixed-function state" below, are not used then), and through the batched buffer sources (nothing is drawn immediately with `BufferUploader` during the
 level render). The adaptations below apply only while a shader pack is in use and can be switched off with `render.irisCompat`
-(see [Configuration](Configuration.md)); Iris is optional and only reached by reflection (`compat/IrisState`).
+(see [Configuration](Configuration.md)); Iris is optional and only reached by reflection (`compat/IrisState`). Legacy exponential fog of the GL_EXP2 kind reaches a pack as OptiFine's `fogMode`/`fogDensity` (`IrisExpFogMixin`, a `@Pseudo` mixin that does nothing without Iris); GL_EXP has no Iris equation and stays the linear look-alike.
+
+**Alpha test and fog per draw (`compat/IrisFixedState`).** A legacy render state's own alpha test and fog (1.16.5 render types' alpha and fog
+shards; the 1.7.10 path's `glAlphaFunc` and the fog legacy code set for its world geometry) reach the pack program that draws it through the
+uniforms OptiFine packs read: after the program's `apply()` the layer reads back what the program uploaded, writes the legacy values over it and
+writes the program's own values back right after the draw, so nothing reaches the frame's other draws with that program (Iris uploads `fogColor`
+once per frame). Alpha goes to `alphaTestRef` (Iris also names it `iris_currentAlphaTest`), which a pack uses as "discard below": `GL_GEQUAL r`
+is `r`, `GL_GREATER r` the next float above `r`, `GL_ALWAYS` 0, and `GL_NEVER` skips the draw, all exact for a pack that reads it; `GL_LESS`,
+`GL_LEQUAL`, `GL_EQUAL` and `GL_NOTEQUAL` have no such form and keep the pack's test (partial, in the degraded report). Iris also compiles a
+cut-off of its own into each program (`ExtendedShader.apply` sets `alphaTestRef` to its `ShaderKey`'s 1e-4 or 0.1): where that is stricter
+than the legacy test the fragments between the two are lost (reported). Fog goes to `fogMode` as GL's own value (`GL_LINEAR`, `GL_EXP`,
+`GL_EXP2`; 0 for no fog, as Iris writes it), `fogStart`, `fogEnd`, `fogDensity` and `fogColor`, and to Iris's `iris_FogStart/End/Color`;
+`iris_FogDensity` knows only linear and EXP2, so GL_EXP of density k goes there as EXP2 of k / sqrt(ln 2), equal where both are 1/2
+(d = ln 2 / k) and different away from it (reported). A pack that declares none of these hardcodes its own discards and fog: Complementary
+Reimagined r5.10.1 reads none of `alphaTestRef`, `fogMode`, `fogStart`, `fogEnd`, `fogDensity`, so there the legacy state cannot reach it (a
+shader-pack limit, listed as "shader pack does not read the state", not as a loss). Seen in a client, scenario `fixed1165-pack`: exact (upper quad
+of alpha 0.3 dropped by GL_GREATER 0.5, a wall fogged to the type's own colour, the next wall drawn by the same program unfogged) plain, with
+Sodium and with Iris and the test pack `tools/dev/verify/shaderpacks/lc-fixed-state-probe` (reads the OptiFine uniforms); with Complementary no
+crash and the next wall unchanged. The 1.7.10 path the same way, second part of scenario `lightsabers1710-blade` (walls drawn with the shim's
+`GL11` and `Tessellator` in a 1.7.10 world render context, `glAlphaFunc(GL_GREATER, 0.5)` and linear `GL_FOG`): exact plain, with Sodium and with
+Iris and the test pack; with Complementary no crash.
 
 | Legacy path | Without a shader pack | With a shader pack (Iris program) |
 | --- | --- | --- |
@@ -238,11 +325,13 @@ set only what differs from the defaults, so a leftover depth or colour mask made
 
 **Fixed-function state.** What the modern render types cannot express is emulated as GL 1.x drew it (checked by the
 [rendering oracle](Development.md#rendering-oracle-gl-emulation-against-a-cpu-reference)):
-- *Alpha test and fog* (`LegacyFixedFunction`, shaders `legacy_ff*`): a type keeps its own shader while the legacy state is one it draws the
+- *Alpha test and fog* (`LegacyFixedFunction`, shader `legacy_ff.fsh` with generated vertex stages): a type keeps its own shader while the legacy state is one it draws the
   same (the usual `GL_GREATER, 0.1` test; in the world `GL_FOG` on with the frame's fog). Any other alpha function or reference, the alpha
   test off (no 0.1 cutoff: transparent texels drawn with blending off come out opaque, as in 1.7.10), `GL_FOG` off in the world, and fog
   parameters legacy code set itself with `glFog*` (linear, exp or exp2 by eye depth, its colour; kept until the outermost render context
-  ends) wrap the type with one of three fixed-function programs (entity, position/texture/colour and position/colour formats). Untextured
+  ends) wrap the type with the fixed-function program of its vertex format (`FixedFunctionPrograms`: one per format, the vertex stage generated
+  from the format's attributes, shared with the 1.16.5 render types; the lightmap is sampled per pixel from the interpolated coordinate, as GL's
+  lightmap texture unit did, where the core shaders read it per vertex). Untextured
   world geometry with `GL_FOG` on is fogged by the frame's fog. Textured sky geometry drawn with `GL_FOG` on and fog parameters the legacy
   code set itself is fogged with them as well (the Betweenlands' rift overlay); the sky's own fog is unchanged. Not used under an Iris shader
   pack; the system property `-Dlegacyconnector.render.fixedFunction=false` turns the programs off.
@@ -251,9 +340,24 @@ set only what differs from the defaults, so a leftover depth or colour mask made
   and texture matrix go to the fixed-function program as two matrices and the coordinates are divided by q per fragment, as GL does. Dividing
   per vertex put corners behind the eye and the shared corners of large quads in the wrong place. Display-list capture and Iris packs keep
   the per-vertex path.
+- *User clip planes*: `glClipPlane` and `GL_CLIP_PLANE0..5` (1.7.10 shim, inherited by 1.12.2 and the older versions). The plane is turned
+  into eye space with the model-view at the call, as GL does, so a later `glRotatef` turns the geometry and not the plane; the enabled planes
+  travel with the render type to the fixed-function programs, which discard what lies behind any of them. `glIsEnabled` reads them back,
+  `glPushAttrib(GL_ENABLE_BIT | GL_TRANSFORM_BIT)` saves them. Fisk's Superheroes builds the suit in its fabricator and the glitching
+  hologram this way; before, the whole model was drawn. 1.16.5 code that calls `glClipPlane` itself is clipped too: in the
+  fixed-function programs, or on the CPU before the upload when a core shader or an Iris shader pack draws (`core/glsl/ClipMesh`, eye space,
+  exact). The 1.7.10 path is not clipped under an Iris shader pack (no fixed-function programs there).
+- *Points*: `GL_POINTS` (immediate mode, the Tessellator and display lists; 1.7.10 shim, inherited by 1.12.2 and the older versions) draw
+  as squares `glPointSize` window pixels wide, facing the camera, as GL rasterised them; `glPointSize` is kept as emulated state (reset with
+  the rest) instead of being sent to a core context, which ignores it for the modern shaders. In a screen the square follows the GUI scale
+  (JER's ore distribution graphs plot their curves as `glPointSize(1.3)` points). Not covered: points through a mod's own GLSL program
+  (user-attribute path), round (`GL_POINT_SMOOTH`) points, and 1.16.5+ code calling LWJGL 3 directly.
 - *Blending off*: no type blends while `GL_BLEND` is off, whatever the blend function or the alpha (solid untextured and screen types).
 - *Culling*: `GL_CULL_FACE`, `glCullFace` and `glFrontFace` travel with the render type (raw geometry; model boxes stay two-sided). A
   render context starts with culling off, as the emulation always drew both sides; only legacy code that switches it on itself culls.
+- *Lighting off*: with `GL_LIGHTING` off in the world, model boxes (`ModelRenderer`) take the same normal as raw geometry (straight up, or
+  the slot's normal for an item), which the entity shader lights fully. With their face normals the shader darkened the faces turned away
+  from its lights, though GL drew them unshaded (Advanced Lightsabers' white blade core had a grey side).
 - *Depth function* in the world as well as in screens (`GL_GREATER`, `GL_EQUAL`...), carried by the type.
 - *Flat shading*: `glShadeModel(GL_FLAT)` gives every corner of a primitive its provoking vertex's colour as it is emitted (the last vertex,
   the first of a `GL_POLYGON`).
@@ -323,6 +427,14 @@ Not covered: entity (mob) textures (their layouts changed), animated textures (w
 sheets of 1.5.2/1.6.4 mods that have no vanilla counterpart. Offline report: `./gradlew checkLegacyMod -PlegacyJar=... -PkeepDir=<dir>`
 keeps the translated jars, then `./gradlew textureReport -PlegacyJar=<dir>/a.translated.jar`. Pictures: `docs/screenshots/modernize/`.
 
+## Entity shadows (1.7.10 to 1.4.7)
+
+A legacy entity's shadow is the one its `Render.renderShadow` drew: the radius is the renderer's `shadowSize`, times a living entity's
+`getRenderSizeModifier()` and halved for a child, the darkness its `shadowOpaque`, and the blocks it falls on and its fading are measured
+from `posY + getShadowSize()` (Forge's default is half the entity's height, so a tall mob's shadow on the floor is fainter than a modern
+one; mods return their own, 0 for projectiles). The shadow stays on the same blocks; only its source moves (`ShadowOffset1710`, through
+the same `EntityRenderDispatcher` hook as Beta entities' `ShadowOffsetB173`).
+
 ## The player's eye in legacy rendering (1.7.10)
 
 1.7.10's client player stood at eye level: its `posY` is the feet plus 1.62 (and `yOffset` 1.62), and legacy renderers place things
@@ -332,6 +444,99 @@ renderers drew sank by the difference (ChromatiCraft's particles dropped when th
 render (from the sky stage to the end of `RenderWorldLastEvent`) the local player's `posY` and `yOffset` follow the camera's own eye height
 (`EntityPlayerSP.mcc$pinEye`, set in `RenderEvents1710`), the same value for every legacy renderer; outside it, and before every client tick,
 they are 1.62 again for game logic.
+
+1.12.2 `RenderWorldLastEvent` handlers draw from the view entity's interpolated feet, at world height. A mod that draws positions its
+own shifted deep-layer generator recorded (legacy y, floor at 0) would need its drawing moved down by the dimension floor, but the
+layer cannot tell those positions from world ones, so it moves none (`RenderShift1122.shiftsWorldLast`; a compatibility patch may name
+a mod: CustomOreGen's debug wireframes, #295, sit 64 blocks above their veins without one). Until 2026-12 every mod with a shifted
+generator was moved, which hid the world-last effects of ore-adding mods 64 blocks under the ground (Embers' glow particles).
+
+## 1.12.2 world events and the renderer as a listener
+
+A 1.12.2 `World` plays its level events, global sounds and particles on the modern level itself, then tells the legacy
+`IWorldEventListener`s it holds. 1.12.2's `RenderGlobal` was one of those listeners and played the events; the shim's `RenderGlobal`
+is not in the list (the modern level renderer gets the events). Some mods take the renderer out of the list and put a wrapper in its
+place that hands every event on to `RenderGlobal` (Dynamic Trees does, to draw the break progress of whole branches). So the shim's
+`RenderGlobal` implements `IWorldEventListener` as 1.12.2's did, and its `playEvent`, `broadcastSound` and `spawnParticle` do nothing while
+a world is telling its listeners (`World.mcc$dispatching()`): that event is already playing. Called directly by a mod, they play the event
+on the client. `playRecord` always plays, because no world plays records itself. `playSoundToAllNearExcept`, `onEntityAdded` and
+`onEntityRemoved` are empty, as they were in 1.12.2.
+
+1.12.2's own screens that mods open (main menu buttons, Custom Main Menu actions) become the modern screens that do the same job, with the
+open screen as their parent (`ClientGui1122`): options, language, sounds, video, controls, and since 2026-12-21 skin customization
+(`GuiCustomizeSkin`), chat settings (`ScreenChatOptions`) and the snooper settings (`GuiSnooper`, shown as the modern telemetry screen, its
+successor). Not tested in a game client.
+
+## 1.12.2 chat screens, toast stacks and the server ping (client)
+
+- **Chat screens.** A 1.12.2 `GuiChat` opened as itself is the modern chat screen. A mod's subclass (JourneyMap's chat over its full
+  map) is shown as the legacy screen it is, so `GuiChat` carries 1.12.2's own chat: the input line, up and down through the sent
+  messages, Tab completion (`setCompletions`), page up and down and the wheel scrolling the chat, clicks and hovers on chat components
+  (`GuiNewChat.getChatComponent`, `GuiScreen.handleComponentHover`), and Enter sending the message. While such a screen is open the modern
+  chat counts as open (`ChatComponentLegacyChatMixin`), so it shows its whole history as it did in 1.12.2.
+- **Toast stacks.** The game's own toast stack is the modern one. A mod that puts its own stack in place
+  (`mc.toastGui = new MyGuiToast()`, Toast Control) gets 1.12.2's stack: the `visible` slots, the `toastsQueue` (a mod's queue decides
+  which toasts get in) and `GuiToast.ToastInstance`'s slide in and out. That stack replaces the modern one (`ToastComponentLegacyStackMixin`):
+  toasts the game adds enter it as their 1.12.2 class (`AdvancementToast`, `RecipeToast`, `SystemToast`, `TutorialToast`; a native mod's
+  toast is a modded one), the game's lookups (a system toast updating itself) search it, and the game draws it in place of the modern stack.
+  A modern toast wider or taller than 1.12.2's 160 by 32 slot (a long or multi-line system toast) is scaled down to fit the slot, against
+  its right edge (`LegacyToasts1122.fitInSlot`), so it covers neither the next slot nor the screen edge.
+- **Tutorial toasts.** A mod builds 1.12.2's `TutorialToast(Icons, title, subtitle, progressBar)` (VoxelMap): it is the modern tutorial toast
+  with the icon of the same name, `hide()` and `setProgress()` drive it.
+- **Tutorial.** `Minecraft.getTutorial()` is 1.12.2's tutorial over the modern one: `TutorialSteps` and `gameSettings.tutorialStep` are the
+  modern steps and option by name, and `setStep` sets both. A mod's own `ITutorialStep` in the tutorial's private `tutorialStep` field
+  (VoxelMap puts its welcome step there by reflection) is the tutorial's step, as in 1.12.2: while it is there the modern tutorial ticks it
+  and hands it the movement, mouse, look, block-hit, inventory and pickup input (`TutorialLegacyStep1122Mixin`) in place of its own step;
+  when the mod's step sets the next step, the modern tutorial takes over again.
+- **Player list.** `GuiPlayerTabOverlay` is the modern tab list: `header`/`footer` are the server's, `getPlayerName` follows 1.12.2's rule
+  (display name, else the name with the team's prefix and suffix), `drawPing` and the hearts of `drawScoreboardValues` are the modern list's
+  own (a number objective is drawn in yellow at the right end, as 1.12.2 did), and `NetworkPlayerInfo.getPlayerTeam()` is the player's team.
+- **Server ping.** `NetworkManager.createNetworkManagerAndConnect` opens a modern client connection; the mod's status handshake
+  (`C00Handshake` into `STATUS`) starts the modern status handshake, `CPacketServerQuery` and `CPacketPing` are the modern status and ping
+  requests, and the server's status and pong reach the mod's `INetHandlerStatusClient` on the network thread, as in 1.12.2 (FTB Utilities'
+  `/ping`). Mods may open status connections only: a login handshake is refused with a warning.
+- **Second world views.** `EntityRenderer.renderWorld` called by a mod (camera monitors, SecurityCraft's frame feed) draws a whole frame from
+  the render view entity into the framebuffer bound last (`client/SecondWorldView.renderWorld`, version-neutral). It uses the game's field
+  of view and render distance and the compiled sections in that view's frustum, nearest first. Sections in the view that changed since they
+  were compiled are rebuilt, as 1.12.2 updated the chunks of the view it drew (a chest placed where only the camera looks shows up after
+  the rebuild). The main view keeps its state: its target, cull frustum, visible sections, view area, translucency sort position,
+  projection, fog and the block entity and entity dispatchers' cameras are restored, and its own visibility and compile passes are skipped
+  for the frame (`LevelRendererSecondViewMixin`). A second view inside a second view draws nothing. Under Sodium, Sodium's own render lists
+  are built for the second camera, and the next main frame has Sodium search again from the main camera (`compat/SodiumSecondView`,
+  reached reflectively; it does nothing without Sodium). On 1.7.10 (and 1.6.4) a mod's `renderWorld` draws into the framebuffer object it
+  bound itself, often a raw one made with GL calls, at the viewport it set (`client/BoundGlTarget`, `v1_7_10/client/SecondView1710`);
+  with the main target bound, or from a coremod hook of the main frame's world draw, the call does nothing, since the game draws its own
+  view. 1.7.10's chunk lists (`RenderGlobal.sortedWorldRenderers`) are not read there: the view picks the game's sections in its
+  frustum. Scenario `secondview1710-frame`, not run in a client yet. **Open gap (LookingGlass 1.7.10):** LookingGlass draws its windows
+  with `renderWorldToTexture`, which binds its own framebuffer and calls `renderWorld` on a camera in a separate client-side copy of
+  the viewed dimension (its `ProxyWorld`, filled from its own chunk packets). The layer draws the level the player is in from that camera,
+  so a window onto another dimension shows the wrong world. The jar links, but six members it uses for that copy are stubs:
+  `WorldClient.doPreChunk`, `invalidateBlockReceiveRegion` and `removeAllEntities`, `RenderManager.set(World)`, `Chunk.fillChunk` and a
+  firework particle constructor. A faithful view needs the second view to draw a level other than the player's. Not started.
+  The chunk-search members such mods use are 1.12.2's: `RenderGlobal.ContainerLocalRenderInformation`,
+  `renderContainer` (a `VboRenderList` that collects and empties per layer; the game draws the terrain), `ListedRenderChunk`, and
+  `RenderChunk.boundingBox`/`deleteGlResources`. `RenderChunk.compileTask` is null: the game's section compiles are no 1.12.2 task.
+  On 1.12.2 the frame first runs the game's `RenderGlobal.setupTerrain` (a no-op the mod may hook, as SecurityCraft does for its feed). When
+  the mod has then filled `renderInfos` with the chunks it chose, the view draws those instead of picking its own: a chunk of the game's
+  grid, or a mod-made chunk at a place inside the grid, draws the game's section there; a mod-made chunk outside the grid is compiled for
+  the view with the game's section compiler and drawn after the level with its block entities (`client/DetachedSection`; compiles within a
+  2 ms budget per frame, nearest first, freed when the mod frees the chunk or drops it). Under Sodium the game's sections come from
+  Sodium's own search over the view's frustum, so a frame of mod-chosen chunks draws every game section in view, not only the chosen ones
+  (the out-of-grid chunks are still the mod's alone). Chunks the mod queued in `chunksToUpdate` are
+  taken for the frame. A mod-made chunk keeps 1.12.2's update flags (`setNeedsUpdate`/`needsUpdate`), and the game's `RenderGlobal.viewFrustum`
+  is a 1.12.2 `ViewFrustum` that passes every section the game marks dirty through `markBlocksForUpdate` with the section's block range, so a
+  mod that hooks it marks its own chunks (SecurityCraft's `ViewFrustumMixin`); `updateChunkPositions` does nothing, since the game moves its
+  sections itself. Sodium replaces the level renderer's dirty-marking methods, so under Sodium the sections come from its
+  `SodiumWorldRenderer.scheduleRebuildForChunk` (`compat/SodiumSectionDirtyMixin`). The view stands at the entity's eyes (a new 1.21.1
+  `Camera` starts at eye height 0 until it ticks), and while it draws, the level renderer's rebinds of the main target also set the
+  viewport: `renderLevel` otherwise keeps the window-sized entity outline target's viewport, and entities and block entities land at window
+  scale in a smaller target. `SecondWorldView.lastFrameReport()` (with `-Dlegacyconnector.secondViewProbe=true` or `setProbing(true)`; off by
+  default, since it reads the depth buffer back) says what the last frame drew and where its first block entity landed. A hidden client ran the generic path, with and without the performance mods, before the section rebuild, the Sodium
+  lists and the mod-chosen chunks were added. The client scenario `securitycraft1122-frame` (a stand's view of a chest, then a frame of
+  one mod-chosen chunk) passes with and without the performance mods; the out-of-grid compile and SecurityCraft's own frame block are
+  not tested in a client yet.
+
+Not tested in a game client.
 
 ## Legacy HUD overlays: automatic layout and the editor
 
@@ -410,3 +615,12 @@ To look at it without watching a launch: set the provider in `run-clienttest/con
 textures drawn on the modern stone get Programmer Art's stone in its place (`core/emulation/OreTextureSweep`, pixels that equal the modern
 stone at the same place, when at least 30% of the texture does). `auto` (the default) is `legacy` while the Programmer Art resource pack
 is on and `modern` otherwise; switching the pack rebuilds the generated pack with the other style.
+
+### The game's font renderer and its width tables
+
+`mc.fontRenderer` (the shim's `FontRenderer.INSTANCE`) draws with the modern font, but its `charWidth` and `glyphWidth` arrays hold 1.7.10's
+widths (the `ascii.png` column scan and `glyph_sizes.bin`), read whenever resources reload: like 1.7.10's `startGame`, the layer registers it with
+the mods' resource manager after preInit. Mods read these arrays by reflection to lay out text with their own renderers; MalisisCore's
+`MinecraftFont` keeps references to them, and while they were empty it drew every glyph 0 wide, so its screens showed no text (#667, scenario
+`malisis1710`, part 2).
+

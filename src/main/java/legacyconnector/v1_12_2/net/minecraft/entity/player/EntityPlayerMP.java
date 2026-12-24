@@ -97,8 +97,9 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
         return player != null && player.isChangingDimension();
     }
 
+    /** 1.12's meaning: movement checks and fall damage leave a player alone while it is set (a mod's own teleports set it). */
     public static void mcc$set$invulnerableDimensionChange(EntityPlayerMP p, boolean v) {
-        // the modern flag is managed by the teleport itself
+        if (p.mcc$serverPlayer() instanceof org.kylepitcock.legacyconnector.mixin.ServerPlayerDimensionChangeAccess a) a.legacyconnector$setChangingDimension(v);
     }
 
     public static int mcc$get$ping(EntityPlayerMP p) {
@@ -303,7 +304,10 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     /** The player's statistics. */
     public legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManagerServer getStatFile() {
         var sp = mcc$serverPlayer();
-        return sp == null ? null : legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManagerServer.mcc$of(sp.getStats());
+        if (sp == null) return null;
+        var stats = legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManagerServer.mcc$of(sp.getStats());
+        if (stats != null) stats.mcc$owner(sp);
+        return stats;
     }
 
     /** The values last sent to the client (1.12's change detection of the player list); -99999999 forces the first send. */

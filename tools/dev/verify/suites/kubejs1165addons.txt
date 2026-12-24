@@ -1,0 +1,20 @@
+# Minecraft 1.16.5: KubeJS (+ Rhino, Architectury) with ATM 6's KubeJS addons for Create, Mekanism, Thermal, Immersive Engineering and Blood Magic,
+# and each addon's mod with its required dependencies (Flywheel, CoFH Core, Thermal Foundation). The addons register their recipe types and
+# bindings through KubeJS's plugin list; a pack's kubejs/ scripts can be copied into the run with VERIFY_COPY=<pack>/kubejs (never edited).
+# Jars: gitignored test-mods-1165/, never committed.
+1.16.5 kubejs-forge-1605
+1.16.5 rhino-forge-1605
+1.16.5 architectury-1.28
+1.16.5 kubejs-create-1605
+1.16.5 kubejs-mekanism-1605
+1.16.5 kubejs-thermal-1605
+1.16.5 kubejs-immersive-engineering-1605
+1.16.5 kubejs-blood-magic-1605
+1.16.5 create-mc1.16.5
+1.16.5 flywheel-1.16
+1.16.5 Mekanism-1.16.5
+1.16.5 thermal_expansion-1.16.5
+1.16.5 thermal_foundation-1.16.5
+1.16.5 cofh_core-1.16.5
+1.16.5 ImmersiveEngineering-1.16.5
+1.16.5 BloodMagic-1.16.4

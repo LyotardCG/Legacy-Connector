@@ -136,6 +136,8 @@ class Forge1201ModsTomlTest {
                 versionRange="[1.16,1.17]"
                 """, java.util.List.of(), null);
         assertTrue(migrated.contains("version=\"1.1\""), migrated);
+        // the mod's code still reads the version it declared (Forge's IModInfo.getVersion(): "v1.1" parsed as a qualifier)
+        assertTrue(migrated.contains(Forge1201Transformer.LEGACY_VERSION_KEY + "=\"v1.1\""), migrated);
         assertTrue(migrated.contains("versionRange="), migrated);
     }
 }

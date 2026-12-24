@@ -1,0 +1,36 @@
+# 1.16.5 client smoke test (CC: Tweaked from ATM 6): the mod loads (its screens' method references to Screen's protected addButton go through stage-D
+# trampolines that take the screen class as the receiver; they failed verification before), the world loads (the commands packet carries CC: Tweaked's
+# and Curios' own argument types: 1.16-1.18's ArgumentTypes.serialize, the late argument info), both mods' commands reach the client's command tree,
+# its recipe serializers register (its RegistryEvent.Register handlers run: the in-place mod list names the container's own id, computercraft, not the
+# reserved rename) and its recipes reach the client, a computer places, ticks (its executor reads netty's HTTP codec, which 1.21.1 lacks: the layer bundles netty-codec-http) and its screen opens.
+# Run quiet and off
+# the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<dir with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> \
+#     VERIFY_WORLD_TIMEOUT=1200 tools/dev/verify-client.sh cctweaked1165
+mods: 1.16.5 cc-tweaked-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode creative @s
+wait 40
+logabsent VerifyError
+logabsent Bad access to protected data
+logabsent Failed to encode packet
+logabsent Unknown late 1.18.2 command argument type
+expect present :: mc.getConnection().getCommands().getRoot().getChild('computercraft') == null ? 'missing' : 'present'
+expect present :: mc.getConnection().getCommands().getRoot().getChild('curios') == null ? 'missing' : 'present'
+expect [1-9][0-9]* :: String(Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.keySet().stream().filter(function(k){return k.getNamespace()=='computercraft';}).count())
+# computercraft is a reserved id: native mods (Create) must not see a hosted copy; it loads as computercraft_legacy, its content stays computercraft:...
+expect native-absent :: Java.type('net.neoforged.fml.ModList').get().isLoaded('computercraft') ? 'native-sees-it' : 'native-absent'
+expect hosted :: Java.type('net.neoforged.fml.ModList').get().isLoaded('computercraft_legacy') ? 'hosted' : 'missing'
+logabsent Unknown registry key in ResourceKey[minecraft:root / minecraft:recipe_serializer]: computercraft
+expect [1-9][0-9]* :: String(mc.getConnection().getRecipeManager().getRecipes().stream().filter(function(h){return h.id().getNamespace()=='computercraft';}).count())
+cmd /setblock -2 149 0 computercraft:computer_normal
+expect (?i)computer :: String(mc.level.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(-2,149,0)).getBlock())
+useat -2 149 0
+wait 40
+expect (?i)computer :: mc.screen == null ? 'none' : String(mc.screen.getClass().getName())
+logabsent NoClassDefFoundError: io/netty/handler/codec/http
+expect loaded :: Java.type('io.netty.handler.codec.http.HttpHeaders') == null ? 'missing' : 'loaded'
+shot cctweaked1165-computer
+js mc.setScreen(null); "closed"

@@ -1,0 +1,22 @@
+# 1.16.5 sky render handlers (Forge 36 DimensionRenderInfo.setSkyRenderHandler, Sky1165 + LevelRendererHandlers1165Mixin): a sky mod reads the
+# current handler of the level's effects on its first world frame and sets its own renderer wrapping it (here a constellation sky for the
+# dimensions its config lists, the overworld by default). The handler set on the level's effects must be the one getSkyRenderHandler answers
+# afterwards, the level renderer must run it instead of the vanilla sky (night shot: the mod's constellations and its own star field), and the
+# nether's effects, which the mod's config does not list, must keep no handler.
+# Open gap (2026-12-21, not a handler fault): the night shot shows the mod's moon but none of its stars or sky dome. Those come from the mod's own
+# 1.16 VertexBuffers (position format, built once, drawn with draw(matrix, GL_QUADS) in the sky pass outside any render state, Vertex1165.draw); the
+# moon is drawn through the Tessellator and shows. Vanilla's stars do not show either, so the handler did replace the vanilla sky.
+#   SEARCH_EXTRA=<folder with the three jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh sky1165-astral
+mods: 1.16.5 astralsorcery-1.16-1.16.5-1.13.12
+mods: 1.16.5 observerlib-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+world: minecraft:flat
+cmd /time set 18000
+cmd /gamerule doDaylightCycle false
+cmd /weather clear
+look 0 -80
+wait 100
+expect ^SKY overworld handler=[a-z.]*ChainingSkyRenderer$ :: (function(){try{var S=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Sky1165');var h=S.getSkyRenderHandler(mc.level.effects());return 'SKY overworld handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
+expect ^NETHER handler=none$ :: (function(){try{var S=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Sky1165');var E=Java.type('net.minecraft.client.renderer.DimensionSpecialEffects');var R=Java.type('net.minecraft.resources.ResourceLocation');var n=null;var m=E.class.getDeclaredField('EFFECTS');m.setAccessible(true);n=m.get(null).get(R.withDefaultNamespace('the_nether'));var h=S.getSkyRenderHandler(n);return 'NETHER handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
+shot sky1165-astral-night
+logabsent LevelRendererHandlers1165|Exception rendering sky|ChainingSkyRenderer.*Exception

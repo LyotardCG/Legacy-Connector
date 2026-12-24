@@ -182,6 +182,13 @@ public class PotionEffect {
         return mcc$wrap(modern, null);
     }
 
+    /** An effect another version's code hands over: one no 1.7.10 mod made gets a stand-in potion id ({@code PotionBridge.standInId}). */
+    public static PotionEffect mcc$wrapAny(MobEffectInstance modern) {
+        PotionEffect e = new PotionEffect(PotionBridge.standInId(modern.getEffect()), modern.getDuration(), modern.getAmplifier(), modern.isAmbient());
+        e.isPotionDurationMax = modern.isInfiniteDuration();
+        return e;
+    }
+
     /** A legacy view of an effect; with {@code owner}, changes to it are applied to the owner's effect. */
     public static PotionEffect mcc$wrap(MobEffectInstance modern, LivingEntity owner) {
         int id = PotionBridge.idOf(modern.getEffect());

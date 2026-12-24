@@ -1,0 +1,65 @@
+# (RedPower places a microblock where the player looks, not where the hit packet points: the player stands one block south of each target, looking at its top.)
+# #312 RedPower 2.0pr5b2 (1.2.5): covers, panels and other microblocks and the insulated wires. NAMES lists microblock stacks of the mod's
+# ItemMicro (damage = shape << 8 | material: 0 cover, 16 panel, 17 slab, 18 cover corner, 24/25 hollow; 256 red alloy wire, 512+ insulated,
+# 768+ bundled) with the names the mod gives them (covers are not in the creative list in the original either: the saw makes them); the inventory shot shows their icons (judge: textured, as bright as the other items, no purple
+# strips); a few covers are placed on a stone floor (judge the world shot: each cover draws the face texture of its material).
+mods: 1.2.5 RedPowerCore-2.0pr5b2
+mods: 1.2.5 RedPowerLogic-2.0pr5b2
+mods: 1.2.5 RedPowerWiring-2.0pr5b2
+mods: 1.2.5 RedPowerLighting-2.0pr5b2
+mods: 1.2.5 RedPowerWorld-2.0pr5b2
+mods: 1.2.5 RedPowerMachine-2.0pr5b2
+mods: 1.2.5 RedPowerControl-2.0pr5b2
+cmd /gamemode creative
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /fill -8 148 -4 8 148 8 minecraft:stone
+cmd /fill -8 149 -4 8 156 8 minecraft:air
+cmd /tp @s 0.5 149 -2.5 0 45
+cmd /clear @s
+wait 20
+expect ^NAMES [1-9] :: (function(){var r="";server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var IS=Java.type("net.minecraft.world.item.ItemStack");var LS=Java.type("legacyconnector.v1_7_10.net.minecraft.item.ItemStack");var p=server.getPlayerList().getPlayers().get(0);var micro=null;R.ITEM.keySet().forEach(function(k){if(micro!=null)return;try{var l=LS.mcc$wrap(new IS(R.ITEM.get(k)));if(l!=null&&String(l.getItem().getClass().getSimpleName())=="ItemMicro")micro=l.getItem();}catch(e){}});if(micro==null){r="NAMES 0 no ItemMicro";return;}var dmg=[0,1,2,3,4,5,6,7,(16<<8)|1,(17<<8)|2,(18<<8)|3,(24<<8)|4,(25<<8)|5,(16<<8)|6,(17<<8)|7,(24<<8)|0,256,512,516,523,768,770];var o=[];for(var j=0;j<dmg.length;j++){var ls=new LS(micro,1,dmg[j]);var dn="?";try{dn=String(ls.getDisplayName());}catch(e){dn="ERR "+e;}o.push(dmg[j]+"="+dn);var m=ls.mcc$modern();p.getInventory().setItem(j<8?j:j+1,m.copy());}r="NAMES "+o.length+" "+o.join(" | ");});log.info(r);return r;})()
+slot 0
+cmd /tp @s -2.5 149 0.5 0 58.3
+wait 5
+useat -3 148 1
+slot 1
+cmd /tp @s -0.5 149 0.5 0 58.3
+wait 5
+useat -1 148 1
+slot 2
+cmd /tp @s 1.5 149 0.5 0 58.3
+wait 5
+useat 1 148 1
+slot 3
+cmd /tp @s 3.5 149 0.5 0 58.3
+wait 5
+useat 3 148 1
+slot 4
+cmd /tp @s -2.5 149 2.5 0 58.3
+wait 5
+useat -3 148 3
+slot 5
+cmd /tp @s -0.5 149 2.5 0 58.3
+wait 5
+useat -1 148 3
+slot 6
+cmd /tp @s 1.5 149 2.5 0 58.3
+wait 5
+useat 1 148 3
+slot 7
+cmd /tp @s 3.5 149 2.5 0 58.3
+wait 5
+useat 3 148 3
+cmd /tp @s 0.5 149 -2.5 0 45
+wait 20
+expect ^PLACED :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var l=server.overworld();var o=[];var pos=[[-3,1],[-1,1],[1,1],[3,1],[-3,3],[-1,3],[1,3],[3,3]];for(var i=0;i<pos.length;i++){var bp=new BP(pos[i][0],149,pos[i][1]);var st=l.getBlockState(bp);var be=l.getBlockEntity(bp);var leg=null;try{leg=be==null?null:be.legacy();}catch(e){}o.push(pos[i][0]+","+pos[i][1]+"="+R.BLOCK.getKey(st.getBlock())+(leg==null?"":"/"+leg.getClass().getSimpleName()));}r="PLACED "+o.join(" ");});log.info(r);return r;})()
+shot rp-covers-world
+cmd /gamemode survival
+wait 5
+inv
+wait 10
+shot rp-covers-inventory
+logabsent Exception rendering
+# a 1.4.7 sheet named "/eloraam/..." is a class path file: no pack may be asked for it with its leading slash
+logabsent Invalid path minecraft:/

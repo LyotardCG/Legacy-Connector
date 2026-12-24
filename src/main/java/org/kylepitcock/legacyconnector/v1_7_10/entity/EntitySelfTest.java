@@ -291,5 +291,31 @@ public final class EntitySelfTest {
         }
         LOG.info("ENTITY SELF TEST: {} alive, {} removed, {} failed, {} not spawned of {} types{}", alive, gone, failed,
                 TYPES - SPAWNED.size(), TYPES, sb);
+        lifecycleProbe(a);
+    }
+
+    /**
+     * One living entity hurt and then killed on every run, so mods' handlers of hurt, death and drop events see each run alike: those events
+     * were posted only when a test mob happened to die, and the regression suites' never-posted ledger changed between identical runs.
+     */
+    private static void lifecycleProbe(Area a) {
+        if (a == null) return;
+        try {
+            var level = a.level();
+            var pig = net.minecraft.world.entity.EntityType.PIG.create(level);
+            if (pig == null) return;
+            // at the world spawn, whose chunks stay loaded (the test area's are released above)
+            var spawn = level.getSharedSpawnPos();
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spawn.getX(), spawn.getZ());
+            pig.moveTo(spawn.getX() + 0.5, y, spawn.getZ() + 0.5, 0.0F, 0.0F);
+            if (!level.addFreshEntity(pig)) return;
+            pig.hurt(level.damageSources().generic(), 1.0F);
+            pig.hurt(level.damageSources().generic(), Float.MAX_VALUE);
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, pig.getBoundingBox().inflate(3.0)).forEach(Entity::discard);
+            pig.discard();
+            LOG.info("Lifecycle probe: a pig hurt and killed (hurt, death and drop events posted)");
+        } catch (RuntimeException e) {
+            LOG.warn("Lifecycle probe failed: {}", e.toString());
+        }
     }
 }

@@ -1,0 +1,44 @@
+# Sync 7.1.0 (issue 501) on a client, with iChunUtil. Three things the issue's retest found broken:
+#  1. a legacy readFromNBT on a live player (Sync puts the player into a shell's body that way) applies the stored game mode with its abilities;
+#  2. Sync's camera zoom handler (RenderTickEvent) gets no render tick in the frames a dimension change or a disconnect draws without a camera
+#     entity (it read the null view entity: "Cannot read field mcc$entity because e is null");
+#  3. a storage shell's chunk ticket, taken by Sync's own ChunkLoadHandler, is restored after the world is closed and opened again (the
+#     callbacks were looked up by identity and the restored ticket was released).
+# The full death sync between shells is not driven here: the shell is placed by a player, its ticket taken as Sync takes it when a body stays in it.
+mods: 1.12.2 Sync-1.12.2-7.1.0
+mods: 1.12.2 iChunUtil-1.12.2-7.2.2
+wait 60
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 156 6 minecraft:air
+cmd /tp @s 0.5 149 3.5 180 30
+wait 10
+# 1. a shell body stored in Creative, loaded into the player in Survival: Creative again, with its abilities; and the reverse
+expect ^creative true true$ :: (function(){var r='none';server.executeBlocking(function(){var GT=Java.type('net.minecraft.world.level.GameType');var EB=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122');var NBT=Java.type('legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound');var sp=server.getPlayerList().getPlayers().get(0);sp.setGameMode(GT.CREATIVE);var lp=EB.wrap(sp);var tag=new NBT();lp.writeToNBT(tag);sp.setGameMode(GT.SURVIVAL);lp.readFromNBT(tag);var a=sp.getAbilities();r=sp.gameMode.getGameModeForPlayer().getName()+' '+a.invulnerable+' '+a.mayfly;});return r;})()
+expect ^survival false false$ :: (function(){var r='none';server.executeBlocking(function(){var GT=Java.type('net.minecraft.world.level.GameType');var EB=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122');var NBT=Java.type('legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound');var sp=server.getPlayerList().getPlayers().get(0);sp.setGameMode(GT.SURVIVAL);var lp=EB.wrap(sp);var tag=new NBT();lp.writeToNBT(tag);sp.setGameMode(GT.CREATIVE);lp.readFromNBT(tag);var a=sp.getAbilities();r=sp.gameMode.getGameModeForPlayer().getName()+' '+a.invulnerable+' '+a.mayfly;});return r;})()
+cmd /gamemode creative
+cmd /clear @s
+cmd /give @s sync:item_shell_storage
+slot 0
+wait 5
+look 180 55
+wait 3
+use
+wait 20
+# 3a. Sync takes the storage's chunk ticket (ChunkLoadHandler.addShellAsChunkloader, as when a body stays in it)
+expect ^ticket 1 forced true$ :: (function(){var r='none';server.executeBlocking(function(){var BP=Java.type('net.minecraft.core.BlockPos');var l=server.overworld();var te=null;for(var x=-3;x<=3&&te==null;x++)for(var y=148;y<=152&&te==null;y++)for(var z=-3;z<=3&&te==null;z++){var p=new BP(x,y,z);var be=l.getChunk(p).getBlockEntity(p);if(be!=null&&be.legacy&&String(be.legacy().getClass().getName()).indexOf('TileEntityShellStorage')>=0&&!be.legacy().top)te=be.legacy();}if(te==null){r='no storage';return;}var CL=te.getClass().getClassLoader();var H=CL.loadClass('me.ichun.mods.sync.common.core.ChunkLoadHandler');var DV=CL.loadClass('me.ichun.mods.sync.common.tileentity.TileEntityDualVertical');H.getMethod('addShellAsChunkloader',DV).invoke(null,te);var FCM=Java.type('net.neoforged.neoforge.common.world.chunk.ForcedChunkManager');r='ticket '+H.getField('shellTickets').get(null).size()+' forced '+FCM.hasForcedChunks(l);});return r;})()
+# 2a. a sync zoom in progress, then a dimension change: the frames setLevel draws have no camera entity
+expect ^zoom set$ :: (function(){var CL=Java.type('org.kylepitcock.legacyconnector.v1_12_2.Platform1122').class.getClassLoader();var S=CL.loadClass('me.ichun.mods.sync.common.Sync');var h=S.getField('eventHandlerClient').get(null);h.zoom=true;h.zoomTimer=60;h.zoomDimension=0;h.zoomPos=new (Java.type('legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos'))(0,149,0);h.zoomFace=Java.type('legacyconnector.v1_12_2.net.minecraft.util.EnumFacing').NORTH;return 'zoom set';})()
+cmd /execute in minecraft:the_nether run tp @s 0.5 100 0.5
+wait 60
+cmd /execute in minecraft:overworld run tp @s 0.5 149 3.5 180 30
+wait 40
+# 2b. a zoom in progress while the world is closed (disconnect draws frames too), then opened again
+expect ^zoom set$ :: (function(){var CL=Java.type('org.kylepitcock.legacyconnector.v1_12_2.Platform1122').class.getClassLoader();var S=CL.loadClass('me.ichun.mods.sync.common.Sync');var h=S.getField('eventHandlerClient').get(null);h.zoom=true;h.zoomTimer=60;h.zoomDimension=0;h.zoomPos=new (Java.type('legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos'))(0,149,0);h.zoomFace=Java.type('legacyconnector.v1_12_2.net.minecraft.util.EnumFacing').NORTH;return 'zoom set';})()
+reload
+wait 60
+logabsent because "e" is null
+logabsent EventHandlerClient\.(renderTick|updateZoom)
+# 3b. after the reload Sync's ticketsLoaded got the ticket back: a ticket for a shell of the reopened level, its chunk still forced
+logabsent Restoring chunk loading tickets of \[\]
+expect ^restored true forced true$ :: (function(){var r='none';server.executeBlocking(function(){var l=server.overworld();var CL=Java.type('org.kylepitcock.legacyconnector.v1_12_2.Platform1122').class.getClassLoader();var H=CL.loadClass('me.ichun.mods.sync.common.core.ChunkLoadHandler');var found=false;var it=H.getField('shellTickets').get(null).keySet().iterator();while(it.hasNext()){var te=it.next();var w=te.getWorld();if(w!=null&&w.mcc$level()===l)found=true;}var FCM=Java.type('net.neoforged.neoforge.common.world.chunk.ForcedChunkManager');r='restored '+found+' forced '+FCM.hasForcedChunks(l);});return r;})()
+shot sync-after-reload

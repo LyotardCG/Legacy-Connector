@@ -480,7 +480,7 @@ This validates the nested oversized-class warning-summary fix. The console excer
 
 ### New untested code/test batch on the Universal branch
 
-Repository: kentvillamor08/Legacy-Connector-1.20.1
+Repository: the contributor's fork
 Branch: feat/forge1201-preflight-analyzer
 The annotation fixture lifecycle correction is `3c01dc6d6361d7140324265d30df8f1eb5880a6f`; a final assertion that annotation rows retain the supplied nested archive path and class-entry path was added in `ba52f6ae643b2720655450551c480ebfa2edf094`.
 

@@ -137,6 +137,12 @@ it is stage 0 below. Same size as the 1.20.1 Forge facade round for the removed-
 11,327/162, `forge:` ids 10,376/106, recipe conditions 9,922/52, item predicates 5,202/116, advancement icons 2,036/89, conditional recipes 1,923/17, loot functions 1,514/99, model loaders 1,033/26, `forge:` directories 572/84, renamed ids 195/55, NBT in recipes 143/14, loot conditions 108/22.
 These are what `DataConverter1201` converts today; they are the same for 1.19.2 data.
 
+**Spawn counts (2026-12-21).** 1.21.1 reads a spawn entry's `minCount` and `maxCount` (biome `spawners`, structure `spawn_overrides`) as positive; 1.20.1 and
+older took 0, and one such entry made the whole biome or structure unparsable (the ATM8 run lost YUNG's Better Ocean Monuments this way). The converter leaves
+out an entry with `maxCount` below 1 (it spawned nothing before either). An entry with `minCount` 0 gets `minCount` 1 and its weight times `max / (max + 1)`
+(rounded, at least 1). The old game drew `min + nextInt(max - min + 1)` mobs, so with min 0 one draw in `max + 1` spawned nothing; the scaled weight keeps the
+chance that this entry yields a non-empty group. This is an approximation: the draws that used to come up empty now go to the other entries of the list.
+
 `tools/compat/data1192_extra.py` (what is new for 1.19.2): **old smithing recipes** (`minecraft:smithing`, 250 files in 34 jars; since 1.19.4 `smithing_transform` needs a template item, only 1 file already uses it): the converter has to pick a template
 (the netherite upgrade template as vanilla's own conversion does, or a generated invisible one) and keep the recipe usable; damage-type tags/json 36 files in 7 jars (new in 1.19.4: only matter once damage sources are mapped);
 `pack_format` 9 and 10 of the jars (what 1.19.2 shipped) against 15 (1.20.1) and 34 (1.21.1): the pack format check is already bypassed for translated jars; `alternative` loot condition (262 files, 32 jars; `minecraft:alternative` is `any_of` since 1.20);

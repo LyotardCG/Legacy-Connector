@@ -35,7 +35,11 @@ public class MineTweakerAPI {
     public static void logError(String message) { LOG.error(message); }
     public static void logError(String message, Throwable error) { LOG.error(message, error); }
 
-    public static void registerClass(Class<?> zenClass) { ignored("ZenScript class", zenClass.getName()); }
+    /** Recorded for translated scripts run by KubeJS ({@code compat/kubejs/ZenAddons}); native CraftTweaker does not run it. */
+    public static void registerClass(Class<?> zenClass) {
+        org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.register("1.7.10", zenClass);
+        ignored("ZenScript class", zenClass.getName());
+    }
     public static void registerClassRegistry(Class<?> registry) { ignored("ZenScript class registry", registry.getName()); }
     public static void registerClassRegistry(Class<?> registry, String name) { ignored("ZenScript class registry", registry.getName()); }
     public static boolean registerClassRegistry(String className) { ignored("ZenScript class registry", className); return false; }
@@ -45,7 +49,8 @@ public class MineTweakerAPI {
 
     private static void ignored(String kind, String name) {
         if (REPORTED.add(kind + name)) {
-            LOG.info("MineTweaker add-on {} {} is accepted but not run: native CraftTweaker executes its own scripts", kind, name);
+            LOG.info("MineTweaker add-on {} {} is accepted; native CraftTweaker does not run it (translated scripts on KubeJS call registered classes)",
+                    kind, name);
         }
     }
 }

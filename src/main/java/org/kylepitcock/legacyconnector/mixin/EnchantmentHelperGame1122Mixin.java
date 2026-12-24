@@ -26,9 +26,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * enchantments the enchanting table may roll ({@code EnchantmentHelper.getEnchantmentDatas}), removed the ones that cannot go with a chosen one
  * ({@code removeIncompatible}), and added to the damage bonus against a kind of creature ({@code getModifierForCreature}) and to armour protection
  * ({@code getEnchantmentModifierDamage}). The same steps of the 1.21 enchantment helper. A no-op without such hooks.
+ * Priority above the default: a legacy mod that overwrites {@code getAvailableEnchantmentResults} at the default priority would otherwise make Mixin
+ * refuse the wrapper and stop the game (tools/dev/check_layer_priority.py); the wrapper then wraps the mod's body.
  */
 @CoremodHook
-@Mixin(EnchantmentHelper.class)
+@Mixin(value = EnchantmentHelper.class, priority = 1100)
 public abstract class EnchantmentHelperGame1122Mixin {
     @WrapMethod(method = "getAvailableEnchantmentResults", require = 0)
     private static List<EnchantmentInstance> legacyconnector$coremodTableCandidates(int level, ItemStack stack, Stream<Holder<Enchantment>> possible,

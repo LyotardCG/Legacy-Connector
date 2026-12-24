@@ -9,7 +9,7 @@ Check a licence and the nesting rules before bundling anything; the release must
 
 | Use case | Hand-rolled before | Library | Decision |
 | --- | --- | --- | --- |
-| Entity and player size (`Entity.setSize`, `eyeHeight`, Fisk's Heroes shrink/grow) | `EntitySizes1710` side table + `LivingEntityDimensionsMixin` + client pose-stack scale hook | [Pehkui](https://modrinth.com/mod/pehkui) `3.8.3+1.21-neoforge`, MIT, 10.8 M downloads, last build 2024-06 | Adopted as an optional dependency (not bundled; without it, size requests are ignored). `EntitySizes1710` maps sizes to `HITBOX_WIDTH/HEIGHT`, `MODEL_WIDTH/HEIGHT`, `EYE_HEIGHT`; poses (sneak, swim) stay proportional. Risk: no release since 2024, but it still works on NeoForge 21.1.258 |
+| Entity and player size (`Entity.setSize`, `eyeHeight`, Fisk's Heroes shrink/grow) | `EntitySizes1710` side table + `LivingEntityDimensionsMixin` + client pose-stack scale hook | [Pehkui](https://modrinth.com/mod/pehkui) `3.8.3+1.21-neoforge`, MIT, 10.8 M downloads, last build 2024-06 | Adopted as an optional dependency (not bundled). Without it (since 2026-12-20) a size or eye-height write becomes a per-entity override that NeoForge's `EntityEvent.Size` answers (`LegacyEntitySizes`, shared with 1.12.2; 1.7.10: absolute in every pose, since a 1.7.10 player kept its height when sneaking; cleared when the mod writes the default size back), so a mod that crawls or shrinks the player works without Pehkui. `EntitySizes1710` maps sizes to `HITBOX_WIDTH/HEIGHT` and `EYE_HEIGHT` (not the model: 1.7.10's `setSize` never scaled it, mods scale their own in their renderers); poses (sneak, swim) stay proportional. Risk: no release since 2024, but it still works on NeoForge 21.1.258 |
 
 ## Candidates per use case
 

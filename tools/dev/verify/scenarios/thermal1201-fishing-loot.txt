@@ -1,0 +1,9 @@
+# A 1.20.1 loot table whose location predicate names a vanilla biome 1.21.1 does not have (a pre-1.18 name). 1.20.1 kept the name as a key and the
+# condition never matched; 1.21.1 resolves it and drops the whole table ("Failed to get element"). The layer writes an empty biome list, which matches
+# nothing, so the table loads with its other entries.
+mods: 1.20.1 cofh_core-1.20.1-11.0.2
+mods: 1.20.1 thermal_foundation-1.20.1-11.0.6
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^pools [1-9] :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');var RK=Java.type('net.minecraft.resources.ResourceKey');var R=Java.type('net.minecraft.core.registries.Registries');var t=server.reloadableRegistries().getLootTable(RK.create(R.LOOT_TABLE,RL.parse('thermal:gameplay/fishing/deep')));var f=t.getClass().getDeclaredField('pools');f.setAccessible(true);return 'pools '+f.get(t).size();})()
+logabsent Couldn't parse element .*thermal:gameplay/fishing

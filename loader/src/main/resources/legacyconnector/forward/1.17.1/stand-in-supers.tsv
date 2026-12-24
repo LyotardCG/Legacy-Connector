@@ -37,3 +37,33 @@ org/kylepitcock/legacyconnector/v1_17_1/world/SimpleFeatureDecorator1171	org/kyl
 org/kylepitcock/legacyconnector/v1_17_1/world/BaseHeightmapDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171
 org/kylepitcock/legacyconnector/v1_17_1/world/TopSolidHeightMapDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/BaseHeightmapDecorator1171
 org/kylepitcock/legacyconnector/v1_17_1/world/RegistryLookupCodec1171	com/mojang/serialization/MapCodec
+# batch wide-rows (scheduled ticks)
+org/kylepitcock/legacyconnector/v1_17_1/migrate/ServerTickList1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/EmptyTickList1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/migrate/TickNextTickData1171	java/lang/Object
+# worldgen gaps of 2026-12-17
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StrongholdConfiguration1171	java/lang/Object
+# worldgen gaps of 2026-12-17, server run 2
+org/kylepitcock/legacyconnector/v1_17_1/world/CountDecorator1171	org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171
+org/kylepitcock/legacyconnector/v1_17_1/world/NoiseDependantDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/NoiseCountFactorDecoratorConfiguration1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/DefaultFlowerFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/AbstractFlowerFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacerType1171	java/lang/Object
+# round 10 worldgen: the vanilla structure feature classes of 1.16/1.17 (stand-ins in v1_17_1/world/structure)
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/JigsawFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/StructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/OceanMonumentFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/SwamplandHutFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/WoodlandMansionFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/NetherFortressFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/StrongholdFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/DesertPyramidFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/JunglePyramidFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/structure/EndCityFeature1171	org/kylepitcock/legacyconnector/v1_17_1/world/structure/VanillaStructureFeature1171
+org/kylepitcock/legacyconnector/v1_17_1/world/BiomeZoomer1171	java/lang/Object
+org/kylepitcock/legacyconnector/v1_17_1/world/FuzzyOffsetBiomeZoomer1171	java/lang/Enum
+org/kylepitcock/legacyconnector/v1_17_1/world/FuzzyOffsetConstantColumnBiomeZoomer1171	java/lang/Enum
+org/kylepitcock/legacyconnector/v1_17_1/world/NearestNeighborBiomeZoomer1171	java/lang/Enum
+# 1.16/1.17 carving mask decorator configuration
+org/kylepitcock/legacyconnector/v1_17_1/world/CarvingMaskDecoratorConfiguration1171	java/lang/Object
+# static tag helpers (round 10, fork A)
+org/kylepitcock/legacyconnector/v1_17_1/migrate/StaticTagHelper1171	java/lang/Object

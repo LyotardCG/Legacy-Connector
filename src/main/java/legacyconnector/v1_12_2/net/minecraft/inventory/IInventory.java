@@ -6,7 +6,14 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 public interface IInventory extends legacyconnector.v1_12_2.net.minecraft.world.IWorldNameable {
     int getSizeInventory();
 
-    boolean isEmpty();
+    /** Default so a 1.10.2 inventory (which had no such method) works; 1.11 and 1.12 mods override it. */
+    default boolean isEmpty() {
+        for (int i = 0, n = getSizeInventory(); i < n; i++) {
+            ItemStack stack = getStackInSlot(i);
+            if (stack != null && !stack.isEmpty()) return false;
+        }
+        return true;
+    }
 
     ItemStack getStackInSlot(int index);
 

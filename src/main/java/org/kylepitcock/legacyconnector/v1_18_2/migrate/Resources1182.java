@@ -18,7 +18,9 @@ public final class Resources1182 {
     private Resources1182() {}
 
     /** {@code resource.close()}: a 1.19+ resource holds no open stream (the mod closes the one {@code open()} gave it). */
-    public static void close(Resource resource) {}
+    public static void close(Resource resource) throws IOException {
+        if (resource instanceof LegacyResource1182 own) own.close();
+    }
 
     /**
      * commons-io's {@code IOUtils.closeQuietly(closeable)}, which 1.16 code (vanilla's own included) called with a resource: {@code IResource} was
@@ -38,6 +40,7 @@ public final class Resources1182 {
      * {@link PackPaths1201}, which remembers it).
      */
     public static ResourceLocation getLocation(Resource resource) {
+        if (resource instanceof LegacyResource1182 own) return own.getLocation();
         ResourceLocation loc = PackPaths1201.locationOf(resource);
         if (loc == null) throw new IllegalStateException("Legacy Connector: the location of resource " + resource.sourcePackId()
                 + " is unknown (it did not come from ResourceManager.getResource/getResources)");
@@ -46,6 +49,7 @@ public final class Resources1182 {
 
     /** {@code resource.hasMetadata()}. */
     public static boolean hasMetadata(Resource resource) {
+        if (resource instanceof LegacyResource1182 own) return own.hasMetadata();
         try {
             return resource.metadata() != net.minecraft.server.packs.resources.ResourceMetadata.EMPTY;
         } catch (IOException e) {
@@ -55,6 +59,7 @@ public final class Resources1182 {
 
     /** {@code resource.getMetadata(serializer)}: the section, or null. 1.18.2 threw an unchecked exception for an unreadable .mcmeta. */
     public static <T> T getMetadata(Resource resource, MetadataSectionSerializer<T> serializer) {
+        if (resource instanceof LegacyResource1182 own) return own.getMetadata(serializer);
         try {
             return resource.metadata().getSection(serializer).orElse(null);
         } catch (IOException e) {
@@ -64,7 +69,10 @@ public final class Resources1182 {
 
     /** {@code resourceManager.listResources(path, fileNameFilter)}: 1.18.2's filter saw the file name, the answer was the locations. */
     public static Collection<ResourceLocation> listResources(ResourceManager manager, String path, Predicate<String> filter) {
-        return manager.listResources(path, location -> {
+        // a directory with a trailing slash (1.18.2 took one; 1.19.3 rejects it)
+        // a 1.20.1 data folder name (structures/, loot_tables/): the 1.21.1 folder's files, named as the mod asked
+        return org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.listResources(manager,
+                org.kylepitcock.legacyconnector.v1_19_2.migrate.Packs1192.directory(path), location -> {
             String p = location.getPath();
             return filter.test(p.substring(p.lastIndexOf('/') + 1));
         }).keySet();
@@ -73,5 +81,27 @@ public final class Resources1182 {
     /** {@code resourceManager.hasResource(location)}. */
     public static boolean hasResource(ResourceManager manager, ResourceLocation location) {
         return manager.getResource(location).isPresent();
+    }
+
+    /** A mod's own resource provider of 1.18.2 ({@code ResourceManager} implemented by the mod): its {@code getResource} answered a resource or threw. */
+    public interface Provider1182 {
+        Resource getResource(ResourceLocation location) throws IOException;
+    }
+
+    /**
+     * 1.21.1's {@code getResource(location)} of such a provider (mc-bridges.tsv): the mod's 1.18.2 method, a missing resource (FileNotFoundException, or
+     * any I/O failure, which 1.21.1 callers do not expect) empty.
+     */
+    public static java.util.Optional<Resource> getResource1182(Object self, ResourceLocation location) {
+        try {
+            return java.util.Optional.ofNullable(((Provider1182) self).getResource(location));
+        } catch (IOException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    /** 1.18.2's {@code packType.getVersion(worldVersion)}: 1.19 asks the version for the pack type's format. */
+    public static int getVersion(net.minecraft.server.packs.PackType type, net.minecraft.WorldVersion version) {
+        return version.getPackVersion(type);
     }
 }

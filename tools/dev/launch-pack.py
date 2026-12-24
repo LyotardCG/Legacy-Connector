@@ -8,6 +8,7 @@ COPY of the pack (--game-dir), never from the original instance. No account data
   python tools/dev/launch-pack.py --dry-run                      # print the command, check the classpath
   python tools/dev/launch-pack.py --mods-extra build/dist/legacyconnector-0.3.13.jar --control
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, hashlib, json, os, platform, shlex, shutil, subprocess, sys, uuid
 from pathlib import Path
 

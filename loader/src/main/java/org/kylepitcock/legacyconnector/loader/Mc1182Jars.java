@@ -49,7 +49,9 @@ public final class Mc1182Jars {
      * {@code forgeMajor} the lower bound of the Forge (or loader) range (-1: none).
      * <ol>
      *   <li>a {@code minecraft} range that contains a 1.18 version and no 1.19 or 1.20 one ({@code [1.18.2,1.19)}, {@code [1.18,1.19)}, {@code 1.18.2});</li>
-     *   <li>Forge 41 or later: not 1.18 (left to {@link Mc1192Jars} and the 1.20.1 rules); a range that only names 1.19 or later: not 1.18;</li>
+     *   <li>a range open upwards from a 1.18 release ({@code [1.18,)}) with a Forge bound below 38 (a template's {@code [37,)}) or none: 1.18 unless the classes use API added in 1.19 or later;</li>
+     *   <li>Forge 41 or later, or a range that only names 1.19 or later: not 1.18 (left to {@link Mc1192Jars} and the 1.20.1 rules), unless the classes
+     *       use API 1.19 removed and none 1.19 added ({@link #classEvidence}: metadata copied from a newer branch);</li>
      *   <li>Forge 38 to 40 (the Forge of 1.18 to 1.18.2) with no range or one over several versions ({@code [1.18.2,)}), unless the classes use API
      *       added in 1.19 or later;</li>
      *   <li>otherwise (no Forge bound, an older one left from a template, a range of only older versions or a build placeholder): classes that use
@@ -63,8 +65,19 @@ public final class Mc1182Jars {
         boolean has118 = !wide && names118(mc);
         boolean newer = !wide && namesNewer(mc);
         if (has118 && !newer) return "mods.toml depends on minecraft " + mc.strip();
-        if (forgeMajor >= 41) return null;
-        if (newer && !has118) return null;
+        if (forgeMajor >= 41 || (newer && !has118)) {
+            // metadata copied from a 1.19 branch into a 1.18 build (Do a Barrel Roll's 1.18.2 jar: minecraft [1.19,), Forge [42.1,)): classes that use
+            // API 1.19 removed and none that 1.19 added cannot run on 1.19, so they outweigh the declared versions
+            String classes = classEvidence(zip);
+            return classes == null ? null : classes + ", whatever mods.toml declares (minecraft " + (mc == null ? "-" : mc.strip()) + ", Forge bound " + forgeMajor + ")";
+        }
+        // a range open upwards from a 1.18 release ([1.18,) next to a template's loaderVersion [37,)) or one that ends before 1.19.2: the jar was built
+        // against its lower bound unless its classes use 1.19+ API or SRG ids only 1.19.2 has (Forge 38-40 bounds: below; a multi-version jar with a
+        // closed range over later versions, [1.18,1.21), stays with the later rules)
+        if (has118 && newer && forgeMajor < 38 && sourceVersionDetail(mc) != null && (mc.strip().endsWith(",)") || !LegacyJarInspector.rangeContains(mc, new int[] {1, 19, 2}))
+                && newerApi(zip) == null && srgIds(zip, Mc1192Jars.FOLDER, FOLDER) == null) {
+            return "mods.toml depends on minecraft " + mc.strip() + " (built against its lower bound)" + (forgeMajor >= 0 ? ", Forge bound " + forgeMajor : "");
+        }
         if (forgeMajor >= 38) {
             // a template left-over bound (loaderVersion [38,) in a 1.19.2 jar): 1.19 API or SRG ids only 1.19.2 has outweigh it
             if (newerApi(zip) != null || srgIds(zip, Mc1192Jars.FOLDER, FOLDER) != null) return null;
@@ -175,8 +188,40 @@ public final class Mc1182Jars {
      * at least {@link #SRG_EVIDENCE} distinct ones occur in the class files, else null (also when the tables are not built in).
      */
     static String srgEvidence(ZipFile zip) throws IOException {
-        return srgIds(zip, FOLDER, Mc1192Jars.FOLDER);
+        String found = srgIds(zip, FOLDER, Mc1192Jars.FOLDER);
+        return found != null ? found : soleSrgId(zip, FOLDER, Mc1192Jars.FOLDER);
     }
+
+    /**
+     * Report text when the classes reference exactly one SRG id that only {@code version}'s table has (not 1.20.1's, not {@code absentFrom}'s), every
+     * other id they reference is in {@code version}'s table too, and they reference at least {@link #SOLE_ID_CONTEXT} ids: a jar built against a later
+     * version cannot reference that id, and one built against an earlier one would reference ids the table lacks. A small mod with a template's
+     * metadata (no Minecraft range, a Forge 36 bound) may use only one id 1.19 dropped (XNetGases: {@code BlockPos.relative} as {@code m_142300_}).
+     */
+    static String soleSrgId(ZipFile zip, String version, String absentFrom) throws IOException {
+        Set<String> only = org.kylepitcock.legacyconnector.loader.mapping.SrgMojangTable.onlyIn(version, absentFrom);
+        if (only.isEmpty()) return null;
+        Set<String> ids = new TreeSet<>();
+        java.util.regex.Pattern id = java.util.regex.Pattern.compile("(?<![A-Za-z0-9_$])[mf]_\\d+_(?![A-Za-z0-9_$])");
+        for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
+            String bytes = classBytes(zip, en.nextElement());
+            if (bytes == null) continue;
+            for (var m = id.matcher(bytes); m.find(); ) ids.add(m.group());
+        }
+        if (ids.size() < SOLE_ID_CONTEXT) return null;
+        String sole = null;
+        for (String i : ids) {
+            if (!org.kylepitcock.legacyconnector.loader.mapping.SrgMojangTable.has(version, i)) return null;
+            if (only.contains(i)) {
+                if (sole != null) return null;   // two: srgIds' rule
+                sole = i;
+            }
+        }
+        return sole == null ? null : "classes use an SRG id only " + version + " has (" + sole + ") and none it lacks (" + ids.size() + " ids)";
+    }
+
+    /** SRG ids a jar must reference before one id only a version has decides it ({@link #soleSrgId}). */
+    static final int SOLE_ID_CONTEXT = 10;
 
     /**
      * Report text when the classes reference at least {@link #SRG_EVIDENCE} distinct SRG ids that {@code version}'s table has and neither 1.20.1's nor

@@ -123,6 +123,43 @@ public final class LegacyDependencies {
         return out;
     }
 
+    /**
+     * Required dependencies installed only for ANOTHER legacy version, whose copy there does not link for the dependent's version (its API
+     * differs: EnderIO 1.12.2 given only the 1.7.10 EnderCore). {@link #check} counts the id as present; the dependent then fails while
+     * constructing with a missing class of the library, which read as a layer defect. Run once the cross-version fit is known.
+     *
+     * @param unfit    {@code <family>:<lower-case id>} pairs of other-version mods the family's code links to whose API differs there
+     *                 ({@code CrossVersionFit.Result.unfit}); a dependency no code links to is not judged (it may be used by data only)
+     * @param provided lower-case ids something other than a legacy jar provides (bridges, modern mods, API libraries, obsolete ids)
+     */
+    public static List<Problem> otherVersionOnly(List<LegacyJar> jars, Set<String> unfit, Set<String> provided, boolean client) {
+        Map<String, java.util.TreeSet<String>> families = new LinkedHashMap<>();
+        for (LegacyJar j : jars) {
+            if (j.version == null) continue;
+            for (LegacyModDecl m : j.mods) families.computeIfAbsent(m.legacyId.toLowerCase(Locale.ROOT), k -> new java.util.TreeSet<>()).add(j.version.family().id());
+            for (String id : j.containerModIds) families.computeIfAbsent(id.toLowerCase(Locale.ROOT), k -> new java.util.TreeSet<>()).add(j.version.family().id());
+        }
+        List<Problem> out = new ArrayList<>();
+        for (LegacyJar jar : jars) {
+            if (jar.version == null) continue;
+            String family = jar.version.family().id();
+            for (LegacyModDecl mod : jar.mods) {
+                for (Dep dep : parse(mod.dependencies)) {
+                    if (!dep.required()) continue;
+                    if (dep.kind().endsWith("client") && !client || dep.kind().endsWith("server") && client) continue;
+                    String id = dep.id().toLowerCase(Locale.ROOT);
+                    java.util.TreeSet<String> held = families.get(id);
+                    if (BUILTIN.contains(id) || held == null || held.contains(family) || provided.contains(id) || !unfit.contains(family + ":" + id)) continue;
+                    String others = String.join(", ", held);
+                    out.add(new Problem(mod, dep, displayName(mod) + " requires " + dep.id() + (dep.range().isEmpty() ? "" : " (" + dep.range() + ")")
+                            + " for Minecraft " + family + ", which is not installed: only its copy for " + others + " is, and that copy has a different API"
+                            + " (calls into it fail); put " + dep.id() + " for Minecraft " + family + " into mods/" + family + "/", true));
+                }
+            }
+        }
+        return out;
+    }
+
     /** The legacy version family of a jar, or "?" for a jar whose version is not known (it then shares one table with other such jars). */
     private static String family(LegacyJar jar) {
         return jar.version == null ? "?" : jar.version.family().toString();

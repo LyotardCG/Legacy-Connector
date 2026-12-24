@@ -89,6 +89,17 @@ public class ForgeIngameGui1182 extends legacyconnector.v1_20_1.net.minecraftfor
         return instance;
     }
 
+    /**
+     * Forge 40 {@code setupOverlayRenderState(blend, depthTest, texture)}: blending and depth test as asked, the texture bound (Forge 40 turned
+     * texturing off for null; 1.17+ shaders have no switch, so nothing is bound then), white shader colour, the position-texture shader.
+     */
+    public void setupOverlayRenderState(boolean blend, boolean depthTest, ResourceLocation texture) {
+        setupOverlayRenderState(blend, depthTest);
+        if (texture != null) com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, texture);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexShader);
+    }
+
     /** Hands the bar heights the overlays moved back to the game's GUI. */
     static void writeBack(ForgeIngameGui1182 gui) {
         Minecraft mc = Minecraft.getInstance();

@@ -1,0 +1,29 @@
+# Beta 1.7.3 Millénaire 0.9 alone on a normal world: its own world generator builds a village near spawn (MLWorldGenVillage; before the
+# byte loop counter fix its world-info scan looped forever at 51% spawn preparation), the village's villagers are hosted with the
+# original renderer the mod registers in AddRenderer (before the 2026-12-20 guard exemption a dedicated server captured none and hosted none).
+# Shots: a villager from close by (drawn by MLRenderVillager through the hosted animal renderer), the village from above.
+# Jars: the inner mods-folder zip and the minecraft-folder data of Millenaire0.9.zip as flat files (suite-jars-older/b1.7.3, SEARCH_EXTRA).
+mods: b1.7.3 Millenaire_0.9_b173
+data: Millenaire_0.9_data_b173
+world: minecraft:normal
+wait 100
+# the nearest hosted Millénaire villager to the player, found on the server thread (its id and position kept for the steps below)
+expect ^b173_millenaire:ml_\S+ at -?\d+ -?\d+ -?\d+ :: (function(){var r='none';server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);var T=Java.type('net.minecraft.world.entity.EntityType');var best=null,bd=1e18;server.overworld().getAllEntities().forEach(function(e){var k=String(T.getKey(e.getType()));if(k.indexOf('b173_millenaire:ml_')!=0)return;var d=e.distanceToSqr(p);if(d<bd){bd=d;best=e;}});if(best==null)return;Java.type('java.lang.System').setProperty('millvillager',String(best.getUUID()));Java.type('java.lang.System').setProperty('millpos',best.getX()+' '+best.getY()+' '+best.getZ());r=String(T.getKey(best.getType()))+' at '+Math.floor(best.getX())+' '+Math.floor(best.getY())+' '+Math.floor(best.getZ());});return r;})()
+# the village from above first (the villager still stands where the village spawned it), then a clear platform high above it with the
+# player and that villager on it, so no leaves hide the villager drawn by its original renderer
+expect ^ok :: (function(){var r='';server.executeBlocking(function(){var q=String(Java.type('java.lang.System').getProperty('millpos')).split(' ');var x=Number(q[0]),y=Number(q[1]),z=Number(q[2]);server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),'time set day');server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),'tp @a '+(x+10)+' '+(y+16)+' '+(z+10)+' facing '+x+' '+y+' '+z);r='ok';});return r;})()
+wait 80
+shot millenaire-village
+# the village is built: blocks a forest or plain never has (planks, cobblestone, glass, stairs, slabs, fences, chests) around the villager's home
+expect ^built [1-9]\d{2,} :: (function(){var r='';server.executeBlocking(function(){var q=String(Java.type('java.lang.System').getProperty('millpos')).split(' ');var x=Math.floor(Number(q[0])),y=Math.floor(Number(q[1])),z=Math.floor(Number(q[2]));var L=server.overworld();var BP=Java.type('net.minecraft.core.BlockPos');var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var n=0;for(var dx=-40;dx<=40;dx++)for(var dz=-40;dz<=40;dz++)for(var dy=-8;dy<=12;dy++){var k=String(BR.BLOCK.getKey(L.getBlockState(new BP(x+dx,y+dy,z+dz)).getBlock()));if(/planks|cobblestone|glass|stairs|slab|fence|chest|bricks|wool/.test(k))n++;}r='built '+n;});return r;})()
+# eye level under the canopy, a few blocks off, toward the villager's home
+expect ^ok :: (function(){var r='';server.executeBlocking(function(){var q=String(Java.type('java.lang.System').getProperty('millpos')).split(' ');var x=Number(q[0]),y=Number(q[1]),z=Number(q[2]);server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),'tp @a '+(x+7)+' '+(y+1)+' '+(z+7)+' facing '+x+' '+(y+1.5)+' '+z);r='ok';});return r;})()
+wait 40
+shot millenaire-village-inside
+expect ^ok :: (function(){var r='';server.executeBlocking(function(){var S=Java.type('java.lang.System');var id=String(S.getProperty('millvillager'));var q=String(S.getProperty('millpos')).split(' ');var x=Math.floor(Number(q[0])),z=Math.floor(Number(q[2]));var c=server.getCommands(),src=server.createCommandSourceStack();c.performPrefixedCommand(src,'fill '+(x-4)+' 199 '+(z-4)+' '+(x+4)+' 199 '+(z+4)+' minecraft:stone');c.performPrefixedCommand(src,'fill '+(x-4)+' 200 '+(z-4)+' '+(x+4)+' 203 '+(z+4)+' minecraft:air');c.performPrefixedCommand(src,'tp '+id+' '+(x+0.5)+' 200 '+(z+0.5)+' 90 0');c.performPrefixedCommand(src,'tp @a '+(x+3.5)+' 200 '+(z+0.5)+' facing '+(x+0.5)+' 201 '+(z+0.5));r='ok';});return r;})()
+wait 30
+# the client sees the villager, and its renderer is the layer's hosted-animal renderer (which draws the mod's original renderer)
+expect AnimalRendererB173 :: (function(){var id=String(Java.type('java.lang.System').getProperty('millvillager'));var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(String(e.getUUID())==id)return String(mc.getEntityRenderDispatcher().getRenderer(e).getClass().getName())+' at '+Math.floor(e.getX())+' '+Math.floor(e.getY())+' '+Math.floor(e.getZ());}return 'not on client';})()
+shot millenaire-villager
+logabsent Original Beta renderer failed
+logabsent not hosted: no supported original renderer

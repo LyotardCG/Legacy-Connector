@@ -1,6 +1,5 @@
 package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 
-import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
 import java.util.List;
 import java.util.Objects;
@@ -66,6 +65,16 @@ public final class MiddleCompat {
     public static ItemStack newStack(net.minecraft.world.level.ItemLike item, int count) {
         if (item == null || item.asItem() == null) return ItemStack.EMPTY;
         return new ItemStack(item, count);
+    }
+
+    /**
+     * {@code Ingredient.of(ItemLike...)}: 1.20.1 made each item's stack with the constructor above, so a null item (a registry field read before the mod
+     * filled it, as a tool or armour material's repair item made at class load) was an empty stack the ingredient left out; 1.21.1's throws, and the
+     * failure takes the class that made it (and whatever registers through it) with it.
+     */
+    public static net.minecraft.world.item.crafting.Ingredient ingredientOf(net.minecraft.world.level.ItemLike... items) {
+        if (items == null) return net.minecraft.world.item.crafting.Ingredient.EMPTY;
+        return net.minecraft.world.item.crafting.Ingredient.of(java.util.Arrays.stream(items).map(MiddleCompat::newStack));
     }
 
     /** {@code ItemStack.getAllEnchantments()}. */
@@ -154,6 +163,16 @@ public final class MiddleCompat {
     /** {@code Item.isCorrectToolForDrops(BlockState)}. */
     public static boolean isCorrectToolForDrops(Item item, BlockState state) {
         return item.isCorrectToolForDrops(new ItemStack(item), state);
+    }
+
+    /**
+     * {@code super.isCorrectToolForDrops(state)} in a mod item (typically inside its own {@code isCorrectToolForDrops(stack, state)} override): Minecraft's
+     * implementation without virtual dispatch, which would come back to the override and recurse. 1.21.1 decides by the item's tool component (1.20.1's
+     * {@code Item}: false; its tiered tools' rule is that component now).
+     */
+    public static boolean superIsCorrectToolForDrops(Item item, BlockState state) {
+        net.minecraft.world.item.component.Tool tool = item.components().get(net.minecraft.core.component.DataComponents.TOOL);
+        return tool != null && tool.isCorrectForDrops(state);
     }
 
     /** {@code Item.canEquip(ItemStack, EquipmentSlot, Entity)}. */
@@ -283,11 +302,6 @@ public final class MiddleCompat {
     /** {@code Entity.getFeetBlockState()}. */
     public static BlockState getFeetBlockState(Entity entity) {
         return entity.getInBlockState();
-    }
-
-    /** {@code Entity.canChangeDimensions()}. */
-    public static boolean canChangeDimensions(Entity entity) {
-        return entity.canChangeDimensions(entity.level(), entity.level());
     }
 
     /** {@code Entity.getMyRidingOffset()}: the vehicle attachment points replaced the offsets; players sat 0.35 lower. */
@@ -422,8 +436,8 @@ public final class MiddleCompat {
 
     /** {@code BlockItem.getBlockEntityData(ItemStack)}: the block entity data component as a tag (null without). */
     public static CompoundTag getBlockEntityData(ItemStack stack) {
-        net.minecraft.world.item.component.CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
-        return data == null ? null : data.copyTag();
+        // a container item's contents are its container component in 1.21.1: they read as the 1.20.1 Items list (ItemStackNbt.blockEntityTag)
+        return ItemStackNbt.blockEntityTag(stack);
     }
 
     /** {@code EntityType.getDefaultLootTable()}. */
@@ -540,8 +554,13 @@ public final class MiddleCompat {
 
     // ------------------------------------------------------------------ plants and taming (override bridges and calls)
 
-    /** The plantable a 1.20.1 {@code canSustainPlant} override receives, made from the plant state 1.21.1 passes. */
+    /**
+     * The plantable a 1.20.1 {@code canSustainPlant} override receives, made from the plant state 1.21.1 passes: the plant's block when it is one (Forge
+     * passed the block, and overrides ask {@code plantable instanceof SugarCaneBlock}; vanilla's bushes, cactus and sugar cane are plantables again through
+     * the layer's mixins), else a plantable of that state.
+     */
     public static legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable(BlockState plant) {
+        if (plant.getBlock() instanceof legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable own) return own;
         return new legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable() {
             @Override
             public legacyconnector.v1_20_1.net.minecraftforge.common.PlantType getPlantType(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
@@ -733,6 +752,11 @@ public final class MiddleCompat {
         INGREDIENT_GENERATION.incrementAndGet();
     }
 
+    /** How many times tags were updated: ingredient caches filled under an older count are stale ({@code IngredientCacheGeneration1201Mixin}). */
+    public static int ingredientGeneration() {
+        return INGREDIENT_GENERATION.get();
+    }
+
     /** {@code Ingredient.merge(Collection)}: one ingredient accepting what any of them accepts. */
     public static net.minecraft.world.item.crafting.Ingredient merge(java.util.Collection<net.minecraft.world.item.crafting.Ingredient> ingredients) {
         return net.minecraft.world.item.crafting.Ingredient.of(ingredients.stream().flatMap(i -> java.util.Arrays.stream(i.getItems())));
@@ -741,7 +765,7 @@ public final class MiddleCompat {
     /** {@code buf.readWithCodec(ops, codec)}. */
     public static <T> T readWithCodec(net.minecraft.network.FriendlyByteBuf buf, com.mojang.serialization.DynamicOps<net.minecraft.nbt.Tag> ops,
             com.mojang.serialization.Codec<T> codec) {
-        return buf.readWithCodec(ops, codec, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+        return buf.readWithCodec(ops, codec, org.kylepitcock.legacyconnector.core.network.PeerNbt.accounterFor(buf));
     }
 
     /** {@code buf.writeWithCodec(ops, codec, value)} returned nothing in 1.20.1. */
@@ -780,11 +804,6 @@ public final class MiddleCompat {
         return level.dimensionTypeRegistration().unwrapKey().orElse(null);
     }
 
-    /** {@code ItemStack.canApplyAtEnchantingTable(Enchantment)}: the enchanting table picks primary items. */
-    public static boolean canApplyAtEnchantingTable(ItemStack stack, LegacyEnchantment enchantment) {
-        return stack.isPrimaryItemFor(HolderCompat.holder(enchantment));
-    }
-
     /** {@code ItemStack.addAttributeModifier(Attribute, AttributeModifier, EquipmentSlot)}: edits the attribute modifiers component. */
     public static void addAttributeModifier(ItemStack stack, Attribute attribute, AttributeModifier modifier, EquipmentSlot slot) {
         net.minecraft.world.entity.EquipmentSlotGroup group = slot == null ? net.minecraft.world.entity.EquipmentSlotGroup.ANY
@@ -800,11 +819,6 @@ public final class MiddleCompat {
     /** The level a bridged {@code isPathfindable} override gets: 1.21.1 has no level there, so an empty one (all air). */
     public static net.minecraft.world.level.BlockGetter emptyGetter(BlockState state) {
         return net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
-    }
-
-    /** The position a bridged {@code isPathfindable} override gets: the origin. */
-    public static BlockPos originPos(BlockState state) {
-        return BlockPos.ZERO;
     }
 
     /** {@code Potion.byName(String)}. */
@@ -825,11 +839,6 @@ public final class MiddleCompat {
     public static <S extends net.minecraft.world.level.levelgen.structure.Structure> com.mojang.serialization.Codec<S> simpleStructureCodec(
             java.util.function.Function<net.minecraft.world.level.levelgen.structure.Structure.StructureSettings, S> factory) {
         return net.minecraft.world.level.levelgen.structure.Structure.simpleCodec(factory).codec();
-    }
-
-    /** {@code GoalSelector.getRunningGoals()}. */
-    public static java.util.stream.Stream<net.minecraft.world.entity.ai.goal.WrappedGoal> getRunningGoals(net.minecraft.world.entity.ai.goal.GoalSelector selector) {
-        return selector.getAvailableGoals().stream().filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning);
     }
 
     /** {@code DispenserBlockEntity.addItem(ItemStack)}: the first empty slot, or -1. */
@@ -923,6 +932,21 @@ public final class MiddleCompat {
         return result;
     }
 
+    /**
+     * 1.20.1's {@code scoreboard.getPlayerScores(Objective)} (1.16's {@code getSortedScores}): the objective's scores, lowest first, equal scores by owner
+     * name in reverse ({@code Score.SCORE_COMPARATOR}), each a live {@link LegacyScore} of the 1.21.1 score. A new list per call, like the old one (typed
+     * {@code Collection}, the old return type the call site names).
+     */
+    public static java.util.Collection<LegacyScore> sortedScores(net.minecraft.world.scores.Scoreboard scoreboard, net.minecraft.world.scores.Objective objective) {
+        java.util.List<net.minecraft.world.scores.PlayerScoreEntry> entries = new java.util.ArrayList<>(scoreboard.listPlayerScores(objective));
+        entries.sort((a, b) -> a.value() != b.value() ? Integer.compare(a.value(), b.value()) : b.owner().compareToIgnoreCase(a.owner()));
+        java.util.List<LegacyScore> out = new java.util.ArrayList<>(entries.size());
+        for (var e : entries) {
+            out.add(new LegacyScore(scoreboard.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(e.owner()), objective), e.owner()));
+        }
+        return out;
+    }
+
     /** The queried table id a 1.20.1 {@code LootContext.Builder.create(ResourceLocation)} passes. */
     public static java.util.Optional<net.minecraft.resources.ResourceLocation> optionalId(net.minecraft.resources.ResourceLocation id) {
         return java.util.Optional.ofNullable(id);
@@ -932,12 +956,6 @@ public final class MiddleCompat {
     public static int getLootingModifier(net.minecraft.world.level.storage.loot.LootContext context) {
         Entity killer = context.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ATTACKING_ENTITY);
         return killer instanceof LivingEntity living ? level(living.getMainHandItem(), Enchantments.LOOTING) : 0;
-    }
-
-    /** The function list of a 1.20.1 loot entry constructor that took an array. */
-    public static java.util.List<net.minecraft.world.level.storage.loot.functions.LootItemFunction> functions(
-            net.minecraft.world.level.storage.loot.functions.LootItemFunction[] functions) {
-        return functions == null ? java.util.List.of() : java.util.Arrays.asList(functions);
     }
 
     /** {@code SkullBlockEntity.updateGameprofile(GameProfile, Consumer)}: the profile as it is (no online lookup). */

@@ -1,0 +1,8 @@
+# A 1.20.1 mod that keeps its item models in sub-folders (Voidscape: models/item/<set>/<name>.json) loads them with ModelBakery.loadTopLevel and puts
+# them into unbakedCache under each item's inventory location. In 1.20.1 baking read top-level models from unbakedCache; 1.21.1 bakes topLevelModels,
+# and loadTopLevel was a no-op, so those items drew the missing model. The JS counts the mod's items whose model is the missing model, both through
+# the item model shaper (what the inventory draws) and at the item's own inventory location.
+mods: 1.20.1 Voidscape-1.20.1-1.5.389
+wait 40
+expect ^vs [1-9][0-9]* 0 0$ :: (function(){var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries');var MRL=Java.type('net.minecraft.client.resources.model.ModelResourceLocation');var mm=mc.getModelManager();var miss=mm.getMissingModel();var shaper=mc.getItemRenderer().getItemModelShaper();var n=0,bad=0,badLoc=0;var it=BI.ITEM.keySet().iterator();while(it.hasNext()){var k=it.next();if(k.getNamespace()!='voidscape')continue;n++;if(shaper.getItemModel(BI.ITEM.get(k))==miss)bad++;if(mm.getModel(MRL.inventory(k))==miss)badLoc++;}return 'vs '+n+' '+bad+' '+badLoc;})()
+logabsent member missing in 1.21.1, no-op .*ModelBakery.loadTopLevel

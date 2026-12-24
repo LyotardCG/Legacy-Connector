@@ -1,9 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
 /**
- * Generated shell of the 1.7.10 class {@code net.minecraft.block.BlockPistonExtension}: correct type hierarchy for {@code instanceof} checks and
- * subclassing, legacy constructors, inherited default behaviour. Vanilla-specific logic is not ported yet.
- * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
+ * The 1.7.10 class {@code net.minecraft.block.BlockPistonExtension} (hand-written: do not regenerate): type hierarchy for {@code instanceof}
+ * checks and subclassing, legacy constructors, the head-texture override and the vanilla icons.
  */
 public class BlockPistonExtension extends legacyconnector.v1_7_10.net.minecraft.block.Block {
     public BlockPistonExtension(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
@@ -35,10 +34,18 @@ public class BlockPistonExtension extends legacyconnector.v1_7_10.net.minecraft.
         this.mcc$headTexture = null;
     }
 
+    /**
+     * As 1.7.10: the head's face (the override while one is set, else the sticky or normal piston top by bit 3), the plain piston top on the
+     * back, the piston side elsewhere. A mod's own piston head that extends this class without icons of its own draws with these.
+     */
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
-        legacyconnector.v1_7_10.net.minecraft.util.IIcon override = mcc$headTexture;
-        if (override != null && side == getDirectionMeta(meta)) return override;
-        return super.getIcon(side, meta);
+        int facing = getDirectionMeta(meta);
+        if (side == facing) {
+            legacyconnector.v1_7_10.net.minecraft.util.IIcon override = mcc$headTexture;
+            if (override != null) return override;
+            return BlockPistonBase.getPistonBaseIcon((meta & 8) != 0 ? "piston_top_sticky" : "piston_top_normal");
+        }
+        return BlockPistonBase.getPistonBaseIcon(facing < 6 && side == (facing ^ 1) ? "piston_top_normal" : "piston_side");
     }
 }

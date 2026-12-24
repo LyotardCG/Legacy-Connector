@@ -1,0 +1,3 @@
+# level-type: tfc:tfc_classic
+# a 1.12 generator that builds its chunk from a primer and reads its own chunk capability at once (issue 340)
+1.12.2 TerraFirmaCraft-MC1.12.2

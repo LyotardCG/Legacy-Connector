@@ -60,9 +60,14 @@ public class FontRenderer implements IResourceManagerReloadListener {
     private final boolean mcc$bitmap;
     private boolean mcc$fontLoaded;
 
-    /** The game's font renderer: the modern font. */
+    /**
+     * The game's font renderer: the modern font. Its {@code charWidth} and {@code glyphWidth} still hold 1.7.10's widths (read on each
+     * resource reload, see {@link #onResourceManagerReload}): mods read the arrays by reflection to lay out and draw text with their own
+     * renderers (MalisisCore's MinecraftFont keeps references to them and drew every glyph 0 wide while they were empty).
+     */
     public FontRenderer() {
         this.mcc$bitmap = false;
+        this.locationFontTexture = new ResourceLocation("textures/font/ascii.png");
     }
 
     public FontRenderer(GameSettings settings, ResourceLocation fontTexture, TextureManager textures, boolean unicode) {
@@ -135,10 +140,29 @@ public class FontRenderer implements IResourceManagerReloadListener {
         return net.minecraft.locale.Language.getInstance().getVisualOrder(net.minecraft.network.chat.FormattedText.of(text, mcc$style()));
     }
 
+    /**
+     * As 1.7.10: the font texture's glyph widths are read again. The game's own instance (registered by {@link #mcc$registerGameFont} where
+     * startGame registered it) reads the glyph sizes too; the arrays are filled in place, so references mods took earlier see them.
+     */
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        if (mcc$bitmap) readFontTexture();
+        readFontTexture();
+        if (!mcc$bitmap) readGlyphSizes();
     }
+
+    /**
+     * Registers the game's font renderer with the mods' resource manager, as 1.7.10's startGame did after preInit (with the texture
+     * manager): it is told right away and on every reload.
+     */
+    public static void mcc$registerGameFont() {
+        if (mcc$gameFontRegistered) return;
+        mcc$gameFontRegistered = true;
+        var manager = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+        if (manager instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.IReloadableResourceManager reloadable)
+            reloadable.registerReloadListener(INSTANCE);
+    }
+
+    private static boolean mcc$gameFontRegistered;
 
     /** The bitmap font's glyph widths, read lazily for fonts no mod registered as a reload listener. */
     private void mcc$ensureFont() {

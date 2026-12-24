@@ -13,16 +13,19 @@ How they behave:
 
 <!-- switches:begin (generated from Flags, CompatFlags and LoaderFlags; run SwitchRegistryTest with SWITCH_DOCS_UPDATE=1 to rewrite) -->
 
-188 switches. "Read by" says which half of the layer reads (or, for internal ones, sets) the property.
+214 switches. "Read by" says which half of the layer reads (or, for internal ones, sets) the property.
 
-### Debug (31)
+### Debug (36)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
 | `legacyconnector.audit` | toggle | `true` | loader | Toggle: the translation-time audit of each legacy jar against the shim's liveness index (report section and logs/legacyconnector-audit.json); false skips it. |
 | `legacyconnector.bufferDiag` | flag | `false` | runtime | 1.20.1: diagnostics in the compat buffer builder. |
+| `legacyconnector.constructionWaitMs` | int | `30000` | runtime | How many milliseconds a translated 1.16.5 to 1.19.2 Forge mod waits at most, at construction, for each required hosted dependency to finish its own (Forge constructed dependencies first; FML 4 runs them in parallel). |
+| `legacyconnector.contentIds` | flag | `false` | runtime | The content summary also logs every legacy item and block by registry name (items with legacy id and metadata), the block self test the names it placed (also LEGACYCONNECTOR_CONTENT_IDS in the environment). |
 | `legacyconnector.coremodGuards` | toggle | `true` | runtime | false switches off the guards around coremod hook calls (for timing). |
 | `legacyconnector.coremodHooks.report` | string | `unset` | runtime | full: the coremod hook discovery prints every site instead of a summary. |
+| `legacyconnector.crossFitEveryGap` | flag | `false` | loader | true: the cross-version fit lists every reference that keeps a mod from counting as loaded for another version's mods (load report notes), not only the first, and skips its cache. |
 | `legacyconnector.debug.palladiumFlight` | flag | `false` | runtime | 1.20.1 Palladium compat: logs the flight key handling. |
 | `legacyconnector.debug.palladiumRendererRegistry` | flag | `false` | runtime | 1.20.1 Palladium compat: logs the renderer registry calls. |
 | `legacyconnector.debugAsm` | string | `unset` | runtime | 1.12.2: logs the annotations found on classes whose name contains this text. |
@@ -38,6 +41,7 @@ How they behave:
 | `legacyconnector.frameStallMs` | int | `1000` | runtime | Client: a frame that takes longer than this many milliseconds in a world is logged with the render and server thread stacks seen while it waited (0 = off). |
 | `legacyconnector.genTiming` | flag | `false` | runtime | 1.12.2: logs the time each legacy generator takes per chunk (a line every 20 s while chunks generate). |
 | `legacyconnector.keepDatagen` | flag | `false` | loader | 1.20.1: keeps the datagen code of a jar in place to measure its unresolved references. |
+| `legacyconnector.legacyRecipeView` | toggle | `true` | runtime | false: legacy recipe JSON hooks (a mixin on RecipeManager.apply of a 1.20.1 or older mod) get the 1.21.1-shaped recipes instead of their own version's shape (for comparing runs). |
 | `legacyconnector.mc125.unresolved` | path | `unset` | loader | 1.2.5: writes the unresolved names of the jar translation to this file. |
 | `legacyconnector.memoryLog` | flag | `false` | runtime | Every 10 s heap and direct memory, every 30 s a per-level entity and chunk census in the log. |
 | `legacyconnector.msptLog` | int | `0` | runtime | Logs mean, median, 99th percentile and maximum server tick time and the heap every N ticks (0 = off). |
@@ -45,13 +49,14 @@ How they behave:
 | `legacyconnector.particleDebug` | flag | `false` | runtime | Logs which legacy particle classes spawn near the camera. |
 | `legacyconnector.placementDiag` | string | `unset` | runtime | Any value: the 1.12.2 placement self test adds the legacy checks to every failure line. |
 | `legacyconnector.realLevelGuard` | flag | `false` | runtime | Guards against legacy code reaching the real ServerLevel from generation threads (also on with legacytest.autostop). |
+| `legacyconnector.secondViewProbe` | flag | `false` | runtime | Whole second views (a mod's EntityRenderer.renderWorld) record what each frame drew and where its first block entity landed (SecondWorldView.lastFrameReport; reads the depth buffer back). |
 | `legacyconnector.skyDiag` | flag | `false` | runtime | 1.7.10 client: logs which legacy sky, cloud and weather renderers a dimension uses and the camera they get. |
 | `legacyconnector.softlink` | string | `degrade` | runtime | 1.20.1 soft link: strict makes the no-op and default stand-ins of missing 1.21.1 members throw (our tests); anything else degrades quietly and counts. |
 | `legacyconnector.soundDebug` | flag | `false` | runtime | Logs every legacy sound handed to the sound engine. |
 | `legacyconnector.traceHandlers` | string | `unset` | runtime | Part of a legacy event handler name: logs the first 60 runs of matching handlers. |
 | `legacyconnector.traceMessages` | flag | `false` | runtime | Logs the first 400 legacy network messages as they arrive. |
 
-### Test (73)
+### Test (77)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
@@ -78,7 +83,9 @@ How they behave:
 | `legacyconnector.glslDir` | string | `unset` | runtime | Folder of name.vert/name.frag legacy GLSL pairs that GlslDriverTest translates, compiles and links with the real driver (hidden window); unset skips that test (gradle -PglslDir=...). |
 | `legacyconnector.hotdogPersistenceSelfTest` | flag | `false` | runtime | Beta 1.7.3 roster persistence self test (also part of the entity self test). |
 | `legacyconnector.joinSizeTest` | flag | `false` | runtime | Logs the size of the join payload (also part of the entity self test). |
+| `legacyconnector.keepIdPrefixes` | flag | `false` | runtime | Keeps the item./tile. prefix in the modern ids of legacy blocks and items, as before 2026-12-20 (for testing that older worlds load). |
 | `legacyconnector.libsDir` | path | `unset` | loader | Folder with the bundled-library layout used instead of the embedded resources. |
+| `legacyconnector.mixinTargetLibs` | string | `unset` | runtime | Jar files (path-separator list) of library builds whose methods the layer's mixins inject into; InjectorTargetsKeepThisTest checks them (set by the test task: full JEI builds); unset checks the class path only. |
 | `legacyconnector.naturalSpawnTickSelfTest` | flag | `false` | runtime | Beta 1.7.3 natural spawning tick self test. |
 | `legacyconnector.naturalSpawnTickTestTicks` | int | `unset` | runtime | Duration in ticks of the natural spawning tick self test. |
 | `legacyconnector.neiDump` | flag | `false` | runtime | Logs each NEI -&gt; JEI handler's recipe count (fluids, catalysts) and the legacy crafting stations after the block self test. |
@@ -122,17 +129,20 @@ How they behave:
 | `legacyconnector.standinsDir` | path | `unset` | loader | Development runs: folder the stand-in mod jars are read from (there is no distributable jar to embed them). |
 | `legacyconnector.testWindow` | string | `hidden` | runtime | Test clients (screenshot test, client self test): hidden = the window is hidden and never grabs the mouse; visible = a normal window. |
 | `legacyconnector.tileRoundTrip` | string | empty | runtime | place: tile entities with an inventory get a stack and are listed; check: a second run over the same world verifies them. |
+| `legacyconnector.villageTestAlways` | flag | `false` | runtime | Runs the village self test even when no legacy mod registered a village creation handler (it is skipped then, with an all-zero summary). |
 | `legacyconnector.worldGenSelfTest` | flag | `false` | runtime | Beta 1.7.3 world generation self test diagnostics. |
+| `legacyconnector.zsCorpus` | string | `unset` | runtime | Folder of MineTweaker/CraftTweaker scripts the ZenScript corpus tests translate and run (ZenCorpusTest, ZenCorpusRunTest); unset means test-mods-zs, and a missing folder skips those tests. |
 | `legacytest.autostop` | flag | `false` | runtime | Marks an unattended test run (the fixture mod stops the server; implies the real-level guard). |
 | `mc.corpus` | path | `unset` | loader | Directory of the real 1.2.5 archives the corpus detection test reads. |
 | `mc.issue312` | path | `unset` | loader | Directory of the jars of the placement regression test. |
 | `mc125.corpus` | path | `unset` | loader | Directory of the real 1.2.5 archives of the bridge corpus test. |
 | `shim.client.update` | string | `unset` | runtime | true: unit test rewrites the shim client type baseline when nothing is new; force: also adds new entries. |
 
-### Perf (11)
+### Perf (12)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
+| `legacyconnector.classOnlyCache` | toggle | `true` | loader | Overrides the config key perf.classOnlyCache: a translated legacy jar stores only what the layer wrote (classes, generated and changed files, META-INF); its unchanged files are read from the user's jar, which is never modified, moved or copied. false writes whole translated jars. |
 | `legacyconnector.directMemoryGcMb` | long | `1024` | runtime | Direct memory in MB above which the guard requests a garbage collection. |
 | `legacyconnector.displayListBake` | toggle | `true` | runtime | false turns off baking legacy display lists into GPU meshes (every call replays the recorded draws again). |
 | `legacyconnector.displayListBakeMb` | int | `256` | runtime | Megabytes of GPU geometry the baked display lists may hold in all (more lists are replayed). |
@@ -145,12 +155,13 @@ How they behave:
 | `legacyconnector.translationThreads` | int | `0` | loader | Threads translating jars at once (0 = automatic: the cores but two, one per 768 MB of heap, at most 10; the largest jars start first). |
 | `legacyconnector.worldgen.lanes1122` | int | `0` | runtime | Instances of a 1.12.2 mod dimension's chunk generator that build terrain (generateChunk) in parallel: 0 = half the cores (at most 8), 1 = one instance for everything, as before. A dimension uses them only when its first generation's check builds 64 test chunks the same on one instance and on several at once (a generator that keeps chunk state on shared objects, such as biomes, stays on one). Population stays on the dimension's first instance, in order. |
 
-### Compat (24)
+### Compat (30)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
 | `legacyconnector.bridges` | string | empty | loader | Comma list of library bridges to force on (replacement mod does not have to be present). |
 | `legacyconnector.crossVersion` | toggle | `true` | both | false turns off the bridge between legacy versions: calls from one version's mods into another version's classes (game objects converted), the shared ore dictionary and inter-mod messages, and other-version mods whose API links counting as loaded. |
+| `legacyconnector.deserializationFilter` | string | `unset` | runtime | Java deserialization filter for hosted legacy mods: enforce, log (allow, but report what enforce would refuse) or off; unset reads legacy.deserializationFilter from legacyconnector.properties (default enforce). |
 | `legacyconnector.forge1201` | string | `unset` | loader | true or false: 1.20.1 hosting on or off, wins over the config key. |
 | `legacyconnector.forge1201.softlink` | string | `true` | loader | false: references to missing 1.21.1 symbols fail at link time instead of becoming stand-ins (wins over the config key). |
 | `legacyconnector.inPlaceGuard` | toggle | `true` | runtime | false turns off the guard that keeps legacy in-place generators (huts, towers, dungeons) out of modern structures. |
@@ -159,31 +170,37 @@ How they behave:
 | `legacyconnector.keepLegacyOreBackgrounds` | flag | `false` | runtime | Keeps the legacy ore textures as they are instead of replacing their host rock pixels with the modern stone. |
 | `legacyconnector.locatable.buildMin` | int | `24` | runtime | Blocks a legacy generator run must build to be recorded as a locatable structure. |
 | `legacyconnector.locatable.madeMin` | int | `8` | runtime | Non-natural blocks a legacy generator run must place to be recorded as a locatable structure. |
+| `legacyconnector.mc1102` | string | `unset` | loader | true or false: 1.10.2 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key. |
 | `legacyconnector.mc1112` | string | `unset` | loader | true or false: 1.11.2 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key. |
+| `legacyconnector.mc1152` | string | `unset` | loader | true or false: 1.15.2 source-version handling on or off (off: Forge 1.15.2 jars are not taken as 1.15.2; those with MCP names fall to 1.16.5), wins over the config key. |
 | `legacyconnector.mc1165` | string | `unset` | loader | true or false: 1.16.5 source-version handling on or off (off: Forge 1.16.5 jars are not taken), wins over the config key. |
 | `legacyconnector.mc1171` | string | `unset` | loader | true or false: 1.17.1 source-version handling on or off (off: such jars are translated as if they were 1.18.2 jars), wins over the config key. |
 | `legacyconnector.mc1182` | string | `unset` | loader | true or false: 1.18.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 or 1.19.2 jars), wins over the config key. |
 | `legacyconnector.mc1192` | string | `unset` | loader | true or false: 1.19.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 jars), wins over the config key. |
 | `legacyconnector.mc125` | string | `unset` | loader | true or false: 1.2.5 hosting on or off, wins over the config key. |
+| `legacyconnector.mc132` | string | `unset` | loader | true or false: 1.3.2 hosting on or off, wins over the config key. |
 | `legacyconnector.mc172` | string | `unset` | loader | true or false: 1.7.2 hosting on or off, wins over the config key. |
+| `legacyconnector.mc189` | string | `unset` | loader | true or false: 1.8.9 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key. |
+| `legacyconnector.mc194` | string | `unset` | loader | true or false: 1.9.4 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key. |
 | `legacyconnector.modernStructures` | toggle | `true` | runtime | false: legacy structure generators keep their 1.7.10 placement instead of becoming modern structure types. |
 | `legacyconnector.nativeCrossCalls` | toggle | `true` | both | false: native 1.21.1 mods' calls into classes of hosted 1.12.2 and 1.7.10 jars are left as they are (they fail where the two releases' game types differ); true converts the game objects at those calls. |
-| `legacyconnector.render.fixedFunction` | toggle | `true` | runtime | false: legacy geometry keeps the modern render types' own alpha cutoff and fog (no fixed-function shader for the legacy alpha test, GL_FOG off or the legacy code's own fog parameters). |
+| `legacyconnector.render.fixedFunction` | toggle | `true` | runtime | false: legacy geometry keeps the core shaders' own alpha cutoff, fog and lighting (no fixed-function shader for the legacy alpha test, GL_FOG off or the legacy code's own fog parameters, or a 1.16 render type's alpha, fog, lighting and lightmap shards). |
 | `legacyconnector.sideBySideLibraries` | string | `unset` | loader | true or false: side-by-side library versions on or off, wins over the config key. |
 | `legacyconnector.standins` | toggle | `true` | loader | Toggle: the stand-in mods embedded in the distributable jar (false turns them all off). |
 | `legacyconnector.structureVillageDistance` | int | `0` | runtime | Chunks (0 to 16) kept between a legacy structure start and a village placement chunk; 0 = off. |
 | `legacyconnector.vanilla<mc>` | path | `unset` | loader | Vanilla client jar of a legacy version (key written with the version without dots, for example vanilla1122); default: config coremods.vanillaJar or the launcher's copy. |
 
-### Workaround (4)
+### Workaround (5)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
-| `legacyconnector.exitGraceSeconds` | int | `20` | runtime | Seconds the process may stay alive after the game called System.exit (a shutdown hook that never returns); then the threads go to logs/legacyconnector-exit-threads.txt and the JVM is halted (0 = off). A game still stopping 120 s after it was asked to quit also writes that file, without stopping anything. |
+| `legacyconnector.exitGraceSeconds` | int | `60` | runtime | Seconds the process may stay alive after the game called System.exit (a shutdown hook that never returns); then the threads go to logs/legacyconnector-exit-threads.txt and the JVM is halted, after naming the shutdown hooks that did not return (0 = off; also turns off ending a dedicated server whose start failed). A game still stopping 120 s after it was asked to quit also writes that file, without stopping anything. |
+| `legacyconnector.floorReads` | string | `unset` | loader | false: 1.7.10 reads of the block at the literal height 0 stay at y=0 instead of reading the world's bottom layer (diagnostic switch). |
 | `legacyconnector.mc125.clientCallbacks` | flag | `false` | runtime | Switch for A/B checks of 1.2.5 client callbacks (read live). |
 | `legacyconnector.noLoadContainment` | flag | `false` | runtime | 1.20.1: do not contain exceptions of a translated mod's load-phase handlers (let FML stop the start as NeoForge does). |
 | `legacyconnector.renderLock` | flag | `unset` | both | true: legacy renderers take the capture lock (the loader sets it when a jar has a render library with static state). |
 
-### Tool (30)
+### Tool (37)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
@@ -191,10 +208,14 @@ How they behave:
 | `gap.keepNativeLibs` | flag | `false` | loader | 1.20.1 gap analyzer: also analyzes nested jars that are native library builds. |
 | `gap.limit` | int | `400` | loader | 1.20.1 gap analyzer: rows per list in the report. |
 | `gap.mc` | string | `1.20.1` | loader | 1.20.1 gap analyzer: Forge version named in the report heading. |
+| `gap.nativeMods` | string | `unset` | loader | 1.20.1 gap analyzer: comma list of native 1.21.1 jars or folders installed beside the set, instead of the automatic detection (native mod jars among the targets, the parent of a version folder such as mods/1.20.1/, native jars among the surveyed ones). A 1.20.1 library is taken as replaced only when its native build is among them, otherwise it is translated as the fallback its callers link against. |
+| `gap.notes` | string | `unset` | loader | 1.20.1 gap analyzer: prints each jar's translation notes that start with this text ("Loss: " lists every loss). |
+| `gap.runtimeClasspath` | path | `unset` | loader | 1.20.1 gap analyzer: a list file (one jar per line) of the game's runtime libraries (FML, mergetool, NeoForge's libraries), indexed as present; the gap tasks write it from the dev client's class path. |
 | `gap.shimIndex` | path | `unset` | loader | 1.20.1 gap analyzer: the real shim index, so facade classes get their in-game names. |
 | `gap.softlist` | flag | `false` | loader | 1.20.1 gap analyzer: lists the soft-linked references per jar. |
 | `gap.source` | string | `1.20.1` | loader | Gap analyzer/transformer: source version of the jars (1.20.1; 1.19.2 runs stage C then D, offline only). |
 | `gap.srgOverlay` | path | `unset` | loader | 1.20.1 gap analyzer: second SRG table whose names win (experimental 1.19.2). |
+| `gap.threads` | int | `0` | loader | 1.20.1 gap analyzer: threads that translate the jars in parallel with -Dgap.translate (0 = automatic: half the cores, at least 1, so other games and builds on the machine keep the rest). |
 | `gap.translate` | flag | `false` | loader | 1.20.1 gap analyzer: runs the jars through the real 1.20.1 transformer first. |
 | `gap.translated.dir` | path | `unset` | loader | 1.20.1 gap analyzer: directory to keep the translated jars in. |
 | `legacyconnector.check.apiLibraries` | path | `unset` | loader | A mods folder: the jars of its 1.12.2/api folder are API libraries in the offline check, as with their native mods installed. |
@@ -203,6 +224,7 @@ How they behave:
 | `legacyconnector.check.coremods` | string | `unset` | loader | true: the offline check runs the set's coremod class transformers over the jars' classes. |
 | `legacyconnector.check.json` | path | `unset` | loader | File the offline check writes its result to as JSON. |
 | `legacyconnector.check.keep` | path | `unset` | loader | Directory the offline check keeps the translated jars in. |
+| `legacyconnector.check.layerClasses` | path | `unset` | loader | Compiled runtime classes the offline check indexes the layer's own classes from. |
 | `legacyconnector.check.quiet` | string | empty | loader | -q: the offline check does not print the link report. |
 | `legacyconnector.check.vanillaJar` | path | `unset` | loader | Vanilla jar of the offline check. |
 | `legacyconnector.check.verify` | string | `unset` | loader | false: the offline check skips the bytecode verification. |
@@ -215,10 +237,12 @@ How they behave:
 | `legacyconnector.machineAuditTicks` | int | `240` | runtime | Machine audit: client ticks each batch of machines runs for. |
 | `legacyconnector.probe.sites` | flag | `false` | loader | Coremod hook probe prints only the hook sites, one line each. |
 | `legacyconnector.targetNeoForgeVersion` | string | `unknown` | loader | NeoForge version the 1.20.1 API verifier reports against. |
+| `legacyconnector.tmp` | path | `unset` | loader | Offline tools (gap analyzers, offline check): folder their temporary folders go in (default java.io.tmpdir; the Gradle property -PlcTmp or the environment variable LEGACYCONNECTOR_TMP sets it and java.io.tmpdir). |
+| `legacyconnector.tmp.keep` | flag | `false` | loader | Offline tools: keep their temporary folders when they finish (by default they are deleted, on success and on failure). |
 | `survey.sample` | int | `30` | loader | 1.20.1 mixin survey: number of samples per target. |
 | `triage.tables` | path | `unset` | loader | 1.20.1 mixin triage: directory with the rename tables. |
 
-### Internal (15)
+### Internal (17)
 
 | Switch | Type | Default | Read by | What it does |
 |---|---|---|---|---|
@@ -228,6 +252,7 @@ How they behave:
 | `legacyconnector.coremodTransformEvidence` | path | `unset` | both | Set by the loader: current-run legacy coremod transform evidence. |
 | `legacyconnector.crossVersionMods` | string | empty | both | Set by the loader: family:modId pairs, mods of another legacy version whose API the family's mods link to (they count as loaded for them). |
 | `legacyconnector.forge1201.mods` | string | empty | both | Set by the loader: ids of the 1.20.1 mods translated in place. |
+| `legacyconnector.forge1201.services` | string | empty | both | Set by the loader: ModLauncher transformation service classes of 1.20.1 service jars, run by the runtime before the game reads its options. |
 | `legacyconnector.forge1201.sources` | string | empty | both | Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2). |
 | `legacyconnector.legacyApiPackages` | string | empty | both | Set by the loader: packages of the legacy APIs found in the jars. |
 | `legacyconnector.legacyApis` | string | empty | loader | Set by the loader: legacy API ids and versions found in the jars. |
@@ -235,6 +260,7 @@ How they behave:
 | `legacyconnector.mc125.active` | string | `unset` | both | Set by the loader to true once a 1.2.5 jar is hosted. |
 | `legacyconnector.missingDependencies` | string | empty | both | Set by the loader: mods with missing dependencies (shown in the load report). |
 | `legacyconnector.nativeCalled` | string | empty | both | Set by the loader: the legacy ids of hosted mods whose classes native 1.21.1 mods call; their postInit and loadComplete run after the native mods' common setup. |
+| `legacyconnector.overlayOriginals` | string | empty | both | Set by the loader: one line per class-only translated jar, the translated jar and the user's jar it reads its unchanged files from, tab separated. |
 | `legacyconnector.presentLegacyMods` | string | empty | both | Set by the loader: ids of the legacy mods and APIs present in the pack. |
 | `legacyconnector.side` | string | `unset` | both | Set by the loader: SERVER or CLIENT, answered to coremods asking for the side. |
 

@@ -64,6 +64,8 @@ public final class LegacySprites {
         /** The first legacy atlas stitch runs now (Assets1710.firstStitch): listeners registered so far came in preInit. */
         public static void mcc$firstStitch() {
             if (beforeFirstStitch < 0) beforeFirstStitch = LISTENERS.size();
+            // 1.7.10's startGame registered the font renderer after preInit, next to the texture manager
+            legacyconnector.v1_7_10.net.minecraft.client.gui.FontRenderer.mcc$registerGameFont();
         }
 
         /**
@@ -158,6 +160,10 @@ public final class LegacySprites {
                     };
                 }
             }
+            // a file only a mod's custom pack has (getCustomResourcePackClass: Fisk's Heroes serves its HeroPacks' renderers, models
+            // and textures from it); 1.7.10 kept that pack among the game's packs
+            var custom = org.kylepitcock.legacyconnector.v1_7_10.LegacyModPacks.customPackWith(location);
+            if (custom != null) return LegacyResourcePacks.resource(custom, location);
             // A name a mod derived from getIconName() carries the atlas folder twice here ("items/weedwoodsword" + the loader's own
             // "textures/items/"): 1.7.10 returned the registered name without it. Retry with the folder once.
             String once = rawPath.replaceFirst("^textures/(items|blocks)/\\1/", "textures/$1/");
@@ -309,6 +315,74 @@ public final class LegacySprites {
 
     /** The bytes of a texture file in the mod files (e.g. {@code textures/blocks/oreCopper.png} of "IC2"), or null if there is none. */
     /** Whether a mod file has the legacy resource {@code assets/<domain>/<path>} (names as given, or normalised). */
+    private static final java.util.Map<String, java.util.Optional<String>> OTHER_VERSION_SPRITES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The sprite another version's jar draws for the block icon {@code ns:name} when no file backs the 1.7.10 icon: a 1.12.2 add-on's object
+     * hosted by its 1.7.10 parent registers its icon the parent's way (1.7.10 Botania names a flower's icon after the subtile, {@code
+     * botania:sunbless}), while the add-on ships the art under the name its own blockstate {@code assets/<ns>/blockstates/<name>.json} gives
+     * ({@code botania:blocks/flower_gen_sunbless}). 1.7.10 jars ship no blockstates, so only another version's file answers. Null when none.
+     */
+    public static String otherVersionSprite(String ns, String name) {
+        if (name.indexOf('/') >= 0 || name.isEmpty()) return null;
+        String key = Ids.namespace(ns) + ":" + name.toLowerCase(java.util.Locale.ROOT);
+        return OTHER_VERSION_SPRITES.computeIfAbsent(key, k -> java.util.Optional.ofNullable(findOtherVersionSprite(Ids.namespace(ns), name))).orElse(null);
+    }
+
+    private static String findOtherVersionSprite(String ns, String name) {
+        ClassLoader loader = Thread.currentThread().getContextClassLoader();
+        String state = "assets/" + ns + "/blockstates/" + name.toLowerCase(java.util.Locale.ROOT) + ".json";
+        if (!org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.exists(state, loader)) return null;
+        if (modTextureExists(ns, "textures/blocks/" + name + ".png")) return null;
+        try (var in = org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.open(state, loader)) {
+            if (in == null) return null;
+            var json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!json.has("variants") || !json.get("variants").isJsonObject()) return null;
+            var variants = json.getAsJsonObject("variants");
+            com.google.gson.JsonElement v = variants.has("normal") ? variants.get("normal") : variants.entrySet().stream().map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+            if (v != null && v.isJsonArray() && !v.getAsJsonArray().isEmpty()) v = v.getAsJsonArray().get(0);
+            if (v == null || !v.isJsonObject()) return null;
+            var variant = v.getAsJsonObject();
+            com.google.gson.JsonObject textures = variant.has("textures") && variant.get("textures").isJsonObject() ? variant.getAsJsonObject("textures") : null;
+            if (textures == null && variant.has("model") && variant.get("model").isJsonPrimitive()) {
+                // the textures in the variant's model file (models/block/<model>.json, the model named relative to models/block/ in 1.12)
+                String model = variant.get("model").getAsString().toLowerCase(java.util.Locale.ROOT);
+                int c = model.indexOf(':');
+                String mns = c < 0 ? ns : Ids.namespace(model.substring(0, c));
+                try (var min = org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.open("assets/" + mns + "/models/block/" + model.substring(c + 1) + ".json", loader)) {
+                    if (min != null) {
+                        var m = com.google.gson.JsonParser.parseString(new String(min.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                        if (m.has("textures") && m.get("textures").isJsonObject()) textures = m.getAsJsonObject("textures");
+                    }
+                }
+            }
+            if (textures == null) return null;
+            for (String k : new String[] {"cross", "all", "layer0", "particle"}) {
+                String sprite = existingSprite(textures, k, ns);
+                if (sprite != null) return sprite;
+            }
+            for (var e : textures.entrySet()) {
+                String sprite = existingSprite(textures, e.getKey(), ns);
+                if (sprite != null) return sprite;
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
+        return null;
+    }
+
+    private static String existingSprite(com.google.gson.JsonObject textures, String key, String ns) {
+        if (!textures.has(key) || !textures.get(key).isJsonPrimitive()) return null;
+        String ref = textures.get(key).getAsString().toLowerCase(java.util.Locale.ROOT);
+        if (ref.startsWith("#")) return null;
+        int c = ref.indexOf(':');
+        String tns = c < 0 ? "minecraft" : Ids.namespace(ref.substring(0, c));
+        String path = c < 0 ? ref : ref.substring(c + 1);
+        if (tns.equals("minecraft") || !(path.startsWith("blocks/") || path.startsWith("block/"))) return null;
+        return org.kylepitcock.legacyconnector.core.pack.ModAssetIndex.exists("assets/" + tns + "/textures/" + path + ".png",
+                Thread.currentThread().getContextClassLoader()) ? tns + ":" + path : null;
+    }
+
     public static boolean modTextureExists(String domain, String path) {
         String ns = Ids.namespace(domain);
         String normalized = Ids.normalizePath(path);

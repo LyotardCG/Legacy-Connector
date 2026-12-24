@@ -172,6 +172,11 @@ public class BlockEvent extends Event {
         public EnumHand getHand() {
             return hand;
         }
+
+        /** 1.11.2: the stack in the placing hand (1.12 kept only the hand). */
+        public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getItemInHand() {
+            return player == null || hand == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : player.getHeldItem(hand);
+        }
     }
 
     @Cancelable

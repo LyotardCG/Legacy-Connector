@@ -1,0 +1,29 @@
+# 1.16.5 client test of mod command arguments (CC: Tweaked and Curios from ATM 6): the commands packet carries their own argument types
+# (1.16-1.18's ArgumentTypes.register / serialize, the layer's late argument info); the client decodes the tree into the mods' own argument
+# classes, parses commands with them on its side, and the server runs them. (Tinkers' Construct, Astral Sorcery and FTB Quests were tried here
+# too; each stopped on a load gap of its own, not on arguments.) Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<dir with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> \
+#     VERIFY_WORLD_TIMEOUT=1200 tools/dev/verify-client.sh commands1165
+mods: 1.16.5 cc-tweaked-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode creative @s
+wait 40
+logabsent Failed to encode packet
+logabsent Unknown late 1.18.2 command argument type
+logabsent is not known here
+expect present :: mc.getConnection().getCommands().getRoot().getChild('computercraft') == null ? 'missing' : 'present'
+expect present :: mc.getConnection().getCommands().getRoot().getChild('curios') == null ? 'missing' : 'present'
+expect ^ok$ :: var P = function(t){ var r = mc.getConnection().getCommands().parse(t, mc.getConnection().getSuggestionsProvider()); return r.getExceptions().isEmpty() && !r.getReader().canRead() ? 'ok' : String(r.getExceptions()); }; P('computercraft track start')
+expect ^ok$ :: var P = function(t){ var r = mc.getConnection().getCommands().parse(t, mc.getConnection().getSuggestionsProvider()); return r.getExceptions().isEmpty() && !r.getReader().canRead() ? 'ok' : String(r.getExceptions()); }; P('computercraft dump')
+expect ComputersArgumentType :: var P = function(t){ var r = mc.getConnection().getCommands().parse(t, mc.getConnection().getSuggestionsProvider()); return r.getExceptions().isEmpty() && !r.getReader().canRead() ? 'ok' : String(r.getExceptions()); }; P('computercraft queue @c[] a b c')
+expect CurioArgumentType.*Unknown curio slot type ring :: var P = function(t){ var r = mc.getConnection().getCommands().parse(t, mc.getConnection().getSuggestionsProvider()); return r.getExceptions().isEmpty() && !r.getReader().canRead() ? 'ok' : String(r.getExceptions()); }; P('curios add ring @s 1')
+cmd /computercraft track start
+cmd /computercraft dump
+cmd /curios add ring @s 1
+wait 20
+expect track stop to stop tracking :: String(Java.type('java.nio.file.Files').readString(mc.gameDirectory.toPath().resolve('logs/latest.log')))
+expect (?s)Computer.*Position :: String(Java.type('java.nio.file.Files').readString(mc.gameDirectory.toPath().resolve('logs/latest.log')))
+expect (?s)\[CHAT\] Unknown curio slot type ring :: String(Java.type('java.nio.file.Files').readString(mc.gameDirectory.toPath().resolve('logs/latest.log')))
+logabsent Failed to handle packet

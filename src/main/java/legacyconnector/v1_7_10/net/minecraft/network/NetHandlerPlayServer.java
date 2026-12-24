@@ -8,7 +8,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText;
  * player)}: CoFH, EnderIO), overriding {@link #sendPacket} to drop what would go to a client that does not exist.
  */
 public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecraft.network.play.INetHandlerPlayServer {
-    public final EntityPlayerMP playerEntity;
+    /** Not final, as in 1.7.10: a respawned player takes over the old player's handler ({@code EntityPlayerMP.mcc$keepHandler}). */
+    public EntityPlayerMP playerEntity;
     public final legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer serverController;
     public final NetworkManager netManager;
 
@@ -29,6 +30,73 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
         this.serverController = server;
         this.netManager = manager;
     }
+
+    /**
+     * 1.6.4 {@code NetServerHandler.handleFlying}: what a mod's handler subclass reaches with {@code super.handleFlying(packet)}; the host's own
+     * handling of the movement packet being passed to the override (HandlerOverrides164).
+     */
+    public void handleFlying(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet10Flying packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handlePlace}: as {@link #handleFlying}, for the use / place packet. */
+    public void handlePlace(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet15Place packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleBlockDig}: as {@link #handleFlying}, for the digging packet. */
+    public void handleBlockDig(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet14BlockDig packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleBlockItemSwitch}: as {@link #handleFlying}, for the held slot packet. */
+    public void handleBlockItemSwitch(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet16BlockItemSwitch packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleAnimation}: as {@link #handleFlying}, for the arm swing packet. */
+    public void handleAnimation(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet18Animation packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleEntityAction}: as {@link #handleFlying}, for the entity action packet. */
+    public void handleEntityAction(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet19EntityAction packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleUseEntity}: as {@link #handleFlying}, for the entity use / attack packet. */
+    public void handleUseEntity(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet7UseEntity packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleClientCommand}: as {@link #handleFlying}, for the respawn packet. */
+    public void handleClientCommand(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet205ClientCommand packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleCloseWindow}: as {@link #handleFlying}, for the window close packet. */
+    public void handleCloseWindow(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet101CloseWindow packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handleEnchantItem}: as {@link #handleFlying}, for the enchanting packet. */
+    public void handleEnchantItem(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet108EnchantItem packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.handlePlayerAbilities}: as {@link #handleFlying}, for the abilities packet. */
+    public void handlePlayerAbilities(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet202PlayerAbilities packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** 1.6.4 {@code NetServerHandler.func_110774_a}: as {@link #handleFlying}, for the riding input packet. */
+    public void func_110774_a(legacyconnector.v1_6_4.net.minecraft.network.packet.Packet27PlayerInput packet) {
+        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.superCall(packet);
+    }
+
+    /** Phantom field: read and written through {@link #mcc$get$floatingTickCount} (reflection by name too: Smart Moving resets it while climbing). */
+    @Deprecated
+    public int floatingTickCount;
 
     private static java.lang.reflect.Field mcc$aboveGround;
 
@@ -140,8 +208,21 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
         if (action == null) return;
         net.minecraft.core.Direction face = packet.diggingBlockFace >= 0 && packet.diggingBlockFace < 6
                 ? net.minecraft.core.Direction.from3DDataValue(packet.diggingBlockFace) : net.minecraft.core.Direction.DOWN;
-        sp.connection.handlePlayerAction(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action,
-                new net.minecraft.core.BlockPos(packet.diggedBlockX, packet.diggedBlockY, packet.diggedBlockZ), face));
+        var pos = new net.minecraft.core.BlockPos(packet.diggedBlockX, packet.diggedBlockY, packet.diggedBlockZ);
+        if (action == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                || action == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK
+                || action == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
+            // straight to the game mode: the listener would also set the block-change acknowledgement to this packet's sequence, and
+            // a legacy packet has none, so a client's pending break was never acknowledged and its blocks stopped updating (#311)
+            Runnable dig = () -> {
+                sp.resetLastActionTime();
+                sp.gameMode.handleBlockBreakAction(pos, action, face, sp.level().getMaxBuildHeight(), 0);
+            };
+            if (sp.server.isSameThread()) dig.run();
+            else sp.server.execute(dig);
+            return;
+        }
+        sp.connection.handlePlayerAction(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action, pos, face));
     }
 
     public void processPlayerBlockPlacement(legacyconnector.v1_7_10.net.minecraft.network.play.client.C08PacketPlayerBlockPlacement packet) {

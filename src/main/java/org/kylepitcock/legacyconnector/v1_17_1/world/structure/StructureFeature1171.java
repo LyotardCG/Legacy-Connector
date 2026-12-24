@@ -32,6 +32,7 @@ import org.kylepitcock.legacyconnector.v1_18_2.world.structure.StructureFeature1
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -43,8 +44,48 @@ import java.util.Optional;
 public abstract class StructureFeature1171<C extends FeatureConfiguration> extends StructureFeature1182<C> {
     /** 1.17's name map of structure features (mods put theirs in it; the registry is what the layer reads). */
     public static final BiMap<String, StructureFeature1171<?>> STRUCTURES_REGISTRY = Maps.synchronizedBiMap(HashBiMap.create());
+    /**
+     * 1.16's and 1.17's {@code Structure.STEP}/{@code StructureFeature.STEP}, the generation step of each structure, declared here as it was there: the
+     * same map as {@link StructureFeature1182#STEP} (a mod's write reaches the layer), so a mod's {@code @Accessor} into it finds the field on this
+     * class (Mixin does not look at a superclass's fields: BYG 1.3.5's StructureAccess failed its whole mixin config).
+     */
+    public static final Map<StructureFeature1182<?>, GenerationStep.Decoration> STEP = StructureFeature1182.STEP;
     /** 1.17's structures that adapt the terrain around them (mods replace the list with one that has theirs too). */
     public static List<StructureFeature1171<?>> NOISE_AFFECTING_FEATURES = new ArrayList<>();
+
+    // 1.16's and 1.17's vanilla features, seen by the 1.21.1 structures they became (VanillaStructureFeature1171; the features with a class of their own
+    // in 1.16 are views of that class: OceanMonumentFeature1171, ...); they hide StructureFeature1182's
+    public static final StructureFeature1171<?> PILLAGER_OUTPOST = new VanillaStructureFeature1171("pillager_outpost", "pillager_outpost");
+    public static final StructureFeature1171<?> MINESHAFT = new VanillaStructureFeature1171("mineshaft", "mineshaft", "mineshaft_mesa");
+    public static final StructureFeature1171<?> WOODLAND_MANSION = new WoodlandMansionFeature1171("mansion", "mansion");
+    public static final StructureFeature1171<?> JUNGLE_TEMPLE = new JunglePyramidFeature1171("jungle_pyramid", "jungle_pyramid");
+    public static final StructureFeature1171<?> DESERT_PYRAMID = new DesertPyramidFeature1171("desert_pyramid", "desert_pyramid");
+    public static final StructureFeature1171<?> IGLOO = new VanillaStructureFeature1171("igloo", "igloo");
+    public static final StructureFeature1171<?> RUINED_PORTAL = new VanillaStructureFeature1171("ruined_portal", "ruined_portal", "ruined_portal_desert",
+            "ruined_portal_jungle", "ruined_portal_swamp", "ruined_portal_mountain", "ruined_portal_ocean", "ruined_portal_nether");
+    public static final StructureFeature1171<?> SHIPWRECK = new VanillaStructureFeature1171("shipwreck", "shipwreck", "shipwreck_beached");
+    public static final StructureFeature1171<?> SWAMP_HUT = new SwamplandHutFeature1171("swamp_hut", "swamp_hut");
+    public static final StructureFeature1171<?> STRONGHOLD = new StrongholdFeature1171("stronghold", "stronghold");
+    public static final StructureFeature1171<?> OCEAN_MONUMENT = new OceanMonumentFeature1171("monument", "monument");
+    public static final StructureFeature1171<?> OCEAN_RUIN = new VanillaStructureFeature1171("ocean_ruin", "ocean_ruin_cold", "ocean_ruin_warm");
+    public static final StructureFeature1171<?> NETHER_BRIDGE = new NetherFortressFeature1171("fortress", "fortress");
+    public static final StructureFeature1171<?> END_CITY = new EndCityFeature1171("endcity", "end_city");
+    public static final StructureFeature1171<?> BURIED_TREASURE = new VanillaStructureFeature1171("buried_treasure", "buried_treasure");
+    public static final StructureFeature1171<?> VILLAGE = new VanillaStructureFeature1171("village", "village_plains", "village_desert", "village_savanna",
+            "village_snowy", "village_taiga");
+    public static final StructureFeature1171<?> NETHER_FOSSIL = new VanillaStructureFeature1171("nether_fossil", "nether_fossil");
+    public static final StructureFeature1171<?> BASTION_REMNANT = new VanillaStructureFeature1171("bastion_remnant", "bastion_remnant");
+
+    static {
+        // 1.16's name map held the vanilla features under their lower-case names (Structure.NAME_STRUCTURE_BIMAP): mods and data name them so
+        for (StructureFeature1171<?> view : List.of(PILLAGER_OUTPOST, MINESHAFT, WOODLAND_MANSION, JUNGLE_TEMPLE, DESERT_PYRAMID, IGLOO, RUINED_PORTAL,
+                SHIPWRECK, SWAMP_HUT, STRONGHOLD, OCEAN_MONUMENT, OCEAN_RUIN, NETHER_BRIDGE, END_CITY, BURIED_TREASURE, VILLAGE, NETHER_FOSSIL, BASTION_REMNANT)) {
+            STRUCTURES_REGISTRY.put(((VanillaStructureFeature1171) view).viewName(), view);
+        }
+        NOISE_AFFECTING_FEATURES.add(PILLAGER_OUTPOST);
+        NOISE_AFFECTING_FEATURES.add(VILLAGE);
+        NOISE_AFFECTING_FEATURES.add(NETHER_FOSSIL);
+    }
 
     /** The 1.18.2 supplier context of the start being generated on this thread (1.17's jigsaw assembly needs the generation context). */
     static final ThreadLocal<PieceGeneratorSupplier1182.Context<?>> CURRENT = new ThreadLocal<>();
@@ -72,10 +113,93 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
         return set != null ? set : getDecorationStage();
     }
 
-    /** 1.17's chunk check after the placement grid picked the chunk (a mod overrides it to refuse some chunks). */
+    /** 1.17's chunk check after the placement grid picked the chunk (a mod overrides it to refuse some chunks); asks the 1.16 form by default. */
     protected boolean isFeatureChunk(ChunkGenerator generator, BiomeSource biomeSource, long seed, WorldgenRandom random, ChunkPos chunk, Biome biome,
             ChunkPos potential, C config, LevelHeightAccessor level) {
+        return isFeatureChunk(generator, biomeSource, seed, random, chunk.x, chunk.z, biome, potential, config);
+    }
+
+    /** 1.16's chunk check (the chunk as two coordinates, no level). */
+    protected boolean isFeatureChunk(ChunkGenerator generator, BiomeSource biomeSource, long seed, WorldgenRandom random, int chunkX, int chunkZ, Biome biome,
+            ChunkPos potential, C config) {
         return true;
+    }
+
+    /** 1.16's and 1.17's spread: one random offset per axis (true), or the mean of two (false: end cities, mansions, monuments). */
+    protected boolean linearSeparation() {
+        return true;
+    }
+
+    /**
+     * 1.16's and 1.17's {@code getPotentialFeatureChunk(grid, seed, random, chunkX, chunkZ)}: the chunk of the grid cell holding {@code (chunkX, chunkZ)}
+     * where this feature may start: the cell's corner plus a random offset below {@code spacing - separation}, drawn from the world seed, the cell and
+     * the grid's salt (what 1.18's random spread placement does too). Final in 1.16; a mod's access transformer opened it (Structure Gel), and an
+     * override places its structures ({@link FeatureGridPlacement1171}).
+     */
+    public ChunkPos getPotentialFeatureChunk(StructureFeatureConfiguration1171 grid, long seed, WorldgenRandom random, int chunkX, int chunkZ) {
+        int spacing = grid.spacing();
+        int cellX = Math.floorDiv(chunkX, spacing);
+        int cellZ = Math.floorDiv(chunkZ, spacing);
+        random.setLargeFeatureWithSalt(seed, cellX, cellZ, grid.salt());
+        int room = Math.max(1, spacing - grid.separation());
+        int dx;
+        int dz;
+        if (linearSeparation()) {
+            dx = random.nextInt(room);
+            dz = random.nextInt(room);
+        } else {
+            dx = (random.nextInt(room) + random.nextInt(room)) / 2;
+            dz = (random.nextInt(room) + random.nextInt(room)) / 2;
+        }
+        return new ChunkPos(cellX * spacing + dx, cellZ * spacing + dz);
+    }
+
+    /**
+     * 1.16's {@code generate(registries, generator, biomeSource, templates, seed, chunk, biome, references, random, grid, config)}: the start of this
+     * feature in {@code chunk} when the grid picks the chunk and the chunk check passes, with its pieces; else {@link StructureStart1171#INVALID_START}.
+     * The world places structures itself; this is for a mod that asks (to place one where it wants, or to see what a chunk would hold).
+     */
+    public StructureStart1171<?> generate(net.minecraft.core.RegistryAccess registries, ChunkGenerator generator, BiomeSource biomeSource,
+            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates, long seed, ChunkPos chunk, Biome biome,
+            int references, WorldgenRandom random, StructureFeatureConfiguration1171 grid, C config) {
+        ChunkPos potential = getPotentialFeatureChunk(grid, seed, random, chunk.x, chunk.z);
+        if (chunk.x == potential.x && chunk.z == potential.z) {
+            LevelHeightAccessor heights = VanillaStructureFeature1171.heights(generator);
+            if (isFeatureChunk(generator, biomeSource, seed, random, chunk, biome, potential, config, heights)) {
+                StructureStart1171<C> start = getStartFactory().create(this, chunk.x, chunk.z,
+                        net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), references, seed);
+                start.generatePieces(registries, generator, templates, chunk, biome, config, heights);
+                if (start.isValid()) return start;
+            }
+        }
+        return StructureStart1171.INVALID_START;
+    }
+
+    /**
+     * 1.16's {@code getNearestGeneratedFeature(level, structures, pos, radius, skipKnown, seed, grid)}: the nearest structure of this feature the world
+     * holds or will hold, searched as the game's locate does (the grid's cells within {@code radius} of {@code pos}); null when none is found or the
+     * level is not a server level.
+     */
+    public net.minecraft.core.BlockPos getNearestGeneratedFeature(net.minecraft.world.level.LevelReader level, net.minecraft.world.level.StructureManager structures,
+            net.minecraft.core.BlockPos pos, int radius, boolean skipKnown, long seed, StructureFeatureConfiguration1171 grid) {
+        net.minecraft.server.level.ServerLevel server = level instanceof net.minecraft.server.level.ServerLevel s ? s
+                : level instanceof net.minecraft.server.level.WorldGenRegion r ? r.getLevel() : null;
+        if (server == null) return null;
+        return Structures1171.findNearest(server, this, pos, radius, skipKnown);
+    }
+
+    /** 1.16's spawn list names of a structure's area (vanilla's monument and swamp hut had some; a mod overrides them). */
+    public List<MobSpawnSettings.SpawnerData> getSpecialEnemies() {
+        return List.of();
+    }
+
+    public List<MobSpawnSettings.SpawnerData> getSpecialAnimals() {
+        return List.of();
+    }
+
+    /** Forge 36's {@code getSpawnList(category)}: the structure's monsters or creatures. */
+    public List<MobSpawnSettings.SpawnerData> getSpawnList(MobCategory category) {
+        return defaultSpawns(category);
     }
 
     public String getFeatureName() {
@@ -85,13 +209,13 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
         return id == null ? getClass().getName() : id.toString();
     }
 
-    /** Forge 37's default spawns of the structure's area (a mod overrides them; empty: the biome's). */
+    /** Forge 37's default spawns of the structure's area (a mod overrides them; empty: the biome's). Forge 36's default answered 1.16's lists. */
     public List<MobSpawnSettings.SpawnerData> getDefaultSpawnList() {
-        return List.of();
+        return getSpecialEnemies();
     }
 
     public List<MobSpawnSettings.SpawnerData> getDefaultCreatureSpawnList() {
-        return List.of();
+        return getSpecialAnimals();
     }
 
     public ConfiguredStructureFeature1171<C> configured(C config) {
@@ -124,13 +248,15 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
         if (!context.validBiome().test(biome)) return Optional.empty();
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
         random.setLargeFeatureSeed(context.seed(), chunk.x, chunk.z);
-        if (!isFeatureChunk(context.chunkGenerator(), context.biomeSource(), context.seed(), random, chunk, biome.value(), chunk, context.config(),
-                context.heightAccessor())) {
-            return Optional.empty();
-        }
-        StructureStart1171<C> start = getStartFactory().create(this, chunk, 0, context.seed());
+        StructureStart1171<C> start;
+        // the chunk check sees the context too (1.16's vanilla features ask which biomes are the structure's: VanillaStructureFeature1171.validStart)
         CURRENT.set(context);
         try {
+            if (!isFeatureChunk(context.chunkGenerator(), context.biomeSource(), context.seed(), random, chunk, biome.value(), chunk, context.config(),
+                    context.heightAccessor())) {
+                return Optional.empty();
+            }
+            start = getStartFactory().create(this, chunk, 0, context.seed());
             start.generatePieces(context.registryAccess(), context.chunkGenerator(), context.structureManager(), chunk, biome.value(), context.config(),
                     context.heightAccessor());
         } finally {

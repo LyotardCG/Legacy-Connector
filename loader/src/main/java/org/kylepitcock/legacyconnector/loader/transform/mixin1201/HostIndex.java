@@ -24,6 +24,14 @@ public interface HostIndex {
     /** True when {@code owner} is a class of the index (Minecraft or NeoForge), false when it is not (a mod, a library, or removed in 1.21.1). */
     boolean hasClass(String owner);
 
+    /**
+     * The class the translated code uses for {@code name} where the layer maps it to a stand-in (1.16.5's {@code ChunkBiomeContainer} ->
+     * {@code ChunkBiomeContainer1165}), else null. A selector keeps the old name in its descriptor; the handler's parameters take the stand-in.
+     */
+    default String classOf(String name) {
+        return null;
+    }
+
     /** The classes above {@code owner} (superclasses and interfaces, nearest first), empty when unknown; the table of remapped targets applies to subclasses that override the method. */
     default List<String> allSupers(String owner) {
         return List.of();

@@ -54,13 +54,25 @@ public final class CrossCalls {
             return failing(type, new NoClassDefFoundError(owner), caller, owner, member);
         }
         try {
+            CHOSEN.remove();
             MethodHandle target = CrossFills.find(caller, owner, member, type, kind);
             if (target == null) target = switch (kind) {
-                case GET_FIELD, PUT_FIELD, GET_STATIC, PUT_STATIC -> field(caller, ownerClass, member, type, kind);
+                case GET_FIELD -> {
+                    MethodHandle own = field(caller, ownerClass, member, type, kind);
+                    yield own != null ? own : viewField(ownerClass, member, type, from);
+                }
+                case PUT_FIELD, GET_STATIC, PUT_STATIC -> field(caller, ownerClass, member, type, kind);
                 case NEW -> constructor(caller, ownerClass, type);
-                default -> method(caller, ownerClass, member, type, kind);
+                default -> {
+                    MethodHandle own = method(caller, ownerClass, member, type, kind);
+                    yield own != null ? own : viewMethod(caller, ownerClass, member, type, kind, from);
+                }
             };
-            if (target != null) return new ConstantCallSite(opaque(target.asType(type), type, kind, from, to));
+            if (target != null) {
+                Method chosen = CHOSEN.get();
+                CHOSEN.remove();
+                return new ConstantCallSite(opaque(target.asType(type), type, kind, from, to, chosen));
+            }
         } catch (ReflectiveOperationException | RuntimeException e) {
             return failing(type, new NoSuchMethodError(owner + "." + member + type + ": " + e), caller, owner, member);
         }
@@ -89,16 +101,35 @@ public final class CrossCalls {
     }
 
     /** Puts {@link CrossVersion#adapt} on the arguments and the result whose types say nothing. */
-    private static MethodHandle opaque(MethodHandle h, MethodType type, int kind, String from, String to) {
+    private static MethodHandle opaque(MethodHandle h, MethodType type, int kind, String from, String to, Method chosen) {
         if (from == null || to == null || from.equals(to)) return h;
         int skip = kind == STATIC || kind == NEW || kind == GET_STATIC || kind == PUT_STATIC ? 0 : 1;
+        java.lang.reflect.Type[] generic = chosen == null || chosen.getParameterCount() != type.parameterCount() - skip ? null : chosen.getGenericParameterTypes();
         for (int i = skip; i < type.parameterCount(); i++) {
+            if (generic != null && shared(generic[i - skip])) continue; // the caller's live list of objects both versions use as they are
             if (opaque(type.parameterType(i))) h = MethodHandles.filterArguments(h, i, adapter(type.parameterType(i), to));
         }
         // a field's collection stays the live one: registries are public lists mods add to and remove from
         boolean field = kind >= GET_FIELD;
-        if (opaque(type.returnType()) && !(field && type.returnType() != Object.class)) h = MethodHandles.filterReturnValue(h, adapter(type.returnType(), from));
+        boolean sharedResult = chosen != null && shared(chosen.getGenericReturnType());
+        if (opaque(type.returnType()) && !sharedResult && !(field && type.returnType() != Object.class)) h = MethodHandles.filterReturnValue(h, adapter(type.returnType(), from));
         return h;
+    }
+
+    /** The method {@link #method} chose for the site being linked, for its generic types. */
+    private static final ThreadLocal<Method> CHOSEN = new ThreadLocal<>();
+
+    /**
+     * A collection type whose elements are a mod's own type that no version's game kind is (1.7.10 Botania's {@code ICorporeaSpark}, which a
+     * 1.12.2 add-on on the hosted 1.7.10 Botania uses too): both sides use the same objects, so the collection passes as it is, live.
+     */
+    static boolean shared(java.lang.reflect.Type t) {
+        if (!(t instanceof java.lang.reflect.ParameterizedType p) || !(p.getRawType() instanceof Class<?> raw) || !opaque(raw)) return false;
+        for (java.lang.reflect.Type a : p.getActualTypeArguments()) {
+            if (!(a instanceof Class<?> c) || c == Object.class || c.getName().startsWith("java.") || c.getName().startsWith("legacyconnector.")
+                    || CrossVersion.kindOf(c) != null) return false;
+        }
+        return true;
     }
 
     private static MethodHandle adapter(Class<?> c, String family) {
@@ -203,6 +234,7 @@ public final class CrossCalls {
             }
         }
         if (best == null) return null;
+        CHOSEN.set(best);
         MethodHandle h;
         if (kind == SPECIAL) {
             h = caller.findSpecial(best.getDeclaringClass(), best.getName(), MethodType.methodType(best.getReturnType(), best.getParameterTypes()), caller.lookupClass())
@@ -261,6 +293,65 @@ public final class CrossCalls {
         if (get && !CrossVersion.convertible(f.getType(), type.returnType())) return null;
         if (!get && !CrossVersion.convertible(type.parameterType(skip), f.getType())) return null;
         return adapt(h, type, skip);
+    }
+
+    /**
+     * A field of the caller's version's game class that a hybrid class (an add-on's tile on a 1.7.10 mod's tile) reads on itself, which its parent's
+     * version names otherwise ({@code world} and {@code pos} of a 1.12.2 tile entity are 1.7.10's {@code worldObj} and {@code xCoord}...): read from
+     * the hybrid's view in the caller's version, which answers its world and position. Null when the owner is no hybrid or the view lacks the field.
+     */
+    private static MethodHandle viewField(Class<?> owner, String name, MethodType type, String family) throws ReflectiveOperationException {
+        if (family == null) return null;
+        CrossVersion.Kind src = CrossVersion.kindOf(owner);
+        // a hybrid, or another version's game object read by this version's field name (a 1.12.2 hook reading a 1.7.10 entity's world)
+        if (src == null || !Hybrid.class.isAssignableFrom(owner) && src.family().equals(family)) return null;
+        Class<?> view = CrossVersion.kindType(family, src.name());
+        if (view == null || view.isAssignableFrom(owner) && !Hybrid.class.isAssignableFrom(owner)) return null;
+        Field f = findField(view, name);
+        if (f == null || java.lang.reflect.Modifier.isStatic(f.getModifiers())) return null;
+        if (!CrossVersion.convertible(f.getType(), type.returnType())) return null;
+        MethodHandle h = phantomGetter(view, f);
+        if (h == null) {
+            f.setAccessible(true);
+            h = MethodHandles.lookup().unreflectGetter(f);
+        }
+        h = MethodHandles.filterArguments(h, 0, CrossVersion.alwaysConverter(view).asType(MethodType.methodType(view, Object.class)));
+        h = h.asType(h.type().changeParameterType(0, type.parameterType(0)));
+        return adapt(h, type, 1);
+    }
+
+    /**
+     * A game method of the caller's version called on another version's object that lacks it (a 1.12.2 coremod hook in 1.7.10 Botania asking the
+     * 1.7.10 corporea spark for {@code getPosition()}): called on the caller's version's view of the object (its entity, tile, item...), as
+     * {@link #viewField} reads fields.
+     */
+    private static MethodHandle viewMethod(MethodHandles.Lookup caller, Class<?> owner, String name, MethodType type, int kind, String family)
+            throws ReflectiveOperationException {
+        if (family == null || kind != VIRTUAL && kind != INTERFACE || type.parameterCount() == 0) return null;
+        CrossVersion.Kind src = CrossVersion.kindOf(owner);
+        if (src == null || src.family().equals(family) && !Hybrid.class.isAssignableFrom(owner)) return null;
+        Class<?> view = CrossVersion.kindType(family, src.name());
+        if (view == null || view.isAssignableFrom(owner)) return null;
+        MethodHandle h = method(caller, view, name, type.changeParameterType(0, view), VIRTUAL);
+        if (h == null) return null;
+        h = h.asType(h.type().changeParameterType(0, view));
+        h = MethodHandles.filterArguments(h, 0, CrossVersion.alwaysConverter(view).asType(MethodType.methodType(view, Object.class)));
+        return h.asType(h.type().changeParameterType(0, type.parameterType(0)));
+    }
+
+    /** The shim's {@code static T mcc$get$<name>(Owner)} of a field it keeps virtual (a phantom field), as a getter of the view, or null. */
+    private static MethodHandle phantomGetter(Class<?> view, Field f) throws IllegalAccessException {
+        for (Class<?> c = view; c != null; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getName().equals("mcc$get$" + f.getName()) && Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isAssignableFrom(view)) {
+                    m.setAccessible(true);
+                    MethodHandle h = MethodHandles.lookup().unreflect(m);
+                    return h.asType(MethodType.methodType(m.getReturnType(), view));
+                }
+            }
+        }
+        return null;
     }
 
     private static Field findField(Class<?> owner, String name) {

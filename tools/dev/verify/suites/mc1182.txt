@@ -1,0 +1,6 @@
+# Minecraft 1.18.2 (Forge 40, in-place pipeline, forward stages B to D; docs/wiki/Legacy-1.18.2.md): small ATM 7 jars that need no other mod
+# and use stage B's buffer codecs, game events and 1.19 renames. Jars: gitignored test-mods-atm7/ (the ATM 7 pack's mods folder), never committed;
+# run with SEARCH_EXTRA=test-mods-atm7 when that folder is not in the default search path.
+1.18.2 Aquaculture-1.18.2
+1.18.2 everythingcopper-1.18.2
+1.18.2 tombstone-1.18.2

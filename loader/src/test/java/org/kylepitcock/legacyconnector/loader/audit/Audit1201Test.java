@@ -92,6 +92,24 @@ class Audit1201Test {
     }
 
     @Test
+    void anOverrideTheTranslatorWroteInTheNewFormIsNotReported(@TempDir Path dir) throws IOException {
+        // the translator writes the 1.21.1 form beside the old one: the translated class overrides the method, so it is no loss
+        String node = "Lnet/minecraft/world/level/pathfinder/Node;";
+        java.util.function.BiFunction<String, String, byte[]> eval = (name, desc) -> cls("mod/Eval", "net/minecraft/world/level/pathfinder/WalkNodeEvaluator", cw -> {
+            MethodVisitor m = cw.visitMethod(ACC_PUBLIC, name, desc, null, null);
+            m.visitCode();
+            m.visitInsn(ICONST_0);
+            m.visitInsn(IRETURN);
+            m.visitMaxs(0, 0);
+            m.visitEnd();
+        });
+        Path o = jar(dir, "o.jar", Map.of("mod/Eval.class", eval.apply("m_77629_", "(" + node + node + node + node + ")Z")));
+        Path t = jar(dir, "t.jar", Map.of("mod/Eval.class", eval.apply("isDiagonalValid", "(" + node + node + node + ")Z")));
+        var r = Audit1201.run(o, t, ShimLiveness.empty(), null);
+        assertFalse(has(r, TranslationAudit.OVERRIDE_REMOVED, "isDiagonalValid"), r.findings.toString());
+    }
+
+    @Test
     void reflectionNameWithoutMember(@TempDir Path dir) throws IOException {
         byte[] c = cls("mod/Refl", "java/lang/Object", cw -> {
             MethodVisitor m = cw.visitMethod(ACC_PUBLIC | ACC_STATIC, "go", "()V", null, null);

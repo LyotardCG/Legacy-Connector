@@ -43,6 +43,37 @@ class PackResources1192Test {
         }
     }
 
+    /**
+     * A pack that matches by prefix and keeps a recipe under 1.18.2's {@code recipes/} (Selene's generated packs): 1.21.1 asks for {@code recipe}, the pack
+     * is asked for {@code recipes}, and the recipe comes back as {@code recipe/a.json}, not as the id {@code /a} of a cut-off {@code recipes/a.json}.
+     */
+    @Test
+    void aRecipeOfA1182PackIsListedUnderThe1211Folder() {
+        ResourceLocation recipe = ResourceLocation.fromNamespaceAndPath("m", "recipes/a.json");
+        List<String> asked = new ArrayList<>();
+        PackResources1192.Listing1182 listing = (type, namespace, path, depth, filter) -> {
+            asked.add(path);
+            return recipe.getPath().startsWith(path) ? List.of(recipe) : List.of();
+        };
+        final class P implements PackResources1192.Listing1182, PackResources1192.Open {
+            public Collection<ResourceLocation> getResources(PackType type, String namespace, String path, int maxDepth, Predicate<String> filter) {
+                return listing.getResources(type, namespace, path, maxDepth, filter);
+            }
+
+            public InputStream getResource(PackType type, ResourceLocation id) {
+                return new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        List<ResourceLocation> seen = new ArrayList<>();
+        PackResources1192.list1182(new P(), PackType.SERVER_DATA, "m", "recipe", (id, s) -> seen.add(id));
+        assertEquals(List.of("recipes"), asked);
+        assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("m", "recipe/a.json")), seen);
+        // a neighbouring folder a prefix match finds is not handed over as part of the one asked for
+        seen.clear();
+        PackResources1192.list1182(new P(), PackType.SERVER_DATA, "m", "recipes_extra", (id, s) -> seen.add(id));
+        assertEquals(List.of(), seen);
+    }
+
     private static String read(InputStream in) throws Exception {
         try (in) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -62,7 +93,8 @@ class PackResources1192Test {
                 throw new RuntimeException(e);
             }
         });
-        assertEquals(List.of(A), seen);
+        // 1.21.1 asks for the singular folder names: the file comes back under them
+        assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("m", "tags/block/a.json")), seen);
         assertEquals(List.of("a"), read);
         assertNull(PackResources1192.supplier(p, PackType.SERVER_DATA, ResourceLocation.fromNamespaceAndPath("m", "none")));
         assertEquals("a", read(PackResources1192.supplier(p, PackType.SERVER_DATA, A).get()));

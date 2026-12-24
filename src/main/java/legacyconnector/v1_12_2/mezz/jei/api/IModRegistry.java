@@ -35,4 +35,11 @@ public interface IModRegistry {
     void addRecipes(java.util.Collection<?> recipes);
     default void addRecipeRegistryPlugin(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeRegistryPlugin recipeRegistryPlugin) {}
     default void addGhostIngredientHandler(Class<? extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen> guiClass, legacyconnector.v1_12_2.mezz.jei.api.gui.IGhostIngredientHandler<?> handler) {}
+
+    /** JEI 4.10+: areas kept clear of JEI's overlay on every screen, and ingredients under the mouse on any screen. */
+    void addGlobalGuiHandlers(legacyconnector.v1_12_2.mezz.jei.api.gui.IGlobalGuiHandler... globalGuiHandlers);
+
+    /** JEI 4.9+: where a screen class's GUI sits (screens that are not containers, or containers drawn elsewhere). */
+    <T extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen> void addGuiScreenHandler(Class<T> guiClass,
+            legacyconnector.v1_12_2.mezz.jei.api.gui.IGuiScreenHandler<T> handler);
 }

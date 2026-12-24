@@ -14,6 +14,45 @@ class NameMappingsTest {
     @AfterEach
     void forget() {
         for (Kind k : Kind.values()) NameMappings.configureForTest(k, null);
+        LearnedNames.resetForTests();
+    }
+
+    // ------------------------------------------------------------------ subtypes renamed between builds
+
+    private static ResourceLocation rl(String path) {
+        return ResourceLocation.fromNamespaceAndPath("testmod", path);
+    }
+
+    @Test
+    void aSubtypeTheModNamesDifferentlyNowTakesTheNewIdAndItsOldIdResolvesToIt() {
+        LearnedNames.useForTests(java.util.Map.of("testmod\tflower_3", "green"));
+        var now = NameMappings.subtype(Kind.BLOCK_ITEM, rl("flower"), 3, null, () -> "Blue Petal", id -> false);
+        assertEquals(rl("blue_petal"), now);
+        assertEquals(java.util.Map.of(rl("green"), rl("blue_petal")), NameMappings.renamedSubtypes(Kind.BLOCK_ITEM));
+        assertEquals(List.of("green"), LearnedNames.formers("testmod", "flower_3"));
+
+        // the next start: the learned file now names it blue_petal, with green as a former name, which still resolves
+        NameMappings.configureForTest(Kind.BLOCK_ITEM, null);
+        assertEquals(rl("blue_petal"), NameMappings.subtype(Kind.BLOCK_ITEM, rl("flower"), 3, null, () -> "Blue Petal", id -> false));
+        assertEquals(java.util.Map.of(rl("green"), rl("blue_petal")), NameMappings.renamedSubtypes(Kind.BLOCK_ITEM));
+    }
+
+    @Test
+    void anUnchangedOrUnnamedSubtypeKeepsItsCachedId() {
+        LearnedNames.useForTests(java.util.Map.of("testmod\tflower_3", "blue_petal", "testmod\tflower_4", "late_name"));
+        assertEquals(rl("blue_petal"), NameMappings.subtype(Kind.BLOCK_ITEM, rl("flower"), 3, null, () -> "Blue Petal", id -> false));
+        // a mod that cannot name the subtype yet (its name was learned later) keeps the learned id
+        assertEquals(rl("late_name"), NameMappings.subtype(Kind.BLOCK_ITEM, rl("flower"), 4, null, () -> null, id -> false));
+        assertTrue(NameMappings.renamedSubtypes(Kind.BLOCK_ITEM).isEmpty());
+    }
+
+    @Test
+    void aFormerIdTwoRenamedSubtypesHadIsAmbiguousAndNotAliased() {
+        LearnedNames.useForTests(java.util.Map.of("testmod\ta_1", "green", "testmod\tb_1", "green"));
+        assertEquals(rl("red_petal"), NameMappings.subtype(Kind.BLOCK_ITEM, rl("a"), 1, null, () -> "Red Petal", id -> false));
+        assertEquals(rl("pink_petal"), NameMappings.subtype(Kind.BLOCK_ITEM, rl("b"), 1, null, () -> "Pink Petal", id -> false));
+        assertFalse(NameMappings.renamedSubtypes(Kind.BLOCK_ITEM).containsKey(rl("green")));
+        assertEquals(java.util.Set.of(rl("green")), NameMappings.ambiguousRenames(Kind.BLOCK_ITEM));
     }
 
     // ------------------------------------------------------------------ parsing (all kinds share it)
@@ -239,5 +278,50 @@ class NameMappingsTest {
         assertEquals("quicksilver", NameMappings.readablePath("§o§quicksilver§r", "potion."));
         assertNull(NameMappings.readablePath("  ", "potion."));
         assertNull(NameMappings.readablePath("potion.", "potion."));
+    }
+
+    // ------------------------------------------------------------------ "item." / "tile." prefixes (names registered by translation key)
+
+    @Test
+    void theTranslationKeyPrefixLeavesTheModernIdAndStaysAnAlias() {
+        NameMappings.configureForTest(Kind.BLOCK_ITEM, null);
+        var item = rl("item.copper_wire");
+        var id = NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, item, "testmod", () -> "Copper Wire", x -> false, "item.copper_wire");
+        assertEquals(rl("copper_wire"), id);
+        assertEquals(id, NameMappings.aliases(Kind.BLOCK_ITEM).get(item), "the prefixed id stays an alias (saved worlds)");
+        var block = rl("tile.marble.polished");
+        assertEquals(rl("marble.polished"), NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, block, "testmod", () -> null, x -> false, "tile.marble.polished"));
+        // subtypes follow their base, and their prefixed ids stay aliases too
+        var sub = NameMappings.subtype(Kind.BLOCK_ITEM, id, 3, "testmod");
+        assertEquals(rl("copper_wire_3"), sub);
+        assertEquals(sub, NameMappings.aliases(Kind.BLOCK_ITEM).get(rl("item.copper_wire_3")));
+    }
+
+    @Test
+    void aPrefixOnlyComesOffAWholeWordBeforeAName() {
+        assertNull(NameMappings.unprefixed(rl("item.")));
+        assertNull(NameMappings.unprefixed(rl("items.ruby")));
+        assertNull(NameMappings.unprefixed(rl("tile..odd")));
+        assertNull(NameMappings.unprefixed(rl("ruby_item.x")));
+        assertEquals(rl("ruby"), NameMappings.unprefixed(rl("item.ruby")));
+        assertEquals(rl("ore"), NameMappings.unprefixed(rl("tile.ore")));
+    }
+
+    @Test
+    void aTakenUnprefixedIdLeavesThePrefixOn() {
+        NameMappings.configureForTest(Kind.BLOCK_ITEM, null);
+        // the mod registers "gear" itself, then "item.gear": the second keeps its prefix
+        var taken = rl("gear");
+        assertEquals(rl("item.gear"), NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, rl("item.gear"), "testmod", () -> null, taken::equals, "item.gear"));
+        assertNull(NameMappings.aliases(Kind.BLOCK_ITEM).get(rl("item.gear")));
+        // the other order: "item.cog" takes "cog" first, and a later plain "cog" moves aside (logged), as for any renamed id
+        assertEquals(rl("cog"), NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, rl("item.cog"), "testmod", () -> null, x -> false, "item.cog"));
+        assertEquals(rl("cog_2"), NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, rl("cog"), "testmod", () -> null, x -> false, "cog"));
+    }
+
+    @Test
+    void aListedNameWinsOverThePrefixRule() {
+        NameMappings.configureForTest(Kind.BLOCK_ITEM, "testmod:item.ingot_x:named_ingot");
+        assertEquals(rl("named_ingot"), NameMappings.mappedOrOwnName(Kind.BLOCK_ITEM, rl("item.ingot_x"), "testmod", () -> null, x -> false, "item.ingot_x"));
     }
 }

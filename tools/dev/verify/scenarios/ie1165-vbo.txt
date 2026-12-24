@@ -1,0 +1,24 @@
+# 1.16.5 Immersive Engineering: the windmill and watermill draw their sails from IE's own vertex buffers (VertexBufferHolder, the "Use VBOs"
+# client option, on by default), flushed once after the block entities. 1.16's VertexBuffer.bindBuffer() bound the buffer for the mod's
+# format.setupBufferState(0L); 1.17+ bind() binds only the vertex array, and the buffer's format (position, colour, texture, normal) is not the
+# block shader's, so nothing was drawn (Vertex1165.bind, VertexAttributes1165). The flush must empty IE's job queue every frame, the sails must
+# cover the sky where they stand, and Iris must find the shadow-pass flush it calls (afterTERRendering(RenderLevelStageEvent)).
+# Run quiet and off the system drive (add JAR_ROOT=<folder with Sodium and Iris> and a shader pack for the shader-pack look):
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh ie1165-vbo
+mods: 1.16.5 ImmersiveEngineering-1.16.5
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /gamemode creative @s
+cmd /time set 3000
+cmd /setblock 0 153 6 immersiveengineering:windmill[facing=north]
+cmd /setblock -5 151 4 immersiveengineering:watermill[facing=north]
+cmd /tp @s 0.5 150 -4.5 0 -10
+wait 60
+shot ie1165-vbo-front
+expect ^vbo true optifine false$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var C=K.forName('blusunrize.immersiveengineering.client.utils.VertexBufferHolder', true, L); var f=C.getDeclaredField('HAS_OPTIFINE'); f.setAccessible(true); var cfg=K.forName('blusunrize.immersiveengineering.common.config.IEClientConfig', true, L).getField('enableVBOs').get(null); return 'vbo ' + cfg.get() + ' optifine ' + f.get(null).get(); })()
+expect ^iris bridge (absent|public static)$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var C=K.forName('blusunrize.immersiveengineering.client.utils.VertexBufferHolder', true, L); var ms=C.getDeclaredMethods(); for (var i=0;i<ms.length;i++){ var m=ms[i]; if (m.getName()=='afterTERRendering' && m.getParameterCount()==1) { var M=Java.type('java.lang.reflect.Modifier'); return 'iris bridge ' + (M.isPublic(m.getModifiers()) && M.isStatic(m.getModifiers()) ? 'public static' : 'wrong'); } } return 'iris bridge absent'; })()
+expect ^jobs 0 queued$ :: (function(){ var C=Java.type('java.lang.Class').forName('blusunrize.immersiveengineering.client.utils.VertexBufferHolder', true, Java.type('java.lang.Thread').currentThread().getContextClassLoader()); var f=C.getDeclaredField('JOBS'); f.setAccessible(true); var m=f.get(null); var n=0; var it=m.values().iterator(); while (it.hasNext()) n+=it.next().size(); return 'jobs ' + n + ' queued'; })()
+expect ^sails ([1-9][0-9]{2,}) of [0-9]+$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), n=0, all=0; for (var y=Math.floor(h*0.28); y<Math.floor(h*0.47); y+=2) for (var x=Math.floor(w*0.375); x<Math.floor(w*0.56); x+=2) { var c=img.getPixelRGBA(x,y); var r=c&255, g=(c>>8)&255, b=(c>>16)&255; all++; if (b < r + 25) n++; } return 'sails ' + n + ' of ' + all; } finally { img.close(); } })()
+cmd /tp @s 8.5 152 0.5 70 5
+wait 40
+shot ie1165-vbo-side
+logabsent Failed to load IE compatibility

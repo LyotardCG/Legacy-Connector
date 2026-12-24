@@ -1,3 +1,7 @@
+# RedPower 1.7.1 for Beta 1.7.3 (Core, Wiring, Logic, Lighting, Array). The 2026-11-14 baseline ran with intact jars from the contributor's
+# archive, which is on neither this machine nor lcbox, so the suite is skipped there ("missing jar"). MCArchive's archived copies of
+# RedPowerCore-1.7.1.zip (65536 bytes) and RedPowerArray-1.7.1.zip (16384 bytes) are truncated (no zip end record; the sha256 matches its
+# own listing), and without Core the other three fail. Put intact jars in suite-jars-older/b1.7.3/ to run it again.
 b1.7.3 RedPowerCore
 b1.7.3 RedPowerWiring
 b1.7.3 RedPowerLogic

@@ -1,0 +1,5 @@
+# Forge 1.9 and 1.10 class moves 1.11 or 1.12 made (old<TAB>new, internal names), read by the 1.9.4 and 1.10.2 chains. Targets are checked against legacy/1.12.2/hierarchy.txt.
+net/minecraft/world/WorldSettings$GameType	net/minecraft/world/GameType
+net/minecraftforge/fml/common/registry/IForgeRegistry$AddCallback	net/minecraftforge/registries/IForgeRegistry$AddCallback
+net/minecraftforge/fml/common/registry/IForgeRegistry$ClearCallback	net/minecraftforge/registries/IForgeRegistry$ClearCallback
+net/minecraftforge/fml/common/registry/IForgeRegistry$CreateCallback	net/minecraftforge/registries/IForgeRegistry$CreateCallback

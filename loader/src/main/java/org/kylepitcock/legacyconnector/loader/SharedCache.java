@@ -56,7 +56,7 @@ final class SharedCache {
     /** The parts a usable entry must have; the others are optional. */
     static final List<String> REQUIRED = List.of("jar", "synth");
     /** Restore order: the part whose presence marks a local hit last. */
-    private static final List<String> RESTORE_ORDER = List.of("links", "risk", "deps", "jar", "synth");
+    private static final List<String> RESTORE_ORDER = List.of("coremod-hooks", "coremod-structure", "coremod-swaps", "coremods", "links", "risk", "deps", "jar", "synth");
 
     /** Creates a hard link {@code link} to {@code existing}; replaceable so tests can force the copy fallback. */
     @FunctionalInterface
@@ -104,6 +104,20 @@ final class SharedCache {
 
     boolean has(String key) {
         return Files.isRegularFile(root.resolve(key).resolve(MANIFEST));
+    }
+
+    /** True when the entry of {@code key} exists and its manifest lists {@code part}. */
+    boolean hasPart(String key, String part) {
+        Path manifest = root.resolve(key).resolve(MANIFEST);
+        if (!Files.isRegularFile(manifest)) return false;
+        try {
+            for (String line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
+                if (line.startsWith(part + "\t")) return true;
+            }
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+        return false;
     }
 
     /**

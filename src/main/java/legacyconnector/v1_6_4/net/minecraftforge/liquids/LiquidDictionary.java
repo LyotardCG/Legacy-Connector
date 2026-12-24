@@ -43,16 +43,39 @@ public final class LiquidDictionary {
     }
 
     /** A copy of the named liquid with the given amount, or null when no liquid has that name. */
-    public static synchronized LiquidStack getLiquid(String name, int amount) {
-        LiquidStack canonical = LIQUIDS.get(name);
+    public static LiquidStack getLiquid(String name, int amount) {
+        LiquidStack canonical = getCanonicalLiquid(name);
         if (canonical == null) return null;
         LiquidStack copy = canonical.copy();
         copy.amount = amount;
         return copy;
     }
 
-    public static synchronized LiquidStack getCanonicalLiquid(String name) {
-        return LIQUIDS.get(name);
+    public static LiquidStack getCanonicalLiquid(String name) {
+        synchronized (LiquidDictionary.class) {
+            LiquidStack known = LIQUIDS.get(name);
+            if (known != null) return known;
+        }
+        return fromFluidRegistry(name);
+    }
+
+    /**
+     * Forge 1.6 backed this dictionary with the fluid registry: a name no mod registered here is still found when a fluid of that name
+     * exists (a liquid the original mod registered while it is bridged to a modern one, xycraft's "seedoil" from Forestry). The liquid
+     * stands for the fluid's block and is kept under the name. Outside the lock: the fluid registry takes its own.
+     */
+    private static LiquidStack fromFluidRegistry(String name) {
+        if (name == null || name.isEmpty()) return null;
+        legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluid = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getFluid(name);
+        if (fluid == null) fluid = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getFluid(name.toLowerCase(java.util.Locale.ROOT));
+        if (fluid == null) return null;
+        LiquidStack liquid = org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toLiquid(
+                new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(fluid, LiquidContainerRegistry.BUCKET_VOLUME));
+        if (liquid == null) return null;
+        synchronized (LiquidDictionary.class) {
+            LiquidStack had = LIQUIDS.putIfAbsent(name, liquid);
+            return had != null ? had : liquid;
+        }
     }
 
     /** The canonical stack of the liquid {@code stack} is (same id and metadata), or null. */

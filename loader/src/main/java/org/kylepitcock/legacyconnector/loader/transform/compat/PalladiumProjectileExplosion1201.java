@@ -85,12 +85,25 @@ public final class PalladiumProjectileExplosion1201 implements Opcodes {
             }
         }
 
+        if (legacySites + adaptedSites == 0 && buildsFullExplodePacket(target)) {
+            // the generic migration already gave the packet its 1.21.1 arguments (block interaction, particles, sound) from the radius
+            return 0;
+        }
         if (legacySites + adaptedSites != 1) {
             throw new IllegalStateException(
                     "Palladium CustomProjectile explosion packet site count changed: expected one legacy or adapted call, found "
                             + (legacySites + adaptedSites));
         }
         return legacySites;
+    }
+
+    private static boolean buildsFullExplodePacket(MethodNode method) {
+        for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.getOpcode() == INVOKESPECIAL
+                    && PACKET.equals(call.owner) && "<init>".equals(call.name)
+                    && call.desc.startsWith("(DDDFLjava/util/List;Lnet/minecraft/world/phys/Vec3;L")) return true;
+        }
+        return false;
     }
 
     private static int explosionLocalSlot(MethodNode method, MethodInsnNode packetCall) {

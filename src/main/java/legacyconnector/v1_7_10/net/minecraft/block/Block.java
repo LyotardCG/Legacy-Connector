@@ -1064,10 +1064,16 @@ public class Block {
 
     /** 1.7.10: a side shows unless it is flush with the block's cell and the neighbour (at x, y, z) is an opaque cube. */
     public boolean shouldSideBeRendered(IBlockAccess world, int x, int y, int z, int side) {
+        boolean shown;
         if (side == 0 && minY > 0.0D || side == 1 && maxY < 1.0D || side == 2 && minZ > 0.0D || side == 3 && maxZ < 1.0D
-                || side == 4 && minX > 0.0D || side == 5 && maxX < 1.0D) return true;
-        Block neighbour = world.getBlock(x, y, z);
-        return neighbour == null || !neighbour.isOpaqueCube();
+                || side == 4 && minX > 0.0D || side == 5 && maxX < 1.0D) {
+            shown = true;
+        } else {
+            Block neighbour = world.getBlock(x, y, z);
+            shown = neighbour == null || !neighbour.isOpaqueCube();
+        }
+        var hooks = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SIDE_RENDERED;
+        return hooks.active() && hooks.modify(0, shown, this, world, x, y, z, side) instanceof Boolean b ? b : shown;
     }
 
     public int getBlockColor() {
@@ -1127,16 +1133,21 @@ public class Block {
 
     /**
      * 1.7.10 had one update for scheduled and random ticks. For a vanilla block it runs the modern block's random tick (crop
-     * and sapling growth, which growth lamps and accelerators call it for) or, for blocks without one, its scheduled tick.
+     * and sapling growth, which growth lamps and accelerators call it for) or, for blocks without one, its scheduled tick. Called by a coremod hook
+     * that stands in for a scheduled tick ({@link #mcc$SCHEDULED} set), it runs the scheduled tick.
      */
     public void updateTick(World world, int x, int y, int z, Random random) {
         if (mcc$vanilla == null || world == null || !(world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
         var pos = new net.minecraft.core.BlockPos(x, y, z);
         var state = level.getBlockState(pos);
         if (state.getBlock() != org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this)) return;
-        if (state.isRandomlyTicking()) state.randomTick(level, pos, level.random);
+        if (Boolean.TRUE.equals(mcc$SCHEDULED.get())) state.tick(level, pos, level.random);
+        else if (state.isRandomlyTicking()) state.randomTick(level, pos, level.random);
         else state.tick(level, pos, level.random);
     }
+
+    /** Set while a coremod hook stands in for a vanilla block's scheduled tick: {@link #updateTick} then runs the modern scheduled tick. */
+    public static final ThreadLocal<Boolean> mcc$SCHEDULED = new ThreadLocal<>();
 
     public int onBlockPlaced(World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
         return meta;
@@ -1446,11 +1457,18 @@ public class Block {
         }
     }
 
-    /** The modern block state at the position when this is a vanilla shell and the position is loaded; else null. */
+    /**
+     * The modern block state at the position when this is a vanilla shell and the position is loaded and holds this block; this block's default state
+     * when it holds another; else null.
+     */
     private net.minecraft.world.level.block.state.BlockState mcc$shellState(IBlockAccess world, int x, int y, int z) {
         if (world == null || !mcc$vanillaShell()) return null;
         try {
-            return world.mcc$modernState(x, y, z);
+            var state = world.mcc$modernState(x, y, z);
+            // 1.7.10's classes answered for themselves wherever they were asked: a mod asking stone's box for an empty cell it is about to fill
+            // (a placement check) got the cube, not the air's nothing. A cell that holds another block answers with this block's own default state.
+            if (state != null && org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state) != this) state = mcc$plainVanillaState();
+            return state;
         } catch (RuntimeException e) {
             return null;
         }

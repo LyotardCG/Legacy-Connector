@@ -13,6 +13,30 @@ public final class CrossVersion1122 {
     private CrossVersion1122() {}
 
     public static void install() {
+        materials();
+        CrossVersion.registerEvents(F, new CrossVersion.Events() {
+            @Override
+            public Class<?> base() {
+                return legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.class;
+            }
+
+            @Override
+            public boolean post(Object event) {
+                return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post((legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event) event);
+            }
+
+            @Override
+            public Object carrier(Object foreign, java.util.function.Predicate<Object> home) {
+                return new CrossEvent1122(foreign, home);
+            }
+        });
+        CrossVersion.register(F, "dispenser", legacyconnector.v1_12_2.net.minecraft.dispenser.IBehaviorDispenseItem.class,
+                net.minecraft.core.dispenser.DispenseItemBehavior.class,
+                o -> o instanceof Dispensers1122.ModernBehavior m ? m.modern
+                        : legacyconnector.v1_12_2.net.minecraft.dispenser.IBehaviorDispenseItem.mcc$modern((legacyconnector.v1_12_2.net.minecraft.dispenser.IBehaviorDispenseItem) o),
+                o -> new Dispensers1122.ModernBehavior((net.minecraft.core.dispenser.DispenseItemBehavior) o));
+        CrossVersion.registerView(F, "block", HybridBlock1122::new);
+        CrossVersion.registerView(F, "tileentity", HybridTile1122::new);
         CrossVersion.register(F, "itemstack", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class, net.minecraft.world.item.ItemStack.class,
                 o -> Stacks1122.toModern((legacyconnector.v1_12_2.net.minecraft.item.ItemStack) o),
                 o -> Stacks1122.fromModern(modernStack(o)));
@@ -31,6 +55,10 @@ public final class CrossVersion1122 {
         CrossVersion.register(F, "entity", legacyconnector.v1_12_2.net.minecraft.entity.Entity.class, net.minecraft.world.entity.Entity.class,
                 o -> ((legacyconnector.v1_12_2.net.minecraft.entity.Entity) o).mcc$entity,
                 o -> EntityBridge1122.wrap((net.minecraft.world.entity.Entity) o));
+        // a thrown entity: 1.12.2 Botania's lenses take the burst as an EntityThrowable, also a 1.7.10 Botania burst (EntityBridge1122.throwable)
+        CrossVersion.register(F, "throwable", legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable.class, net.minecraft.world.entity.Entity.class,
+                o -> ((legacyconnector.v1_12_2.net.minecraft.entity.Entity) o).mcc$entity,
+                o -> EntityBridge1122.throwable((net.minecraft.world.entity.Entity) o));
         CrossVersion.register(F, "nbt", legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class, net.minecraft.nbt.CompoundTag.class,
                 o -> ((legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound) o).mcc$modern(),
                 o -> new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound((net.minecraft.nbt.CompoundTag) o));
@@ -164,5 +192,123 @@ public final class CrossVersion1122 {
     static BlockState state(Object o) {
         if (o instanceof BlockState s) return s;
         return ((net.minecraft.world.level.block.Block) o).defaultBlockState();
+    }
+
+    // ---- tool and armor materials, rarities (CrossMaterials) ----
+
+    private static final int[] MCC_ARMOR_BASE = {13, 15, 16, 11}; // 1.12's per-piece base durability, feet first
+
+    private static void materials() {
+        CrossVersion.register(F, "toolmaterial", legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial.class,
+                org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Tool.class,
+                o -> {
+                    var m = (legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial) o;
+                    var repair = m.getRepairItemStack();
+                    return new org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Tool(
+                            org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.origin(m), m.name(), m.getHarvestLevel(), m.getMaxUses(),
+                            m.getEfficiency(), m.getAttackDamage(), m.getEnchantability(),
+                            repair == null || repair.isEmpty() ? null : CrossVersion.modern(repair.getItem()));
+                },
+                o -> {
+                    var t = (org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Tool) o;
+                    var m = (legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial) org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.in(F,
+                            t.origin(),
+                            () -> org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.byName(
+                                    legacyconnector.v1_12_2.net.minecraft.item.Item.ToolMaterial.values(), x -> x.name(), t.name()),
+                            () -> legacyconnector.v1_12_2.net.minecraftforge.common.util.EnumHelper.addToolMaterial(t.name(), t.harvestLevel(), t.maxUses(),
+                                    t.efficiency(), t.damage(), t.enchantability()));
+                    if (m != null && t.repairItem() != null && (m.getRepairItemStack() == null || m.getRepairItemStack().isEmpty())) {
+                        var item = repairItem(t.repairItem());
+                        if (item != null) m.setRepairItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item));
+                    }
+                    return m;
+                });
+        CrossVersion.register(F, "armormaterial", legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial.class,
+                org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Armor.class,
+                o -> {
+                    var m = (legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial) o;
+                    var slots = new legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot[] {
+                            legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD, legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.CHEST,
+                            legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.LEGS, legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.FEET};
+                    int[] reduction = new int[4];
+                    for (int i = 0; i < 4; i++) reduction[i] = m.getDamageReductionAmount(slots[i]);
+                    var repair = m.getRepairItemStack();
+                    return new org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Armor(
+                            org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.origin(m), m.name(),
+                            m.getDurability(legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.FEET) / MCC_ARMOR_BASE[0], reduction,
+                            m.getEnchantability(), m.getToughness(), repair == null || repair.isEmpty() ? null : CrossVersion.modern(repair.getItem()));
+                },
+                o -> {
+                    var a = (org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Armor) o;
+                    var m = (legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial) org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.in(F,
+                            a.origin(),
+                            () -> org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.byName(
+                                    legacyconnector.v1_12_2.net.minecraft.item.ItemArmor.ArmorMaterial.values(), x -> x.name(), a.name()),
+                            () -> {
+                                int[] h = a.reductionHeadFirst();
+                                int[] feetFirst = {h[3], h[2], h[1], h[0]}; // 1.12 orders by slot index (feet, legs, chest, head)
+                                return legacyconnector.v1_12_2.net.minecraftforge.common.util.EnumHelper.addArmorMaterial(a.name(),
+                                        a.name().toLowerCase(java.util.Locale.ROOT), a.durabilityFactor(), feetFirst, a.enchantability(),
+                                        legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ITEM_ARMOR_EQUIP_GENERIC, a.toughness());
+                            });
+                    if (m != null && a.repairItem() != null && (m.getRepairItemStack() == null || m.getRepairItemStack().isEmpty())) {
+                        var item = repairItem(a.repairItem());
+                        if (item != null) m.setRepairItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item));
+                    }
+                    return m;
+                });
+        CrossVersion.register(F, "rarity", legacyconnector.v1_12_2.net.minecraft.item.EnumRarity.class,
+                org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Rarity.class,
+                o -> {
+                    var r = (legacyconnector.v1_12_2.net.minecraft.item.EnumRarity) o;
+                    return new org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Rarity(
+                            org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.origin(r), r.name(), r.color == null ? "WHITE" : r.color.name(),
+                            r.rarityName);
+                },
+                o -> {
+                    var r = (org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.Rarity) o;
+                    return org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.in(F, r.origin(),
+                            () -> org.kylepitcock.legacyconnector.core.crossversion.CrossMaterials.byName(
+                                    legacyconnector.v1_12_2.net.minecraft.item.EnumRarity.values(), x -> x.name(), r.name()),
+                            () -> legacyconnector.v1_12_2.net.minecraftforge.common.util.EnumHelper.addRarity(r.name(), formatting(r.formatting()), r.displayName()));
+                });
+    }
+
+    private static legacyconnector.v1_12_2.net.minecraft.item.Item repairItem(Object modernItem) {
+        try {
+            return (legacyconnector.v1_12_2.net.minecraft.item.Item) CrossVersion.convert(modernItem, legacyconnector.v1_12_2.net.minecraft.item.Item.class);
+        } catch (RuntimeException e) {
+            return null; // an item this version has no form of: the material has no repair item here
+        }
+    }
+
+    private static legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting formatting(String name) {
+        try {
+            return legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting.valueOf(name);
+        } catch (RuntimeException e) {
+            return legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting.WHITE;
+        }
+    }
+
+    /** A 1.12.2 item by registry name at a meta as its modern item, or null (declared version bridges bind to these). */
+    public static net.minecraft.world.item.Item bridgeItem(String namespace, String path, int meta) {
+        var item = Registries1122.ITEMS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(namespace, path));
+        if (item == null) return null;
+        java.util.Map<Integer, net.minecraft.world.item.Item> variants = ItemBridge1122.variants(item);
+        if (variants != null && !variants.isEmpty()) return variants.get(meta);
+        return meta == 0 ? ItemBridge1122.modern(item, 0) : null;
+    }
+
+    /**
+     * A modern stack's 1.12.2 {@code namespace:path:meta}, the name 1.12.2 mods' data look it up by, or null. Another version's item gets its
+     * 1.12.2 stand-in, which joins the 1.12.2 registry here so the name resolves.
+     */
+    public static String itemName(net.minecraft.world.item.ItemStack modern) {
+        if (modern == null || modern.isEmpty()) return null;
+        var stack = Stacks1122.fromModern(modern);
+        if (stack == null || stack.isEmpty()) return null;
+        if (Registries1122.ITEMS.getID(stack.getItem()) < 0) return null;
+        var name = stack.getItem().getRegistryName();
+        return name == null ? null : name.getNamespace() + ":" + name.getResourcePath() + ":" + stack.getMetadata();
     }
 }

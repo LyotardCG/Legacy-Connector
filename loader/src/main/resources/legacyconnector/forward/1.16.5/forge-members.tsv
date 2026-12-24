@@ -18,3 +18,25 @@ net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getClassType
 net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getMemberName()Ljava/lang/String;	memberName	hand
 net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getAnnotationData()Ljava/util/Map;	annotationData	hand
 net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getTargetType()Ljava/lang/annotation/ElementType;	targetType	hand
+# Forge 36 client and event members Forge 37 to 41 renamed (session mc1165-forge-client)
+net/minecraftforge/client/event/ModelBakeEvent	getModelRegistry()Ljava/util/Map;	getModels	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemResult()Lnet/minecraft/world/item/ItemStack;	getOutput	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemInput()Lnet/minecraft/world/item/ItemStack;	getLeft	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getIngredientInput()Lnet/minecraft/world/item/ItemStack;	getRight	hand
+net/minecraftforge/client/event/InputUpdateEvent	getMovementInput()Lnet/minecraft/client/player/Input;	getInput	hand
+net/minecraftforge/client/event/GuiContainerEvent	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawForeground	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawBackground	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawForeground	getMatrixStack()Lcom/mojang/blaze3d/vertex/PoseStack;	getPoseStack	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawBackground	getMatrixStack()Lcom/mojang/blaze3d/vertex/PoseStack;	getPoseStack	hand
+net/minecraftforge/client/event/sound/SoundEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundEvent$SoundSourceEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundLoadEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundSetupEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlaySoundEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getManager	getEngine	hand
+# a sound source event's channel: getSource in Forge 36, getChannel from Forge 37/38 on (Forge 40.3.12 checked)
+net/minecraftforge/client/event/sound/SoundEvent$SoundSourceEvent	getSource	getChannel	hand
+net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getSource	getChannel	hand
+net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getSource	getChannel	hand

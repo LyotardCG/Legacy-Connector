@@ -1,0 +1,49 @@
+# 1.16.5 CB Multipart + ProjectRed (CodeChicken Lib draws multipart blocks through its own BlockRendererDispatcher subclass, overriding 1.16's
+# renderModel(..., Random, IModelData)): a red alloy wire and a stone cover placed by the player are trait-compiled multipart tiles and are drawn in
+# the chunk, without and with a section mesher that skips the block dispatcher (run it once with NOPERF=1 and once with the performance mods).
+# The shot shows the wire (a thin red line on the stone) and the cover (a thin stone plate on the block's top) side by side in front of the player.
+# Fluids: CodeChicken Lib's dispatcher also overrides 1.16's renderFluid (its fluid renderers, else its parent dispatcher). NeoForge's client fluid
+# hook, which a mesher that draws fluids itself asks (and Minecraft's renderLiquid), reaches it (DispatcherFluids1165): a fluid renderer registered
+# here takes the water at (3, 148, 3) (the hook answers true: the mesher leaves its own draw out), the water at (5, 148, 5) goes to the parent
+# dispatcher (false: the mesher draws it).
+# Scala mods need the layer's Scala library off the development class path:
+#   NOPERF=1 VERIFY_EXTRA=-PembeddedLibs SEARCH_EXTRA="<folder with the ATM 6 jars> <folder with the NeoForge build of Scalable Cats Force>" VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh cbmultipart1165-draw
+mods: 1.16.5 CodeChickenLib-1.16.5
+mods: 1.16.5 CBMultipart-1.16.5
+mods: 1.16.5 ProjectRed-1.16.5-4.11.0-beta-6-core
+mods: 1.16.5 ProjectRed-1.16.5-4.11.0-beta-6-transmission
+mods: . ScalableCatsForce-NeoForge
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill 3 148 3 5 148 5 minecraft:water
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /time set 6000
+cmd /tp @s 0.5 149 0.5 0 60
+wait 40
+cmd /give @s projectred-transmission:red_alloy_wire 8
+cmd /give @s cb_microblock:microblock[minecraft:custom_data={factory_id:0,size:1,mat:"minecraft:stone"}] 8
+slot 0
+look 0 60
+wait 10
+use
+wait 10
+cmd /tp @s 2.5 149 0.5 0 60
+wait 10
+slot 1
+look 0 60
+wait 10
+use
+cmd /tp @s 1.5 149 -0.5 0 50
+wait 40
+expect multipart.* .*multipart :: (function(){ var P=Java.type('net.minecraft.core.BlockPos'); var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK; var a=String(R.getKey(mc.level.getBlockState(new P(0,149,1)).getBlock())); var b=String(R.getKey(mc.level.getBlockState(new P(2,149,1)).getBlock())); log.info('cbmultipart1165 wire '+a+', cover '+b); return a+' '+b; })()
+expect dispatcher :: (function(){ var d=mc.getBlockRenderer(); log.info('cbmultipart1165 dispatcher '+d.getClass().getName()); return 'dispatcher '+d.getClass().getName(); })()
+expect marked :: (function(){ var C=Java.type('net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection').class; var ms=C.getDeclaredMethods(); for (var i=0;i<ms.length;i++) if (String(ms[i].getName()).indexOf('vanillaGather')>=0) return 'marked'; return 'vanilla gather not marked'; })()
+expect ^fluids own true wrapped true taken true handed false$ :: (function(){ var d=mc.getBlockRenderer(); var own=Java.type('org.kylepitcock.legacyconnector.v1_16_5.migrate.ClientCalls1165').ownsRenderLiquid(d); var E=Java.type('net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions'); var P=Java.type('net.minecraft.core.BlockPos'); var p1=new P(3,148,3), p2=new P(5,148,5); var s1=mc.level.getBlockState(p1), s2=mc.level.getBlockState(p2); var ext=E.of(s1.getFluidState()); var wrapped=String(ext.getClass().getName()).indexOf('DispatcherFluids1165')>=0; var Ext=Java.extend(Java.type('codechicken.lib.render.block.ICCBlockRenderer'), { canHandleBlock: function(){ return false; }, renderBlock: function(){ return false; }, canHandleFluid: function(l, p, f){ return p.getX()==3 && p.getZ()==3; }, renderFluid: function(){ return true; } }); Java.type('codechicken.lib.render.block.BlockRenderingRegistry').registerGlobalRenderer(new Ext()); var a=ext.renderFluid(s1.getFluidState(), mc.level, p1, null, s1); var b=ext.renderFluid(s2.getFluidState(), mc.level, p2, null, s2); var r='fluids own '+own+' wrapped '+wrapped+' taken '+a+' handed '+b; log.info('cbmultipart1165 '+r); return r; })()
+shot cbmultipart1165-draw
+look 0 65
+wait 10
+shot cbmultipart1165-draw-down
+logabsent CCL has caught an exception
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

@@ -27,7 +27,8 @@ import org.objectweb.asm.tree.VarInsnNode;
  *   <li><b>Blocks.</b> 1.21.1 makes a block entity only for a block that is an {@code EntityBlock}, through {@code newBlockEntity(BlockPos, BlockState)}.
  *       A 1.16 block made it through Forge's {@code hasTileEntity(BlockState)} and {@code createTileEntity(BlockState, IBlockReader)}, or through
  *       {@code ITileEntityProvider.newBlockEntity(IBlockReader)}. A class that declares one of those gets the interface and the 1.21.1 method, which records
- *       the place and calls the mod's method (with no block getter: 1.21.1 has none to give).</li>
+ *       the place and calls the mod's method (with no block getter: 1.21.1 has none to give). A mod's interface below the provider that declares
+ *       the 1.16 method (a default its blocks inherit) gets the 1.21.1 one as a default.</li>
  * </ul>
  */
 final class BlockEntity1165Pass {
@@ -119,7 +120,7 @@ final class BlockEntity1165Pass {
     // ---- blocks -----------------------------------------------------------------------------------------------------------
 
     private static int factory(ClassNode node, Mc1201Hierarchy h) {
-        if ((node.access & Opcodes.ACC_INTERFACE) != 0) return 0;
+        if ((node.access & Opcodes.ACC_INTERFACE) != 0) return providerInterface(node, h);
         if (find(node, "newBlockEntity", NEW_DESC) != null) return 0;
         boolean create = find(node, "createTileEntity", CREATE_DESC) != null;
         boolean legacyNew = find(node, "newBlockEntity", OLD_NEW_DESC) != null;
@@ -160,6 +161,31 @@ final class BlockEntity1165Pass {
         il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "done", "(L" + BE + ";)L" + BE + ";", false));
         il.add(new InsnNode(Opcodes.ARETURN));
         m.maxStack = 3;
+        m.maxLocals = 3;
+        node.methods.add(m);
+        return 1;
+    }
+
+    /**
+     * A mod's own interface below {@code ITileEntityProvider} that declares {@code newBlockEntity(IBlockReader)} (a default the mod's blocks inherit, or
+     * an abstract one they implement): the blocks implementing it declare no provider method themselves, so they got no 1.21.1 one and were
+     * {@code EntityBlock}s without {@code newBlockEntity(BlockPos, BlockState)} (AbstractMethodError when the block was placed). The interface gets a
+     * default 1.21.1 method that records the place and calls the 1.16 one, as a block class gets.
+     */
+    private static int providerInterface(ClassNode node, Mc1201Hierarchy h) {
+        if (find(node, "newBlockEntity", NEW_DESC) != null || find(node, "newBlockEntity", OLD_NEW_DESC) == null) return 0;
+        if (!h.isSubclassOf(node.name, ENTITY_BLOCK)) return 0;
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "newBlockEntity", NEW_DESC, null, null);
+        InsnList il = m.instructions;
+        il.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "next", "(L" + POS + ";L" + STATE + ";)V", false));
+        il.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        il.add(new InsnNode(Opcodes.ACONST_NULL));
+        il.add(new MethodInsnNode(Opcodes.INVOKEINTERFACE, node.name, "newBlockEntity", OLD_NEW_DESC, true));
+        il.add(new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "done", "(L" + BE + ";)L" + BE + ";", false));
+        il.add(new InsnNode(Opcodes.ARETURN));
+        m.maxStack = 2;
         m.maxLocals = 3;
         node.methods.add(m);
         return 1;

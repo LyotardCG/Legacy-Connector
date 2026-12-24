@@ -20,11 +20,32 @@ public interface IForgeRegistry<V> extends Iterable<V> {
 
     ResourceLocation getRegistryName();
 
+    /** The slave maps of each registry (stored by {@link IForgeRegistryInternal#setSlaveMap} in registry callbacks), by registry key. */
+    java.util.Map<Object, java.util.Map<ResourceLocation, Object>> SLAVE_MAPS = new java.util.HashMap<>();
+
+    /**
+     * Forge's {@code getSlaveMap(name, type)} (declared here, on the public handle, as in Forge): the map a registry callback stored under this name,
+     * null when there is none. Like Forge, it does not check the type: mods store one map class and ask with another (an {@code IdentityHashMap}
+     * read with {@code HashMap.class}), and their own cast to the declared type decides. The facade of one registry may be made more than once,
+     * so the maps are kept per registry key.
+     */
+    @SuppressWarnings("unchecked")
+    default <T> T getSlaveMap(ResourceLocation name, Class<T> type) {
+        Object value;
+        synchronized (SLAVE_MAPS) {
+            Object key = getRegistryKey();
+            java.util.Map<ResourceLocation, Object> maps = SLAVE_MAPS.get(key != null ? key : this);
+            value = maps == null ? null : maps.get(name);
+        }
+        return (T) value;
+    }
+
     /** Forge 1.18.2's {@code getRegistrySuperType()}: the class of the registry's entries (Object for a registry the layer has no class for). */
     @SuppressWarnings("unchecked")
     default Class<V> getRegistrySuperType() {
-        Class<?> type = org.kylepitcock.legacyconnector.v1_18_2.Registry1182.typeOf(getRegistryKey());
-        if (type == null) org.kylepitcock.legacyconnector.v1_18_2.Registry1182.untyped(getRegistryKey());
+        net.minecraft.resources.ResourceKey<?> key = legacyconnector.v1_20_1.ForgeApiTail1201.registrationKey(getRegistryKey());
+        Class<?> type = org.kylepitcock.legacyconnector.v1_18_2.Registry1182.typeOf((net.minecraft.resources.ResourceKey) key);
+        if (type == null) org.kylepitcock.legacyconnector.v1_18_2.Registry1182.untyped((net.minecraft.resources.ResourceKey) key);
         return (Class<V>) (type != null ? type : Object.class);
     }
 

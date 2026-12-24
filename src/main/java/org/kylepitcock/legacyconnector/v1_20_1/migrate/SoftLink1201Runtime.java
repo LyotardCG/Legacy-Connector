@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.kylepitcock.legacyconnector.core.degraded.Degraded;
@@ -131,6 +132,76 @@ public final class SoftLink1201Runtime {
                     n == MAX_LOGGED ? " (further symbols are no longer logged)" : "");
         }
         return new SoftLinkException(mod, symbol.replace('/', '.'), message(mod, symbol));
+    }
+
+    /*
+     * The side store of soft-linked fields a mod both writes and reads: a field the 1.21.1 class no longer has (a screen's layout ints the mod sets
+     * in init() and reads in render()). The loader turns each write into a set and each read into a get of the same symbol, so the mod reads back
+     * what it wrote on that object, and the field's default before any write, as a field of its own would give. Receivers are weak keys by identity
+     * (nothing kept alive by the store, an object's equals is never asked); a static field has one slot. Fields the mod only reads keep the plain
+     * default from the loader: this store is not involved.
+     */
+    private static final ConcurrentMap<String, ConcurrentMap<Object, Object>> FIELD_STORE = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<String, Object> STATIC_STORE = new ConcurrentHashMap<>();
+    private static final Object NULL_VALUE = new Object();
+
+    private static Object stored(Object receiver, String symbol) {
+        Object v;
+        if (receiver == null) v = STATIC_STORE.get(symbol);
+        else {
+            ConcurrentMap<Object, Object> m = FIELD_STORE.get(symbol);
+            v = m == null ? null : m.get(receiver);
+        }
+        return v;
+    }
+
+    private static void store(Object receiver, Object value, String symbol) {
+        Object v = value == null ? NULL_VALUE : value;
+        if (receiver == null) STATIC_STORE.put(symbol, v);
+        else FIELD_STORE.computeIfAbsent(symbol, k -> new com.google.common.collect.MapMaker().weakKeys().makeMap()).put(receiver, v);
+    }
+
+    /** A stored int-like field (boolean, byte, char, short, int): what the mod wrote on {@code receiver} (null: the static slot), else 0. */
+    public static int fieldGetI(Object receiver, String symbol) {
+        return stored(receiver, symbol) instanceof Integer i ? i : 0;
+    }
+
+    public static void fieldSetI(Object receiver, int value, String symbol) {
+        store(receiver, value, symbol);
+    }
+
+    public static long fieldGetJ(Object receiver, String symbol) {
+        return stored(receiver, symbol) instanceof Long l ? l : 0L;
+    }
+
+    public static void fieldSetJ(Object receiver, long value, String symbol) {
+        store(receiver, value, symbol);
+    }
+
+    public static float fieldGetF(Object receiver, String symbol) {
+        return stored(receiver, symbol) instanceof Float f ? f : 0F;
+    }
+
+    public static void fieldSetF(Object receiver, float value, String symbol) {
+        store(receiver, value, symbol);
+    }
+
+    public static double fieldGetD(Object receiver, String symbol) {
+        return stored(receiver, symbol) instanceof Double d ? d : 0D;
+    }
+
+    public static void fieldSetD(Object receiver, double value, String symbol) {
+        store(receiver, value, symbol);
+    }
+
+    /** A stored reference field: what the mod wrote (a null it wrote included), else {@code fallback} (the loader's default: null, an empty array, a tag key). */
+    public static Object fieldGetL(Object receiver, String symbol, Object fallback) {
+        Object v = stored(receiver, symbol);
+        return v == null ? fallback : v == NULL_VALUE ? null : v;
+    }
+
+    public static void fieldSetL(Object receiver, Object value, String symbol) {
+        store(receiver, value, symbol);
     }
 
     public static UnsupportedOperationException unresolved(String symbol) {

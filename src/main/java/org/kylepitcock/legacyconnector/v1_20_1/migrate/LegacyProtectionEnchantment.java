@@ -35,16 +35,19 @@ public class LegacyProtectionEnchantment extends LegacyEnchantment {
 
     @Override
     public int getMinCost(int level) {
+        if (mcc$isView()) return super.getMinCost(level);
         return type.getMinCost() + (level - 1) * type.getLevelCost();
     }
 
     @Override
     public int getMaxCost(int level) {
+        if (mcc$isView()) return super.getMaxCost(level);
         return getMinCost(level) + type.getLevelCost();
     }
 
     @Override
     public int getMaxLevel() {
+        if (mcc$isView()) return super.getMaxLevel();
         return 4;
     }
 
@@ -62,6 +65,7 @@ public class LegacyProtectionEnchantment extends LegacyEnchantment {
 
     @Override
     protected boolean checkCompatibility(LegacyEnchantment other) {
+        if (mcc$isView()) return super.checkCompatibility(other);
         if (other instanceof LegacyProtectionEnchantment p) {
             return type != p.type && (type == Type.FALL || p.type == Type.FALL);
         }
@@ -77,5 +81,13 @@ public class LegacyProtectionEnchantment extends LegacyEnchantment {
         if (!entity.getAttributes().hasAttribute(attribute)) return knockback;
         double resistance = entity.getAttributeValue(attribute);
         return knockback * (1.0D - net.minecraft.util.Mth.clamp(resistance, 0.0D, 1.0D));
+    }
+
+    /**
+     * {@code ProtectionEnchantment.getFireAfterDampener(entity, ticks)} (1.16-1.20): the burning time left after fire protection (1.21's burning
+     * time attribute, which fire protection lowers).
+     */
+    public static int getFireAfterDampener(net.minecraft.world.entity.LivingEntity entity, int ticks) {
+        return org.kylepitcock.legacyconnector.v1_16_5.migrate.EntityAi1165.fireAfterDampener(entity, ticks);
     }
 }

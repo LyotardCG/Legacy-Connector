@@ -14,6 +14,7 @@ Anywhere else a mention is counted per file and compared with tools/dev/mod-spec
 check fails when a file is new in the baseline or has more mentions than recorded; it only reports when a file has fewer (run with
 --update to lower the baseline, which you should: the numbers are meant to go down). To add mod-specific code, put it under compat/.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, os, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

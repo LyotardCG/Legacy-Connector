@@ -45,10 +45,13 @@ public final class Commands1192 {
         return ResourceArgument.resource(context(), Registries.ENCHANTMENT);
     }
 
-    /** {@code ItemEnchantmentArgument.getEnchantment(context, name)}: the layer's wrapper of the data-driven enchantment (what legacy code holds). */
+    /**
+     * {@code ItemEnchantmentArgument.getEnchantment(context, name)}: what legacy code holds for the named enchantment (the legacy registry's entry, a
+     * mod's replacement of a vanilla one included, else the wrapper of the data-driven entry).
+     */
     public static org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment getEnchantment(CommandContext<CommandSourceStack> context, String name)
             throws CommandSyntaxException {
-        return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.of(ResourceArgument.getEnchantment(context, name));
+        return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.legacy(ResourceArgument.getEnchantment(context, name));
     }
 
     /** {@code MobEffectArgument.effect()}. */

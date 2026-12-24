@@ -20,23 +20,58 @@ import java.util.Map;
  * there ({@link Structures1171}).
  */
 public class ConfiguredStructureFeature1171<C extends FeatureConfiguration> extends ConfiguredStructureFeature1182<C> {
+    /**
+     * 1.16's and 1.17's {@code feature} field, typed as the 1.17 feature (a mod reads {@code configured.feature} as one); it hides
+     * {@link ConfiguredStructureFeature1182#feature}, the same object typed as 1.18.2's feature.
+     */
+    @SuppressWarnings("hiding")
+    public final StructureFeature1171<C> feature;
+
     public ConfiguredStructureFeature1171(StructureFeature1171<C> feature, C config) {
         super(feature, config, HolderSet.direct(), false, Map.of());
+        this.feature = feature;
     }
 
     ConfiguredStructureFeature1171(StructureFeature1171<C> feature, C config, net.minecraft.world.level.levelgen.structure.Structure.StructureSettings settings) {
         super(feature, config, settings);
+        this.feature = feature;
     }
 
     private StructureFeature1171<?> feature1171() {
-        return (StructureFeature1171<?>) feature;
+        return feature;
     }
 
-    /** The biomes mods added the structure to while biomes loaded (1.17's {@code BiomeLoadingEvent}), once that ran. */
+    /**
+     * 1.16's {@code generate(registries, generator, biomeSource, templates, seed, chunk, biome, references, grid)}: the feature's start in {@code chunk}
+     * with this configuration ({@link StructureFeature1171#generate}).
+     */
+    public StructureStart1171<?> generate(net.minecraft.core.RegistryAccess registries, net.minecraft.world.level.chunk.ChunkGenerator generator,
+            net.minecraft.world.level.biome.BiomeSource biomeSource, net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates,
+            long seed, net.minecraft.world.level.ChunkPos chunk, Biome biome, int references, StructureFeatureConfiguration1171 grid) {
+        StructureStart1171<?> start = feature.generate(registries, generator, biomeSource, templates, seed, chunk, biome, references,
+                new net.minecraft.world.level.levelgen.WorldgenRandom(new net.minecraft.world.level.levelgen.LegacyRandomSource(0L)), grid, config);
+        StructureStart1171.generatedBy(start, this);
+        return start;
+    }
+
+    /**
+     * The biomes mods added the structure to while biomes loaded (1.17's {@code BiomeLoadingEvent}) and the biomes whose 1.16 files start it, once
+     * the server's registries exist.
+     */
     @Override
     public HolderSet<Biome> biomes() {
-        HolderSet<Biome> added = Structures1171.biomes(feature1171());
+        HolderSet<Biome> added = Structures1171.biomes(feature1171(), this);
         return added != null ? added : super.biomes();
+    }
+
+    /**
+     * 1.16's and 1.17's {@code createStructures}: no start where the generator's settings give the feature no grid (a dimension a mod took the
+     * structure out of with its own settings, {@link Structures1171#places}).
+     */
+    @Override
+    protected java.util.Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+        if (!Structures1171.places(context.chunkGenerator(), feature1171())) return java.util.Optional.empty();
+        return super.findGenerationPoint(context);
     }
 
     @Override

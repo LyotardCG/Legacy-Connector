@@ -11,6 +11,7 @@ import org.objectweb.asm.Opcodes;
  * <pre>
  * public class $LegacyItemPredicate extends ItemPredicate {
  *     public $LegacyItemPredicate() { super(Optional.empty(), MinMaxBounds.Ints.ANY, DataComponentPredicate.EMPTY, Map.of()); }  // 1.20.1: new ItemPredicate() matched anything
+ *     public $LegacyItemPredicate(eight parts) { ... }               // 1.20.1's and 1.16/1.17's part constructors, see partsConstructor
  *     public boolean test(ItemStack s) { return matches(s); }       // 1.21.1 callers ask test; the mod overrides matches
  *     public boolean matches(ItemStack s) { return super.test(s); } // 1.20.1's default
  *     public JsonElement serializeToJson() { return JsonNull.INSTANCE; }
@@ -40,6 +41,10 @@ final class ItemPredicateStandIn1201 {
         m.visitMaxs(0, 0);
         m.visitEnd();
 
+        partsConstructor(cw, "Lnet/minecraft/tags/TagKey;Ljava/util/Set;", "org/kylepitcock/legacyconnector/v1_20_1/migrate/PredicateCompat");
+        partsConstructor(cw, "Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171;Lnet/minecraft/world/item/Item;",
+                "org/kylepitcock/legacyconnector/v1_17_1/migrate/Tags1171");
+
         m = cw.visitMethod(Opcodes.ACC_PUBLIC, "test", "(L" + STACK + ";)Z", null, null);
         m.visitCode();
         m.visitVarInsn(Opcodes.ALOAD, 0);
@@ -67,5 +72,42 @@ final class ItemPredicateStandIn1201 {
 
         cw.visitEnd();
         return cw.toByteArray();
+    }
+
+    private static final String PARTS_TAIL = "Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;"
+            + "[Lnet/minecraft/advancements/critereon/EnchantmentPredicate;[Lnet/minecraft/advancements/critereon/EnchantmentPredicate;"
+            + "Lnet/minecraft/world/item/alchemy/Potion;Lnet/minecraft/advancements/critereon/NbtPredicate;";
+
+    /**
+     * The eight-part constructor ({@code head} is the item part: 1.20.1's tag key and item set, 1.16/1.17's tag and item): {@code helper.newItemPredicate}
+     * builds the 1.21.1 predicate of the parts, whose four components go to the record's constructor.
+     * <pre>
+     * public $LegacyItemPredicate(head..., Ints count, Ints durability, EnchantmentPredicate[] e, EnchantmentPredicate[] s, Potion p, NbtPredicate n) {
+     *     ItemPredicate q = helper.newItemPredicate(head..., count, durability, e, s, p, n);
+     *     super(q.items(), q.count(), q.components(), q.subPredicates());
+     * }
+     * </pre>
+     */
+    private static void partsConstructor(ClassWriter cw, String head, String helper) {
+        String parts = "(" + head + PARTS_TAIL + ")";
+        MethodVisitor m = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", parts + "V", null, null);
+        m.visitCode();
+        m.visitVarInsn(Opcodes.ALOAD, 0);
+        for (int i = 1; i <= 8; i++) m.visitVarInsn(Opcodes.ALOAD, i);
+        m.visitMethodInsn(Opcodes.INVOKESTATIC, helper, "newItemPredicate", parts + "L" + PRED + ";", false);
+        m.visitVarInsn(Opcodes.ASTORE, 9);
+        m.visitVarInsn(Opcodes.ALOAD, 9);
+        m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PRED, "items", "()Ljava/util/Optional;", false);
+        m.visitVarInsn(Opcodes.ALOAD, 9);
+        m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PRED, "count", "()Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;", false);
+        m.visitVarInsn(Opcodes.ALOAD, 9);
+        m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PRED, "components", "()Lnet/minecraft/core/component/DataComponentPredicate;", false);
+        m.visitVarInsn(Opcodes.ALOAD, 9);
+        m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, PRED, "subPredicates", "()Ljava/util/Map;", false);
+        m.visitMethodInsn(Opcodes.INVOKESPECIAL, PRED, "<init>",
+                "(Ljava/util/Optional;Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;Lnet/minecraft/core/component/DataComponentPredicate;Ljava/util/Map;)V", false);
+        m.visitInsn(Opcodes.RETURN);
+        m.visitMaxs(0, 0);
+        m.visitEnd();
     }
 }

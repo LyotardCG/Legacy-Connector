@@ -58,6 +58,19 @@ class CraftingHelperNetwork1201Test {
 
     private static final Serializer SERIALIZER = new Serializer();
 
+    /**
+     * An ingredient of a tag no item is in (a recipe for an optional mod's tag): Forge sent its "Empty Tag" barrier, so the reader got an ingredient that
+     * is not empty; a reader that refuses an empty ingredient must not get one.
+     */
+    @Test
+    void anEmptyTagIngredientIsNotEmptyOnTheOtherSide() {
+        Ingredient tag = Ingredient.of(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, ResourceLocation.fromNamespaceAndPath("lctest", "nothing")));
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        MiscCompat.ingredientToNetwork(tag, buf);
+        Ingredient read = MiscCompat.ingredientFromNetwork(buf);
+        org.junit.jupiter.api.Assertions.assertFalse(read.isEmpty(), "items read: " + java.util.Arrays.toString(read.getItems()));
+    }
+
     @Test
     void aCustomIngredientIsWrittenAsMarkerKeyAndItsSerializersData() {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
@@ -108,6 +121,59 @@ class CraftingHelperNetwork1201Test {
         assertSame(READ, MiscCompat.ingredientFromNetwork(buf));
         assertEquals(42, SERIALIZER.lastRead);
         assertEquals(0, buf.readableBytes());
+    }
+
+    /** Like {@link OwnSerializer}, with the 1.20.1 {@code toJson} override a recipe builder calls (GregTech's sized ingredient made in code). */
+    static final class OwnJson extends Ingredient {
+        OwnJson() {
+            super(java.util.stream.Stream.empty());
+        }
+
+        public IIngredientSerializer<?> getSerializer() {
+            return SERIALIZER;
+        }
+
+        public com.google.gson.JsonElement toJson() {
+            JsonObject o = new JsonObject();
+            o.addProperty("type", ID.toString());
+            o.addProperty("count", 3);
+            return o;
+        }
+    }
+
+    @Test
+    void toJsonOfAnIngredientWithItsOwnSerializerIsItsOwnForm() {
+        // the 1.21.1 codec sees an empty vanilla ingredient here and wrote [] (the recipe it went into never matched)
+        com.google.gson.JsonElement json = MiscCompat.ingredientToJson(new OwnJson());
+        assertEquals("{\"type\":\"lctest:counted\",\"count\":3}", json.toString());
+        // adopted (made custom by the layer after a serializer parsed it) the same form is used
+        Ingredient adopted = new OwnJson();
+        AbstractIngredient.Bridge.adopt(adopted, SERIALIZER);
+        assertEquals(json, MiscCompat.ingredientToJson(adopted));
+    }
+
+    @Test
+    void toJsonLeavesVanillaIngredientsAndSubclassesWithoutAJsonFormToTheCodec() {
+        assertEquals(null, CraftingHelper.toLegacyJson(Ingredient.EMPTY));
+        assertEquals(null, CraftingHelper.toLegacyJson(new Ingredient(java.util.stream.Stream.empty())));
+        assertEquals(null, CraftingHelper.toLegacyJson(new OwnSerializer()));
+    }
+
+    /**
+     * Forge 1.20.1 read one item value per stack sent, an empty stack included (an ingredient of an item the pack lacks): a mod taking {@code values[0]}
+     * of what it sent found one (Alchemistry's IngredientStack in the recipe sync; dropping the empty stack disconnected the client).
+     */
+    @Test
+    void anEmptyStackSentReadsBackAsOneItemValue() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        buf.writeVarInt(1);
+        buf.writeBoolean(false);   // MiscCompat.writeItem of an empty stack
+        Ingredient read = MiscCompat.ingredientFromNetwork(buf);
+        assertEquals(1, read.getValues().length);
+        assertEquals(true, read.getValues()[0] instanceof Ingredient.ItemValue v && v.item().isEmpty());
+        FriendlyByteBuf none = new FriendlyByteBuf(Unpooled.buffer());
+        none.writeVarInt(0);
+        assertSame(Ingredient.EMPTY, MiscCompat.ingredientFromNetwork(none));
     }
 
     @Test

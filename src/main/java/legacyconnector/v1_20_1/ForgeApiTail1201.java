@@ -41,9 +41,28 @@ public final class ForgeApiTail1201 {
 
     // ---- living / player events
 
-    /** Looting is an enchantment effect on the damage source's weapon now; the event no longer carries a level. */
+    /** {@link #lootingLevel}: the answer per drops event (mods ask it more than once; Forge computed it once, when it made the event). */
+    private static final java.util.Map<LivingDropsEvent, Integer> LOOTING = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /**
+     * Forge 1.20.1's {@code LivingDropsEvent.getLootingLevel()}: the looting level of the killer's gear ({@code EnchantmentHelper.getMobLooting}, now
+     * the level of the looting enchantment on the killer's equipment), passed through Forge's {@code LootingLevelEvent} as {@code ForgeHooks.getLootingLevel}
+     * did. 1.21.1's event carries no level (looting is an enchantment effect applied by the loot tables).
+     */
     public static int lootingLevel(LivingDropsEvent event) {
-        return 0;
+        Integer known = LOOTING.get(event);
+        if (known != null) return known;
+        net.minecraft.world.damagesource.DamageSource source = event.getSource();
+        int out = commonHooksLootingLevel(event.getEntity(), source == null ? null : source.getEntity(), source);
+        LOOTING.put(event, out);
+        return out;
+    }
+
+    /** The level of the looting enchantment on the killer's equipment (1.20.1 {@code EnchantmentHelper.getMobLooting}: the main hand). */
+    private static int lootingEnchantment(LivingEntity killer) {
+        return killer.level().registryAccess().registry(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .flatMap(r -> r.getHolder(net.minecraft.world.item.enchantment.Enchantments.LOOTING))
+                .map(h -> net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentLevel(h, killer)).orElse(0);
     }
 
     /** Forge's {@code OnDatapackSyncEvent.getPlayers()}: the player that joined, or everyone after a {@code /reload}. */
@@ -319,9 +338,17 @@ public final class ForgeApiTail1201 {
         EXP.put(e, exp);
     }
 
+    /**
+     * Forge 1.20.1's {@code ForgeHooks.getLootingLevel(Entity target, Entity killer, DamageSource cause)}: the killer's looting level when it is a living
+     * entity, then, for a living target, Forge's {@code LootingLevelEvent} (which may change it).
+     */
     public static int commonHooksLootingLevel(net.minecraft.world.entity.Entity target, net.minecraft.world.entity.Entity killer,
             net.minecraft.world.damagesource.DamageSource source) {
-        return 0;
+        int level = killer instanceof LivingEntity living ? lootingEnchantment(living) : 0;
+        if (!(target instanceof LivingEntity living)) return level;
+        var legacy = new legacyconnector.v1_20_1.net.minecraftforge.event.entity.living.LootingLevelEvent(living, source, level);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(legacy);
+        return legacy.getLootingLevel();
     }
 
     public static net.minecraft.core.Registry<?> registerEventVanillaRegistry(net.neoforged.neoforge.registries.RegisterEvent e) {
@@ -347,7 +374,8 @@ public final class ForgeApiTail1201 {
 
     /**
      * {@code RegistryObject.create(name, registryName, modid)} (also {@code createOptional}): the registry given by its name. Forge's own registries
-     * ({@code forge:fluid_type}...) are NeoForge's ({@code neoforge:}) when one of that name exists.
+     * ({@code forge:fluid_type}...) are NeoForge's ({@code neoforge:}) when one of that name exists; {@code minecraft:enchantment} is the layer's registry of
+     * legacy enchantments ({@link #registrationKey}).
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static net.neoforged.neoforge.registries.DeferredHolder holderCreateWithRegistryName(net.minecraft.resources.ResourceLocation name,
@@ -357,6 +385,9 @@ public final class ForgeApiTail1201 {
     }
 
     static net.minecraft.resources.ResourceLocation hostRegistryName(net.minecraft.resources.ResourceLocation registryName) {
+        // enchantments: the layer's registry of legacy enchantments, as for a holder made by key (registrationKey); Registrate makes its holders by name
+        if (registryName.equals(net.minecraft.core.registries.Registries.ENCHANTMENT.location()))
+            return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY.location();
         if (registryName.getNamespace().equals("forge")) {
             net.minecraft.resources.ResourceLocation neo = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("neoforge", registryName.getPath());
             if (neoForgeRegistryNames().contains(neo)) return neo;
@@ -429,10 +460,24 @@ public final class ForgeApiTail1201 {
         return 0;
     }
 
-    /** Forge's bucket event could replace the result; no handler means null (the vanilla use goes on). */
+    /**
+     * Forge 1.20.1's {@code ForgeEventFactory.onBucketUse}: posts {@code FillBucketEvent}; cancelled = the use fails, ALLOW = the handler's filled bucket
+     * replaces one empty one (the stack itself when it was the last), null = the bucket's own use goes on. Vanilla buckets ask it where Forge's did
+     * ({@code BucketUse1201Mixin}); translated mods' own buckets call it themselves.
+     */
     public static net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> onBucketUse(net.minecraft.world.entity.player.Player player,
             net.minecraft.world.level.Level level, net.minecraft.world.item.ItemStack stack, net.minecraft.world.phys.HitResult target) {
-        return null;
+        var event = new legacyconnector.v1_20_1.net.minecraftforge.event.entity.player.FillBucketEvent(player, stack, level, target);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        if (event.isCanceled()) return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.FAIL, stack);
+        if (ForgeApi1201.eventGetResult(event) != legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW) return null;
+        net.minecraft.world.item.ItemStack filled = event.getFilledBucket();
+        if (filled == null) filled = net.minecraft.world.item.ItemStack.EMPTY;
+        if (player.getAbilities().instabuild) return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, stack);
+        stack.shrink(1);
+        if (stack.isEmpty()) return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, filled);
+        if (!player.getInventory().add(filled)) player.drop(filled, false);
+        return new net.minecraft.world.InteractionResultHolder<>(net.minecraft.world.InteractionResult.SUCCESS, stack);
     }
 
     /** Brewing recipes are registered through RegisterBrewingRecipesEvent now; recipes added the old way are kept and replayed into the real brewing recipes (LegacyBrewing). */
@@ -491,8 +536,10 @@ public final class ForgeApiTail1201 {
      * {@code minecraft} namespace, which rejects the colon.
      */
     public static net.minecraft.resources.ResourceLocation makeCustomStat(String name, net.minecraft.stats.StatFormatter formatter) {
-        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.parse(name);
-        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id);
+        net.minecraft.resources.ResourceLocation id = org.kylepitcock.legacyconnector.v1_20_1.migrate.CustomStats1201.canonical(net.minecraft.resources.ResourceLocation.parse(name));
+        // legacy mods make their stats in common setup, after 1.21.1 froze the stat registry: registered ahead from the loader's list (CustomStats1201)
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.CustomStats1201.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id,
+                () -> net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id));
         net.minecraft.stats.Stats.CUSTOM.get(id, formatter);
         return id;
     }
@@ -518,9 +565,43 @@ public final class ForgeApiTail1201 {
      * runs before any mod loads): the loading list answers, as Forge's mod list was complete from the start.
      */
     public static boolean modListIsLoaded(net.neoforged.fml.ModList list, String modId) {
-        if (list != null) return list.isLoaded(modId);
+        if (list != null) {
+            return list.isLoaded(modId) || (!fmlId(modId).equals(modId) && list.isLoaded(fmlId(modId))) || (reservedHostId(modId) != null && list.isLoaded(reservedHostId(modId)));
+        }
         var loading = net.neoforged.fml.loading.FMLLoader.getLoadingModList();
-        return loading != null && loading.getModFileById(modId) != null;
+        return loading != null && (loading.getModFileById(modId) != null || loading.getModFileById(fmlId(modId)) != null
+                || (reservedHostId(modId) != null && loading.getModFileById(reservedHostId(modId)) != null));
+    }
+
+    /**
+     * The FML id a hosted 1.20.1 mod with a reserved id loads under ({@code computercraft} -> {@code computercraft_legacy}, the loader's reserved id
+     * units), or null for any other id. Native mods do not see that copy; legacy code does, also when the id reaches {@code ModList} as a value (a mod's
+     * own {@code isModLoaded(String)} helper), which the loader's constant rewrite cannot follow.
+     */
+    static String reservedHostId(String modId) {
+        if (modId == null) return null;
+        String id = modId.toLowerCase(java.util.Locale.ROOT);
+        return org.kylepitcock.legacyconnector.core.Ids.reserved(id) ? org.kylepitcock.legacyconnector.core.Ids.modernModId(id) : null;
+    }
+
+    private static final java.util.regex.Pattern VALID_MOD_ID = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
+
+    /**
+     * The id a mod declared with {@code -} or {@code .} (Forge 1.16 allowed them) loads under: lower case, {@code -} and {@code .} as {@code _} (the
+     * loader's ModIdChars1201 makes the same change in mods.toml; the original stays the mod's namespace). Legacy code still asks for the original id.
+     */
+    public static String fmlId(String modId) {
+        if (modId == null || VALID_MOD_ID.matcher(modId).matches()) return modId;
+        String fixed = modId.toLowerCase(java.util.Locale.ROOT).replace('-', '_').replace('.', '_');
+        return VALID_MOD_ID.matcher(fixed).matches() ? fixed : modId;
+    }
+
+    /** {@code ModList.getModContainerById(id)}, also for an id Forge 1.16 allowed and NeoForge loads under its valid form ({@link #fmlId}). */
+    public static java.util.Optional<? extends net.neoforged.fml.ModContainer> modContainerById(net.neoforged.fml.ModList list, String modId) {
+        var c = list.getModContainerById(modId);
+        if (c.isEmpty() && !fmlId(modId).equals(modId)) c = list.getModContainerById(fmlId(modId));
+        String hosted = c.isEmpty() ? reservedHostId(modId) : null;
+        return hosted == null ? c : list.getModContainerById(hosted);
     }
 
     /**
@@ -528,7 +609,9 @@ public final class ForgeApiTail1201 {
      * apply). NeoForge's file is the same thing under the id {@code neoforge}; its version is answered as the Forge 1.20.1 build ({@link #modFileVersionString}).
      */
     public static net.neoforged.fml.loading.moddiscovery.ModFileInfo loadingFileById(net.neoforged.fml.loading.LoadingModList list, String modId) {
-        return list.getModFileById("forge".equals(modId) ? "neoforge" : modId);
+        if ("forge".equals(modId)) return list.getModFileById("neoforge");
+        var f = list.getModFileById(modId);
+        return f != null || fmlId(modId).equals(modId) ? f : list.getModFileById(fmlId(modId));
     }
 
     /** {@code ModFileInfo.versionString()}: NeoForge's own file reports the Forge 1.20.1 version (mods gate on "47.x or higher"), any other file its own. */
@@ -552,11 +635,37 @@ public final class ForgeApiTail1201 {
         return java.util.Collections.unmodifiableMap(out);
     }
 
+    /** The layer's own mod id: its annotated classes (plugins of native mods' APIs) are never a legacy mod's to load. */
+    static final String LAYER_MOD_ID = "legacyconnector";
+
+    /**
+     * {@code ModList.get().getAllScanData()} for a 1.20.1 mod: every mod file's scan data but the layer's own. A legacy library that loads the classes
+     * carrying its annotation (a tooltip library's plugin annotation, say) otherwise finds the layer's plugins for the NATIVE build of that library,
+     * written against its newer API, and fails to load them ("Error loading plugin ... NoClassDefFoundError" for a class the legacy API lacks).
+     */
+    public static java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> allScanData(net.neoforged.fml.ModList list) {
+        return withoutMod(list.getAllScanData(), LAYER_MOD_ID);
+    }
+
+    static java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> withoutMod(
+            java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> all, String modId) {
+        java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> out = new java.util.ArrayList<>(all.size());
+        for (net.neoforged.neoforgespi.language.ModFileScanData data : all) {
+            if (!scanDataTargets(data).containsKey(modId)) out.add(data);
+        }
+        return out.size() == all.size() ? all : java.util.Collections.unmodifiableList(out);
+    }
+
     /** {@code ModList.get().getModFileById(id)}, with the same early fallback as {@link #modListIsLoaded}. */
     public static net.neoforged.neoforgespi.language.IModFileInfo modListFileById(net.neoforged.fml.ModList list, String modId) {
-        if (list != null) return list.getModFileById(modId);
+        if (list != null) {
+            var f = list.getModFileById(modId);
+            return f != null || fmlId(modId).equals(modId) ? f : list.getModFileById(fmlId(modId));
+        }
         var loading = net.neoforged.fml.loading.FMLLoader.getLoadingModList();
-        return loading == null ? null : loading.getModFileById(modId);
+        if (loading == null) return null;
+        var f = loading.getModFileById(modId);
+        return f != null || fmlId(modId).equals(modId) ? f : loading.getModFileById(fmlId(modId));
     }
 
 
@@ -686,5 +795,15 @@ public final class ForgeApiTail1201 {
 
     public static boolean breatheCanRefillAir(net.neoforged.neoforge.event.entity.living.LivingBreatheEvent e) {
         return e.getRefillAirAmount() > 0;
+    }
+
+    /**
+     * Forge's {@code ForgeHooks.onLivingTick(entity)} (1.16 {@code onLivingUpdate}): fired the living tick event at the start of
+     * {@code LivingEntity.tick()} and answered whether it was cancelled. NeoForge 1.21.1 fires the entity tick event from the level before it calls
+     * {@code tick()} at all (and skips the tick when it is cancelled), so a mod's own copy of the living tick that calls this (Advent of Ascension's
+     * creepers) runs only when the event already passed: not cancelled, and not fired a second time.
+     */
+    public static boolean onLivingTick(net.minecraft.world.entity.LivingEntity entity) {
+        return false;
     }
 }

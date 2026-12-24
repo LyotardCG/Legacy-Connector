@@ -55,8 +55,11 @@ public final class MoCreaturesPetBehaviorSelfTestB173 {
     }
     private static void bird(Context c)throws ReflectiveOperationException {
         var bird=c.spawn("EntityBird",.5);var unsupported=drop(c,bird,.1,net.minecraft.world.item.Items.PUMPKIN_SEEDS,1);
-        require(c.world.getEntities(bird.legacy(),bird.legacy().boundingBox.expand(4,4,4)).stream().noneMatch(view->view.mcc$modern==unsupported)
-                &&c.world.entities.stream().noneMatch(view->view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity&&entity.mcc$modern==unsupported),"legacy spatial and live-list queries omit unrepresentable post-Beta item payloads");
+        // an item Beta never had is carried on the reserved Beta item (NativeStackItemB173), so original code sees it as that item and leaves it alone
+        require(c.world.getEntities(bird.legacy(),bird.legacy().boundingBox.expand(4,4,4)).stream().anyMatch(view->view.mcc$modern==unsupported
+                        &&view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.ItemEntity item&&item.stack!=null&&item.stack.itemId==NativeStackItemB173.ID)
+                &&c.world.entities.stream().anyMatch(view->view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity&&entity.mcc$modern==unsupported),
+                "legacy spatial and live-list queries carry post-Beta item payloads on the reserved Beta item");
         var wrong=drop(c,bird,.1,net.minecraft.world.item.Items.WHEAT,1);c.decision(bird,50);bird.aiStep();
         require(!(Boolean)get(bird.legacy(),"tamed")&&!wrong.isRemoved(),"original bird rejects non-wheat seeds");
         require(!unsupported.isRemoved()&&unsupported.getItem().is(net.minecraft.world.item.Items.PUMPKIN_SEEDS)&&unsupported.getItem().getCount()==1,"unsupported modern item entity and native stack survive original callback unchanged");

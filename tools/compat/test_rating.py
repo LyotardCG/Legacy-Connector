@@ -33,10 +33,14 @@ def javac():
 SOURCES = {
     # stand-ins that are compiled against and then left out of the jar: they are the "unresolved" classes
     "net/minecraftforge/fml/common/Mod.java": "package net.minecraftforge.fml.common; public @interface Mod { String value(); }",
-    "net/minecraft/Missing.java": "package net.minecraft; public class Missing { public static void hard() {} }",
+    "net/minecraft/Missing.java": "package net.minecraft; public class Missing { public static void hard() {} public static void dead() {} public static void alive() {} }",
     "other/mod/api/Thing.java": "package other.mod.api; public class Thing { public static void call() {} public static void optional() {} }",
     # the jar: Main (@Mod) -> Used (hard symbol) and -> compat.JeiPlugin (integration class, optional symbol); Orphan nothing reaches
-    "a/Main.java": "package a; @net.minecraftforge.fml.common.Mod(\"a\") public class Main { public void go() { new Used().run(); new a.compat.JeiPlugin().register(); } }",
+    "a/Main.java": "package a; @net.minecraftforge.fml.common.Mod(\"a\") public class Main { public void go() { new Used().run(); new a.compat.JeiPlugin().register(); Helper.used(); new Marked().go(); } }",
+    # Helper is reached, but its static method unused() is called by nothing in the jar: what only it holds sits in dead code
+    "a/Helper.java": "package a; public class Helper { public static void unused() { net.minecraft.Missing.dead(); } public static void used() { net.minecraft.Missing.alive(); } }",
+    # a translated jar: the layer's stand-in leaves the reference as a marker string ("symbol @ holder") for its runtime
+    "a/Marked.java": "package a; public class Marked { public void go() { note(\"net/minecraft/Missing.marked()V @ a/Marked\"); } static void note(String s) {} }",
     "a/Used.java": "package a; public class Used { public void run() { net.minecraft.Missing.hard(); } }",
     "a/Orphan.java": "package a; public class Orphan { public void run() { other.mod.api.Thing.call(); } }",
     "a/compat/JeiPlugin.java": "package a.compat; public class JeiPlugin { public void register() { other.mod.api.Thing.optional(); } }",
@@ -87,9 +91,57 @@ class Reachability(unittest.TestCase):
         self.assertEqual(e["syms"][0]["reach"], 1)
         self.assertTrue(soft_links.soft_verdict(e)[0])
 
+    def test_symbol_only_in_a_static_method_nothing_calls_is_soft(self):
+        e = self.entry([("method", "net/minecraft/Missing.dead()V")])
+        self.assertEqual(e["syms"][0]["holderClass"], "a/Helper")
+        self.assertEqual(e["syms"][0]["reachnoninteg"], 1)   # the class is reached ...
+        self.assertTrue(e["syms"][0]["dead"])                # ... the method is not
+        self.assertEqual(soft_links.soft_verdict(e)[:2], (True, 0))
+
+    def test_symbol_in_a_static_method_the_jar_calls_is_hard(self):
+        e = self.entry([("method", "net/minecraft/Missing.alive()V")])
+        self.assertFalse(e["syms"][0]["dead"])
+        self.assertEqual(soft_links.soft_verdict(e)[:2], (False, 1))
+
+    def test_a_soft_link_marker_string_is_a_holder(self):
+        e = self.entry([("method", "net/minecraft/Missing.marked()V")])
+        self.assertEqual(e["syms"][0]["holderClass"], "a/Marked")
+        self.assertEqual(e["syms"][0]["reachnoninteg"], 1)
+        self.assertFalse(e["syms"][0]["dead"])
+        self.assertEqual(soft_links.soft_verdict(e)[:2], (False, 1))
+
     def test_one_hard_symbol_makes_the_jar_hard(self):
         e = self.entry([("method", "other/mod/api/Thing.call()V"), ("method", "net/minecraft/Missing.hard()V")])
         self.assertEqual(soft_links.soft_verdict(e)[:2], (False, 1))
+
+
+class FabricOnlyMixins(unittest.TestCase):
+    """A multi-loader jar whose Forge side names no mixin config: the mixins fabric.mod.json's configs list are Fabric's (FallingTree 2.11.7)."""
+
+    def zip_of(self, entries):
+        import io
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for n, data in entries.items():
+                z.writestr(n, data)
+        return zipfile.ZipFile(io.BytesIO(buf.getvalue()))
+
+    BASE = {"fabric.mod.json": '{"schemaVersion": 1, "id": "a", "mixins": ["a.mixins.json"]}',
+            "a.mixins.json": '{"package": "a.fabric.mixin", "mixins": ["WorldMixin"], "client": ["ScreenMixin"]}',
+            "a/forge/Main.class": b"\xca\xfe\xba\xbe forge side"}
+
+    def test_the_fabric_configs_mixins_are_listed(self):
+        z = self.zip_of(self.BASE)
+        self.assertEqual({"a/fabric/mixin/WorldMixin", "a/fabric/mixin/ScreenMixin"}, soft_links.fabric_only_mixin_classes(z))
+        self.assertIsNone(soft_links.forge_mixin_classes(z))
+
+    def test_a_class_that_names_the_config_keeps_them(self):
+        z = self.zip_of(dict(self.BASE, **{"a/forge/Boot.class": b"\xca\xfe\xba\xbe Mixins.addConfiguration a.mixins.json"}))
+        self.assertEqual(set(), soft_links.fabric_only_mixin_classes(z))
+
+    def test_a_forge_only_jar_has_none(self):
+        z = self.zip_of({"a/forge/Main.class": b"\xca\xfe\xba\xbe"})
+        self.assertEqual(set(), soft_links.fabric_only_mixin_classes(z))
 
 
 class Verdict(unittest.TestCase):
@@ -109,6 +161,14 @@ class Verdict(unittest.TestCase):
         self.assertFalse(soft_links.soft_verdict({"syms": [s], "deps": {"jei": True}})[0])
         self.assertFalse(soft_links.soft_verdict({"syms": [s], "deps": {}})[0])   # not declared at all: not known to be optional
 
+    def test_a_fabric_name_no_class_of_the_jar_holds_is_soft(self):
+        s = self.sym(area="fabric", dep="Fabric intermediary names", holders=0)
+        self.assertTrue(soft_links.soft_verdict({"syms": [s], "deps": {}})[0])
+        # held by a class that runs: hard as before
+        self.assertFalse(soft_links.soft_verdict({"syms": [self.sym(area="fabric", holders=1, reach=1, reachnoninteg=1)], "deps": {}})[0])
+        # a Minecraft name nothing holds stays hard
+        self.assertFalse(soft_links.soft_verdict({"syms": [self.sym(k="method", holders=0)], "deps": {}})[0])
+
     def test_a_jar_without_symbols_is_not_soft(self):
         self.assertFalse(soft_links.soft_verdict({"syms": [], "deps": {}})[0])
 
@@ -123,10 +183,40 @@ class Kinds(unittest.TestCase):
         self.assertEqual(probe.kind(self.rec()), "links")
         self.assertEqual(probe.kind(self.rec(result="unresolved", missing=["net.minecraft.X"])), "gap_shim")
         self.assertEqual(probe.kind(self.rec(result="unresolved", missing=["net.minecraft.X"], soft=True)), "soft")
-        self.assertEqual(probe.kind(self.rec(result="unresolved", soft=True, hasNative=True)), "native")
+        self.assertEqual(probe.kind(self.rec(result="unresolved", soft=True, hasNative=True)), "soft")   # a native build no longer takes the mod out of the rating
         self.assertEqual(probe.kind(self.rec(result="unresolved", soft=True, hasNative=True, engine="x")), "engine")
-        self.assertEqual(probe.kind(self.rec(result="obsolete", hasNative=True, nativeLibrary=True)), "native")
+        self.assertEqual(probe.kind(self.rec(result="obsolete", hasNative=True, nativeLibrary=True)), "native")   # skipped by the layer itself, nothing to rate
         self.assertEqual(probe.kind(self.rec(result="obsolete", notTranslated="Fabric")), "obsolete")
+
+    def test_forge_language_providers_are_recognised_in_the_jar_and_nested(self):
+        """A Forge LANGPROVIDER jar is claimed unloaded by the game (its NeoForge build runs): probe.language_provider, as LegacyModLocator decides it."""
+        import io as _io
+        with tempfile.TemporaryDirectory() as d:
+            def jar(name, entries):
+                p = pathlib.Path(d) / name
+                with zipfile.ZipFile(p, "w") as z:
+                    for n, data in entries.items():
+                        z.writestr(n, data)
+                return p
+            provider = "Manifest-Version: 1.0\r\nFMLModType: LANGPROVIDER\r\n"
+            buf = _io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("META-INF/MANIFEST.MF", provider)
+            self.assertTrue(probe.language_provider(jar("scala.jar", {"META-INF/MANIFEST.MF": provider})))
+            self.assertTrue(probe.language_provider(jar("kff.jar", {"META-INF/MANIFEST.MF": "FMLModType: LIBRARY\r\n",
+                                                                   "META-INF/jarjar/lang.jar": buf.getvalue()})))
+            self.assertFalse(probe.language_provider(jar("lib.jar", {"META-INF/MANIFEST.MF": "FMLModType: LIBRARY\r\n"})))
+            self.assertFalse(probe.language_provider(jar("neo.jar", {"META-INF/MANIFEST.MF": provider, "META-INF/neoforge.mods.toml": ""})))
+
+    def test_a_proven_mod_defect_keeps_the_rating_and_explains_it(self):
+        table = {("1.20.1", "a"): {"x.Api.call": "the interface has no such method on Forge either"}}
+        rec = probe.annotate_mod_defects(self.rec(result="unresolved", missing=["x.Api.call", "net.minecraft.Y"]), table)
+        self.assertEqual(rec["modDefects"], {"x.Api.call": "the interface has no such method on Forge either"})
+        self.assertEqual(probe.kind(rec), probe.kind(self.rec(result="unresolved", missing=["x.Api.call", "net.minecraft.Y"])))
+        self.assertIn("Not a layer gap (call, the mod's own defect): the interface has no such method on Forge either.", probe.note_links(rec, ""))
+        other = probe.annotate_mod_defects(self.rec(result="unresolved", missing=["x.Other.call"]), table)
+        self.assertNotIn("modDefects", other)
+        self.assertTrue(probe.mod_defects().get(("1.20.1", "betteradvancements")), "the shipped table parses")
 
     def test_engine_annotation_uses_the_loader_table_per_version(self):
         recs = [self.rec(mc="1.20.1", mods=[{"id": "embeddium", "name": "Embeddium", "version": "1"}]),
@@ -135,6 +225,14 @@ class Kinds(unittest.TestCase):
                 self.rec(mc="1.7.10", mods=[{"id": "inventorytweaks", "name": "Inventory Tweaks", "version": "1"}])]
         probe.annotate_engine(recs)
         self.assertEqual([bool(r.get("engine")) for r in recs], [True, False, True, False])
+
+    def test_an_unresolved_engine_mod_counts_as_engine_in_the_summary(self):
+        recs = [self.rec(mc="1.20.1", result="unresolved", missing=["net.minecraft.X"], mods=[{"id": "modernfix", "name": "ModernFix", "version": "5"}]),
+                self.rec(mc="1.20.1", result="unresolved", missing=["net.minecraft.X"], mods=[{"id": "somemod", "name": "Some", "version": "1"}]),
+                self.rec(mc="1.20.1")]
+        probe.annotate_engine(recs)
+        self.assertEqual(probe.kind(recs[0]), "engine")
+        self.assertEqual(probe.result_counts(recs), {"engine": 1, "unresolved": 1, "links": 1})
 
     def test_engine_table_names_and_replacement(self):
         row = engine_mods.find("1.7.10", mod_names=["OptiFine HD"])
@@ -168,14 +266,26 @@ class Merge(unittest.TestCase):
         recs = [self.rec("Soft", result="unresolved", unresolved=1, missing=["x.Y"], soft=True, softOff=["JEI"]),
                 self.rec("Hard", result="unresolved", unresolved=1, missing=["net.minecraft.Z"], soft=False),
                 self.rec("Nat", hasNative=True, nativeUrl="https://modrinth.com/mod/nat"),
+                self.rec("NatBad", result="unresolved", unresolved=1, missing=["net.minecraft.Z"], soft=False, hasNative=True, nativeUrl="https://modrinth.com/mod/natbad"),
                 self.rec("Eng", engine="e", engineReplacement="Sodium", engineReason="renderer")]
         data, added, _, _ = probe.merge(recs, "1.20.1", "2026-11-23", "t")
         st = self.statuses(data)
         self.assertEqual(st["Soft"][0], "loads")
         self.assertEqual(st["Hard"][0], "fails")
-        self.assertEqual(st["Nat"], ("native", "probe", "https://modrinth.com/mod/nat"))
+        self.assertEqual(st["Nat"], ("loads", "probe", "https://modrinth.com/mod/nat"))   # rated like the rest, with the native hint (2026-12-21)
+        self.assertEqual(st["NatBad"], ("fails", "probe", "https://modrinth.com/mod/natbad"))
         self.assertEqual(st["Eng"][0], "engine")
         self.assertIn("JEI", [e for e in data["mods"] if e["name"] == "Soft"][0]["notes"])
+
+    def test_a_coremod_container_counts_as_a_mod_and_says_so(self):
+        self.data([])
+        r = self.rec("Core", mc="1.7.10")
+        r["mods"][0]["source"] = "coremod container"
+        data, added, _, _ = probe.merge([r], "1.7.10", "2026-12-20", "t")
+        self.assertEqual(added, 1)
+        e = data["mods"][0]
+        self.assertEqual(e["status"], "loads")
+        self.assertIn("mod container", e["notes"])
 
     def test_a_better_source_is_never_overwritten_but_gets_the_native_hint(self):
         self.data([{"name": "Nat", "version": "1", "mc": "1.20.1", "source": "client", "date": "2026-11-01", "status": "works", "notes": "played"}])

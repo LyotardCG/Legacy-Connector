@@ -50,6 +50,11 @@ public final class Common1192 {
 
     // ---- nbt, text, effects --------------------------------------------------------------------------------------------------
 
+    /** 1.19.2 {@code DataFixTypes.getType()}: the constant's type reference (a private field since 1.20). */
+    public static com.mojang.datafixers.DSL.TypeReference dataFixType(net.minecraft.util.datafix.DataFixTypes types) {
+        return ((org.kylepitcock.legacyconnector.mixin.DataFixTypesAccess1192) (Object) types).legacyconnector$type();
+    }
+
     /** {@code NbtUtils.readBlockState(tag)}: 1.19.3 added the block lookup; the game's block registry, as 1.19.2 read it. */
     public static BlockState readBlockState(CompoundTag tag) {
         return NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag);
@@ -60,9 +65,32 @@ public final class Common1192 {
         return new TranslatableContents(key, null, TranslatableContents.NO_ARGS);
     }
 
+    /** {@code =args} token of a {@code TranslatableContents} subclass's 1.19.2 super call: no fallback key (1.19.2 had none). */
+    public static String noFallback() {
+        return null;
+    }
+
+    /** {@code =args} token of a {@code TranslatableContents} subclass's {@code super(key)}: the empty argument array 1.19.2 used. */
+    public static Object[] noArgs() {
+        return TranslatableContents.NO_ARGS;
+    }
+
     /** {@code new TranslatableContents(key, args)}: no fallback. */
     public static TranslatableContents translatable(String key, Object[] args) {
         return new TranslatableContents(key, null, args);
+    }
+
+    /**
+     * 1.19.2's {@code MobEffectInstance.setNoCounter(flag)}: the effect list shows "**:**" in place of the time (MobEffectUtil.formatDuration). Kept per
+     * instance in the store the 1.16 layer uses, which the layer's formatDuration hook reads.
+     */
+    public static void setNoCounter(MobEffectInstance effect, boolean noCounter) {
+        org.kylepitcock.legacyconnector.v1_16_5.migrate.BlockItem1165.setNoCounter(effect, noCounter);
+    }
+
+    /** 1.19.2's {@code MobEffectInstance.isNoCounter()}. */
+    public static boolean isNoCounter(MobEffectInstance effect) {
+        return org.kylepitcock.legacyconnector.v1_16_5.migrate.BlockItem1165.isNoCounter(effect);
     }
 
     /** {@code MobEffectUtil.formatDuration(effect, factor)}: 1.19.2 answered the text ("1:30", "**:**"); the game's normal 20 ticks a second. */
@@ -250,4 +278,57 @@ public final class Common1192 {
     public static void loadTemplate(StructureTemplate template, CompoundTag tag) {
         template.load(BuiltInRegistries.BLOCK.asLookup(), tag);
     }
+
+    // --- ATM8 client gaps
+    /**
+     * {@code RecipeManager.getAllRecipesFor(type)} of 1.19.2 code: smithing had one kind of recipe then (the upgrade recipe, now the transform recipe), and
+     * 1.19.2 code casts every smithing recipe to it; the trim recipes 1.19.4 added are left out of what it sees (an item list plugin and its addon failed
+     * to register their smithing recipes, pack client run 42). Other types are the list 1.20.1 code gets.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static java.util.List allRecipesFor(net.minecraft.world.item.crafting.RecipeManager manager, net.minecraft.world.item.crafting.RecipeType type) {
+        java.util.List all = org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.getAllRecipesFor(manager, type);
+        return smithingAsIn1192(type, all);
+    }
+
+    /** {@code RecipeManager.byType(type)} (1.16-1.19.2, read by JEI 1.16's smithing category): for smithing only the transform recipes. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static java.util.Map byType(net.minecraft.world.item.crafting.RecipeManager manager, net.minecraft.world.item.crafting.RecipeType type) {
+        return smithingAsIn1192(type, (java.util.Map) org.kylepitcock.legacyconnector.v1_20_1.migrate.RoundCompat.byType(manager, type));
+    }
+
+    /** {@code RecipeManager.getRecipesFor(type, container, level)}: for smithing only the transform recipes. */
+    public static java.util.List recipesFor(net.minecraft.world.item.crafting.RecipeManager manager, net.minecraft.world.item.crafting.RecipeType type,
+            net.minecraft.world.Container container, net.minecraft.world.level.Level level) {
+        return smithingAsIn1192(type, org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.getRecipesFor(manager, type, container, level));
+    }
+
+    /** {@code RecipeManager.getRecipeFor(type, container, level)}: for smithing the first transform recipe that matches. */
+    @SuppressWarnings("rawtypes")
+    public static java.util.Optional recipeFor(net.minecraft.world.item.crafting.RecipeManager manager, net.minecraft.world.item.crafting.RecipeType type,
+            net.minecraft.world.Container container, net.minecraft.world.level.Level level) {
+        if (type != net.minecraft.world.item.crafting.RecipeType.SMITHING) {
+            return org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.getRecipeFor(manager, type, container, level);
+        }
+        return recipesFor(manager, type, container, level).stream().findFirst();
+    }
+
+    /** The recipes by id 1.19.2 code may see of a type: for smithing only the transform recipes; any other type unchanged. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static java.util.Map smithingAsIn1192(net.minecraft.world.item.crafting.RecipeType type, java.util.Map all) {
+        if (type != net.minecraft.world.item.crafting.RecipeType.SMITHING) return all;
+        java.util.Map out = new java.util.LinkedHashMap();
+        all.forEach((id, r) -> {
+            if (r instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe) out.put(id, r);
+        });
+        return out;
+    }
+
+    /** The recipes 1.19.2 code may see of a type: for smithing only the transform recipes; any other type unchanged. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static java.util.List smithingAsIn1192(net.minecraft.world.item.crafting.RecipeType type, java.util.List all) {
+        if (type != net.minecraft.world.item.crafting.RecipeType.SMITHING) return all;
+        return (java.util.List) all.stream().filter(r -> r instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe).toList();
+    }
+    // --- END ATM8 client gaps
 }

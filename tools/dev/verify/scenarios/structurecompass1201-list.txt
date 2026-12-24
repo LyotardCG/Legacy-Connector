@@ -1,0 +1,25 @@
+# 1.20.1 selection lists that draw their own background, in a real client: 1.20.1's AbstractSelectionList called renderBackground(GuiGraphics)
+# before its rows and lists that draw their own background overrode it; 1.21.1's hook is renderListBackground, and the translation renames the
+# override. Using a Structure Compass while sneaking opens its compass screen with its structure list: the list class must have the renamed override (so the
+# game calls it) and the screen must draw (shot: the list's own background, not the menu list texture). Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 9 1.20.1 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh structurecompass1201-list
+mods: 1.20.1 StructureCompass-1.20.1-2.2.0
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /gamemode survival @s
+cmd /gamerule doMobSpawning false
+cmd /give @s structurecompass:structure_compass
+wait 40
+slot 0
+# the compass opens its screen when used sneaking (the server sends the open message)
+expect ^sneaking$ :: (function(){mc.executeBlocking(function(){mc.options.keyShift.setDown(true);});return 'sneaking';})()
+wait 5
+useitem
+wait 30
+expect ^released$ :: (function(){mc.executeBlocking(function(){mc.options.keyShift.setDown(false);});return 'released';})()
+shot structurecompass1201-list
+expect ^screen CompassScreen list StructureListWidget rows [1-9][0-9]*$ :: (function(){var s=mc.screen;if(s==null)return 'screen none';var L=Java.type('net.minecraft.client.gui.components.AbstractSelectionList');var l=null;var it=s.children().iterator();while(it.hasNext()){var c=it.next();if(c instanceof L){l=c;break;}}return 'screen '+s.getClass().getSimpleName()+' list '+(l==null?'none':l.getClass().getSimpleName()+' rows '+l.children().size());})()
+expect ^override renderListBackground$ :: (function(){var s=mc.screen;var L=Java.type('net.minecraft.client.gui.components.AbstractSelectionList');var it=s.children().iterator();while(it.hasNext()){var c=it.next();if(c instanceof L){var ms=c.getClass().getDeclaredMethods();var o=[];for(var i=0;i<ms.length;i++){var n=ms[i].getName();if(n=='renderListBackground'||n=='renderBackground')o.push(n);}return 'override '+o.join(' ');}}return 'no list';})()
+close
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

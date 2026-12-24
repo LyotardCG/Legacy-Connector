@@ -1,0 +1,10 @@
+# A 1.20.1 mod's worn item adds Lure levels while fishing: a @ModifyExpressionValue of EnchantmentHelper.getFishingSpeedBonus(stack) in
+# FishingRodItem.use. 1.21.1 asks getFishingTimeReduction (seconds, 5 per level): the W row converts the value both ways. A rod cast without the hat
+# makes a hook with lure speed 0; with the hat (default bonus: one level) 100 ticks.
+mods: 1.20.1 artifacts-forge-9.5.16
+mods: 1.20.1 curios-forge-5.14.1
+mods: 1.20.1 cloth-config-11.1.136-forge
+mods: 1.20.1 architectury-9.2.14-forge
+cmd /gamemode survival
+wait 40
+expect LURE before=0 worn=true after=100 :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var I=Java.type('net.minecraft.world.item.Items');var IS=Java.type('net.minecraft.world.item.ItemStack');var H=Java.type('net.minecraft.world.InteractionHand');var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var F=Java.type('net.minecraft.world.entity.projectile.FishingHook').class.getDeclaredField('lureSpeed');F.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);var lvl=p.serverLevel();p.setItemInHand(H.MAIN_HAND,new IS(I.FISHING_ROD));var cast=function(){I.FISHING_ROD.use(lvl,p,H.MAIN_HAND);var h=p.fishing;var v=h==null?'none':F.getInt(h);if(h!=null){h.discard();p.fishing=null;}return v;};var before=cast();var hat=new IS(BI.ITEM.get(RL.parse('artifacts:anglers_hat')));var inv=Java.type('top.theillusivec4.curios.api.CuriosApi').getCuriosInventory(p).resolve().get();inv.getStacksHandler('head').get().getStacks().setStackInSlot(0,hat);var worn=hat.getItem().isEquippedBy(p);var after=cast();return 'LURE before='+before+' worn='+worn+' after='+after;}catch(e){return 'ERR '+e;}}})).join()

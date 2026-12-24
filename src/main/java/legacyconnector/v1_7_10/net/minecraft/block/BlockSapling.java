@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
@@ -31,8 +32,13 @@ public class BlockSapling extends legacyconnector.v1_7_10.net.minecraft.block.Bl
         }
         if (world.isRemote) return;
         super.updateTick(world, x, y, z, random);
-        if (world.getBlock(x, y, z) == this && world.getBlockLightValue(x, y + 1, z) >= 9 && random.nextInt(7) == 0) {
+        if (world.getBlock(x, y, z) != this) return;
+        // a coremod's growth places (CoremodSitesPlants), where the patched 1.7.10 tick had them: ALLOW passes the light check and the chance
+        int asked = CoremodSitesPlants.ask(CoremodSitesPlants.Plant.SAPLING, this, world, x, y, z, random);
+        if (asked == CoremodSitesPlants.ALLOW || asked == CoremodSitesPlants.DEFAULT && world.getBlockLightValue(x, y + 1, z) >= 9 && random.nextInt(7) == 0) {
+            int meta = world.getBlockMetadata(x, y, z);
             markOrGrowMarked(world, x, y, z, random);
+            CoremodSitesPlants.grew(CoremodSitesPlants.Plant.SAPLING, this, world, x, y, z, meta);
         }
     }
 

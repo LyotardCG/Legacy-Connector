@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -70,6 +71,17 @@ class Mc1192JarsTest {
     void exactPinAnd119RangeCount() throws IOException {
         assertEquals(LegacyVersion.V1_19_2, inspect(jar("b.jar", toml("[43,)", null, "[1.19.2]"), null)).sourceVersion);
         assertEquals(LegacyVersion.V1_19_2, inspect(jar("c.jar", toml("[41,)", null, "[1.19,1.20)"), null)).sourceVersion);
+    }
+
+    /** One version whose brackets do not match ("[1.19.2)", Extreme Sound Muffler): that version, not an empty range that no version satisfies. */
+    @Test
+    void singleVersionWithMismatchedBracketsIsThatVersion() throws IOException {
+        assertTrue(LegacyJarInspector.rangeContains("[1.19.2)", new int[] {1, 19, 2}));
+        assertTrue(LegacyJarInspector.rangeContains("(1.19.2]", new int[] {1, 19, 2}));
+        assertFalse(LegacyJarInspector.rangeContains("[1.19.2)", new int[] {1, 20, 1}));
+        assertTrue(LegacyJarInspector.rangeContains("[1.19.2,)", new int[] {1, 20, 1}), "a lower bound with a comma stays open");
+        assertFalse(LegacyJarInspector.rangeContains("[1.19.2,1.20)", new int[] {1, 20, 1}));
+        assertEquals(LegacyVersion.V1_19_2, inspect(jar("d.jar", toml("[43,)", "[43,)", "[1.19.2)"), null)).sourceVersion);
     }
 
     @Test

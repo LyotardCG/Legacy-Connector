@@ -121,7 +121,7 @@ public class LegacyB173BlockEntity extends net.minecraft.world.level.block.entit
         World w = World.mcc$wrap(level);
         te.world = w;
         var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();
-        World previousWorld=minecraft.world;
+        World previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
         try {
             tickAndCommit(()->{
                 try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(w,null);
@@ -135,7 +135,7 @@ public class LegacyB173BlockEntity extends net.minecraft.world.level.block.entit
             org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("b1.7.3 tile entity tick", te, e);
             LOG.error("b1.7.3 tile entity {} at {} failed while ticking; it stops ticking", te.getClass().getName(), worldPosition, e);
         } finally {
-            minecraft.world=previousWorld;
+            legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);
         }
     }
 

@@ -68,9 +68,23 @@ public enum BiomeCategory1182 implements StringRepresentable {
         return NONE;
     }
 
-    /** {@code biome.getBiomeCategory()}. */
+    /** Categories a mod set on a biome (1.18.2's field was writable: Architectury's biome modifications set it); weak, so a biome of a closed world goes. */
+    private static final Map<Biome, BiomeCategory1182> SET = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** {@code biome.getBiomeCategory()} and a read of the {@code biomeCategory} field: the category a mod set, else the one its tags say. */
     public static BiomeCategory1182 of(Biome biome) {
+        if (biome != null && !SET.isEmpty()) {
+            BiomeCategory1182 set = SET.get(biome);
+            if (set != null) return set;
+        }
         return of(Biomes1182.holder(biome));
+    }
+
+    /** A write of the {@code biomeCategory} field: later reads of the biome's category answer it (null: back to its tags). */
+    public static void set(Biome biome, BiomeCategory1182 category) {
+        if (biome == null) return;
+        if (category == null) SET.remove(biome);
+        else SET.put(biome, category);
     }
 
     @SafeVarargs

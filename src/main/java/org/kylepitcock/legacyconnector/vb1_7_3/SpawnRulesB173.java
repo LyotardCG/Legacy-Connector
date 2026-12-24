@@ -124,6 +124,10 @@ public final class SpawnRulesB173 {
     }
     static void contribute(Map<String,Supplier<byte[]>> out,List<Entry> entries,Function<Class<?>,ResourceLocation> resolve,
             Function<Biome,List<String>> biomeKeys) {
+        contribute(out,entries,resolve,biomeKeys,SpawnRulesB173::hostedType);
+    }
+    static void contribute(Map<String,Supplier<byte[]>> out,List<Entry> entries,Function<Class<?>,ResourceLocation> resolve,
+            Function<Biome,List<String>> biomeKeys,Function<Class<?>,EntityType<?>> hosts) {
         int index=0;
         for(Entry entry:entries) {
             boolean vanilla=vanillaType(entry.type)!=null;
@@ -137,15 +141,20 @@ public final class SpawnRulesB173 {
                 ids.addAll(modern);
             }
             if(unsupported||ids.isEmpty())continue;
-            EntityType<?> host=hostedType(entry.type);
-            if(host!=null&&host.getCategory()!=entry.group.mcc$modern()) {
-                warn("Beta spawn category "+entry.group+" does not match admitted host "+id+"; entry omitted");continue;
+            // Beta put an entry in the list its request named, whatever the class (a mod's monsters in CREATURE), and counted it by class:
+            // the entry goes into that category's list (the scheduler reads it there, the census counts the host by its ancestry). NeoForge's
+            // add_spawns files a spawner under its type's own category, so such an entry takes the layer's modifier, which names the list. Only
+            // a MISC host has no place: SpawnerData turns a MISC type into a pig.
+            EntityType<?> host=hosts.apply(entry.type);
+            if(host!=null&&host.getCategory()==net.minecraft.world.entity.MobCategory.MISC) {
+                warn("Beta spawn entry for "+id+" omitted: its host has the MISC category, which no spawn list takes");continue;
             }
             String suffix=id.getNamespace()+"_"+id.getPath().replace('/','_')+"_"+(index++);
             String biomes=entry.biomes.size()==Biome.mcc$standardBiomes().size()&&entry.biomes.containsAll(Biome.mcc$standardBiomes())
                     ?"#minecraft:is_overworld":LegacyEntitySpawns.biomeTag(out,"beta_spawn_"+suffix,ids);
             JsonObject modifier=new JsonObject();modifier.addProperty("biomes",biomes);
-            if(vanilla||custom||entry.weight<0){
+            boolean otherList=host!=null&&host.getCategory()!=entry.group.mcc$modern();
+            if(vanilla||custom||otherList||entry.weight<0){
                 modifier.addProperty("type","legacyconnector:beta_spawn_override");modifier.addProperty("entity",id.toString());
                 modifier.addProperty("category",entry.group.mcc$modern().getName());modifier.addProperty("weight",Math.max(0,entry.weight));
                 byte[] json=modifier.toString().getBytes(StandardCharsets.UTF_8);

@@ -20,7 +20,9 @@ public final class ContentKeys {
             case V1_7_10:
             case V1_4_7:
             case V1_5_2:
-            case V1_6_4: {
+            case V1_6_4:
+            case V1_2_5:
+            case V1_3_2: {
                 var item = ItemBridge.legacyItemOf(stack);
                 if (item == null) return Optional.empty();
                 String name = ItemBridge.nameOf(item);
@@ -30,6 +32,8 @@ public final class ContentKeys {
                 return Optional.empty(); // Forge port: Beta 1.7.3 is not hosted
             case V1_12_2:
             case V1_11_2:
+            case V1_9_4:
+            case V1_8_9:
             default: {
                 var legacy = Convert.standIn1122(stack);
                 if (legacy.isEmpty()) return Optional.empty();

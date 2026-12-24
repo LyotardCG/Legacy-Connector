@@ -34,6 +34,32 @@ class ReflectiveAdapters1201Test {
     }
 
     @Test
+    void reshapedEntityMethodsHaveStandIns() {
+        var living = net.minecraft.world.entity.LivingEntity.class;
+        Method updated = Round7Compat.findMethod(living, "onEffectUpdated", net.minecraft.world.effect.MobEffectInstance.class, boolean.class);
+        assertTrue(ReflectiveAdapters1201.isAdapter(updated));
+        Method loot = Round7Compat.findMethod(living, "dropAllDeathLoot", net.minecraft.world.damagesource.DamageSource.class);
+        assertTrue(ReflectiveAdapters1201.isAdapter(loot));
+        Method raw = Round7Compat.findMethod(net.minecraft.world.entity.projectile.ThrowableItemProjectile.class, "getItemRaw");
+        assertTrue(ReflectiveAdapters1201.isAdapter(raw));
+    }
+
+    @Test
+    void forgesPrivateConfigDataFieldHasAStandIn() throws Exception {
+        // Kiwi loads its config files itself and writes them to ModConfig.configData before handing them to the spec
+        java.lang.reflect.Field field = legacyconnector.v1_20_1.Early1201.classGetDeclaredField(ModConfig.class, "configData");
+        assertTrue(ForgeConfigInternals1201.isStandIn(field));
+        assertEquals(field, Round7Compat.findField(ModConfig.class, "configData"));
+        // no config: nothing to store or read, and no failure
+        legacyconnector.v1_20_1.Early1201.fieldSet(field, null, CommentedConfig.inMemory());
+        assertNull(legacyconnector.v1_20_1.Early1201.fieldGet(field, null));
+        assertNull(ForgeConfigInternals1201.configData, "the stand-in itself is never written");
+        // the childConfig stand-in still answers childConfig
+        java.lang.reflect.Field child = ForgeConfigInternals1201.childConfigField();
+        assertNull(legacyconnector.v1_20_1.Early1201.fieldGet(child, null));
+    }
+
+    @Test
     void invokeHandsTheReceiverToTheStandInFirst() throws Exception {
         Method set = ReflectiveAdapters1201.find(ModConfig.class, "setConfigData", CommentedConfig.class);
         // a null config is ignored by the stand-in; a wrong argument layout would throw IllegalArgumentException
@@ -52,6 +78,17 @@ class ReflectiveAdapters1201Test {
                 net.neoforged.neoforge.registries.RegisterEvent.class);
         assertTrue(ReflectiveAdapters1201.isAdapter(update));
         assertNull(ForgeApi1201.methodInvoke(update, null, (Object) null));
+    }
+
+    @Test
+    void forgesPrivateOpenConfigHasAStandIn() throws Exception {
+        // a server config reset (delete the file, open it again) looks up Forge's ConfigTracker.openConfig(ModConfig, Path); FML 4's takes a third path
+        Method open = legacyconnector.v1_20_1.Early1201.classGetDeclaredMethod(net.neoforged.fml.config.ConfigTracker.class, "openConfig", ModConfig.class,
+                Path.class);
+        assertTrue(ReflectiveAdapters1201.isAdapter(open));
+        assertEquals(3, open.getParameterCount(), "takes the null receiver of the static call first");
+        // FML 4's own three-argument method, which the stand-in calls, is still there
+        assertNotNull(net.neoforged.fml.config.ConfigTracker.class.getDeclaredMethod("openConfig", ModConfig.class, Path.class, Path.class));
     }
 
     @Test

@@ -67,6 +67,21 @@ class CoremodAdditionMixinsTest {
     }
 
     @Test
+    void overrideTheShimDeclaresIsNotCopiedBesideAnInterface() {
+        // a coremod adds an interface with its accessors and, beside them, an override of a game method the shim class implements itself
+        ClassNode after = extended();
+        MethodNode override = new MethodNode(Opcodes.ACC_PROTECTED, "func_76590_a", "()V", null, null);
+        override.visitInsn(Opcodes.RETURN);
+        after.methods.add(override);
+        ClassNode mixin = CoremodAdditionMixins.mixin(chunk(), after, "mcc_coremod/j1/", Set.of("mod/IExtraChunkData"), new HashSet<>(), false, true,
+                n -> n.equals("func_76590_a"));
+        assertNotNull(mixin);
+        assertEquals(List.of("mod/IExtraChunkData"), mixin.interfaces);
+        assertEquals(2, mixin.methods.size());
+        for (MethodNode m : mixin.methods) assertTrue(!m.name.equals("func_76590_a"), "the shim's own method would be overwritten");
+    }
+
+    @Test
     void interfaceOfNoJarClassIsLeftAlone() {
         assertNull(CoremodAdditionMixins.mixin(chunk(), extended(), "mcc_coremod/j1/", Set.of(), new HashSet<>()));
     }
@@ -126,5 +141,29 @@ class CoremodAdditionMixinsTest {
         assertEquals(Hierarchy.Lookup.FOUND, hierarchy.resolveMethod("mod/MyChunk", "mod$rowSize", "()I"));
         assertEquals(Integer.valueOf(Opcodes.ACC_PUBLIC), hierarchy.resolvedMethodAccess("mod/MyChunk", "mod$rowSize", "()I"));
         assertEquals(Hierarchy.Lookup.MISSING_MEMBER, hierarchy.resolveMethod(CHUNK, "mod$other", "()I"));
+    }
+
+    @Test
+    void anotherJarsCallOfAnInterfaceAccessorLinks() {
+        // Player API 1.6.4 adds IClientPlayer and its accessors to the client player; Smart Moving calls getMcField on the player class itself
+        org.objectweb.asm.tree.ClassNode before = new org.objectweb.asm.tree.ClassNode();
+        before.name = "net/minecraft/client/entity/EntityPlayerSP";
+        before.superName = "java/lang/Object";
+        org.objectweb.asm.tree.ClassNode after = new org.objectweb.asm.tree.ClassNode();
+        after.name = before.name;
+        after.superName = before.superName;
+        after.interfaces.add("api/player/client/IClientPlayer");
+        after.methods.add(new org.objectweb.asm.tree.MethodNode(org.objectweb.asm.Opcodes.ACC_PUBLIC, "getMcField", "()Lnet/minecraft/client/Minecraft;", null, null));
+        after.methods.add(new org.objectweb.asm.tree.MethodNode(org.objectweb.asm.Opcodes.ACC_PRIVATE, "hidden", "()V", null, null));
+        String owner = "legacyconnector/v1_7_10/net/minecraft/client/entity/EntityPlayerSP";
+        try {
+            CoremodAdditionMixins.record("1.6.4", java.util.List.of(new CoremodHookScan.Change("api.player.forge.PlayerAPITransformer", before.name, false, before, after)));
+            org.junit.jupiter.api.Assertions.assertTrue(CoremodAdditionMixins.addedThroughInterface(owner, "getMcField()Llegacyconnector/v1_7_10/net/minecraft/client/Minecraft;"));
+            org.junit.jupiter.api.Assertions.assertFalse(CoremodAdditionMixins.addedThroughInterface(owner, "hidden()V"));
+            org.junit.jupiter.api.Assertions.assertFalse(CoremodAdditionMixins.addedThroughInterface("legacyconnector/v1_7_10/net/minecraft/client/Minecraft", "getMcField()Llegacyconnector/v1_7_10/net/minecraft/client/Minecraft;"));
+        } finally {
+            CoremodAdditionMixins.clear();
+        }
+        org.junit.jupiter.api.Assertions.assertFalse(CoremodAdditionMixins.addedThroughInterface(owner, "getMcField()Llegacyconnector/v1_7_10/net/minecraft/client/Minecraft;"));
     }
 }

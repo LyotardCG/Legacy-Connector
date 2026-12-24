@@ -145,6 +145,7 @@ public final class LiveStacks1122 {
             }
             if (slots == null) map.put(owner, slots = new java.util.HashMap<>());
             slots.put(key, new Entry(slot, stack, slot.get()));
+            stack.mcc$shareCaps(slot.get());
         }
     }
 
@@ -167,7 +168,12 @@ public final class LiveStacks1122 {
                 if (now <= 0) e.slot.set(net.minecraft.world.item.ItemStack.EMPTY);
                 else current.setCount(Math.min(now, current.getMaxStackSize()));
             } else if (untouched) {
-                e.slot.set(Stacks1122.toModern(e.legacy));
+                var replacement = Stacks1122.toModern(e.legacy);
+                e.slot.set(replacement);
+                // Forge kept one ItemStack object (and its capability data) while a mod changed its tag in place; the replacement stack
+                // takes over the capability providers of the one it replaces (a mob's weapon forgot that it was held after every tick)
+                legacyconnector.v1_12_2.net.minecraft.item.ItemStack.mcc$moveCaps(current, replacement);
+                e.legacy.mcc$shareCaps(replacement);
             }
         } catch (RuntimeException | LinkageError ex) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Stacks").debug("Writing a legacy stack back failed: {}", ex.toString());
@@ -189,12 +195,33 @@ public final class LiveStacks1122 {
             if (map.isEmpty()) return;
             for (var slots : map.values()) all.addAll(slots.values());
             map.clear();
-            for (Entry e : all) flush(e);
+            for (Entry e : all) {
+                flush(e);
+                keepLive(e);
+            }
+        }
+    }
+
+    /**
+     * A forgotten stack that legacy code may still hold (a container made when its GUI opened keeps {@code player.getHeldItemMainhand()}
+     * and writes its contents into that stack's tag on every later click, as 1.12's slot held that very object) becomes a live view of the
+     * modern stack its slot still holds: later changes to it reach that stack ({@link Stacks1122#flushViews()}) instead of a detached copy.
+     */
+    private static void keepLive(Entry e) {
+        try {
+            var now = e.slot.get();
+            if (now == e.modern && !now.isEmpty() && e.legacy != ItemStack.EMPTY && e.legacy.mcc$backing() == null
+                    && !e.legacy.isEmpty()) e.legacy.mcc$bind(now);
+        } catch (RuntimeException | LinkageError ex) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Stacks").debug("Keeping a legacy stack live failed: {}", ex.toString());
         }
     }
 
     /** Flushes each side at the end of each of its level ticks. */
     public static void register(net.minecraftforge.eventbus.api.IEventBus game) {
-        game.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent.Post e) -> flushAll(e.getLevel().isClientSide() ? CLIENT : SERVER));
+        game.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent.Post e) -> {
+            flushAll(e.getLevel().isClientSide() ? CLIENT : SERVER);
+            Stacks1122.flushViews();
+        });
     }
 }

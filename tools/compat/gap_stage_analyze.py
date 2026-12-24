@@ -16,6 +16,7 @@ the transitions are A, B, C). Class a = a pure rename/move exists (a table row),
 the whole chain is "D": present unchanged in 1.20.1, the layer's own 1.20.1 -> 1.21.1 work (or a gap of the layer). F = Forge API (diffed with --forge when given),
 n = not a Minecraft member (mod, library), u = member of a class that exists but is in no list (synthesised).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, importlib.util, pathlib, re, sys, zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent

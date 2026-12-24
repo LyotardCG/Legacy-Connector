@@ -1,0 +1,37 @@
+# Advanced Lightsabers 1.2.2 (1.7.10, in <test jars>/coremods-1710-lf): the blade shows in its crystal's colour. The mod's coremod skips 1.7.10's own
+# glColor calls in vanilla GUI and render methods while it draws a blade (so vanilla code does not reset the colour); those methods do not exist on
+# 1.21.1, so the layer places none of these hooks. This checks that nothing is lost by that: a red and a green saber from the mod's creative list,
+# ignited, held in first person; the screenshots show each blade in its own colour (compare lightsaber-red and lightsaber-green).
+#
+# Second part (any 1.7.10 jar would do; it shares this mod set): 1.7.10 world drawing's alpha test and fog, plain and under a shader pack (LegacyFixedFunction pack types, IrisFixedState). Each frame after the
+# entities, inside a 1.7.10 world render context (as a RenderWorldLastEvent handler draws), two walls are drawn with the shim's GL11 and Tessellator,
+# untextured, 4 blocks ahead: (A) red, glAlphaFunc(GL_GREATER, 0.5), its upper quad of colour alpha 0.3 (dropped by the test) and its lower quad of
+# alpha 0.7 (kept); (B) yellow, GL_FOG on with linear fog from 0 to 1 block, blue, so fully fogged to blue. Plain (NOPERF=1) the fixed-function programs
+# draw them; with Iris and the test pack tools/dev/verify/shaderpacks/lc-fixed-state-probe (copied into the game directory's shaderpacks/,
+# config/iris.properties choosing it) the pack's program reads alphaTestRef and the fog uniforms and must give the same result ("exact"); a pack whose
+# program reads neither (Complementary Reimagined r5.10.1) is only checked for no crash ("pack-own").
+#   NOPERF=1 SEARCH_EXTRA=<folder with the 1.7.10 coremod jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh lightsabers1710-blade
+#   JAR_ROOT=<root with run-perfmods> SEARCH_EXTRA=<...> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh lightsabers1710-blade
+mods: 1.7.10 AdvancedLightsabers-1.7.10
+cmd /fill -6 148 -12 6 148 6 minecraft:stone
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 18000
+cmd /tp @s 0.5 149 4.5 180 0
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+expect ^sabers [1-9][0-9]* red [0-9.]+,[0-9.]+,[0-9.]+ green [0-9.]+,[0-9.]+,[0-9.]+ held true active true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var item=C.forName('com.fiskmods.lightsabers.common.item.ModItems',true,L).getField('lightsaber').get(null);var LD=C.forName('com.fiskmods.lightsabers.common.lightsaber.LightsaberData',true,L);var IB=C.forName('com.fiskmods.lightsabers.common.item.ItemLightsaberBase',true,L);var list=new java.util.ArrayList();item.getSubItems(item,null,list);var red=null,green=null,rs=-9,gs=-9,rc=null,gc=null;for(var i=0;i<list.size();i++){var s=list.get(i);var c=LD.getMethod('get',s.getClass()).invoke(null,s).getRGB(s);var r=c[0]-c[1]-c[2],g=c[1]-c[0]-c[2];if(r>rs){rs=r;red=s;rc=c;}if(g>gs){gs=g;green=s;gc=c;}}var set=IB.getMethod('setActive',red.getClass(),Java.type('java.lang.Boolean').TYPE);set.invoke(null,red,true);set.invoke(null,green,true);Java.type('java.lang.System').getProperties().put('lc.test.saber.green',green.mcc$modern());var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').MAIN_HAND,red.mcc$modern());var f=function(c){return c[0].toFixed(2)+','+c[1].toFixed(2)+','+c[2].toFixed(2);};out='sabers '+list.size()+' red '+f(rc)+' green '+f(gc)+' held '+!p.getMainHandItem().isEmpty()+' active '+IB.getMethod('isActive',red.getClass()).invoke(null,Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack').mcc$wrap(p.getMainHandItem()));}catch(e){out='error '+e;}});out
+wait 40
+shot lightsaber-red
+expect ^green held true$ :: var out='not run';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').MAIN_HAND,Java.type('java.lang.System').getProperties().get('lc.test.saber.green'));out='green held '+!p.getMainHandItem().isEmpty();}catch(e){out='error '+e;}});out
+wait 40
+shot lightsaber-green
+logabsent A coremod hook failed
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /time set 6000
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^drawing$ :: (function(){ var RC=Java.type('org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext'); var GL=Java.type('legacyconnector.v1_7_10.org.lwjgl.opengl.GL11'); var T=Java.type('legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator').instance; var PS=Java.type('com.mojang.blaze3d.vertex.PoseStack'); var LT=Java.type('net.minecraft.client.renderer.LightTexture'); var OT=Java.type('net.minecraft.client.renderer.texture.OverlayTexture'); var blue=Java.type('org.lwjgl.BufferUtils').createFloatBuffer(4); blue.put(Java.to([0.0, 0.0, 1.0, 1.0], 'float[]')); blue.flip(); var Stage=Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent$Stage'); function quad(x0, x1, y0, y1, r, g, b, a) { T.startDrawingQuads(); T.setColorRGBA_F(r, g, b, a); T.addVertex(x1, y0, 4); T.addVertex(x0, y0, 4); T.addVertex(x0, y1, 4); T.addVertex(x1, y1, 4); T.addVertex(x1, y1, 4); T.addVertex(x0, y1, 4); T.addVertex(x0, y0, 4); T.addVertex(x1, y0, 4); T.draw(); } Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').NORMAL, false, Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent').class, new (Java.type('java.util.function.Consumer'))({accept: function(e){ if (e.getStage() !== Stage.AFTER_ENTITIES) return; var buffers=mc.renderBuffers().bufferSource(); RC.beginWorld(new PS(), buffers, LT.FULL_BRIGHT, OT.NO_OVERLAY); try { GL.glDisable(0x0DE1); GL.glDisable(0x0B44); GL.glEnable(0x0BC0); GL.glAlphaFunc(0x0204, 0.5); quad(-3.2, -1.2, 0.2, 2.0, 1.0, 0.0, 0.0, 0.3); quad(-3.2, -1.2, -2.0, -0.2, 1.0, 0.0, 0.0, 0.7); GL.glAlphaFunc(0x0204, 0.1); GL.glEnable(0x0B60); GL.glFogi(0x0B65, 0x2601); GL.glFogf(0x0B63, 0.0); GL.glFogf(0x0B64, 1.0); GL.glFog(0x0B66, blue); quad(-1.0, 1.0, -2.0, 2.0, 1.0, 1.0, 0.0, 1.0); GL.glDisable(0x0B60); GL.glEnable(0x0DE1); GL.glEnable(0x0B44); } finally { RC.end(); buffers.endBatch(); } }})); mc.options.hideGui=true; return 'drawing'; })()
+wait 20
+shot fixed1710-pack
+expect ^(exact alpha top [0-9]{1,2} bottom [1-9][0-9]{3,} fog yellow [0-9]{1,2} blue [1-9][0-9]{3,}|pack-own alpha top [0-9]+ bottom [0-9]+ fog yellow [0-9]+ blue [0-9]+) reads (-1|[0-9]+)$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), top=0, bottom=0, yellow=0, blue=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var R=c&255, G=(c>>8)&255, B=(c>>16)&255; if (R > 60 && R > 2*G && R > 2*B) { if (y < h/2 - 2) top++; else if (y > h/2 + 2) bottom++; } else if (R > 80 && G > 80 && B < R/2 && B < G/2) yellow++; else if (B > 60 && B > 2*R && B > 2*G) blue++; } var pack=Java.type('org.kylepitcock.legacyconnector.compat.IrisState').compatPack(); var mask=pack ? Java.type('org.kylepitcock.legacyconnector.compat.IrisFixedState').readMask() : -1; return (mask == -1 || (mask & 5) == 5 ? 'exact' : 'pack-own') + ' alpha top ' + top + ' bottom ' + bottom + ' fog yellow ' + yellow + ' blue ' + blue + ' reads ' + mask; } finally { img.close(); } })()

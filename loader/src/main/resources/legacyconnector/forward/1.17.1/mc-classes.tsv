@@ -1,6 +1,5 @@
 # Class renames and moves (old TAB new TAB provenance). Provenance: gen = emitted by tools/dev/version_index.py emit (replaced on every run),
 # hand = curated; a hand row for the same old name wins over a generated one.
-net/minecraft/core/RegistryAccess$RegistryHolder	net/minecraft/core/RegistryAccess$RegistryEntry	gen
 net/minecraft/resources/RegistryReadOps	net/minecraft/resources/RegistryOps	gen
 net/minecraft/resources/RegistryReadOps$ReadCache	net/minecraft/resources/RegistryLoader$ReadCache	gen
 net/minecraft/util/datafix/fixes/BedBlockEntityInjecter	net/minecraft/util/datafix/fixes/ChunkBedBlockEntityInjecterFix	gen
@@ -21,6 +20,9 @@ net/minecraft/world/level/levelgen/feature/structures/StructurePoolElement	net/m
 net/minecraft/world/level/levelgen/feature/structures/StructurePoolElementType	net/minecraft/world/level/levelgen/structure/pools/StructurePoolElementType	gen
 net/minecraft/world/level/levelgen/feature/structures/StructureTemplatePool	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	gen
 net/minecraft/world/level/levelgen/feature/structures/StructureTemplatePool$Projection	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection	gen
+# the registry holder of 1.16/1.17 (RegistryAccess.builtin(), registryOrThrow) is a registry access, as stage A1 renames it for 1.16.5 jars; the generated
+# row named RegistryAccess$RegistryEntry, which on 1.21.1 is an unrelated (key, registry) record (Mc1201TablesAuditTest.stagesA1AndA2RenameAClassAlike)
+net/minecraft/core/RegistryAccess$RegistryHolder	net/minecraft/core/RegistryAccess	hand
 # tags (Tags1171): 1.18 replaced Tag by TagKey; 1.17's tag types become layer stand-ins over the host registries' tags
 net/minecraft/tags/Tag	org/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171	hand
 net/minecraft/tags/Tag$Named	org/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171$Named	hand
@@ -32,6 +34,13 @@ net/minecraft/world/level/TickList	org/kylepitcock/legacyconnector/v1_17_1/migra
 # 1.17 worldgen (org/kylepitcock/legacyconnector/v1_17_1/world): decorators, block placers, the 1.17 random patch and flower feature
 net/minecraft/world/level/levelgen/feature/Decoratable	org/kylepitcock/legacyconnector/v1_17_1/world/Decoratable1171	hand
 net/minecraft/world/level/levelgen/placement/ConfiguredDecorator	org/kylepitcock/legacyconnector/v1_17_1/world/ConfiguredDecorator1171	hand
+# 1.18 split the controls screen: 1.17's ControlsScreen (the key binding list) became KeyBindsScreen, ControlList KeyBindsList; ControlsScreen is a
+# new options screen with a button to it (session mc1165-fc-screens, 2026-12-18)
+net/minecraft/client/gui/screens/controls/ControlsScreen	net/minecraft/client/gui/screens/controls/KeyBindsScreen	hand
+net/minecraft/client/gui/screens/controls/ControlList	net/minecraft/client/gui/screens/controls/KeyBindsList	hand
+net/minecraft/client/gui/screens/controls/ControlList$Entry	net/minecraft/client/gui/screens/controls/KeyBindsList$Entry	hand
+net/minecraft/client/gui/screens/controls/ControlList$KeyEntry	net/minecraft/client/gui/screens/controls/KeyBindsList$KeyEntry	hand
+net/minecraft/client/gui/screens/controls/ControlList$CategoryEntry	net/minecraft/client/gui/screens/controls/KeyBindsList$CategoryEntry	hand
 net/minecraft/world/level/levelgen/placement/FeatureDecorator	org/kylepitcock/legacyconnector/v1_17_1/world/FeatureDecorator1171	hand
 net/minecraft/world/level/levelgen/feature/configurations/DecoratorConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/DecoratorConfiguration1171	hand
 net/minecraft/world/level/levelgen/feature/configurations/NoneDecoratorConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/NoneDecoratorConfiguration1171	hand
@@ -45,6 +54,7 @@ net/minecraft/world/level/levelgen/feature/blockplacers/BlockPlacer	org/kylepitc
 net/minecraft/world/level/levelgen/feature/blockplacers/SimpleBlockPlacer	org/kylepitcock/legacyconnector/v1_17_1/world/SimpleBlockPlacer1171	hand
 net/minecraft/world/level/levelgen/feature/blockplacers/DoublePlantPlacer	org/kylepitcock/legacyconnector/v1_17_1/world/DoublePlantPlacer1171	hand
 net/minecraft/world/level/levelgen/feature/blockplacers/ColumnPlacer	org/kylepitcock/legacyconnector/v1_17_1/world/ColumnPlacer1171	hand
+net/minecraft/world/level/levelgen/feature/blockplacers/BlockPlacerType	org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacerType1171	hand
 net/minecraft/world/level/levelgen/feature/configurations/RandomPatchConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/RandomPatchConfiguration1171	hand
 net/minecraft/world/level/levelgen/feature/configurations/RandomPatchConfiguration$GrassConfigurationBuilder	org/kylepitcock/legacyconnector/v1_17_1/world/RandomPatchConfiguration1171$GrassConfigurationBuilder	hand
 net/minecraft/world/level/levelgen/feature/AbstractFlowerFeature	org/kylepitcock/legacyconnector/v1_17_1/world/AbstractFlowerFeature1171	hand
@@ -66,3 +76,47 @@ net/minecraft/world/level/levelgen/placement/TopSolidHeightMapDecorator	org/kyle
 net/minecraft/resources/RegistryLookupCodec	org/kylepitcock/legacyconnector/v1_17_1/world/RegistryLookupCodec1171	hand
 # 1.16/1.17 WeightedConfiguredFeature (a random selector's weighted entry; 1.16 ConfiguredRandomFeatureList): 1.18's WeightedPlacedFeature (Features1171.weighted)
 net/minecraft/world/level/levelgen/feature/WeightedConfiguredFeature	net/minecraft/world/level/levelgen/feature/WeightedPlacedFeature	hand
+# batch wide-rows (scheduled ticks, ServerTickList1171): 1.16/1.17 ServerTickList, EmptyTickList and TickNextTickData; 1.18 LevelTicks and ScheduledTick
+net/minecraft/world/level/ServerTickList	org/kylepitcock/legacyconnector/v1_17_1/migrate/ServerTickList1171	hand
+net/minecraft/world/level/EmptyTickList	org/kylepitcock/legacyconnector/v1_17_1/migrate/EmptyTickList1171	hand
+net/minecraft/world/level/TickNextTickData	org/kylepitcock/legacyconnector/v1_17_1/migrate/TickNextTickData1171	hand
+# worldgen gaps of 2026-12-17: the stronghold placement of structure settings (1.18: a structure set)
+net/minecraft/world/level/levelgen/feature/configurations/StrongholdConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/structure/StrongholdConfiguration1171	hand
+# worldgen gaps of 2026-12-17, server run 2: a vanilla count decorator a mod makes with its own codec
+net/minecraft/world/level/levelgen/placement/CountDecorator	org/kylepitcock/legacyconnector/v1_17_1/world/CountDecorator1171	hand
+net/minecraft/world/level/levelgen/feature/configurations/NoiseDependantDecoratorConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/NoiseDependantDecoratorConfiguration1171	hand
+net/minecraft/world/level/levelgen/placement/NoiseCountFactorDecoratorConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/NoiseCountFactorDecoratorConfiguration1171	hand
+net/minecraft/world/level/levelgen/feature/configurations/DecoratedFeatureConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/DecoratedFeature1171$Config	hand
+net/minecraft/world/level/levelgen/feature/DefaultFlowerFeature	org/kylepitcock/legacyconnector/v1_17_1/world/DefaultFlowerFeature1171	hand
+net/minecraft/network/protocol/game/ClientboundLevelChunkPacket	net/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket	hand
+# round 10 worldgen: 1.16/1.17 vanilla structure feature classes and their starts (VanillaStructureFeature1171 views/subclasses; JigsawFeature1171)
+net/minecraft/world/level/levelgen/feature/JigsawFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/JigsawFeature1171	hand
+net/minecraft/world/level/levelgen/feature/JigsawFeature$FeatureStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/JigsawFeature1171$FeatureStart	hand
+net/minecraft/world/level/levelgen/feature/OceanMonumentFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/OceanMonumentFeature1171	hand
+net/minecraft/world/level/levelgen/feature/OceanMonumentFeature$OceanMonumentStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/OceanMonumentFeature1171$OceanMonumentStart	hand
+net/minecraft/world/level/levelgen/feature/SwamplandHutFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/SwamplandHutFeature1171	hand
+net/minecraft/world/level/levelgen/feature/SwamplandHutFeature$FeatureStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/SwamplandHutFeature1171$FeatureStart	hand
+net/minecraft/world/level/levelgen/feature/WoodlandMansionFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/WoodlandMansionFeature1171	hand
+net/minecraft/world/level/levelgen/feature/WoodlandMansionFeature$WoodlandMansionStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/WoodlandMansionFeature1171$WoodlandMansionStart	hand
+net/minecraft/world/level/levelgen/feature/NetherFortressFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/NetherFortressFeature1171	hand
+net/minecraft/world/level/levelgen/feature/NetherFortressFeature$NetherBridgeStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/NetherFortressFeature1171$NetherBridgeStart	hand
+net/minecraft/world/level/levelgen/feature/StrongholdFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/StrongholdFeature1171	hand
+net/minecraft/world/level/levelgen/feature/StrongholdFeature$StrongholdStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/StrongholdFeature1171$StrongholdStart	hand
+net/minecraft/world/level/levelgen/feature/DesertPyramidFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/DesertPyramidFeature1171	hand
+net/minecraft/world/level/levelgen/feature/DesertPyramidFeature$FeatureStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/DesertPyramidFeature1171$FeatureStart	hand
+net/minecraft/world/level/levelgen/feature/JunglePyramidFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/JunglePyramidFeature1171	hand
+net/minecraft/world/level/levelgen/feature/JunglePyramidFeature$FeatureStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/JunglePyramidFeature1171$FeatureStart	hand
+net/minecraft/world/level/levelgen/feature/EndCityFeature	org/kylepitcock/legacyconnector/v1_17_1/world/structure/EndCityFeature1171	hand
+net/minecraft/world/level/levelgen/feature/EndCityFeature$EndCityStart	org/kylepitcock/legacyconnector/v1_17_1/world/structure/EndCityFeature1171$EndCityStart	hand
+# 1.16/1.17 biome zoomers (1.18: BiomeManager always zooms with the fuzzy offset): stand-ins answering as 1.16's did (BiomeZoomer1171)
+net/minecraft/world/level/biome/BiomeZoomer	org/kylepitcock/legacyconnector/v1_17_1/world/BiomeZoomer1171	hand
+net/minecraft/world/level/biome/FuzzyOffsetBiomeZoomer	org/kylepitcock/legacyconnector/v1_17_1/world/FuzzyOffsetBiomeZoomer1171	hand
+net/minecraft/world/level/biome/FuzzyOffsetConstantColumnBiomeZoomer	org/kylepitcock/legacyconnector/v1_17_1/world/FuzzyOffsetConstantColumnBiomeZoomer1171	hand
+net/minecraft/world/level/biome/NearestNeighborBiomeZoomer	org/kylepitcock/legacyconnector/v1_17_1/world/NearestNeighborBiomeZoomer1171	hand
+# 1.16/1.17 carving mask decorator configuration (1.18: CarvingMaskPlacement with the step; 1.16's probability as the layer's probability filter)
+net/minecraft/world/level/levelgen/placement/CarvingMaskDecoratorConfiguration	org/kylepitcock/legacyconnector/v1_17_1/world/CarvingMaskDecoratorConfiguration1171	hand
+# static tag helpers (round 10, fork A): 1.16/1.17's StaticTagHelper (BlockTags.HELPER, ...) and StaticTags, gone in 1.18: stand-ins over the stage's named tags
+net/minecraft/tags/StaticTagHelper	org/kylepitcock/legacyconnector/v1_17_1/migrate/StaticTagHelper1171	hand
+net/minecraft/tags/StaticTags	org/kylepitcock/legacyconnector/v1_17_1/migrate/StaticTagHelper1171$All	hand
+# registry write ops (round 10, fork A): 1.16/1.17's RegistryWriteOps (encoding against registries) is RegistryOps since 1.18; create(ops, registries) is the 1.19.2 stage's row
+net/minecraft/resources/RegistryWriteOps	net/minecraft/resources/RegistryOps	hand

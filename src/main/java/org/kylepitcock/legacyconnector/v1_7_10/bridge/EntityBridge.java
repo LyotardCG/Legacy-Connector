@@ -108,6 +108,10 @@ public final class EntityBridge {
         return m;
     }
 
+    /** The modern entities whose view this thread is constructing. */
+    private static final ThreadLocal<java.util.Set<net.minecraft.world.entity.Entity>> CREATING =
+            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof org.kylepitcock.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
@@ -122,7 +126,16 @@ public final class EntityBridge {
             remember(modern, view);
             return view;
         }
-        view = create(modern);
+        // while its view is being constructed the entity has none yet: 1.7.10 code run by the constructor (a coremod's constructor insertion,
+        // CoremodConstructorTails) saw the object only as `this`, never through the game (Minecraft.thePlayer was set after the player was
+        // constructed; Smart Moving resets its options when it is still null), and a lookup here would construct another view, endlessly
+        var creating = CREATING.get();
+        if (!creating.add(modern)) return null;
+        try {
+            view = create(modern);
+        } finally {
+            creating.remove(modern);
+        }
         VIEWS.put(modern, view);
         remember(modern, view);
         // Legacy fired EntityConstructing for every entity; mods attach attributes and extended properties here.
@@ -243,7 +256,7 @@ public final class EntityBridge {
         // across a chunk border): 1.7.10 loaded that chunk; the region throws "Requested chunk unavailable". The entity joins the real
         // level on the server thread instead, where its chunk loads as any other entity's would.
         if (target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel) && level instanceof ServerLevel sl
-                && !region.hasChunk(net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockX()),
+                && !org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockX()),
                         net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockZ()))) {
             var e = entity.mcc$entity;
             sl.getServer().execute(() -> {

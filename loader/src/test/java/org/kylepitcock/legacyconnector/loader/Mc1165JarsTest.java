@@ -100,6 +100,17 @@ class Mc1165JarsTest {
     }
 
     @Test
+    void a116BuildThatKeptA115RangeIsA1165Jar() throws IOException {
+        // tgcropesmod 1.16.2: the template's [1.15.2] and Forge [31,) over classes that use AbstractBlock (1.16 only)
+        LegacyJar j = inspect(jar("t.jar", toml("[31,)", "[31,)", "[1.15.2]"), "net/minecraft/block/AbstractBlock"));
+        assertEquals(LegacyVersion.V1_16_5, j == null ? null : j.sourceVersion);
+        assertTrue(j.versionEvidence.contains("net.minecraft.block.AbstractBlock"), j.versionEvidence);
+        // a real 1.15 jar (ServerWorld is 1.14+, no 1.16-only class) stays refused
+        LegacyJar k = inspect(jar("u.jar", toml("[31,)", "[31,)", "[1.15.2]"), "net/minecraft/world/server/ServerWorld"));
+        assertNotEquals(LegacyVersion.V1_16_5, k == null ? null : k.sourceVersion);
+    }
+
+    @Test
     void laterForgeOrMojangNamesAreNot1165() throws IOException {
         assertNotEquals(LegacyVersion.V1_16_5, inspect(jar("d.jar", toml("[37,)", null, null), "net/minecraft/world/level/Level")).sourceVersion);
         assertNotEquals(LegacyVersion.V1_16_5, inspect(jar("e.jar", toml("[36,)", null, null), "net/minecraft/world/level/Level")).sourceVersion);
@@ -132,10 +143,52 @@ class Mc1165JarsTest {
     }
 
     @Test
+    void a1165BuildLabelled117IsA1165Jar() throws IOException {
+        // a 1.16 build uploaded with the next branch's range: the MCP class names decide (1.17 and later never have them)
+        LegacyJar j = inspect(jar("label117.jar", toml("[36,)", "[36,)", "[1.17,1.18)"), "net/minecraft/util/math/BlockPos"));
+        assertEquals(LegacyVersion.V1_16_5, j.sourceVersion);
+        assertTrue(j.versionEvidence.contains("MCP names"), j.versionEvidence);
+        // a real 1.17 jar (Mojang names) stays a 1.17 jar
+        assertNotEquals(LegacyVersion.V1_16_5, sourceOf(inspect(jar("real117.jar", toml("[37,)", "[37,)", "[1.17,1.18)"), "net/minecraft/world/level/Level"))));
+        assertNotEquals(LegacyVersion.V1_16_5, sourceOf(inspect(jar("real117b.jar", toml("[36,)", "[36,)", "[1.17,1.18)"), "net/minecraft/world/level/Level"))));
+    }
+
+    @Test
+    void neoforgeTomlCopyOfA1165ModsTomlIsA1165Jar() throws IOException {
+        // the same mods.toml shipped a second time as neoforge.mods.toml, minecraft pinned to 1.16 ("[1.16-,1.17-)")
+        String text = toml("*", "*", "[1.16-,1.17-)");
+        Path p = dir.resolve("copy.jar");
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(p))) {
+            for (String n : new String[] {"META-INF/mods.toml", "META-INF/neoforge.mods.toml"}) {
+                out.putNextEntry(new ZipEntry(n));
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+            out.putNextEntry(new ZipEntry("example/Example.class"));
+            out.write(exampleClass("net/minecraft/util/text/ITextComponent", null));
+            out.closeEntry();
+        }
+        LegacyJar j = LegacyJarInspector.inspect(p);
+        assertNotNull(j);
+        assertEquals(LegacyVersion.V1_16_5, j.sourceVersion);
+        assertTrue(j.versionEvidence.startsWith("neoforge.mods.toml copies mods.toml"), j.versionEvidence);
+    }
+
+    @Test
     void colorResolverIsNoMojangName() {
         // 1.16 MCP has net/minecraft/world/level/ColorResolver: the one MCP class in a Mojang-named package
         assertEquals(null, Mc1165Jars.mojangIn("net/minecraft/world/level/ColorResolver\n(Lnet/minecraft/world/level/ColorResolver;)I\n"));
         assertEquals("net/minecraft/world/level/", Mc1165Jars.mojangIn("net/minecraft/world/level/ColorResolver\nnet/minecraft/world/level/Level\n"));
+    }
+
+    @Test
+    void aModsOwnExtensionPackageNamedAfterVanillaIsNoMojangName() {
+        // Manifold-style extension classes of a 1.16 mod: mod/extensions/net/minecraft/<vanilla class>/<Ext>
+        assertEquals(null, Mc1165Jars.mojangIn("moe/mod/extensions/net/minecraft/network/chat/Component/TranslatableExt\n"
+                + "(Lmoe/mod/extensions/net/minecraft/world/entity/Entity/PropertyExt;)V\n"));
+        assertEquals("net/minecraft/world/entity/", Mc1165Jars.mojangIn("(Lnet/minecraft/world/entity/Entity;)V\n"));
+        assertEquals("net/minecraft/world/entity/", Mc1165Jars.mojangIn("[Lnet/minecraft/world/entity/Entity;\n"));
+        assertEquals("net/minecraft/world/item/", Mc1165Jars.mojangIn("net/minecraft/world/item/Item\n"));
     }
 
     private static LegacyVersion sourceOf(LegacyJar jar) {

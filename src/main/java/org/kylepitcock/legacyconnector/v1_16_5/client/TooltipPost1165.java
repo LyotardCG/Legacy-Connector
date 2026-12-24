@@ -12,7 +12,12 @@ import net.neoforged.bus.api.Event;
  * can draw over it (icons, bars). NeoForge has no post event; {@link Tooltips1165} posts these at the end of the tooltip's drawing. Forge 37 and later
  * names of the getters are here too, as the forge member tables may give either.
  */
-public abstract class TooltipPost1165 extends Event {
+/*
+ * Forge 36's RenderTooltipEvent.Post (PostBackground, PostText) extended RenderTooltipEvent; a 1.16 jar's RenderTooltipEvent is NeoForge's, so
+ * these extend it too: mod code that hands a post event to a method taking the base event verifies (it failed before). NeoForge's base is
+ * abstract, which its bus does not let anyone listen to, so native listeners see nothing new.
+ */
+public abstract class TooltipPost1165 extends net.neoforged.neoforge.client.event.RenderTooltipEvent {
     private final ItemStack stack;
     private final List<? extends FormattedText> lines;
     private final PoseStack pose;
@@ -26,7 +31,9 @@ public abstract class TooltipPost1165 extends Event {
         Tooltips1165.activate();
     }
 
-    protected TooltipPost1165(ItemStack stack, List<? extends FormattedText> lines, PoseStack pose, int x, int y, Font font, int width, int height) {
+    protected TooltipPost1165(net.minecraft.client.gui.GuiGraphics graphics, List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> components,
+            ItemStack stack, List<? extends FormattedText> lines, PoseStack pose, int x, int y, Font font, int width, int height) {
+        super(stack, graphics, x, y, font, components);
         this.stack = stack;
         this.lines = lines;
         this.pose = pose;

@@ -65,6 +65,7 @@ net/minecraftforge/common/extensions/IForgeItemStack	hasContainerItem()Z	hasCraf
 net/minecraftforge/event/RegisterCommandsEvent	getEnvironment()Lnet/minecraft/commands/Commands$CommandSelection;	getCommandSelection	gen
 net/minecraftforge/event/ServerChatEvent	getFilteredMessage()Ljava/lang/String;	getRawText	gen
 net/minecraftforge/event/ServerChatEvent	getMessage()Ljava/lang/String;	getRawText	gen
+net/minecraftforge/event/ServerChatEvent	getComponent()Lnet/minecraft/network/chat/Component;	getMessage	hand
 net/minecraftforge/event/ServerChatEvent	setComponent(Lnet/minecraft/network/chat/Component;)V	setMessage	gen
 net/minecraftforge/event/ServerChatEvent	setFilteredComponent(Lnet/minecraft/network/chat/Component;)V	setMessage	gen
 net/minecraftforge/event/TagsUpdatedEvent	getTagManager()Lnet/minecraft/core/RegistryAccess;	getRegistryAccess	gen
@@ -73,6 +74,8 @@ net/minecraftforge/event/TickEvent$WorldTickEvent	world	level	gen
 net/minecraftforge/event/brewing/PlayerBrewedPotionEvent	getEntityLiving()Lnet/minecraft/world/entity/LivingEntity;	getEntity	gen
 net/minecraftforge/event/brewing/PlayerBrewedPotionEvent	getPlayer()Lnet/minecraft/world/entity/player/Player;	getEntity	gen
 net/minecraftforge/event/enchanting/EnchantmentLevelSetEvent	getLevel()I	getEnchantLevel	gen
+# Forge 41 renamed the event's world getter (checked against Forge 40.3.12 and 43.5.2)
+net/minecraftforge/event/enchanting/EnchantmentLevelSetEvent	getWorld()Lnet/minecraft/world/level/Level;	getLevel	hand
 net/minecraftforge/event/enchanting/EnchantmentLevelSetEvent	setLevel(I)V	setEnchantLevel	gen
 net/minecraftforge/event/entity/EntityJoinWorldEvent	getWorld()Lnet/minecraft/world/level/Level;	getLevel	gen
 net/minecraftforge/event/entity/EntityLeaveWorldEvent	getWorld()Lnet/minecraft/world/level/Level;	getLevel	gen
@@ -319,3 +322,8 @@ net/minecraftforge/network/simple/SimpleChannel$MessageBuilder	consumer	consumer
 # Forge 40 RegistryObject.of / ofOptional are Forge 41's create / createOptional (same overloads; the entry-class one is a row of mc-calls)
 net/minecraftforge/registries/RegistryObject	of	create	hand
 net/minecraftforge/registries/RegistryObject	ofOptional	createOptional	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemResult()Lnet/minecraft/world/item/ItemStack;	getOutput	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemInput()Lnet/minecraft/world/item/ItemStack;	getLeft	hand
+net/minecraftforge/event/entity/player/AnvilRepairEvent	getIngredientInput()Lnet/minecraft/world/item/ItemStack;	getRight	hand
+# ATM 7 lane (2026-12-18): IItemRenderProperties.DUMMY is IClientItemExtensions.DEFAULT (Forge 41 renamed it with the interface)
+net/minecraftforge/client/IItemRenderProperties	DUMMY	DEFAULT	hand

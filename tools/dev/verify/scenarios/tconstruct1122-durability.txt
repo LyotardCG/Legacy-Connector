@@ -1,0 +1,18 @@
+# #708: Tinkers' Construct 1.12.2 tools keep their damage. A Tinkers tool reads its maximum durability from its stats per stack
+# (getMaxDamage(ItemStack)); its modern item has no durability of its own, and the damage the tool set was lost at every legacy/modern
+# crossing, so no durability bar showed and the stats read full. An iron pickaxe is built with Tinkers' own API and damaged by 10:
+# the damage survives the trip to the modern stack and back, Tinkers counts 10 fewer uses, the durability bar shows, and the modern stack
+# answers the tool's maximum. A pickaxe in the player's hand damaged through a legacy view of that stack changes the stack in the hand.
+#   SEARCH_EXTRA=<folder with TConstruct-1.12.2-2.13.0.183.jar and Mantle-1.12-1.3.3.55.jar> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh tconstruct1122-durability
+mods: 1.12.2 Mantle-1.12
+mods: 1.12.2 TConstruct-1.12.2
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /gamemode survival
+wait 20
+expect ^ROUNDTRIP damage 10 current [0-9]+ of [1-9][0-9]* fewer 10 bar true max [1-9][0-9]*$ :: (function(){var out='not run';mc.executeBlocking(function(){try{var TR=Java.type('slimeknights.tconstruct.library.TinkerRegistry');var TH=Java.type('slimeknights.tconstruct.tools.harvest.TinkerHarvestTools');var TU=Java.type('slimeknights.tconstruct.library.utils.ToolHelper');var S=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122');var L=Java.type('java.util.List');var iron=TR.getMaterial('iron');var tool=TH.pickaxe.buildItem(L.of(iron,iron,iron));var full=TU.getCurrentDurability(tool);tool.setItemDamage(10);var modern=S.toModern(tool);var back=S.fromModern(modern);var cur=TU.getCurrentDurability(back);out='ROUNDTRIP damage '+back.getItemDamage()+' current '+cur+' of '+TU.getMaxDurability(back)+' fewer '+(full-cur)+' bar '+modern.getItem().isBarVisible(modern)+' max '+modern.getMaxDamage();}catch(e){out='error '+e;}});log.info('[tconstruct1122-durability] '+out);return out;})()
+expect ^HAND damage 25 view 25$ :: (function(){var out='not run';server.executeBlocking(function(){try{var TR=Java.type('slimeknights.tconstruct.library.TinkerRegistry');var TH=Java.type('slimeknights.tconstruct.tools.harvest.TinkerHarvestTools');var S=Java.type('org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122');var L=Java.type('java.util.List');var iron=TR.getMaterial('iron');var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').MAIN_HAND,S.toModern(TH.pickaxe.buildItem(L.of(iron,iron,iron))));var held=p.getMainHandItem();var view=S.view(held);view.setItemDamage(25);S.flushViews();out='HAND damage '+p.getMainHandItem().getDamageValue()+' view '+S.view(p.getMainHandItem()).getItemDamage();}catch(e){out='error '+e;}});log.info('[tconstruct1122-durability] '+out);return out;})()
+wait 10
+shot tconstruct1122-durability
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

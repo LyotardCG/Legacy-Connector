@@ -1,0 +1,14 @@
+# Jar folders for tools/dev/verify.sh outside the checkout. Copy to tools/dev/verify/jar-dirs.local (gitignored; a worktree
+# without its own copy reads the main checkout's) and list one absolute folder per line. Spaces in names are fine; '#' starts
+# a comment. Folders are searched after the built-in SEARCH list, recursively, in this order. The picker reads a folder named
+# after a Minecraft version (1.12.2, 1.7.10, 1.6.4, ...) as that version's jars, so keep unlabelled jars of different versions
+# in labelled folders.
+#
+# D:/minecraft-test-jars/1.12.2
+# D:/minecraft-test-jars/1.7.10
+# /mnt/data/legacy test mods/1.6.4
+#
+# Optional: the folder of native 1.21.1 libraries for suite lines `lib <fragment>` (instead of ATM10_MODS) and the ATM 9 mods
+# folder (instead of ATM9_MODS); the environment variables win when set.
+# lib=D:/minecraft-test-jars/lib
+# atm9=D:/minecraft-test-jars/atm9-mods

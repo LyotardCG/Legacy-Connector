@@ -31,6 +31,22 @@ public final class RawGlB173 {
         int[] argb = new int[0];
         int sinkId = -1;
         boolean dirty = true;
+        /** Pixel changes, and the change the last renderer-context snapshot was taken at. */
+        long version = 1, snapshotVersion;
+    }
+
+    /** The pixels a renderer context drew a raw texture with, by its location; the client uploads the newest one before it draws. */
+    public record Snapshot(long version, int width, int height, int[] argb) {}
+    private static final Map<String, Snapshot> SNAPSHOTS = new ConcurrentHashMap<>();
+    private static final String RAW_PATH = "b173_raw/";
+
+    /** The snapshot a renderer-context quad bound by location ({@code legacyconnector:b173_raw/<n>}), or null when it is none of these. */
+    public static Snapshot snapshot(net.minecraft.resources.ResourceLocation location) {
+        if (location == null || !"legacyconnector".equals(location.getNamespace()) || !location.getPath().startsWith(RAW_PATH)) return null;
+        return SNAPSHOTS.get(location.getPath());
+    }
+    public static boolean isRaw(net.minecraft.resources.ResourceLocation location) {
+        return location != null && "legacyconnector".equals(location.getNamespace()) && location.getPath().startsWith(RAW_PATH);
     }
 
     public static int genTexture() {
@@ -40,6 +56,7 @@ public final class RawGlB173 {
     }
 
     public static void deleteTexture(int name) {
+        SNAPSHOTS.remove(RAW_PATH + (name - FIRST_NAME));
         if (TEXTURES.remove(name) != null && bound == name) bound = 0;
     }
 
@@ -48,7 +65,15 @@ public final class RawGlB173 {
         Raw raw = TEXTURES.get(name);
         bound = raw == null ? 0 : name;
         if (raw == null) return false;
-        if (raw.width > 0 && raw.height > 0 && !RendererContextB173.active()) {
+        if (raw.width > 0 && raw.height > 0 && RendererContextB173.active()) {
+            // a HUD or model capture records quads by texture location: the pixels go along as an immutable snapshot
+            String path = RAW_PATH + (name - FIRST_NAME);
+            if (raw.snapshotVersion != raw.version) {
+                SNAPSHOTS.put(path, new Snapshot(raw.version, raw.width, raw.height, raw.argb.clone()));
+                raw.snapshotVersion = raw.version;
+            }
+            RendererContextB173.bind(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", path));
+        } else if (raw.width > 0 && raw.height > 0) {
             if (raw.sinkId < 0) {
                 raw.sinkId = GuiDrawB173.load(image(raw));
                 raw.dirty = false;
@@ -111,6 +136,7 @@ public final class RawGlB173 {
             }
         }
         raw.dirty = true;
+        raw.version++;
     }
 
     /** glTexImage2D on the bound texture: level 0 defines its size and pixels (smaller levels are mipmaps the layer never samples). */
@@ -122,6 +148,7 @@ public final class RawGlB173 {
         raw.argb = new int[width * height];
         if (bytes != null || ints != null) store(raw, 0, 0, width, height, format, bytes, ints);
         raw.dirty = true;
+        raw.version++;
     }
 
     public static void texSubImage(int level, int x, int y, int width, int height, int format, ByteBuffer bytes, IntBuffer ints) {

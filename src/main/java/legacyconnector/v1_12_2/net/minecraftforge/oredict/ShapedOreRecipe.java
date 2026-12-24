@@ -21,6 +21,21 @@ public class ShapedOreRecipe extends ShapedRecipes {
     protected boolean mirrored = true;
     protected ResourceLocation group;
 
+    /** 1.11.2 (no recipe groups): the same recipe without a group, as 1.12's constructors make it for a null group. */
+    public ShapedOreRecipe(Block result, Object... recipe) {
+        this((ResourceLocation) null, new ItemStack(result), recipe);
+    }
+
+    /** 1.11.2, see above. */
+    public ShapedOreRecipe(Item result, Object... recipe) {
+        this((ResourceLocation) null, new ItemStack(result), recipe);
+    }
+
+    /** 1.11.2, see above. */
+    public ShapedOreRecipe(ItemStack result, Object... recipe) {
+        this((ResourceLocation) null, result, recipe);
+    }
+
     public ShapedOreRecipe(ResourceLocation group, Block result, Object... recipe) {
         this(group, new ItemStack(result), recipe);
     }
@@ -95,5 +110,26 @@ public class ShapedOreRecipe extends ShapedRecipes {
         com.google.gson.JsonObject copy = json.deepCopy();
         copy.addProperty("type", "forge:ore_shaped");
         return (ShapedOreRecipe) legacyconnector.v1_12_2.net.minecraftforge.common.crafting.CraftingHelper.getRecipe(copy, context);
+    }
+
+    /** 1.11.2's grid: per slot the stack, the ore's stacks (a list) or null for an empty slot. */
+    public Object[] getInput() {
+        var ings = getIngredients();
+        Object[] out = new Object[ings.size()];
+        for (int i = 0; i < out.length; i++) out[i] = mcc$legacyInput(ings.get(i));
+        return out;
+    }
+
+    /** One 1.12 ingredient as 1.11.2 held it. */
+    static Object mcc$legacyInput(legacyconnector.v1_12_2.net.minecraft.item.crafting.Ingredient ing) {
+        if (ing == null) return null;
+        if (ing instanceof OreIngredient ore) return OreDictionary.getOres(ore.mcc$ore());
+        legacyconnector.v1_12_2.net.minecraft.item.ItemStack[] stacks = ing.getMatchingStacks();
+        if (stacks.length == 0) return null;
+        if (stacks.length == 1) return stacks[0];
+        legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list =
+                legacyconnector.v1_12_2.net.minecraft.util.NonNullList.create();
+        java.util.Collections.addAll(list, stacks);
+        return list;
     }
 }

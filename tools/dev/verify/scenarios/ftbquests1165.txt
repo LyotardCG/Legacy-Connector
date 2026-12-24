@@ -1,0 +1,15 @@
+# 1.16.5 client test (FTB Quests, FTB Library, FTB Teams, Item Filters, Architectury from ATM 6): FTB Library's mixin accessor writes the field
+# Item.craftingRemainingItem, final in 1.21.1 (Java 8 class files let the write through in 1.16); the layer marks such setters @Mutable, so the quest
+# book's item is built and its remainder is itself. (Until Architectury's ClientChatReceivedEvent.getType() call has a row, the client drops on the
+# first chat message after joining and the world steps do not run; the load checks above them do.) Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<dir with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch dir> \
+#     VERIFY_WORLD_TIMEOUT=1200 tools/dev/verify-client.sh ftbquests1165
+mods: 1.16.5 architectury-1.28
+mods: 1.16.5 ftb-library-forge-1605
+mods: 1.16.5 ftb-teams-forge-1605
+mods: 1.16.5 item-filters-forge-1605
+mods: 1.16.5 ftb-quests-forge-1605
+logabsent Update to non-static final field
+logabsent ftbquests cannot run here
+expect ftbquests:book :: String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.get(Java.type('net.minecraft.resources.ResourceLocation').parse('ftbquests:book'))))
+expect ^ftbquests:book$ :: var I = Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM; var r = I.get(Java.type('net.minecraft.resources.ResourceLocation').parse('ftbquests:book')).getCraftingRemainingItem(); r == null ? 'none' : String(I.getKey(r))

@@ -25,7 +25,7 @@ public class ForgeHooks {
     private static final Pattern URL_PATTERN = Pattern.compile("((?:[a-z0-9]{2,}:\\/\\/)?(?:(?:[0-9]{1,3}\\.){3}[0-9]{1,3}|(?:[-\\w_\\.]{1,}\\.[a-z]{2,}?))(?::[0-9]{1,5})?.*?(?=[!\"§ \n]|$))",
             Pattern.CASE_INSENSITIVE);
 
-    private ForgeHooks() {}
+    public ForgeHooks() {}
 
     private static net.minecraft.core.BlockPos pos(BlockPos p) {
         return new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ());
@@ -85,13 +85,26 @@ public class ForgeHooks {
         }
     }
 
+    static {
+        // Forge 1.12 started the list with wheat seeds at weight 10 (mods that read it list them, Just Enough Resources' plant drops)
+        try {
+            seedList.add(new SeedEntry(new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT_SEEDS), 10));
+        } catch (RuntimeException | LinkageError e) {
+            // no items yet: the list stays as mods fill it
+        }
+    }
+
     public static synchronized void mcc$addSeedEntry(ItemStack seed, int weight) {
         seedList.add(new SeedEntry(seed, weight));
     }
 
-    /** A seed broken grass drops (wheat seeds or one a mod added through {@code MinecraftForge.addGrassSeed}). */
-    public static ItemStack getGrassSeed(Random rand, int fortune) {
-        return new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT_SEEDS);
+    /** A seed broken grass drops: Forge's weighted pick from the list (wheat seeds and those mods added through {@code MinecraftForge.addGrassSeed}). */
+    public static synchronized ItemStack getGrassSeed(Random rand, int fortune) {
+        int total = 0;
+        for (var item : seedList) total += item.itemWeight;
+        if (total <= 0) return new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT_SEEDS);
+        var entry = legacyconnector.v1_12_2.net.minecraft.util.WeightedRandom.getRandomItem(rand, seedList, total);
+        return entry instanceof SeedEntry seed ? seed.getStack(rand, fortune) : ItemStack.EMPTY;
     }
 
     public static void onLivingJump(EntityLivingBase entity) {
@@ -364,7 +377,8 @@ public class ForgeHooks {
 
     /**
      * True when a mod canceled the entity's update. An entity in a modern world had its update event posted by the game's own tick
-     * (the event bridge posts {@code LivingUpdateEvent} before every living entity's tick, and skips the tick when it is canceled), so
+     * (the event bridge posts {@code LivingUpdateEvent} before every living entity's tick, a player's at its living tick after the
+     * player's own start of tick, and skips that tick when it is canceled), so
      * only an entity outside the modern game gets it posted here.
      */
     public static boolean onLivingUpdate(EntityLivingBase entity) {

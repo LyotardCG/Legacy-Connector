@@ -59,6 +59,23 @@ public class EventBus implements IEventExceptionHandler {
         BY_ID.put(busID, this);
     }
 
+    /**
+     * Phantom: Forge's private {@code listeners} (registered object -> its handlers). Mods read it by reflection to find another mod's
+     * handler object and unregister it (HBM drops Railcraft's TrailTicker so); a snapshot, see {@link #mcc$get$listeners}.
+     */
+    @Deprecated
+    private java.util.concurrent.ConcurrentHashMap<Object, java.util.ArrayList<IEventListener>> listeners;
+
+    public static java.util.concurrent.ConcurrentHashMap<Object, java.util.ArrayList<IEventListener>> mcc$get$listeners(EventBus bus) {
+        var out = new java.util.concurrent.ConcurrentHashMap<Object, java.util.ArrayList<IEventListener>>();
+        bus.delegate.listenersByOwner().forEach((owner, views) -> {
+            var handlers = new java.util.ArrayList<IEventListener>();
+            for (var view : views) handlers.add(new ASMEventHandler(view, EventPriority.values()[Math.max(0, Math.min(4, 4 - view.priority()))]));
+            out.put(owner, handlers);
+        });
+        return out;
+    }
+
     public void register(Object target) {
         delegate.register(target);
     }
@@ -69,6 +86,7 @@ public class EventBus implements IEventExceptionHandler {
 
     /** @return true if the event was canceled */
     public boolean post(Event event) {
+        if (event instanceof org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossEvent1710 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
         return delegate.post(event);
     }
 
@@ -98,5 +116,14 @@ public class EventBus implements IEventExceptionHandler {
 
     java.util.List<ReflectiveEventBus.ListenerView> mcc$listenersFor(Class<?> eventType) {
         return delegate.listenersFor(eventType);
+    }
+
+    /** A listener added through an event's {@link ListenerList}, dispatched with the bus's own handlers. */
+    void mcc$registerDirect(Object owner, Class<?> eventType, int priority, java.lang.invoke.MethodHandle callback) {
+        delegate.registerDirect(owner, eventType, priority, callback);
+    }
+
+    void mcc$unregisterDirect(Object owner, Class<?> eventType) {
+        delegate.unregisterDirect(owner, eventType);
     }
 }

@@ -31,16 +31,19 @@ class SoftLink1201Test implements Opcodes {
     private static final String SUB = "net/minecraft/world/Sub";
     private static final String GONE = "net/minecraft/world/Removed";
     private static final String OTHER = "othermod/api/Thing";
+    private static final String BUF = "net/minecraft/network/Buf";
 
     @BeforeAll
     static void index() {
         Mc1201Hierarchy.setMinecraftForTests(Map.of(
                 BASE, new String[] {"java/lang/Object"},
                 SUB, new String[] {BASE},
-                "net/minecraft/world/Wide", new String[] {"java/lang/Object"}));
+                "net/minecraft/world/Wide", new String[] {"java/lang/Object"},
+                BUF, new String[] {"io/netty/buffer/ByteBuf"}));
         McMembers1201.setForTests(Map.of(
                 BASE, new McMembers1201.Members(Set.of("<init>()V", "present()I", "tick()V"), Set.of("count:I")),
-                SUB, new McMembers1201.Members(Set.of("<init>()V", "take(L" + BASE + ";)V"), Set.of())));
+                SUB, new McMembers1201.Members(Set.of("<init>()V", "take(L" + BASE + ";)V"), Set.of()),
+                BUF, new McMembers1201.Members(Set.of("<init>()V"), Set.of())));
     }
 
     @AfterAll
@@ -75,6 +78,91 @@ class SoftLink1201Test implements Opcodes {
             if (in.getOpcode() == opcode && (name == null || (in instanceof MethodInsnNode mi && mi.name.equals(name)))) return true;
         }
         return false;
+    }
+
+    private static ClassNode button(String name) {
+        ClassNode b = cls(name, BASE);
+        MethodNode m = new MethodNode(ACC_PUBLIC, "renderButton", "()V", null, null);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new InsnNode(ICONST_1));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, name, "renderBg", "(I)V", false));
+        m.instructions.add(new InsnNode(RETURN));
+        m.maxStack = 2;
+        m.maxLocals = 1;
+        b.methods.add(m);
+        return b;
+    }
+
+    @Test
+    void aMissingInheritedMethodThatTheJarOverridesIsPutOnTheJarsTopClass() {
+        // JourneyMap: Button.renderButton calls this.renderBg (1.19.2 AbstractWidget's hook, gone), the slider subclass overrides it: the call stays
+        // virtual and the jar's top class gets the method, whose body is the stand-in; the override's own super call links to it too
+        ClassNode b = button("mod/Button");
+        ClassNode slider = cls("mod/Slider", "mod/Button");
+        MethodNode o = new MethodNode(ACC_PUBLIC, "renderBg", "(I)V", null, null);
+        o.instructions.add(new VarInsnNode(ALOAD, 0));
+        o.instructions.add(new VarInsnNode(ILOAD, 1));
+        o.instructions.add(new MethodInsnNode(INVOKESPECIAL, "mod/Button", "renderBg", "(I)V", false));
+        o.instructions.add(new InsnNode(RETURN));
+        slider.methods.add(o);
+        SoftLink1201 s = link(b, slider);
+        assertTrue(s.apply(b) > 0);
+        s.apply(slider);
+        assertTrue(b.methods.stream().anyMatch(m -> m.name.equals("renderBg") && m.desc.equals("(I)V") && (m.access & ACC_PUBLIC) != 0), "restored on the top class");
+        MethodNode rb = b.methods.stream().filter(m -> m.name.equals("renderButton")).findFirst().orElseThrow();
+        assertTrue(has(rb, INVOKEVIRTUAL, "renderBg"), "the call stays virtual");
+        assertTrue(has(o, INVOKESPECIAL, "renderBg"), "the override's super call stays");
+        assertTrue(s.stats.missingMethods.isEmpty(), "nothing left unlinked: " + s.stats.missingMethods);
+
+        // without an override in the jar the call site gets the stand-in, as before
+        ClassNode alone = button("mod/Alone");
+        SoftLink1201 s2 = link(alone);
+        s2.apply(alone);
+        MethodNode rb2 = alone.methods.stream().filter(m -> m.name.equals("renderButton")).findFirst().orElseThrow();
+        assertFalse(has(rb2, INVOKEVIRTUAL, "renderBg"));
+        assertEquals(1, alone.methods.size());
+
+        // the jar's own interface answers it (a default or an abstract method): the call links already and nothing is put on the class, which
+        // would shadow the interface's default
+        ClassNode i = cls("mod/HasBg", "java/lang/Object");
+        i.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        i.methods.add(new MethodNode(ACC_PUBLIC, "renderBg", "(I)V", null, null));
+        ClassNode withI = button("mod/WithI");
+        withI.interfaces.add("mod/HasBg");
+        ClassNode sub = cls("mod/WithISub", "mod/WithI");
+        MethodNode so = new MethodNode(ACC_PUBLIC, "renderBg", "(I)V", null, null);
+        so.instructions.add(new InsnNode(RETURN));
+        sub.methods.add(so);
+        SoftLink1201 s3 = link(i, withI, sub);
+        s3.apply(withI);
+        assertEquals(1, withI.methods.size(), "nothing added");
+        assertTrue(has(withI.methods.get(0), INVOKEVIRTUAL, "renderBg"));
+    }
+
+    @Test
+    void aMethodAnotherJarsMixinAddsToAGameClassLinks() {
+        // an add-on calls KubeJS's Player.kjs$getData(), which KubeJS's PlayerMixin declares (no Mixin annotation): the call stays; a member the
+        // peer mixin does not add is still missing
+        var mixin = new org.kylepitcock.legacyconnector.loader.shim.ClassInfo("lib/mixin/BaseMixin", "java/lang/Object", List.of("lib/BaseKJS"), ACC_PUBLIC);
+        mixin.mixinTargets = List.of(BASE);
+        mixin.mixinMethods = Set.of("kjs$data()Ljava/lang/Object;");
+        Mc1201Hierarchy h = new Mc1201Hierarchy().peers(Map.of(mixin.name, mixin));
+        ClassNode c = cls("addon/User", "java/lang/Object");
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "run", "(L" + BASE + ";)V", null, null);
+        c.methods.add(m);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, BASE, "kjs$data", "()Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, BASE, "kjs$other", "()Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(RETURN));
+        h.add(c);
+        SoftLink1201 s = new SoftLink1201(List.of(c), h);
+        s.apply(c);
+        assertTrue(has(m, INVOKEVIRTUAL, "kjs$data"));
+        assertFalse(has(m, INVOKEVIRTUAL, "kjs$other"));
+        assertEquals(Set.of(BASE + ".kjs$other()Ljava/lang/Object;"), s.stats.missingMethods);
     }
 
     @Test
@@ -266,9 +354,6 @@ class SoftLink1201Test implements Opcodes {
         m.visitVarInsn(ALOAD, 0);
         m.visitFieldInsn(GETFIELD, SUB, "gone", "J");
         m.visitInsn(POP2);
-        m.visitVarInsn(ALOAD, 0);
-        m.visitInsn(LCONST_1);
-        m.visitFieldInsn(PUTFIELD, SUB, "gone", "J");
         m.visitInsn(RETURN);
         SoftLink1201 s = link(c);
         assertEquals(1, s.apply(c));
@@ -280,6 +365,63 @@ class SoftLink1201Test implements Opcodes {
         }
         assertTrue(lconst);
         assertFalse(has(m, ATHROW, null));
+        assertFalse(has(m, INVOKESTATIC, "fieldGetJ"), "a field the mod never writes reads the plain default");
+    }
+
+    @Test
+    void missingFieldTheModWritesKeepsItsValueInTheSideStore() {
+        // a screen's layout field 1.21.1 dropped (TitleScreen.copyrightX): set in init(), read in render(); the read gave 0 before
+        ClassNode c = cls("mod/W", "java/lang/Object");
+        MethodNode m = method(c);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitInsn(LCONST_1);
+        m.visitFieldInsn(PUTFIELD, SUB, "gone", "J");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, SUB, "gone", "J");
+        m.visitInsn(POP2);
+        m.visitLdcInsn("x");
+        m.visitFieldInsn(PUTSTATIC, SUB, "label", "Ljava/lang/String;");
+        m.visitFieldInsn(GETSTATIC, SUB, "label", "Ljava/lang/String;");
+        m.visitInsn(POP);
+        m.visitInsn(DCONST_1);
+        m.visitFieldInsn(PUTSTATIC, SUB, "scale", "D");
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        assertTrue(s.apply(c) > 0);
+        assertEquals(Set.of(SUB + ".gone:J", SUB + ".label:Ljava/lang/String;", SUB + ".scale:D"), s.stats.missingFields);
+        for (AbstractInsnNode in : m.instructions) assertFalse(in instanceof FieldInsnNode);
+        for (String call : new String[] {"fieldSetJ", "fieldGetJ", "fieldSetL", "fieldGetL", "fieldSetD"}) assertTrue(has(m, INVOKESTATIC, call), call);
+        assertTrue(s.stats.lines().stream().anyMatch(l -> l.contains("gone") && l.contains("side store")), String.valueOf(s.stats.lines()));
+        // the operand stack still adds up (wide values, the static slot's receiver under the value)
+        m.maxStack = 8;
+        m.maxLocals = Math.max(m.maxLocals, 1);
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier())
+                .analyze(c.name, m));
+    }
+
+    @Test
+    void missingArrayFieldReadsAnEmptyArray() {
+        // 1.18.2's ToastComponent.visible (an array, a List since 1.20): the mod's clear() ran Arrays.fill(visible, null) and threw on null
+        ClassNode c = cls("mod/A", "java/lang/Object");
+        MethodNode m = method(c);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitFieldInsn(GETFIELD, SUB, "visible", "[Lnet/minecraft/world/Base;");
+        m.visitInsn(POP);
+        m.visitFieldInsn(GETSTATIC, SUB, "counts", "[I");
+        m.visitInsn(POP);
+        m.visitFieldInsn(GETSTATIC, SUB, "grid", "[[Ljava/lang/String;");
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        assertTrue(s.apply(c) > 0);
+        java.util.List<String> made = new java.util.ArrayList<>();
+        for (AbstractInsnNode in : m.instructions) {
+            assertFalse(in instanceof FieldInsnNode);
+            assertFalse(in.getOpcode() == ACONST_NULL);
+            if (in instanceof org.objectweb.asm.tree.TypeInsnNode t && t.getOpcode() == ANEWARRAY) made.add(t.desc);
+            if (in instanceof org.objectweb.asm.tree.IntInsnNode i && i.getOpcode() == NEWARRAY) made.add("T" + i.operand);
+        }
+        assertEquals(java.util.List.of(BASE, "T" + T_INT, "[Ljava/lang/String;"), made);
     }
 
     @Test
@@ -473,5 +615,158 @@ class SoftLink1201Test implements Opcodes {
         assertFalse(has(m, INVOKEVIRTUAL, "gone"), "the call became a stand-in");
         assertTrue(s.stats.missingMethods.contains(SUB + ".gone()I"));
         assertTrue(s.stats.mixinSymbols.contains("method " + SUB + ".gone()I"), "kept apart for the report");
+    }
+
+    /**
+     * A game class extending a library class the index does not hold ({@code FriendlyByteBuf extends ByteBuf}): a member whose signature names a game
+     * type cannot be the library's, so it is judged missing; one that names none may be the library's and is left alone.
+     */
+    @Test
+    void gameTypedMemberPastALibrarySuperIsMissing() {
+        ClassNode c = cls("mod/N", "java/lang/Object");
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "run", "(L" + BUF + ";)V", null, null);
+        c.methods.add(m);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitInsn(ACONST_NULL);
+        m.visitMethodInsn(INVOKEVIRTUAL, BUF, "readOld", "(L" + BASE + ";)V", false);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEVIRTUAL, BUF, "readInt", "()I", false);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        s.apply(c);
+        assertTrue(s.stats.missingMethods.stream().anyMatch(x -> x.contains("readOld")), String.valueOf(s.stats.missingMethods));
+        assertTrue(s.stats.missingMethods.stream().noneMatch(x -> x.contains("readInt")), String.valueOf(s.stats.missingMethods));
+        assertTrue(has(m, INVOKEVIRTUAL, "readInt"));
+    }
+
+    @Test
+    void mixinInjectorWithThrowingStandInIsDropped() {
+        ClassNode c = cls("mod/mixin/BrokenInjectorMixin", "java/lang/Object");
+        c.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false);
+        MethodNode m = method(c);
+        m.visitAnnotation("Lorg/spongepowered/asm/mixin/injection/Inject;", false);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKEVIRTUAL, SUB, "gone", "()I", false);
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        SoftLink1201 s = link(c);
+        assertEquals(1, s.apply(c));
+        assertFalse(c.methods.contains(m), "injector with throwing SoftLink stand-in should be dropped");
+        assertTrue(s.stats.mixinSymbols.contains("method " + SUB + ".gone()I"), "missing symbol still reported");
+    }
+
+    @Test
+    void aShimFacadeAboveAModClassDoesNotHideAMissingInheritedMethod() {
+        // a 1.19.2 boss implements the shim's INBTSerializable facade and calls the removed createLootContext on itself: the facade is known
+        // (its own method links), so the inherited call is missing and is stubbed, instead of staying and failing with NoSuchMethodError
+        String facade = "legacyconnector/v1_20_1/net/minecraftforge/common/util/INBTSerializable";
+        ClassNode boss = cls("mod/Boss", BASE);
+        boss.interfaces.add(facade);
+        MethodNode m = new MethodNode(ACC_PUBLIC, "die", "()V", null, null);
+        boss.methods.add(m);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "mod/Boss", "createLootContext", "()Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "mod/Boss", "serializeNBT", "()Ljava/lang/Object;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(RETURN));
+        var info = new org.kylepitcock.legacyconnector.loader.shim.ClassInfo(facade, "java/lang/Object", List.of(), ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT);
+        info.methods.put("serializeNBT()Ljava/lang/Object;", ACC_PUBLIC | ACC_ABSTRACT);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(boss);
+        SoftLink1201 s = new SoftLink1201(List.of(boss), h).shim(new org.kylepitcock.legacyconnector.loader.shim.ShimIndex(Map.of(facade, info)));
+        s.apply(boss);
+        assertFalse(has(m, INVOKEVIRTUAL, "createLootContext"), "the missing inherited method is stubbed");
+        assertTrue(has(m, INVOKEVIRTUAL, "serializeNBT"), "the facade's own method links");
+        assertTrue(s.stats.missingMethods.contains("mod/Boss.createLootContext()Ljava/lang/Object;"));
+    }
+
+    /** Each stubbed symbol keeps the methods that refer to it (and the class, for an interface it drops): the gap report judges them; the sets stay whole. */
+    @Test
+    void theSitesOfEveryStandInAreRecorded() {
+        ClassNode n = cls("mod/Gen", "java/lang/Object");
+        n.interfaces.add(GONE);
+        for (String name : List.of("build", "tick")) {
+            MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, name, "(L" + BASE + ";)V", null, null);
+            m.instructions.add(new VarInsnNode(ALOAD, 0));
+            m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, BASE, "absent", "()V", false));
+            m.instructions.add(new InsnNode(RETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+            n.methods.add(m);
+        }
+        ClassNode other = cls("mod/Other", "java/lang/Object");
+        MethodNode o = new MethodNode(ACC_PUBLIC | ACC_STATIC, "run", "(L" + BASE + ";)V", null, null);
+        o.instructions.add(new VarInsnNode(ALOAD, 0));
+        o.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, BASE, "alsoAbsent", "()V", false));
+        o.instructions.add(new InsnNode(RETURN));
+        o.maxStack = 1;
+        o.maxLocals = 1;
+        other.methods.add(o);
+        SoftLink1201 s = link(n, other);
+        s.apply(other);
+        s.apply(n);
+        assertEquals(Set.of("mod/Gen.build(L" + BASE + ";)V", "mod/Gen.tick(L" + BASE + ";)V"), s.stats.symbolSites.get("method " + BASE + ".absent()V"));
+        assertEquals(Set.of("mod/Other.run(L" + BASE + ";)V"), s.stats.symbolSites.get("method " + BASE + ".alsoAbsent()V"));
+        assertEquals(Set.of("mod/Gen.<class>"), s.stats.symbolSites.get("class " + GONE));
+        assertEquals(Set.of(BASE + ".absent()V", BASE + ".alsoAbsent()V"), s.stats.missingMethods);
+        assertTrue(s.stats.missingClasses.contains(GONE));
+    }
+
+    @Test
+    void aMissingMethodWhoseSuperCallsATableRowAnswersGetsThatBodyQuietly() {
+        // JEI's GuiIconButton calls this.renderBg (1.19.2 AbstractWidget's empty hook) without overriding it: the @special row's helper is the body
+        Mc1201Tables t = new Mc1201Tables();
+        t.calls.put(BASE + ".renderBg(I)V@special", new Mc1201Tables.Call(BASE, "renderBg", "(I)V@special", "helpers/Hooks", "renderBg", null));
+        ClassNode alone = button("mod/QuietButton");
+        SoftLink1201 s = link(alone).tables(t);
+        s.apply(alone);
+        MethodNode rb = alone.methods.stream().filter(m -> m.name.equals("renderButton")).findFirst().orElseThrow();
+        MethodInsnNode hook = null;
+        for (AbstractInsnNode in : rb.instructions) if (in instanceof MethodInsnNode mi && mi.owner.equals("helpers/Hooks")) hook = mi;
+        assertTrue(hook != null && hook.getOpcode() == INVOKESTATIC, "the call is the row's body");
+        assertEquals("(L" + BASE + ";I)V", hook.desc);
+        assertTrue(s.stats.missingMethods.isEmpty(), "not reported as a gap: " + s.stats.missingMethods);
+        for (AbstractInsnNode in : rb.instructions) {
+            assertFalse(in instanceof MethodInsnNode mi && mi.owner.equals(SoftLink1201.RUNTIME), "no reporting stand-in");
+        }
+        // with an override in the jar the dispatch is restored and its body is the row's helper as well
+        ClassNode b = button("mod/Button2");
+        ClassNode slider = cls("mod/Slider2", "mod/Button2");
+        MethodNode o = new MethodNode(ACC_PUBLIC, "renderBg", "(I)V", null, null);
+        o.instructions.add(new InsnNode(RETURN));
+        slider.methods.add(o);
+        SoftLink1201 s2 = link(b, slider).tables(t);
+        s2.apply(b);
+        MethodNode restored = b.methods.stream().filter(m -> m.name.equals("renderBg")).findFirst().orElseThrow();
+        boolean viaHook = false;
+        for (AbstractInsnNode in : restored.instructions) if (in instanceof MethodInsnNode mi && mi.owner.equals("helpers/Hooks")) viaHook = true;
+        assertTrue(viaHook, "the restored method's body is the row's helper");
+        MethodNode rb2 = b.methods.stream().filter(m -> m.name.equals("renderButton")).findFirst().orElseThrow();
+        assertTrue(has(rb2, INVOKEVIRTUAL, "renderBg"), "the call stays virtual");
+    }
+
+    /** A field kept in the side store has its sites recorded too: the write in one method, the read in another (the gap report judges both). */
+    @Test
+    void theSitesOfAStoredFieldAreRecorded() {
+        ClassNode c = cls("mod/Screen", "java/lang/Object");
+        MethodNode init = new MethodNode(ACC_PUBLIC | ACC_STATIC, "init", "(L" + SUB + ";)V", null, null);
+        init.visitVarInsn(ALOAD, 0);
+        init.visitInsn(ICONST_1);
+        init.visitFieldInsn(PUTFIELD, SUB, "layoutX", "I");
+        init.visitInsn(RETURN);
+        c.methods.add(init);
+        MethodNode render = new MethodNode(ACC_PUBLIC | ACC_STATIC, "render", "(L" + SUB + ";)I", null, null);
+        render.visitVarInsn(ALOAD, 0);
+        render.visitFieldInsn(GETFIELD, SUB, "layoutX", "I");
+        render.visitInsn(IRETURN);
+        c.methods.add(render);
+        SoftLink1201 s = link(c);
+        s.apply(c);
+        assertTrue(has(init, INVOKESTATIC, "fieldSetI") && has(render, INVOKESTATIC, "fieldGetI"), "both sites go through the side store");
+        assertEquals(Set.of("mod/Screen.init(L" + SUB + ";)V", "mod/Screen.render(L" + SUB + ";)I"), s.stats.symbolSites.get("field " + SUB + ".layoutX:I"));
+        assertEquals(Set.of(SUB + ".layoutX:I"), s.stats.missingFields);
     }
 }

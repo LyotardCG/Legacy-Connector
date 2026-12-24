@@ -10,6 +10,14 @@ public final class FeaturesDecorators1171 {
     public static final BeehiveDecorator BEEHIVE_0002 = new BeehiveDecorator(0.002F);
     public static final BeehiveDecorator BEEHIVE_002 = new BeehiveDecorator(0.02F);
     public static final BeehiveDecorator BEEHIVE_005 = new BeehiveDecorator(0.05F);
+    /**
+     * 1.16's {@code FIRE}: the fire placement with a count of 10 ({@code nextInt(nextInt(10) + 1) + 1} positions anywhere in the chunk at y 4 to 123),
+     * as {@link FeatureDecorator1171#FIRE} places it.
+     */
+    public static final ConfiguredDecorator1171 FIRE = ConfiguredDecorator1171.of(
+            net.minecraft.world.level.levelgen.placement.CountPlacement.of(net.minecraft.util.valueproviders.BiasedToBottomInt.of(1, 10)),
+            net.minecraft.world.level.levelgen.placement.InSquarePlacement.spread(),
+            net.minecraft.world.level.levelgen.placement.HeightRangePlacement.uniform(VerticalAnchor.absolute(4), VerticalAnchor.absolute(123)));
     public static final ConfiguredDecorator1171 HEIGHTMAP = FeatureDecorator1171.HEIGHTMAP.configured(new HeightmapConfiguration1171(Heightmap.Types.MOTION_BLOCKING));
     public static final ConfiguredDecorator1171 HEIGHTMAP_TOP_SOLID = FeatureDecorator1171.HEIGHTMAP.configured(new HeightmapConfiguration1171(Heightmap.Types.OCEAN_FLOOR_WG));
     public static final ConfiguredDecorator1171 HEIGHTMAP_WORLD_SURFACE = FeatureDecorator1171.HEIGHTMAP.configured(new HeightmapConfiguration1171(Heightmap.Types.WORLD_SURFACE_WG));

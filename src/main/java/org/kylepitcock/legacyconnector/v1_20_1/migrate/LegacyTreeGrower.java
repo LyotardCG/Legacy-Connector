@@ -35,6 +35,15 @@ public abstract class LegacyTreeGrower {
         return false;
     }
 
+    /**
+     * The game's grower this one stands for (a stand-in of a vanilla grower class, as 1.16's {@code OakTree}), or null: a sapling built from it uses
+     * that grower itself ({@link ApiCompat#saplingGrower}).
+     */
+    @Nullable
+    public net.minecraft.world.level.block.grower.TreeGrower legacyconnector$hostGrower() {
+        return null;
+    }
+
     private static boolean hasFlowers(ServerLevel level, BlockPos pos) {
         for (BlockPos p : BlockPos.MutableBlockPos.betweenClosed(pos.below().north(2).west(2), pos.above().south(2).east(2))) {
             if (level.getBlockState(p).is(BlockTags.FLOWERS)) return true;

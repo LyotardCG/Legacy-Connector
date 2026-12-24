@@ -9,6 +9,7 @@ layer do not meet (a hook the layer never calls, a field nobody updates, a call 
 Rows are counted per distinct MOD (the same mod from two sources counts once), ranked by mods, then sites. Columns: kind, member, mods,
 sites, example mods, example sites. The same member in several kinds stays separate: the kind says what to do about it.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, json, pathlib, re, sys
 
 ALLOWLIST = pathlib.Path(__file__).resolve().parents[2] / "loader/src/main/resources/legacyconnector/audit-allowlist.tsv"

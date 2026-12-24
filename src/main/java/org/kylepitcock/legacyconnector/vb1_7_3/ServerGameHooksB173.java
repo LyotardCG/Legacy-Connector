@@ -56,7 +56,7 @@ public final class ServerGameHooksB173 {
         bus.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent event)->{SESSIONS.clear();HookActorStateB173.clear();});
     }
     private static void run(ServerPlayer nativePlayer,Session session){
-        Context options=session.context;var minecraft=new HookMinecraft();minecraft.world=World.mcc$wrap(nativePlayer.level());
+        Context options=session.context;var minecraft=new HookMinecraft();legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,World.mcc$wrap(nativePlayer.level()));
         minecraft.displayWidth=options.width();minecraft.displayHeight=options.height();minecraft.options.guiScale=options.scale();
         minecraft.options.hideHud=options.hideHud();minecraft.options.thirdPerson=options.thirdPerson();
         minecraft.currentScreen=options.screen()?new Screen():null;

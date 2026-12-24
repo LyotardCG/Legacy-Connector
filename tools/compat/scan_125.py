@@ -16,6 +16,7 @@ the 1.4.7 table (`legacy/1.4.7/notch.txt`) is the comparison that tells a 1.4.7 
   replaced         classes of the unit that carry the name of a 1.2.5 game class (a jar mod patch); the share of the unit's classes
   status           mod | jar-mod (mostly replaced vanilla classes) | api-distribution | library | craftbukkit-build
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, gzip, io, json, os, re, struct, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))

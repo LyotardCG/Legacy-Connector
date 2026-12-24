@@ -1,0 +1,14 @@
+# 1.16.5 raw GL11.glPushAttrib/glPopAttrib (gone from the core profile): the layer's attribute stack (RawGl1165, GlAttributes1165). Botania's
+# Terra Shatterer tooltip bar (TooltipAdditionDisplayHandler.drawTerraPick) pushes GL_LIGHTING_BIT around its draw and switches lighting on
+# before the pop. The mod's own method runs in the client: GL must report no error (before: GL_INVALID_OPERATION from the driver's glPushAttrib,
+# 1282), the stack must be empty afterwards and the light directions must be the ones from before the push.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh gl1165-raw-attrib
+mods: 1.16.5 Botania-1.16.5
+mods: 1.16.5 Patchouli-1.16
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^attrib gl 0 depth 0 lights same$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var GL11=Java.type('org.lwjgl.opengl.GL11'); var RS=Java.type('com.mojang.blaze3d.systems.RenderSystem'); var H=K.forName('vazkii.botania.client.core.handler.TooltipAdditionDisplayHandler', true, L); var m=null; var ms=H.getDeclaredMethods(); for (var i=0;i<ms.length;i++) if (ms[i].getName()=='drawTerraPick') m=ms[i]; m.setAccessible(true); var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var RL=Java.type('net.minecraft.resources.ResourceLocation'); var IS=Java.type('net.minecraft.world.item.ItemStack'); var st=new IS(BI.ITEM.get(RL.parse('botania:terra_pick'))); var before=RS.shaderLightDirections[0].toString(); while (GL11.glGetError()!=0) {} m.invoke(null, new (Java.type('com.mojang.blaze3d.vertex.PoseStack'))(), st, 10, 10, 80, 12, mc.font); var err=GL11.glGetError(); var A=K.forName('org.kylepitcock.legacyconnector.v1_16_5.client.GlAttributes1165', true, L); var dm=A.getDeclaredMethod('depth'); dm.setAccessible(true); return 'attrib gl ' + err + ' depth ' + dm.invoke(null) + ' lights ' + (RS.shaderLightDirections[0].toString()==before ? 'same' : 'changed ' + before + ' -> ' + RS.shaderLightDirections[0]); })()
+shot gl1165-raw-attrib

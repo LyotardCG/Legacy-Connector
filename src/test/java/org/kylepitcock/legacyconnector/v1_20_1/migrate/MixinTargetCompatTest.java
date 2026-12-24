@@ -14,6 +14,7 @@ class MixinTargetCompatTest {
     @Test
     void helpersNamedByTheTableExist() throws Exception {
         List<String> lines = Files.readAllLines(Path.of("loader/src/main/resources/legacyconnector/forward/1.20.1/mixin-targets.tsv"));
+        java.util.Map<String, String> standIns = standIns();
         int helpers = 0;
         for (String line : lines) {
             if (!line.startsWith("M\t")) continue;
@@ -26,8 +27,13 @@ class MixinTargetCompatTest {
                 if (at < 0) continue;
                 String method = tokens[p].substring(tokens[p].lastIndexOf('.') + 1, at);
                 String arg = tokens[p].substring(at + 1);
-                String desc = arg.isEmpty() ? "()" + oldArgs[p].getDescriptor() : "(" + newArgs[Integer.parseInt(arg)].getDescriptor() + ")" + oldArgs[p].getDescriptor();
-                assertTrue(exists(helperClass(tokens[p]), method, desc), "helper " + method + desc + " of row " + f[2] + f[3]);
+                String desc = arg.isEmpty() ? "()" + oldArgs[p].getDescriptor()
+                        : arg.equals("this") ? "(Ljava/lang/Object;)" + oldArgs[p].getDescriptor() // the target instance
+                        : "(" + newArgsOf(newArgs, arg) + ")" + oldArgs[p].getDescriptor();
+                // a selector keeps an old class the layer replaces by a stand-in; the wrapper then calls the helper with the stand-in
+                String standIn = desc.substring(0, desc.indexOf(')') + 1) + standIn(standIns, oldArgs[p]);
+                assertTrue(exists(helperClass(tokens[p]), method, desc) || exists(helperClass(tokens[p]), method, standIn),
+                        "helper " + method + desc + " of row " + f[2] + f[3]);
                 helpers++;
             }
             if (f.length > 7) {
@@ -44,6 +50,35 @@ class MixinTargetCompatTest {
         assertTrue(helpers > 10, "helpers checked: " + helpers);
         assertEquals(0.0F, MixinTargetCompat.colorRed(0xFF00FFFF), 0.0F);
         assertEquals(1.0F, MixinTargetCompat.colorAlpha(0xFF000000), 0.0F);
+    }
+
+    /** Old classes the forward class tables replace by a layer class (a stand-in), old name to stand-in. */
+    private static java.util.Map<String, String> standIns() throws java.io.IOException {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        try (var dirs = Files.list(Path.of("loader/src/main/resources/legacyconnector/forward"))) {
+            for (Path dir : (Iterable<Path>) dirs::iterator) {
+                Path table = dir.resolve("mc-classes.tsv");
+                if (!Files.isRegularFile(table)) continue;
+                for (String row : Files.readAllLines(table)) {
+                    String[] c = row.split("\t");
+                    if (c.length >= 2 && !row.startsWith("#") && c[1].startsWith("org/kylepitcock/")) out.putIfAbsent(c[0], c[1]);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String standIn(java.util.Map<String, String> standIns, Type type) {
+        if (type.getSort() != Type.OBJECT) return type.getDescriptor();
+        String to = standIns.get(type.getInternalName());
+        return to == null ? type.getDescriptor() : "L" + to + ";";
+    }
+
+    /** The descriptors of the new parameters a helper takes: {@code N}, or {@code N+M+...} for several. */
+    private static String newArgsOf(Type[] newArgs, String arg) {
+        StringBuilder d = new StringBuilder();
+        for (String n : arg.split("\\+")) d.append(newArgs[Integer.parseInt(n.trim())].getDescriptor());
+        return d.toString();
     }
 
     private static Class<?> helperClass(String token) throws ClassNotFoundException {

@@ -73,6 +73,21 @@ class AudioB173Test {
         assertNotEquals(AudioB173.identifier(Kind.SOUND,"A"),AudioB173.identifier(Kind.SOUND,"a"));
     }
 
+    @Test void betaResourceFoldersBesideAudioMod() throws Exception {
+        Path instance=temp.resolve("beta-folders");
+        Path newsound=instance.resolve("resources/newsound/creepsounds/bigbaby1.ogg");Files.createDirectories(newsound.getParent());Files.write(newsound,new byte[]{1});
+        Path record=instance.resolve("resources/streaming/creep13.ogg");Files.createDirectories(record.getParent());Files.write(record,new byte[]{2});
+        Path tune=instance.resolve("resources/newmusic/creeptune.ogg");Files.createDirectories(tune.getParent());Files.write(tune,new byte[]{3});
+        put(instance,"sound/creepsounds/bigbaby1.ogg",new byte[]{4});
+        Catalog catalog=AudioB173.scan(instance);
+        assertEquals(3,catalog.entries().size());
+        var variants=catalog.variants(Kind.SOUND,"creepsounds.bigbaby");
+        assertEquals(1,variants.size());
+        assertTrue(variants.getFirst().file().toString().replace('\\','/').contains("resources/mod/sound"),"AudioMod's copy wins over the plain folder");
+        assertEquals(1,catalog.variants(Kind.STREAMING,"creep13").size());
+        assertEquals(1,catalog.variants(Kind.MUSIC,"creeptune").size());
+    }
+
     @Test void explicitFilesOutsideInstanceAndPlaybackDispatch() throws Exception {
         Path outside=Files.write(temp.resolve("outside.wav"),new byte[]{1});
         List<Request> heard=new ArrayList<>();

@@ -31,6 +31,11 @@ public class LegacyModConfig {
     private static final Map<IConfigSpec, LegacyModConfig> BY_SPEC = Collections.synchronizedMap(new WeakHashMap<>());
     private volatile ModConfig detached;
 
+    /** Forge's {@code new ModConfig(type, spec, container)}: the default file name {@code <modid>-<type>.toml}. */
+    public LegacyModConfig(ModConfig.Type type, IConfigSpec spec, ModContainer container) {
+        this(type, spec, container, String.format(java.util.Locale.ROOT, "%s-%s.toml", container.getModId(), type.extension()));
+    }
+
     public LegacyModConfig(ModConfig.Type type, IConfigSpec spec, ModContainer container, String fileName) {
         this.type = type;
         this.spec = spec;

@@ -1,0 +1,19 @@
+# DragonAPI + ChromatiCraft (1.7.10 coremods) beside Quark + AutoRegLib (a 1.12.2 coremod) in one mod set: coremods of two versions.
+# Frames of the classes a coremod patched are recomputed through the coremod set that owns the class (CompatClassWriter.Frames): before that,
+# the set that loaded last answered for both and a 1.7.10 mod's own types merged to Object, so classes failed to verify. DirectResourceManager is
+# client-only (the server tests never load it) and holds the shape that failed: a ternary of a mod class and its mod superclass.
+# Checks: the client reaches a world, DirectResourceManager links and initialises, ChromatiCraft's research manager exists (its init ran),
+# no class failed to verify and no legacy mod failed during init. Test jars: the LC test pack's DragonAPI V33b / ChromatiCraft V33a
+# (SEARCH_EXTRA=<pack mods folder>).
+mods: 1.7.10 DragonAPI 1.7.10 V33b
+mods: 1.7.10 ChromatiCraft 1.7.10 V33a
+mods: 1.12.2 Quark-r1.6-179
+mods: 1.12.2 AutoRegLib-1.3-32
+world: minecraft:flat
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+expect ^drm ok$ :: (function(){var r;try{var C=Java.type('java.lang.Class').forName('Reika.DragonAPI.IO.DirectResourceManager',true,mc.getClass().getClassLoader());r='drm ok';}catch(x){r='drm err '+x;}log.info(r);return r;})()
+expect ^research ok$ :: (function(){var r;try{var C=Java.type('java.lang.Class').forName('Reika.ChromatiCraft.Magic.Progression.ChromaResearchManager',true,mc.getClass().getClassLoader());r=C.getField('instance').get(null)!=null?'research ok':'research null';}catch(x){r='research err '+x;}log.info(r);return r;})()
+logabsent VerifyError
+logabsent failed during (preInit|init|postInit)
+shot dragonapi1710-twoversions

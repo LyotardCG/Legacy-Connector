@@ -70,3 +70,7 @@ net/minecraftforge/common/loot/CanToolPerformAction	canToolPerformAction	canItem
 # FML VersionInfo is a record of NeoForge versions (gap1201_derive round, 3 jars call forgeVersion())
 net/minecraftforge/fml/loading/VersionInfo	forgeVersion	neoForgeVersion
 net/minecraftforge/fml/loading/VersionInfo	mcpVersion	neoFormVersion
+# BlockSnapshot's states and flags (Forge 47.4.29: getCurrentBlock, getReplacedBlock, getFlag)
+net/minecraftforge/common/util/BlockSnapshot	getCurrentBlock	getCurrentState
+net/minecraftforge/common/util/BlockSnapshot	getReplacedBlock	getState
+net/minecraftforge/common/util/BlockSnapshot	getFlag	getFlags

@@ -39,6 +39,44 @@ class Stage1192ChainTest {
         assertSame(Mc1201Tables.forSource("1.19.2"), Mc1201Tables.forSource("1.19.2"));
     }
 
+    /** Calls 1.18.2 and 1.19.2 both made with shapes 1.19.4 changed are rows of the 1.19.2 table, so a 1.19.2 jar gets them, not only a 1.18.2 one. */
+    @Test
+    void callsSharedWith1182ReachA1192Jar() {
+        String render = "net/minecraft/client/renderer/entity/ItemRenderer.renderStatic(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;"
+                + "IILcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
+        String font = "net/minecraft/client/gui/Font.drawInBatch(Ljava/lang/String;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;ZII)I";
+        String shaders = "net/neoforged/neoforge/client/event/RegisterShadersEvent.getResourceManager()Lnet/minecraft/server/packs/resources/ResourceManager;";
+        for (String source : List.of("1.19.2", "1.18.2")) {
+            Mc1201Tables t = Mc1201Tables.forSource(source);
+            for (String key : List.of(render, font, shaders)) assertNotNull(t.calls.get(key), source + " chain lacks " + key);
+        }
+    }
+
+    /** Third ATM8 batch: renames of 1.19.2 members and calls whose shape changed, as the 1.19.2 chain sees them. */
+    @Test
+    void thirdBatchRowsReachA1192Jar() {
+        Mc1201Tables t = Mc1201Tables.forSource("1.19.2");
+        assertEquals("DAMAGE_OTHER", t.members.get("net/minecraft/world/level/pathfinder/BlockPathTypes.DAMAGE_CACTUS:Lnet/minecraft/world/level/pathfinder/BlockPathTypes;"));
+        assertEquals("DANGER_OTHER", t.members.get("net/minecraft/world/level/pathfinder/BlockPathTypes.DANGER_CACTUS:Lnet/minecraft/world/level/pathfinder/BlockPathTypes;"));
+        assertEquals("getTarget", t.members.get("net/minecraft/world/entity/item/ItemEntity.getOwner()Ljava/util/UUID;"), "the owner who may pick the item up");
+        for (String key : List.of("net/neoforged/neoforge/event/level/ChunkEvent$Load.<init>(Lnet/minecraft/world/level/chunk/ChunkAccess;)V",
+                "net/neoforged/neoforge/event/PlayLevelSoundEvent$AtEntity.getSound()Lnet/minecraft/sounds/SoundEvent;",
+                "net/neoforged/neoforge/client/event/ContainerScreenEvent$Render$Background.<init>(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Lcom/mojang/blaze3d/vertex/PoseStack;II)V")) {
+            assertNotNull(t.calls.get(key), "1.19.2 chain lacks " + key);
+        }
+    }
+
+    /** The pack section serializer of 1.19.2 is a stand-in, and the static that held it is read from the stand-in. */
+    @Test
+    void packSectionSerializerIsAStandIn() {
+        Mc1201Tables t = Mc1201Tables.forSource("1.19.2");
+        String standIn = "org/kylepitcock/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192";
+        assertEquals(standIn, t.classes.get("net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer"));
+        var f = t.fields.get("net/minecraft/server/packs/metadata/pack/PackMetadataSection.SERIALIZER:L" + standIn + ";");
+        assertNotNull(f, "the SERIALIZER row is keyed by the stand-in type");
+        assertEquals(standIn + ".instance", f.post());
+    }
+
     private static Mc1201Tables tables(Map<String, String> classes, Map<String, String> members, Mc1201Tables.Call... calls) {
         Mc1201Tables t = new Mc1201Tables();
         t.classes.putAll(classes);
@@ -56,6 +94,13 @@ class Stage1192ChainTest {
         assertEquals("h", m.get("a/Keep.f:I"));     // field, D's row for any descriptor
         assertEquals("y", m.get("a/New.x(I)V"));    // D's own row
         assertEquals("y", m.get("a/Old.x(I)V"));    // ... also under the class name the 1.19.2 jar uses
+    }
+
+    /** Forge 43's TransformType.getSerializeName() is the vanilla ItemDisplayContext.getSerializedName() (the same JSON names) in the 1.19.2 chain. */
+    @Test
+    void displayContextSerializeNameIsRenamed() {
+        Mc1201Tables chain = Mc1201Tables.forSource("1.19.2");
+        assertEquals("getSerializedName", chain.members.get("net/minecraft/client/renderer/block/model/ItemTransforms$TransformType.getSerializeName()Ljava/lang/String;"));
     }
 
     @Test

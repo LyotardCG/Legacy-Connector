@@ -58,8 +58,22 @@ public class TileEntityRendererDispatcher {
         return FontRenderer.INSTANCE;
     }
 
+    /**
+     * 1.7.10's {@code setWorld}: the world the renderers draw in, and each renderer told of it ({@code onWorldChange}), once per renderer (the
+     * class map holds a renderer again for each subclass it was looked up for). Renderers make what they need for the world there, such as
+     * the piston renderer's block renderer.
+     */
     public void func_147543_a(World world) {
         worldObj = world;
+        java.util.Set<TileEntitySpecialRenderer> told = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Object value : new java.util.ArrayList<Object>(mapSpecialRenderers.values())) {
+            if (!(value instanceof TileEntitySpecialRenderer renderer) || !told.add(renderer)) continue;
+            try {
+                renderer.onWorldChange(world);
+            } catch (RuntimeException | LinkageError e) {
+                org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("TileEntitySpecialRenderer.onWorldChange", renderer, e, null);
+            }
+        }
     }
 
     /** Caches the view for the frame: world, viewer, its interpolated look and position (the camera fields). */

@@ -294,13 +294,13 @@ public abstract class TileEntity implements ICapabilityProvider {
             if (mcc$caps != null) return mcc$caps;
             caps = new java.util.LinkedHashMap<>();
             var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
-            if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.class)) {
+            if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.TileEntity.class)) {
                 legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side side = world == null ? null
                         : world.isRemote ? legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
                         : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER;
                 var previousSide = legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.mcc$enterEffectiveSide(side);
                 try {
-                    var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent<>(TileEntity.class, this);
+                    var event = new legacyconnector.v1_12_2.net.minecraftforge.event.AttachCapabilitiesEvent.TileEntity(this);
                     bus.post(event);
                     caps.putAll(event.getCapabilities());
                 } catch (RuntimeException | LinkageError e) {
@@ -319,16 +319,24 @@ public abstract class TileEntity implements ICapabilityProvider {
         for (ICapabilityProvider p : mcc$caps().values()) {
             if (p.hasCapability(capability, facing)) return true;
         }
-        return false;
+        return mcc$oldFluids(capability, facing) != null;
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public <T> T getCapability(Capability<T> capability, EnumFacing facing) {
         for (ICapabilityProvider p : mcc$caps().values()) {
             T t = p.getCapability(capability, facing);
             if (t != null) return t;
         }
-        return null;
+        return (T) mcc$oldFluids(capability, facing);
+    }
+
+    /** A tile of Minecraft 1.8 to 1.10 that implements the side-aware {@code fluids.IFluidHandler} answers the fluid handler capability through a view of it. */
+    private Object mcc$oldFluids(Capability<?> capability, EnumFacing facing) {
+        if (!(this instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.IFluidHandler)) return null;
+        if (capability == null || capability != legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) return null;
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.OldFluidHandlers1122.of(this, facing);
     }
 
     /** Writes the serializable attached capabilities under "ForgeCaps" (1.12 layout). */

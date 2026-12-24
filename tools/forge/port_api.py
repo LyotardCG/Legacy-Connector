@@ -26,6 +26,14 @@ RULES = [
     (r'net\.neoforged\.neoforge\.', 'net.minecraftforge.'),
     (r'net\.neoforged\.fml\.', 'net.minecraftforge.fml.'),
     (r'\bnet\.neoforged\.neoforgespi\.', 'net.minecraftforge.forgespi.'),
+    (r'\bnet\.neoforged\.api\.', 'net.minecraftforge.api.'),
+    (r'\bmezz\.jei\.api\.neoforge\.NeoForgeTypes\b', 'mezz.jei.api.forge.ForgeTypes'),
+    (r'(?<![.\w])NeoForgeTypes\b', 'ForgeTypes'),
+    # 1.20.2's holders of recipes and advancements: 1.20.1 has the object itself (it knows its id); .id() and .value() are hand edits
+    (r'\bnet\.minecraft\.world\.item\.crafting\.RecipeHolder\b', 'net.minecraft.world.item.crafting.Recipe'),
+    (r'\bRecipeHolder<\?>', 'net.minecraft.world.item.crafting.Recipe<?>'),
+    (r'\bnet\.minecraft\.advancements\.Advancement(?:Holder|Node)\b', 'net.minecraft.advancements.Advancement'),
+    (r'\bnet\.minecraft\.advancements\.AdvancementTree\b', 'net.minecraft.advancements.AdvancementList'),
     # Screen: 1.20.2 added the mouse and partial tick to renderBackground and a horizontal amount to mouseScrolled
     (r'public void renderBackground\(GuiGraphics (\w+), int \w+, int \w+, float \w+\)', r'public void renderBackground(GuiGraphics \1)'),
     (r'public boolean mouseScrolled\(double (\w+), double (\w+), double \w+, double (\w+)\)', r'public boolean mouseScrolled(double \1, double \2, double \3)'),

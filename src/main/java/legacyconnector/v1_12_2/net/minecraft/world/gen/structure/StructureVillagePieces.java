@@ -82,6 +82,9 @@ public class StructureVillagePieces {
     /** A village piece: knows its village's style (plains, desert, savanna, taiga) and ground level. */
     public abstract static class Village extends StructureComponent {
         protected int averageGroundLvl = -1;
+        /** The ground the village assembly planned this piece on (-1: none); see {@link #mcc$setGroundLevel}. Not saved: placement only. */
+        private int mcc$plannedGround = -1;
+        private boolean mcc$plannedSet;
         private int villagersSpawned;
         protected int structureType;
         protected boolean isZombieInfested;
@@ -127,19 +130,40 @@ public class StructureVillagePieces {
 
         /** The average height of the top solid blocks under the piece (at least sea level), or -1 when none of it is in the box. */
         protected int getAverageGroundLevel(World worldIn, StructureBoundingBox structurebb) {
+            // A piece placed on a planned street builds at that street's ground. The layer places a legacy piece chunk by chunk, each time a
+            // fresh component asking with that chunk's box only; a component that keeps the average in a field of its own (out of reach of
+            // averageGroundLvl) would get one height per chunk and be built in steps (a mod house by water stood 1-2 blocks lower in the
+            // chunks over the water). 1.12 asked once, for the first chunk, and kept the answer for every other one.
+            if (mcc$plannedSet) return mcc$legacyLevel(mcc$plannedGround);
             int sum = 0;
             int count = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            // 1.12 floors each column at the provider's average ground level - 1 (sea level in the overworld, 3 in a flat world)
+            var provider = World.mcc$get$provider(worldIn);
+            int floor = (provider == null ? worldIn.getSeaLevel() + 1 : provider.getAverageGroundLevel()) - 1;
             for (int k = this.boundingBox.minZ; k <= this.boundingBox.maxZ; ++k) {
                 for (int l = this.boundingBox.minX; l <= this.boundingBox.maxX; ++l) {
                     pos.setPos(l, 64, k);
                     if (structurebb.isVecInside(pos)) {
-                        sum += Math.max(worldIn.getTopSolidOrLiquidBlock(pos).getY(), worldIn.getSeaLevel() - 1);
+                        sum += Math.max(worldIn.getTopSolidOrLiquidBlock(pos).getY(), floor);
                         ++count;
                     }
                 }
             }
-            return count == 0 ? -1 : sum / count;
+            return count == 0 ? -1 : mcc$legacyLevel(sum / count);
+        }
+
+        /**
+         * A negative average ground level means "no ground" to a 1.12 building. Ground below y 0 (a flat world, the lowered 1.18+ terrain) is
+         * answered as 0 and the piece's heights shifted by the difference ({@code mcc$yBias}, taken off by {@code getYWithOffset}).
+         */
+        private int mcc$legacyLevel(int level) {
+            if (level >= 0) {
+                this.mcc$yBias = 0;
+                return level;
+            }
+            this.mcc$yBias = -level;
+            return 0;
         }
 
         protected static boolean canVillageGoDeeper(StructureBoundingBox structurebb) {
@@ -263,7 +287,9 @@ public class StructureVillagePieces {
 
         /** The ground height the component builds from (set when the village assembly already placed it on its street). */
         public void mcc$setGroundLevel(int y) {
-            this.averageGroundLvl = y;
+            if (y >= 0) this.averageGroundLvl = y; // below 0 the building asks (getAverageGroundLevel) and gets the shifted level
+            this.mcc$plannedGround = y;
+            this.mcc$plannedSet = true;
         }
     }
 

@@ -1,0 +1,17 @@
+# 1.16's RepairContainer.updateItemName(name) (void; 1.20 setItemName answers a boolean): 1.16.5 Mekanism's robit anvil screen calls it from its
+# name field (GuiRobitRepair.onTextUpdate). The screen is opened on the client around a menu of a robit made on the client (a summoned robit with no
+# chargepad home removes itself, as in 1.16; the menu only needs its level and position) with a sword in the input slot; the typed name reaches the
+# menu and names the result. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh mekanism1165-robit-rename
+mods: 1.16.5 Mekanism-1.16.5-10.1.2.457
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 152 6 minecraft:air
+cmd /tp @s 0.5 149 0.5 0 20
+wait 20
+expect ^name Renamed :: (function(){ try { var robit=Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.get(Java.type('net.minecraft.resources.ResourceLocation').parse('mekanism:robit')).create(mc.level); if (robit == null) return 'no robit'; robit.setPos(0.5, 149, 3.5); var inv=mc.player.getInventory(); var menu=new (Java.type('mekanism.common.inventory.container.entity.robit.RepairRobitContainer'))(0, inv, robit); menu.getSlot(0).set(new (Java.type('net.minecraft.world.item.ItemStack'))(Java.type('net.minecraft.world.item.Items').DIAMOND_SWORD)); var G=Java.type('mekanism.client.gui.robit.GuiRobitRepair'); var gui=new G(menu, inv, Java.type('net.minecraft.network.chat.Component').literal('Repair')); mc.setScreen(gui); var m=G.class.getDeclaredMethod('onTextUpdate', Java.type('java.lang.String').class); m.setAccessible(true); m.invoke(gui, 'Renamed'); var f=Java.type('net.minecraft.world.inventory.AnvilMenu').class.getDeclaredField('itemName'); f.setAccessible(true); return 'name ' + f.get(menu) + ' result ' + menu.getSlot(2).getItem().getHoverName().getString(); } catch (x) { return 'js error ' + x; } })()
+shot mekanism1165-robit-rename
+js mc.setScreen(null); "closed"
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

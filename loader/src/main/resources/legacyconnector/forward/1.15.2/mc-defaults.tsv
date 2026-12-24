@@ -1,0 +1,5 @@
+# 1.15.2 -> 1.16.5 (forward stage A0). Methods 1.21.1 declares abstract that a 1.15.2 class never had to write; columns as in
+# forward/1.20.1/mc-defaults.tsv (owner, name, descriptor, static helper taking the receiver as Object then the parameters, requires).
+# --- 1.16 made loot conditions and functions answer their registered type (1.15: the serializer registry knew the class)
+net/minecraft/world/level/storage/loot/predicates/LootItemCondition	getType	()Lnet/minecraft/world/level/storage/loot/predicates/LootItemConditionType;	org/kylepitcock/legacyconnector/v1_15_2/migrate/Loot1152.conditionType	-
+net/minecraft/world/level/storage/loot/functions/LootItemFunction	getType	()Lnet/minecraft/world/level/storage/loot/functions/LootItemFunctionType;	org/kylepitcock/legacyconnector/v1_15_2/migrate/Loot1152.functionType	-

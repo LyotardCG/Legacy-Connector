@@ -60,56 +60,58 @@ public class LegacyEnchantment {
         this.slots = slots;
     }
 
-    /** Wrapper of an entry of the data-driven registry. */
+    /** One view per entry, keyed by the entry's value (identity, weak): a mod's replacement under the same id gets its own view. */
+    private static final Map<Enchantment, LegacyEnchantment> VIEWS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /**
+     * The 1.20.1 enchantment object of an entry of the data-driven registry: one per entry, of the stand-in class 1.20.1 had for it ({@code sharpness} is a
+     * {@link LegacyDamageEnchantment}), answering from the entry's data. Legacy mixins into the stand-ins apply to these views, and the 1.21.1 engine asks
+     * them where 1.20.1 asked the enchantment ({@code EnchantmentViews1201Mixin}), so a mixin's change reaches the game.
+     */
     public static LegacyEnchantment of(Holder<Enchantment> holder) {
-        LegacyEnchantment e = new LegacyEnchantment(Rarity.COMMON, categoryOf(holder.unwrapKey().map(ResourceKey::location).orElse(null)), new EquipmentSlot[0]) {
-            @Override
-            public int getMaxLevel() {
-                return holder.value().getMaxLevel();
-            }
+        Enchantment value;
+        try {
+            value = holder.value();
+        } catch (RuntimeException e) {
+            return view(holder);
+        }
+        return VIEWS.computeIfAbsent(value, v -> view(holder));
+    }
 
-            @Override
-            public boolean canEnchant(ItemStack stack) {
-                return stack.is(holder.value().definition().supportedItems());
-            }
-
-            @Override
-            public boolean isCurse() {
-                return holder.is(net.minecraft.tags.EnchantmentTags.CURSE);
-            }
-
-            @Override
-            public int getMinCost(int level) {
-                return holder.value().getMinCost(level);
-            }
-
-            @Override
-            public int getMaxCost(int level) {
-                return holder.value().getMaxCost(level);
-            }
-
-            @Override
-            public boolean isTreasureOnly() {
-                return holder.is(net.minecraft.tags.EnchantmentTags.TREASURE);
-            }
-
-            @Override
-            public String getDescriptionId() {
-                return Util.makeDescriptionId("enchantment", holder.unwrapKey().map(ResourceKey::location).orElse(null));
-            }
-
-            @Override
-            public boolean equals(Object o) {
-                return o instanceof LegacyEnchantment other && holder.equals(other.vanilla);
-            }
-
-            @Override
-            public int hashCode() {
-                return holder.hashCode();
-            }
-        };
+    private static LegacyEnchantment view(Holder<Enchantment> holder) {
+        ResourceLocation id = holder.unwrapKey().map(ResourceKey::location).orElse(null);
+        LegacyEnchantment e = LegacyEnchantmentViews.create(id);
+        if (e == null) e = new LegacyEnchantment(Rarity.COMMON, categoryOf(id), new EquipmentSlot[0]);
         e.vanilla = holder;
+        try {
+            Enchantment.EnchantmentDefinition d = holder.value().definition();
+            e.rarity = LegacyEnchantmentViews.rarityOf(d.weight());
+            java.util.List<EquipmentSlot> slots = new java.util.ArrayList<>();
+            for (EquipmentSlot slot : EquipmentSlot.values()) for (var group : d.slots()) if (group.test(slot) && !slots.contains(slot)) slots.add(slot);
+            e.slots = slots.toArray(new EquipmentSlot[0]);
+        } catch (RuntimeException ignored) {
+            // an unbound holder: 1.20.1's defaults stay
+        }
         return e;
+    }
+
+    /** The view of an entry by its value (an existing view, or one through the running game's registry); null when the value is in no registry. */
+    static LegacyEnchantment viewOf(Enchantment value) {
+        LegacyEnchantment v = VIEWS.get(value);
+        if (v != null) return v;
+        try {
+            var live = MigrateContext.registries().registry(Registries.ENCHANTMENT);
+            if (live.isEmpty()) return null;
+            Holder<Enchantment> h = live.get().wrapAsHolder(value);
+            return h.unwrapKey().isPresent() ? of(h) : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Whether this object is the view of a data-driven entry ({@link #of}); its methods then answer from the entry, a subclass's 1.20.1 values do not. */
+    protected final boolean mcc$isView() {
+        return vanilla != null;
     }
 
     /**
@@ -144,29 +146,126 @@ public class LegacyEnchantment {
         return LegacyEnchantments.REGISTRY.byId(id);
     }
 
-    /** A stand-in for a vanilla enchantment that is known by id only (no registry yet): equal to every other stand-in of the id. */
+    /** A stand-in for an enchantment that is known by id only (no registry yet): equal to every other stand-in and wrapper of the id. */
     public static LegacyEnchantment ofId(ResourceLocation id) {
-        return new LegacyEnchantment(Rarity.COMMON, categoryOf(id), new EquipmentSlot[0]) {
-            @Override
-            public ResourceLocation wrappedId() {
-                return id;
-            }
+        return BY_ID.computeIfAbsent(id, ById::new);
+    }
 
-            @Override
-            public String getDescriptionId() {
-                return Util.makeDescriptionId("enchantment", id);
-            }
+    /**
+     * One stand-in per id: a mod that writes {@code Enchantments.X.rarity} or {@code slots} while it loads writes to this object, and the generated data
+     * reads it back ({@link VanillaEnchantmentSetup}).
+     */
+    private static final java.util.Map<ResourceLocation, ById> BY_ID = new java.util.concurrent.ConcurrentHashMap<>();
 
-            @Override
-            public boolean equals(Object o) {
-                return o instanceof LegacyEnchantment other && id.equals(other.wrappedId());
-            }
+    /** The stand-ins handed out so far (the generated data pack reads their written rarity and slots). */
+    static Iterable<LegacyEnchantment> standIns() {
+        return new java.util.ArrayList<>(BY_ID.values());
+    }
 
-            @Override
-            public int hashCode() {
-                return id.hashCode();
+    /**
+     * An enchantment named by id before a world exists (1.20.1 enchantments were static, so a mod could look one up while it loaded; in 1.21.1 they are
+     * data of a world). It binds to the entry of the running game's registry on every call, so it follows each new world (single-player world switches)
+     * and server. Unbound (no world yet, or the world has no such enchantment) it answers as an enchantment that does nothing: level 1, no curse, no
+     * treasure, 1.20.1's costs, and for a vanilla id its 1.20.1 category (so a mod's item test still holds), for any other id no item.
+     */
+    static final class ById extends LegacyEnchantment {
+        private final ResourceLocation id;
+        private final ResourceKey<Enchantment> key;
+
+        ById(ResourceLocation id) {
+            super(Rarity.COMMON, categoryOf(id), new EquipmentSlot[0]);
+            this.id = id;
+            this.key = ResourceKey.create(Registries.ENCHANTMENT, id);
+            // a vanilla id starts with vanilla's rarity and slots, so a mod's read sees them and only a real write changes the generated data
+            Holder.Reference<Enchantment> v = VanillaEnchantmentSetup.vanilla(id);
+            if (v != null) {
+                this.rarity = LegacyEnchantmentViews.rarityOf(v.value().definition().weight());
+                this.slots = VanillaEnchantmentSetup.slotsOf(v.value().definition()).toArray(new EquipmentSlot[0]);
             }
-        };
+        }
+
+        /** The entry of the running game's registry, or null (no world yet, or none of this id). */
+        Holder<Enchantment> bound() {
+            try {
+                return MigrateContext.registries().registry(Registries.ENCHANTMENT).flatMap(r -> r.getHolder(key)).orElse(null);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+
+        @Override
+        public ResourceLocation wrappedId() {
+            return id;
+        }
+
+        @Override
+        public int getMaxLevel() {
+            Holder<Enchantment> h = bound();
+            return h == null ? super.getMaxLevel() : h.value().getMaxLevel();
+        }
+
+        @Override
+        public int getMinCost(int level) {
+            Holder<Enchantment> h = bound();
+            return h == null ? super.getMinCost(level) : h.value().getMinCost(level);
+        }
+
+        @Override
+        public int getMaxCost(int level) {
+            Holder<Enchantment> h = bound();
+            return h == null ? super.getMaxCost(level) : h.value().getMaxCost(level);
+        }
+
+        @Override
+        public boolean canEnchant(ItemStack stack) {
+            Holder<Enchantment> h = bound();
+            if (h != null) return stack.is(h.value().definition().supportedItems());
+            return "minecraft".equals(id.getNamespace()) && super.canEnchant(stack);
+        }
+
+        @Override
+        public boolean isCurse() {
+            Holder<Enchantment> h = bound();
+            return h != null && h.is(net.minecraft.tags.EnchantmentTags.CURSE);
+        }
+
+        @Override
+        public boolean isTreasureOnly() {
+            Holder<Enchantment> h = bound();
+            return h != null && h.is(net.minecraft.tags.EnchantmentTags.TREASURE);
+        }
+
+        @Override
+        protected boolean checkCompatibility(LegacyEnchantment other) {
+            if (equals(other)) return false;
+            Holder<Enchantment> h = bound();
+            if (h == null) return true;
+            try {
+                return Enchantment.areCompatible(h, other.holder());
+            } catch (RuntimeException e) {
+                return true;
+            }
+        }
+
+        @Override
+        public String getDescriptionId() {
+            return Util.makeDescriptionId("enchantment", id);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof LegacyEnchantment other && id.equals(other.wrappedId());
+        }
+
+        @Override
+        public int hashCode() {
+            return id.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "Enchantment{" + id + "}";
+        }
     }
 
     // ------------------------------------------------------------------ the 1.20.1 surface
@@ -193,15 +292,15 @@ public class LegacyEnchantment {
     }
 
     public int getMaxLevel() {
-        return 1;
+        return vanilla != null ? vanilla.value().getMaxLevel() : 1;
     }
 
     public int getMinCost(int level) {
-        return 1 + level * 10;
+        return vanilla != null ? vanilla.value().getMinCost(level) : 1 + level * 10;
     }
 
     public int getMaxCost(int level) {
-        return getMinCost(level) + 5;
+        return vanilla != null ? vanilla.value().getMaxCost(level) : getMinCost(level) + 5;
     }
 
     public int getDamageProtection(int level, DamageSource source) {
@@ -222,6 +321,14 @@ public class LegacyEnchantment {
     }
 
     protected boolean checkCompatibility(LegacyEnchantment other) {
+        if (vanilla != null) {
+            if (equals(other)) return false;
+            try {
+                return !vanilla.value().exclusiveSet().contains(other.holder());
+            } catch (RuntimeException e) {
+                return true;
+            }
+        }
         return this != other;
     }
 
@@ -236,6 +343,7 @@ public class LegacyEnchantment {
     }
 
     public String getDescriptionId() {
+        if (vanilla != null) return Util.makeDescriptionId("enchantment", wrappedId());
         return getOrCreateDescriptionId();
     }
 
@@ -247,6 +355,7 @@ public class LegacyEnchantment {
     }
 
     public boolean canEnchant(ItemStack stack) {
+        if (vanilla != null) return stack.is(vanilla.value().definition().supportedItems());
         return category != null && category.canEnchant(stack.getItem());
     }
 
@@ -262,23 +371,75 @@ public class LegacyEnchantment {
     }
 
     public boolean isTreasureOnly() {
-        return false;
+        return vanilla != null && tagged(net.minecraft.tags.EnchantmentTags.TREASURE);
     }
 
     public boolean isCurse() {
-        return false;
+        return vanilla != null && tagged(net.minecraft.tags.EnchantmentTags.CURSE);
     }
 
     public boolean isTradeable() {
-        return true;
+        return vanilla == null || tagged(net.minecraft.tags.EnchantmentTags.TRADEABLE);
     }
 
     public boolean isDiscoverable() {
-        return true;
+        return vanilla == null || tagged(net.minecraft.tags.EnchantmentTags.ON_RANDOM_LOOT);
+    }
+
+    /** While the generated pack is built ({@link LegacyEnchantments#contribute}): no world has bound tags yet, a view answers from vanilla's own tag files. */
+    static final ThreadLocal<Boolean> PACK_BUILD = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    private boolean tagged(net.minecraft.tags.TagKey<Enchantment> tag) {
+        if (PACK_BUILD.get()) {
+            ResourceLocation id = vanilla.unwrapKey().map(ResourceKey::location).orElse(null);
+            return id != null && VanillaEnchantmentTags.contains(tag.location().getPath(), id.toString());
+        }
+        return vanilla.is(tag);
+    }
+
+    /** The holders of vanilla's own enchantment entries, without a world ({@link LegacyEnchantments#contribute}). */
+    static net.minecraft.core.HolderLookup.RegistryLookup<Enchantment> builtInEnchantments() {
+        return net.minecraft.data.registries.VanillaRegistries.createLookup().lookupOrThrow(Registries.ENCHANTMENT);
+    }
+
+    /** Forge 36's {@code getTags()}: the ids of the enchantment tags this enchantment is in (none while no world has bound them). */
+    public java.util.Set<ResourceLocation> getTags() {
+        try {
+            return holder().tags().map(net.minecraft.tags.TagKey::location).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        } catch (IllegalStateException e) {
+            return java.util.Set.of();
+        }
     }
 
     public boolean isAllowedOnBooks() {
         return true;
+    }
+
+    /**
+     * Forge 43's {@code Enchantment.allowedInCreativeTab(book, tab)}: whether the enchanted book of this enchantment is listed in the 1.19.2 tab
+     * (not when it is not allowed on books; the search tab lists every enchantment with a category; any other tab one of its categories).
+     */
+    public boolean allowedInCreativeTab(net.minecraft.world.item.Item book, org.kylepitcock.legacyconnector.v1_19_2.migrate.LegacyCreativeModeTab1192 tab) {
+        if (!isAllowedOnBooks()) return false;
+        if (tab == org.kylepitcock.legacyconnector.v1_19_2.migrate.LegacyCreativeModeTab1192.TAB_SEARCH) return category != null;
+        return tab.hasEnchantmentCategory(category);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (vanilla == null || !(o instanceof LegacyEnchantment other)) return false;
+        if (vanilla.equals(other.vanilla)) return true;
+        // a stand-in taken by id while mods loaded (ById) is the same enchantment as the world's entry of that id
+        ResourceLocation id = wrappedId();
+        return id != null && id.equals(other.wrappedId());
+    }
+
+    @Override
+    public int hashCode() {
+        if (vanilla == null) return System.identityHashCode(this);
+        ResourceLocation id = wrappedId();
+        return id != null ? id.hashCode() : vanilla.hashCode();
     }
 
     // ------------------------------------------------------------------ bridge to 1.21.1
@@ -289,6 +450,24 @@ public class LegacyEnchantment {
     }
 
     /** The holder of this enchantment in the running game's data-driven registry. */
+    /**
+     * 1.16's {@code Enchantment.isIn(ITag<Enchantment>)} ({@code tag.contains(this)}): a named tag is asked through this enchantment's registry entry
+     * (the tag holds entries of the data-driven registry); any other tag is asked for this object.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public boolean isIn(org.kylepitcock.legacyconnector.v1_17_1.migrate.Tag1171<?> tag) {
+        if (tag == null) return false;
+        if (tag instanceof org.kylepitcock.legacyconnector.v1_17_1.migrate.NamedTag1171<?> named) {
+            try {
+                Holder<Enchantment> h = holder();
+                if (h != null) return h.is((net.minecraft.tags.TagKey<Enchantment>) (net.minecraft.tags.TagKey) named.key());
+            } catch (RuntimeException e) {
+                return false;   // not registered, or an unbound holder: in no tag yet
+            }
+        }
+        return ((org.kylepitcock.legacyconnector.v1_17_1.migrate.Tag1171) tag).contains(this);
+    }
+
     public Holder<Enchantment> holder() {
         if (vanilla != null) return vanilla;
         // a stand-in known by id only (a vanilla enchantment named before any registry existed) answers through that id

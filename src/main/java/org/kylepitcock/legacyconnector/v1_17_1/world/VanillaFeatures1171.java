@@ -40,7 +40,9 @@ public final class VanillaFeatures1171 {
             Map.entry("well", "desert_well"),
             Map.entry("spring_open", "spring_nether_open"),
             Map.entry("spring_closed", "spring_nether_closed"),
-            Map.entry("spring_lava", "spring_lava_overworld"));
+            Map.entry("spring_lava", "spring_lava_overworld"),
+            Map.entry("swamp_tree", "swamp_oak"),
+            Map.entry("flower_forest", "flower_flower_forest"));
 
     private static final Map<String, ConfiguredFeature<?, ?>> CACHE = new ConcurrentHashMap<>();
     private static final Set<String> MISSING = ConcurrentHashMap.newKeySet();

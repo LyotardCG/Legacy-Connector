@@ -6,11 +6,13 @@ net/minecraftforge/fml/RegistryObject	net/minecraftforge/registries/RegistryObje
 net/minecraftforge/common/extensions/IForgeContainerType	net/minecraftforge/common/extensions/IForgeMenuType	hand
 net/minecraftforge/common/extensions/IForgeTileEntity	net/minecraftforge/common/extensions/IForgeBlockEntity	hand
 net/minecraftforge/common/ToolType	org/kylepitcock/legacyconnector/v1_16_5/migrate/ToolType1165	hand
+# Forge 36's structure spawn lookup (NeoForge: the structure's own spawn overrides)
+net/minecraftforge/common/world/StructureSpawnManager	org/kylepitcock/legacyconnector/v1_16_5/world/StructureSpawnManager1165	hand
 net/minecraftforge/fml/ExtensionPoint	org/kylepitcock/legacyconnector/v1_16_5/migrate/ExtensionPoint1165	hand
 net/minecraftforge/fml/client/registry/ClientRegistry	org/kylepitcock/legacyconnector/v1_16_5/migrate/ClientRegistry1165	hand
 net/minecraftforge/fml/client/registry/RenderingRegistry	org/kylepitcock/legacyconnector/v1_16_5/migrate/RenderingRegistry1165	hand
 net/minecraftforge/fml/client/registry/IRenderFactory	org/kylepitcock/legacyconnector/v1_16_5/migrate/IRenderFactory1165	hand
-net/minecraftforge/client/model/ModelLoader	net/minecraftforge/client/model/ForgeModelBakery	hand
+net/minecraftforge/client/model/ModelLoader	net/minecraft/client/resources/model/ModelBakery	hand
 net/minecraftforge/client/model/ModelLoader$White	net/minecraftforge/client/model/ForgeModelBakery$White	hand
 net/minecraftforge/fml/network/NetworkEvent	net/minecraftforge/network/NetworkEvent	hand
 net/minecraftforge/fml/network/NetworkRegistry	net/minecraftforge/network/NetworkRegistry	hand
@@ -44,6 +46,10 @@ net/minecraftforge/fml/event/lifecycle/GatherDataEvent	net/minecraftforge/forge/
 net/minecraftforge/fml/client/gui/GuiUtils	net/minecraftforge/client/gui/GuiUtils	hand
 net/minecraftforge/fml/client/gui/widget/ExtendedButton	net/minecraftforge/client/gui/widget/ExtendedButton	hand
 net/minecraftforge/common/extensions/IForgeWorld	net/minecraftforge/common/extensions/IForgeLevel	gen
+net/minecraftforge/client/extensions/IForgeKeybinding	net/minecraftforge/client/extensions/IForgeKeyMapping	hand
+net/minecraftforge/fml/loading/progress/StartupMessageManager	org/kylepitcock/legacyconnector/v1_16_5/migrate/StartupMessageManager1165	hand
+net/minecraftforge/fml/loading/progress/StartupMessageManager$Message	net/neoforged/fml/loading/progress/Message	hand
+net/minecraftforge/common/extensions/IForgeWorldServer	net/minecraft/world/level/ServerLevelAccessor	hand
 net/minecraftforge/event/entity/living/EntityTeleportEvent	net/minecraftforge/event/entity/EntityTeleportEvent	gen
 net/minecraftforge/event/entity/living/EntityTeleportEvent$ChorusFruit	net/minecraftforge/event/entity/EntityTeleportEvent$ChorusFruit	gen
 net/minecraftforge/event/entity/living/EntityTeleportEvent$EnderEntity	net/minecraftforge/event/entity/EntityTeleportEvent$EnderEntity	gen
@@ -52,7 +58,7 @@ net/minecraftforge/event/entity/living/EntityTeleportEvent$SpreadPlayersCommand	
 net/minecraftforge/event/entity/living/EntityTeleportEvent$TeleportCommand	net/minecraftforge/event/entity/EntityTeleportEvent$TeleportCommand	gen
 net/minecraftforge/fml/AutomaticEventSubscriber	net/minecraftforge/fml/javafmlmod/AutomaticEventSubscriber	gen
 net/minecraftforge/fml/BrandingControl	net/minecraftforge/fmllegacy/BrandingControl	gen
-net/minecraftforge/fml/CrashReportExtender	net/minecraftforge/fmllegacy/CrashReportExtender	gen
+net/minecraftforge/fml/CrashReportExtender	org/kylepitcock/legacyconnector/v1_16_5/migrate/CrashReportExtender1165	hand
 net/minecraftforge/fml/DatagenModLoader	net/minecraftforge/fmllegacy/DatagenModLoader	gen
 net/minecraftforge/fml/FMLWorldPersistenceHook	net/minecraftforge/fmllegacy/FMLWorldPersistenceHook	gen
 net/minecraftforge/fml/ForgeI18n	net/minecraftforge/fmllegacy/ForgeI18n	gen
@@ -79,8 +85,8 @@ net/minecraftforge/fml/client/gui/screen/ModListScreen$SortType$1	net/minecraftf
 net/minecraftforge/fml/client/gui/screen/ModListScreen$SortType$2	net/minecraftforge/fmlclient/gui/screen/ModListScreen$SortType$2	gen
 net/minecraftforge/fml/client/gui/widget/ModListWidget	net/minecraftforge/fmlclient/gui/widget/ModListWidget	gen
 net/minecraftforge/fml/client/gui/widget/ModListWidget$ModEntry	net/minecraftforge/fmlclient/gui/widget/ModListWidget$ModEntry	gen
-net/minecraftforge/fml/client/gui/widget/Slider	net/minecraftforge/fmlclient/gui/widget/Slider	gen
-net/minecraftforge/fml/client/gui/widget/Slider$ISlider	net/minecraftforge/fmlclient/gui/widget/Slider$ISlider	gen
+net/minecraftforge/fml/client/gui/widget/Slider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165	hand
+net/minecraftforge/fml/client/gui/widget/Slider$ISlider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165$ISlider	hand
 net/minecraftforge/fml/client/gui/widget/UnicodeGlyphButton	net/minecraftforge/fmlclient/gui/widget/UnicodeGlyphButton	gen
 net/minecraftforge/fml/common/CertificateHelper	net/minecraftforge/fml/util/CertificateHelper	gen
 net/minecraftforge/fml/common/EnhancedRuntimeException	net/minecraftforge/fml/util/EnhancedRuntimeException	gen
@@ -155,6 +161,10 @@ net/minecraftforge/event/RegistryEvent$NewRegistry	org/kylepitcock/legacyconnect
 net/minecraftforge/resource/ISelectiveResourceReloadListener	org/kylepitcock/legacyconnector/v1_16_5/migrate/SelectiveReloadListener1165	hand
 net/minecraftforge/resource/IResourceType	org/kylepitcock/legacyconnector/v1_16_5/migrate/ResourceType1165	hand
 net/minecraftforge/resource/VanillaResourceType	org/kylepitcock/legacyconnector/v1_16_5/migrate/VanillaResourceType1165	hand
+net/minecraftforge/resource/SelectiveReloadStateHandler	org/kylepitcock/legacyconnector/v1_16_5/migrate/SelectiveReloadState1165	hand
+# Forge 36's IForgeEffectInstance, the interface MobEffectInstance implemented (mods type instances with it): the instance class itself. Its render
+# and visibility defaults have MobEffectInstance rows in mc-calls.tsv; getEffectInstance() is the instance
+net/minecraftforge/common/extensions/IForgeEffectInstance	net/minecraft/world/effect/MobEffectInstance	hand
 net/minecraftforge/resource/ReloadRequirements	org/kylepitcock/legacyconnector/v1_16_5/migrate/ReloadRequirements1165	hand
 # Forge 36 EnderTeleportEvent: NeoForge's teleport event (its ender subclass is what 1.16 posted)
 net/minecraftforge/event/entity/living/EnderTeleportEvent	net/neoforged/neoforge/event/entity/EntityTeleportEvent	hand
@@ -185,3 +195,83 @@ net/minecraftforge/common/util/ReverseTagWrapper	org/kylepitcock/legacyconnector
 net/minecraftforge/common/BiomeManager	org/kylepitcock/legacyconnector/v1_16_5/migrate/BiomeManager1165	hand
 net/minecraftforge/common/BiomeManager$BiomeType	org/kylepitcock/legacyconnector/v1_16_5/migrate/BiomeManager1165$BiomeType	hand
 net/minecraftforge/common/BiomeManager$BiomeEntry	org/kylepitcock/legacyconnector/v1_16_5/migrate/BiomeManager1165$BiomeEntry	hand
+# Forge 36 client model, GUI and event classes NeoForge has no counterpart for (session mc1165-forge-client): stand-ins of the layer, or the
+# Forge 37+ class the later stages carry on from
+net/minecraftforge/client/model/PerspectiveMapWrapper	org/kylepitcock/legacyconnector/v1_16_5/client/model/PerspectiveMapWrapper1165	hand
+net/minecraftforge/client/model/SimpleModelTransform	org/kylepitcock/legacyconnector/v1_16_5/client/model/SimpleModelTransform1165	hand
+net/minecraftforge/client/model/ModelTransformComposition	org/kylepitcock/legacyconnector/v1_16_5/client/model/ModelTransformComposition1165	hand
+net/minecraftforge/client/model/BakedItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165	hand
+net/minecraftforge/client/model/BakedItemModel$BakedGuiItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165$BakedGuiItemModel	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel$Builder	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165$Builder	hand
+net/minecraftforge/client/model/ItemTextureQuadConverter	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemTextureQuadConverter1165	hand
+net/minecraftforge/client/model/pipeline/IVertexProducer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/IVertexProducer1165	hand
+net/minecraftforge/client/ISkyRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/ISkyRenderHandler1165	hand
+net/minecraftforge/client/ICloudRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/ICloudRenderHandler1165	hand
+net/minecraftforge/client/IWeatherRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherRenderHandler1165	hand
+net/minecraftforge/client/IWeatherParticleRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherParticleRenderHandler1165	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	org/kylepitcock/legacyconnector/v1_16_5/client/FogDensity1165	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$RenderFogEvent	org/kylepitcock/legacyconnector/v1_16_5/client/RenderFogEvent1165	hand
+net/minecraftforge/client/event/InputUpdateEvent	net/minecraftforge/client/event/MovementInputUpdateEvent	hand
+net/minecraftforge/client/event/GuiContainerEvent	net/minecraftforge/client/event/ContainerScreenEvent	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawForeground	net/minecraftforge/client/event/ContainerScreenEvent$DrawForeground	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawBackground	net/minecraftforge/client/event/ContainerScreenEvent$DrawBackground	hand
+net/minecraftforge/event/entity/ProjectileImpactEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/ProjectileImpact1165	hand
+net/minecraftforge/event/entity/ProjectileImpactEvent$Arrow	org/kylepitcock/legacyconnector/v1_16_5/migrate/ProjectileImpact1165$Arrow	hand
+net/minecraftforge/event/entity/ProjectileImpactEvent$Fireball	org/kylepitcock/legacyconnector/v1_16_5/migrate/ProjectileImpact1165$Fireball	hand
+net/minecraftforge/event/entity/ProjectileImpactEvent$Throwable	org/kylepitcock/legacyconnector/v1_16_5/migrate/ProjectileImpact1165$Throwable	hand
+net/minecraftforge/event/entity/PlaySoundAtEntityEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/PlaySoundAtEntity1165	hand
+net/minecraftforge/event/entity/EntityEvent$EnteringChunk	org/kylepitcock/legacyconnector/v1_16_5/migrate/EnteringChunk1165	hand
+net/minecraftforge/fml/common/ICrashCallable	org/kylepitcock/legacyconnector/v1_16_5/migrate/ICrashCallable1165	hand
+# Forge 36 ModelBakeEvent handed out the baked models to change (stage B's BakingCompleted is read-only in 1.21.1): ModifyBakingResult
+net/minecraftforge/client/event/ModelBakeEvent	net/minecraftforge/client/event/ModelEvent$ModifyBakingResult	hand
+# batch wide-rows: Forge 38 renamed BasicTrade (villager trades) to BasicItemListing (same constructors)
+net/minecraftforge/common/BasicTrade	net/minecraftforge/common/BasicItemListing	hand
+# mixin round 3 (2026-12-17): Forge 36 animation clock (the animation state machine API went with Forge 37); only the clock is hosted
+net/minecraftforge/client/model/animation/Animation	org/kylepitcock/legacyconnector/v1_16_5/client/Animation1165	hand
+# Forge 36's OBJ loader (session mc1165-forge-client, round 4): read by NeoForge's ObjLoader, kept in Forge 36's shape (mods reflect into it); materials are NeoForge's
+net/minecraftforge/client/model/obj/OBJModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelObject	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelObject	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelGroup	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelGroup	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelMesh	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelMesh	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelSettings	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelSettings	hand
+net/minecraftforge/client/model/obj/OBJLoader	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJLoader1165	hand
+net/minecraftforge/client/model/obj/MaterialLibrary	net/neoforged/neoforge/client/model/obj/ObjMaterialLibrary	hand
+net/minecraftforge/client/model/obj/MaterialLibrary$Material	net/neoforged/neoforge/client/model/obj/ObjMaterialLibrary$Material	hand
+net/minecraftforge/client/model/geometry/IMultipartModelGeometry	org/kylepitcock/legacyconnector/v1_16_5/client/model/IMultipartModelGeometry1165	hand
+# Forge 36 model loader members (session mc1165-forge-client, round 4): item layer models built in code, transformers, block model configurations, the vertex lighter
+net/minecraftforge/client/model/ItemLayerModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemLayerModel1165	hand
+net/minecraftforge/client/model/QuadTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/model/QuadTransformer1165	hand
+net/minecraftforge/client/model/BlockModelConfiguration	org/kylepitcock/legacyconnector/v1_16_5/client/model/BlockModelConfiguration1165	hand
+net/minecraftforge/client/model/pipeline/QuadGatheringTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/QuadGatheringTransformer1165	hand
+net/minecraftforge/client/model/pipeline/VertexLighterFlat	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/VertexLighterFlat1165	hand
+net/minecraftforge/client/model/pipeline/VertexLighterSmoothAo	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/VertexLighterSmoothAo1165	hand
+net/minecraftforge/client/model/pipeline/BlockInfo	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/BlockInfo1165	hand
+# rendering round 8 (session mc1165-render, 2026-12-18): Forge 36's item model mesher is the game's ItemModelShaper in NeoForge (its locations map: ReflectedFields1165)
+net/minecraftforge/client/ItemModelMesherForge	net/minecraft/client/renderer/ItemModelShaper	hand
+# Forge 36 ingredient value of several stacks (Forge 37+: MultiItemValue, same constructor and getItems)
+net/minecraftforge/common/crafting/StackList	net/minecraftforge/common/crafting/MultiItemValue	hand
+# Forge 36's permission API (1.18 replaced it with typed PermissionNodes): the old classes, hosted by the layer (v1_16_5/permission; nodes of the
+# default handler are NeoForge permission nodes too, as for 1.12.2)
+net/minecraftforge/server/permission/DefaultPermissionLevel	org/kylepitcock/legacyconnector/v1_16_5/permission/DefaultPermissionLevel	hand
+net/minecraftforge/server/permission/IPermissionHandler	org/kylepitcock/legacyconnector/v1_16_5/permission/IPermissionHandler	hand
+net/minecraftforge/server/permission/DefaultPermissionHandler	org/kylepitcock/legacyconnector/v1_16_5/permission/DefaultPermissionHandler	hand
+net/minecraftforge/server/permission/PermissionAPI	org/kylepitcock/legacyconnector/v1_16_5/permission/PermissionAPI	hand
+net/minecraftforge/server/permission/context/IContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/IContext	hand
+net/minecraftforge/server/permission/context/Context	org/kylepitcock/legacyconnector/v1_16_5/permission/context/Context	hand
+net/minecraftforge/server/permission/context/PlayerContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/PlayerContext	hand
+net/minecraftforge/server/permission/context/BlockPosContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/BlockPosContext	hand
+net/minecraftforge/server/permission/context/TargetContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/TargetContext	hand
+net/minecraftforge/server/permission/context/AreaContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/AreaContext	hand
+net/minecraftforge/server/permission/context/WorldContext	org/kylepitcock/legacyconnector/v1_16_5/permission/context/WorldContext	hand
+net/minecraftforge/server/permission/context/ContextKey	org/kylepitcock/legacyconnector/v1_16_5/permission/context/ContextKey	hand
+net/minecraftforge/server/permission/context/ContextKeys	org/kylepitcock/legacyconnector/v1_16_5/permission/context/ContextKeys	hand
+# FML 4 dropped Forge 36's LogMarkers (mods log with LogMarkers.FORGEMOD)
+net/minecraftforge/fml/loading/LogMarkers	org/kylepitcock/legacyconnector/v1_16_5/migrate/LogMarkers1165	hand
+# link gaps batch 3 (tooling lane): IForgeEntityMinecart (Forge 37: IForgeAbstractMinecart)
+net/minecraftforge/common/extensions/IForgeEntityMinecart	net/minecraftforge/common/extensions/IForgeAbstractMinecart	gen
+# Scorge (the Scala loader of Forge 1.16; its mods are hosted by the Java loader, loader ScorgeEntries1201): its loading context is the Java one
+net/minecraftforge/scorge/lang/ScorgeModLoadingContext	net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext	gen
+net/minecraftforge/scorge/lang/ScorgeModLoadingContext$	org/kylepitcock/legacyconnector/v1_16_5/migrate/ScorgeContextModule1165	hand
+# Forge 36's fingerprint violation event, removed in Forge 37 and never posted: a never-posted stand-in
+net/minecraftforge/fml/event/lifecycle/FMLFingerprintViolationEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/FingerprintViolation1165	hand

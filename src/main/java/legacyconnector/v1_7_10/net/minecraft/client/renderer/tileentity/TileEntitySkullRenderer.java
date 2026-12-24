@@ -61,38 +61,74 @@ public class TileEntitySkullRenderer extends TileEntitySpecialRenderer {
             case 4 -> bindTexture(field_147534_d);
             default -> bindTexture(field_147537_c);
         }
+        var before = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
+        if (before.active()) before.fire(model, profile, x, y, z, face, mcc$rotation(face, rotation), type);
+        mcc$drawModel(model, x, y, z, face, rotation);
+        var end = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
+        if (end.active()) end.fire(model, profile, x, y, z, face, mcc$rotation(face, rotation), type);
+    }
+
+    /** The head's turn: a wall head faces away from its wall (face 3 south, 4 west, 5 east; face 2 keeps the given one), a floor head is turned by it. */
+    private static float mcc$rotation(int face, float rotation) {
+        return switch (face) {
+            case 3 -> 180.0F;
+            case 4 -> 270.0F;
+            case 5 -> 90.0F;
+            default -> rotation;
+        };
+    }
+
+    /** {@link #func_152674_a}'s placement and draw of the head model (the texture is bound). */
+    private void mcc$drawModel(ModelSkeletonHead model, float x, float y, float z, int face, float rotation) {
         GL11.glPushMatrix();
         GL11.glDisable(GL11.GL_CULL_FACE);
-        if (face != 1) {
-            switch (face) {
-                case 2 -> GL11.glTranslatef(x + 0.5F, y + 0.25F, z + 0.74F);
-                case 3 -> {
-                    GL11.glTranslatef(x + 0.5F, y + 0.25F, z + 0.26F);
-                    rotation = 180.0F;
-                }
-                case 4 -> {
-                    GL11.glTranslatef(x + 0.74F, y + 0.25F, z + 0.5F);
-                    rotation = 270.0F;
-                }
-                default -> {
-                    GL11.glTranslatef(x + 0.26F, y + 0.25F, z + 0.5F);
-                    rotation = 90.0F;
-                }
-            }
-        } else {
-            GL11.glTranslatef(x + 0.5F, y, z + 0.5F);
+        switch (face) {
+            case 1 -> GL11.glTranslatef(x + 0.5F, y, z + 0.5F);
+            case 2 -> GL11.glTranslatef(x + 0.5F, y + 0.25F, z + 0.74F);
+            case 3 -> GL11.glTranslatef(x + 0.5F, y + 0.25F, z + 0.26F);
+            case 4 -> GL11.glTranslatef(x + 0.74F, y + 0.25F, z + 0.5F);
+            default -> GL11.glTranslatef(x + 0.26F, y + 0.25F, z + 0.5F);
         }
         GL11.glScalef(-1.0F, -1.0F, 1.0F);
-        model.render(null, 0.0F, 0.0F, 0.0F, rotation, 0.0F, 0.0625F);
+        model.render(null, 0.0F, 0.0F, 0.0F, mcc$rotation(face, rotation), 0.0F, 0.0625F);
         GL11.glEnable(GL11.GL_CULL_FACE);
         GL11.glPopMatrix();
     }
 
-    /** The skin of a profile (the default skin until the modern skin manager has it). */
+    /**
+     * A player head the modern skull renderer is about to draw ({@code SkullRenderCoremodHookMixin}), offered to the coremod hooks of
+     * {@link #func_152674_a} with the legacy head model: when a hook put a part of its own in the model's head (a player-model mod binds the owner's
+     * custom head there), the head is drawn here through that part, as 1.7.10 drew every head, and true is answered (the modern draw is left out).
+     * The pose of the current render context is the modern one before its head transform; {@code face} 1 is the floor, 2-5 the walls.
+     */
+    public static boolean mcc$drawHooked(GameProfile profile, int face, float rotation) {
+        var before = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
+        var end = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
+        if (!before.active()) return false;
+        TileEntitySkullRenderer renderer = field_147536_b;
+        ModelSkeletonHead model = renderer.field_147538_h;
+        RenderContext.bindTexture(mcc$skin(profile));
+        before.fire(model, profile, 0.0F, 0.0F, 0.0F, face, rotation, 3);
+        boolean bound = model.skeletonHead != null && model.skeletonHead.getClass() != legacyconnector.v1_7_10.net.minecraft.client.model.ModelRenderer.class;
+        try {
+            if (bound) renderer.mcc$drawModel(model, 0.0F, 0.0F, 0.0F, face, rotation);
+        } finally {
+            if (end.active()) end.fire(model, profile, 0.0F, 0.0F, 0.0F, face, rotation, 3);
+        }
+        return bound;
+    }
+
+    /**
+     * The skin of a profile; Steve while it has none (no skin downloaded: offline, or not loaded yet), as 1.7.10's skull renderer and the legacy
+     * player renderer draw it, rather than the modern default skin the profile's id picks.
+     */
     private static net.minecraft.resources.ResourceLocation mcc$skin(GameProfile profile) {
         if (profile != null) {
             try {
-                return net.minecraft.client.Minecraft.getInstance().getSkinManager().getInsecureSkinLocation(profile);
+                var skins = net.minecraft.client.Minecraft.getInstance().getSkinManager();
+                var type = com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN;
+                var skin = skins.getInsecureSkinInformation(profile).get(type);
+                if (skin != null) return skins.registerTexture(skin, type);
             } catch (RuntimeException e) {
                 // fall back to the default skin
             }

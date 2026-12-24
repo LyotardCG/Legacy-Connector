@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager;
+import legacyconnector.v1_12_2.net.minecraft.init.Blocks;
+import legacyconnector.v1_12_2.net.minecraft.init.Items;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
 
@@ -64,6 +66,19 @@ public class VillagerRegistry {
         if (entity != null && !all.isEmpty()) entity.setForgeProfession(all.get(rand.nextInt(all.size())));
     }
 
+    /** {@code VillagerRegistry.instance().register(profession)} (1.9 to 1.11): adds a profession to the registry. */
+    @SuppressWarnings("unchecked")
+    public void register(VillagerProfession profession) {
+        if (profession != null) ForgeRegistries.VILLAGER_PROFESSIONS.register(profession);
+    }
+
+    /** {@code VillagerRegistry.instance().getRegistry()} (1.9 to 1.11): the profession registry. */
+    @SuppressWarnings("unchecked")
+    public legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry<VillagerProfession> getRegistry() {
+        mcc$registerVanilla();
+        return (legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry<VillagerProfession>) ForgeRegistries.VILLAGER_PROFESSIONS;
+    }
+
     public static VillagerRegistry instance() {
         return INSTANCE;
     }
@@ -80,6 +95,140 @@ public class VillagerRegistry {
 
     // ------------------------------------------------------------------ professions and careers
 
+    /** The trade lists of the vanilla careers: mods read them (and add theirs), modern villagers keep their own native trades. */
+    // in a holder: the class's static block registers the vanilla careers before the fields declared after it are set
+    private static final class VanillaTradeSet {
+        static final java.util.Set<EntityVillager.ITradeList> TRADES = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    }
+
+    /** Whether a career's trade list is one of 1.12's vanilla trades (the modern vanilla villagers trade natively, so it is not added to them). */
+    public static boolean mcc$vanillaTrade(EntityVillager.ITradeList trade) {
+        synchronized (VanillaTradeSet.TRADES) {
+            return VanillaTradeSet.TRADES.contains(trade);
+        }
+    }
+
+    /** 1.12.2's trades of a vanilla career (EntityVillager.DEFAULT_TRADE_LIST_MAP, which Forge gave the vanilla careers), by level from 1. */
+    private static void mcc$vanillaTrades(VillagerCareer career) {
+        EntityVillager.ITradeList[][] levels;
+        try {
+            levels = VanillaTrades.of(career.getName());
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Villagers").warn("The vanilla trades of career {} could not be built: {}", career.getName(), e.toString());
+            return;
+        }
+        for (int level = 0; level < levels.length; level++) {
+            synchronized (VanillaTradeSet.TRADES) {
+                java.util.Collections.addAll(VanillaTradeSet.TRADES, levels[level]);
+            }
+            career.addTrade(level + 1, levels[level]);
+        }
+    }
+
+    /** 1.12.2's vanilla trade table (checked against the game's EntityVillager.DEFAULT_TRADE_LIST_MAP). */
+    private static final class VanillaTrades {
+        private static EntityVillager.PriceInfo p(int min, int max) {
+            return new EntityVillager.PriceInfo(min, max);
+        }
+
+        private static EntityVillager.ITradeList buy(legacyconnector.v1_12_2.net.minecraft.item.Item item, int min, int max) {
+            return new EntityVillager.EmeraldForItems(item, p(min, max));
+        }
+
+        private static EntityVillager.ITradeList sell(legacyconnector.v1_12_2.net.minecraft.item.Item item, int min, int max) {
+            return new EntityVillager.ListItemForEmeralds(item, p(min, max));
+        }
+
+        private static EntityVillager.ITradeList enchanted(legacyconnector.v1_12_2.net.minecraft.item.Item item, int min, int max) {
+            return new EntityVillager.ListEnchantedItemForEmeralds(item, p(min, max));
+        }
+
+        private static legacyconnector.v1_12_2.net.minecraft.item.Item block(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+            return legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(block);
+        }
+
+        private static EntityVillager.ITradeList[] t(EntityVillager.ITradeList... trades) {
+            return trades;
+        }
+
+        static EntityVillager.ITradeList[][] of(String career) {
+            switch (career) {
+                case "farmer":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.WHEAT, 18, 22), buy(Items.POTATO, 15, 19), buy(Items.CARROT, 15, 19), sell(Items.BREAD, -4, -2)),
+                            t(buy(block(Blocks.PUMPKIN), 8, 13), sell(Items.PUMPKIN_PIE, -3, -2)),
+                            t(buy(block(Blocks.MELON_BLOCK), 7, 12), sell(Items.APPLE, -7, -5)),
+                            t(sell(Items.COOKIE, -10, -6), sell(Items.CAKE, 1, 1))};
+                case "fisherman":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.STRING, 15, 20), buy(Items.COAL, 16, 24),
+                                    new EntityVillager.ItemAndEmeraldToItem(Items.FISH, p(6, 6), Items.COOKED_FISH, p(6, 6))),
+                            t(enchanted(Items.FISHING_ROD, 7, 8))};
+                case "shepherd": {
+                    EntityVillager.ITradeList[] wool = new EntityVillager.ITradeList[16];
+                    for (int colour = 0; colour < 16; colour++) {
+                        wool[colour] = new EntityVillager.ListItemForEmeralds(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(block(Blocks.WOOL), 1, colour), p(1, 2));
+                    }
+                    return new EntityVillager.ITradeList[][] {t(buy(block(Blocks.WOOL), 16, 22), sell(Items.SHEARS, 3, 4)), wool};
+                }
+                case "fletcher":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.STRING, 15, 20), sell(Items.ARROW, -12, -8)),
+                            t(sell(Items.BOW, 2, 3), new EntityVillager.ItemAndEmeraldToItem(block(Blocks.GRAVEL), p(10, 10), Items.FLINT, p(6, 10)))};
+                case "librarian":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.PAPER, 24, 36), new EntityVillager.ListEnchantedBookForEmeralds()),
+                            t(buy(Items.BOOK, 8, 10), sell(Items.COMPASS, 10, 12), sell(block(Blocks.BOOKSHELF), 3, 4)),
+                            t(buy(Items.WRITTEN_BOOK, 2, 2), sell(Items.CLOCK, 10, 12), sell(block(Blocks.GLASS), -5, -3)),
+                            t(new EntityVillager.ListEnchantedBookForEmeralds()),
+                            t(new EntityVillager.ListEnchantedBookForEmeralds()),
+                            t(sell(Items.NAME_TAG, 20, 22))};
+                case "cartographer":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.PAPER, 24, 36)),
+                            t(buy(Items.COMPASS, 1, 1)),
+                            t(sell(Items.MAP, 7, 11)),
+                            t(new EntityVillager.TreasureMapForEmeralds(p(12, 20), "Monument", legacyconnector.v1_12_2.net.minecraft.world.storage.MapDecoration.Type.MONUMENT),
+                                    new EntityVillager.TreasureMapForEmeralds(p(16, 28), "Mansion", legacyconnector.v1_12_2.net.minecraft.world.storage.MapDecoration.Type.MANSION))};
+                case "cleric":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.ROTTEN_FLESH, 36, 40), buy(Items.GOLD_INGOT, 8, 10)),
+                            t(sell(Items.REDSTONE, -4, -1), new EntityVillager.ListItemForEmeralds(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(Items.DYE, 1,
+                                    legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.BLUE.getDyeDamage()), p(-2, -1))),
+                            t(sell(Items.ENDER_PEARL, 4, 7), sell(block(Blocks.GLOWSTONE), -3, -1)),
+                            t(sell(Items.EXPERIENCE_BOTTLE, 3, 11))};
+                case "armor":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.COAL, 16, 24), sell(Items.IRON_HELMET, 4, 6)),
+                            t(buy(Items.IRON_INGOT, 7, 9), sell(Items.IRON_CHESTPLATE, 10, 14)),
+                            t(buy(Items.DIAMOND, 3, 4), enchanted(Items.DIAMOND_CHESTPLATE, 16, 19)),
+                            t(sell(Items.CHAINMAIL_BOOTS, 5, 7), sell(Items.CHAINMAIL_LEGGINGS, 9, 11), sell(Items.CHAINMAIL_HELMET, 5, 7),
+                                    sell(Items.CHAINMAIL_CHESTPLATE, 11, 15))};
+                case "weapon":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.COAL, 16, 24), sell(Items.IRON_AXE, 6, 8)),
+                            t(buy(Items.IRON_INGOT, 7, 9), enchanted(Items.IRON_SWORD, 9, 10)),
+                            t(buy(Items.DIAMOND, 3, 4), enchanted(Items.DIAMOND_SWORD, 12, 15), enchanted(Items.DIAMOND_AXE, 9, 12))};
+                case "tool":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.COAL, 16, 24), enchanted(Items.IRON_SHOVEL, 5, 7)),
+                            t(buy(Items.IRON_INGOT, 7, 9), enchanted(Items.IRON_PICKAXE, 9, 11)),
+                            t(buy(Items.DIAMOND, 3, 4), enchanted(Items.DIAMOND_PICKAXE, 12, 15))};
+                case "butcher":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.PORKCHOP, 14, 18), buy(Items.CHICKEN, 14, 18)),
+                            t(buy(Items.COAL, 16, 24), sell(Items.COOKED_PORKCHOP, -7, -5), sell(Items.COOKED_CHICKEN, -8, -6))};
+                case "leather":
+                    return new EntityVillager.ITradeList[][] {
+                            t(buy(Items.LEATHER, 9, 12), sell(Items.LEATHER_LEGGINGS, 2, 4)),
+                            t(enchanted(Items.LEATHER_CHESTPLATE, 7, 12)),
+                            t(sell(Items.SADDLE, 8, 10))};
+                default:
+                    return new EntityVillager.ITradeList[0][]; // the nitwit trades nothing
+            }
+        }
+    }
+
     /** Adds the vanilla professions and careers (1.12's, in its id order) so mods find them by name. */
     @SuppressWarnings("unchecked")
     public static synchronized void mcc$registerVanilla() {
@@ -95,7 +244,7 @@ public class VillagerRegistry {
         for (String[] p : professions) {
             VillagerProfession prof = new VillagerProfession("minecraft:" + p[0], "minecraft:textures/entity/villager/" + p[0] + ".png",
                     "minecraft:textures/entity/zombie_villager/zombie_" + p[0] + ".png");
-            for (int i = 1; i < p.length; i++) new VillagerCareer(prof, p[i]);
+            for (int i = 1; i < p.length; i++) mcc$vanillaTrades(new VillagerCareer(prof, p[i]));
             Registries1122.VILLAGER_PROFESSIONS.registerVanilla(prof);
             switch (p[0]) {
                 case "farmer" -> FARMER = prof;

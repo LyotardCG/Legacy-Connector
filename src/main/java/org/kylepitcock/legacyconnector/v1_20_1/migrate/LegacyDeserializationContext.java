@@ -16,6 +16,14 @@ public class LegacyDeserializationContext {
         this.id = id;
     }
 
+    /**
+     * 1.16's {@code DeserializationContext(id, predicateManager)} (1.16's {@code ConditionArrayParser} with the loot predicate manager, which the loader
+     * renames to {@link LegacyLootData}): conditions are read through their codec here, the manager is not needed.
+     */
+    public LegacyDeserializationContext(ResourceLocation id, LegacyLootData predicates) {
+        this(id);
+    }
+
     public ResourceLocation getAdvancementId() {
         return id;
     }

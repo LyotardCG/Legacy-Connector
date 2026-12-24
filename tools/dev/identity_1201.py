@@ -10,6 +10,7 @@ translated jars) and compares the entries of two runs, so a refactoring of the t
 Mods dir: $ATM9_MODS or the ATM 9 instance of tools/dev/verify.sh. The selection takes every Nth jar of the sorted list (so it is varied and stable);
 work dir: build/identity-1201 (gitignored). Needs build/moddev/artifacts (a worktree reuses the main checkout's), like tools/compat/probe.py.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, hashlib, os, pathlib, shutil, subprocess, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

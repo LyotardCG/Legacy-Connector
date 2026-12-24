@@ -12,8 +12,9 @@ GAME_DIR="run-screenshots"
 for a in ${EXTRA:-}; do case "$a" in -PshotDir=*) GAME_DIR="${a#-PshotDir=}";; esac; done
 mkdir -p "$GAME_DIR/mods"
 rm -f "$GAME_DIR"/mods/.perf-*.jar
-for j in run-perfmods/*.jar; do rm -f "$GAME_DIR/mods/$(basename "$j")"; done
-if [ -z "$NOPERF" ] && [ -d run-perfmods ]; then
+# QUICK_PERF_DONE=1: the caller (tools/dev/verify/client.py) has put the performance mods in the mods folder itself
+if [ -z "${QUICK_PERF_DONE:-}" ]; then for j in run-perfmods/*.jar; do rm -f "$GAME_DIR/mods/$(basename "$j")"; done; fi
+if [ -z "${QUICK_PERF_DONE:-}" ] && [ -z "$NOPERF" ] && [ -d run-perfmods ]; then
   # jars whose mandatory dependency is absent (Iris Veil Compat without Veil crashes every client) are skipped with a printed line
   while IFS= read -r j; do [ -f "$j" ] && cp -f "$j" "$GAME_DIR/mods/$(basename "$j")"; done < <(python tools/dev/perfmods_filter.py run-perfmods "$GAME_DIR/mods" | tr -d '\r')
 fi
@@ -28,7 +29,59 @@ if [ -z "$NOPERF" ] && [ "${DYNRES:-1}" != "0" ] && ls "$GAME_DIR"/mods/modernfi
     echo 'mixin.perf.dynamic_resources=true' >> "$mf"
   fi
 fi
-if [ -n "${LEGACYCONNECTOR_SHARED_CACHE:-}" ]; then echo "shared translation cache: $LEGACYCONNECTOR_SHARED_CACHE"; fi  # passed to the game as -Dlegacyconnector.sharedCache by build.gradle
+if [ -n "${LEGACYCONNECTOR_SHARED_CACHE:-}" ]; then echo "shared translation cache: $LEGACYCONNECTOR_SHARED_CACHE"; fi
+# LAUNCH_FILE=<java command written by writeScreenshotTestLaunch> (tools/dev/verify/client.py writes it once per run), LAUNCH_ENV=<its environment>:
+# java starts directly in the game folder instead of a Gradle run per client (~35 s each). The captured -D properties stay; this run's scenario,
+# world and -Pshot*/-PdebugIcons... properties of EXTRA come after them and win. Other -P properties of EXTRA need the Gradle start.
+if [ -n "${LAUNCH_FILE:-}" ] && [ -s "$LAUNCH_FILE" ]; then
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) winhost=1 ;; *) winhost=0 ;; esac
+  props=(-Dlegacyconnector.shotScenario="${SCENARIO:-full}" -Dlegacyconnector.shotWorldType="${WORLD:-minecraft:flat}")
+  direct=1
+  for a in ${EXTRA:-}; do
+    case "$a" in
+      -PshotDir=*) ;;
+      -P*=*) n="${a#-P}"; n="${n%%=*}"
+        case " keepIdPrefixes shotMods shotBlocksPerMod shotItemsPerMod shotTour shotSeed shotLoadWorld shotRenderDistance shotBlocks shotItems shotSkip shotPace shotSound shotEntities shotMetas shotCommands debugIcons debugAssets debugAsm renderOracle renderOracleDir " in
+          *" $n "*) props+=("-Dlegacyconnector.$n=${a#*=}") ;;
+          *) direct= ;;
+        esac ;;
+      *) direct= ;;
+    esac
+  done
+  if [ -n "$direct" ]; then
+    # the unattended settings runScreenshotTest's doFirst writes: no early window, no first-launch screen, silent, no pause without focus
+    mkdir -p "$GAME_DIR/config" "$GAME_DIR/.lc-launch"
+    toml="$GAME_DIR/config/fml.toml"; touch "$toml"
+    if grep -q '^[[:space:]]*earlyWindowControl' "$toml"; then sed -i 's/^\([[:space:]]*earlyWindowControl[[:space:]]*=[[:space:]]*\).*/\1false/' "$toml"; else echo 'earlyWindowControl = false' >> "$toml"; fi
+    opts="$GAME_DIR/options.txt"; touch "$opts"
+    for kv in onboardAccessibility:false pauseOnLostFocus:false narrator:0 soundCategory_master:0.0; do
+      k="${kv%%:*}"; sed -i "/^$k:/d" "$opts"; echo "$kv" >> "$opts"
+    done
+    # the program arguments' copy in the game folder: the command line then names the game folder, so kill-client.ps1 / kill_java.py stop this
+    # client only, not another one running at the same time (VERIFY_CLIENT_JOBS)
+    gd_abs="$(cd "$GAME_DIR" && pwd)"
+    [ "$winhost" = 1 ] && gd_abs="$(cygpath -w "$gd_abs")"
+    mapfile -t base < <(tr -d '\r' < "$LAUNCH_FILE")
+    cmd=()
+    for a in "${base[@]}"; do
+      case "$a" in
+        @*screenshotTestRunProgramArgs.txt)
+          src="${a#@}"; [ "$winhost" = 1 ] && src="$(cygpath -u "$src")"
+          cp -f "$src" "$GAME_DIR/.lc-launch/screenshotTestRunProgramArgs.txt"
+          a="@$gd_abs/.lc-launch/screenshotTestRunProgramArgs.txt"; [ "$winhost" = 1 ] && a="@$gd_abs\.lc-launch\screenshotTestRunProgramArgs.txt" ;;
+      esac
+      [ "$a" = "-cp" ] && cmd+=("${props[@]}")
+      cmd+=("$a")
+    done
+    [ "$winhost" = 1 ] && cmd[0]="$(cygpath -u "${cmd[0]}")"
+    echo "starting java directly in $GAME_DIR (launch $LAUNCH_FILE)"
+    cd "$GAME_DIR" || exit 1
+    if [ -n "${LAUNCH_ENV:-}" ] && [ -f "$LAUNCH_ENV" ]; then while IFS= read -r kv; do [ -n "$kv" ] && export "$kv"; done < <(tr -d '\r' < "$LAUNCH_ENV"); fi
+    export ALSOFT_DRIVERS=null   # no sound device at all, whatever the options say
+    MSYS2_ARG_CONV_EXCL='*' exec "${cmd[@]}"
+  fi
+  echo "EXTRA has Gradle-only properties ($EXTRA): starting through Gradle"
+fi  # passed to the game as -Dlegacyconnector.sharedCache by build.gradle
 ./gradlew runScreenshotTest -q -PshotScenario="${SCENARIO:-full}" -PshotWorldType="${WORLD:-minecraft:flat}" -PshotTour="${TOUR:-0}" \
   -PshotRenderDistance="${RD:-4}" -PshotBlocksPerMod="${BLOCKS:-12}" -PshotItemsPerMod="${ITEMS:-12}" ${EXTRA:-} ${COMMANDS:+"-PshotCommands=$COMMANDS"} -PshotWidth="${WIDTH:-640}" -PshotHeight="${HEIGHT:-360}"
 gradle_status=$?

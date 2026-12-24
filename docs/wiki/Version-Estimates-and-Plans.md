@@ -9,7 +9,7 @@ Estimates, corpus measurements and planning pages per legacy version and host ve
 | [Legacy 1.20.1 failure classes](Legacy-1.20.1-Failure-Classes.md) | Why the 231 failing ATM 9 jars fail: native builds, soft links, dependency APIs, a fairer rating, next tasks |
 | [Legacy 1.20.1 preflight analyzer](Legacy-1.20.1-Preflight-Analyzer.md) | Offline preflight analyzer for Forge 1.20.1 jars: report schema, slices, validation checkpoints |
 | [Legacy 1.20.1 client events](Legacy-1.20.1-Client-Events.md) | Every Forge 47 client event against NeoForge 1.21.1: mapping, member changes, open items |
-| [Legacy 1.20.1 fork porting notes](Legacy-1.20.1-Fork-Porting-Notes.md) | A contributor's (kentvillamor08) independent 1.20.1 pipeline notes: scoped adapters, verifiers, pilot results |
+| [Legacy 1.20.1 fork porting notes](Legacy-1.20.1-Fork-Porting-Notes.md) | A contributor's independent 1.20.1 pipeline notes: scoped adapters, verifiers, pilot results |
 | [Legacy 1.20.1 corpus](Legacy-1.20.1-Corpus.md) | Measured gap report of 140 real Forge 1.20.1 jars (72 abandoned content mods): ranked unresolved symbols, mixins, cheap/medium/heavy, order of work |
 | [Legacy 1.19.2](Legacy-1.19.2.md) | 1.19.2 mods (alpha, started): recognition, forward stage C on the 1.20.1 pipeline, the stage 1 tables, link numbers on ATM 8 |
 | [Legacy 1.19.2 estimate](Legacy-1.19.2-Estimate.md) | Scoping (2026-11-16): 451 Forge 1.19.2 jars through the 1.20.1 pipeline, what is rename and what is new API, staged plan and effort |
@@ -26,6 +26,7 @@ Estimates, corpus measurements and planning pages per legacy version and host ve
 | [Legacy 1.6.4 corpus](Legacy-1.6.4-Corpus.md) | Measured API usage of 43 real 1.6.4 mods (numeric ids, old packets, renamed classes) |
 | [Legacy b1.7.3](Legacy-b1.7.3.md) | Beta 1.7.3 ModLoader / Forge 1.0 mods: status, how jars are deobfuscated and linked, plan |
 | [Legacy 1.11.2 estimate](Legacy-1.11.2-Estimate.md) | Mapping and API delta of 1.11.2 against the 1.12.2 shim, jar recognition, effort and risks |
+| [Legacy 1.10.2](Legacy-1.10.2.md) | 1.10.2 mods (alpha): the empty-stack rule, the held-stack hooks, the tables on top of 1.11.2, results, limits |
 | [Legacy 1.11.2](Legacy-1.11.2.md) | 1.11.2 mods (alpha): how they are hosted, what the forward layer translates, test results, limits, what 1.10.2 adds |
 | [Legacy 1.2.5](Legacy-1.2.5.md) | 1.2.5 ModLoader / early Forge mods (alpha): mappings (Calamus + Feather), host layer decision, stages, server test results |
 | [Legacy 1.2.5 corpus](Legacy-1.2.5-Corpus.md) | Measured API usage of 91 real 1.2.5 archives (obfuscated names, ModLoader, ModLoaderMP, Forge 3.x) |

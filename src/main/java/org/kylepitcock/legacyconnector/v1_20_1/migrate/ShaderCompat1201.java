@@ -44,6 +44,26 @@ public final class ShaderCompat1201 {
         GL20.glShaderSource(shader, translate(shader, joined, false));
     }
 
+    /**
+     * LWJGL's unchecked {@code nglShaderSource(shader, count, strings, lengths)}: {@code count} string addresses at {@code strings}, their lengths
+     * at {@code lengths} (an int each; none, or a negative one, for a NUL-terminated string), as in {@code glShaderSource}. A mod that builds the
+     * pointer array itself (Flywheel 0.2's {@code GlCompat.safeShaderSource}) compiles through here, translated like the checked forms.
+     */
+    public static void nglShaderSource(int shader, int count, long strings, long lengths) {
+        glShaderSource(shader, sources(count, strings, lengths));
+    }
+
+    /** The strings an {@code nglShaderSource} call names, read from native memory. */
+    public static CharSequence[] sources(int count, long strings, long lengths) {
+        CharSequence[] out = new CharSequence[Math.max(0, count)];
+        for (int i = 0; i < out.length; i++) {
+            long address = org.lwjgl.system.MemoryUtil.memGetAddress(strings + (long) i * org.lwjgl.system.Pointer.POINTER_SIZE);
+            int length = lengths == 0L ? -1 : org.lwjgl.system.MemoryUtil.memGetInt(lengths + 4L * i);
+            out[i] = length < 0 ? org.lwjgl.system.MemoryUtil.memUTF8(address) : org.lwjgl.system.MemoryUtil.memUTF8(address, length);
+        }
+        return out;
+    }
+
     public static void glShaderSourceARB(int shaderObj, CharSequence string) {
         if (string == null) {
             ARBShaderObjects.glShaderSourceARB(shaderObj, (CharSequence) null);

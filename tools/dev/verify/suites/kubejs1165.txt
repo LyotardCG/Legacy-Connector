@@ -1,0 +1,9 @@
+# Minecraft 1.16.5: KubeJS (+ Rhino, Architectury) with FTB Chunks (+ FTB Library, FTB Teams) from ATM 6. KubeJS reads every mod's
+# kubejs.plugins.txt by path (FTB Chunks' is served from the user's jar under the class-only cache) and starts its server scripts from a
+# mixin into the data pack resources (1.16 DataPackRegistries); the server starts and stops. Jars: gitignored test-mods-1165/, never committed.
+1.16.5 kubejs-forge-1605
+1.16.5 rhino-forge-1605
+1.16.5 architectury-1.28
+1.16.5 ftb-chunks-forge-1605
+1.16.5 ftb-library-forge-1605
+1.16.5 ftb-teams-forge-1605

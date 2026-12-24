@@ -84,25 +84,99 @@ public class LegacySearchRegistry {
     @SuppressWarnings("unchecked")
     public <T> SearchTree<T> getTree(Key<T> key) {
         if (key == null) return SearchTree.empty();
-        if (key == RECIPE_COLLECTIONS || key.vanilla != null) {
+        if (key == RECIPE_COLLECTIONS) {
             SessionSearchTrees session = session();
-            if (session == null) return SearchTree.empty();
-            if (key == RECIPE_COLLECTIONS) return (SearchTree<T>) session.recipes();
-            return (SearchTree<T>) (key == CREATIVE_TAGS ? session.creativeTagSearch() : session.creativeNameSearch());
+            return session == null ? SearchTree.empty() : (SearchTree<T>) session.recipes();
         }
+        if (key.vanilla != null) return (SearchTree<T>) creativeTree(key == CREATIVE_TAGS);
         Entry<T> e = (Entry<T>) trees.get(key);
         return e == null ? SearchTree.empty() : e.tree;
+    }
+
+    private volatile CreativeTree names;
+    private volatile CreativeTree tags;
+
+    private synchronized CreativeTree creativeTree(boolean byTag) {
+        if (byTag) return tags == null ? tags = new CreativeTree(true) : tags;
+        return names == null ? names = new CreativeTree(false) : names;
+    }
+
+    /**
+     * A creative search tree as 1.16 to 1.18.2 gave it out: a {@code ReloadableIdSearchTree} (mods cast it to that and add stacks to it; Pixelmon 9 adds
+     * its poke balls and cards). A search answers the connection's own tree first, then the stacks mods added (found by id once refreshed). The added
+     * stacks reach the creative screen's own search through {@link #addSearchEntries}: search-only entries of the tab that lists their item, from the
+     * next build of the tabs on (joining a world, a change of the operator permission or feature flags).
+     */
+    static final class CreativeTree extends org.kylepitcock.legacyconnector.v1_18_2.client.ReloadableIdSearchTree1182<ItemStack> {
+        private final boolean byTag;
+
+        CreativeTree(boolean byTag) {
+            super(stack -> stack.getItemHolder().unwrapKey().map(k -> k.location()).stream());
+            this.byTag = byTag;
+        }
+
+        @Override
+        public List<ItemStack> search(String query) {
+            SessionSearchTrees session = session();
+            List<ItemStack> own = session == null ? List.of() : (byTag ? session.creativeTagSearch() : session.creativeNameSearch()).search(query);
+            List<ItemStack> added = super.search(query);
+            if (added.isEmpty()) return own;
+            List<ItemStack> all = new java.util.ArrayList<>(own);
+            all.addAll(added);
+            return all;
+        }
+    }
+
+    /**
+     * {@code BuildCreativeModeTabContentsEvent}: the stacks mods added to the creative stand-in trees become search-only entries of each tab that lists
+     * their item (NeoForge's way to add to the creative search), so the creative screen finds them as 1.16 to 1.18's did. A stack whose item no tab
+     * lists has no tab to go with and is searched only through the stand-in.
+     */
+    public static void addSearchEntries(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        List<ItemStack> added = INSTANCE.addedStacks();
+        if (added.isEmpty()) return;
+        java.util.Set<net.minecraft.world.item.Item> listed = new java.util.HashSet<>();
+        for (ItemStack stack : event.getParentEntries()) listed.add(stack.getItem());
+        for (ItemStack stack : added) {
+            if (stack.isEmpty() || !listed.contains(stack.getItem())) continue;
+            ItemStack one = stack.copyWithCount(1);
+            if (event.getSearchEntries().contains(one)) continue;
+            event.accept(one, net.minecraft.world.item.CreativeModeTab.TabVisibility.SEARCH_TAB_ONLY);
+        }
+    }
+
+    /** The stacks mods added to the creative search trees (client scenarios compare them with the creative search). */
+    public static List<ItemStack> creativeStacks() {
+        return INSTANCE.addedStacks();
+    }
+
+    /** The stacks mods added to the two creative stand-in trees, in the order added. */
+    List<ItemStack> addedStacks() {
+        List<ItemStack> out = new java.util.ArrayList<>();
+        for (CreativeTree tree : new CreativeTree[] {names, tags}) {
+            if (tree == null) continue;
+            synchronized (tree) {
+                out.addAll(tree.contents);
+            }
+        }
+        return out;
     }
 
     /** 1.20.1's resource reload of the registry: the trees of the mods' keys are built again from their last lists by the next populate. */
     public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager manager) {}
 
     private static SessionSearchTrees session() {
-        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        Minecraft mc = Minecraft.getInstance();
+        ClientPacketListener connection = mc == null ? null : mc.getConnection();
         return connection == null ? null : connection.searchTrees();
     }
 
     // ---- Minecraft's members (mc-calls.tsv) ---------------------------------------------------------------------------------
+
+    /** 1.19.2's {@code minecraft.getSearchTreeManager()}: the registry of search trees (1.19.3 kept it private). */
+    public static LegacySearchRegistry searchTreeManager(Minecraft minecraft) {
+        return INSTANCE;
+    }
 
     /** {@code minecraft.getSearchTree(key)}. */
     public static <T> SearchTree<T> getSearchTree(Minecraft minecraft, Key<T> key) {
@@ -114,6 +188,23 @@ public class LegacySearchRegistry {
         INSTANCE.populate(key, values);
     }
 
-    /** {@code tree.refresh()} of 1.20.1's {@code RefreshableSearchTree}: 1.21.1's trees are built in one go, nothing to refresh. */
-    public static void refresh(SearchTree<?> tree) {}
+    /**
+     * {@code tree.refresh()} of 1.20.1's {@code RefreshableSearchTree} (and 1.16-1.18.2's {@code MutableSearchTree}): 1.21.1's trees are built in one go,
+     * nothing to refresh; a tree that still has a {@code refresh()} of its own (a mod's tree, the layer's 1.18.2 {@code ReloadableIdSearchTree}) runs it.
+     */
+    public static void refresh(SearchTree<?> tree) {
+        if (tree == null) return;
+        java.lang.reflect.Method refresh;
+        try {
+            refresh = tree.getClass().getMethod("refresh");
+        } catch (NoSuchMethodException e) {
+            return;
+        }
+        refresh.trySetAccessible(); // a mod's tree class need not be public
+        try {
+            refresh.invoke(tree);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("search tree refresh failed: " + tree.getClass().getName(), e);
+        }
+    }
 }

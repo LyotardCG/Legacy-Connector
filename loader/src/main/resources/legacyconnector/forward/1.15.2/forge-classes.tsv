@@ -1,0 +1,8 @@
+# 1.15.2 -> 1.16.5 (forward stage A0): Forge class renames and moves of Forge 31 -> 36 (old Forge name TAB newer Forge name TAB provenance); columns as in
+# forward/1.18.2/forge-classes.tsv (composed over the stage chain, applied before the 1.20.1 Forge-to-NeoForge renames). Checked against the
+# Forge 1.15.2-31.2.57 and 1.16.5-36.2.39 class lists.
+net/minecraftforge/client/model/generators/ExistingFileHelper	net/minecraftforge/common/data/ExistingFileHelper	hand
+net/minecraftforge/common/IShearable	net/minecraftforge/common/IForgeShearable	hand
+net/minecraftforge/event/entity/EntityEvent$EyeHeight	net/minecraftforge/event/entity/EntityEvent$Size	hand
+# Forge 1.15's DimensionManager (removed in Forge 1.16): level lookups and the unload controls (LegacyDimensionManager1152)
+net/minecraftforge/common/DimensionManager	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimensionManager1152	hand

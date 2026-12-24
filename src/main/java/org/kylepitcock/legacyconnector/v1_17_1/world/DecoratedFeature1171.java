@@ -33,6 +33,23 @@ public final class DecoratedFeature1171 extends Feature<DecoratedFeature1171.Con
         }
     }
 
+    /** 1.16/1.17's {@code new DecoratedFeatureConfiguration(() -> feature, decorator)}. */
+    public static Config config1171(java.util.function.Supplier<?> feature, ConfiguredDecorator1171 decorator) {
+        @SuppressWarnings("unchecked")
+        ConfiguredFeature<?, ?> inner = (ConfiguredFeature<?, ?>) feature.get();
+        return new Config(Holder.direct(inner), decorator.modifiers());
+    }
+
+    /** 1.16/1.17's {@code config.feature}: the inner configured feature. */
+    public static java.util.function.Supplier<ConfiguredFeature<?, ?>> feature1171(Config config) {
+        return () -> config.feature().value();
+    }
+
+    /** 1.16/1.17's {@code config.decorator}: the placement, as one decorator. */
+    public static ConfiguredDecorator1171 decorator1171(Config config) {
+        return ConfiguredDecorator1171.of(config.placement().toArray(new PlacementModifier[0]));
+    }
+
     private DecoratedFeature1171() {
         super(Config.CODEC);
     }

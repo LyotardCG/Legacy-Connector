@@ -147,6 +147,11 @@ resources/mod/music/      # background music above ground
 resources/mod/cavemusic/  # background music underground
 ```
 
+Beta's own resource folders are read as well, the way `Minecraft.installResource` installed them: `resources/sound/` and
+`resources/newsound/` (effects), `resources/streaming/` (records), `resources/music/` and `resources/newmusic/` (music). Mods
+that told players to copy their sounds into `.minecraft/resources/newsound` (More Creeps and Weirdos) work from the instance's
+`resources/newsound`. A file of the same name under `resources/mod/<kind>` wins.
+
 The root comes from `FMLPaths.GAMEDIR`, with no `%APPDATA%` or home-directory fallback. This works with custom Prism and
 portable instance locations. `Minecraft.getApplicationDirectory("minecraft/resources/...")` resolves against that same
 instance. Explicit `SoundManager.loadSound/loadStreaming/loadMusic` and `SoundEntry.loadStatic` file arguments may point
@@ -229,6 +234,12 @@ IndustrialCraft doors and MineFactory conveyors. It checks modern placement, met
 generated models, support removal, door clicks/redstone, and all 12 conveyor states for items/mobs/players,
 plus actual dropped-item ticks, pressure plate activation/release, furnace placement faces, chest neighbour
 and paired textures, and the original conveyor renderer's vertices/UVs in all 12 states.
+Which way each conveyor value runs, whether sneaking or redstone stops it, and which sprites animate differ between
+MineFactory builds, so the test takes them from the installed build: the direction its own callback gives a dropped item
+is the reference for the other entities and the slopes, the sneaking and redstone stops are checked when its class calls
+for them, and the eight custom-sheet animations are checked against their source images only for the build that has
+them (1.1.2 animates three terrain sprites; they are checked for delivery and changing pixels). MineFactory 1.1.2 and
+Equivalent Exchange 3.55 pass the Beta single-mod run (server self test only, not in a game client).
 Standard fence render type 11 uses the shared Beta renderer; custom fences continue to call the original
 ModLoader renderer. Fence tests cover isolated posts and all four neighbour directions using NetherCraft
 and IndustrialCraft 2. The shared `DoubleInventory` now delegates to both live inventories, so NetherCraft
@@ -806,6 +817,10 @@ Vanilla-class requests replace or remove existing native entries for the request
 than adding duplicate weights. Final requests retain removals even when no added entry preceded them; later adds replace
 those removals. Replacements run after native add/remove modifier phases. Unknown classes never fall back to a default entity.
 Water-creature hosts use native water-animal obstruction checks, so valid liquid habitats survive the final placement check.
+An entry stays in the category list its request named, even when the class's family is another (More Creeps registers
+monsters in CREATURE): Beta spawned such an entry from that list and counted it by its class, which the scheduler and census
+below reproduce. Only a host of the MISC category is left out, since no native spawn list takes one; custom Beta biomes'
+own lists follow the same rule.
 
 The initial isolated Mo' Creatures and More Creeps runs verified the original Bunny renderer (66 faces) and Hippo renderer (96),
 including transforms, animation, exact PNG pack bytes, spawn/metadata packet replay, skin/eye-offset persistence and loaded
@@ -848,6 +863,8 @@ their original award callbacks. Existing achievement IDs and custom parent chain
 appear alongside Forge pages before a player earns the first Beta achievement. The
 [advancement visibility validation](../data/b173-advancement-visibility-validation-2026-11-08.json) records the actual
 Beta Aether/Aether II screen, unchanged Forge progress, one explicit legacy award and save/reopen persistence.
+Counters of mod stats (`legacyconnector_beta_stats`) sit under the player's `PlayerPersisted` data, which the game copies to the respawned
+player, so they survive death like Beta's stat file did. Counters saved before 2026-12-21 at the top level move there on the next count.
 
 Fresh separate actual-mod runs pass all **28 Mo' Creatures registrations**, including original geometry, tracking packet
 round-trips, movement callbacks, interaction, damage, persistence and bounded death/drop checks. Twenty-one focused gameplay
@@ -1095,6 +1112,12 @@ equivalent visual gameplay proof.
   `markDirty`, without comparator notifications. One that throws stops ticking (logged once).
 - `World.getBlockTileEntity` / `setBlockTileEntity` / `removeBlockTileEntity` reach it; `markDirty` marks the modern block entity changed.
   Clients get the same NBT in the block entity data packet (for renderers later).
+- **Vanilla tile entities** are views of the modern ones (`BlockEntityViewsB173`): chests, furnaces, signs, spawners and moving pistons
+  come back from `getBlockTileEntity` as the Beta class (`TileEntityChest`, `TileEntityFurnace`, ...), so a mod's `instanceof` and casts
+  work. A chest or furnace view's slots are the modern block entity's; the slots a mod changed are written back when the callback ends or
+  on `markDirty` (only those, so modern components on untouched stacks stay), and a furnace view also writes back burn and cook times it
+  changed (lighting or putting out the furnace). The modern furnace does the smelting; a mod's own `TileEntityFurnace` subclass burns
+  fuel and smelts with Beta's rules (fuel table, then `ModLoader.AddAllFuel`; 200 ticks an item).
 
 `B1.7.3 TILE ENTITY TEST` (server test): with the 11 mods, 21 blocks have a tile entity; all 21 make one, save it and load it back. No
 callback of the behaviour test fails (`World.getChunkFromPos` / `getChunk` give a `Chunk` view: RedPower marks chunks dirty through it);
@@ -1381,7 +1404,13 @@ For a fresh single-target run, use:
 ```text
 python tools/dev/test_b173_one.py buildcraft-client-A-core-2.1.1_b173.zip --label buildcraft-core-211 --run
 python tools/dev/test_b173_one.py "PlasticCraft_(v2.1.3)_b173.zip" --root minecraft/ --label plasticcraft-213 --run
+python tools/dev/test_b173_one.py "Millenaire0.9.zip!Millénaire 0.9/Put in mods folder/millenaire0.9.zip" --label millenaire-09 \
+    --data "Millénaire 0.9/Put in minecraft folder/" --level minecraft:normal --run
 ```
+
+`--data <folder>` copies the part of the outer archive a mod's readme puts in the minecraft folder into the game directory (empty folders
+included: Millénaire lists `buildingplans/custom`, which it never creates). `--level minecraft:normal` replaces the flat test world for
+mods whose work happens in world generation (the flat world runs no decoration, so their generators never run).
 
 Set `JAVA_HOME` to JDK 21 first. The runner stages only the selected payload into a new `run-b173-single/` directory, checks source
 hashes, binds the headless server to loopback on an ephemeral port, and writes `audit-manifest.json` and `test.log`. It does not change
@@ -1403,6 +1432,34 @@ Follow-up isolated tests and original bytecode review:
   GUI registration, liquid state, dirty-block notifications and model methods still include stubs; machines/pipes are not fully verified.
 - PlasticCraft now passes the isolated headless smoke test after shared dye/wool and armor API fixes. Spawn registration,
   achievements, healing, native armor equipment and original GUI rendering remain incomplete or unverified.
+- A rerun on 2026-12-20 (same 2.1.3 payload, a local copy) failed in the mod's own texture animation: `Class.getResource` of its
+  strip answered a `jar:file:` URL into the translated jar, which holds no images (the union file system serves them from
+  another layer), so `ImageIO.read` failed and the strip ticked with 0 frames. `ResourceCompat.legacy` now keeps the union URL
+  for an entry the named jar lacks (any mod's resource served that way, not only this one); the rerun passes: 15 blocks, 0
+  callback failures, 3 tile entities saved and loaded, 48 menus opened with matching client layouts, 134 recipes, the strip's
+  source-pixel checks. Still unverified as above. `test_b173_one.py` starts the Gradle wrapper by its absolute path (Windows
+  found no bare `gradlew.bat`).
+- IndustrialCraft v1.00 alone (2026-12-20) passes the isolated headless smoke test: 27 of 27 blocks placed, 8 tile entities
+  saved and loaded, 23 menus opened with matching client layouts, shift-click 20 of 20. Two of its shaped recipes name a pattern
+  letter with no ingredient (one key defined twice and another never; a lower-case letter for an upper-case key). Beta's
+  `CraftingManager.addRecipe` read such a letter as an empty slot and the recipe crafted; the layer dropped the whole recipe.
+  It now keeps an empty slot there (`RecipesB173.keptRow`, any mod): 257 of 259 recipes translate. The two left turn matter
+  into water and lava blocks, which have no item in the host game (counted as not translated). The generator's shift-click logs
+  an out-of-bounds index: its own container counts 3 machine slots and adds 2, so Beta failed the same way; the layer catches it.
+  Not tested in a game client.
+- Equivalent Exchange 3.53 alone (2026-12-20; the local archive holds 3.53, not the queued 3.55) passes the isolated headless
+  smoke test: 11 blocks, 42 items, 626 of 626 recipes, 128 menus opened with matching client layouts, shift-click 32 of 32.
+  It replaces vanilla farmland: it clears id 60, builds its own block there and writes `Block.FARMLAND` through
+  `ModLoader.setPrivateValue`. The layer serves that constant at run time (reads answer the id table's entry), so the write
+  failed with "no such field". Such a write to a vanilla `Block`/`Item` constant is now accepted when its value is that id's entry
+  (`ReflectionB173.vanillaConstantWrite`, any mod); any other write still fails. The replacement itself stays the vanilla block,
+  as for every replacement (counted in "replacements of vanilla blocks/items kept as the vanilla ones"). Not tested in a game client.
+- Portal Gun v5 (client payload) alone (2026-12-20) passes the isolated headless smoke test: 9 blocks, 22 items, 28 of 28
+  recipes, 4 tile entities. Its portal spawner faces its placer by reading `Minecraft.thePlayer` in `onBlockPlaced`, as a single
+  player mod could. Block placement callbacks now run in a context naming the placing player, and `Minecraft.mcc$use(world)`
+  (called before every block callback) keeps the context's acting entity when the world is the same; it used to drop it, so the
+  player read as null in any block callback inside a player action. Generic: any mod's placement callbacks. Not tested in a
+  game client.
 - The runner requires every staged entrypoint to construct and rejects logged callback failures even without exception stacks.
   A successful Gradle exit alone never establishes compatibility.
 
@@ -1495,7 +1552,61 @@ reviewed dependencies. Archives that are nested or rooted (BuildCraft's module z
 PremiumWood's `Add-to-minecraft.jar/`, ScotTools' `add-to-minecraft-jar/`, Portal Gun's `Server/Vanilla/`) must be staged by their root as
 `tools/dev/test_b173_one.py` does; dropping a whole archive into `mods/b1.7.3/` mixes builds (Portal Gun's two server builds then fail with a
 duplicate `canDespawn`, GuiAPI as a mod set shadows the shim's own GuiAPI with `VerifyError`). Jar-mod archives that replace vanilla classes
-(Fringe Lands, Single Player Commands, Millenaire) have no ModLoader entry point and are not testable this way.
+(Fringe Lands, Single Player Commands) have no ModLoader entry point and are not testable this way. Millénaire 0.9 is a mods-folder zip
+with a `mod_Millenaire` entry point plus a data folder (see `--data` above); the 0.9 archive has no vanilla-class edits.
+
+### Millénaire 0.9 alone (2026-12-20)
+
+Run alone on a normal world with its data folder (server self test, not in a game client): spawn preparation completes and its own
+generator builds a village (`New village generated at -512/0/16`, town hall and lumberman hut placed by its building plans); 3 blocks,
+31 items, every villager type hosted with its original renderer. Three generic loader fixes came from it:
+
+- **Byte height loops.** Beta heights fit a byte, so mods counted them in `byte` loops; Millénaire's world-info scan runs
+  `for (byte y = ...; y <= min(baseline + 25, 127); y++)`, which can never pass 127 and wraps to -128 forever once the modern terrain puts
+  a village baseline above 102. `ByteLoopCounter` keeps such a counter as an int when its step jumps straight back to a header comparing it
+  (nothing changes below 128; a byte wrapped on purpose elsewhere keeps its narrowing). Before the fix the world stopped at 51% spawn
+  preparation.
+- **`AddRenderer` on a dedicated server.** `ClientOnlyMethodGuard` returned at once from methods that reach a client class on every path,
+  which included ModLoader's `AddRenderer(Map)` whenever it builds a shim model (`new ModelBiped()`); the server then captured no
+  renderer and hosted none of the mod's mobs, so a client would register entity types the server lacks. `AddRenderer` is no longer
+  guarded (the layer calls it on both sides; constructing the models needs no client).
+- **MCP package in generic signatures.** A mod built in MCP's `net.minecraft.src` and moved to the default package by its release
+  obfuscator keeps `net/minecraft/src/<Class>` in generic signatures; those now name the mod's own moved class instead of 29 synthesized
+  stand-ins (Millénaire: 36 synthesized classes down to 7; the rest are MCP names of vanilla classes, also signature-only).
+
+Village behaviour over time (hidden client, 26,000 ticks with the day cycle on): the villagers work their goals (chopping wood, mining,
+delivering resources, resting at night) with no error from the mod, and the town hall plans its next building. The run showed three
+vanilla classes the shim lacked, now added for every Beta mod: `TileEntityFurnace` (Millénaire's miners cook ore in their house's furnace
+through `getBlockTileEntity(...) instanceof TileEntityFurnace`, which a stand-in never matched; see Tile entities), `ItemHoe` (mods subclass
+it for their own hoes) and `GuiIngame` as a `Gui` (the villagers' speech lines are drawn with its `drawGradientRect`). Five
+synthesized classes remain: `BlockGrass`, served as a view of the real grass block, and four signature-only MCP names.
+
+Scenario `b173-millenaire-furnace` (hidden client) gives a miner's house a vanilla furnace, registered in its furnace list as a building
+plan registers one, and sand and logs in its chests: over 26,000 ticks the miner loads all 32 sand and fuels the furnace with planks from
+the logs, the modern furnace smelts it, and he carries the glass off (12 early, then 20). The same run tills grass with Millénaire's
+Norman hoe through its modern item (farmland, one point of wear in survival) and checks Beta's `prevHealth` (below).
+
+`EntityLiving.prevHealth` (obfuscated `au`; the name is a mapping's guess) is MCP `field_9346_af`: the damage already taken in the
+current hurt window, which a later hit in the window must exceed (modern `lastHurt`). The shim had it as a health copy starting at 10
+and never updated it. It now reads the modern entity's `lastHurt` and writes back a value a mod changed, before the mod's damage call;
+Aether's and Equivalent Exchange's projectiles reset it to 0 before they hit so each hit counts in full (`10 -> 6 -> 6 -> 3` in the
+scenario: a second 3-point hit is absorbed, the third after the reset is not).
+
+### Screens, models and renderers on a dedicated server (2026-12-20)
+
+The client-method guard (2026-12-09) also emptied the drawing methods of Beta mods' own screens, entity models and entity renderers
+on a dedicated server. The Beta host drives exactly those there: an original screen runs as a server GUI session (its drawing calls
+become frames for the player's client), and an original model or renderer is drawn there to capture its geometry. Mo' Creatures 2.12.2
+then failed its model, GUI-session and renderer self tests (no parts captured, no drawing commands). A Beta class whose superclass
+chain reaches the shim's `Screen`, `EntityModel` or `EntityRenderer` is no longer guarded; other client uses (the `Minecraft` singleton's
+player, particles) still are. Suite `b173-mocreatures` (the inner `MoCreatures.zip` of the 2.12.2 archive as a flat file) keeps it
+covered. Server self test only, not run in a game client.
+
+Client scenario `b173-millenaire-village` (hidden window; jars and data as flat files in `suite-jars-older/b1.7.3`, passed through
+`SEARCH_EXTRA`): Millénaire alone on a normal world. It finds a villager the village spawned, counts the village's built blocks around
+it, checks that the client draws the villager through the hosted-animal renderer, and takes shots (the villager with the mod's own name
+tag and activity, "Resting"; the village from above and from inside). PASS on 2026-12-20. The village behaviour (work, trade, building
+over time) is not checked yet.
 
 | Set | Before | After |
 |---|---|---|
@@ -1523,7 +1634,100 @@ is synthesized, so a mod's chest subclass gets a null block entity (Pfaeff); (4)
 unverified here: BabyAnimals, NetherCraft, Fossil, Zeppelin, Dragon); (5) Portal Gun `mod_PortalGun.getInstance()` is null during block callbacks;
 (6) an unregistered legacy `Biome` instance in a mod dimension falls back with one logged failure (Labyrinths).
 
-Regression suites: `tools/dev/verify.sh b173-redpower b173-content b173-aether` (jars from `test-mods-b173`, `test-mods-mcarchive/b1.7.3`); `verify.py`
+Regression suites: `tools/dev/verify.sh b173-redpower b173-content b173-aether b173-mocreatures` (jars from `test-mods-b173`, `test-mods-mcarchive/b1.7.3`, or a folder of flat jars passed as `SEARCH_EXTRA`: a suite line names one jar, so a nested or rooted archive goes in as the payload `test_b173_one.py` stages, resources included; Aether's Phoenix bow test fails on a jar without the archive's textures. b173-redpower stays jar-missing: no Beta RedPower build is downloadable); `verify.py`
 reports `b173Mod`, `b173Blk`, `b173CbF` (failed legacy callbacks) and `b173TstF` (self tests that logged `TEST failed`). The stub list was regenerated
 (`tools/compat/probe.py <dir> --mc b1.7.3 --json raw.json --dry-run --no-history`, then `tools/dev/agent-tasks/make_stub_list.py b1.7.3 raw.json`):
 placeholders 2686 to 2528, unlinkable members 296 unchanged.
+
+### Small-mod sweep (2026-12-20)
+
+Twenty flat payloads of the archive (BucketCraft, Clay Soldiers, Custom Recipes, Game of Life, Incredible Fungus, IndustrialCraft 1.00 with
+Advanced Machines, Inventory Tweaks, Iron Fence, Smoking Chimney, Spring Boots, Backpack, Craftable Mob Spawners, Glowstone Seeds, Icarus,
+Potatoes, Sand Castles, Melaphyre, Rei's Minimap, TooManyItems) were tested one at a time (server self test, each alone or with its one
+reviewed dependency). All 20 link in full offline. Fixes from the sweep, all generic:
+
+- **More Beta vanilla classes.** `BlockStone` (drops cobblestone; Melaphyre constructs it), `BlockSapling` (tree type in meta bits 0-1, a
+  growth stage, trees from the native tree growers; IC2's rubber sapling extends it and its terraformers call `growTree` on vanilla
+  saplings, which grow through the native sapling), `WorldGenLightStone1` (a glowstone cluster under netherrack; Glowstone Seeds grows its
+  seed into one), `ItemSoup` (heals, leaves a bowl; the Potatoes soup) and `ItemDoor` (IC2's reinforced door extends it) were synthesized
+  stand-ins with no behaviour.
+- **Save envelope overrides.** Clay Soldiers keeps a soldier's team (which also picks its texture) in an override of the entity's
+  `writeToNBT`/`readFromNBT` envelope instead of the custom payload. The animal host refused such classes ("unsupported superclass
+  callback read"); it now saves, loads and sends spawn data through the envelope when an original class overrides it, and puts the
+  modern entity's position back right after. Soldiers and dirt horses are hosted with their original renderers.
+- **Array owners in hook discovery.** Rei's Minimap clones an array of its own key type in its tick hook; the hook-state discovery tried
+  to read class bytes for the array type, which failed every item callback while the mod was installed (the item use self test crashed
+  the server). Array owners have only `Object`'s methods and are skipped.
+- **`World.scheduleLightingUpdate`** (IC2's luminator) re-checks native light over the box instead of reaching a stub.
+
+Not defects of the layer: Smoking Chimney 1.2 (its readme says "for Minecraft 1.6.6") and Game of Life pre1 are Beta 1.6 jars filed under
+1.7.3 (a `World` parameter maps to a 1.7.3 block class); Incredible Fungus needs `SortedProperties`, which only its author's other mods
+ship (it loads beside Iron Fence), and its `BlockFire` edit is a dropped base class edit; IC2 1.00's generator GUI reports 3 machine slots
+but has 2, so its own shift-click reads past the end (Beta threw the same; the layer logs it).
+
+Suite `b173-small` (IC2 1.00 + Advanced Machines, Clay Soldiers, Glowstone Seeds, Potatoes, Melaphyre, Incredible Fungus + Iron Fence,
+Rei's Minimap) runs them together: 9 mods, 43 blocks. Scenario `b173-small-mods` (hidden client, generated by
+`tools/dev/verify/gen_b173_small_mods.py`) runs the original code: IC2's `ItemIC2Hoe` tills grass through its modern item (one point of
+wear in survival), a Clay Soldier keeps team 3 through a save and load, a full-grown glowstone seed under netherrack becomes a 12-block
+cluster, the Potatoes soup leaves a bowl, and `queueLightUpdate` runs. The same run places IC2's reinforced door (both halves, one door
+used in survival), grows IC2's rubber sapling into a rubber tree, and lets two Clay Soldiers of different teams fight in a pen (both are hurt
+within ten seconds).
+
+**Client mods in a client.** The client-only mods of the sweep (Rei's Minimap, TooManyItems, Inventory Tweaks) run in the same hidden
+client. What they needed, all generic:
+
+- **Beta names in reflection.** Mods read private game fields by their obfuscated Beta name (`Minecraft.class.getDeclaredField("a")` for
+  the game instance; TooManyItems does this every tick). `Class.getDeclaredField`/`getField` on a Beta game class now resolve through
+  Beta's own field list (`field-order.tsv`, as ModLoader's `getPrivateValue` already did). A shim field whose reflected value differs
+  from its declared one publishes a `mcc$reflect$<name>` stand-in with a `mcc$get$` accessor: the instance field answers the instance of
+  the hook running on the reading thread, so a hook on the server thread never shows through to the client's screens.
+- **`Chunk.getLight` and `Chunk.getSlimeRandom`** (Rei's Minimap shades its map and marks slime chunks with them) were synthesized and
+  returned null.
+- **Raw textures in captured frames.** A texture a mod fills itself (`glGenTextures` + `glTexImage2D`: Rei's map image) and binds
+  inside a captured HUD frame was not passed to the frame; the frame's quads kept the previous texture. Binding it now records an
+  immutable pixel snapshot under `legacyconnector:b173_raw/<n>`, and the client uploads the newest snapshot as a native dynamic texture
+  on the render thread before the quad draws. A dedicated server's remote frames carry no pixels, so such quads are left out there.
+- **The player's own container.** Beta's `EntityPlayer` always built its `ContainerPlayer`. The player view built one only when
+  PlayerAPI was present, and the hook's stand-in `GuiInventory` had no container. Both are there now, and
+  `PlayerController.windowClick` (Beta's single-player `clickSlot`, missing) runs the click on the player's open container (Inventory
+  Tweaks sorts and refills through it).
+- **Creature chase distance.** A hosted creature chased its target with the native `moveTo(entity)`, which stops a block short. Beta's
+  `getPathToEntity` ended in the target's own block. Small melee mobs that strike only within their own reach (Clay Soldiers: 0.7 blocks)
+  never hit. The chase now paths to the target's block.
+
+**TooManyItems' item panel (mod-specific).** TooManyItems draws its panel from its own copy of `GuiContainer` (`id.class`), a base class
+edit the layer drops. Of the 86 Beta archives surveyed locally, it is the only mod that ships a `GuiContainer` copy, and a generic replay
+would need Beta's own `GuiContainer` to diff against. So `compat/b173/TooManyItemsPanelB173` (keyed by the mod class `mod_TooManyItems`,
+removable) makes the copy's four calls into TMI's own code from the modern container screens: `new TMIController(screen, itemRenderer)`
+when one opens, `onEnterFrame` after it draws (in the GUI-corner translation the copy used), `onClick` before it handles a press, and
+`TMICompatibility.restoreCompetingMods` when it closes. TMI's own code draws the panel, keeps the item list and handles the clicks. The calls
+act for the integrated server player's legacy view: its world is not remote, so TMI gives items itself as in Beta single player. Changes
+are written back to the native player as for any Beta screen on this client. On a dedicated server's client the world is remote, and TMI
+sends its own `/give` chat command (not checked).
+
+The run checks:
+- Rei's map draws on the HUD (screenshot: terrain, water, compass marks, player arrow).
+- Inventory Tweaks merges three scattered cobblestone stacks twice: once with its sort key (R, its ModLoader key), once with a middle
+  click in the open inventory. The harness verb `forcebutton <n> on|off` holds a mouse button for `Mouse.isButtonDown`.
+- TooManyItems' ModLoader hook runs with the inventory open and stays registered. Its panel shows (screenshot), and a click on its first
+  item (with the pointer resting on it, as TMI marks the hovered item while drawing) gives a stack of 64 stone.
+
+Not checked: Inventory Tweaks' GUI buttons, Rei's map on a dedicated server, and TooManyItems on a dedicated server.
+**One world per side.** Beta ran every mod on one thread with one world. Here the shared `Minecraft` instance (what
+`ModLoader.getMinecraftInstance()` returns and mods cache) is used by the client's render thread and the server's threads at the same time.
+Its `theWorld` is now a virtual field (`mcc$get$world`/`mcc$set$world`, reflection on Beta's name `f` included) that keeps one world per side.
+What the server thread sets for a block callback never shows through to a client screen, and the reverse. A per-call instance (a hook's, a
+screen's) keeps one world, and inside a scope the shared instance answers for the scoped one, as it already did for the player. The camera
+entity a mod sets (`renderViewEntity`) is kept per side the same way. The player already was: the shared instance keeps it per thread.
+
+On the client side, until a hook sets one, `theWorld` is the client's current level (Beta's `theWorld` was always the client's world there); the
+lookup sits in a client-only class, so the shim `Minecraft` class still loads on a dedicated server.
+
+**Client mods on a dedicated server.** Checked in a hidden client joined to a dedicated server (`b173-join-server`, `connect` verb of the client
+scenarios): the client mods' hooks run on the server for the player and the client replays their frame (Rei's Minimap draws its map), the Beta world
+they see is remote, and TooManyItems takes its multiplayer path. A client player's `sendChatMessage` goes to the server: a line starting with `/` as a
+command, anything else as chat (Beta's EntityClientPlayerMP sent a chat packet; before, it went nowhere on a client). A Beta `/give <player> <id>
+[count [damage]]` with a numeric id, as TooManyItems formats it, is sent in the modern syntax for the item the id and damage are hosted as
+(`ChatClientB173`, damage and metadata as components); other commands go unchanged. TooManyItems is off in multiplayer until the player turns it on,
+as in Beta. The LWJGL `Mouse` shim answers "no input" outside a client, so mods polling it in those server-side hooks no longer load the client's
+classes on a dedicated server (the loader logged every attempt: 20 errors a second per player).

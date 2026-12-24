@@ -1,0 +1,5 @@
+# Classes that were classes in 1.15.2 and are interfaces on the host (forward stage A0; StageInterfaces merges the files of the chain). Host names.
+# Tag: 1.15's Tag was a class (1.16's ITag an interface, the chain's stand-in Tag1171)
+org/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171
+# TagCollection: a class in 1.15 (ITagCollection, an interface, in 1.16; the chain's TagCollection1171)
+org/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171

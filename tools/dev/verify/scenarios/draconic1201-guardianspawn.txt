@@ -1,0 +1,18 @@
+# A 1.20.1 entity's getAddEntityPacket() override returns super.getAddEntityPacket(): 1.21.1's takes the tracker entry (ServerEntity), so the
+# super call linked to nothing and the spawn packet was missing. The bridge remembers the tracker entry and the super call gets it (MigrateContext):
+# a summoned boss reaches the client.
+mods: 1.20.1 Draconic-Evolution-1.20.1-3.1.2
+mods: 1.20.1 BrandonsCore-1.20.1-3.2.1
+mods: 1.20.1 CodeChickenLib-1.20.1-4.4.0
+wait 40
+cmd /summon draconicevolution:draconic_guardian ~ ~10 ~20 {NoAI:1b}
+wait 40
+expect CLIENT guardians=1 class=DraconicGuardianEntity :: (function(){var n=0,t='';var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();var k=''+Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType());if(k=='draconicevolution:draconic_guardian'){n++;t=e.getClass().getSimpleName();}}return 'CLIENT guardians='+n+' class='+t;})()
+shot guardian
+# ATM9 O-E-6: Forge's login payloads (NetworkEvent.GatherLoginPayloadsEvent / LoginPayloadEvent) are carried in the configuration phase
+# (LoginExchange, 1777a7b9b). CodeChickenLib sends the configs registered with ConfigSyncManager.registerSync through them; no mod of the ATM9 pack
+# registers one (Draconic Evolution's syncTagToClient only marks tags), so it sends nothing there, on Forge too. The step registers Draconic
+# Evolution's server config through that API and asks the exchange what a joining client would get: the wrapper channel is registered, CCL's
+# channel takes part, and CCL's own gather handler adds one payload on ccl:internal (the registration is taken back afterwards).
+expect ^CCLLOGIN registered=true ccl=true payloads=ccl:internal$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var C=Java.type('java.lang.Class');var LE=C.forName('legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange');var rf=LE.getDeclaredField('registered');rf.setAccessible(true);var EC=C.forName('legacyconnector.v1_20_1.net.minecraftforge.network.event.EventNetworkChannel');var cf=EC.getDeclaredField('CHANNELS');cf.setAccessible(true);var lf=EC.getDeclaredField('login');lf.setAccessible(true);var nf=EC.getDeclaredField('name');nf.setAccessible(true);var ccl='none';var it=cf.get(null).iterator();while(it.hasNext()){var c=it.next();if((''+nf.get(c))=='ccl:internal')ccl=''+lf.get(c);}var CS=C.forName('codechicken.lib.config.ConfigSyncManager');var sf=CS.getDeclaredField('SYNC_MAP');sf.setAccessible(true);var sm=sf.get(null);var tf=C.forName('com.brandon3055.draconicevolution.DEConfig').getDeclaredField('serverTag');tf.setAccessible(true);var key=Java.type('net.minecraft.resources.ResourceLocation').parse('lcverify:de_server');CS.getMethod('registerSync',key.getClass(),C.forName('codechicken.lib.config.ConfigTag')).invoke(null,key,tf.get(null));var col=LE.getDeclaredMethod('collect',Java.type('boolean').class,Java.type('java.util.function.Predicate').class,Java.type('java.util.Set').class);col.setAccessible(true);var P=Java.type('java.util.function.Predicate');var got=col.invoke(null,true,new P({test:function(x){return true;}}),new (Java.type('java.util.TreeSet'))());sm.remove(key);var chans=[];for(var j=0;j<got.size();j++){chans.push(''+got.get(j).channel());}return 'CCLLOGIN registered='+rf.get(null)+' ccl='+ccl+' payloads='+chans.join(',');}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,8);k++){o+=' | '+st[k];}return o;}}})).get()
+

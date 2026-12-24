@@ -18,6 +18,7 @@ sprite-sheet indices rather than icons. So every reference is first resolved to 
 
 Needs `tools/fetch_devtools.sh` data (build/devtools/mcp/forge147-src.zip) for the SRG -> MCP member names.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, csv, io, json, os, re, struct, sys, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -391,7 +392,7 @@ def emit(a, data, per, bk, users, uses, hints):
     txt = '\n'.join(L)
     if a.json:
         json.dump({j: dict(classes=p['classes'], numeric=dict(p['numeric']), texture=dict(p['texture']), strings=dict(p['strings']),
-                           flags=dict(p['flags']), ann=dict(p['ann']), buckets=dict(jar_info(data, p))) for j, p in per.items()}, open(a.json, 'w'), indent=1)
+                           flags=dict(p['flags']), ann=dict(p['ann']), buckets=dict(jar_info(data, p))) for j, p in per.items()}, open(a.json, 'w', encoding="utf-8"), indent=1)
     if a.md:
         open(a.md, 'w', encoding='utf-8').write(txt + '\n')
     else:

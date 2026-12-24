@@ -82,6 +82,28 @@ class RuntimeProviders1201Test implements Opcodes {
         return null;
     }
 
+    /**
+     * A block's model callback taking the kept provider's base (Registrate's {@code RegistrateBlockstateProvider}) runs when the run-time provider runs:
+     * it keeps its body when all it uses of the jar is kept. One that also builds a model builder the jar does not keep stays empty (kept alone that
+     * builder may not link, and its fallback throws: GTCEu's MachineModelBuilder over NeoForge's changed CustomLoaderBuilder crashed the game).
+     */
+    @Test
+    void callbacksTakingAKeptProviderKeepTheirBodyUnlessTheyNeedAShell() {
+        String reg = "reg/providers/RegistrateBlockstateProvider";
+        ClassNode runtime = provider("gt/data/RuntimeBlockStateProvider", reg);
+        ClassNode plugin = builder("gt/kjs/Plugin", "<clinit>", "()V", "gt/data/RuntimeBlockStateProvider");
+        ClassNode modelBuilder = provider("gt/data/MachineModelBuilder", "net/neoforged/neoforge/client/model/generators/ModelBuilder");
+        ClassNode models = builder("gt/common/Models", "machineModel", "(Lreg/providers/DataGenContext;L" + reg + ";)V", "gt/data/MachineModelBuilder");
+        MethodNode plain = find(builder("gt/common/Blocks", "crossModel", "(Lreg/providers/DataGenContext;L" + reg + ";)V", "java/lang/Object"), "crossModel");
+        models.methods.add(plain);
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(runtime, plugin, modelBuilder, models), s -> false, s -> false);
+
+        assertTrue(plain.instructions.size() > 2, "a callback using only kept code keeps its body");
+        assertEquals(1, find(models, "machineModel").instructions.size(), "one needing a shell stays empty");
+        assertFalse(stats.kept.contains("gt/data/MachineModelBuilder"));
+    }
+
     @Test
     void aProviderBuiltAtRunTimeKeepsItsCodeAndItsSuperChain() {
         ClassNode base = provider("gt/data/GTBlockstateProvider", BSP);

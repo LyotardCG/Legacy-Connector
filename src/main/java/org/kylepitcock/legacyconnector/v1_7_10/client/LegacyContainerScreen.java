@@ -62,7 +62,15 @@ public class LegacyContainerScreen extends AbstractContainerScreen<LegacyMenu> {
                     leftPos = (width - imageWidth) / 2;
                     topPos = (height - imageHeight) / 2;
                 }
-                legacy.mcc$setOrigin(leftPos, topPos);
+                // A GUI whose initGui does not call super.initGui keeps guiLeft/guiTop at 0 in the legacy game, and the foreground layer is drawn
+                // translated by them: such a GUI (a slotless paper/book screen) places its text with absolute coordinates, so the origin must not be
+                // centred for it (MoreFireworks' recipe paper drew its design list a whole half screen to the right). Slots need the centred origin.
+                if (legacy.mcc$originUnset() && menu.slots.isEmpty()) {
+                    leftPos = 0;
+                    topPos = 0;
+                } else {
+                    legacy.mcc$setOrigin(leftPos, topPos);
+                }
             });
         }
     }

@@ -14,10 +14,29 @@ import org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
 
 public class GameRegistry {
     public static void registerTileEntity(Class<? extends TileEntity> tileEntityClass, String id) {
+        if (mcc$foreign(tileEntityClass, id)) return;
         TileEntityBridge1122.registerClass(tileEntityClass, id);
     }
 
+    /** An add-on's tile entity class that extends another version's tile entity (its hybrid block's): registered with that version. */
+    private static boolean mcc$foreign(Class<?> tileEntityClass, String id) {
+        if (tileEntityClass == null || TileEntity.class.isAssignableFrom(tileEntityClass)) return false;
+        var host = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.hybridHostOfClass(tileEntityClass);
+        if (host == null) return false;
+        host.registerTileClass(tileEntityClass, id);
+        return true;
+    }
+
+    /**
+     * 1.11.2: the id plus the ids older versions of the mod saved the tile under. Only the id is registered: the old ids only mattered for
+     * loading worlds saved by those versions, which this host never reads.
+     */
+    public static void registerTileEntityWithAlternatives(Class<? extends TileEntity> tileEntityClass, String id, String... alternatives) {
+        registerTileEntity(tileEntityClass, id);
+    }
+
     public static void registerTileEntity(Class<? extends TileEntity> tileEntityClass, ResourceLocation key) {
+        if (mcc$foreign(tileEntityClass, key.toString())) return;
         TileEntityBridge1122.registerClass(tileEntityClass, key.toString());
         TileEntityBridge1122.registerClass(tileEntityClass, key.getPath());
     }
@@ -52,6 +71,44 @@ public class GameRegistry {
         }
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registries").warn("No registry for {}", registryType.getName());
         return null;
+    }
+
+    /** 1.8 to 1.10: the registry name of a block (null when it has none). */
+    public static UniqueIdentifier findUniqueIdentifierFor(Block block) {
+        var name = block == null ? null : block.getRegistryName();
+        return name == null ? null : new UniqueIdentifier(name.getNamespace(), name.getPath());
+    }
+
+    /** 1.8 to 1.10: the registry name of an item (null when it has none). */
+    public static UniqueIdentifier findUniqueIdentifierFor(Item item) {
+        var name = item == null ? null : item.getRegistryName();
+        return name == null ? null : new UniqueIdentifier(name.getNamespace(), name.getPath());
+    }
+
+    /** 1.8 to 1.10: {@code modId:name} of a registered object. */
+    public static final class UniqueIdentifier {
+        public final String modId;
+        public final String name;
+
+        public UniqueIdentifier(String modId, String name) {
+            this.modId = modId;
+            this.name = name;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof UniqueIdentifier u && u.modId.equals(modId) && u.name.equals(name);
+        }
+
+        @Override
+        public int hashCode() {
+            return modId.hashCode() * 31 + name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return modId + ":" + name;
+        }
     }
 
     /** Fills a static field with the registry object of that name once the registry events ran. */

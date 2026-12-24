@@ -13,6 +13,15 @@ public final class ResourcePackLoader {
         return file == null ? java.util.Optional.empty() : java.util.Optional.of(legacyconnector.v1_20_1.ForgeApi1201.createPackForMod(file));
     }
 
+    /**
+     * Forge 1.20.1's {@code loadResourcePacks(repository, packFinder)}: adds the mods' resources to the repository as one source, built by
+     * {@code packFinder} from Forge's per-mod packs (an author tool's own data pack reload). NeoForge adds the mods' packs itself, for the data pack
+     * type a server repository holds.
+     */
+    public static void loadResourcePacks(net.minecraft.server.packs.repository.PackRepository repository, java.util.function.Function<?, ?> packFinder) {
+        net.neoforged.neoforge.resource.ResourcePackLoader.populatePackRepository(repository, net.minecraft.server.packs.PackType.SERVER_DATA, false);
+    }
+
     public static PathPackResources createPackForMod(net.neoforged.neoforgespi.language.IModFileInfo modFileInfo) {
         return legacyconnector.v1_20_1.ForgeApi1201.createPackForMod(modFileInfo);
     }

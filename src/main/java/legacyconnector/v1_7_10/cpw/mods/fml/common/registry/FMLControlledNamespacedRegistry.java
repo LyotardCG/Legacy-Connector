@@ -30,6 +30,15 @@ public class FMLControlledNamespacedRegistry<I> extends RegistryNamespaced {
         super.addObject(id, name, obj);
     }
 
+    /**
+     * FML's unchecked put (package-private there). Mods reach it by reflection to put their own subclass at a vanilla entry's
+     * name and id (MalisisCore's ReplacementTool swaps vanilla doors and their items so): the entry is swapped as through
+     * {@link #addObject}'s swap path, never through the mod-registration shortcut.
+     */
+    void addObjectRaw(int id, String name, Object thing) {
+        super.addObject(id, name, thing);
+    }
+
     public I get(int id) {
         return (I) getObjectById(id);
     }

@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.ArrayList;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
@@ -54,12 +55,16 @@ public class BlockStem extends BlockBush implements IGrowable {
     @Override
     public void updateTick(World world, int x, int y, int z, Random random) {
         super.updateTick(world, x, y, z, random);
-        if (world.getBlock(x, y, z) != this || world.getBlockLightValue(x, y + 1, z) < 9) return;
+        if (world.getBlock(x, y, z) != this) return;
+        // a coremod's growth places (CoremodSitesPlants), where the patched 1.7.10 tick had them: ALLOW passes the light check and the chance
+        int asked = CoremodSitesPlants.ask(CoremodSitesPlants.Plant.STEM, this, world, x, y, z, random);
+        if (!(asked == CoremodSitesPlants.ALLOW || asked == CoremodSitesPlants.DEFAULT && world.getBlockLightValue(x, y + 1, z) >= 9)) return;
         float rate = func_149875_n(world, x, y, z);
-        if (random.nextInt((int) (25.0F / rate) + 1) != 0) return;
+        if (asked != CoremodSitesPlants.ALLOW && random.nextInt((int) (25.0F / rate) + 1) != 0) return;
         int meta = world.getBlockMetadata(x, y, z);
         if (meta < 7) {
             world.setBlockMetadataWithNotify(x, y, z, meta + 1, 2);
+            CoremodSitesPlants.grew(CoremodSitesPlants.Plant.STEM, this, world, x, y, z, meta);
             return;
         }
         Block fruit = mcc$fruit();
@@ -76,6 +81,8 @@ public class BlockStem extends BlockBush implements IGrowable {
                 && (below.canSustainPlant(world, fx, y - 1, fz, ForgeDirection.UP, this) || below == Blocks.dirt || below == Blocks.grass)) {
             world.setBlock(fx, y, fz, fruit);
         }
+        // told after the try, placed or not (not when a fruit was already next to the stem)
+        CoremodSitesPlants.grew(CoremodSitesPlants.Plant.STEM, this, world, x, y, z, meta);
     }
 
     /** {@code func_149874_m}: bone meal: 2-5 stages of growth (up to full grown). */

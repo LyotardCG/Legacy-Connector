@@ -17,7 +17,13 @@ public final class ModAnnotationCompat {
         @Override
         protected Class<?> computeValue(Class<?> type) {
             try {
-                Class<?> entry = Class.forName(type.getName() + "_LcModEntry", false, type.getClassLoader());
+                Class<?> entry;
+                try {
+                    entry = Class.forName(type.getName() + "_LcModEntry", false, type.getClassLoader());
+                } catch (ClassNotFoundException e) {
+                    // relocated by the loader's SplitPackageResolver: the package went to another jar
+                    entry = Class.forName(legacyconnector.v1_20_1.Early1201.relocatedModEntry(type), false, type.getClassLoader());
+                }
                 return entry.isAnnotationPresent(Mod.class) ? entry : null;
             } catch (ClassNotFoundException | LinkageError e) {
                 return null;

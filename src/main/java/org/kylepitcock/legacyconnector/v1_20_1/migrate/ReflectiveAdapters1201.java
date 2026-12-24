@@ -30,6 +30,11 @@ public final class ReflectiveAdapters1201 {
             if (owner == ModConfig.class && "fireEvent".equals(name) && params.length == 1
                     && params[0] == legacyconnector.v1_20_1.net.minecraftforge.fml.config.IConfigEvent.class)
                 return ReflectiveAdapters1201.class.getMethod("fireEvent", ModConfig.class, Object.class);
+            // Forge's private static ConfigTracker.openConfig(config, basePath): a mod that resets a server config deletes its file and opens it again
+            // through it (FML 4's takes a third path, the default configs)
+            if (owner == net.neoforged.fml.config.ConfigTracker.class && "openConfig".equals(name) && params.length == 2 && params[0] == ModConfig.class
+                    && params[1] == Path.class)
+                return ReflectiveAdapters1201.class.getMethod("openConfig", Object.class, ModConfig.class, Path.class);
             if (owner == legacyconnector.v1_20_1.net.minecraftforge.fml.config.ConfigFileTypeHandler.class && "setupConfigFile".equals(name) && params.length == 3
                     && params[0] == ModConfig.class && params[1] == Path.class && params[2] == ConfigFormat.class)
                 return ReflectiveAdapters1201.class.getMethod("setupConfigFile", legacyconnector.v1_20_1.net.minecraftforge.fml.config.ConfigFileTypeHandler.class,
@@ -47,6 +52,28 @@ public final class ReflectiveAdapters1201 {
                         String.class);
             // 1.20.1's static JSON helpers of ShapedRecipe (keyFromJson, patternFromJson, shrink, dissolvePattern, itemFromJson, itemStackFromJson), looked
             // up by reflection by mods that parse a shaped pattern of their own; a direct call reaches the same stand-ins through mc-calls.tsv
+            // RecipeManager.byType(type) up to 1.20.1 (Forge 36's func_215366_a): a map of the type's recipes by id; 1.21.1's returns a collection of
+            // RecipeHolders, which the caller's cast to Map fails on (Patchouli 1.16 reads recipe pages through it). The view a direct call gets
+            // (mc-calls.tsv of 1.20.1, RoundCompat.byType)
+            if (owner == net.minecraft.world.item.crafting.RecipeManager.class && "byType".equals(name) && params.length == 1
+                    && params[0] == net.minecraft.world.item.crafting.RecipeType.class)
+                return ReflectiveAdapters1201.class.getMethod("recipeManagerByType", Object.class, net.minecraft.world.item.crafting.RecipeType.class);
+            // ChunkGenerator.codec() / BiomeSource.codec() up to 1.20.1 answered a Codec; 1.21.1's answer a MapCodec, which the caller's cast to Codec fails on
+            // (a mod asks a generator's codec to find its registry name). The Codec view of the map codec, as a direct call gets (mc-bridges.tsv, EntityCompat.toMapCodec)
+            if (owner == net.minecraft.world.level.chunk.ChunkGenerator.class && "codec".equals(name) && params.length == 0)
+                return ReflectiveAdapters1201.class.getMethod("chunkGeneratorCodec", Object.class);
+            if (owner == net.minecraft.world.level.biome.BiomeSource.class && "codec".equals(name) && params.length == 0)
+                return ReflectiveAdapters1201.class.getMethod("biomeSourceCodec", Object.class);
+            // members of entities that 1.21.1 reshaped, looked up by reflection (a direct call gets the same through mc-calls.tsv / mc-bridges.tsv): a lookup
+            // that only "succeeds" would fail when the mod calls it
+            if (name.equals("onEffectUpdated") && params.length == 2 && params[0] == net.minecraft.world.effect.MobEffectInstance.class && params[1] == boolean.class
+                    && owner != null && net.minecraft.world.entity.LivingEntity.class.isAssignableFrom(owner))
+                return ReflectiveAdapters1201.class.getMethod("livingOnEffectUpdated", Object.class, net.minecraft.world.effect.MobEffectInstance.class, boolean.class);
+            if (name.equals("dropAllDeathLoot") && params.length == 1 && params[0] == net.minecraft.world.damagesource.DamageSource.class
+                    && owner != null && net.minecraft.world.entity.LivingEntity.class.isAssignableFrom(owner))
+                return ReflectiveAdapters1201.class.getMethod("livingDropAllDeathLoot", Object.class, net.minecraft.world.damagesource.DamageSource.class);
+            if (name.equals("getItemRaw") && params.length == 0 && owner == net.minecraft.world.entity.projectile.ThrowableItemProjectile.class)
+                return ReflectiveAdapters1201.class.getMethod("throwableItemRaw", Object.class);
             if (owner == net.minecraft.world.item.crafting.ShapedRecipe.class) {
                 Method shaped = shapedStatic(name, params);
                 if (shaped != null) return shaped;
@@ -55,6 +82,60 @@ public final class ReflectiveAdapters1201 {
             throw new IllegalStateException(e);
         }
         return null;
+    }
+
+    /** 1.16's {@code LivingEntity.onEffectUpdated(effect, reapply)}: 1.21.1's takes the entity that caused it too (none). */
+    public static void livingOnEffectUpdated(Object entity, net.minecraft.world.effect.MobEffectInstance effect, boolean reapply) {
+        try {
+            Method m = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("onEffectUpdated", net.minecraft.world.effect.MobEffectInstance.class,
+                    boolean.class, net.minecraft.world.entity.Entity.class);
+            m.setAccessible(true);
+            m.invoke(entity, effect, reapply, null);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Legacy Connector: LivingEntity.onEffectUpdated is not callable", e);
+        }
+    }
+
+    /** {@code LivingEntity.dropAllDeathLoot(source)}: 1.21.1's takes the server level first (it only ever ran on the server). */
+    public static void livingDropAllDeathLoot(Object entity, net.minecraft.world.damagesource.DamageSource source) {
+        if (!(((net.minecraft.world.entity.LivingEntity) entity).level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        try {
+            Method m = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("dropAllDeathLoot", net.minecraft.server.level.ServerLevel.class,
+                    net.minecraft.world.damagesource.DamageSource.class);
+            m.setAccessible(true);
+            m.invoke(entity, level, source);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Legacy Connector: LivingEntity.dropAllDeathLoot is not callable", e);
+        }
+    }
+
+    /** {@code ThrowableItemProjectile.getItemRaw()}: the thrown stack, as 1.21.1's {@code getItem()} answers it. */
+    public static net.minecraft.world.item.ItemStack throwableItemRaw(Object projectile) {
+        return ((net.minecraft.world.entity.projectile.ThrowableItemProjectile) projectile).getItem();
+    }
+
+    /** {@code chunkGenerator.codec()} as 1.20.1 and older answered it: a Codec (the receiver comes first, as Method.invoke hands it on). */
+    public static com.mojang.serialization.Codec<?> chunkGeneratorCodec(Object generator) {
+        return mapCodecOf(net.minecraft.world.level.chunk.ChunkGenerator.class, generator);
+    }
+
+    public static com.mojang.serialization.Codec<?> biomeSourceCodec(Object source) {
+        return mapCodecOf(net.minecraft.world.level.biome.BiomeSource.class, source);
+    }
+
+    /** The protected {@code codec()} of a generator or biome source, as the Codec view of its map codec. */
+    private static com.mojang.serialization.Codec<?> mapCodecOf(Class<?> owner, Object receiver) {
+        try {
+            java.lang.reflect.Method codec = owner.getDeclaredMethod("codec");
+            codec.setAccessible(true);
+            return ((com.mojang.serialization.MapCodec<?>) codec.invoke(receiver)).codec();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Legacy Connector: " + owner.getSimpleName() + ".codec() is not callable", e);
+        }
     }
 
     private static Method shapedStatic(String name, Class<?>[] params) throws NoSuchMethodException {
@@ -70,6 +151,12 @@ public final class ReflectiveAdapters1201 {
                     ReflectiveAdapters1201.class.getMethod("shapedItemStackFromJson", Object.class, com.google.gson.JsonObject.class);
             default -> null;
         };
+    }
+
+    /** {@code RecipeManager.byType(type)} as it was up to 1.20.1: the type's recipes by id (the receiver comes first, as Method.invoke hands it on). */
+    public static java.util.Map<net.minecraft.resources.ResourceLocation, net.minecraft.world.item.crafting.Recipe> recipeManagerByType(Object manager,
+            net.minecraft.world.item.crafting.RecipeType<?> type) {
+        return RoundCompat.byType((net.minecraft.world.item.crafting.RecipeManager) manager, type);
     }
 
     // ShapedRecipe statics: the first argument is the null receiver of the static call
@@ -106,6 +193,32 @@ public final class ReflectiveAdapters1201 {
     public static void fireEvent(ModConfig config, Object event) {
         if (config == null) return;
         net.neoforged.fml.ModList.get().getModContainerById(config.getModId()).ifPresent(c -> FacadeCompat.dispatchConfigEvent(c, event));
+    }
+
+    /**
+     * {@code ConfigTracker.openConfig(config, basePath)} (Forge 1.19-1.20.1, private static; the receiver argument is the {@code null} of the static
+     * call): opens the config's file under the base path, made from the default configs or the spec's defaults when it is missing. Forge kept server
+     * configs in the world's {@code serverconfig} folder, the path such a caller passes; FML 4 keeps them where it opened them (the config folder), so a
+     * config that was open before is opened in its own folder again, and the default configs folder is offered as FML 4's server load does.
+     */
+    public static void openConfig(Object staticReceiver, ModConfig config, Path basePath) throws ReflectiveOperationException {
+        Path base = basePath;
+        try {
+            Path open = config.getLoadedConfig() == null ? null : config.getFullPath().getParent();
+            if (open != null) base = open;
+        } catch (IllegalStateException inMemory) {
+            // the defaults NeoForge gives before a world loads have no file: the caller's folder
+        }
+        Method open = net.neoforged.fml.config.ConfigTracker.class.getDeclaredMethod("openConfig", ModConfig.class, Path.class, Path.class);
+        open.setAccessible(true);
+        Path defaults = config.getType() == ModConfig.Type.SERVER
+                ? net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve(net.neoforged.fml.loading.FMLConfig.defaultConfigPath()) : null;
+        try {
+            open.invoke(null, config, base, defaults);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            throw e;
+        }
     }
 
     /** The members a marker handed out by {@link #missing} stands for (weak identity keys: each lookup gets its own copy of the marker). */
@@ -198,6 +311,25 @@ public final class ReflectiveAdapters1201 {
     public static void setConfigData(ModConfig config, CommentedConfig data, Path path) {
         if (config == null || data == null) return;
         IConfigSpec spec = config.getSpec();
+        IConfigSpec.ILoadedConfig loaded = storeConfigData(config, data, path);
+        if (!spec.isCorrect(data)) {
+            spec.correct(data);
+            loaded.save();
+        }
+        spec.acceptConfig(loaded);
+    }
+
+    /**
+     * A write of Forge's private {@code ModConfig.configData} field (a library that loads a config file itself, then hands it to the spec on its own):
+     * the data becomes the config's loaded data, which {@code getConfigData()} answers. Nothing else: Forge's field held the data only.
+     */
+    public static void storeConfigData(ModConfig config, CommentedConfig data) {
+        if (config == null || data == null) return;
+        storeConfigData(config, data, data instanceof FileConfig file ? file.getNioPath()
+                : net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve(config.getFileName()));
+    }
+
+    private static IConfigSpec.ILoadedConfig storeConfigData(ModConfig config, CommentedConfig data, Path path) {
         IConfigSpec.ILoadedConfig loaded;
         try {
             loaded = (IConfigSpec.ILoadedConfig) loadedConfig().invoke(data, path, config);
@@ -210,11 +342,7 @@ public final class ReflectiveAdapters1201 {
         } catch (Throwable t) {
             throw new IllegalStateException("Cannot hand the config data of " + config.getFileName() + " to its config", t);
         }
-        if (!spec.isCorrect(data)) {
-            spec.correct(data);
-            loaded.save();
-        }
-        spec.acceptConfig(loaded);
+        return loaded;
     }
 
     private static volatile java.lang.invoke.MethodHandle loadedConfig;

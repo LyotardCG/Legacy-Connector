@@ -1,0 +1,75 @@
+# The ten most-downloaded 1.19.2 Forge mods on Modrinth that link in the offline probe and are not in ATM 8 (engine/performance mods, bare libraries,
+# a data pack packed as a jar and a loader stub that downloads its mod at start left out), with their required libraries: one client for all of them.
+# Each section checks one mod's own behaviour where a script can see it, and that the mod logs no failure; the shots show the screens it changes.
+# No Chat Reports and Clumps, two of the ten, are engine mods (engine-mods.tsv: the layer skips them, their native 1.21.1 builds take their place),
+# so they are not in this run.
+# Run: SEARCH_EXTRA=<test jars> tools/dev/verify-client.sh top1192-ten
+mods: 1.19.2 CreativeCore_FORGE_v2.11.28_mc1.19.2
+mods: 1.19.2 PuzzlesLib-v4.4.3-1.19.2
+mods: 1.19.2 cloth-config-8.3.103-forge
+mods: 1.19.2 sound-physics-remastered-forge-1.19.2
+mods: 1.19.2 chat_heads-0.15.6-forge-1.19.2
+mods: 1.19.2 Searchables-forge-1.19.2
+mods: 1.19.2 shulkerboxtooltip-forge-3.2.2+1.19.2
+mods: 1.19.2 AmbientSounds_FORGE_v5.3.9_mc1.19.2
+mods: 1.19.2 cherishedworlds-forge-6.0.5
+mods: 1.19.2 carryon-forge-1.19.2
+mods: 1.19.2 VisualWorkbench-v4.2.4-1.19.2
+world: minecraft:flat
+
+# --- hosted: every mod and library runs (none failed)
+wait 40
+expect ^HOSTED 10/10$ :: (function(){var A=Java.type('org.kylepitcock.legacyconnector.api.LegacyApi');var ids=['creativecore','puzzleslib','sound_physics_remastered','chat_heads','searchables','shulkerboxtooltip','ambientsounds','cherishedworlds','carryon','visualworkbench'];var ok=0,miss=[];for(var i=0;i<ids.length;i++){if(A.isLoaded(ids[i]))ok++;else miss.push(ids[i]);}var r='HOSTED '+ok+'/'+ids.length+(miss.length?' missing '+miss.join(','):'');log.info('SCENARIO '+r);return r;})()
+
+# --- shulkerboxtooltip: a filled shulker box's tooltip is the mod's (its preview hint in place of the vanilla content lines)
+cmd /give @s minecraft:shulker_box[container=[{slot:0,item:{id:"minecraft:diamond",count:5}},{slot:1,item:{id:"minecraft:apple",count:3}}]]
+wait 10
+expect ^SHULKER hint=true .*$ :: (function(){var C=Java.type('net.minecraft.world.item.Item$TooltipContext');var F=Java.type('net.minecraft.world.item.TooltipFlag');var inv=mc.player.getInventory().items;var st=null;for(var k=0;k<inv.size();k++){if(inv.get(k).getItem().toString().indexOf('shulker')>=0){st=inv.get(k);break;}}if(st==null)return 'SHULKER none';var l=st.getTooltipLines(C.of(mc.level),mc.player,F.NORMAL);var t=[];for(var i=0;i<l.size();i++)t.push(l.get(i).getString());var hint=t.join(' ').toLowerCase().indexOf('shift')>=0;var r='SHULKER hint='+hint+' ~ '+t.join(' | ');log.info('SCENARIO '+r);return r;})()
+logabsent (?i)Exception[^\n]*shulkerboxtooltip
+
+# --- visualworkbench: a placed crafting table has the mod's block entity (it keeps and shows the grid's items)
+#     (read on the server thread: a server level answers no block entity to another thread)
+cmd /setblock ~3 ~ ~ minecraft:crafting_table
+wait 10
+expect ^VWB be=true .*$ :: (function(){var p=mc.player.blockPosition().offset(3,0,0);var lvl=server.overworld();var Sup=Java.type('java.util.function.Supplier');var r=server.submit(new Sup({get:function(){var be=lvl.getBlockEntity(p);return 'VWB be='+(be!=null)+' '+(be!=null?be.getClass().getName():lvl.getBlockState(p).toString());}})).join();log.info('SCENARIO '+r);return r;})()
+logabsent (?i)Exception[^\n]*visualworkbench
+
+# --- carryon: sneaking with an empty hand and using a chest picks it up (the chest leaves the world, the player carries it)
+cmd /setblock ~2 ~ ~2 minecraft:chest
+wait 10
+# the carry key (its own key mapping, left shift by default; sneaking when unbound) is read on the client and sent to the server by the
+# mod's own packet, so the client holds it and sneak
+expect ^SNEAK on carry=true$ :: (function(){var c=false;var ks=mc.options.keyMappings;for(var i=0;i<ks.length;i++){if(ks[i].getName()=='key.carry.desc'){ks[i].setDown(true);c=true;}}mc.options.keyShift.setDown(true);return 'SNEAK on carry='+c;})()
+wait 10
+expect ^CARRY sent$ :: (function(){var sp=server.getPlayerList().getPlayers().get(0);var H=Java.type('net.minecraft.world.InteractionHand');var IS=Java.type('net.minecraft.world.item.ItemStack');var BHR=Java.type('net.minecraft.world.phys.BlockHitResult');var V=Java.type('net.minecraft.world.phys.Vec3');var D=Java.type('net.minecraft.core.Direction');var R=Java.type('java.lang.Runnable');server.execute(new R({run:function(){var p=sp.blockPosition().offset(2,0,2);for(var k=0;k<9;k++){if(sp.getInventory().getItem(k).isEmpty()){sp.getInventory().selected=k;break;}}sp.setShiftKeyDown(true);var res=sp.gameMode.useItemOn(sp,sp.level(),IS.EMPTY,H.MAIN_HAND,new BHR(V.atCenterOf(p),D.UP,p,false));log.info('SCENARIO CARRY result '+res);}}));return 'CARRY sent';})()
+wait 20
+expect ^CARRY gone=true .*$ :: (function(){var sp=server.getPlayerList().getPlayers().get(0);var Sup=Java.type('java.util.function.Supplier');var r=server.submit(new Sup({get:function(){var p=sp.blockPosition().offset(2,0,2);var st=sp.level().getBlockState(p);return 'CARRY gone='+st.isAir()+' '+st.toString();}})).join();log.info('SCENARIO '+r);return r;})()
+shot carryon-carrying
+expect ^SNEAK off carry=true$ :: (function(){var c=false;var ks=mc.options.keyMappings;for(var i=0;i<ks.length;i++){if(ks[i].getName()=='key.carry.desc'){ks[i].setDown(false);c=true;}}mc.options.keyShift.setDown(false);return 'SNEAK off carry='+c;})()
+logabsent (?i)Exception[^\n]*tschipp
+
+# --- chat_heads: a chat message shows with its sender's head
+cmd /say hello from the scenario
+wait 20
+# (a shot clears the chat before it is taken, so the head is checked on the chat's newest line: /say from the player arrives as player chat,
+#  the mod records the sender in showMessageToPlayer and gives it to the first line built in addMessageToDisplayQueue; the chat was drawn meanwhile.
+#  Without a head, the step records once whether this player's PlayerInfo resolves and whether a sender set by hand reaches a new line
+#  (the queue and line hooks), and logs the mod's handler methods merged into each target class (a missing one never applied),
+#  so a failure says which hook of the chain lost the sender.)
+expect ^HEAD player=true .*$ :: (function(){var Sys=Java.type('java.lang.System');if(Sys.getProperty('lc.chdiag')!=null)return Sys.getProperty('lc.chdiag');var C=Java.type('net.minecraft.client.gui.components.ChatComponent');var f=C.class.getDeclaredField('trimmedMessages');f.setAccessible(true);var chat=mc.gui.getChat();var head=function(line){var hd=line.getClass().getMethod('chatheads$getHeadData').invoke(line);return hd==null?null:hd.playerInfo();};var newest=function(){var ls=f.get(chat);var pi=null;for(var k=0;k<ls.size()&&(k==0||!ls.get(k).endOfEntry());k++){var h=head(ls.get(k));if(h!=null)pi=h;}return pi;};if(f.get(chat).isEmpty()){log.info('SCENARIO HEAD no lines');return 'HEAD no lines';}var pi=newest();var r='HEAD player='+(pi!=null)+' sender='+(pi==null?'none':pi.getProfile().getName());if(pi==null){var cl=C.class.getClassLoader();var K=Java.type('java.lang.Class');var own=K.forName('org.kylepitcock.legacyconnector.v1_19_2.migrate.ClientChat1192',true,cl).getMethod('playerInfoOf',K.forName('com.mojang.authlib.GameProfile',true,cl)).invoke(null,mc.player.getGameProfile());var CH=K.forName('dzwdz.chat_heads.ChatHeads',true,cl);var HD=K.forName('dzwdz.chat_heads.HeadData',true,cl);var last=CH.getDeclaredField('lastSenderData');last.setAccessible(true);last.set(null,HD.getMethod('of',K.forName('net.minecraft.client.multiplayer.PlayerInfo',true,cl)).invoke(null,own));chat.addMessage(Java.type('net.minecraft.network.chat.Component').literal('probe line'));r+=' ownInfo='+(own!=null)+' queueAndLineHooks='+(newest()!=null);Sys.setProperty('lc.chdiag',r);var names=['net.minecraft.client.multiplayer.chat.ChatListener','net.minecraft.client.gui.components.ChatComponent','net.minecraft.client.GuiMessage','net.minecraft.client.GuiMessage$Line'];for(var n=0;n<names.length;n++){var ms=K.forName(names[n],true,cl).getDeclaredMethods();var found=[];for(var m=0;m<ms.length;m++){if(ms[m].getName().indexOf('chatheads')>=0)found.push(ms[m].getName());}log.info('SCENARIO HEADDIAG '+names[n]+' handlers: '+found.join(' '));}}log.info('SCENARIO '+r);return r;})()
+logabsent (?i)Exception[^\n]*(chat_heads|dzwdz)
+
+# --- sound_physics_remastered and ambientsounds: sounds play through the mods' processing for a while without a failure
+cmd /playsound minecraft:block.note_block.bell master @s ~ ~ ~
+wait 100
+logabsent (?i)Exception[^\n]*(soundphysics|sonicether|ambientsounds|team\.creative)
+
+# --- searchables and cherishedworlds: the world list (cherished worlds pins favourites there) and the key binds screen (searchable) open
+expect ^WORLDS open .*$ :: (function(){var S=Java.type('net.minecraft.client.gui.screens.worldselection.SelectWorldScreen');var T=Java.type('net.minecraft.client.gui.screens.TitleScreen');var R=Java.type('java.lang.Runnable');mc.execute(new R({run:function(){mc.setScreen(new S(new T()));}}));return 'WORLDS open requested';})()
+wait 20
+shot cherished-worlds-list
+expect ^KEYS open .*$ :: (function(){var K=Java.type('net.minecraft.client.gui.screens.options.controls.KeyBindsScreen');var R=Java.type('java.lang.Runnable');mc.execute(new R({run:function(){mc.setScreen(new K(null,mc.options));}}));return 'KEYS open requested';})()
+wait 20
+shot searchables-keybinds
+expect ^SCREEN net.minecraft.client.gui.screens.options.controls.KeyBindsScreen$ :: (function(){var s=mc.screen;var r='SCREEN '+(s==null?'none':s.getClass().getName());log.info('SCENARIO '+r);return r;})()
+logabsent (?i)Exception[^\n]*(searchables|cherishedworlds|illusivesoulworks)

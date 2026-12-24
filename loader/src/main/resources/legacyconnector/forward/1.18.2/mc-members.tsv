@@ -6,7 +6,6 @@ net/minecraft/advancements/critereon/LocationPredicate	feature	:Lnet/minecraft/r
 net/minecraft/advancements/critereon/LocationPredicate	inFeature	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/advancements/critereon/LocationPredicate;	inStructure	gen
 net/minecraft/advancements/critereon/LocationPredicate$Builder	feature	:Lnet/minecraft/resources/ResourceKey;	structure	gen
 net/minecraft/advancements/critereon/LocationPredicate$Builder	setFeature	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/advancements/critereon/LocationPredicate$Builder;	setStructure	gen
-net/minecraft/client/gui/components/ChatComponent	processPendingMessages	()V	refreshTrimmedMessage	gen
 net/minecraft/client/gui/font/providers/LegacyUnicodeBitmapsProvider	CHARS_PER_SHEET	:I	CODEPOINTS_PER_SHEET	gen
 net/minecraft/client/gui/screens/ConfirmScreen	message	:Lnet/minecraft/client/gui/components/MultiLineLabel;	multilineMessage	gen
 net/minecraft/client/gui/screens/TitleScreen$1	text	:Lnet/minecraft/network/chat/Component;	val$multiplayerDisabledReason	gen
@@ -72,3 +71,51 @@ net/minecraft/core/Registry	STRUCTURE_FEATURE	:Lnet/minecraft/core/Registry;	STR
 net/minecraft/data/BuiltinRegistries	CONFIGURED_STRUCTURE_FEATURE	:Lnet/minecraft/core/Registry;	STRUCTURES	hand
 net/minecraft/server/level/WorldGenRegion	structureFeatureManager	:*	structureManager	hand
 net/minecraft/server/level/ServerLevel	structureFeatureManager	*	structureManager	hand
+net/minecraft/world/level/gameevent/GameEvent	FISHING_ROD_CAST	:Lnet/minecraft/world/level/gameevent/GameEvent;	ITEM_INTERACT_START	hand
+net/minecraft/world/level/gameevent/GameEvent	FISHING_ROD_REEL_IN	:Lnet/minecraft/world/level/gameevent/GameEvent;	ITEM_INTERACT_FINISH	hand
+net/minecraft/world/level/gameevent/GameEvent	ELYTRA_FREE_FALL	:Lnet/minecraft/world/level/gameevent/GameEvent;	ELYTRA_GLIDE	hand
+net/minecraft/world/level/gameevent/GameEvent	RING_BELL	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_CHANGE	hand
+net/minecraft/world/level/gameevent/GameEvent	PISTON_EXTEND	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	PISTON_CONTRACT	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_DEACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	ENTITY_KILLED	:Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_DIE	hand
+net/minecraft/world/level/gameevent/GameEvent	DRINKING_FINISH	:Lnet/minecraft/world/level/gameevent/GameEvent;	DRINK	hand
+net/minecraft/world/level/gameevent/GameEvent	BLOCK_PRESS	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	BLOCK_UNPRESS	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_DEACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	BLOCK_SWITCH	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	BLOCK_UNSWITCH	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_DEACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	DISPENSE_FAIL	:Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	hand
+net/minecraft/world/level/gameevent/GameEvent	MOB_INTERACT	:Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_INTERACT	hand
+net/minecraft/world/level/gameevent/GameEvent	ENTITY_DAMAGED	:Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_DAMAGE	hand
+net/minecraft/world/level/gameevent/GameEvent	RAVAGER_ROAR	:Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_ROAR	hand
+net/minecraft/world/level/gameevent/GameEvent	WOLF_SHAKING	:Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_SHAKE	hand
+net/minecraft/world/level/gameevent/GameEvent	SHULKER_OPEN	:Lnet/minecraft/world/level/gameevent/GameEvent;	CONTAINER_OPEN	hand
+net/minecraft/world/level/gameevent/GameEvent	SHULKER_CLOSE	:Lnet/minecraft/world/level/gameevent/GameEvent;	CONTAINER_CLOSE	hand
+net/minecraft/world/level/gameevent/GameEvent	MINECART_MOVING	:Lnet/minecraft/world/level/gameevent/GameEvent;	STEP	hand
+net/minecraft/tags/ItemTags	CARPETS	:Lnet/minecraft/tags/TagKey;	WOOL_CARPETS	hand
+# ATM 7 lane (2026-12-18): 1.18 materialColor of block properties and states is the game's mapColor
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	materialColor	:Ljava/util/function/Function;	mapColor	hand
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	materialColor	:Lnet/minecraft/world/level/material/MapColor;	mapColor	hand
+net/minecraft/world/level/block/state/BlockState	materialColor	:Lnet/minecraft/world/level/material/MapColor;	mapColor	hand
+# ATM 7 lane (2026-12-18), group 2: renames from 1.19 on (chunk status levels, the template manager accessor, the last sent position, pack pushing)
+net/minecraft/server/level/FullChunkStatus	BORDER	:Lnet/minecraft/server/level/FullChunkStatus;	FULL	hand
+net/minecraft/server/level/FullChunkStatus	TICKING	:Lnet/minecraft/server/level/FullChunkStatus;	BLOCK_TICKING	hand
+net/minecraft/world/level/levelgen/structure/pieces/StructurePieceSerializationContext	structureManager	*	structureTemplateManager	hand
+# the jigsaw piece's template manager (1.19 renamed the field with its type; structure_gel's pieces place their templates with it: null left them unplaced)
+net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	structureManager	:*	structureTemplateManager	hand
+net/minecraft/server/level/ServerEntity	sentPos	*	getPositionBase	hand
+net/minecraft/server/packs/resources/FallbackResourceManager	add	(Lnet/minecraft/server/packs/PackResources;)V	push	hand
+# SurfaceSystem.randomFactory: noiseRandom since 1.19 (BYG's surface rules read it through an accessor; checked in the 1.21.1 sources)
+net/minecraft/world/level/levelgen/SurfaceSystem	randomFactory	:Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;	noiseRandom	hand
+# a profession's and point type's getters are the records' accessors since 1.19 (names checked in the 1.16.5 and 1.21.1 jars); calls are renamed,
+# a mod subclass's override answers the accessor through mc-bridges.tsv
+net/minecraft/world/entity/npc/VillagerProfession	getRequestedItems	()Lcom/google/common/collect/ImmutableSet;	requestedItems	hand
+net/minecraft/world/entity/npc/VillagerProfession	getSecondaryPoi	()Lcom/google/common/collect/ImmutableSet;	secondaryPoi	hand
+net/minecraft/world/entity/ai/village/poi/PoiType	getMaxTickets	()I	maxTickets	hand
+net/minecraft/world/entity/ai/village/poi/PoiType	getValidRange	()I	validRange	hand
+# 1.19 named the router's humidity vegetation
+net/minecraft/world/level/levelgen/NoiseRouter	humidity	()Lnet/minecraft/world/level/levelgen/DensityFunction;	vegetation	hand
+# ChunkAccess/LevelChunk.getEventDispatcher(sectionY) of 1.18.2 is 1.19's getListenerRegistry (Structurize's blueprint chunk overrides it)
+net/minecraft/world/level/chunk/ChunkAccess	getEventDispatcher	(I)Lnet/minecraft/world/level/gameevent/GameEventListenerRegistry;	getListenerRegistry	hand
+net/minecraft/world/level/chunk/LevelChunk	getEventDispatcher	(I)Lnet/minecraft/world/level/gameevent/GameEventListenerRegistry;	getListenerRegistry	hand
+# ClientPacketListener.handleAddMob(packet): 1.19 merged mobs into handleAddEntity (Botania's Gaia Guardian spawn packet)
+net/minecraft/client/multiplayer/ClientPacketListener	handleAddMob	(Lnet/minecraft/network/protocol/game/ClientboundAddEntityPacket;)V	handleAddEntity	hand

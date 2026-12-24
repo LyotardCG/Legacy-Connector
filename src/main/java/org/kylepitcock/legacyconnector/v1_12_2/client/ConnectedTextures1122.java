@@ -236,7 +236,11 @@ final class ConnectedTextures1122 {
             for (int i = 0; i < quads.size(); i++) {
                 BakedQuad quad = quads.get(i);
                 Rule rule = rules.get(quad.getSprite());
-                if (rule != null && out == null) out = new ArrayList<>(quads.subList(0, i));
+                if (rule != null && out == null) {
+                    // copied one by one: a composite model's list (NeoForge's ConcatenatedListView) has no subList
+                    out = new ArrayList<>(quads.size() + 8);
+                    for (int k = 0; k < i; k++) out.add(quads.get(k));
+                }
                 if (rule != null) tile(quad, rule, where, out);
                 else if (out != null) out.add(quad);
             }

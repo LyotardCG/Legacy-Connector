@@ -14,17 +14,26 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class Packet {
     private static final Map<Integer, Class<?>> BY_ID = new ConcurrentHashMap<>();
     private static final Map<Class<?>, Integer> IDS = new ConcurrentHashMap<>();
+    /** The ids the server reads. */
+    private static final java.util.Set<Integer> SERVER_IDS = ConcurrentHashMap.newKeySet();
 
     /** Beta's {@code isChunkDataPacket}: sent with the world's packets. */
     public boolean worldPacket;
 
     protected Packet() {}
 
-    /** Beta's {@code addIdClassMapping(id, client, server, class)}. */
+    /** Beta's {@code addIdClassMapping(id, client, server, class)}: the client reads the packet when {@code client} is set, the server when {@code server} is. */
     public static void register(int id, boolean client, boolean server, Class<?> type) {
         if (type == null) return;
         BY_ID.put(id, type);
+        if (server) SERVER_IDS.add(id);
+        else SERVER_IDS.remove(id);
         IDS.put(type, id);
+    }
+
+    /** Whether the server reads packets of this id (Beta's list of server packet ids). */
+    public static boolean mcc$readOnServer(int id) {
+        return SERVER_IDS.contains(id);
     }
 
     /** A new packet of a registered id, or null. */

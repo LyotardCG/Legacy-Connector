@@ -3,7 +3,7 @@ package org.kylepitcock.legacyconnector.compat.jei;
 import java.util.Optional;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
 import mezz.jei.api.gui.builder.IClickableIngredientFactory;
-import mezz.jei.api.neoforge.NeoForgeTypes;
+import mezz.jei.api.forge.ForgeTypes;
 import mezz.jei.api.runtime.IClickableIngredient;
 import net.minecraft.client.renderer.Rect2i;
 import org.kylepitcock.legacyconnector.compat.cofh.CofhGuiTanks;
@@ -15,6 +15,24 @@ import org.kylepitcock.legacyconnector.compat.cofh.CofhGuiTanks;
 final class LegacyGuiIngredients {
     private LegacyGuiIngredients() {}
 
+    /** The 1.12.2 counterpart: only the fluid gauges (there is no NEI there). */
+    static Optional<IClickableIngredient<?>> under1122(IClickableIngredientFactory factory, legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiContainer legacy,
+            int guiLeft, int guiTop, double mouseX, double mouseY) {
+        if (legacy == null) return Optional.empty();
+        int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY);
+        try {
+            for (var gauge : CofhGuiTanks.gauges1122(legacy)) {
+                Rect2i area = new Rect2i(guiLeft + gauge.x(), guiTop + gauge.y(), gauge.width(), gauge.height());
+                if (!area.contains(mx, my)) continue;
+                var built = factory.createBuilder(ForgeTypes.FLUID_STACK, gauge.fluid()).buildWithArea(area);
+                if (built.isPresent()) return Optional.of(built.get());
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // a gauge that fails answers nothing
+        }
+        return Optional.empty();
+    }
+
     static Optional<IClickableIngredient<?>> under(IClickableIngredientFactory factory, GuiContainer legacy, int guiLeft, int guiTop, double mouseX, double mouseY) {
         if (legacy == null) return Optional.empty();
         int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY);
@@ -22,7 +40,7 @@ final class LegacyGuiIngredients {
             for (var gauge : CofhGuiTanks.gauges(legacy)) {
                 Rect2i area = new Rect2i(guiLeft + gauge.x(), guiTop + gauge.y(), gauge.width(), gauge.height());
                 if (!area.contains(mx, my)) continue;
-                var built = factory.createBuilder(NeoForgeTypes.FLUID_STACK, gauge.fluid()).buildWithArea(area);
+                var built = factory.createBuilder(ForgeTypes.FLUID_STACK, gauge.fluid()).buildWithArea(area);
                 if (built.isPresent()) return Optional.of(built.get());
             }
             for (var handler : legacyconnector.v1_7_10.codechicken.nei.forge.GuiContainerManager.objectHandlers) {

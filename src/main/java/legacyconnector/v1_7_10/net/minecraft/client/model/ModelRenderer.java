@@ -96,6 +96,7 @@ public class ModelRenderer {
     }
 
     public void render(float scale) {
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesNet.Client.modelPartDrawn(this);
         if (isHidden || !showModel) return;
         if (!compiled) {
             displayList = org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.generate(1);

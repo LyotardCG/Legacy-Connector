@@ -1,0 +1,8 @@
+# 1.21.1 fields declared with a wider type than the one class every assignment stores: owner TAB field TAB that class.
+# A legacy getter typed as that class (or a type between) is re-signed to the declared type and its callers cast back (Mixin1201.resignCompatibleAccessors).
+# Each row is checked against the game jar by tools/dev/check_field_values.py (private final, every store a fresh instance of that class).
+net/minecraft/client/renderer/entity/PufferfishRenderer	big	net/minecraft/client/model/PufferfishBigModel
+net/minecraft/client/renderer/entity/PufferfishRenderer	mid	net/minecraft/client/model/PufferfishMidModel
+net/minecraft/client/renderer/entity/PufferfishRenderer	small	net/minecraft/client/model/PufferfishSmallModel
+net/minecraft/client/renderer/entity/TropicalFishRenderer	modelA	net/minecraft/client/model/TropicalFishModelA
+net/minecraft/client/renderer/entity/TropicalFishRenderer	modelB	net/minecraft/client/model/TropicalFishModelB

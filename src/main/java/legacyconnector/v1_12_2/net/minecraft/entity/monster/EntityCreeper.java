@@ -33,10 +33,61 @@ public class EntityCreeper extends EntityMob {
     private static final DataParameter<Integer> STATE = EntityDataManager.createKey(EntityCreeper.class, DataSerializers.VARINT);
     private static final DataParameter<Boolean> POWERED = EntityDataManager.createKey(EntityCreeper.class, DataSerializers.BOOLEAN);
     private static final DataParameter<Boolean> IGNITED = EntityDataManager.createKey(EntityCreeper.class, DataSerializers.BOOLEAN);
-    private int lastActiveTime;
-    private int timeSinceIgnited;
-    private int fuseTime = 30;
-    private int explosionRadius = 3;
+    // State of a mod's own creeper subclass (no modern Creeper behind it); a view of a modern creeper reads and writes the modern fields instead.
+    private int lastActiveTimeLocal;
+    private int timeSinceIgnitedLocal;
+    private int fuseTimeLocal = 30;
+    private int explosionRadiusLocal = 3;
+
+    /** Phantoms: the 1.12 fuse fields, over the modern creeper's own ({@code oldSwell}, {@code swell}, {@code maxSwell}, {@code explosionRadius}), so a mod that resets the fuse (a flower stopping creepers) is seen by the modern fuse. */
+    @Deprecated
+    public int lastActiveTime;
+    @Deprecated
+    public int timeSinceIgnited;
+    @Deprecated
+    public int fuseTime;
+    @Deprecated
+    public int explosionRadius;
+
+    public static int mcc$get$lastActiveTime(EntityCreeper e) {
+        var m = e.mcc$self();
+        return m != null ? m.oldSwell : e.lastActiveTimeLocal;
+    }
+
+    public static void mcc$set$lastActiveTime(EntityCreeper e, int v) {
+        var m = e.mcc$self();
+        if (m != null) m.oldSwell = v; else e.lastActiveTimeLocal = v;
+    }
+
+    public static int mcc$get$timeSinceIgnited(EntityCreeper e) {
+        var m = e.mcc$self();
+        return m != null ? m.swell : e.timeSinceIgnitedLocal;
+    }
+
+    public static void mcc$set$timeSinceIgnited(EntityCreeper e, int v) {
+        var m = e.mcc$self();
+        if (m != null) m.swell = v; else e.timeSinceIgnitedLocal = v;
+    }
+
+    public static int mcc$get$fuseTime(EntityCreeper e) {
+        var m = e.mcc$self();
+        return m != null ? m.maxSwell : e.fuseTimeLocal;
+    }
+
+    public static void mcc$set$fuseTime(EntityCreeper e, int v) {
+        var m = e.mcc$self();
+        if (m != null) m.maxSwell = v; else e.fuseTimeLocal = v;
+    }
+
+    public static int mcc$get$explosionRadius(EntityCreeper e) {
+        var m = e.mcc$self();
+        return m != null ? m.explosionRadius : e.explosionRadiusLocal;
+    }
+
+    public static void mcc$set$explosionRadius(EntityCreeper e, int v) {
+        var m = e.mcc$self();
+        if (m != null) m.explosionRadius = v; else e.explosionRadiusLocal = v;
+    }
     private int droppedSkulls;
     @Deprecated
     public EntityPlayer attackingPlayer;
@@ -116,20 +167,20 @@ public class EntityCreeper extends EntityMob {
     public float getCreeperFlashIntensity(float partialTicks) {
         var m = mcc$self();
         if (m != null) return m.getSwelling(partialTicks);
-        return (lastActiveTime + (timeSinceIgnited - lastActiveTime) * partialTicks) / (fuseTime - 2);
+        return (lastActiveTimeLocal + (timeSinceIgnitedLocal - lastActiveTimeLocal) * partialTicks) / (fuseTimeLocal - 2);
     }
 
     @Override
     public void onUpdate() {
         if (mcc$hosted() && isEntityAlive()) {
-            lastActiveTime = timeSinceIgnited;
+            lastActiveTimeLocal = timeSinceIgnitedLocal;
             if (hasIgnited()) setCreeperState(1);
             int i = getCreeperState();
-            if (i > 0 && timeSinceIgnited == 0) playSound(legacy(SoundEvents.CREEPER_PRIMED), 1.0F, 0.5F);
-            timeSinceIgnited += i;
-            if (timeSinceIgnited < 0) timeSinceIgnited = 0;
-            if (timeSinceIgnited >= fuseTime) {
-                timeSinceIgnited = fuseTime;
+            if (i > 0 && timeSinceIgnitedLocal == 0) playSound(legacy(SoundEvents.CREEPER_PRIMED), 1.0F, 0.5F);
+            timeSinceIgnitedLocal += i;
+            if (timeSinceIgnitedLocal < 0) timeSinceIgnitedLocal = 0;
+            if (timeSinceIgnitedLocal >= fuseTimeLocal) {
+                timeSinceIgnitedLocal = fuseTimeLocal;
                 explode();
             }
         }
@@ -140,7 +191,7 @@ public class EntityCreeper extends EntityMob {
         var m = mcc$entity;
         if (m == null || m.level().isClientSide()) return;
         float f = getPowered() ? 2.0F : 1.0F;
-        m.level().explode(m, m.getX(), m.getY(), m.getZ(), explosionRadius * f, net.minecraft.world.level.Level.ExplosionInteraction.MOB);
+        m.level().explode(m, m.getX(), m.getY(), m.getZ(), explosionRadiusLocal * f, net.minecraft.world.level.Level.ExplosionInteraction.MOB);
         setDead();
         spawnLingeringCloud();
     }
@@ -171,8 +222,8 @@ public class EntityCreeper extends EntityMob {
     @Override
     public void fall(float distance, float damageMultiplier) {
         super.fall(distance, damageMultiplier);
-        timeSinceIgnited = (int) (timeSinceIgnited + distance * 1.5F);
-        if (timeSinceIgnited > fuseTime - 5) timeSinceIgnited = fuseTime - 5;
+        timeSinceIgnitedLocal = (int) (timeSinceIgnitedLocal + distance * 1.5F);
+        if (timeSinceIgnitedLocal > fuseTimeLocal - 5) timeSinceIgnitedLocal = fuseTimeLocal - 5;
     }
 
     /** Whether a charged creeper's explosion may still drop a mob head (one per charged creeper). */
@@ -189,8 +240,8 @@ public class EntityCreeper extends EntityMob {
         super.writeEntityToNBT(tag);
         if (mcc$self() != null) return;
         if (getPowered()) tag.setBoolean("powered", true);
-        tag.setShort("Fuse", (short) fuseTime);
-        tag.setByte("ExplosionRadius", (byte) explosionRadius);
+        tag.setShort("Fuse", (short) fuseTimeLocal);
+        tag.setByte("ExplosionRadius", (byte) explosionRadiusLocal);
         tag.setBoolean("ignited", hasIgnited());
     }
 
@@ -199,8 +250,8 @@ public class EntityCreeper extends EntityMob {
         super.readEntityFromNBT(tag);
         if (mcc$self() != null) return;
         dataManager.set(POWERED, tag.getBoolean("powered"));
-        if (tag.hasKey("Fuse", 99)) fuseTime = tag.getShort("Fuse");
-        if (tag.hasKey("ExplosionRadius", 99)) explosionRadius = tag.getByte("ExplosionRadius");
+        if (tag.hasKey("Fuse", 99)) fuseTimeLocal = tag.getShort("Fuse");
+        if (tag.hasKey("ExplosionRadius", 99)) explosionRadiusLocal = tag.getByte("ExplosionRadius");
         if (tag.getBoolean("ignited")) ignite();
     }
 

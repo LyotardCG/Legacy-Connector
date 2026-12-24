@@ -38,6 +38,21 @@ class LegacyItemStackNbt1201Test {
     }
 
     @Test
+    void aMapItemsMapKeyIsItsMapIdComponent() {
+        // 1.20.1 and older kept a filled map's id as "map" in the stack tag (a mod's own map item wrote it so); 1.21.1 reads the map id component
+        ItemStack map = new ItemStack(Items.FILLED_MAP);
+        ItemStackNbt.getOrCreateTag(map).putInt("map", 7);
+        assertEquals(7, map.get(DataComponents.MAP_ID).id());
+        assertEquals(7, ItemStackNbt.getOrCreateTag(map).getInt("map"));
+        assertFalse(map.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().contains("map"));
+        // on any other item it is the mod's own data
+        ItemStack stick = new ItemStack(Items.STICK);
+        ItemStackNbt.getOrCreateTag(stick).putInt("map", 7);
+        assertNull(stick.get(DataComponents.MAP_ID));
+        assertEquals(7, stick.get(DataComponents.CUSTOM_DATA).copyTag().getInt("map"));
+    }
+
+    @Test
     void absentCustomDataMatchesLegacyNullTagBehavior() {
         ItemStack stack = new ItemStack(Items.STONE);
 
@@ -393,5 +408,208 @@ class LegacyItemStackNbt1201Test {
     void aStackThatIsNotDamageableStillHasNoTag() {
         assertNull(ItemStackNbt.getTag(new ItemStack(Items.STONE)));
         assertFalse(ItemStackNbt.hasTag(new ItemStack(Items.STONE)));
+    }
+
+    @Test
+    void theTagsOfStacksWithDifferentDamageDiffer() {
+        ItemStack a = new ItemStack(Items.IRON_SWORD);
+        ItemStack b = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getOrCreateTag(a).putString("owner", "x");
+        ItemStackNbt.getOrCreateTag(b).putString("owner", "x");
+        a.set(DataComponents.DAMAGE, 5);
+        CompoundTag tagA = ItemStackNbt.getTag(a);
+        CompoundTag tagB = ItemStackNbt.getTag(b);
+
+        assertFalse(tagA.equals(tagB));
+        assertEquals(tagA, tagA.copy());
+        assertEquals(tagA.copy(), ItemStackNbt.getTag(a).copy());
+        b.set(DataComponents.DAMAGE, 5);
+        assertEquals(tagA, ItemStackNbt.getTag(b));
+        assertEquals(tagA.hashCode(), ItemStackNbt.getTag(b).hashCode());
+    }
+
+    @Test
+    void aWrittenOrPrintedTagKeepsItsDamage() throws Exception {
+        ItemStack stack = new ItemStack(Items.IRON_SWORD);
+        ItemStackNbt.getOrCreateTag(stack).putString("owner", "x");
+        stack.set(DataComponents.DAMAGE, 7);
+        CompoundTag tag = ItemStackNbt.getTag(stack);
+
+        assertTrue(tag.toString().contains("Damage"), tag.toString());
+        var bytes = new java.io.ByteArrayOutputStream();
+        net.minecraft.nbt.NbtIo.write(tag, new java.io.DataOutputStream(bytes));
+        CompoundTag read = net.minecraft.nbt.NbtIo.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
+        assertEquals(7, read.getInt("Damage"));
+        assertEquals("x", read.getString("owner"));
+    }
+
+    @Test
+    void aWriteIntoTheShownDisplayTagRenamesTheStack() {
+        ItemStack stack = new ItemStack(Items.STICK);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Old"));
+        CompoundTag tag = ItemStackNbt.getTag(stack);
+        assertNotNull(tag);
+        tag.getCompound("display").putString("Name", "{\"text\":\"New\"}");
+        assertEquals("New", stack.get(DataComponents.CUSTOM_NAME).getString());
+    }
+
+    @Test
+    void aLoreLineAddedInPlaceReachesTheLoreComponent() {
+        ItemStack stack = new ItemStack(Items.STICK);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
+        CompoundTag tag = ItemStackNbt.getTag(stack);
+        assertNotNull(tag);
+        net.minecraft.nbt.ListTag lore = tag.getCompound("display").getList("Lore", net.minecraft.nbt.Tag.TAG_STRING);
+        lore.add(net.minecraft.nbt.StringTag.valueOf("{\"text\":\"First\"}"));
+        assertNotNull(stack.get(DataComponents.LORE));
+        assertEquals("First", stack.get(DataComponents.LORE).lines().get(0).getString());
+        lore.add(net.minecraft.nbt.StringTag.valueOf("{\"text\":\"Second\"}"));
+        assertEquals(2, stack.get(DataComponents.LORE).lines().size());
+        lore.remove(0);
+        assertEquals("Second", stack.get(DataComponents.LORE).lines().get(0).getString());
+    }
+
+    /** ATM7: Corail Tombstone names its arrow from {@code PotionUtils.getCustomEffects(stack.getTag()).get(0)}; the effects it set live in the potion component. */
+    @Test
+    void theTagViewAnswersTheStacksPotionEffects() {
+        ItemStack stack = new ItemStack(Items.TIPPED_ARROW);
+        var effect = new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 200);
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.setCustomEffects(stack, java.util.List.of(effect));
+        ItemStackNbt.getOrCreateTag(stack).putBoolean("enchanted_arrow", true);
+        CompoundTag tag = ItemStackNbt.getTag(stack);
+        assertTrue(tag.getBoolean("enchanted_arrow"));
+        var effects = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getCustomEffects(tag);
+        assertEquals(1, effects.size());
+        assertEquals(net.minecraft.world.effect.MobEffects.GLOWING, effects.get(0).getEffect());
+        // a plain tag (not a stack's view) still has only what it holds
+        assertTrue(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getCustomEffects(new CompoundTag()).isEmpty());
+    }
+
+    /** Tombstone's creative tab arrows (EffectHelper.createMagicArrows): effects, then the colour and the flag through getOrCreateTag, then a copy. */
+    @Test
+    void magicArrowsKeepTheirEffectsThroughTagWritesAndCopies() {
+        ItemStack stack = new ItemStack(Items.TIPPED_ARROW, 8);
+        var effect = new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 200, 0);
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.setCustomEffects(stack, java.util.List.of(effect));
+        ItemStackNbt.getOrCreateTag(stack).putInt("CustomPotionColor", 0xFF000000 | 0x1FCB5C);
+        ItemStackNbt.getOrCreateTag(stack).putBoolean("enchanted_arrow", true);
+        ItemStack copy = stack.copyWithCount(1);
+        var round = ItemStackNbt.of(ItemStackNbt.save(copy, new CompoundTag()));
+        for (ItemStack s : new ItemStack[] {stack, copy, round}) {
+            CompoundTag tag = ItemStackNbt.getTag(s);
+            assertTrue(tag.getBoolean("enchanted_arrow"));
+            assertEquals(1, org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getCustomEffects(tag).size(), s.getComponentsPatch().toString());
+        }
+    }
+
+    /** 1.20.1 kept a painting's, spawn egg's or armor stand's entity data as EntityTag; mods read it there (an ancient painting's tooltip). */
+    @Test
+    void entityDataIsTheEntityTag() {
+        ItemStack painting = new ItemStack(Items.PAINTING);
+        CompoundTag data = new CompoundTag();
+        data.putString("id", "minecraft:painting");
+        data.putString("variant", "minecraft:kebab");
+        painting.set(DataComponents.ENTITY_DATA, CustomData.of(data));
+        CompoundTag tag = ItemStackNbt.getTag(painting);
+        assertNotNull(tag);
+        assertEquals("minecraft:kebab", tag.getCompound("EntityTag").getString("variant"));
+        assertNull(painting.get(DataComponents.CUSTOM_DATA));
+    }
+
+    @Test
+    void anEntityTagWrittenWithoutIdTakesTheItemsEntity() {
+        // the 1.20.1 painting idiom: setTag({EntityTag:{variant:...}}), no id; 1.21.1's entity data needs one
+        ItemStack painting = new ItemStack(Items.PAINTING);
+        CompoundTag entity = new CompoundTag();
+        entity.putString("variant", "minecraft:kebab");
+        CompoundTag root = new CompoundTag();
+        root.put("EntityTag", entity);
+        ItemStackNbt.setTag(painting, root);
+        CompoundTag data = painting.get(DataComponents.ENTITY_DATA).copyTag();
+        assertEquals("minecraft:painting", data.getString("id"));
+        assertEquals("minecraft:kebab", data.getString("variant"));
+        // an item that places no entity keeps it as its own data
+        ItemStack stick = new ItemStack(Items.STICK);
+        CompoundTag stickRoot = new CompoundTag();
+        stickRoot.put("EntityTag", entity.copy());
+        ItemStackNbt.setTag(stick, stickRoot);
+        assertNull(stick.get(DataComponents.ENTITY_DATA));
+        assertTrue(stick.get(DataComponents.CUSTOM_DATA).copyTag().contains("EntityTag"));
+    }
+
+    /** An item a mod made but never registered (PneumaticCraft's Amadron trades held one): written the 1.16 way, not through 1.21.1's codec. */
+    @Test
+    void anUnregisteredItemIsKnown() throws Exception {
+        var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        var item = (net.minecraft.world.item.Item) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(net.minecraft.world.item.Item.class);
+        assertFalse(ItemStackNbt.registered(item));
+        assertTrue(ItemStackNbt.registered(Items.STONE));
+    }
+
+    private static ItemStack filledBox() {
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        java.util.List<ItemStack> slots = new java.util.ArrayList<>();
+        slots.add(new ItemStack(Items.DIAMOND, 5));
+        slots.add(new ItemStack(Items.APPLE, 3));
+        box.set(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(slots));
+        return box;
+    }
+
+    @Test
+    void aContainerItemsContentsReadAsBlockEntityTagItems() {
+        // 1.20.1 kept a shulker box's contents in BlockEntityTag.Items (tooltip and preview mods read them there); 1.21.1 in the container component
+        ItemStack box = filledBox();
+        CompoundTag be = ItemStackNbt.getTagElement(box, "BlockEntityTag");
+        assertNotNull(be);
+        net.minecraft.nbt.ListTag items = be.getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        assertEquals(2, items.size());
+        assertEquals(0, items.getCompound(0).getByte("Slot"));
+        assertEquals(1, items.getCompound(1).getInt("Slot"));
+        ItemStack first = ItemStackNbt.of(items.getCompound(0));
+        assertEquals(Items.DIAMOND, first.getItem());
+        assertEquals(5, first.getCount());
+        assertEquals(3, ItemStackNbt.of(items.getCompound(1)).getCount());
+        // BlockItem.getBlockEntityData(stack) reads the same
+        assertEquals(2, org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.getBlockEntityData(box)
+                .getList("Items", net.minecraft.nbt.Tag.TAG_COMPOUND).size());
+        // a read changes nothing
+        assertNull(box.get(DataComponents.BLOCK_ENTITY_DATA));
+        assertNull(box.get(DataComponents.CUSTOM_DATA));
+        // an empty box has no BlockEntityTag, as in 1.20.1
+        assertNull(ItemStackNbt.getTagElement(new ItemStack(Items.SHULKER_BOX), "BlockEntityTag"));
+    }
+
+    @Test
+    void blockEntityTagItemsWrittenByAModFillTheContainer() {
+        // the 1.20.1 idiom: setTag({BlockEntityTag:{Items:[{Slot:4b, id:..., Count:7b}]}})
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        net.minecraft.nbt.ListTag items = new net.minecraft.nbt.ListTag();
+        CompoundTag entry = new CompoundTag();
+        entry.putByte("Slot", (byte) 4);
+        entry.putString("id", "minecraft:emerald");
+        entry.putByte("Count", (byte) 7);
+        items.add(entry);
+        CompoundTag be = new CompoundTag();
+        be.put("Items", items);
+        CompoundTag root = new CompoundTag();
+        root.put("BlockEntityTag", be);
+        ItemStackNbt.setTag(box, root);
+        net.minecraft.core.NonNullList<ItemStack> slots = net.minecraft.core.NonNullList.withSize(27, ItemStack.EMPTY);
+        box.get(DataComponents.CONTAINER).copyInto(slots);
+        assertEquals(Items.EMERALD, slots.get(4).getItem());
+        assertEquals(7, slots.get(4).getCount());
+        assertNull(box.get(DataComponents.BLOCK_ENTITY_DATA), "nothing but the contents: no block entity data");
+        assertTrue(box.get(DataComponents.CUSTOM_DATA) == null || !box.get(DataComponents.CUSTOM_DATA).copyTag().contains("BlockEntityTag"));
+    }
+
+    @Test
+    void removingTheShownContentsEmptiesTheBox() {
+        ItemStack box = filledBox();
+        ItemStackNbt.getTag(box).remove("BlockEntityTag");
+        assertNull(ItemStackNbt.getTagElement(box, "BlockEntityTag"));
+        net.minecraft.core.NonNullList<ItemStack> slots = net.minecraft.core.NonNullList.withSize(27, ItemStack.EMPTY);
+        box.getOrDefault(DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.EMPTY).copyInto(slots);
+        assertTrue(slots.stream().allMatch(ItemStack::isEmpty));
     }
 }

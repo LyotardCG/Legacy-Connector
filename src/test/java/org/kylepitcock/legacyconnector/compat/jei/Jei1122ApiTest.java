@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.compat.jei;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -113,6 +114,10 @@ class Jei1122ApiTest {
         assertEquals("missing", user.message());
         var slots = (Jei1122Transfer.Error) helper.createUserErrorForSlots("slots", List.of(1, 4));
         assertEquals(List.of(1, 4), List.copyOf(slots.slots()));
+        // the error class plugins build themselves (vaultopic's "Recipe not available.")
+        var own = new legacyconnector.v1_12_2.mezz.jei.transfer.RecipeTransferErrorTooltip("Recipe not available.");
+        assertEquals(IRecipeTransferError.Type.USER_FACING, own.getType());
+        assertEquals(List.of("Recipe not available."), own.mcc$message());
     }
 
     @Test
@@ -172,5 +177,83 @@ class Jei1122ApiTest {
         var area = new legacyconnector.v1_12_2.mezz.jei.gui.recipes.RecipeClickableArea(10, 20, 30, 50, "a", "b");
         assertTrue(area.checkHover(35, 15));
         assertEquals(List.of("a", "b"), area.getRecipeCategoryUids());
+    }
+
+    /** JEI 4 told the wrapper of a click in its recipe; the modern category's input hook passes mouse clicks on and ignores keys. */
+    @Test
+    void clicksInARecipeReachTheWrapper() {
+        java.util.List<String> clicks = new java.util.ArrayList<>();
+        IRecipeWrapper wrapper = new IRecipeWrapper() {
+            @Override
+            public void getIngredients(legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) {
+            }
+
+            @Override
+            public boolean handleClick(legacyconnector.v1_12_2.net.minecraft.client.Minecraft minecraft, int mouseX, int mouseY, int mouseButton) {
+                clicks.add(mouseX + "," + mouseY + ":" + mouseButton);
+                return true;
+            }
+        };
+        legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<IRecipeWrapper> legacy = new legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<>() {
+            @Override public String getUid() { return "mod.gizmo"; }
+            @Override public String getTitle() { return "Gizmos"; }
+            @Override public String getModName() { return "mod"; }
+            @Override public legacyconnector.v1_12_2.mezz.jei.api.gui.IDrawable getBackground() { return null; }
+            @Override public void setRecipe(legacyconnector.v1_12_2.mezz.jei.api.gui.IRecipeLayout layout, IRecipeWrapper w,
+                    legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) { }
+        };
+        var category = new Jei1122Bridge.Category(legacy, mezz.jei.api.recipe.RecipeType.create("mod", "gizmo", Jei1122Bridge.Recipe.class), "mod.gizmo");
+        var recipe = new Jei1122Bridge.Recipe(wrapper, category);
+        assertTrue(category.handleInput(recipe, 12.7, 30.2, com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(1)));
+        assertFalse(category.handleInput(recipe, 1, 1, com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(65)));
+        assertEquals(java.util.List.of("12,30:1"), clicks);
+    }
+
+    /**
+     * Every layout is JEI 4's {@code RecipeLayout} (plugins cast to it for the recipe's screen position, EnderIO's 3D scenes); a category that
+     * read the position is laid out again where the recipe is drawn, one that did not is laid out once.
+     */
+    @Test
+    void layoutsCarryTheScreenPositionAndCategoriesThatReadItAreRemembered() {
+        java.util.List<String> seen = new java.util.ArrayList<>();
+        IRecipeWrapper placed = ingredients -> { };
+        IRecipeWrapper plain = ingredients -> { };
+        legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<IRecipeWrapper> legacy = new legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<>() {
+            @Override public String getUid() { return "mod.scene"; }
+            @Override public String getTitle() { return "Scenes"; }
+            @Override public String getModName() { return "mod"; }
+            @Override public legacyconnector.v1_12_2.mezz.jei.api.gui.IDrawable getBackground() { return null; }
+            @Override public void setRecipe(legacyconnector.v1_12_2.mezz.jei.api.gui.IRecipeLayout layout, IRecipeWrapper w,
+                    legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) {
+                if (w == placed) {
+                    var at = (legacyconnector.v1_12_2.mezz.jei.gui.recipes.RecipeLayout) layout;
+                    seen.add(at.getPosX() + "," + at.getPosY());
+                }
+            }
+        };
+        var category = new Jei1122Bridge.Category(legacy, mezz.jei.api.recipe.RecipeType.create("mod", "scene", Jei1122Bridge.Recipe.class), "mod.scene");
+        var first = new Jei1122Bridge.Recipe(placed, category);
+        var second = new Jei1122Bridge.Recipe(plain, category);
+        category.layoutOf(first);
+        category.layoutOf(second);
+        assertEquals(java.util.List.of("0,0"), seen);
+        assertTrue(category.positioned.containsKey(placed));
+        assertFalse(category.positioned.containsKey(plain));
+        category.layOut(first, null, new Jei1122Bridge.Layout(legacy), 40, 52);
+        assertEquals("40,52", seen.get(1));
+        assertEquals(java.util.List.of(40, 52), java.util.Arrays.stream(category.positioned.get(placed)).boxed().toList());
+    }
+
+    /** JEI 4's own fluid renderer handed to a slot keeps its capacity and the capacity tooltip (TFC's alloy tank). */
+    @Test
+    void fluidRendererOfASlotGivesItsCapacity() {
+        var layout = new Jei1122Bridge.Layout(null);
+        var renderer = new legacyconnector.v1_12_2.mezz.jei.plugins.vanilla.ingredients.fluid.FluidStackRenderer(4000, true, 16, 60, null);
+        layout.fluids.init(0, true, renderer, 4, 6, 16, 60, 0, 0);
+        layout.fluids.init(1, false, new legacyconnector.v1_12_2.mezz.jei.plugins.vanilla.ingredients.fluid.FluidStackRenderer(), 30, 6, 16, 16, 0, 0);
+        assertEquals(4000, layout.fluids.slots.get(0).capacity);
+        assertTrue(layout.fluids.slots.get(0).showCapacity);
+        assertEquals(1000, layout.fluids.slots.get(1).capacity);
+        assertFalse(layout.fluids.slots.get(1).showCapacity);
     }
 }

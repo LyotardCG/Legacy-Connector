@@ -44,6 +44,27 @@ public class TextureAtlasSprite implements IIcon {
         this.originX = originX;
         this.originY = originY;
         this.rotated = rotated;
+        if (sheetWidth > 0 && sheetHeight > 0 && width > 0 && height > 0) {
+            // as vanilla: the icon's own UV fields (subclasses such as MalisisIcon return and derive from them)
+            this.minU = (float) originX / sheetWidth;
+            this.maxU = (float) (originX + width) / sheetWidth;
+            this.minV = (float) originY / sheetHeight;
+            this.maxV = (float) (originY + height) / sheetHeight;
+        }
+    }
+
+    /**
+     * After the modern atlas was stitched: tells a sprite class a mod made itself (it overrides the UV getters and reads the fields
+     * {@link #initSprite} fills, as MalisisCore's MalisisIcon) where it lies on the atlas, as 1.7.10's stitcher did.
+     */
+    public void mcc$initFromAtlas() {
+        float[] uv = uv();
+        if (uv == null || uv[4] <= 0 || uv[5] <= 0 || uv[1] <= uv[0] || uv[3] <= uv[2]) return;
+        int w = (int) uv[4], h = (int) uv[5];
+        int sheetW = Math.round(w / (uv[1] - uv[0])), sheetH = Math.round(h / (uv[3] - uv[2]));
+        this.width = w;
+        this.height = h;
+        initSprite(sheetW, sheetH, Math.round(uv[0] * sheetW), Math.round(uv[2] * sheetH), false);
     }
 
     /** The sprite this one was copied from (a custom loader that finds a texture already loaded aliases it instead of loading it again). */
@@ -307,6 +328,7 @@ public class TextureAtlasSprite implements IIcon {
     @Override
     public float getMinU() {
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.noteAtlasUv();
+        org.kylepitcock.legacyconnector.v1_7_10.client.AtlasUV.markActive(org.kylepitcock.legacyconnector.v1_7_10.client.DeepSprites.sprite(iconName));
         float[] uv = uv();
         return uv == null ? 0 : uv[0];
     }
@@ -325,6 +347,7 @@ public class TextureAtlasSprite implements IIcon {
     @Override
     public float getMinV() {
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.noteAtlasUv();
+        org.kylepitcock.legacyconnector.v1_7_10.client.AtlasUV.markActive(org.kylepitcock.legacyconnector.v1_7_10.client.DeepSprites.sprite(iconName));
         float[] uv = uv();
         return uv == null ? 0 : uv[2];
     }

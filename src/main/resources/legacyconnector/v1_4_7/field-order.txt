@@ -1,0 +1,932 @@
+# forge-order: Forge 1.4.7's patched classes (tools/gen_field_order.py)
+net/minecraft/block/Block blockFireSpreadSpeed:Ls blockFlammability:Ls currentTexture:L isDefaultTexture:Z displayOnCreativeTab:L soundPowderFootstep:Ls soundWoodFootstep:Ls soundGravelFootstep:Ls soundGrassFootstep:Ls soundStoneFootstep:Ls soundMetalFootstep:Ls soundGlassFootstep:Ls soundClothFootstep:Ls soundSandFootstep:Ls soundSnowFootstep:Ls soundLadderFootstep:Ls soundAnvilFootstep:Ls blocksList:Ls opaqueCubeLookup:Ls lightOpacity:Ls canBlockGrass:Ls lightValue:Ls requiresSelfNotify:Ls useNeighborBrightness:Ls stone:Ls grass:Ls dirt:Ls cobblestone:Ls planks:Ls sapling:Ls bedrock:Ls waterMoving:Ls waterStill:Ls lavaMoving:Ls lavaStill:Ls sand:Ls gravel:Ls oreGold:Ls oreIron:Ls oreCoal:Ls wood:Ls leaves:Ls sponge:Ls glass:Ls oreLapis:Ls blockLapis:Ls dispenser:Ls sandStone:Ls music:Ls bed:Ls railPowered:Ls railDetector:Ls pistonStickyBase:Ls web:Ls tallGrass:Ls deadBush:Ls pistonBase:Ls pistonExtension:Ls cloth:Ls pistonMoving:Ls plantYellow:Ls plantRed:Ls mushroomBrown:Ls mushroomRed:Ls blockGold:Ls blockSteel:Ls stoneDoubleSlab:Ls stoneSingleSlab:Ls brick:Ls tnt:Ls bookShelf:Ls cobblestoneMossy:Ls obsidian:Ls torchWood:Ls fire:Ls mobSpawner:Ls stairCompactPlanks:Ls chest:Ls redstoneWire:Ls oreDiamond:Ls blockDiamond:Ls workbench:Ls crops:Ls tilledField:Ls stoneOvenIdle:Ls stoneOvenActive:Ls signPost:Ls doorWood:Ls ladder:Ls rail:Ls stairCompactCobblestone:Ls signWall:Ls lever:Ls pressurePlateStone:Ls doorSteel:Ls pressurePlatePlanks:Ls oreRedstone:Ls oreRedstoneGlowing:Ls torchRedstoneIdle:Ls torchRedstoneActive:Ls stoneButton:Ls snow:Ls ice:Ls blockSnow:Ls cactus:Ls blockClay:Ls reed:Ls jukebox:Ls fence:Ls pumpkin:Ls netherrack:Ls slowSand:Ls glowStone:Ls portal:Ls pumpkinLantern:Ls cake:Ls redstoneRepeaterIdle:Ls redstoneRepeaterActive:Ls lockedChest:Ls trapdoor:Ls silverfish:Ls stoneBrick:Ls mushroomCapBrown:Ls mushroomCapRed:Ls fenceIron:Ls thinGlass:Ls melon:Ls pumpkinStem:Ls melonStem:Ls vine:Ls fenceGate:Ls stairsBrick:Ls stairsStoneBrickSmooth:Ls mycelium:Ls waterlily:Ls netherBrick:Ls netherFence:Ls stairsNetherBrick:Ls netherStalk:Ls enchantmentTable:Ls brewingStand:Ls cauldron:Ls endPortal:Ls endPortalFrame:Ls whiteStone:Ls dragonEgg:Ls redstoneLampIdle:Ls redstoneLampActive:Ls woodDoubleSlab:Ls woodSingleSlab:Ls cocoaPlant:Ls stairsSandStone:Ls oreEmerald:Ls enderChest:Ls tripWireSource:Ls tripWire:Ls blockEmerald:Ls stairsWoodSpruce:Ls stairsWoodBirch:Ls stairsWoodJungle:Ls commandBlock:Ls beacon:Ls cobblestoneWall:Ls flowerPot:Ls carrot:Ls potato:Ls woodenButton:Ls skull:Ls anvil:Ls blockIndexInTexture:I blockID:I blockHardness:F blockResistance:F blockConstructorCalled:Z enableStats:Z needsRandomTick:Z isBlockContainer:Z minX:D minY:D minZ:D maxX:D maxY:D maxZ:D stepSound:L blockParticleGravity:F blockMaterial:L slipperiness:F blockName:L silk_check_meta:I
+net/minecraft/block/Block$SoundType stepSoundName:L stepSoundVolume:F stepSoundPitch:F
+net/minecraft/block/BlockAnvil statuses:Ls field_82521_b:I
+net/minecraft/block/BlockBed footBlockToHeadBlockMap:Ls
+net/minecraft/block/BlockBreakable localFlag:Z
+net/minecraft/block/BlockBrewingStand rand:L
+net/minecraft/block/BlockButton sensible:Z
+net/minecraft/block/BlockChest random:L
+net/minecraft/block/BlockDispenser dispenseBehaviorRegistry:Ls random:L
+net/minecraft/block/BlockDynamicLiquid numAdjacentSources:I isOptimalFlowDirection:L flowCost:L
+net/minecraft/block/BlockEndPortal bossDefeated:Zs
+net/minecraft/block/BlockEventData coordX:I coordY:I coordZ:I blockID:I eventID:I eventParameter:I
+net/minecraft/block/BlockFire chanceToEncourageFire:L abilityToCatchFire:L
+net/minecraft/block/BlockFurnace furnaceRand:L isActive:Z keepFurnaceInventory:Zs
+net/minecraft/block/BlockHugeMushroom mushroomType:I
+net/minecraft/block/BlockJukebox$TileEntityJukebox record:L
+net/minecraft/block/BlockLeaves baseIndexInPNG:I LEAF_TYPES:Ls adjacentTreeBlocks:L
+net/minecraft/block/BlockLeavesBase graphicsLevel:Z
+net/minecraft/block/BlockLog woodType:Ls
+net/minecraft/block/BlockPane sideTextureIndex:I canDropItself:Z
+net/minecraft/block/BlockPistonBase isSticky:Z
+net/minecraft/block/BlockPistonExtension headTexture:I
+net/minecraft/block/BlockPressurePlate triggerMobType:L
+net/minecraft/block/BlockPressurePlate$Sensitivity everything:Ls mobs:Ls players:Ls $VALUES:Ls
+net/minecraft/block/BlockPumpkin blockType:Z
+net/minecraft/block/BlockRail isPowered:Z renderType:I
+net/minecraft/block/BlockRailBase$Rail worldObj:L trackX:I trackY:I trackZ:I isPoweredRail:Z connectedTracks:L rail:L canMakeSlopes:Z
+net/minecraft/block/BlockRedstoneLight powered:Z
+net/minecraft/block/BlockRedstoneOre glowing:Z
+net/minecraft/block/BlockRedstoneRepeater repeaterTorchOffset:Ls repeaterState:Ls isRepeaterPowered:Z
+net/minecraft/block/BlockRedstoneTorch torchActive:Z redstoneUpdateInfoCache:Ls
+net/minecraft/block/BlockRedstoneWire wiresProvidePower:Z blocksNeedingUpdate:L
+net/minecraft/block/BlockSand fallInstantly:Zs
+net/minecraft/block/BlockSandStone SAND_STONE_TYPES:Ls
+net/minecraft/block/BlockSapling WOOD_TYPES:Ls
+net/minecraft/block/BlockSign signEntityClass:L isFreestanding:Z
+net/minecraft/block/BlockSilverfish silverfishStoneTypes:Ls
+net/minecraft/block/BlockSlab blockStepTypes:Ls
+net/minecraft/block/BlockSlab isDoubleSlab:Z
+net/minecraft/block/BlockSourceImpl worldObj:L xPos:I yPos:I zPos:I
+net/minecraft/block/BlockStairs field_72159_a:Ls field_82545_b:Ls field_82546_c:Ls modelBlock:L field_72158_c:I field_72156_cr:Z field_72160_cs:I
+net/minecraft/block/BlockStem fruitType:L
+net/minecraft/block/BlockStoneBrick STONE_BRICK_TYPES:Ls
+net/minecraft/block/BlockTrapDoor disableValidation:Zs
+net/minecraft/block/BlockWall types:Ls
+net/minecraft/block/BlockWood woodType:Ls
+net/minecraft/block/BlockWoodSlab woodType:Ls
+net/minecraft/block/RedstoneUpdateInfo x:I y:I z:I updateTime:J
+net/minecraft/block/material/MapColor mapColorArray:Ls airColor:Ls grassColor:Ls sandColor:Ls clothColor:Ls tntColor:Ls iceColor:Ls ironColor:Ls foliageColor:Ls snowColor:Ls clayColor:Ls dirtColor:Ls stoneColor:Ls waterColor:Ls woodColor:Ls colorValue:I colorIndex:I
+net/minecraft/block/material/Material air:Ls grass:Ls ground:Ls wood:Ls rock:Ls iron:Ls anvil:Ls water:Ls lava:Ls leaves:Ls plants:Ls vine:Ls sponge:Ls cloth:Ls fire:Ls sand:Ls circuits:Ls glass:Ls redstoneLight:Ls tnt:Ls coral:Ls ice:Ls snow:Ls craftedSnow:Ls cactus:Ls clay:Ls pumpkin:Ls dragonEgg:Ls portal:Ls cake:Ls web:Ls piston:Ls canBurn:Z replaceable:Z isTranslucent:Z materialMapColor:L requiresNoTool:Z mobilityFlag:I isAdventureModeExempt:Z
+net/minecraft/client/CallableClientMemoryStats theMinecraft:L
+net/minecraft/client/CallableClientProfiler theMinecraft:L
+net/minecraft/client/CallableGLInfo mc:L
+net/minecraft/client/CallableLWJGLVersion mc:L
+net/minecraft/client/CallableModded mc:L
+net/minecraft/client/CallableTexturePack theMinecraft:L
+net/minecraft/client/CallableTickingScreenName mc:L
+net/minecraft/client/CallableType2 mc:L
+net/minecraft/client/CallableUpdatingScreenName theMinecraft:L
+net/minecraft/client/CanvasMinecraftApplet mcApplet:L
+net/minecraft/client/CanvasMojangLogo logo:L
+net/minecraft/client/EnumOSHelper field_90049_a:Ls
+net/minecraft/client/LoadingScreenRenderer field_73727_a:L mc:L currentlyDisplayedText:L field_73723_d:J field_73724_e:Z
+net/minecraft/client/Minecraft memoryReserve:Ls currentServerData:L theMinecraft:Ls playerController:L fullscreen:Z hasCrashed:Z crashReporter:L displayWidth:I displayHeight:I timer:L usageSnooper:L theWorld:L renderGlobal:L thePlayer:L renderViewEntity:L effectRenderer:L session:L minecraftUri:L mcCanvas:L hideQuitButton:Z isGamePaused:Z renderEngine:L fontRenderer:L standardGalacticFontRenderer:L currentScreen:L loadingScreen:L entityRenderer:L downloadResourcesThread:L leftClickCounter:I tempDisplayWidth:I tempDisplayHeight:I theIntegratedServer:L guiAchievement:L ingameGUI:L skipRenderWorld:Z objectMouseOver:L gameSettings:L mcApplet:L sndManager:L mouseHelper:L texturePackList:L mcDataDir:L saveLoader:L debugFPS:Is rightClickDelayTimer:I refreshTexturePacksScheduled:Z statFileWriter:L serverName:L serverPort:I textureWaterFX:L textureLavaFX:L isTakingScreenshot:Z inGameHasFocus:Z systemTime:J joinPlayerCounter:I isDemo:Z myNetworkManager:L integratedServerIsRunning:Z mcProfiler:L field_83002_am:J minecraftDir:Ls running:Z debug:L debugUpdateTime:J fpsCounter:I prevFrameTime:J debugProfilerName:L
+net/minecraft/client/MinecraftApplet mcCanvas:L mc:L mcThread:L
+net/minecraft/client/MinecraftAppletImpl mainFrame:L
+net/minecraft/client/MinecraftFakeLauncher arguments:L
+net/minecraft/client/StatStringFormatKeyInv mc:L
+net/minecraft/client/ThreadClientSleep mc:L
+net/minecraft/client/audio/MusInputStream hash:I inputStream:L buffer:L codec:L
+net/minecraft/client/audio/ScheduledSound field_92069_a:L field_92067_b:F field_92068_c:F field_92065_d:F field_92066_e:F field_92063_f:F field_92064_g:I
+net/minecraft/client/audio/SoundManager sndSystem:Ls soundPoolSounds:L soundPoolStreaming:L soundPoolMusic:L latestSoundID:I options:L playingSounds:L field_92072_h:L loaded:Zs rand:L ticksBeforeMusic:I MUSIC_INTERVAL:Is
+net/minecraft/client/audio/SoundPool rand:L nameToSoundPoolEntriesMapping:L allSoundPoolEntries:L numberOfSoundPoolEntries:I isGetRandomSound:Z
+net/minecraft/client/audio/SoundPoolEntry soundName:L soundUrl:L
+net/minecraft/client/entity/EntityClientPlayerMP sendQueue:L oldPosX:D oldMinY:D oldPosY:D oldPosZ:D oldRotationYaw:F oldRotationPitch:F wasOnGround:Z wasSneaking:Z wasSprinting:Z ticksSinceMovePacket:I hasSetHealth:Z
+net/minecraft/client/entity/EntityOtherPlayerMP isItemInUse:Z otherPlayerMPPosRotationIncrements:I otherPlayerMPX:D otherPlayerMPY:D otherPlayerMPZ:D otherPlayerMPYaw:D otherPlayerMPPitch:D
+net/minecraft/client/entity/EntityPlayerSP movementInput:L mc:L sprintToggleTimer:I sprintingTicksLeft:I renderArmYaw:F renderArmPitch:F prevRenderArmYaw:F prevRenderArmPitch:F field_71162_ch:L field_71160_ci:L field_71161_cj:L timeInPortal:F prevTimeInPortal:F
+net/minecraft/client/gui/ChatClickData pattern:Ls fontR:L line:L field_78312_d:I field_78313_e:I field_78310_f:L clickedUrl:L
+net/minecraft/client/gui/ChatLine updateCounterCreated:I lineString:L chatLineID:I
+net/minecraft/client/gui/FontRenderer charWidth:L fontTextureName:I FONT_HEIGHT:I fontRandom:L glyphWidth:L glyphTextureName:L colorCode:L boundTextureName:I renderEngine:L posX:F posY:F unicodeFlag:Z bidiFlag:Z red:F blue:F green:F alpha:F textColor:I randomStyle:Z boldStyle:Z italicStyle:Z underlineStyle:Z strikethroughStyle:Z
+net/minecraft/client/gui/Gui zLevel:F
+net/minecraft/client/gui/GuiButton width:I height:I xPosition:I yPosition:I displayString:L id:I enabled:Z drawButton:Z field_82253_i:Z
+net/minecraft/client/gui/GuiButtonMerchant mirrored:Z
+net/minecraft/client/gui/GuiButtonNextPage nextPage:Z
+net/minecraft/client/gui/GuiChat field_73898_b:L sentHistoryCursor:I field_73897_d:Z field_73905_m:Z field_73903_n:I field_73904_o:L clickedURI:L inputField:L defaultInputFieldText:L
+net/minecraft/client/gui/GuiCommandBlock commandTextField:L commandBlock:L
+net/minecraft/client/gui/GuiConfirmOpenLink openLinkWarning:L copyLinkButtonText:L field_92028_p:L field_92027_q:Z
+net/minecraft/client/gui/GuiControls parentScreen:L screenTitle:L options:L buttonId:I scrollPane:L
+net/minecraft/client/gui/GuiCreateFlatWorld theRenderItem:Ls createWorldGui:L theFlatGeneratorInfo:L customizationTitle:L layerMaterialLabel:L heightLabel:L createFlatWorldListSlotGui:L buttonAddLayer:L buttonEditLayer:L buttonRemoveLayer:L
+net/minecraft/client/gui/GuiCreateFlatWorldListSlot field_82454_a:I createFlatWorldGui:L
+net/minecraft/client/gui/GuiCreateWorld parentGuiScreen:L textboxWorldName:L textboxSeed:L folderName:L gameMode:L generateStructures:Z commandsAllowed:Z commandsToggled:Z bonusItems:Z isHardcore:Z createClicked:Z moreOptions:Z buttonGameMode:L moreWorldOptions:L buttonGenerateStructures:L buttonBonusItems:L buttonWorldType:L buttonAllowCommands:L buttonCustomize:L gameModeDescriptionLine1:L gameModeDescriptionLine2:L seed:L localizedNewWorldText:L worldTypeId:I field_82290_a:L ILLEGAL_WORLD_NAMES:Ls
+net/minecraft/client/gui/GuiDisconnected errorMessage:L errorDetail:L field_74247_c:L field_74245_d:L
+net/minecraft/client/gui/GuiDownloadTerrain netHandler:L updateCounter:I
+net/minecraft/client/gui/GuiEnchantment bookModel:Ls rand:L containerEnchantment:L field_74214_o:I field_74213_p:F field_74212_q:F field_74211_r:F field_74210_s:F field_74209_t:F field_74208_u:F theItemStack:L
+net/minecraft/client/gui/GuiErrorScreen message1:L message2:L
+net/minecraft/client/gui/GuiFlatPresets presetIconRenderer:Ls presets:Ls createFlatWorldGui:L field_82300_d:L field_82308_m:L field_82306_n:L theFlatPresetsListSlot:L theButton:L theTextField:L
+net/minecraft/client/gui/GuiFlatPresetsItem iconId:I presetName:L presetData:L
+net/minecraft/client/gui/GuiFlatPresetsListSlot field_82459_a:I flatPresetsGui:L
+net/minecraft/client/gui/GuiGameOver cooldownTimer:I
+net/minecraft/client/gui/GuiIngame itemRenderer:Ls rand:L mc:L persistantChatGUI:L updateCounter:I recordPlaying:L recordPlayingUpFor:I recordIsPlaying:Z prevVignetteBrightness:F remainingHighlightTicks:I highlightingItemStack:L
+net/minecraft/client/gui/GuiIngameMenu updateCounter2:I updateCounter:I
+net/minecraft/client/gui/GuiLanguage parentGui:L updateTimer:I languageList:L theGameSettings:L doneButton:L
+net/minecraft/client/gui/GuiMainMenu rand:Ls updateCounter:F splashText:L buttonResetDemo:L panoramaTimer:I viewportTexture:I field_92025_p:L titlePanoramaPaths:Ls field_92024_r:I field_92023_s:I field_92022_t:I field_92021_u:I field_92020_v:I field_92019_w:I
+net/minecraft/client/gui/GuiMerchant theIMerchant:L nextRecipeButtonIndex:L previousRecipeButtonIndex:L currentRecipeIndex:I
+net/minecraft/client/gui/GuiMultiplayer threadsPending:Is lock:Ls parentScreen:L serverSlotContainer:L internetServerList:L selectedServer:I buttonEdit:L buttonSelect:L buttonDelete:L deleteClicked:Z addClicked:Z editClicked:Z directClicked:Z lagTooltip:L theServerData:L localNetworkServerList:L localServerFindThread:L field_74039_z:I field_74024_A:Z listofLanServers:L
+net/minecraft/client/gui/GuiNewChat mc:L sentMessages:L chatLines:L field_73768_d:I field_73769_e:Z
+net/minecraft/client/gui/GuiOptionButton enumOptions:L
+net/minecraft/client/gui/GuiOptions relevantOptions:Ls parentScreen:L options:L screenTitle:L
+net/minecraft/client/gui/GuiParticle particles:L mc:L
+net/minecraft/client/gui/GuiPlayerInfo name:L nameinLowerCase:L responseTime:I
+net/minecraft/client/gui/GuiProgress progressMessage:L workingMessage:L currentProgress:I noMoreProgress:Z
+net/minecraft/client/gui/GuiRenameWorld parentGuiScreen:L theGuiTextField:L worldName:L
+net/minecraft/client/gui/GuiRepair repairContainer:L itemNameField:L field_82325_q:L
+net/minecraft/client/gui/GuiScreen isMacOs:Zs mc:L width:I height:I controlList:L allowUserInput:Z fontRenderer:L guiParticles:L selectedButton:L field_85042_b:I field_85043_c:J field_92018_d:I
+net/minecraft/client/gui/GuiScreenAddServer parentGui:L serverAddress:L serverName:L newServerData:L
+net/minecraft/client/gui/GuiScreenBook editingPlayer:L itemstackBook:L bookIsUnsigned:Z bookModified:Z editingTitle:Z updateCount:I bookImageWidth:I bookImageHeight:I bookTotalPages:I currPage:I bookPages:L bookTitle:L buttonNextPage:L buttonPreviousPage:L buttonDone:L buttonSign:L buttonFinalize:L buttonCancel:L
+net/minecraft/client/gui/GuiScreenServerList lastServerName:Ls guiScreen:L theServerData:L serverTextField:L
+net/minecraft/client/gui/GuiSelectWorld dateFormatter:L parentScreen:L screenTitle:L selected:Z selectedWorld:I saveList:L worldSlotContainer:L localizedWorldText:L localizedMustConvertText:L localizedGameModeText:L deleting:Z buttonRename:L buttonSelect:L buttonDelete:L field_82316_w:L
+net/minecraft/client/gui/GuiShareToLan parentScreen:L buttonAllowCommandsToggle:L buttonGameMode:L gameMode:L allowCommands:Z
+net/minecraft/client/gui/GuiSlider sliderValue:F dragging:Z idFloat:L
+net/minecraft/client/gui/GuiSlot mc:L width:I height:I top:I bottom:I right:I left:I slotHeight:I scrollUpButtonID:I scrollDownButtonID:I mouseX:I mouseY:I initialClickY:F scrollMultiplier:F amountScrolled:F selectedElement:I lastClicked:J showSelectionBox:Z field_77243_s:Z field_77242_t:I BACKGROUND_IMAGE:L
+net/minecraft/client/gui/GuiSlotLanguage field_77251_g:L field_77253_h:L languageGui:L
+net/minecraft/client/gui/GuiSlotServer parentGui:L
+net/minecraft/client/gui/GuiSnooper snooperGuiScreen:L snooperGameSettings:L field_74098_c:L field_74096_d:L snooperTitle:L field_74101_n:L snooperList:L buttonAllowSnooping:L
+net/minecraft/client/gui/GuiSnooperList snooperGui:L
+net/minecraft/client/gui/GuiTextField fontRenderer:L xPos:I yPos:I width:I height:I text:L maxStringLength:I cursorCounter:I enableBackgroundDrawing:Z canLoseFocus:Z isFocused:Z isEnabled:Z lineScrollOffset:I cursorPosition:I selectionEnd:I enabledColor:I disabledColor:I visible:Z
+net/minecraft/client/gui/GuiVideoSettings parentGuiScreen:L screenTitle:L guiGameSettings:L is64bit:Z videoOptions:Ls
+net/minecraft/client/gui/GuiWinGame updateCounter:I lines:L field_73989_c:I field_73987_d:F
+net/minecraft/client/gui/GuiWorldSlot parentWorldGui:L
+net/minecraft/client/gui/GuiYesNo parentScreen:L message1:L message2:L buttonText1:L buttonText2:L worldNumber:I
+net/minecraft/client/gui/MapItemRenderer intArray:L bufferedImage:I gameSettings:L fontRenderer:L
+net/minecraft/client/gui/Particle rand:Ls posX:D posY:D prevPosX:D prevPosY:D velocityX:D velocityY:D accelScale:D isDead:Z timeTick:I timeLimit:I tintRed:D tintGreen:D tintBlue:D tintAlpha:D prevTintRed:D prevTintGreen:D prevTintBlue:D prevTintAlpha:D
+net/minecraft/client/gui/ScaledResolution scaledWidth:I scaledHeight:I scaledWidthD:D scaledHeightD:D scaleFactor:I
+net/minecraft/client/gui/ScreenChatOptions allScreenChatOptions:Ls allMultiplayerOptions:Ls theGuiScreen:L theSettings:L theChatOptions:L field_82268_n:L field_82269_o:I
+net/minecraft/client/gui/ThreadPollServers pollServersServerData:L serverSlotContainer:L
+net/minecraft/client/gui/achievement/GuiAchievement theGame:L achievementWindowWidth:I achievementWindowHeight:I achievementGetLocalText:L achievementStatName:L theAchievement:L achievementTime:J itemRender:L haveAchiement:Z
+net/minecraft/client/gui/achievement/GuiAchievements guiMapTop:Is guiMapLeft:Is guiMapBottom:Is guiMapRight:Is achievementsPaneWidth:I achievementsPaneHeight:I mouseX:I mouseY:I field_74117_m:D field_74115_n:D guiMapX:D guiMapY:D field_74124_q:D field_74123_r:D isMouseButtonDown:I statFileWriter:L
+net/minecraft/client/gui/achievement/GuiSlotStats field_77262_g:I field_77266_h:L field_77267_i:L field_77264_j:I field_77265_k:I statsGui:L
+net/minecraft/client/gui/achievement/GuiSlotStatsBlock theStats:L
+net/minecraft/client/gui/achievement/GuiSlotStatsGeneral statsGui:L
+net/minecraft/client/gui/achievement/GuiSlotStatsItem slotGuiStats:L
+net/minecraft/client/gui/achievement/GuiStats renderItem:Ls parentGui:L statsTitle:L slotGeneral:L slotItem:L slotBlock:L statFileWriter:L selectedSlot:L
+net/minecraft/client/gui/achievement/SorterStatsBlock statsGUI:L slotStatsBlockGUI:L
+net/minecraft/client/gui/achievement/SorterStatsItem statsGUI:L slotStatsItemGUI:L
+net/minecraft/client/gui/inventory/ContainerCreative itemList:L
+net/minecraft/client/gui/inventory/CreativeCrafting mc:L
+net/minecraft/client/gui/inventory/GuiBeacon beacon:L beaconConfirmButton:L buttonsNotDrawn:Z
+net/minecraft/client/gui/inventory/GuiBeaconButton buttonTexture:L field_82257_l:I field_82258_m:I field_82256_n:Z
+net/minecraft/client/gui/inventory/GuiBeaconButtonCancel beaconGui:L
+net/minecraft/client/gui/inventory/GuiBeaconButtonConfirm beaconGui:L
+net/minecraft/client/gui/inventory/GuiBeaconButtonPower field_82261_l:I field_82262_m:I beaconGui:L
+net/minecraft/client/gui/inventory/GuiBrewingStand brewingStand:L
+net/minecraft/client/gui/inventory/GuiChest upperChestInventory:L lowerChestInventory:L inventoryRows:I
+net/minecraft/client/gui/inventory/GuiContainer itemRenderer:Ls xSize:I ySize:I inventorySlots:L guiLeft:I guiTop:I theSlot:L clickedSlot:L isRightMouseClick:Z draggedStack:L field_85049_r:I field_85048_s:I returningStackDestSlot:L returningStackTime:J returningStack:L field_92033_y:L field_92032_z:J
+net/minecraft/client/gui/inventory/GuiContainerCreative inventory:Ls selectedTabIndex:Is currentScroll:F isScrolling:Z wasClicking:Z searchField:L backupContainerSlots:L field_74235_v:L field_74234_w:Z field_82324_x:L tabPage:Is maxPages:I
+net/minecraft/client/gui/inventory/GuiEditSign allowedCharacters:Ls screenTitle:L entitySign:L updateCounter:I editLine:I
+net/minecraft/client/gui/inventory/GuiFurnace furnaceInventory:L
+net/minecraft/client/gui/inventory/GuiInventory xSize_lo:F ySize_lo:F
+net/minecraft/client/gui/inventory/SlotCreativeInventory theSlot:L theCreativeInventory:L
+net/minecraft/client/model/ModelBase onGround:F isRiding:Z boxList:L isChild:Z modelTextureMap:L textureWidth:I textureHeight:I
+net/minecraft/client/model/ModelBat batHead:L batBody:L batRightWing:L batLeftWing:L batOuterRightWing:L batOuterLeftWing:L
+net/minecraft/client/model/ModelBiped bipedHead:L bipedHeadwear:L bipedBody:L bipedRightArm:L bipedLeftArm:L bipedRightLeg:L bipedLeftLeg:L bipedEars:L bipedCloak:L heldItemLeft:I heldItemRight:I isSneak:Z aimedBow:Z
+net/minecraft/client/model/ModelBlaze blazeSticks:L blazeHead:L
+net/minecraft/client/model/ModelBoat boatSides:L
+net/minecraft/client/model/ModelBook coverRight:L coverLeft:L pagesRight:L pagesLeft:L flippingPageRight:L flippingPageLeft:L bookSpine:L
+net/minecraft/client/model/ModelBox vertexPositions:L quadList:L posX1:F posY1:F posZ1:F posX2:F posY2:F posZ2:F field_78247_g:L
+net/minecraft/client/model/ModelChest chestLid:L chestBelow:L chestKnob:L
+net/minecraft/client/model/ModelChicken head:L body:L rightLeg:L leftLeg:L rightWing:L leftWing:L bill:L chin:L
+net/minecraft/client/model/ModelCreeper head:L field_78133_b:L body:L leg1:L leg2:L leg3:L leg4:L
+net/minecraft/client/model/ModelDragon head:L spine:L jaw:L body:L rearLeg:L frontLeg:L rearLegTip:L frontLegTip:L rearFoot:L frontFoot:L wing:L wingTip:L partialTicks:F
+net/minecraft/client/model/ModelEnderCrystal cube:L glass:L base:L
+net/minecraft/client/model/ModelEnderman isCarrying:Z isAttacking:Z
+net/minecraft/client/model/ModelGhast body:L tentacles:L
+net/minecraft/client/model/ModelIronGolem ironGolemHead:L ironGolemBody:L ironGolemRightArm:L ironGolemLeftArm:L ironGolemLeftLeg:L ironGolemRightLeg:L
+net/minecraft/client/model/ModelMagmaCube field_78109_a:L field_78108_b:L
+net/minecraft/client/model/ModelMinecart sideModels:L
+net/minecraft/client/model/ModelOcelot ocelotBackLeftLeg:L ocelotBackRightLeg:L ocelotFrontLeftLeg:L ocelotFrontRightLeg:L ocelotTail:L ocelotTail2:L ocelotHead:L ocelotBody:L field_78163_i:I
+net/minecraft/client/model/ModelQuadruped head:L body:L leg1:L leg2:L leg3:L leg4:L field_78145_g:F field_78151_h:F
+net/minecraft/client/model/ModelRenderer textureWidth:F textureHeight:F textureOffsetX:I textureOffsetY:I rotationPointX:F rotationPointY:F rotationPointZ:F rotateAngleX:F rotateAngleY:F rotateAngleZ:F compiled:Z displayList:I mirror:Z showModel:Z isHidden:Z cubeList:L childModels:L boxName:L baseModel:L offsetX:F offsetY:F offsetZ:F
+net/minecraft/client/model/ModelSheep1 field_78152_i:F
+net/minecraft/client/model/ModelSheep2 field_78153_i:F
+net/minecraft/client/model/ModelSign signBoard:L signStick:L
+net/minecraft/client/model/ModelSilverfish silverfishBodyParts:L silverfishWings:L field_78170_c:L silverfishBoxLength:Ls silverfishTexturePositions:Ls
+net/minecraft/client/model/ModelSkeletonHead skeletonHead:L
+net/minecraft/client/model/ModelSlime slimeBodies:L slimeRightEye:L slimeLeftEye:L slimeMouth:L
+net/minecraft/client/model/ModelSnowMan body:L bottomBody:L head:L rightHand:L leftHand:L
+net/minecraft/client/model/ModelSpider spiderHead:L spiderNeck:L spiderBody:L spiderLeg1:L spiderLeg2:L spiderLeg3:L spiderLeg4:L spiderLeg5:L spiderLeg6:L spiderLeg7:L spiderLeg8:L
+net/minecraft/client/model/ModelSquid squidBody:L squidTentacles:L
+net/minecraft/client/model/ModelVillager villagerHead:L villagerBody:L villagerArms:L rightVillagerLeg:L leftVillagerLeg:L villagerNose:L
+net/minecraft/client/model/ModelWitch field_82900_g:Z field_82901_h:L witchHat:L
+net/minecraft/client/model/ModelWither field_82905_a:L field_82904_b:L
+net/minecraft/client/model/ModelWolf wolfHeadMain:L wolfBody:L wolfLeg1:L wolfLeg2:L wolfLeg3:L wolfLeg4:L wolfTail:L wolfMane:L
+net/minecraft/client/model/PositionTextureVertex vector3D:L texturePositionX:F texturePositionY:F
+net/minecraft/client/model/TextureOffset textureOffsetX:I textureOffsetY:I
+net/minecraft/client/model/TexturedQuad vertexPositions:L nVertices:I invertNormal:Z
+net/minecraft/client/multiplayer/CallableMPL1 theWorldClient:L
+net/minecraft/client/multiplayer/CallableMPL2 theWorldClient:L
+net/minecraft/client/multiplayer/ChunkProviderClient blankChunk:L chunkMapping:L chunkListing:L worldObj:L
+net/minecraft/client/multiplayer/GuiConnecting clientHandler:L cancelled:Z
+net/minecraft/client/multiplayer/LanServer lanServerMotd:L lanServerIpPort:L timeLastSeen:J
+net/minecraft/client/multiplayer/LanServerList listOfLanServers:L wasUpdated:Z
+net/minecraft/client/multiplayer/NetClientWebTextures texturePackName:L netClientHandlerWebTextures:L
+net/minecraft/client/multiplayer/PlayerControllerMP mc:L netClientHandler:L currentBlockX:I currentBlockY:I currentblockZ:I currentItemHittingBlock:L curBlockDamageMP:F prevBlockDamageMP:F stepSoundTickCounter:F blockHitDelay:I isHittingBlock:Z currentGameType:L currentPlayerItem:I
+net/minecraft/client/multiplayer/ServerAddress ipAddress:L serverPort:I
+net/minecraft/client/multiplayer/ServerData serverName:L serverIP:L populationInfo:L serverMOTD:L pingToServer:J field_82821_f:I gameVersion:L field_78841_f:Z field_78842_g:Z acceptsTextures:Z hideAddress:Z
+net/minecraft/client/multiplayer/ServerList mc:L servers:L
+net/minecraft/client/multiplayer/ThreadConnectToServer ip:L port:I connectingGui:L
+net/minecraft/client/multiplayer/ThreadLanServerFind localServerList:L broadcastAddress:L socket:L
+net/minecraft/client/multiplayer/ThreadLanServerPing logger:Ls motd:L socket:L isStopping:Z address:L
+net/minecraft/client/multiplayer/WorldClient sendQueue:L clientChunkProvider:L entityHashSet:L entityList:L entitySpawnQueue:L mc:L previousActiveChunkSet:L
+net/minecraft/client/network/NetHandlerPlayClient disconnected:Z netManager:L field_72560_a:L mc:L worldClient:L doneLoadingTerrain:Z mapStorage:L playerInfoMap:L playerInfoList:L currentServerMaxPlayers:I rand:L connectionCompatibilityLevel:Bs
+net/minecraft/client/particle/EffectRenderer worldObj:L fxLayers:L renderer:L rand:L effectList:L
+net/minecraft/client/particle/EntityCloudFX field_70569_a:F
+net/minecraft/client/particle/EntityCrit2FX theEntity:L currentLife:I maximumLife:I particleName:L
+net/minecraft/client/particle/EntityCritFX initialParticleScale:F
+net/minecraft/client/particle/EntityDiggingFX blockInstance:L side:I
+net/minecraft/client/particle/EntityDropParticleFX materialType:L bobTimer:I
+net/minecraft/client/particle/EntityEnchantmentTableParticleFX field_70565_a:F field_70568_aq:D field_70567_ar:D field_70566_as:D
+net/minecraft/client/particle/EntityFX particleIcon:I particleTextureJitterX:F particleTextureJitterY:F particleAge:I particleMaxAge:I particleScale:F particleGravity:F particleRed:F particleGreen:F particleBlue:F particleAlpha:F interpPosX:Ds interpPosY:Ds interpPosZ:Ds
+net/minecraft/client/particle/EntityFireworkSparkFX baseTextureIndex:I field_92054_ax:Z field_92048_ay:Z field_92047_az:L fadeColourRed:F fadeColourGreen:F fadeColourBlue:F hasFadeColour:Z
+net/minecraft/client/particle/EntityFireworkStarterFX fireworkAge:I theEffectRenderer:L fireworkExplosions:L twinkle:Z
+net/minecraft/client/particle/EntityFlameFX flameScale:F
+net/minecraft/client/particle/EntityFootStepFX footstepAge:I footstepMaxAge:I currentFootSteps:L
+net/minecraft/client/particle/EntityHeartFX particleScaleOverTime:F
+net/minecraft/client/particle/EntityHugeExplodeFX timeSinceStart:I maximumTime:I
+net/minecraft/client/particle/EntityLargeExplodeFX field_70581_a:I field_70584_aq:I theRenderEngine:L field_70582_as:F
+net/minecraft/client/particle/EntityLavaFX lavaParticleScale:F
+net/minecraft/client/particle/EntityNoteFX noteParticleScale:F
+net/minecraft/client/particle/EntityPickupFX entityToPickUp:L entityPickingUp:L age:I maxAge:I yOffs:F
+net/minecraft/client/particle/EntityPortalFX portalParticleScale:F portalPosX:D portalPosY:D portalPosZ:D
+net/minecraft/client/particle/EntityReddustFX reddustParticleScale:F
+net/minecraft/client/particle/EntitySmokeFX smokeParticleScale:F
+net/minecraft/client/particle/EntitySnowShovelFX snowDigParticleScale:F
+net/minecraft/client/particle/EntitySpellParticleFX baseSpellTextureIndex:I
+net/minecraft/client/renderer/ActiveRenderInfo objectX:Fs objectY:Fs objectZ:Fs viewport:Ls modelview:Ls projection:Ls objectCoords:Ls rotationX:Fs rotationXZ:Fs rotationZ:Fs rotationYZ:Fs rotationXY:Fs
+net/minecraft/client/renderer/CallableMouseLocation field_90026_a:I field_90024_b:I theEntityRenderer:L
+net/minecraft/client/renderer/CallableParticlePositionInfo posX:D posY:D posZ:D globalRenderer:L
+net/minecraft/client/renderer/CallableParticleScreenName theMinecraft:L
+net/minecraft/client/renderer/CallableScreenName entityRender:L
+net/minecraft/client/renderer/CallableScreenSize theScaledResolution:L theEntityRenderer:L
+net/minecraft/client/renderer/ChestItemRenderHelper instance:Ls theChest:L theEnderChest:L
+net/minecraft/client/renderer/DestroyBlockProgress miningPlayerEntId:I partialBlockX:I partialBlockY:I partialBlockZ:I partialBlockProgress:I createdAtCloudUpdateTick:I
+net/minecraft/client/renderer/EntityRenderer anaglyphEnable:Zs anaglyphField:Is mc:L farPlaneDistance:F itemRenderer:L rendererUpdateCount:I pointedEntity:L mouseFilterXAxis:L mouseFilterYAxis:L mouseFilterDummy1:L mouseFilterDummy2:L mouseFilterDummy3:L mouseFilterDummy4:L thirdPersonDistance:F thirdPersonDistanceTemp:F debugCamYaw:F prevDebugCamYaw:F debugCamPitch:F prevDebugCamPitch:F smoothCamYaw:F smoothCamPitch:F smoothCamFilterX:F smoothCamFilterY:F smoothCamPartialTicks:F debugCamFOV:F prevDebugCamFOV:F camRoll:F prevCamRoll:F lightmapTexture:I lightmapColors:L fovModifierHand:F fovModifierHandPrev:F fovMultiplierTemp:F bossColorModifier:F bossColorModifierPrev:F cloudFog:Z cameraZoom:D cameraYaw:D cameraPitch:D prevFrameTime:J renderEndNanoTime:J lightmapUpdateNeeded:Z torchFlickerX:F torchFlickerDX:F torchFlickerY:F torchFlickerDY:F random:L rainSoundCounter:I rainXCoords:L rainYCoords:L field_78523_k:I field_78520_l:I fogColorBuffer:L fogColorRed:F fogColorGreen:F fogColorBlue:F fogColor2:F fogColor1:F debugViewDirection:I
+net/minecraft/client/renderer/EntitySorter entityPosX:D entityPosY:D entityPosZ:D
+net/minecraft/client/renderer/GLAllocation mapDisplayLists:Ls listDummy:Ls
+net/minecraft/client/renderer/ImageBufferDownload imageData:L imageWidth:I imageHeight:I
+net/minecraft/client/renderer/InventoryEffectRenderer field_74222_o:Z
+net/minecraft/client/renderer/ItemRenderer mc:L itemToRender:L equippedProgress:F prevEquippedProgress:F renderBlocksInstance:L mapItemRenderer:L equippedItemSlot:I
+net/minecraft/client/renderer/OpenGlHelper defaultTexUnit:Is lightmapTexUnit:Is useMultitextureARB:Zs lastBrightnessX:Fs lastBrightnessY:Fs
+net/minecraft/client/renderer/RenderBlocks blockAccess:L overrideBlockTexture:I flipTexture:Z renderAllFaces:Z fancyGrass:Zs useInventoryTint:Z renderMinX:D renderMaxX:D renderMinY:D renderMaxY:D renderMinZ:D renderMaxZ:D lockBlockBounds:Z uvRotateEast:I uvRotateWest:I uvRotateSouth:I uvRotateNorth:I uvRotateTop:I uvRotateBottom:I enableAO:Z lightValueOwn:F aoLightValueXNeg:F aoLightValueYNeg:F aoLightValueZNeg:F aoLightValueXPos:F aoLightValueYPos:F aoLightValueZPos:F aoLightValueScratchXYZNNN:F aoLightValueScratchXYNN:F aoLightValueScratchXYZNNP:F aoLightValueScratchYZNN:F aoLightValueScratchYZNP:F aoLightValueScratchXYZPNN:F aoLightValueScratchXYPN:F aoLightValueScratchXYZPNP:F aoLightValueScratchXYZNPN:F aoLightValueScratchXYNP:F aoLightValueScratchXYZNPP:F aoLightValueScratchYZPN:F aoLightValueScratchXYZPPN:F aoLightValueScratchXYPP:F aoLightValueScratchYZPP:F aoLightValueScratchXYZPPP:F aoLightValueScratchXZNN:F aoLightValueScratchXZPN:F aoLightValueScratchXZNP:F aoLightValueScratchXZPP:F aoBrightnessXYZNNN:I aoBrightnessXYNN:I aoBrightnessXYZNNP:I aoBrightnessYZNN:I aoBrightnessYZNP:I aoBrightnessXYZPNN:I aoBrightnessXYPN:I aoBrightnessXYZPNP:I aoBrightnessXYZNPN:I aoBrightnessXYNP:I aoBrightnessXYZNPP:I aoBrightnessYZPN:I aoBrightnessXYZPPN:I aoBrightnessXYPP:I aoBrightnessYZPP:I aoBrightnessXYZPPP:I aoBrightnessXZNN:I aoBrightnessXZPN:I aoBrightnessXZNP:I aoBrightnessXZPP:I aoType:I brightnessTopLeft:I brightnessBottomLeft:I brightnessBottomRight:I brightnessTopRight:I colorRedTopLeft:F colorRedBottomLeft:F colorRedBottomRight:F colorRedTopRight:F colorGreenTopLeft:F colorGreenBottomLeft:F colorGreenBottomRight:F colorGreenTopRight:F colorBlueTopLeft:F colorBlueBottomLeft:F colorBlueBottomRight:F colorBlueTopRight:F aoGrassXYZCPN:Z aoGrassXYZPPC:Z aoGrassXYZNPC:Z aoGrassXYZCPP:Z aoGrassXYZNCN:Z aoGrassXYZPCP:Z aoGrassXYZNCP:Z aoGrassXYZPCN:Z aoGrassXYZCNN:Z aoGrassXYZPNC:Z aoGrassXYZNNC:Z aoGrassXYZCNP:Z
+net/minecraft/client/renderer/RenderGlobal tileEntities:L theWorld:L renderEngine:L worldRenderersToUpdate:L sortedWorldRenderers:L worldRenderers:L renderChunksWide:I renderChunksTall:I renderChunksDeep:I glRenderListBase:I mc:L globalRenderBlocks:L glOcclusionQueryBase:L occlusionEnabled:Z cloudTickCounter:I starGLCallList:I glSkyList:I glSkyList2:I minBlockX:I minBlockY:I minBlockZ:I maxBlockX:I maxBlockY:I maxBlockZ:I damagedBlocks:L renderDistanceChunks:I renderEntitiesStartupCounter:I countEntitiesTotal:I countEntitiesRendered:I countEntitiesHidden:I dummyBuf50k:L occlusionResult:L renderersLoaded:I renderersBeingClipped:I renderersBeingOccluded:I renderersBeingRendered:I renderersSkippingRenderPass:I dummyRenderInt:I worldRenderersCheckIndex:I glRenderLists:L allRenderLists:L prevSortX:D prevSortY:D prevSortZ:D frustumCheckOffset:I
+net/minecraft/client/renderer/RenderHelper colorBuffer:Ls field_82884_b:Ls field_82885_c:Ls
+net/minecraft/client/renderer/RenderList renderChunkX:I renderChunkY:I renderChunkZ:I cameraX:D cameraY:D cameraZ:D glLists:L valid:Z bufferFlipped:Z
+net/minecraft/client/renderer/RenderSorter baseEntity:L
+net/minecraft/client/renderer/Tessellator nativeBufferSize:Is trivertsInBuffer:Is renderingWorldRenderer:Zs defaultTexture:Z rawBufferSize:I textureID:I convertQuadsToTriangles:Zs tryVBO:Zs byteBuffer:Ls intBuffer:Ls floatBuffer:Ls shortBuffer:Ls rawBuffer:L vertexCount:I textureU:D textureV:D brightness:I color:I hasColor:Z hasTexture:Z hasBrightness:Z hasNormals:Z rawBufferIndex:I addedVertices:I isColorDisabled:Z drawMode:I xOffset:D yOffset:D zOffset:D normal:I instance:Ls isDrawing:Z useVBO:Zs vertexBuffers:Ls vboIndex:I vboCount:Is bufferSize:I
+net/minecraft/client/renderer/ThreadDownloadImage location:L buffer:L imageData:L
+net/minecraft/client/renderer/ThreadDownloadImageData image:L referenceCount:I textureName:I textureSetupComplete:Z
+net/minecraft/client/renderer/WorldRenderer worldObj:L glRenderList:I chunksUpdated:Is posX:I posY:I posZ:I posXMinus:I posYMinus:I posZMinus:I posXClip:I posYClip:I posZClip:I isInFrustum:Z skipRenderPass:L posXPlus:I posYPlus:I posZPlus:I needsUpdate:Z rendererBoundingBox:L chunkIndex:I isVisible:Z isWaitingOnOcclusionQuery:Z glOcclusionQuery:I isChunkLit:Z isInitialized:Z tileEntityRenderers:L tileEntities:L bytesDrawn:I
+net/minecraft/client/renderer/culling/ClippingHelper frustum:L projectionMatrix:L modelviewMatrix:L clippingMatrix:L
+net/minecraft/client/renderer/culling/ClippingHelperImpl instance:Ls projectionMatrixBuffer:L modelviewMatrixBuffer:L field_78564_h:L
+net/minecraft/client/renderer/culling/Frustrum clippingHelper:L xPosition:D yPosition:D zPosition:D
+net/minecraft/client/renderer/entity/Render renderManager:L modelBase:L renderBlocks:L shadowSize:F shadowOpaque:F
+net/minecraft/client/renderer/entity/RenderBat renderedBatSize:I
+net/minecraft/client/renderer/entity/RenderBiped modelBipedMain:L field_77070_b:F field_82423_g:L field_82425_h:L bipedArmorFilenamePrefix:Ls
+net/minecraft/client/renderer/entity/RenderBlaze field_77068_a:I
+net/minecraft/client/renderer/entity/RenderBoat modelBoat:L
+net/minecraft/client/renderer/entity/RenderCreeper creeperModel:L
+net/minecraft/client/renderer/entity/RenderDragon updateModelState:Is modelDragon:L
+net/minecraft/client/renderer/entity/RenderEnchantmentTable enchantmentBook:L
+net/minecraft/client/renderer/entity/RenderEnderman endermanModel:L rnd:L
+net/minecraft/client/renderer/entity/RenderFallingBlock sandRenderBlocks:L
+net/minecraft/client/renderer/entity/RenderFireball field_77002_a:F
+net/minecraft/client/renderer/entity/RenderGiantZombie scale:F
+net/minecraft/client/renderer/entity/RenderIronGolem ironGolemModel:L
+net/minecraft/client/renderer/entity/RenderItem itemRenderBlocks:L random:L renderWithColor:Z zLevel:F renderInFrame:Zs
+net/minecraft/client/renderer/entity/RenderLiving mainModel:L renderPassModel:L
+net/minecraft/client/renderer/entity/RenderMagmaCube field_77120_a:I
+net/minecraft/client/renderer/entity/RenderManager entityRenderMap:L instance:Ls fontRenderer:L renderPosX:Ds renderPosY:Ds renderPosZ:Ds renderEngine:L itemRenderer:L worldObj:L livingPlayer:L playerViewY:F playerViewX:F options:L viewerPosX:D viewerPosY:D viewerPosZ:D debugBoundingBox:Zs
+net/minecraft/client/renderer/entity/RenderMinecart modelMinecart:L
+net/minecraft/client/renderer/entity/RenderPlayer modelBipedMain:L modelArmorChestplate:L modelArmor:L armorFilenamePrefix:Ls NAME_TAG_RANGE:Fs NAME_TAG_RANGE_SNEAK:Fs
+net/minecraft/client/renderer/entity/RenderSlime scaleAmount:L
+net/minecraft/client/renderer/entity/RenderSnowMan snowmanModel:L
+net/minecraft/client/renderer/entity/RenderSnowball itemIconIndex:I
+net/minecraft/client/renderer/entity/RenderTNTPrimed blockRenderer:L
+net/minecraft/client/renderer/entity/RenderVillager villagerModel:L
+net/minecraft/client/renderer/entity/RenderWitch witchModel:L field_82413_f:I
+net/minecraft/client/renderer/entity/RenderWither field_82419_a:I
+net/minecraft/client/renderer/entity/RenderZombie field_82434_o:L zombieVillagerModel:L field_82437_k:L field_82435_l:L field_82436_m:L field_82433_n:L field_82431_q:I
+net/minecraft/client/renderer/texture/TextureManager textureMap:L textureContentsMap:L textureNameToImageMap:L singleIntBuffer:L imageData:L textureList:L urlToImageDataMap:L options:L clampTexture:Z blurTexture:Z texturePack:L missingTextureImage:L log:Ls
+net/minecraft/client/renderer/texturefx/TextureCompassFX mc:L compassIconImageData:L field_76868_i:D field_76866_j:D instance:Ls stileSizeBase:Is stileSizeSquare:Is stileSizeMask:Is stileSizeSquareMask:Is
+net/minecraft/client/renderer/texturefx/TextureFX imageData:L iconIndex:I anaglyphEnabled:Z textureId:I tileSize:I tileImage:I
+net/minecraft/client/renderer/texturefx/TextureFlamesFX field_76869_g:L field_76870_h:L fireTileSize:I fireGridSize:I
+net/minecraft/client/renderer/texturefx/TextureLavaFX field_76876_g:L field_76878_h:L field_76879_i:L field_76877_j:L
+net/minecraft/client/renderer/texturefx/TextureLavaFlowFX field_76871_g:L field_76874_h:L field_76875_i:L field_76872_j:L field_76873_k:I
+net/minecraft/client/renderer/texturefx/TexturePortalFX portalTickCounter:I portalTextureData:L
+net/minecraft/client/renderer/texturefx/TextureWatchFX mc:L watchIconImageData:L dialImageData:L field_76861_j:D field_76862_k:D
+net/minecraft/client/renderer/texturefx/TextureWaterFX red:L green:L blue:L alpha:L tickCounter:I
+net/minecraft/client/renderer/texturefx/TextureWaterFlowFX field_76880_g:L field_76883_h:L field_76884_i:L field_76881_j:L tickCounter:I
+net/minecraft/client/renderer/tileentity/RenderEndPortal field_76908_a:L
+net/minecraft/client/renderer/tileentity/RenderEnderCrystal field_76996_a:I field_76995_b:L
+net/minecraft/client/renderer/tileentity/RenderItemFrame renderBlocksInstance:L
+net/minecraft/client/renderer/tileentity/RenderWitherSkull skeletonHeadModel:L
+net/minecraft/client/renderer/tileentity/TileEntityChestRenderer chestModel:L largeChestModel:L field_92061_d:Z
+net/minecraft/client/renderer/tileentity/TileEntityEnderChestRenderer theEnderChestModel:L
+net/minecraft/client/renderer/tileentity/TileEntityRendererDispatcher specialRendererMap:L instance:Ls fontRenderer:L staticPlayerX:Ds staticPlayerY:Ds staticPlayerZ:Ds renderEngine:L worldObj:L entityLivingPlayer:L playerYaw:F playerPitch:F playerX:D playerY:D playerZ:D
+net/minecraft/client/renderer/tileentity/TileEntityRendererPiston blockRenderer:L
+net/minecraft/client/renderer/tileentity/TileEntitySignRenderer modelSign:L
+net/minecraft/client/renderer/tileentity/TileEntitySkullRenderer skullRenderer:Ls field_82396_c:L field_82395_d:L
+net/minecraft/client/renderer/tileentity/TileEntitySpecialRenderer tileEntityRenderer:L
+net/minecraft/client/settings/EnumOptionsHelper enumOptionsMappingHelperArray:Ls
+net/minecraft/client/settings/GameSettings RENDER_DISTANCES:Ls DIFFICULTIES:Ls GUISCALES:Ls CHAT_VISIBILITIES:Ls PARTICLES:Ls LIMIT_FRAMERATES:Ls musicVolume:F soundVolume:F mouseSensitivity:F invertMouse:Z renderDistance:I viewBobbing:Z anaglyph:Z advancedOpengl:Z limitFramerate:I fancyGraphics:Z ambientOcclusion:Z clouds:Z skin:L chatVisibility:I chatColours:Z chatLinks:Z chatLinksPrompt:Z chatOpacity:F serverTextures:Z snooperEnabled:Z fullScreen:Z enableVsync:Z hideServerAddress:Z advancedItemTooltips:Z pauseOnLostFocus:Z showCape:Z touchscreen:Z overrideWidth:I overrideHeight:I heldItemTooltips:Z keyBindForward:L keyBindLeft:L keyBindBack:L keyBindRight:L keyBindJump:L keyBindInventory:L keyBindDrop:L keyBindChat:L keyBindSneak:L keyBindAttack:L keyBindUseItem:L keyBindPlayerList:L keyBindPickBlock:L keyBindCommand:L keyBindings:L mc:L optionsFile:L difficulty:I hideGUI:Z thirdPersonView:I showDebugInfo:Z showDebugProfilerChart:Z lastServer:L noclip:Z smoothCamera:Z debugCamEnable:Z noclipRate:F debugCamRate:F fovSetting:F gammaSetting:F guiScale:I particleSetting:I language:L
+net/minecraft/client/settings/GameSettings$Options MUSIC:Ls SOUND:Ls INVERT_MOUSE:Ls SENSITIVITY:Ls FOV:Ls GAMMA:Ls RENDER_DISTANCE:Ls VIEW_BOBBING:Ls ANAGLYPH:Ls ADVANCED_OPENGL:Ls FRAMERATE_LIMIT:Ls DIFFICULTY:Ls GRAPHICS:Ls AMBIENT_OCCLUSION:Ls GUI_SCALE:Ls RENDER_CLOUDS:Ls PARTICLES:Ls CHAT_VISIBILITY:Ls CHAT_COLOR:Ls CHAT_LINKS:Ls CHAT_OPACITY:Ls CHAT_LINKS_PROMPT:Ls USE_SERVER_TEXTURES:Ls SNOOPER_ENABLED:Ls USE_FULLSCREEN:Ls ENABLE_VSYNC:Ls SHOW_CAPE:Ls TOUCHSCREEN:Ls enumFloat:Z enumBoolean:Z enumString:L $VALUES:Ls
+net/minecraft/client/settings/KeyBinding keybindArray:Ls hash:Ls keyDescription:L keyCode:I pressed:Z pressTime:I
+net/minecraft/client/texturepacks/GuiTexturePackSlot parentTexturePackGui:L
+net/minecraft/client/texturepacks/GuiTexturePacks guiScreen:L refreshTimer:I fileLocation:L guiTexturePackSlot:L
+net/minecraft/client/texturepacks/TexturePackCustom texturePackZipFile:L
+net/minecraft/client/texturepacks/TexturePackDownloadSuccess texturePacks:L
+net/minecraft/client/texturepacks/TexturePackImplementation texturePackID:L texturePackFileName:L texturePackFile:L firstDescriptionLine:L secondDescriptionLine:L thumbnailImage:L thumbnailTextureName:I
+net/minecraft/client/texturepacks/TexturePackList defaultTexturePack:Ls mc:L texturePackDir:L mpTexturePackFolder:L availableTexturePacks:L texturePackCache:L selectedTexturePack:L isDownloading:Z
+net/minecraft/command/CommandBase theAdmin:Ls
+net/minecraft/command/CommandDebug startTime:J startTicks:I
+net/minecraft/command/CommandDifficulty difficulties:Ls
+net/minecraft/command/CommandException errorObjects:L
+net/minecraft/command/CommandHandler commandMap:L commandSet:L
+net/minecraft/command/CommandServerBanIp IPv4Pattern:Ls
+net/minecraft/command/PlayerSelector tokenPattern:Ls intListPattern:Ls keyValueListPattern:Ls
+net/minecraft/command/ServerCommand command:L sender:L
+net/minecraft/crash/CallableBlockDataValue field_85063_a:I
+net/minecraft/crash/CallableBlockLocation blockXCoord:I blockYCoord:I blockZCoord:I
+net/minecraft/crash/CallableBlockType blockID:I
+net/minecraft/crash/CallableCrashMemoryReport theCrashReport:L
+net/minecraft/crash/CallableIntCache field_85084_a:L
+net/minecraft/crash/CallableJVMFlags theCrashReport:L
+net/minecraft/crash/CallableJavaInfo theCrashReport:L
+net/minecraft/crash/CallableJavaInfo2 theCrashReport:L
+net/minecraft/crash/CallableMemoryInfo theCrashReport:L
+net/minecraft/crash/CallableMinecraftVersion theCrashReport:L
+net/minecraft/crash/CallableOSInfo theCrashReport:L
+net/minecraft/crash/CallableSuspiciousClasses theCrashReport:L
+net/minecraft/crash/ComparatorClassSorter field_85082_a:L
+net/minecraft/crash/CrashReport description:L cause:L theReportCategory:L crashReportSections:L crashReportFile:L field_85059_f:Z stacktrace:L
+net/minecraft/crash/CrashReportCategory theCrashReport:L field_85076_b:L field_85077_c:L stackTrace:L
+net/minecraft/crash/CrashReportCategoryEntry field_85092_a:L field_85091_b:L
+net/minecraft/creativetab/CreativeTabs creativeTabArray:Ls tabBlock:Ls tabDecorations:Ls tabRedstone:Ls tabTransport:Ls tabMisc:Ls tabAllSearch:Ls tabFood:Ls tabTools:Ls tabCombat:Ls tabBrewing:Ls tabMaterials:Ls tabInventory:Ls tabIndex:I tabLabel:L backgroundImageName:L hasScrollbar:Z drawTitle:Z
+net/minecraft/dispenser/BehaviorArrowDispense mcServer:L
+net/minecraft/dispenser/BehaviorBucketEmptyDispense field_92073_c:L mcServer:L
+net/minecraft/dispenser/BehaviorBucketFullDispense defaultItemDispenseBehavior:L mcServer:L
+net/minecraft/dispenser/BehaviorDispenseBoat defaultItemDispenseBehavior:L mcServer:L
+net/minecraft/dispenser/BehaviorDispenseFireball mcServer:L
+net/minecraft/dispenser/BehaviorDispenseFirework mcServer:L
+net/minecraft/dispenser/BehaviorEggDispense mcServer:L
+net/minecraft/dispenser/BehaviorExpBottleDispense mcServer:L
+net/minecraft/dispenser/BehaviorMobEggDispense mcServer:L
+net/minecraft/dispenser/BehaviorPotionDispense defaultItemDispenseBehavior:L mcServer:L
+net/minecraft/dispenser/BehaviorPotionDispenseLogic potionStackToDispense:L potionDispenseBehavior:L
+net/minecraft/dispenser/BehaviorSnowballDispense theServer:L
+net/minecraft/dispenser/IBehaviorDispenseItem itemDispenseBehaviorProvider:Ls
+net/minecraft/dispenser/PositionImpl x:D y:D z:D
+net/minecraft/enchantment/Enchantment enchantmentsList:Ls enchantmentsBookList:Ls protection:Ls fireProtection:Ls featherFalling:Ls blastProtection:Ls projectileProtection:Ls respiration:Ls aquaAffinity:Ls thorns:Ls sharpness:Ls smite:Ls baneOfArthropods:Ls knockback:Ls fireAspect:Ls looting:Ls efficiency:Ls silkTouch:Ls unbreaking:Ls fortune:Ls power:Ls punch:Ls flame:Ls infinity:Ls effectId:I weight:I type:L name:L
+net/minecraft/enchantment/EnchantmentDamage protectionName:Ls baseEnchantability:Ls levelEnchantability:Ls thresholdEnchantability:Ls damageType:I
+net/minecraft/enchantment/EnchantmentData enchantmentobj:L enchantmentLevel:I
+net/minecraft/enchantment/EnchantmentHelper enchantmentRand:Ls enchantmentModifierDamage:Ls enchantmentModifierLiving:Ls
+net/minecraft/enchantment/EnchantmentModifierDamage damageModifier:I source:L
+net/minecraft/enchantment/EnchantmentModifierLiving livingModifier:I entityLiving:L
+net/minecraft/enchantment/EnchantmentProtection protectionName:Ls baseEnchantability:Ls levelEnchantability:Ls thresholdEnchantability:Ls protectionType:I
+net/minecraft/enchantment/EnumEnchantmentType all:Ls armor:Ls armor_feet:Ls armor_legs:Ls armor_torso:Ls armor_head:Ls weapon:Ls digger:Ls bow:Ls $VALUES:Ls
+net/minecraft/entity/CallableEntityType theEntity:L
+net/minecraft/entity/DataWatcher isBlank:Z dataTypes:Ls watchedObjects:L objectChanged:Z lock:L
+net/minecraft/entity/DataWatcher$WatchableObject objectType:I dataValueId:I watchedObject:L watched:Z
+net/minecraft/entity/Entity nextEntityID:Is entityId:I renderDistanceWeight:D preventEntitySpawning:Z riddenByEntity:L ridingEntity:L worldObj:L prevPosX:D prevPosY:D prevPosZ:D posX:D posY:D posZ:D motionX:D motionY:D motionZ:D rotationYaw:F rotationPitch:F prevRotationYaw:F prevRotationPitch:F boundingBox:L onGround:Z isCollidedHorizontally:Z isCollidedVertically:Z isCollided:Z velocityChanged:Z isInWeb:Z field_70135_K:Z isDead:Z yOffset:F width:F height:F prevDistanceWalkedModified:F distanceWalkedModified:F distanceWalkedOnStepModified:F fallDistance:F nextStepDistance:I lastTickPosX:D lastTickPosY:D lastTickPosZ:D ySize:F stepHeight:F noClip:Z entityCollisionReduction:F rand:L ticksExisted:I fireResistance:I fire:I inWater:Z hurtResistantTime:I firstUpdate:Z skinUrl:L cloakUrl:L isImmuneToFire:Z dataWatcher:L entityRiderPitchDelta:D entityRiderYawDelta:D addedToChunk:Z chunkCoordX:I chunkCoordY:I chunkCoordZ:I serverPosX:I serverPosY:I serverPosZ:I ignoreFrustumCheck:Z isAirBorne:Z timeUntilPortal:I inPortal:Z portalCounter:I dimension:I teleportDirection:I invulnerable:Z myEntitySize:L customEntityData:L captureDrops:Z capturedDrops:L persistentID:L
+net/minecraft/entity/Entity$EnumEntitySize SIZE_1:Ls SIZE_2:Ls SIZE_3:Ls SIZE_4:Ls SIZE_5:Ls SIZE_6:Ls $VALUES:Ls
+net/minecraft/entity/EntityBodyHelper theLiving:L field_75666_b:I field_75667_c:F
+net/minecraft/entity/EntityCreature pathToEntity:L entityToAttack:L hasAttacked:Z fleeingTick:I
+net/minecraft/entity/EntityHanging tickCounter1:I hangingDirection:I xPosition:I yPosition:I zPosition:I
+net/minecraft/entity/EntityList stringToClassMapping:Ls classToStringMapping:Ls IDtoClassMapping:Ls classToIDMapping:Ls stringToIDMapping:Ls entityEggs:Ls
+net/minecraft/entity/EntityList$EntityEggInfo spawnedID:I primaryColor:I secondaryColor:I
+net/minecraft/entity/EntityLivingBase enchantmentProbability:Ls armorEnchantmentProbability:Ls armorProbability:Ls pickUpLootProability:Ls maxHurtResistantTime:I field_70769_ao:F field_70770_ap:F renderYawOffset:F prevRenderYawOffset:F rotationYawHead:F prevRotationYawHead:F field_70768_au:F field_70766_av:F field_70764_aw:F field_70763_ax:F field_70753_ay:Z texture:L field_70740_aA:Z field_70741_aB:F entityType:L field_70743_aD:F scoreValue:I field_70745_aF:F landMovementFactor:F jumpMovementFactor:F prevSwingProgress:F swingProgress:F health:I prevHealth:I carryoverDamage:I livingSoundTime:I hurtTime:I maxHurtTime:I attackedAtYaw:F deathTime:I attackTime:I prevCameraPitch:F cameraPitch:F dead:Z experienceValue:I field_70731_aW:I field_70730_aX:F prevLimbSwingAmount:F limbSwingAmount:F limbSwing:F attackingPlayer:L recentlyHit:I entityLivingToAttack:L revengeTimer:I lastAttackingEntity:L arrowHitTimer:I activePotionsMap:L potionsNeedUpdate:Z field_70748_f:I lookHelper:L moveHelper:L jumpHelper:L bodyHelper:L navigator:L tasks:L targetTasks:L attackTarget:L senses:L AIMoveSpeed:F homePosition:L maximumHomeDistance:F equipment:L equipmentDropChances:L previousEquipment:L isSwingInProgress:Z swingProgressInt:I canPickUpLoot:Z persistenceRequired:Z newPosRotationIncrements:I newPosX:D newPosY:D newPosZ:D newRotationYaw:D newRotationPitch:D field_70706_bo:F lastDamage:I entityAge:I moveStrafing:F moveForward:F randomYawVelocity:F isJumping:Z defaultPitch:F moveSpeed:F jumpTicks:I currentTarget:L numTicksToChaseTarget:I
+net/minecraft/entity/EntityTracker theWorld:L trackedEntities:L trackedEntityIDs:L entityViewDistance:I
+net/minecraft/entity/EntityTrackerEntry myEntity:L blocksDistanceThreshold:I updateFrequency:I lastScaledXPosition:I lastScaledYPosition:I lastScaledZPosition:I lastYaw:I lastPitch:I lastHeadMotion:I motionX:D motionY:D motionZ:D ticks:I posX:D posY:D posZ:D isDataInitialized:Z sendVelocityUpdates:Z ticksSinceLastForcedTeleport:I field_85178_v:L ridingEntity:Z playerEntitiesUpdated:Z trackingPlayers:L
+net/minecraft/entity/EnumCreatureAttribute UNDEFINED:Ls UNDEAD:Ls ARTHROPOD:Ls $VALUES:Ls
+net/minecraft/entity/EnumCreatureType monster:Ls creature:Ls ambient:Ls waterCreature:Ls creatureClass:L maxNumberOfCreature:I creatureMaterial:L isPeacefulCreature:Z isAnimal:Z $VALUES:Ls
+net/minecraft/entity/EnumEntitySizeHelper field_85153_a:Ls
+net/minecraft/entity/NpcMerchant theMerchantInventory:L customer:L recipeList:L
+net/minecraft/entity/ai/EntityAIArrowAttack entityHost:L rangedAttackEntityHost:L attackTarget:L rangedAttackTime:I entityMoveSpeed:F field_75318_f:I maxRangedAttackTime:I field_82642_h:F
+net/minecraft/entity/ai/EntityAIAttackOnCollide worldObj:L attacker:L entityTarget:L attackTick:I speedTowardsTarget:F longMemory:Z entityPathEntity:L classTarget:L field_75445_i:I
+net/minecraft/entity/ai/EntityAIAvoidEntity theEntity:L farSpeed:F nearSpeed:F closestLivingEntity:L distanceFromEntity:F entityPathEntity:L entityPathNavigate:L targetEntityClass:L
+net/minecraft/entity/ai/EntityAIBase mutexBits:I
+net/minecraft/entity/ai/EntityAIBeg theWolf:L thePlayer:L worldObject:L minPlayerDistance:F field_75384_e:I
+net/minecraft/entity/ai/EntityAIBreakDoor breakingTime:I field_75358_j:I
+net/minecraft/entity/ai/EntityAIControlledByPlayer thisEntity:L maxSpeed:F currentSpeed:F speedBoosted:Z speedBoostTime:I maxSpeedBoostTime:I
+net/minecraft/entity/ai/EntityAICreeperSwell swellingCreeper:L creeperAttackTarget:L
+net/minecraft/entity/ai/EntityAIDefendVillage irongolem:L villageAgressorTarget:L
+net/minecraft/entity/ai/EntityAIDoorInteract theEntity:L entityPosX:I entityPosY:I entityPosZ:I targetDoor:L hasStoppedDoorInteraction:Z entityPositionX:F entityPositionZ:F
+net/minecraft/entity/ai/EntityAIEatGrass theEntity:L theWorld:L eatGrassTick:I
+net/minecraft/entity/ai/EntityAIFleeSun theCreature:L shelterX:D shelterY:D shelterZ:D movementSpeed:F theWorld:L
+net/minecraft/entity/ai/EntityAIFollowGolem theVillager:L theGolem:L takeGolemRoseTick:I tookGolemRose:Z
+net/minecraft/entity/ai/EntityAIFollowOwner thePet:L theOwner:L theWorld:L field_75336_f:F petPathfinder:L field_75343_h:I maxDist:F minDist:F field_75344_i:Z
+net/minecraft/entity/ai/EntityAIFollowParent childAnimal:L parentAnimal:L field_75347_c:F field_75345_d:I
+net/minecraft/entity/ai/EntityAIHurtByTarget entityCallsForHelp:Z entityPathNavigate:L
+net/minecraft/entity/ai/EntityAILeapAtTarget leaper:L leapTarget:L leapMotionY:F
+net/minecraft/entity/ai/EntityAILookAtTradePlayer theMerchant:L
+net/minecraft/entity/ai/EntityAILookAtVillager theGolem:L theVillager:L lookTime:I
+net/minecraft/entity/ai/EntityAILookIdle idleEntity:L lookX:D lookZ:D idleTime:I
+net/minecraft/entity/ai/EntityAIMate theAnimal:L theWorld:L targetMate:L spawnBabyDelay:I moveSpeed:F
+net/minecraft/entity/ai/EntityAIMoveIndoors entityObj:L doorInfo:L insidePosX:I insidePosZ:I
+net/minecraft/entity/ai/EntityAIMoveThroughVillage theEntity:L movementSpeed:F entityPathNavigate:L doorInfo:L isNocturnal:Z doorList:L
+net/minecraft/entity/ai/EntityAIMoveTowardsRestriction theEntity:L movePosX:D movePosY:D movePosZ:D movementSpeed:F
+net/minecraft/entity/ai/EntityAIMoveTowardsTarget theEntity:L targetEntity:L movePosX:D movePosY:D movePosZ:D speed:F maxTargetDistance:F
+net/minecraft/entity/ai/EntityAINearestAttackableTarget targetEntity:L targetClass:L targetChance:I targetEntitySelector:L theNearestAttackableTargetSorter:L
+net/minecraft/entity/ai/EntityAINearestAttackableTargetSorter theEntity:L parent:L
+net/minecraft/entity/ai/EntityAIOcelotAttack theWorld:L theEntity:L theVictim:L attackCountdown:I
+net/minecraft/entity/ai/EntityAIOcelotSit theOcelot:L field_75404_b:F currentTick:I field_75402_d:I maxSittingTicks:I sitableBlockX:I sitableBlockY:I sitableBlockZ:I
+net/minecraft/entity/ai/EntityAIOpenDoor field_75361_i:Z field_75360_j:I
+net/minecraft/entity/ai/EntityAIOwnerHurtByTarget theDefendingTameable:L theOwnerAttacker:L
+net/minecraft/entity/ai/EntityAIOwnerHurtTarget theEntityTameable:L theTarget:L
+net/minecraft/entity/ai/EntityAIPanic theEntityCreature:L speed:F randPosX:D randPosY:D randPosZ:D
+net/minecraft/entity/ai/EntityAIPlay villagerObj:L targetVillager:L field_75261_c:F playTime:I
+net/minecraft/entity/ai/EntityAIRestrictOpenDoor entityObj:L frontDoor:L
+net/minecraft/entity/ai/EntityAIRestrictSun theEntity:L
+net/minecraft/entity/ai/EntityAISit theEntity:L isSitting:Z
+net/minecraft/entity/ai/EntityAISwimming theEntity:L
+net/minecraft/entity/ai/EntityAITarget taskOwner:L targetDistance:F shouldCheckSight:Z nearbyOnly:Z targetSearchStatus:I targetSearchDelay:I field_75298_g:I
+net/minecraft/entity/ai/EntityAITargetNonTamed theTameable:L
+net/minecraft/entity/ai/EntityAITasks taskEntries:L executingTaskEntries:L theProfiler:L tickCount:I tickRate:I
+net/minecraft/entity/ai/EntityAITasks$EntityAITaskEntry action:L priority:I tasks:L
+net/minecraft/entity/ai/EntityAITempt temptedEntity:L field_75282_b:F targetX:D targetY:D targetZ:D field_75278_f:D field_75279_g:D temptingPlayer:L delayTemptCounter:I isRunning:Z breedingFood:I scaredByPlayerMovement:Z field_75286_m:Z
+net/minecraft/entity/ai/EntityAITradePlayer villager:L
+net/minecraft/entity/ai/EntityAIVillagerMate villagerObj:L mate:L worldObj:L matingTimeout:I villageObj:L
+net/minecraft/entity/ai/EntityAIWander entity:L xPosition:D yPosition:D zPosition:D speed:F
+net/minecraft/entity/ai/EntityAIWatchClosest theWatcher:L closestEntity:L maxDistanceForPlayer:F lookTime:I field_75331_e:F watchedClass:L
+net/minecraft/entity/ai/EntityJumpHelper entity:L isJumping:Z
+net/minecraft/entity/ai/EntityLookHelper entity:L deltaLookYaw:F deltaLookPitch:F isLooking:Z posX:D posY:D posZ:D
+net/minecraft/entity/ai/EntityMoveHelper entity:L posX:D posY:D posZ:D speed:F update:Z
+net/minecraft/entity/ai/EntitySenses entityObj:L seenEntities:L unseenEntities:L
+net/minecraft/entity/ai/RandomPositionGenerator staticVector:Ls
+net/minecraft/entity/boss/BossStatus healthScale:Fs statusBarTime:Is bossName:Ls hasColorModifier:Zs
+net/minecraft/entity/boss/EntityDragon targetX:D targetY:D targetZ:D ringBuffer:L ringBufferIndex:I dragonPartArray:L dragonPartHead:L dragonPartBody:L dragonPartTail1:L dragonPartTail2:L dragonPartTail3:L dragonPartWing1:L dragonPartWing2:L prevAnimTime:F animTime:F forceNewTarget:Z slowed:Z target:L deathTicks:I healingEnderCrystal:L
+net/minecraft/entity/boss/EntityDragonPart entityDragonObj:L name:L
+net/minecraft/entity/boss/EntityWither field_82220_d:L field_82221_e:L field_82217_f:L field_82218_g:L field_82223_h:L field_82224_i:L field_82222_j:I attackEntitySelector:Ls
+net/minecraft/entity/effect/EntityLightningBolt lightningState:I boltVertex:J boltLivingTime:I
+net/minecraft/entity/item/EntityBoat isBoatEmpty:Z speedMultiplier:D boatPosRotationIncrements:I boatX:D boatY:D boatZ:D boatYaw:D boatPitch:D velocityX:D velocityY:D velocityZ:D
+net/minecraft/entity/item/EntityEnderCrystal innerRotation:I health:I
+net/minecraft/entity/item/EntityEnderEye field_70226_a:I targetX:D targetY:D targetZ:D despawnTimer:I shatterOrDrop:Z
+net/minecraft/entity/item/EntityFallingBlock blockID:I metadata:I fallTime:I shouldDropItem:Z isBreakingAnvil:Z isAnvil:Z fallHurtMax:I fallHurtAmount:F
+net/minecraft/entity/item/EntityFireworkRocket fireworkAge:I lifetime:I
+net/minecraft/entity/item/EntityItem age:I delayBeforeCanPickup:I health:I hoverStart:F lifespan:I
+net/minecraft/entity/item/EntityItemFrame itemDropChance:F
+net/minecraft/entity/item/EntityMinecart cargoItems:L fuel:I isInReverse:Z minecartType:I pushX:D pushZ:D field_82344_g:L field_82345_h:Z matrix:Ls turnProgress:I minecartX:D minecartY:D minecartZ:D minecartYaw:D minecartPitch:D velocityX:D velocityY:D velocityZ:D defaultMaxSpeedRail:Fs defaultMaxSpeedGround:Fs defaultMaxSpeedAirLateral:Fs defaultMaxSpeedAirVertical:Fs defaultDragRidden:Ds defaultDragEmpty:Ds defaultDragAir:Ds canUseRail:Z canBePushed:Z collisionHandler:Ls maxSpeedRail:F maxSpeedGround:F maxSpeedAirLateral:F maxSpeedAirVertical:F dragAir:D
+net/minecraft/entity/item/EntityPainting art:L
+net/minecraft/entity/item/EntityPainting$EnumArt Kebab:Ls Aztec:Ls Alban:Ls Aztec2:Ls Bomb:Ls Plant:Ls Wasteland:Ls Pool:Ls Courbet:Ls Sea:Ls Sunset:Ls Creebet:Ls Wanderer:Ls Graham:Ls Match:Ls Bust:Ls Stage:Ls Void:Ls SkullAndRoses:Ls Wither:Ls Fighters:Ls Pointer:Ls Pigscene:Ls BurningSkull:Ls Skeleton:Ls DonkeyKong:Ls maxArtTitleLength:Is title:L sizeX:I sizeY:I offsetX:I offsetY:I $VALUES:Ls
+net/minecraft/entity/item/EntityTNTPrimed fuse:I
+net/minecraft/entity/item/EntityXPOrb xpColor:I xpOrbAge:I field_70532_c:I xpOrbHealth:I xpValue:I closestPlayer:L xpTargetColor:I
+net/minecraft/entity/item/SoundUpdaterMinecart theSoundManager:L theMinecart:L thePlayer:L playerSPRidingMinecart:Z minecartIsDead:Z minecartIsMoving:Z silent:Z minecartSoundPitch:F minecartMoveSoundVolume:F minecartRideSoundVolume:F minecartSpeed:D
+net/minecraft/entity/monster/EntityBlaze heightOffset:F heightOffsetUpdateTime:I field_70846_g:I
+net/minecraft/entity/monster/EntityCreeper lastActiveTime:I timeSinceIgnited:I fuseTime:I explosionRadius:I
+net/minecraft/entity/monster/EntityEnderman carriableBlocks:Ls teleportDelay:I stareTimer:I
+net/minecraft/entity/monster/EntityGhast courseChangeCooldown:I waypointX:D waypointY:D waypointZ:D targetedEntity:L aggroCooldown:I prevAttackCounter:I attackCounter:I explosionStrength:I
+net/minecraft/entity/monster/EntityIronGolem homeCheckTimer:I villageObj:L attackTimer:I holdRoseTick:I
+net/minecraft/entity/monster/EntityPigZombie angerLevel:I randomSoundDelay:I
+net/minecraft/entity/monster/EntitySilverfish allySummonCooldown:I
+net/minecraft/entity/monster/EntitySkeleton aiArrowAttack:L aiAttackOnCollide:L
+net/minecraft/entity/monster/EntitySlime squishAmount:F squishFactor:F prevSquishFactor:F slimeJumpDelay:I
+net/minecraft/entity/monster/EntityWitch witchDrops:Ls witchAttackTimer:I
+net/minecraft/entity/monster/EntityZombie conversionTime:I
+net/minecraft/entity/monster/IMob mobSelector:Ls
+net/minecraft/entity/passive/ContainerSheep field_90034_a:L
+net/minecraft/entity/passive/EntityAnimal inLove:I breeding:I
+net/minecraft/entity/passive/EntityBat spawnPosition:L
+net/minecraft/entity/passive/EntityChicken field_70885_d:Z field_70886_e:F destPos:F field_70884_g:F field_70888_h:F field_70889_i:F timeUntilNextEgg:I
+net/minecraft/entity/passive/EntityOcelot aiTempt:L
+net/minecraft/entity/passive/EntityPig aiControlledByPlayer:L
+net/minecraft/entity/passive/EntitySheep field_90016_e:L fleeceColorTable:Ls sheepTimer:I aiEatGrass:L
+net/minecraft/entity/passive/EntitySquid squidPitch:F prevSquidPitch:F squidYaw:F prevSquidYaw:F squidRotation:F prevSquidRotation:F tentacleAngle:F lastTentacleAngle:F randomMotionSpeed:F rotationVelocity:F field_70871_bB:F randomMotionVecX:F randomMotionVecY:F randomMotionVecZ:F
+net/minecraft/entity/passive/EntityTameable aiSit:L
+net/minecraft/entity/passive/EntityVillager randomTickDivider:I isMating:Z isPlaying:Z villageObj:L buyingPlayer:L buyingList:L timeUntilReset:I needsInitilization:Z wealth:I lastBuyingPlayer:L isLookingForHome:Z field_82191_bN:F villagersSellingList:Ls blacksmithSellingList:Ls
+net/minecraft/entity/passive/EntityWolf field_70926_e:F field_70924_f:F isShaking:Z field_70928_h:Z timeWolfIsShaking:F prevTimeWolfIsShaking:F
+net/minecraft/entity/player/EntityPlayer PERSISTED_NBT_TAG:Ls inventory:L theInventoryEnderChest:L inventoryContainer:L openContainer:L foodStats:L flyToggleTimer:I field_71098_bD:B prevCameraYaw:F cameraYaw:F username:L playerCloakUrl:L xpCooldown:I field_71091_bM:D field_71096_bN:D field_71097_bO:D field_71094_bP:D field_71095_bQ:D field_71085_bR:D sleeping:Z playerLocation:L sleepTimer:I field_71079_bU:F field_71082_cx:F field_71089_bV:F spawnChunk:L spawnForced:Z startMinecartRidingCoordinate:L capabilities:L experienceLevel:I experienceTotal:I experience:F itemInUse:L itemInUseCount:I speedOnGround:F speedInAir:F field_82249_h:I fishEntity:L
+net/minecraft/entity/player/EntityPlayer$EnumStatus OK:Ls NOT_POSSIBLE_HERE:Ls NOT_POSSIBLE_NOW:Ls TOO_FAR_AWAY:Ls OTHER_PROBLEM:Ls NOT_SAFE:Ls $VALUES:Ls
+net/minecraft/entity/player/EntityPlayerMP translator:L playerNetServerHandler:L mcServer:L theItemInWorldManager:L managedPosX:D managedPosZ:D loadedChunks:L destroyedItemsNetCache:L lastHealth:I lastFoodLevel:I wasHungry:Z lastExperience:I initialInvulnerability:I renderDistance:I chatVisibility:I chatColours:Z currentWindowId:I isChangingQuantityOnly:Z ping:I playerConqueredTheEnd:Z
+net/minecraft/entity/player/InventoryPlayer mainInventory:L armorInventory:L currentItem:I currentItemStack:L player:L itemStack:L inventoryChanged:Z
+net/minecraft/entity/player/PlayerCapabilities disableDamage:Z isFlying:Z allowFlying:Z isCreativeMode:Z allowEdit:Z flySpeed:F walkSpeed:F
+net/minecraft/entity/projectile/EntityArrow xTile:I yTile:I zTile:I inTile:I inData:I inGround:Z canBePickedUp:I arrowShake:I shootingEntity:L ticksInGround:I ticksInAir:I damage:D knockbackStrength:I
+net/minecraft/entity/projectile/EntityFireball xTile:I yTile:I zTile:I inTile:I inGround:Z shootingEntity:L ticksAlive:I ticksInAir:I accelerationX:D accelerationY:D accelerationZ:D
+net/minecraft/entity/projectile/EntityFishHook xTile:I yTile:I zTile:I inTile:I inGround:Z shake:I angler:L ticksInGround:I ticksInAir:I ticksCatchable:I bobber:L fishPosRotationIncrements:I fishX:D fishY:D fishZ:D fishYaw:D fishPitch:D velocityX:D velocityY:D velocityZ:D
+net/minecraft/entity/projectile/EntityLargeFireball field_92057_e:I
+net/minecraft/entity/projectile/EntityPotion potionDamage:L
+net/minecraft/entity/projectile/EntityThrowable xTile:I yTile:I zTile:I inTile:I inGround:Z throwableShake:I thrower:L throwerName:L ticksInGround:I ticksInAir:I
+net/minecraft/inventory/Container inventoryItemStacks:L inventorySlots:L windowId:I transactionID:S crafters:L playerList:L
+net/minecraft/inventory/ContainerBeacon tileBeacon:L beaconSlot:L field_82865_g:I field_82867_h:I field_82868_i:I
+net/minecraft/inventory/ContainerBrewingStand tileBrewingStand:L theSlot:L brewTime:I
+net/minecraft/inventory/ContainerChest lowerChestInventory:L numRows:I
+net/minecraft/inventory/ContainerDispenser tileDispenser:L
+net/minecraft/inventory/ContainerEnchantment tableInventory:L worldPointer:L posX:I posY:I posZ:I rand:L nameSeed:J enchantLevels:L
+net/minecraft/inventory/ContainerFurnace tileFurnace:L lastCookTime:I lastBurnTime:I lastItemBurnTime:I
+net/minecraft/inventory/ContainerMerchant theMerchant:L merchantInventory:L theWorld:L
+net/minecraft/inventory/ContainerPlayer craftMatrix:L craftResult:L isLocalWorld:Z thePlayer:L
+net/minecraft/inventory/ContainerRepair outputSlot:L inputSlots:L theWorld:L field_82861_i:I field_82858_j:I field_82859_k:I maximumCost:I stackSizeToBeUsedInRepair:I repairedItemName:L thePlayer:L
+net/minecraft/inventory/ContainerWorkbench craftMatrix:L craftResult:L worldObj:L posX:I posY:I posZ:I
+net/minecraft/inventory/InventoryBasic inventoryTitle:L slotsCount:I inventoryContents:L field_70480_d:L
+net/minecraft/inventory/InventoryCraftResult stackResult:L
+net/minecraft/inventory/InventoryCrafting stackList:L inventoryWidth:I eventHandler:L
+net/minecraft/inventory/InventoryEnderChest associatedChest:L
+net/minecraft/inventory/InventoryLargeChest name:L upperChest:L lowerChest:L
+net/minecraft/inventory/InventoryMerchant theMerchant:L theInventory:L thePlayer:L currentRecipe:L currentRecipeIndex:I
+net/minecraft/inventory/InventoryRepair theContainer:L
+net/minecraft/inventory/Slot slotIndex:I inventory:L slotNumber:I xDisplayPosition:I yDisplayPosition:I backgroundIconIndex:I texture:L
+net/minecraft/inventory/SlotArmor armorType:I parent:L
+net/minecraft/inventory/SlotBeacon beacon:L
+net/minecraft/inventory/SlotBrewingStandIngredient brewingStand:L
+net/minecraft/inventory/SlotBrewingStandPotion player:L
+net/minecraft/inventory/SlotCrafting craftMatrix:L thePlayer:L amountCrafted:I
+net/minecraft/inventory/SlotEnchantment container:L
+net/minecraft/inventory/SlotEnchantmentTable container:L
+net/minecraft/inventory/SlotFurnace thePlayer:L field_75228_b:I
+net/minecraft/inventory/SlotMerchantResult theMerchantInventory:L thePlayer:L field_75231_g:I theMerchant:L
+net/minecraft/inventory/SlotRepair theWorld:L blockPosX:I blockPosY:I blockPosZ:I anvil:L
+net/minecraft/item/BehaviorDispenseMinecart defaultItemDispenseBehavior:L mcServer:L
+net/minecraft/item/EnumAction none:Ls eat:Ls drink:Ls block:Ls bow:Ls $VALUES:Ls
+net/minecraft/item/EnumRarity common:Ls uncommon:Ls rare:Ls epic:Ls rarityColor:I rarityName:L $VALUES:Ls
+net/minecraft/item/Item tabToDisplayOn:L itemRand:Ls itemsList:Ls shovelSteel:Ls pickaxeSteel:Ls axeSteel:Ls flintAndSteel:Ls appleRed:Ls bow:Ls arrow:Ls coal:Ls diamond:Ls ingotIron:Ls ingotGold:Ls swordSteel:Ls swordWood:Ls shovelWood:Ls pickaxeWood:Ls axeWood:Ls swordStone:Ls shovelStone:Ls pickaxeStone:Ls axeStone:Ls swordDiamond:Ls shovelDiamond:Ls pickaxeDiamond:Ls axeDiamond:Ls stick:Ls bowlEmpty:Ls bowlSoup:Ls swordGold:Ls shovelGold:Ls pickaxeGold:Ls axeGold:Ls silk:Ls feather:Ls gunpowder:Ls hoeWood:Ls hoeStone:Ls hoeSteel:Ls hoeDiamond:Ls hoeGold:Ls seeds:Ls wheat:Ls bread:Ls helmetLeather:Ls plateLeather:Ls legsLeather:Ls bootsLeather:Ls helmetChain:Ls plateChain:Ls legsChain:Ls bootsChain:Ls helmetSteel:Ls plateSteel:Ls legsSteel:Ls bootsSteel:Ls helmetDiamond:Ls plateDiamond:Ls legsDiamond:Ls bootsDiamond:Ls helmetGold:Ls plateGold:Ls legsGold:Ls bootsGold:Ls flint:Ls porkRaw:Ls porkCooked:Ls painting:Ls appleGold:Ls sign:Ls doorWood:Ls bucketEmpty:Ls bucketWater:Ls bucketLava:Ls minecartEmpty:Ls saddle:Ls doorSteel:Ls redstone:Ls snowball:Ls boat:Ls leather:Ls bucketMilk:Ls brick:Ls clay:Ls reed:Ls paper:Ls book:Ls slimeBall:Ls minecartCrate:Ls minecartPowered:Ls egg:Ls compass:Ls fishingRod:Ls pocketSundial:Ls lightStoneDust:Ls fishRaw:Ls fishCooked:Ls dyePowder:Ls bone:Ls sugar:Ls cake:Ls bed:Ls redstoneRepeater:Ls cookie:Ls map:Ls shears:Ls melon:Ls pumpkinSeeds:Ls melonSeeds:Ls beefRaw:Ls beefCooked:Ls chickenRaw:Ls chickenCooked:Ls rottenFlesh:Ls enderPearl:Ls blazeRod:Ls ghastTear:Ls goldNugget:Ls netherStalkSeeds:Ls potion:Ls glassBottle:Ls spiderEye:Ls fermentedSpiderEye:Ls blazePowder:Ls magmaCream:Ls brewingStand:Ls cauldron:Ls eyeOfEnder:Ls speckledMelon:Ls monsterPlacer:Ls expBottle:Ls fireballCharge:Ls writableBook:Ls writtenBook:Ls emerald:Ls itemFrame:Ls flowerPot:Ls carrot:Ls potato:Ls bakedPotato:Ls poisonousPotato:Ls emptyMap:Ls goldenCarrot:Ls skull:Ls carrotOnAStick:Ls netherStar:Ls pumpkinPie:Ls firework:Ls fireworkCharge:Ls enchantedBook:Ls record13:Ls recordCat:Ls recordBlocks:Ls recordChirp:Ls recordFar:Ls recordMall:Ls recordMellohi:Ls recordStal:Ls recordStrad:Ls recordWard:Ls record11:Ls recordWait:Ls itemID:I maxStackSize:I maxDamage:I itemIcon:I bFull3D:Z hasSubtypes:Z containerItem:L potionEffect:L unlocalizedName:L canRepair:Z isDefaultTexture:Z currentTexture:L
+net/minecraft/item/Item$ToolMaterial WOOD:Ls STONE:Ls IRON:Ls EMERALD:Ls GOLD:Ls harvestLevel:I maxUses:I efficiencyOnProperMaterial:F damageVsEntity:I enchantability:I customCraftingMaterial:L $VALUES:Ls
+net/minecraft/item/ItemArmor maxDamageArray:Ls armorType:I damageReduceAmount:I renderIndex:I material:L
+net/minecraft/item/ItemArmor$ArmorMaterial CLOTH:Ls CHAIN:Ls IRON:Ls GOLD:Ls DIAMOND:Ls maxDamageFactor:I damageReductionAmountArray:L enchantability:I customCraftingMaterial:L $VALUES:Ls
+net/minecraft/item/ItemAxe blocksEffectiveAgainst:Ls
+net/minecraft/item/ItemBlock blockID:I
+net/minecraft/item/ItemBucket isFull:I
+net/minecraft/item/ItemColored blockRef:L blockNames:L
+net/minecraft/item/ItemDoor doorMaterial:L
+net/minecraft/item/ItemDye dyeColorNames:Ls dyeColors:Ls
+net/minecraft/item/ItemFood itemUseDuration:I healAmount:I saturationModifier:F isWolfsFavoriteMeat:Z alwaysEdible:Z potionId:I potionDuration:I potionAmplifier:I potionEffectProbability:F
+net/minecraft/item/ItemHangingEntity hangingEntityClass:L
+net/minecraft/item/ItemHoe theToolMaterial:L
+net/minecraft/item/ItemMinecart minecartType:I
+net/minecraft/item/ItemMultiTexture theBlock:L field_82804_b:L
+net/minecraft/item/ItemPickaxe blocksEffectiveAgainst:Ls
+net/minecraft/item/ItemPotion effectCache:L field_77835_b:Ls
+net/minecraft/item/ItemRecord records:Ls recordName:L
+net/minecraft/item/ItemReed spawnID:I
+net/minecraft/item/ItemSeedFood cropId:I soilId:I
+net/minecraft/item/ItemSeeds blockType:I soilBlockID:I
+net/minecraft/item/ItemSkull skullTypes:Ls field_82806_b:Ls
+net/minecraft/item/ItemSlab isFullBlock:Z theHalfSlab:L theHalfSlab2:L
+net/minecraft/item/ItemSpade blocksEffectiveAgainst:Ls
+net/minecraft/item/ItemStack stackSize:I animationsToGo:I itemID:I stackTagCompound:L itemDamage:I itemFrame:L
+net/minecraft/item/ItemSword weaponDamage:I toolMaterial:L
+net/minecraft/item/ItemTool blocksEffectiveAgainst:L efficiencyOnProperMaterial:F damageVsEntity:I toolMaterial:L
+net/minecraft/item/crafting/CraftingManager instance:Ls recipes:L
+net/minecraft/item/crafting/FurnaceRecipes smeltingBase:Ls smeltingList:L experienceList:L metaSmeltingList:L metaExperience:L
+net/minecraft/item/crafting/RecipeFireworks field_92102_a:L
+net/minecraft/item/crafting/RecipesArmor recipePatterns:L recipeItems:L
+net/minecraft/item/crafting/RecipesIngots recipeItems:L
+net/minecraft/item/crafting/RecipesTools recipePatterns:L recipeItems:L
+net/minecraft/item/crafting/RecipesWeapons recipePatterns:L recipeItems:L
+net/minecraft/item/crafting/ShapedRecipes recipeWidth:I recipeHeight:I recipeItems:L recipeOutput:L recipeOutputItemID:I field_92101_f:Z
+net/minecraft/item/crafting/ShapelessRecipes recipeOutput:L recipeItems:L
+net/minecraft/nbt/CallableTagCompound1 field_82585_a:L theNBTTagCompound:L
+net/minecraft/nbt/CallableTagCompound2 field_82588_a:I theNBTTagCompound:L
+net/minecraft/nbt/NBTBase NBTTypes:Ls name:L
+net/minecraft/nbt/NBTTagByte data:B
+net/minecraft/nbt/NBTTagByteArray byteArray:L
+net/minecraft/nbt/NBTTagCompound tagMap:L
+net/minecraft/nbt/NBTTagDouble data:D
+net/minecraft/nbt/NBTTagFloat data:F
+net/minecraft/nbt/NBTTagInt data:I
+net/minecraft/nbt/NBTTagIntArray intArray:L
+net/minecraft/nbt/NBTTagList tagList:L tagType:B
+net/minecraft/nbt/NBTTagLong data:J
+net/minecraft/nbt/NBTTagShort data:S
+net/minecraft/nbt/NBTTagString data:L
+net/minecraft/network/MemoryConnection mySocketAddress:Ls readPacketCache:L pairedConnection:L myNetHandler:L shuttingDown:Z shutdownReason:L field_74439_g:L gamePaused:Z
+net/minecraft/network/NetHandlerPlayServer logger:Ls netManager:L connectionClosed:Z mcServer:L playerEntity:L currentTicks:I ticksForFloatKick:I field_72584_h:Z keepAliveRandomID:I keepAliveTimeSent:J randomGenerator:Ls ticksOfLastKeepAlive:J chatSpamThresholdCount:I creativeItemCreationSpamThresholdTally:I lastPosX:D lastPosY:D lastPosZ:D hasMoved:Z field_72586_s:L
+net/minecraft/network/NetLoginHandler verifyToken:L logger:Ls rand:Ls myTCPConnection:L connectionComplete:Z mcServer:L connectionTimer:I clientUsername:L field_72544_i:Z loginServerId:L field_92079_k:Z sharedKey:L
+net/minecraft/network/NetworkListenThread logger:Ls mcServer:L connections:L isListening:Z
+net/minecraft/network/Packet packetIdToClassMap:Ls packetClassToIdMap:Ls clientPacketIdList:Ls serverPacketIdList:Ls creationTimeMillis:J receivedID:Js receivedSize:Js sentID:Js sentSize:Js isChunkDataPacket:Z
+net/minecraft/network/TcpConnection field_74471_a:Ls field_74469_b:Ls sendQueueLock:L networkSocket:L remoteSocketAddress:L socketInputStream:L socketOutputStream:L isRunning:Z isTerminating:Z readPackets:L dataPackets:L chunkDataPackets:L theNetHandler:L isServerTerminating:Z writeThread:L readThread:L terminationReason:L field_74480_w:L field_74490_x:I sendQueueByteLength:I field_74470_c:Ls field_74467_d:Ls field_74468_e:I isInputBeingDecrypted:Z isOutputEncrypted:Z sharedKeyForEncryption:L field_74463_A:L chunkDataPacketsDelay:I
+net/minecraft/network/TcpMasterThread theTcpConnection:L
+net/minecraft/network/TcpMonitorThread theTcpConnection:L
+net/minecraft/network/TcpReaderThread theTcpConnection:L
+net/minecraft/network/TcpWriterThread theTcpConnection:L
+net/minecraft/network/ThreadLoginVerifier loginHandler:L
+net/minecraft/network/packet/Packet0KeepAlive randomId:I
+net/minecraft/network/packet/Packet100OpenWindow windowId:I inventoryType:I windowTitle:L slotsCount:I
+net/minecraft/network/packet/Packet101CloseWindow windowId:I
+net/minecraft/network/packet/Packet102WindowClick window_Id:I inventorySlot:I mouseClick:I action:S itemStack:L holdingShift:I
+net/minecraft/network/packet/Packet103SetSlot windowId:I itemSlot:I myItemStack:L
+net/minecraft/network/packet/Packet104WindowItems windowId:I itemStack:L
+net/minecraft/network/packet/Packet105UpdateProgressbar windowId:I progressBar:I progressBarValue:I
+net/minecraft/network/packet/Packet106Transaction windowId:I shortWindowId:S accepted:Z
+net/minecraft/network/packet/Packet107CreativeSetSlot slot:I itemStack:L
+net/minecraft/network/packet/Packet108EnchantItem windowId:I enchantment:I
+net/minecraft/network/packet/Packet10Flying xPosition:D yPosition:D zPosition:D stance:D yaw:F pitch:F onGround:Z moving:Z rotating:Z
+net/minecraft/network/packet/Packet130UpdateSign xPosition:I yPosition:I zPosition:I signLines:L
+net/minecraft/network/packet/Packet131MapData itemID:S uniqueID:S itemData:L
+net/minecraft/network/packet/Packet132TileEntityData xPosition:I yPosition:I zPosition:I actionType:I customParam1:L
+net/minecraft/network/packet/Packet14BlockDig xPosition:I yPosition:I zPosition:I face:I status:I
+net/minecraft/network/packet/Packet15Place xPosition:I yPosition:I zPosition:I direction:I itemStack:L xOffset:F yOffset:F zOffset:F
+net/minecraft/network/packet/Packet16BlockItemSwitch id:I
+net/minecraft/network/packet/Packet17Sleep entityID:I bedX:I bedY:I bedZ:I field_73622_e:I
+net/minecraft/network/packet/Packet18Animation entityId:I animate:I
+net/minecraft/network/packet/Packet19EntityAction entityId:I state:I
+net/minecraft/network/packet/Packet1Login clientEntityId:I terrainType:L hardcoreMode:Z gameType:L dimension:I difficultySetting:B worldHeight:B maxPlayers:B vanillaCompatible:Z
+net/minecraft/network/packet/Packet200Statistic statisticId:I amount:I
+net/minecraft/network/packet/Packet201PlayerInfo playerName:L isConnected:Z ping:I
+net/minecraft/network/packet/Packet202PlayerAbilities disableDamage:Z isFlying:Z allowFlying:Z isCreativeMode:Z flySpeed:F walkSpeed:F
+net/minecraft/network/packet/Packet203AutoComplete text:L
+net/minecraft/network/packet/Packet204ClientInfo language:L renderDistance:I chatVisisble:I chatColours:Z gameDifficulty:I showCape:Z
+net/minecraft/network/packet/Packet205ClientCommand forceRespawn:I
+net/minecraft/network/packet/Packet20NamedEntitySpawn entityId:I name:L xPosition:I yPosition:I zPosition:I rotation:B pitch:B currentItem:I metadata:L field_73517_j:L
+net/minecraft/network/packet/Packet22Collect collectedEntityId:I collectorEntityId:I
+net/minecraft/network/packet/Packet23VehicleSpawn entityId:I xPosition:I yPosition:I zPosition:I speedX:I speedY:I speedZ:I field_92077_h:I field_92078_i:I type:I throwerEntityId:I
+net/minecraft/network/packet/Packet24MobSpawn entityId:I type:I xPosition:I yPosition:I zPosition:I velocityX:I velocityY:I velocityZ:I yaw:B pitch:B headYaw:B metaData:L metadata:L
+net/minecraft/network/packet/Packet250CustomPayload channel:L length:I data:L
+net/minecraft/network/packet/Packet252SharedKey sharedSecret:L verifyToken:L sharedKey:L
+net/minecraft/network/packet/Packet253ServerAuthData serverId:L publicKey:L verifyToken:L
+net/minecraft/network/packet/Packet254ServerPing field_82559_a:I
+net/minecraft/network/packet/Packet255KickDisconnect reason:L
+net/minecraft/network/packet/Packet25EntityPainting entityId:I xPosition:I yPosition:I zPosition:I direction:I title:L
+net/minecraft/network/packet/Packet26EntityExpOrb entityId:I posX:I posY:I posZ:I xpValue:I
+net/minecraft/network/packet/Packet28EntityVelocity entityId:I motionX:I motionY:I motionZ:I
+net/minecraft/network/packet/Packet29DestroyEntity entityId:L
+net/minecraft/network/packet/Packet2ClientProtocol protocolVersion:I username:L serverHost:L serverPort:I
+net/minecraft/network/packet/Packet30Entity entityId:I xPosition:B yPosition:B zPosition:B yaw:B pitch:B rotating:Z
+net/minecraft/network/packet/Packet34EntityTeleport entityId:I xPosition:I yPosition:I zPosition:I yaw:B pitch:B
+net/minecraft/network/packet/Packet35EntityHeadRotation entityId:I headRotationYaw:B
+net/minecraft/network/packet/Packet38EntityStatus entityId:I entityStatus:B
+net/minecraft/network/packet/Packet39AttachEntity entityId:I vehicleEntityId:I
+net/minecraft/network/packet/Packet3Chat maxChatLength:Is message:L isServer:Z
+net/minecraft/network/packet/Packet40EntityMetadata entityId:I metadata:L
+net/minecraft/network/packet/Packet41EntityEffect entityId:I effectId:B effectAmplifier:B duration:S
+net/minecraft/network/packet/Packet42RemoveEntityEffect entityId:I effectId:B
+net/minecraft/network/packet/Packet43Experience experience:F experienceTotal:I experienceLevel:I
+net/minecraft/network/packet/Packet4UpdateTime field_82562_a:J time:J
+net/minecraft/network/packet/Packet51MapChunk xCh:I zCh:I yChMin:I yChMax:I chunkData:L compressedChunkData:L includeInitialize:Z tempLength:I temp:Ls deflateGate:L
+net/minecraft/network/packet/Packet51MapChunkData compressedData:L chunkExistFlag:I chunkHasAddSectionFlag:I
+net/minecraft/network/packet/Packet52MultiBlockChange xPosition:I zPosition:I metadataArray:L size:I field_73449_e:Ls
+net/minecraft/network/packet/Packet53BlockChange xPosition:I yPosition:I zPosition:I type:I metadata:I
+net/minecraft/network/packet/Packet54PlayNoteBlock xLocation:I yLocation:I zLocation:I instrumentType:I pitch:I blockId:I
+net/minecraft/network/packet/Packet55BlockDestroy entityId:I posX:I posY:I posZ:I destroyedStage:I
+net/minecraft/network/packet/Packet56MapChunks chunkPostX:L chunkPosZ:L field_73590_a:L field_73588_b:L chunkDataBuffer:L field_73584_f:L dataLength:I field_92076_h:Z chunkDataNotCompressed:Ls maxLen:I deflateGate:L
+net/minecraft/network/packet/Packet5PlayerInventory entityID:I slot:I itemSlot:L
+net/minecraft/network/packet/Packet60Explosion explosionX:D explosionY:D explosionZ:D explosionSize:F chunkPositionRecords:L field_73610_f:F field_73611_g:F field_73617_h:F
+net/minecraft/network/packet/Packet61DoorChange sfxID:I auxData:I posX:I posY:I posZ:I field_82561_f:Z
+net/minecraft/network/packet/Packet62LevelSound soundName:L effectX:I effectY:I effectZ:I volume:F pitch:I
+net/minecraft/network/packet/Packet6SpawnPosition xPosition:I yPosition:I zPosition:I
+net/minecraft/network/packet/Packet70GameEvent clientMessage:Ls eventType:I gameMode:I
+net/minecraft/network/packet/Packet71Weather entityID:I posX:I posY:I posZ:I isLightningBolt:I
+net/minecraft/network/packet/Packet7UseEntity playerEntityId:I targetEntity:I isLeftClick:I
+net/minecraft/network/packet/Packet8UpdateHealth healthMP:I food:I foodSaturation:F
+net/minecraft/network/packet/Packet9Respawn respawnDimension:I difficulty:I worldHeight:I gameType:L terrainType:L
+net/minecraft/network/packet/PacketCount allowCounting:Zs packetCountForID:Ls sizeCountForID:Ls lock:Ls
+net/minecraft/network/rcon/RConConsoleSource instance:Ls buffer:L
+net/minecraft/network/rcon/RConOutputStream byteArrayOutput:L output:L
+net/minecraft/network/rcon/RConThreadBase running:Z server:L rconThread:L field_72615_d:I socketList:L serverSocketList:L
+net/minecraft/network/rcon/RConThreadClient loggedIn:Z clientSocket:L buffer:L rconPassword:L
+net/minecraft/network/rcon/RConThreadMain rconPort:I serverPort:I hostname:L serverSocket:L rconPassword:L clientThreads:L
+net/minecraft/network/rcon/RConThreadQuery lastAuthCheckTime:J queryPort:I serverPort:I maxPlayers:I serverMotd:L worldName:L querySocket:L buffer:L incomingPacket:L field_72644_p:L queryHostname:L serverHostname:L queryClients:L time:J output:L lastQueryResponseTime:J
+net/minecraft/network/rcon/RConThreadQueryAuth timestamp:J randomChallenge:I requestId:L challengeValue:L requestIdAsString:L queryThread:L
+net/minecraft/network/rcon/RConUtils hexDigits:Ls
+net/minecraft/pathfinding/Path pathPoints:L count:I
+net/minecraft/pathfinding/PathEntity points:L currentPathIndex:I pathLength:I
+net/minecraft/pathfinding/PathFinder worldMap:L path:L pointMap:L pathOptions:L isWoddenDoorAllowed:Z isMovementBlockAllowed:Z isPathingInWater:Z canEntityDrown:Z
+net/minecraft/pathfinding/PathNavigate theEntity:L worldObj:L currentPath:L speed:F pathSearchRange:F noSunPathfind:Z totalTicks:I ticksAtLastPos:I lastPosCheck:L canPassOpenWoodenDoors:Z canPassClosedWoodenDoors:Z avoidsWater:Z canSwim:Z
+net/minecraft/pathfinding/PathPoint xCoord:I yCoord:I zCoord:I hash:I index:I totalPathDistance:F distanceToNext:F distanceToTarget:F previous:L isFirst:Z
+net/minecraft/potion/Potion potionTypes:Ls field_76423_b:Ls moveSpeed:Ls moveSlowdown:Ls digSpeed:Ls digSlowdown:Ls damageBoost:Ls heal:Ls harm:Ls jump:Ls confusion:Ls regeneration:Ls resistance:Ls fireResistance:Ls waterBreathing:Ls invisibility:Ls blindness:Ls nightVision:Ls hunger:Ls weakness:Ls poison:Ls wither:Ls field_76434_w:Ls field_76444_x:Ls field_76443_y:Ls field_76442_z:Ls field_76409_A:Ls field_76410_B:Ls field_76411_C:Ls field_76405_D:Ls field_76406_E:Ls field_76407_F:Ls field_76408_G:Ls id:I name:L statusIconIndex:I isBadEffect:Z effectiveness:D usable:Z liquidColor:I
+net/minecraft/potion/PotionEffect potionID:I duration:I amplifier:I isSplashPotion:Z isAmbient:Z curativeItems:L
+net/minecraft/potion/PotionHelper field_77924_a:Ls sugarEffect:Ls ghastTearEffect:Ls spiderEyeEffect:Ls fermentedSpiderEyeEffect:Ls speckledMelonEffect:Ls blazePowderEffect:Ls magmaCreamEffect:Ls redstoneEffect:Ls glowstoneEffect:Ls gunpowderEffect:Ls goldenCarrotEffect:Ls potionRequirements:Ls potionAmplifiers:Ls field_77925_n:Ls potionPrefixes:Ls
+net/minecraft/profiler/PlayerUsageSnooper dataMap:L uniqueID:L serverUrl:L playerStatsCollector:L threadTrigger:L syncLock:L isRunning:Z selfCounter:I
+net/minecraft/profiler/PlayerUsageSnooperThread snooper:L
+net/minecraft/profiler/Profiler sectionList:L timestampList:L profilingEnabled:Z profilingSection:L profilingMap:L
+net/minecraft/profiler/ProfilerResult field_76332_a:D field_76330_b:D field_76331_c:L
+net/minecraft/server/CallableIsServerModded mcServer:L
+net/minecraft/server/CallableServerMemoryStats field_92075_a:L
+net/minecraft/server/CallableServerProfiler mcServer:L
+net/minecraft/server/ConvertingProgressUpdate field_92029_b:J field_92030_a:L
+net/minecraft/server/MinecraftServer logger:Ls mcServer:Ls anvilConverterForAnvilFile:L usageSnooper:L anvilFile:L tickables:L commandManager:L theProfiler:L hostname:L serverPort:I worldServers:L serverConfigManager:L serverRunning:Z serverStopped:Z tickCounter:I currentTask:L percentDone:I onlineMode:Z canSpawnAnimals:Z canSpawnNPCs:Z pvpEnabled:Z allowFlight:Z motd:L buildLimit:I lastSentPacketID:J lastSentPacketSize:J lastReceivedID:J lastReceivedSize:J sentPacketCountArray:L sentPacketSizeArray:L receivedPacketCountArray:L receivedPacketSizeArray:L tickTimeArray:L worldTickTimes:L serverKeyPair:L serverOwner:L folderName:L worldName:L isDemo:Z enableBonusChest:Z worldIsBeingDeleted:Z texturePack:L serverIsRunning:Z timeOfLastWarning:J userMessage:L startProfiling:Z
+net/minecraft/server/ServerListenThread logger:Ls pendingConnections:L recentConnections:L connectionCounter:I myServerSocket:L myNetworkListenThread:L myServerAddress:L myPort:I
+net/minecraft/server/ThreadMinecraftServer mcServer:L
+net/minecraft/server/dedicated/CallableServerType theDedicatedServer:L
+net/minecraft/server/dedicated/CallableType theDecitatedServer:L
+net/minecraft/server/dedicated/ConsoleLogFormatter dateFormat:L
+net/minecraft/server/dedicated/ConsoleLogManager loggerLogManager:Ls
+net/minecraft/server/dedicated/DedicatedPlayerList opsList:L whiteList:L
+net/minecraft/server/dedicated/DedicatedServer pendingCommandList:L theRConThreadQuery:L theRConThreadMain:L settings:L canSpawnStructures:Z gameType:L networkThread:L guiIsEnabled:Z
+net/minecraft/server/dedicated/DedicatedServerCommandThread server:L
+net/minecraft/server/dedicated/DedicatedServerListenThread theServerListenThread:L
+net/minecraft/server/dedicated/DedicatedServerSleepThread theDecitatedServer:L
+net/minecraft/server/dedicated/PropertyManager logger:Ls serverProperties:L serverPropertiesFile:L
+net/minecraft/server/integrated/CallableIsModded theIntegratedServer:L
+net/minecraft/server/integrated/CallableType3 theIntegratedServer:L
+net/minecraft/server/integrated/IntegratedPlayerList hostPlayerData:L
+net/minecraft/server/integrated/IntegratedServer mc:L theWorldSettings:L theServerListeningThread:L isGamePaused:Z isPublic:Z lanServerPing:L
+net/minecraft/server/integrated/IntegratedServerListenThread netMemoryConnection:L theMemoryConnection:L field_71759_e:L field_71756_f:Z myServerListenThread:L
+net/minecraft/server/management/BanEntry dateFormat:Ls loggerBanEntry:Ls username:L banStartDate:L bannedBy:L banEndDate:L reason:L
+net/minecraft/server/management/BanList theBanList:L fileName:L listActive:Z
+net/minecraft/server/management/ItemInWorldManager blockReachDistance:D theWorld:L thisPlayerMP:L gameType:L isDestroyingBlock:Z initialDamage:I partiallyDestroyedBlockX:I partiallyDestroyedBlockY:I partiallyDestroyedBlockZ:I curblockDamage:I receivedFinishDiggingPacket:Z posX:I posY:I posZ:I initialBlockDamage:I durabilityRemainingOnBlock:I
+net/minecraft/server/management/LowerStringMap internalMap:L
+net/minecraft/server/management/PlayerManager theWorldServer:L players:L playerInstances:L chunkWatcherWithPlayers:L playerViewRadius:I xzDirectionsConst:L
+net/minecraft/server/management/PlayerManager$PlayerInstance clumpingThreshold:Is playersWatchingChunk:L chunkLocation:L locationOfBlockChange:L numberOfTilesToUpdate:I flagsYAreasToUpdate:I thePlayerManager:L
+net/minecraft/server/management/PlayerPositionComparator theChunkCoordinates:L
+net/minecraft/server/management/ServerConfigurationManager dateFormat:Ls logger:Ls mcServer:L playerEntityList:L bannedPlayers:L bannedIPs:L ops:L whiteListedPlayers:L playerNBTManagerObj:L whiteListEnforced:Z maxPlayers:I viewDistance:I gameType:L commandsAllowedForAll:Z playerPingIndex:I
+net/minecraft/stats/Achievement displayColumn:I displayRow:I parentAchievement:L achievementDescription:L statStringFormatter:L theItemStack:L isSpecial:Z
+net/minecraft/stats/AchievementList minDisplayColumn:Is minDisplayRow:Is maxDisplayColumn:Is maxDisplayRow:Is achievementList:Ls openInventory:Ls mineWood:Ls buildWorkBench:Ls buildPickaxe:Ls buildFurnace:Ls acquireIron:Ls buildHoe:Ls makeBread:Ls bakeCake:Ls buildBetterPickaxe:Ls cookFish:Ls onARail:Ls buildSword:Ls killEnemy:Ls killCow:Ls flyPig:Ls snipeSkeleton:Ls diamonds:Ls portal:Ls ghast:Ls blazeRod:Ls potion:Ls theEnd:Ls theEnd2:Ls enchantments:Ls overkill:Ls bookcase:Ls
+net/minecraft/stats/AchievementMap instance:Ls guidMap:L
+net/minecraft/stats/StatBase statId:I statName:L isIndependent:Z statGuid:L type:L numberFormat:Ls simpleStatType:Ls decimalFormat:Ls timeStatType:Ls distanceStatType:Ls
+net/minecraft/stats/StatCrafting itemID:I
+net/minecraft/stats/StatFileWriter field_77457_a:L field_77455_b:L field_77456_c:Z statsSyncher:L
+net/minecraft/stats/StatList oneShotStats:Ls allStats:Ls generalStats:Ls itemStats:Ls objectMineStats:Ls startGameStat:Ls createWorldStat:Ls loadWorldStat:Ls joinMultiplayerStat:Ls leaveGameStat:Ls minutesPlayedStat:Ls distanceWalkedStat:Ls distanceSwumStat:Ls distanceFallenStat:Ls distanceClimbedStat:Ls distanceFlownStat:Ls distanceDoveStat:Ls distanceByMinecartStat:Ls distanceByBoatStat:Ls distanceByPigStat:Ls jumpStat:Ls dropStat:Ls damageDealtStat:Ls damageTakenStat:Ls deathsStat:Ls mobKillsStat:Ls playerKillsStat:Ls fishCaughtStat:Ls mineBlockStatArray:Ls objectCraftStats:Ls objectUseStats:Ls objectBreakStats:Ls blockStatsInitialized:Zs itemStatsInitialized:Zs
+net/minecraft/stats/StatsSyncher isBusy:Z field_77430_b:L field_77431_c:L statFileWriter:L unsentDataFile:L dataFile:L unsentTempFile:L tempFile:L unsentOldFile:L oldFile:L theSession:L field_77433_l:I field_77434_m:I
+net/minecraft/stats/ThreadStatSyncherReceive syncher:L
+net/minecraft/stats/ThreadStatSyncherSend field_77483_a:L syncher:L
+net/minecraft/tileentity/CallableTileEntityName field_85146_a:L
+net/minecraft/tileentity/TileEntity nameToClassMap:Ls classToNameMap:Ls worldObj:L xCoord:I yCoord:I zCoord:I tileEntityInvalid:Z blockMetadata:I blockType:L INFINITE_EXTENT_AABB:Ls
+net/minecraft/tileentity/TileEntityBeacon effectsList:Ls field_82137_b:J field_82138_c:F field_82135_d:Z levels:I primaryEffect:I secondaryEffect:I payment:L
+net/minecraft/tileentity/TileEntityBrewingStand brewingItemStacks:L brewTime:I filledSlots:I ingredientID:I
+net/minecraft/tileentity/TileEntityChest chestContents:L adjacentChestChecked:Z adjacentChestZNeg:L adjacentChestXPos:L adjacentChestXNeg:L adjacentChestZPosition:L lidAngle:F prevLidAngle:F numUsingPlayers:I ticksSinceSync:I
+net/minecraft/tileentity/TileEntityCommandBlock command:L
+net/minecraft/tileentity/TileEntityDispenser dispenserContents:L dispenserRandom:L
+net/minecraft/tileentity/TileEntityEnchantmentTable tickCount:I pageFlip:F pageFlipPrev:F field_70373_d:F field_70374_e:F bookSpread:F bookSpreadPrev:F bookRotation2:F bookRotationPrev:F bookRotation:F rand:Ls
+net/minecraft/tileentity/TileEntityEnderChest lidAngle:F prevLidAngle:F numUsingPlayers:I ticksSinceSync:I
+net/minecraft/tileentity/TileEntityFurnace furnaceItemStacks:L furnaceBurnTime:I currentItemBurnTime:I furnaceCookTime:I
+net/minecraft/tileentity/TileEntityMobSpawner delay:I mobID:L field_92060_e:L spawnerTags:L yaw:D yaw2:D minSpawnDelay:I maxSpawnDelay:I spawnCount:I spawnedMob:L maxNearbyEntities:I requiredPlayerRange:I spawnRange:I
+net/minecraft/tileentity/TileEntityMobSpawnerSpawnData field_92083_b:L field_92084_c:L field_92082_d:L
+net/minecraft/tileentity/TileEntityNote note:B previousRedstoneState:Z
+net/minecraft/tileentity/TileEntityPiston storedBlockID:I storedMetadata:I storedOrientation:I extending:Z shouldHeadBeRendered:Z progress:F lastProgress:F pushedObjects:L
+net/minecraft/tileentity/TileEntitySign signText:L lineBeingEdited:I isEditable:Z
+net/minecraft/tileentity/TileEntitySkull skullType:I skullRotation:I extraType:L
+net/minecraft/util/AABBPool maxNumCleans:I numEntriesToRemove:I listAABB:L nextPoolIndex:I maxPoolIndex:I numCleans:I
+net/minecraft/util/AxisAlignedBB theAABBLocalPool:Ls minX:D minY:D minZ:D maxX:D maxY:D maxZ:D
+net/minecraft/util/ChatAllowedCharacters allowedCharacters:Ls allowedCharacters:Ls
+net/minecraft/util/ChunkCoordinates posX:I posY:I posZ:I
+net/minecraft/util/CryptManager charSet:Ls
+net/minecraft/util/DamageSource inFire:Ls onFire:Ls lava:Ls inWall:Ls drown:Ls starve:Ls cactus:Ls fall:Ls outOfWorld:Ls generic:Ls explosion:Ls explosion2:Ls magic:Ls wither:Ls anvil:Ls fallingBlock:Ls isUnblockable:Z isDamageAllowedInCreativeMode:Z hungerDamage:F fireDamage:Z projectile:Z difficultyScaled:Z magicDamage:Z damageType:L
+net/minecraft/util/Direction offsetX:Ls offsetZ:Ls directions:Ls directionToFacing:Ls facingToDirection:Ls rotateOpposite:Ls rotateRight:Ls rotateLeft:Ls bedDirection:Ls
+net/minecraft/util/EnchantmentNameParts instance:Ls rand:L wordList:L
+net/minecraft/util/EntityDamageSource damageSourceEntity:L
+net/minecraft/util/EntityDamageSourceIndirect indirectEntity:L
+net/minecraft/util/EnumFacing DOWN:Ls UP:Ls NORTH:Ls SOUTH:Ls EAST:Ls WEST:Ls order_a:I order_b:I frontOffsetX:I frontOffsetY:I frontOffsetZ:I faceList:Ls $VALUES:Ls
+net/minecraft/util/Facing oppositeSide:Ls offsetsXForSide:Ls offsetsYForSide:Ls offsetsZForSide:Ls facings:Ls
+net/minecraft/util/FoodStats foodLevel:I foodSaturationLevel:F foodExhaustionLevel:F foodTimer:I prevFoodLevel:I
+net/minecraft/util/HttpUtilRunnable feedbackHook:L sourceURL:L field_76177_c:L destinationFile:L downloadSuccess:L field_76173_f:I
+net/minecraft/util/IntHashMap slots:L count:I threshold:I growFactor:F versionStamp:I keySet:L
+net/minecraft/util/IntHashMapEntry hashEntry:I valueEntry:L nextEntry:L slotHash:I
+net/minecraft/util/LongHashMap hashArray:L numHashElements:I capacity:I percentUseable:F modCount:I
+net/minecraft/util/LongHashMapEntry key:J value:L nextEntry:L hash:I
+net/minecraft/util/MD5String salt:L
+net/minecraft/util/MathHelper SIN_TABLE:Ls
+net/minecraft/util/MouseFilter field_76336_a:F field_76334_b:F field_76335_c:F
+net/minecraft/util/MouseHelper windowComponent:L field_85184_d:L deltaX:I deltaY:I
+net/minecraft/util/MovementInput moveStrafe:F moveForward:F jump:Z sneak:Z
+net/minecraft/util/MovementInputFromOptions gameSettings:L
+net/minecraft/util/MovingObjectPosition typeOfHit:L blockX:I blockY:I blockZ:I sideHit:I hitVec:L entityHit:L subHit:I
+net/minecraft/util/MovingObjectPosition$MovingObjectType TILE:Ls ENTITY:Ls $VALUES:Ls
+net/minecraft/util/RegistryDefaulted defaultObject:L
+net/minecraft/util/RegistrySimple registryObjects:L
+net/minecraft/util/ReportedException theReportedExceptionCrashReport:L
+net/minecraft/util/ScreenShotHelper dateFormat:Ls pixelBuffer:Ls pixelValues:Ls
+net/minecraft/util/Session registeredBlocksList:Ls username:L sessionId:L
+net/minecraft/util/StatCollector localizedName:Ls
+net/minecraft/util/StringTranslate instance:Ls translateTable:L languageList:L currentLanguage:L isUnicode:Z
+net/minecraft/util/StringUtils patternControlCode:Ls
+net/minecraft/util/ThreadDownloadResources resourcesFolder:L mc:L closing:Z
+net/minecraft/util/Timer ticksPerSecond:F lastHRTime:D elapsedTicks:I renderPartialTicks:F timerSpeed:F elapsedPartialTicks:F lastSyncSysClock:J lastSyncHRClock:J field_74285_i:J timeSyncAdjustment:D
+net/minecraft/util/Tuple first:L second:L
+net/minecraft/util/Util$EnumOS LINUX:Ls SOLARIS:Ls WINDOWS:Ls MACOS:Ls UNKNOWN:Ls $VALUES:Ls
+net/minecraft/util/Vec3 fakePool:Ls myVec3LocalPool:L xCoord:D yCoord:D zCoord:D
+net/minecraft/util/Vec3Pool truncateArrayResetThreshold:I minimumSize:I vec3Cache:L nextFreeSpace:I maximumSizeSinceLastTruncation:I resetCount:I
+net/minecraft/util/WeightedRandom$Item itemWeight:I
+net/minecraft/util/WeightedRandomChestContent theItemId:L theMinimumChanceToGenerateItem:I theMaximumChanceToGenerateItem:I
+net/minecraft/village/MerchantRecipe itemToBuy:L secondItemToBuy:L itemToSell:L toolUses:I maxTradeUses:I
+net/minecraft/village/Village worldObj:L villageDoorInfoList:L centerHelper:L center:L villageRadius:I lastAddDoorTimestamp:I tickCounter:I numVillagers:I noBreedTicks:I playerReputation:L villageAgressors:L numIronGolems:I
+net/minecraft/village/VillageAgressor agressor:L agressionTime:I villageObj:L
+net/minecraft/village/VillageCollection worldObj:L villagerPositionsList:L newDoors:L villageList:L tickCounter:I
+net/minecraft/village/VillageDoorInfo posX:I posY:I posZ:I insideDirectionX:I insideDirectionZ:I lastActivityTimestamp:I isDetachedFromVillageFlag:Z doorOpeningRestrictionCounter:I
+net/minecraft/village/VillageSiege worldObj:L field_75535_b:Z field_75536_c:I field_75533_d:I field_75534_e:I theVillage:L field_75532_g:I field_75538_h:I field_75539_i:I
+net/minecraft/world/CallableLvl1 field_85179_a:I theWorld:L
+net/minecraft/world/CallableLvl2 theWorld:L
+net/minecraft/world/CallableLvl3 theWorld:L
+net/minecraft/world/ChunkCache chunkX:I chunkZ:I chunkArray:L isEmpty:Z worldObj:L
+net/minecraft/world/ChunkCoordIntPair chunkXPos:I chunkZPos:I
+net/minecraft/world/ChunkPosition x:I y:I z:I
+net/minecraft/world/ColorizerFoliage foliageBuffer:Ls
+net/minecraft/world/ColorizerGrass grassBuffer:Ls
+net/minecraft/world/ColorizerWater waterBuffer:Ls
+net/minecraft/world/EnumSkyBlock Sky:Ls Block:Ls defaultLightValue:I $VALUES:Ls
+net/minecraft/world/Explosion isFlaming:Z isSmoking:Z field_77289_h:I explosionRNG:L worldObj:L explosionX:D explosionY:D explosionZ:D exploder:L explosionSize:F affectedBlockPositions:L field_77288_k:L
+net/minecraft/world/GameRuleValue valueString:L valueBoolean:Z valueInteger:I valueDouble:D
+net/minecraft/world/GameRules theGameRules:L
+net/minecraft/world/NextTickListEntry nextTickEntryID:Js xCoord:I yCoord:I zCoord:I blockID:I scheduledTime:J priority:I tickEntryID:J
+net/minecraft/world/SpawnerAnimals eligibleChunksForSpawning:Ls nightSpawnEntities:Ls
+net/minecraft/world/Teleporter worldServerInstance:L random:L destinationCoordinateCache:L destinationCoordinateKeys:L
+net/minecraft/world/Teleporter$PortalPosition lastUpdateTime:J teleporterInstance:L
+net/minecraft/world/World MAX_ENTITY_RADIUS:Ds perWorldStorage:L scheduledUpdatesAreImmediate:Z loadedEntityList:L unloadedEntityList:L loadedTileEntityList:L addedTileEntityList:L entityRemoval:L playerEntities:L weatherEffects:L cloudColour:J skylightSubtracted:I updateLCG:I DIST_HASH_MAGIC:I prevRainingStrength:F rainingStrength:F prevThunderingStrength:F thunderingStrength:F lastLightningBolt:I editingBlocks:Z difficultySetting:I rand:L provider:L worldAccesses:L chunkProvider:L saveHandler:L worldInfo:L findingSpawnPoint:Z mapStorage:L villageCollectionObj:L villageSiegeObj:L theProfiler:L vecPool:L theCalendar:L collidingBoundingBoxes:L scanningTileEntities:Z spawnHostileMobs:Z spawnPeacefulMobs:Z activeChunkSet:L ambientTickCountdown:I lightUpdateBlockList:L entitiesWithinAABBExcludingEntity:L isRemote:Z s_mapStorage:Ls s_savehandler:Ls
+net/minecraft/world/WorldManager mcServer:L theWorldServer:L
+net/minecraft/world/WorldProvider worldObj:L terrainType:L field_82913_c:L worldChunkMgr:L isHellWorld:Z hasNoSky:Z lightBrightnessTable:L dimensionId:I colorsSunriseSunset:L skyRenderer:L cloudRenderer:L
+net/minecraft/world/WorldSavedData mapName:L dirty:Z
+net/minecraft/world/WorldServer mcServer:L theEntityTracker:L thePlayerManager:L pendingTickListEntriesHashSet:L pendingTickListEntriesTreeSet:L theChunkProviderServer:L levelSaving:Z allPlayersSleeping:Z updateEntityTick:I worldTeleporter:L blockEventCache:L blockEventCacheIndex:I bonusChestContent:Ls entityIdMap:L doneChunks:L customTeleporters:L
+net/minecraft/world/WorldSettings seed:J theGameType:L mapFeaturesEnabled:Z hardcoreEnabled:Z terrainType:L commandsAllowed:Z bonusChestEnabled:Z field_82751_h:L
+net/minecraft/world/WorldSettings$GameType NOT_SET:Ls SURVIVAL:Ls CREATIVE:Ls ADVENTURE:Ls id:I name:L $VALUES:Ls
+net/minecraft/world/WorldType base11Biomes:Ls base12Biomes:Ls worldTypes:Ls DEFAULT:Ls FLAT:Ls LARGE_BIOMES:Ls DEFAULT_1_1:Ls worldTypeId:I worldType:L generatorVersion:I canBeCreated:Z isWorldTypeVersioned:Z biomesForWorldType:L
+net/minecraft/world/biome/BiomeCache chunkManager:L lastCleanupTime:J cacheMap:L cache:L
+net/minecraft/world/biome/BiomeCacheBlock temperatureValues:L rainfallValues:L biomes:L xPosition:I zPosition:I lastAccessTime:J theBiomeCache:L
+net/minecraft/world/biome/BiomeDecorator currentWorld:L randomGenerator:L chunk_X:I chunk_Z:I biome:L clayGen:L sandGen:L gravelAsSandGen:L dirtGen:L gravelGen:L coalGen:L ironGen:L goldGen:L redstoneGen:L diamondGen:L lapisGen:L plantYellowGen:L plantRedGen:L mushroomBrownGen:L mushroomRedGen:L bigMushroomGen:L reedGen:L cactusGen:L waterlilyGen:L waterlilyPerChunk:I treesPerChunk:I flowersPerChunk:I grassPerChunk:I deadBushPerChunk:I mushroomsPerChunk:I reedsPerChunk:I cactiPerChunk:I sandPerChunk:I sandPerChunk2:I clayPerChunk:I bigMushroomsPerChunk:I generateLakes:Z
+net/minecraft/world/biome/BiomeEndDecorator spikeGen:L
+net/minecraft/world/biome/BiomeGenBase biomeList:Ls ocean:Ls plains:Ls desert:Ls extremeHills:Ls forest:Ls taiga:Ls swampland:Ls river:Ls hell:Ls sky:Ls frozenOcean:Ls frozenRiver:Ls icePlains:Ls iceMountains:Ls mushroomIsland:Ls mushroomIslandShore:Ls beach:Ls desertHills:Ls forestHills:Ls taigaHills:Ls extremeHillsEdge:Ls jungle:Ls jungleHills:Ls biomeName:L color:I topBlock:B fillerBlock:B field_76754_C:I rootHeight:F heightVariation:F temperature:F rainfall:F waterColorMultiplier:I theBiomeDecorator:L spawnableMonsterList:L spawnableCreatureList:L spawnableWaterCreatureList:L spawnableCaveCreatureList:L enableSnow:Z enableRain:Z biomeID:I worldGeneratorTrees:L worldGeneratorBigTree:L worldGeneratorForest:L worldGeneratorSwamp:L
+net/minecraft/world/biome/BiomeGenBase$SpawnListEntry entityClass:L minGroupCount:I maxGroupCount:I
+net/minecraft/world/biome/BiomeGenHills theWorldGenerator:L
+net/minecraft/world/biome/WorldChunkManager allowedBiomes:Ls genBiomes:L biomeIndexLayer:L biomeCache:L biomesToSpawnIn:L
+net/minecraft/world/biome/WorldChunkManagerHell biomeGenerator:L hellTemperature:F rainfall:F
+net/minecraft/world/chunk/Chunk isLit:Zs storageArrays:L blockBiomeArray:L precipitationHeightMap:L updateSkylightColumns:L isChunkLoaded:Z worldObj:L heightMap:L xPosition:I zPosition:I isGapLightingUpdated:Z chunkTileEntityMap:L entityLists:L isTerrainPopulated:Z isModified:Z hasEntities:Z lastSaveTime:J sendUpdates:Z heightMapMinimum:I queuedLightChecks:I field_76653_p:Z
+net/minecraft/world/chunk/NibbleArray data:L depthBits:I depthBitsPlusFour:I
+net/minecraft/world/chunk/storage/AnvilChunkLoader chunksToRemove:L pendingAnvilChunksCoordinates:L syncLockObject:L chunkSaveLocation:L
+net/minecraft/world/chunk/storage/AnvilChunkLoaderPending chunkCoordinate:L nbtTags:L
+net/minecraft/world/chunk/storage/AnvilConverterData lastUpdated:J terrainPopulated:Z heightmap:L blockLight:L skyLight:L data:L blocks:L entities:L tileEntities:L tileTicks:L x:I z:I
+net/minecraft/world/chunk/storage/AnvilSaveConverterFileFilter parent:L
+net/minecraft/world/chunk/storage/ExtendedBlockStorage yBase:I blockRefCount:I tickRefCount:I blockLSBArray:L blockMSBArray:L blockMetadataArray:L blocklightArray:L skylightArray:L
+net/minecraft/world/chunk/storage/NibbleArrayReader data:L depthBits:I depthBitsPlusFour:I
+net/minecraft/world/chunk/storage/RegionFile emptySector:Ls fileName:L dataFile:L offsets:L chunkTimestamps:L sectorFree:L sizeDelta:I lastModified:J
+net/minecraft/world/chunk/storage/RegionFileCache regionsByFilename:Ls
+net/minecraft/world/chunk/storage/RegionFileChunkBuffer chunkX:I chunkZ:I regionFile:L
+net/minecraft/world/demo/DemoWorldManager field_73105_c:Z demoTimeExpired:Z field_73104_e:I field_73102_f:I
+net/minecraft/world/demo/DemoWorldServer demoWorldSeed:Js demoWorldSettings:Ls
+net/minecraft/world/gen/ChunkProviderEnd endRNG:L noiseGen1:L noiseGen2:L noiseGen3:L noiseGen4:L noiseGen5:L endWorld:L densities:L biomesForGeneration:L noiseData1:L noiseData2:L noiseData3:L noiseData4:L noiseData5:L field_73203_h:L
+net/minecraft/world/gen/ChunkProviderFlat worldObj:L random:L cachedBlockIDs:L cachedBlockMetadata:L flatWorldGenInfo:L structureGenerators:L hasDecoration:Z hasDungeons:Z waterLakeGenerator:L lavaLakeGenerator:L
+net/minecraft/world/gen/ChunkProviderGenerate rand:L noiseGen1:L noiseGen2:L noiseGen3:L noiseGen4:L noiseGen5:L noiseGen6:L mobSpawnerNoise:L worldObj:L mapFeaturesEnabled:Z noiseArray:L stoneNoise:L caveGenerator:L strongholdGenerator:L villageGenerator:L mineshaftGenerator:L scatteredFeatureGenerator:L ravineGenerator:L biomesForGeneration:L noise3:L noise1:L noise2:L noise5:L noise6:L parabolicField:L field_73219_j:L
+net/minecraft/world/gen/ChunkProviderHell hellRNG:L netherNoiseGen1:L netherNoiseGen2:L netherNoiseGen3:L slowsandGravelNoiseGen:L netherrackExculsivityNoiseGen:L netherNoiseGen6:L netherNoiseGen7:L worldObj:L noiseField:L genNetherBridge:L slowsandNoise:L gravelNoise:L netherrackExclusivityNoise:L netherCaveGenerator:L noiseData1:L noiseData2:L noiseData3:L noiseData4:L noiseData5:L
+net/minecraft/world/gen/ChunkProviderServer chunksToUnload:L defaultEmptyChunk:L currentChunkProvider:L currentChunkLoader:L loadChunkOnProvideRequest:Z loadedChunkHashMap:L loadedChunks:L worldObj:L
+net/minecraft/world/gen/FlatGeneratorInfo flatLayers:L worldFeatures:L biomeToUse:I
+net/minecraft/world/gen/FlatLayerInfo layerCount:I layerFillBlock:I layerFillBlockMeta:I layerMinimumY:I
+net/minecraft/world/gen/MapGenBase range:I rand:L worldObj:L
+net/minecraft/world/gen/MapGenRavine field_75046_d:L
+net/minecraft/world/gen/NoiseGeneratorOctaves generatorCollection:L octaves:I
+net/minecraft/world/gen/NoiseGeneratorPerlin permutations:L xCoord:D yCoord:D zCoord:D
+net/minecraft/world/gen/feature/WorldGenBigMushroom mushroomType:I
+net/minecraft/world/gen/feature/WorldGenBigTree otherCoordPairs:Ls rand:L worldObj:L basePos:L heightLimit:I height:I heightAttenuation:D branchDensity:D branchSlope:D scaleWidth:D leafDensity:D trunkSize:I heightLimitLimit:I leafDistanceLimit:I leafNodes:L
+net/minecraft/world/gen/feature/WorldGenClay clayBlockId:I numberOfBlocks:I
+net/minecraft/world/gen/feature/WorldGenDeadBush deadBushID:I
+net/minecraft/world/gen/feature/WorldGenFlowers plantBlockId:I
+net/minecraft/world/gen/feature/WorldGenHellLava hellLavaID:I
+net/minecraft/world/gen/feature/WorldGenHugeTrees baseHeight:I woodMetadata:I leavesMetadata:I
+net/minecraft/world/gen/feature/WorldGenLakes blockIndex:I
+net/minecraft/world/gen/feature/WorldGenLiquids liquidBlockId:I
+net/minecraft/world/gen/feature/WorldGenMinable minableBlockId:I minableBlockMeta:I numberOfBlocks:I
+net/minecraft/world/gen/feature/WorldGenSand sandID:I radius:I
+net/minecraft/world/gen/feature/WorldGenShrub field_76527_a:I field_76526_b:I
+net/minecraft/world/gen/feature/WorldGenSpikes replaceID:I
+net/minecraft/world/gen/feature/WorldGenTallGrass tallGrassID:I tallGrassMetadata:I
+net/minecraft/world/gen/feature/WorldGenTrees minTreeHeight:I vinesGrow:Z metaWood:I metaLeaves:I
+net/minecraft/world/gen/feature/WorldGenerator doBlockNotify:Z field_82631_b:I
+net/minecraft/world/gen/feature/WorldGeneratorBonusChest theBonusChestGenerator:L itemsToGenerateInBonusChest:I
+net/minecraft/world/gen/layer/GenLayer worldGenSeed:J parent:L chunkSeed:J baseSeed:J
+net/minecraft/world/gen/layer/GenLayerBiome allowedBiomes:L
+net/minecraft/world/gen/layer/GenLayerRiverMix biomePatternGeneratorChain:L riverPatternGeneratorChain:L
+net/minecraft/world/gen/layer/IntCache intCacheSize:Is freeSmallArrays:Ls inUseSmallArrays:Ls freeLargeArrays:Ls inUseLargeArrays:Ls
+net/minecraft/world/gen/structure/CallableChunkPosHash field_85165_a:I field_85163_b:I theMapStructureGenerator:L
+net/minecraft/world/gen/structure/CallableIsFeatureChunk field_85169_a:I field_85167_b:I theMapStructureGenerator:L
+net/minecraft/world/gen/structure/CallableStructureType theMapStructureGenerator:L
+net/minecraft/world/gen/structure/ComponentScatteredFeaturePieces$DesertPyramid field_74940_h:L itemsToGenerateInTemple:Ls
+net/minecraft/world/gen/structure/ComponentScatteredFeaturePieces$Feature scatteredFeatureSizeX:I scatteredFeatureSizeY:I scatteredFeatureSizeZ:I field_74936_d:I
+net/minecraft/world/gen/structure/ComponentScatteredFeaturePieces$JunglePyramid field_74947_h:Z field_74948_i:Z field_74945_j:Z field_74946_k:Z junglePyramidsChestContents:Ls junglePyramidsDispenserContents:Ls junglePyramidsRandomScatteredStones:Ls
+net/minecraft/world/gen/structure/ComponentScatteredFeaturePieces$SwampHut hasWitch:Z
+net/minecraft/world/gen/structure/ComponentVillageTorch averageGroundLevel:I
+net/minecraft/world/gen/structure/EnumDoorHelper doorEnum:Ls
+net/minecraft/world/gen/structure/MapGenMineshaft field_82673_e:D
+net/minecraft/world/gen/structure/MapGenNetherBridge spawnList:L
+net/minecraft/world/gen/structure/MapGenScatteredFeature biomelist:Ls scatteredFeatureSpawnList:L maxDistanceBetweenScatteredFeatures:I minDistanceBetweenScatteredFeatures:I
+net/minecraft/world/gen/structure/MapGenStronghold allowedBiomes:Ls allowedBiomeGenBases:L ranBiomeCheck:Z structureCoords:L field_82671_h:D field_82672_i:I
+net/minecraft/world/gen/structure/MapGenStructure structureMap:L
+net/minecraft/world/gen/structure/MapGenVillage villageSpawnBiomes:Ls terrainType:I field_82665_g:I field_82666_h:I
+net/minecraft/world/gen/structure/MapGenVillage$Start hasMoreThanTwoComponents:Z
+net/minecraft/world/gen/structure/StructureBoundingBox minX:I minY:I minZ:I maxX:I maxY:I maxZ:I
+net/minecraft/world/gen/structure/StructureComponent boundingBox:L coordBaseMode:I componentType:I
+net/minecraft/world/gen/structure/StructureComponent$BlockSelector selectedBlockId:I selectedBlockMetaData:I
+net/minecraft/world/gen/structure/StructureMineshaftPieces mineshaftChestContents:Ls
+net/minecraft/world/gen/structure/StructureMineshaftPieces$Corridor hasRails:Z hasSpiders:Z spawnerPlaced:Z sectionCount:I
+net/minecraft/world/gen/structure/StructureMineshaftPieces$Cross corridorDirection:I isMultipleFloors:Z
+net/minecraft/world/gen/structure/StructureMineshaftPieces$Room roomsLinkedToTheRoom:L
+net/minecraft/world/gen/structure/StructureNetherBridgePieces primaryComponents:Ls secondaryComponents:Ls
+net/minecraft/world/gen/structure/StructureNetherBridgePieces$End fillSeed:I
+net/minecraft/world/gen/structure/StructureNetherBridgePieces$PieceWeight weightClass:L field_78826_b:I field_78827_c:I field_78824_d:I field_78825_e:Z
+net/minecraft/world/gen/structure/StructureNetherBridgePieces$Start theNetherBridgePieceWeight:L primaryWeights:L secondaryWeights:L field_74967_d:L
+net/minecraft/world/gen/structure/StructureNetherBridgePieces$Throne hasSpawner:Z
+net/minecraft/world/gen/structure/StructureStart components:L boundingBox:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces pieceWeightArray:Ls structurePieceList:Ls strongComponentType:Ls totalWeight:Is strongholdStones:Ls
+net/minecraft/world/gen/structure/StructureStrongholdPieces$ChestCorridor strongholdChestContents:Ls doorType:L hasMadeChest:Z
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Corridor field_74993_a:I
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Crossing doorType:L field_74996_b:Z field_74997_c:Z field_74995_d:Z field_74999_h:Z
+net/minecraft/world/gen/structure/StructureStrongholdPieces$LeftTurn doorType:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Library strongholdLibraryChestContents:Ls doorType:L isLargeRoom:Z
+net/minecraft/world/gen/structure/StructureStrongholdPieces$PieceWeight pieceClass:L pieceWeight:I instancesSpawned:I instancesLimit:I
+net/minecraft/world/gen/structure/StructureStrongholdPieces$PortalRoom hasSpawner:Z
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Prison doorType:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces$RoomCrossing strongholdRoomCrossingChestContents:Ls doorType:L roomType:I
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Stairs field_75024_a:Z doorType:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Stairs2 strongholdPieceWeight:L strongholdPortalRoom:L field_75026_c:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces$StairsStraight doorType:L
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Straight doorType:L expandsX:Z expandsZ:Z
+net/minecraft/world/gen/structure/StructureStrongholdPieces$Stronghold$Door OPENING:Ls WOOD_DOOR:Ls GRATES:Ls IRON_DOOR:Ls $VALUES:Ls
+net/minecraft/world/gen/structure/StructureVillagePieces$Church averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$Field1 averageGroundLevel:I cropTypeA:I cropTypeB:I cropTypeC:I cropTypeD:I
+net/minecraft/world/gen/structure/StructureVillagePieces$Field2 averageGroundLevel:I cropTypeA:I cropTypeB:I
+net/minecraft/world/gen/structure/StructureVillagePieces$Hall averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$House1 averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$House2 villageBlacksmithChestContents:Ls averageGroundLevel:I hasMadeChest:Z
+net/minecraft/world/gen/structure/StructureVillagePieces$House3 averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$House4Garden averageGroundLevel:I isRoofAccessible:Z
+net/minecraft/world/gen/structure/StructureVillagePieces$Path averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$PieceWeight villagePieceClass:L villagePieceWeight:I villagePiecesSpawned:I villagePiecesLimit:I
+net/minecraft/world/gen/structure/StructureVillagePieces$Start worldChunkMngr:L inDesert:Z biome:L terrainType:I structVillagePieceWeight:L structureVillageWeightedPieceList:L field_74932_i:L field_74930_j:L
+net/minecraft/world/gen/structure/StructureVillagePieces$Village villagersSpawned:I startPiece:L
+net/minecraft/world/gen/structure/StructureVillagePieces$Well field_74924_a:Z averageGroundLevel:I
+net/minecraft/world/gen/structure/StructureVillagePieces$WoodHut averageGroundLevel:I isTallHouse:Z tablePosition:I
+net/minecraft/world/storage/CallableLevelDimension worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelGamemode worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelGenerator worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelGeneratorOptions worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelSeed worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelSpawnLocation worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelStorageVersion worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelTime worldInfoInstance:L
+net/minecraft/world/storage/CallableLevelWeather worldInfoInstance:L
+net/minecraft/world/storage/DerivedWorldInfo theWorldInfo:L
+net/minecraft/world/storage/MapData xCenter:I zCenter:I dimension:I scale:B colors:L playersArrayList:L playersHashMap:L playersVisibleOnMap:L
+net/minecraft/world/storage/MapData$MapCoord iconSize:B centerX:B centerZ:B iconRotation:B data:L
+net/minecraft/world/storage/MapData$MapInfo entityplayerObj:L field_76209_b:L field_76210_c:L currentRandomNumber:I ticksUntilPlayerLocationMapUpdate:I lastPlayerLocationOnMap:L field_82569_d:I field_82570_i:Z mapDataObj:L
+net/minecraft/world/storage/MapStorage saveHandler:L loadedDataMap:L loadedDataList:L idCounts:L
+net/minecraft/world/storage/SaveFormatComparator fileName:L displayName:L lastTimePlayed:J sizeOnDisk:J requiresConversion:Z theEnumGameType:L hardcore:Z cheatsEnabled:Z
+net/minecraft/world/storage/SaveFormatOld savesDirectory:L
+net/minecraft/world/storage/SaveHandler logger:Ls worldDirectory:L playersDirectory:L mapDataDir:L initializationTime:J saveDirectoryName:L
+net/minecraft/world/storage/ThreadedFileIOBase threadedIOInstance:Ls threadedIOQueue:L writeQueuedCounter:J savedIOCounter:J isThreadWaiting:Z
+net/minecraft/world/storage/WorldInfo randomSeed:J terrainType:L generatorOptions:L spawnX:I spawnY:I spawnZ:I totalTime:J worldTime:J lastTimePlayed:J sizeOnDisk:J playerTag:L dimension:I levelName:L saveVersion:I raining:Z rainTime:I thundering:Z thunderTime:I theGameType:L mapFeaturesEnabled:Z hardcore:Z allowCommands:Z initialized:Z theGameRules:L additionalProperties:L
+net/minecraftforge/oredict/RecipeSorter craftingManager:L

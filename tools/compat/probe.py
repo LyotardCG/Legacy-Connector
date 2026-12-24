@@ -2,7 +2,7 @@
 """Link probe: translates a directory of legacy mod jars offline (no game) and adds the result to docs/data/mods.json,
 like the Sinytra Connector compatibility checker does for Fabric.
 
-usage: probe.py <jar-dir> [--mc 1.2.5|1.7.2|1.7.10|1.11.2|1.12.2|1.16.5|1.17.1|1.18.2|1.19.2|1.20.1] [--date YYYY-MM-DD] [--version <layer version>] [--json out.json] [--dry-run] [--no-history] [--fail-on-regression]
+usage: probe.py <jar-dir> [--mc 1.2.5|1.3.2|1.7.2|1.7.10|1.8.9|1.9.4|1.10.2|1.11.2|1.12.2|1.15.2|1.16.5|1.17.1|1.18.2|1.19.2|1.20.1] [--date YYYY-MM-DD] [--version <layer version>] [--json out.json] [--dry-run] [--no-history] [--fail-on-regression]
        probe.py --from-json probe.json [...]     (convert an earlier run without translating again)
 
 The jars are only read (test-mods/ stays gitignored, never commit or redistribute them); only results are written.
@@ -16,8 +16,8 @@ All jars are translated as ONE mod set so mods that extend each other link. Per 
   gap_dep     a required dependency mod is not in the set            -> "fails", or "loads" when the jar links apart from that
   obsolete    engine patch with nothing to do on 1.21.1 -> not listed
   engine      an engine/performance mod the layer never hosts (loader/.../engine-mods.tsv, any version) -> status "engine", in no percentage
-  native      1.20.1 only (native_lookup.NATIVE_MC): a NeoForge 1.21.1 version of the mod exists (Modrinth, cached in tools/compat/native-modrinth.tsv)
-              -> status "native" ("Use the native 1.21.1 version"), in no percentage; a better-sourced rating is kept and only gets the nativeUrl hint
+  native      no longer a category (since 2026-12-21): a mod with a NeoForge 1.21.1 version (Modrinth, cached in tools/compat/native-modrinth.tsv) is rated by
+              its own link result like the rest and gets the nativeUrl hint; older runs in probe.json still carry "native" counts
   soft        1.20.1 only: unresolved references that all sit where nothing runs (classes no @Mod/mixin class reaches, or optional integrations that are
               off; tools/compat/soft_links.py, the layer's SoftLink1201 stand-ins throw only when executed) -> status "loads" with a note
 --mc 1.20.1 (Forge 1.20.1 jars, remapped in place onto NeoForge 1.21.1) has no shim to link against: it runs ./gradlew gap1201 (loader tools Gap1201: SRG to
@@ -28,7 +28,8 @@ A probe proves "translates and links", never "works in game": entries get source
 maintainer, client and corpus entries (a real run of the same mod always wins) and which never overwrites them.
 Every run is also appended to docs/data/probe.json (counts + per-mod list), which the pie chart page docs/probe.html shows.
 """
-import argparse, datetime, glob, json, os, pathlib, re, subprocess, sys, tempfile, zipfile
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
+import argparse, datetime, glob, io, json, os, pathlib, re, subprocess, sys, tempfile, zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import compact_mods, engine_mods, load_path, native_lookup, soft_links  # noqa: E402
@@ -51,6 +52,19 @@ def old_zip_era(mc):
     return mc.startswith("b") or mc.split(".")[:2] in (["1", "2"], ["1", "3"], ["1", "4"], ["1", "5"], ["1", "6"])
 
 
+def scratch_dir(prefix):
+    """A scratch folder for one run (translated jars: gigabytes for a large set) under LEGACYCONNECTOR_TMP when set (the root the Gradle tools use,
+    e.g. H:/legacyconnector-temp), else the system temp folder; deleted when the script ends, also after sys.exit, unless LEGACYCONNECTOR_TMP_KEEP=1."""
+    import atexit, shutil
+    root = os.environ.get("LEGACYCONNECTOR_TMP") or None
+    if root:
+        os.makedirs(root, exist_ok=True)
+    d = pathlib.Path(tempfile.mkdtemp(prefix=prefix, dir=root))
+    if not os.environ.get("LEGACYCONNECTOR_TMP_KEEP"):
+        atexit.register(shutil.rmtree, d, True)
+    return d
+
+
 def run_probe(jar_dir, out, zips=False, mc="", only=""):
     jars = sorted(pathlib.Path(jar_dir).rglob("*.jar"))
     if zips:   # Beta and 1.2.5-1.6.4 mods came as .zip files (ModLoader and early Forge mods)
@@ -60,7 +74,7 @@ def run_probe(jar_dir, out, zips=False, mc="", only=""):
     if not jars:
         sys.exit(f"no jars in {jar_dir}")
     # -PlegacyJar is a comma-separated list: a jar whose name contains a comma is probed through a symlink with a safe name
-    safe = pathlib.Path(tempfile.mkdtemp(prefix="probe-links-"))
+    safe = scratch_dir("probe-links-")
     for i, j in enumerate(jars):
         if "," in str(j):
             link = safe / f"{i}-{j.name.replace(',', '_')}"
@@ -72,7 +86,7 @@ def run_probe(jar_dir, out, zips=False, mc="", only=""):
         listing.write_text(chr(10).join(map(str, jars)), encoding="utf-8")
         jar_arg = "@" + str(listing)
     cmd = [str(ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")), "-q", "checkLegacyMod", f"-PlegacyJar={jar_arg}", f"-PcheckJson={out}"]
-    if mc == "1.2.5":   # 1.2.5 jars are hosted through the 1.4.7 chain after the Calamus/Feather join (docs/wiki/Legacy-1.2.5.md)
+    if mc in ("1.2.5", "1.3.2"):   # 1.2.5 and 1.3.2 jars are hosted through the 1.4.7 chain after the Calamus/Feather join (docs/wiki/Legacy-1.2.5.md)
         cmd.append("-Pmappings125")
     print(f"probing {len(jars)} jar(s) as one mod set ...", flush=True)
     r = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -169,6 +183,71 @@ def not_translated(jar):
     return ""
 
 
+def _lang_provider_manifest(data):
+    """FMLModType: LANGPROVIDER in a jar manifest (LegacyModLocator.langProviderManifest)."""
+    for line in data.decode("utf-8", "replace").splitlines():
+        k, _, v = line.partition(":")
+        if k.strip() == "FMLModType" and v.strip() == "LANGPROVIDER":
+            return True
+    return False
+
+
+def _nested_lang_provider(z, depth):
+    for n in z.namelist():
+        if n == "META-INF/MANIFEST.MF" and _lang_provider_manifest(z.read(n)):
+            return True
+        if depth < 3 and n.startswith("META-INF/jarjar/") and n.endswith(".jar"):
+            try:
+                with zipfile.ZipFile(io.BytesIO(z.read(n))) as inner:
+                    if _nested_lang_provider(inner, depth + 1):
+                        return True
+            except Exception:
+                continue
+    return False
+
+
+def language_provider(jar):
+    """A Forge-era FML language provider (FMLModType LANGPROVIDER, in the jar or nested under META-INF/jarjar/: Kotlin for Forge 4.x, Scalable Cats Force).
+    NeoForge 1.21.1 has no such mod type: the game claims the jar without loading it (LegacyModLocator.forgeLanguageProvider) and the mods written for that
+    language run on the provider's NeoForge 1.21.1 build (Forge1201Holdbacks), so the jar's own link result says nothing. A neoforge.mods.toml jar is not one."""
+    try:
+        with zipfile.ZipFile(jar) as z:
+            if "META-INF/neoforge.mods.toml" in z.namelist():
+                return False
+            return _nested_lang_provider(z, 0)
+    except Exception:
+        return False
+
+
+MOD_DEFECTS = ROOT / "tools" / "compat" / "mod-defects.tsv"
+
+
+def mod_defects():
+    """{(mc, mod id): {symbol: proof}} of tools/compat/mod-defects.tsv: unresolved references proven to fail on real Forge too (the mod's own defect)."""
+    out = {}
+    if not MOD_DEFECTS.exists():
+        return out
+    for line in MOD_DEFECTS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) >= 4:
+            out.setdefault((f[0], f[1].lower()), {})[f[2]] = f[3]
+    return out
+
+
+def annotate_mod_defects(rec, table=None):
+    """The proven mod-own defects among a record's unresolved references, as rec["modDefects"] (symbol: proof). The rating is not changed."""
+    table = mod_defects() if table is None else table
+    found = {}
+    for m in rec.get("mods") or []:
+        rows = table.get((rec.get("mc", ""), m["id"].lower()), {})
+        found.update({s: p for s, p in rows.items() if s in (rec.get("missing") or [])})
+    if found:
+        rec["modDefects"] = found
+    return rec
+
+
 def dotted(kind, sym):
     """A gap report symbol (internal names, descriptors) as the dotted name probe.py classifies by prefix."""
     if kind != "class":
@@ -183,6 +262,7 @@ FORWARD_GAP_TASKS = {
     "1.18.2": "gap1182",
     "1.17.1": "gap1171",
     "1.16.5": "gap1165",
+    "1.15.2": "gap1152",
 }
 
 
@@ -192,12 +272,14 @@ def run_gap1201(jar_dir, out, keep_detail=None, mc="1.20.1"):
     jars = sorted(pathlib.Path(jar_dir).glob("*.jar"))   # as the gradle task does: top level only (a pack's .connector/ holds Sinytra's remapped Fabric jars)
     if not jars:
         sys.exit(f"no jars in {jar_dir}")
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix=f"{task}-"))
+    tmp = scratch_dir(f"{task}-")
     report = tmp / f"{task}.txt"
     listing = tmp / "targets.txt"   # "@file": the target list is longer than the Windows command line
     listing.write_text(gap1201_targets(), encoding="utf-8")
     cmd = [str(ROOT / ("gradlew.bat" if sys.platform == "win32" else "gradlew")), "-q", task, f"-PtargetJars=@{listing.as_posix()}",
            f"-PgapJars={pathlib.Path(jar_dir).resolve()}", f"-PgapReport={report}", "-Pgap.translate=true"]
+    if os.environ.get("GAP_HEAP"):   # e.g. 8g: 480 jars did not fit the task's 3g default on the CI runner (OutOfMemoryError, 2026-12-14: no 1.20.1 result)
+        cmd.append("-Pgap.heap=" + os.environ["GAP_HEAP"])
     if os.environ.get("GAP1201_ASSUME_NATIVE"):   # e.g. mcjty/theoneprobe/api/,dev/emi/emi/api/,me/shedaniel/rei/ : API packages of libraries the pack gets as native 1.21.1 builds
         cmd.append("-Pgap.assumeNative=" + os.environ["GAP1201_ASSUME_NATIVE"])   # the report is of the jars AFTER the layer (facades, library bridges, renames)
     translated = os.environ.get("GAP1201_TRANSLATED_DIR") or str(tmp / "translated")   # the translated jars (what the layer leaves): the soft/hard scan reads them,
@@ -227,6 +309,16 @@ def records_1201(jars, detail, out, keep_detail=None, translated=None, mc="1.20.
             symbols.setdefault(jar, []).append((k, sym.replace(".", "/") if k == "class" else sym))
     soft_rows = []
     records = []
+    # jars the loader's EngineSignature flags as likely engine/performance mods (written by the gap tool beside the detail file): a flag for the
+    # maintainer, the jar keeps its result; annotate_engine drops it for jars the engine list already names
+    suspects = {}
+    engine_file = detail.with_name(detail.name.replace(".detail.tsv", ".engine.tsv"))
+    if engine_file != detail and engine_file.exists():
+        for line in engine_file.read_text(encoding="utf-8").splitlines():
+            if "\t" in line:
+                jar, why = line.split("\t", 1)
+                suspects[jar] = why
+    defects = mod_defects()
     for j in jars:
         with zipfile.ZipFile(j) as z:
             classes = sum(1 for n in z.namelist() if n.endswith(".class"))
@@ -235,13 +327,15 @@ def records_1201(jars, detail, out, keep_detail=None, translated=None, mc="1.20.
         miss.sort(key=lambda m: (not m.startswith(("net.minecraftforge.", "net.neoforged.", "net.minecraft.", "com.mojang.")), m))
         info = mod_info(j)
         rec = {"jar": j.name, "mc": mc, "mods": info, "classes": classes, "synthesizedMembers": 0, "references": refs.get(j.name, 0)}
+        if j.name in suspects:
+            rec["engineSuspect"] = suspects[j.name]
         lookup = NATIVE["lookup"]
         if lookup and mc in native_lookup.NATIVE_MC:   # is there a native NeoForge 1.21.1 version of this mod? (cached answers, one request at a time otherwise)
             row = lookup(j, info[0]["id"] if info else "")
             if row and row["native"]:
                 rec["hasNative"] = True
                 rec["nativeUrl"] = native_lookup.url_of(row)
-        if info and all(m["id"].lower() in native_libraries() for m in info):
+        if (info and all(m["id"].lower() in native_libraries() for m in info)) or language_provider(j):
             rec["result"] = "obsolete"   # a library with a native 1.21.1 build of the same mod id: the layer skips this jar (NativeLibraries1201), the native build is what runs
             rec["hasNative"] = True
             rec["nativeLibrary"] = True
@@ -262,12 +356,17 @@ def records_1201(jars, detail, out, keep_detail=None, translated=None, mc="1.20.
                     rec["loadPathSymbols"] = [f"{x.replace('/', '.')} (in {holders[next(kk for kk in holders if kk[1] == x)][0][0].replace('/', '.').rsplit('.', 1)[-1]})" for x in onload[:5]]
                 except Exception as e:
                     print(f"  load-path scan of {j.name} failed: {e}", flush=True)
+                dead_code = sorted(dotted(sym["k"], sym["s"]) for sym in entry["syms"] if sym.get("deadPrivate"))
+                if dead_code:
+                    rec["deadCode"] = dead_code   # held only by private methods nothing in the jar reaches: a note, the rating stays
                 for sym in entry["syms"]:
                     soft_rows.append((j.name, sym["k"], sym["s"], sym["area"], sym["dep"], sym["holderClass"], "hard" if soft_links.sym_is_hard(sym, entry["deps"]) else "soft"))
             except Exception as e:   # unreadable jar: no verdict, it keeps the plain "unresolved" rating
                 print(f"  soft scan of {j.name} failed: {e}", flush=True)
         else:
             rec["result"] = "links"
+        if rec.get("result") == "unresolved":
+            annotate_mod_defects(rec, defects)
         audit_file = pathlib.Path(translated) / (j.name + ".audit.json") if translated else None
         if audit_file and audit_file.exists() and rec.get("result") != "obsolete":   # the translation audit gap1201 wrote beside the translated jar (not for jars the layer skips)
             try:
@@ -307,15 +406,33 @@ def annotate_engine(records):
                 rec["engine"] = row["id"]
                 rec["engineReplacement"] = row["replacement"]
                 rec["engineReason"] = row["reason"]
+        if rec.get("engine"):
+            rec.pop("engineSuspect", None)
+    suspects = [r for r in records if r.get("engineSuspect")]
+    if suspects:   # the maintainer's worklist: add the real engine mods to loader/.../engine-mods.tsv (client conveniences stay off it)
+        print(f"engine suspects (not on engine-mods.tsv; still loaded): {len(suspects)}")
+        for r in suspects:
+            print(f"  {r['jar']}: {r['engineSuspect']}")
+
+
+def result_counts(records):
+    """Jars per result for the run's summary line; an engine mod counts as "engine" whatever its link result (it is never hosted, as on the site)."""
+    counts = {}
+    for r in records:
+        k = "engine" if r.get("engine") else r["result"]
+        counts[k] = counts.get(k, 0) + 1
+    return counts
 
 
 def kind(rec):
     """The category a record counts as: links, stubs (links but largely placeholders), soft (1.20.1: unresolved only in code that never runs),
-    gap_shim / gap_mod / gap_lib, obsolete, and the two that are in no percentage: engine (never hosted by design) and native (a 1.21.1 version exists)."""
+    gap_shim / gap_mod / gap_lib, obsolete, and engine (never hosted by design, in no percentage). A mod that also has a native NeoForge 1.21.1 build is
+    rated by its own link result like every other mod (maintainer, 2026-12-21; it used to be left out as "native") and only carries the nativeUrl hint; the
+    1.20.1 libraries the layer itself skips for their native build (nativeLibrary) are the only records still counted as "native"."""
     if rec.get("engine"):
         return "engine"
-    if rec.get("hasNative") and rec["result"] in ("links", "unresolved", "obsolete"):
-        return "native"
+    if rec.get("nativeLibrary"):
+        return "native"   # the layer itself skips this library jar for its native 1.21.1 build: there is no link result to rate
     if rec["result"] == "unresolved" and rec.get("soft"):
         return "soft"
     if rec["result"] == "links":
@@ -347,7 +464,7 @@ def asset_note(rec):
     return f" Resource check: {a['layer']} model/texture reference(s) are missing after translation (rendering may show missing textures or models), e.g. " + "; ".join(ex) + "."
 
 
-PLACEHOLDER_HEAVY = ("1.2.5",)   # versions whose "links" is only a weak signal: the join to 1.4.7 leaves many game members as empty synthesized stubs
+PLACEHOLDER_HEAVY = ("1.2.5", "1.3.2")   # versions whose "links" is only a weak signal: the join to 1.4.7 leaves many game members as empty synthesized stubs
 
 
 def stub_note(rec):
@@ -379,7 +496,8 @@ def note_links(rec, layer):
     if k == "soft":
         off = ", ".join(rec.get("softOff") or []) or "optional integrations"
         return (f"{base}starts: its {rec.get('unresolved', 0)} unresolved reference(s) sit only in code that nothing runs at startup "
-                f"(optional integrations that are off: {off}; the layer's stand-ins throw only if that code is used). The game was not started: this is a structural verdict, not a play test.")
+                f"(optional integrations that are off: {off}; the layer's stand-ins throw only if that code is used). The game was not started: this is a structural verdict, not a play test."
+                + unresolved_notes(rec))
     if k in ("links", "stubs"):
         stubs = rec.get("synthesizedMembers", 0)
         text = f"{base}translates offline and everything it uses exists ({rec.get('classes', 0)} classes)."
@@ -402,6 +520,18 @@ def note_links(rec, layer):
     text = f"{base}{GAP_TEXT.get(k, 'has missing pieces')}: {miss}{more}."
     if rec.get("loadPath"):   # 1.20.1: unresolved references that run while the game loads (static initializers, constructors, registration, setup events)
         text += f" {rec['loadPath']} of them sit on the load path and stop the mod from loading: {', '.join(rec.get('loadPathSymbols', []))}."
+    return text + unresolved_notes(rec)
+
+
+def unresolved_notes(rec):
+    """The notes on single unresolved references, for any rating: proven mod defects (tools/compat/mod-defects.tsv) and dead code."""
+    text = ""
+    for sym, proof in (rec.get("modDefects") or {}).items():
+        text += f" Not a layer gap ({sym.rsplit('.', 1)[-1]}, the mod's own defect): {proof}."
+    dead = rec.get("deadCode") or []
+    if dead:
+        text += (f" Dead code ({', '.join(x.rsplit('.', 1)[-1] for x in dead[:5])}{' ...' if len(dead) > 5 else ''}): held only by private methods that nothing"
+                 " in the jar calls (no call, method handle, lambda or name in a string); the rating does not count on it.")
     return text
 
 
@@ -425,13 +555,15 @@ def merge(records, mc, date, layer):
                 continue
             existing = listed.get(key, [])
             if any(e.get("source") != "probe" for e in existing) and k != "engine":
-                if k == "native" and rec.get("nativeUrl"):   # a better rating stays; the mod only gets the hint that a native version exists
+                if rec.get("nativeUrl"):   # a better rating stays; the mod only gets the hint that a native version exists
                     existing[0]["nativeUrl"] = rec["nativeUrl"]
                 skipped += 1   # a maintainer, client or corpus result is better than a link probe
                 continue
             entry = {"name": name, "version": (m.get("version") or "").strip(), "mc": mc, "source": "probe", "date": date,
                      "status": status, "notes": note(rec, layer)}
-            if k == "native" and rec.get("nativeUrl"):
+            if m.get("source") == "coremod container":   # a coremod jar without @Mod: FML listed its plugin's mod container as the mod
+                entry["notes"] = ((entry["notes"] or "") + " Listed by its coremod's mod container (no @Mod).").strip()
+            if rec.get("nativeUrl"):   # a hint beside the rating: a native 1.21.1 build also exists
                 entry["nativeUrl"] = rec["nativeUrl"]
             if k == "engine":   # wins over a probe/corpus result on the site, not over a rating that says it works when hosted (docs/assets/site.js)
                 existing = [e for e in existing if e.get("source") == "probe"]
@@ -651,6 +783,8 @@ def main():
     ap.add_argument("--no-native", action="store_true", help="native 1.21.1 versions: use only the cached answers of tools/compat/native-modrinth.tsv, no Modrinth request")
     ap.add_argument("--refresh-native", action="store_true", help="ask Modrinth again for every jar and rewrite tools/compat/native-modrinth.tsv")
     ap.add_argument("--only", default="", help="regex on the archive file name: probe only those (a mod family alone, e.g. --only buildcraft)")
+    ap.add_argument("--resolve-deps", type=int, default=0, metavar="ROUNDS", help="after the probe, download the mods it found missing (declared mod ids, other mods' API packages; "
+                    "tools/compat/resolve_probe_deps.py, Modrinth) and probe again, up to ROUNDS times, so no mod is rated by another mod's absence")
     a = ap.parse_args()
     NATIVE["lookup"] = native_lookup.Lookup(online=not a.no_native, refresh=a.refresh_native) if a.mc in native_lookup.NATIVE_MC else None
     if a.from_json:
@@ -659,21 +793,38 @@ def main():
         path = a.json or tempfile.mktemp(suffix=".json")
         if a.mc in FORWARD_GAP_TASKS and a.detail_in:
             records_1201(sorted(pathlib.Path(a.jar_dir).glob("*.jar")), a.detail_in, path, a.detail, a.translated_dir, mc=a.mc)
-        elif a.mc in FORWARD_GAP_TASKS:
-            run_gap1201(a.jar_dir, path, a.detail, mc=a.mc)
         else:
-            run_probe(a.jar_dir, path, zips=old_zip_era(a.mc), mc=a.mc, only=a.only)
+            def probe_once():
+                if a.mc in FORWARD_GAP_TASKS:
+                    run_gap1201(a.jar_dir, path, a.detail, mc=a.mc)
+                else:
+                    run_probe(a.jar_dir, path, zips=old_zip_era(a.mc), mc=a.mc, only=a.only)
+            probe_once()
+            for round_no in range(a.resolve_deps):   # missing mods: fetch them and probe again; stops as soon as a round finds nothing new
+                r = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name("resolve_probe_deps.py")), a.mc, str(a.jar_dir), path],
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                print(r.stdout.rstrip(), flush=True)
+                last = (r.stdout.strip().splitlines() or [""])[-1]
+                added = int(last.split()[1]) if r.returncode == 0 and last.startswith("resolved ") else 0
+                if not added:
+                    break
+                print(f"dependency round {round_no + 1}: {added} jar(s) added, probing again", flush=True)
+                probe_once()
     else:
         ap.error("jar directory or --from-json required")
     records = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-    if a.mc == "1.2.5":   # 1.2.5 jars are hosted through the 1.4.7 chain, so checkLegacyMod labels them 1.4.7: they are 1.2.5 results
+    if a.mc in ("1.2.5", "1.3.2"):   # 1.2.5 and 1.3.2 jars are hosted through the 1.4.7 chain, so checkLegacyMod labels them 1.4.7: they are results of the probed version
         for r in records:
             if r.get("mc") == "1.4.7":
-                r["mc"] = "1.2.5"
-    if a.mc == "1.11.2":   # 1.11.2 jars are hosted as 1.12.2 (docs/wiki/Legacy-1.11.2.md): the link check labels them 1.12.2, they are 1.11.2 results
+                r["mc"] = a.mc
+    if a.mc in ("1.11.2", "1.10.2", "1.9.4"):   # 1.9.4, 1.10.2 and 1.11.2 jars are hosted as 1.12.2 (docs/wiki/Legacy-1.11.2.md): the link check labels them 1.12.2, they are 1.11.2 results
         for r in records:
             if r.get("mc") == "1.12.2":
-                r["mc"] = "1.11.2"
+                r["mc"] = a.mc
+    if a.mc == "1.8.9":   # 1.8.9 jars are hosted as 1.12.2 through the forward chain (docs/wiki/Legacy-1.8.9.md): the link check labels them 1.12.2, they are 1.8.9 results
+        for r in records:
+            if r.get("mc") == "1.12.2":
+                r["mc"] = "1.8.9"
     if a.mc == "1.7.2":   # 1.7.2 jars are hosted on the 1.7.10 shim, so checkLegacyMod labels them 1.7.10: they are 1.7.2 results (docs/wiki/Legacy-1.7.2.md)
         for r in records:
             if r.get("mc") == "1.7.10":
@@ -687,10 +838,10 @@ def main():
             print(f"audit worklist: {len(mods)} mods -> docs/data/audit-worklist-{a.mc}.tsv")
     if NATIVE["lookup"]:
         NATIVE["lookup"].save()
-    counts = {}
-    for r in records:
-        counts[r["result"]] = counts.get(r["result"], 0) + 1
+    counts = result_counts(records)
     print("jars:", ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
+    if a.json and a.jar_dir and not a.from_json:   # the --json file is read again (--from-json, reports): it holds the engine verdict the site uses
+        pathlib.Path(path).write_text(json.dumps(records, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     data, added, refreshed, skipped = merge(records, a.mc, a.date, a.version)
     print(f"{added} added, {refreshed} refreshed, {skipped} kept (better source), {len(data['mods'])} total")
     if not a.dry_run and (added or refreshed):

@@ -52,7 +52,7 @@ public final class OptionTooltips1192 {
     }
 
     /** 1.19.2 tooltip lines (formatted sequences) as one component, a line break between them. */
-    static Component text(List<?> lines) {
+    public static Component text(List<?> lines) {
         MutableComponent out = Component.empty();
         boolean first = true;
         for (Object line : lines) {

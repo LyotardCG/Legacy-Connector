@@ -1,0 +1,39 @@
+# #128 Portal Gun: what the player places and then breaks comes back exactly once. The radio (an entity: hit by the player, it drops itself in
+# attackEntityFrom on the server) and the aerial faith plate (a block: the client's predicted break, then the server player's, as a finished
+# mining does; the mod drops it in breakBlock on the server only, quantityDropped is 0). PLACED: inventory and the block after placing;
+# AFTER: after the break and a walk over the spot; GROUND: item entities left on either side (none: everything was picked up).
+mods: 1.7.10 iChunUtil-4.2.3
+mods: 1.7.10 PortalGun-4.0.0-beta-6-fix-1
+cmd /fill -8 148 -4 8 148 12 minecraft:stone
+cmd /fill -8 149 -4 8 160 12 minecraft:air
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /gamerule doMobSpawning false
+cmd /difficulty peaceful
+cmd /gamemode survival
+cmd /clear @s
+expect ^ITEMS :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var o=[];R.ITEM.keySet().forEach(function(k){var s=String(k);if(/^portalgun:/.test(s))o.push(s);});var r="ITEMS "+o.length+" "+o.join(",");log.info(r);return r;})()
+expect ^GIVEN 2 :: (function(){var r="";server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var RL=Java.type("net.minecraft.resources.ResourceLocation");var IS=Java.type("net.minecraft.world.item.ItemStack");var p=server.getPlayerList().getPlayers().get(0);var names=["portal_radio","aerialfaithplate"];var o=[];for(var i=0;i<names.length;i++){var it=R.ITEM.get(RL.parse("portalgun:"+names[i]));if(it!=null){p.getInventory().setItem(o.length,new IS(it,1));o.push(names[i]);}}r="GIVEN "+o.length+" "+o.join(",");});log.info(r);return r;})()
+slot 0
+useat 0 148 3
+wait 10
+expect ^PLACED0 :: (function(){var p=server.getPlayerList().getPlayers().get(0);var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var inv=p.getInventory();var o=[];for(var i=0;i<36;i++){var s=inv.getItem(i);if(!s.isEmpty())o.push(String(R.ITEM.getKey(s.getItem())).replace("portalgun:","")+"x"+s.getCount());}var b=String(R.BLOCK.getKey(server.overworld().getBlockState(new (Java.type("net.minecraft.core.BlockPos"))(0,149,3)).getBlock()));var r="PLACED0 "+o.join(",")+" at="+b;log.info(r);return r;})()
+expect ^HIT :: (function(){var AABB=Java.type("net.minecraft.world.phys.AABB");var box=new AABB(-3,147,0,4,153,7);var o=[];var it=mc.level.getEntities(null,box).iterator();var tgt=null;while(it.hasNext()){var e=it.next();if(e===mc.player)continue;var k=String(Java.type("net.minecraft.core.registries.BuiltInRegistries").ENTITY_TYPE.getKey(e.getType()));o.push(k);if(tgt==null&&/portalgun/.test(k))tgt=e;}if(tgt!=null){mc.gameMode.attack(mc.player,tgt);mc.player.swing(Java.type("net.minecraft.world.InteractionHand").MAIN_HAND);}var r="HIT "+(tgt==null?"none":"yes")+" near="+o.join(",");log.info(r);return r;})()
+wait 10
+cmd /tp @s 0.5 149 3.5 0 26
+wait 30
+cmd /tp @s 0.5 149 0.5 0 0
+expect ^AFTER0 (?!.*x[2-9])portal_radiox1 :: (function(){var p=server.getPlayerList().getPlayers().get(0);var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var inv=p.getInventory();var o=[];for(var i=0;i<36;i++){var s=inv.getItem(i);if(!s.isEmpty())o.push(String(R.ITEM.getKey(s.getItem())).replace("portalgun:","")+"x"+s.getCount());}var b=String(R.BLOCK.getKey(server.overworld().getBlockState(new (Java.type("net.minecraft.core.BlockPos"))(0,149,3)).getBlock()));var r="AFTER0 "+o.join(",")+" at="+b;log.info(r);return r;})()
+slot 1
+useat 0 148 3
+wait 10
+expect ^PLACED1 :: (function(){var p=server.getPlayerList().getPlayers().get(0);var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var inv=p.getInventory();var o=[];for(var i=0;i<36;i++){var s=inv.getItem(i);if(!s.isEmpty())o.push(String(R.ITEM.getKey(s.getItem())).replace("portalgun:","")+"x"+s.getCount());}var b=String(R.BLOCK.getKey(server.overworld().getBlockState(new (Java.type("net.minecraft.core.BlockPos"))(0,149,3)).getBlock()));var r="PLACED1 "+o.join(",")+" at="+b;log.info(r);return r;})()
+expect ^BROKE :: (function(){var BP=Java.type("net.minecraft.core.BlockPos");var pos=new BP(0,149,3);var c=mc.gameMode.destroyBlock(pos);var r="";server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);r="BROKE client="+c+" server="+p.gameMode.destroyBlock(pos);});log.info(r);return r;})()
+wait 10
+cmd /tp @s 0.5 149 3.5 0 26
+wait 30
+cmd /tp @s 0.5 149 0.5 0 0
+expect ^AFTER1 (?!.*x[2-9]).*aerialfaithplatex1.* at=minecraft:air :: (function(){var p=server.getPlayerList().getPlayers().get(0);var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var inv=p.getInventory();var o=[];for(var i=0;i<36;i++){var s=inv.getItem(i);if(!s.isEmpty())o.push(String(R.ITEM.getKey(s.getItem())).replace("portalgun:","")+"x"+s.getCount());}var b=String(R.BLOCK.getKey(server.overworld().getBlockState(new (Java.type("net.minecraft.core.BlockPos"))(0,149,3)).getBlock()));var r="AFTER1 "+o.join(",")+" at="+b;log.info(r);return r;})()
+expect ^GROUND server=0 client=0 :: (function(){var AABB=Java.type("net.minecraft.world.phys.AABB");var IE=Java.type("net.minecraft.world.entity.item.ItemEntity");var box=new AABB(-8,147,-4,8,160,12);var sv=server.overworld().getEntitiesOfClass(IE.class,box).size();var cl=mc.level.getEntitiesOfClass(IE.class,box).size();var r="GROUND server="+sv+" client="+cl;log.info(r);return r;})()
+shot pg-after-break

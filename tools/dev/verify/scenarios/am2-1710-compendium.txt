@@ -1,0 +1,79 @@
+# #143: Ars Magica 2 (1.4.0.009, with AnimationAPI) in a client. Covers the four points of the report:
+# 1. picking up an Arcane Compendium unlocks "the secrets of the arcane" (server pickup event, chat line, unlock packets to the client);
+# 2. the compendium opens through the item, and a chapter shows its text (the reporter saw empty chapters);
+# 3. the creation animation: a book in an item frame beside liquid etherium, right-clicked, is watched by AM2's frame watcher on both
+#    sides (client: symbol particles flying into the frame, shot "frame-progress") and turns into a compendium;
+# 4. the ender boots: a sneaking jump flips gravity, decided on the client (LivingJumpEvent of the local player) and sent to the server.
+# 6 (added later): a 1.7.10 mob's own String getTexture() no longer overrides its renderer's texture (see part 6).
+# All four passed on the head this scenario was written on; no defect reproduced (the report was made on an older nightly).
+# Judge the shots: "chapter" shows the Foreword text on the left page, "frame-progress" shows white symbols around the framed book,
+# "frame-done" shows the compendium (purple cover) in the frame. Not checked: the camera's upside-down roll while flipped.
+mods: 1.7.10 1.7.10_AM2-1.4.0.009
+mods: 1.7.10 AnimationAPI-1.7.10
+wait 80
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 149 -0.5 0 20
+cmd /summon item ~ ~1 ~ {Item:{id:"arsmagica2:arcanecompendium",count:1},PickupDelay:0}
+wait 40
+expect ^chat .*You have unlocked the secrets of the arcane! :: (function(){var c=mc.gui.getChat();var f=c.getClass().getDeclaredField('allMessages');f.setAccessible(true);var l=f.get(c);var out=[];for(var i=0;i<l.size()&&i<4;i++)out.push(l.get(i).content().getString());return 'chat '+out.join(' || ');})()
+expect ^unlocked (1[0-9][0-9]|2[0-4][0-9])$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var AC=cl.loadClass('am2.lore.ArcaneCompendium');var inst=AC.getField('instance').get(null);var f=AC.getDeclaredField('compendium');f.setAccessible(true);var it=f.get(inst).values().iterator();var un=0;while(it.hasNext()){if(!it.next().isLocked())un++;}return 'unlocked '+un;}catch(x){return 'unlocked err '+x;}})()
+cmd /item replace entity @s weapon.mainhand with arsmagica2:arcanecompendium
+slot 0
+wait 10
+useitem
+wait 30
+expect ^screen am2.guis.GuiCompendiumIndex$ :: (function(){var s=mc.screen;if(s==null)return 'screen none';var f=s.getClass().getDeclaredFields();for(var i=0;i<f.length;i++){if(f[i].getName()=='legacy'){f[i].setAccessible(true);var v=f[i].get(s);return 'screen '+(v==null?null:v.getClass().getName());}}return 'screen '+s.getClass().getName();})()
+click 210 90
+wait 20
+expect ^screen am2.guis.GuiArcaneCompendium$ :: (function(){var s=mc.screen;if(s==null)return 'screen none';var f=s.getClass().getDeclaredFields();for(var i=0;i<f.length;i++){if(f[i].getName()=='legacy'){f[i].setAccessible(true);var v=f[i].get(s);return 'screen '+(v==null?null:v.getClass().getName());}}return 'screen '+s.getClass().getName();})()
+expect ^lines [1-9][0-9]* +Ars Magica began :: (function(){var s=mc.screen;var f=s.getClass().getDeclaredField('legacy');f.setAccessible(true);var g=f.get(s);var lf=g.getClass().getDeclaredField('lines');lf.setAccessible(true);var l=lf.get(g);return 'lines '+l.size()+' '+String(l.get(0)).substring(0,40);})()
+shot chapter
+expect ^closed$ :: (function(){mc.setScreen(null);return 'closed';})()
+cmd /clear @s
+cmd /setblock 0 149 3 minecraft:stone
+cmd /setblock 1 148 2 arsmagica2:liquidessence
+cmd /summon item_frame 0 149 2 {Facing:2,Item:{id:"minecraft:book",count:1}}
+wait 20
+expect ^interact SUCCESS :: (function(){try{var IF=Java.type('net.minecraft.world.entity.decoration.ItemFrame');var AABB=Java.type('net.minecraft.world.phys.AABB');var l=mc.level.getEntitiesOfClass(IF.class,new AABB(-5,140,-5,5,160,5));if(l.size()==0)return 'interact noframe';return 'interact '+mc.gameMode.interact(mc.player,l.get(0),Java.type('net.minecraft.world.InteractionHand').MAIN_HAND);}catch(x){return 'interact err '+x;}})()
+wait 40
+expect ^frames watched 2 client minecraft:book$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var AM=cl.loadClass('am2.AMCore');var p=AM.getField('proxy').get(null);var w=p.getClass().getField('itemFrameWatcher').get(p);var W=cl.loadClass('am2.ItemFrameWatcher');var wf=W.getDeclaredField('watchedFrames');wf.setAccessible(true);var n=wf.get(w).size();var IF=Java.type('net.minecraft.world.entity.decoration.ItemFrame');var AABB=Java.type('net.minecraft.world.phys.AABB');var l=mc.level.getEntitiesOfClass(IF.class,new AABB(-5,140,-5,5,160,5));return 'frames watched '+n+' client '+(l.size()>0?l.get(0).getItem().getItem():'none');}catch(x){return 'frames err '+x;}})()
+shot frame-progress
+wait 400
+expect ^frames watched 0 client arsmagica2:arcanecompendium$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var AM=cl.loadClass('am2.AMCore');var p=AM.getField('proxy').get(null);var w=p.getClass().getField('itemFrameWatcher').get(p);var W=cl.loadClass('am2.ItemFrameWatcher');var wf=W.getDeclaredField('watchedFrames');wf.setAccessible(true);var n=wf.get(w).size();var IF=Java.type('net.minecraft.world.entity.decoration.ItemFrame');var AABB=Java.type('net.minecraft.world.phys.AABB');var l=mc.level.getEntitiesOfClass(IF.class,new AABB(-5,140,-5,5,160,5));return 'frames watched '+n+' client '+(l.size()>0?l.get(0).getItem().getItem():'none');}catch(x){return 'frames err '+x;}})()
+shot frame-done
+# 5. the movement input place (EntityPlayerSP.onLivingUpdate right after MovementInput.updatePlayerMoveState): AM2 swaps the keys there; under its
+#    Scramble Synapses effect the forward key walks the player backward (facing north, z grows instead of shrinking).
+cmd /clear @s
+cmd /tp @s 0.5 149 -1.5 180 0
+wait 10
+expect ^scrambled arsmagica2:\S+$ :: (function(){var out='not run';server.executeBlocking(function(){try{var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var it=R.MOB_EFFECT.keySet().iterator();var key=null;while(it.hasNext()){var k=it.next();if(k.toString().toLowerCase().indexOf('scramble')>=0)key=k;}if(key==null){out='no effect';return;}var p=server.getPlayerList().getPlayers().get(0);var MEI=Java.type('net.minecraft.world.effect.MobEffectInstance');p.addEffect(new MEI(R.MOB_EFFECT.getHolder(key).get(),400));out='scrambled '+key;}catch(e){out='error '+e;}});return out;})()
+wait 10
+expect ^marked$ :: (function(){var S=Java.type('java.lang.System');S.setProperty('lc.am2z',''+mc.player.getZ());return 'marked';})()
+walk forward 10
+wait 5
+expect ^backward true :: (function(){var dz=mc.player.getZ()-parseFloat(Java.type('java.lang.System').getProperty('lc.am2z'));return 'backward '+(dz>0.5)+' dz '+dz.toFixed(2);})()
+cmd /effect clear @s
+cmd /item replace entity @s armor.feet with arsmagica2:enderboots
+cmd /gamemode survival
+wait 10
+expect ^flip client false server false$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var EP=cl.loadClass('am2.playerextensions.ExtendedProperties');var For=EP.getMethod('For',cl.loadClass('legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase'));var c=For.invoke(null,EB.wrap(mc.player)).getIsFlipped();var s=For.invoke(null,EB.wrap(server.getPlayerList().getPlayers().get(0))).getIsFlipped();return 'flip client '+c+' server '+s;}catch(x){var c=x;while(c.getCause&&c.getCause()!=null)c=c.getCause();return 'flip err '+c;}})()
+expect ^shift$ :: (function(){mc.options.keyShift.setDown(true);return 'shift';})()
+wait 5
+jump
+wait 10
+expect ^unshift$ :: (function(){mc.options.keyShift.setDown(false);return 'unshift';})()
+expect ^flip client true server true$ :: (function(){try{var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var EP=cl.loadClass('am2.playerextensions.ExtendedProperties');var For=EP.getMethod('For',cl.loadClass('legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase'));var c=For.invoke(null,EB.wrap(mc.player)).getIsFlipped();var s=For.invoke(null,EB.wrap(server.getPlayerList().getPlayers().get(0))).getIsFlipped();return 'flip client '+c+' server '+s;}catch(x){var c=x;while(c.getCause&&c.getCause()!=null)c=c.getCause();return 'flip err '+c;}})()
+cmd /gamemode creative
+# 6. a 1.7.10 entity with a String getTexture() of its own (AM2's mages: a domain-less path its renderer wraps in arsmagica2:) gets the
+#    texture its renderer's getEntityTexture names, not the 1.5.2 string-skin rule (which bound minecraft:textures/mobs/..., missing).
+#    Judge the shot "mage-skin": a robed dark mage to the front left, not the magenta-black missing texture.
+cmd /clear @s
+cmd /difficulty normal
+cmd /tp @s 0.5 149 -1.5 45 10
+expect ^mage spawned$ :: (function(){var out='not run';server.executeBlocking(function(){try{var B=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var sp=server.getPlayerList().getPlayers().get(0);var w=B.wrap(sp).getEntityWorld();var cl=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft').class.getClassLoader();var C=cl.loadClass('am2.entities.EntityDarkMage');var k=C.getConstructors();var e=null;for(var i=0;i<k.length;i++){if(k[i].getParameterCount()==1){e=k[i].newInstance(w);break;}}if(e==null){out='mage no constructor';return;}e.setLocationAndAngles(-2.5,149,1.5,225,0);out=w.spawnEntityInWorld(e)?'mage spawned':'mage refused';}catch(x){out='mage error '+x;}});log.info('am2skin '+out);return out;})()
+wait 40
+expect ^skin arsmagica2:textures/mobs/dark_mages/dark_mage_[0-9]+\.png exists true own false$ :: (function(){try{var EB=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge');var it=mc.level.entitiesForRendering().iterator();var e=null;while(it.hasNext()){var l=EB.wrap(it.next());if(l!=null&&l.getClass().getName()=='am2.entities.EntityDarkMage'){e=l;break;}}if(e==null)return 'mage none';var RM=Java.type('legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager');var r=RM.instance.getEntityRenderObject(e);if(r==null)return 'renderer none';var c=r.getClass();var mt=null;while(c!=null&&mt==null){var ms=c.getDeclaredMethods();for(var i=0;i<ms.length;i++){if(ms[i].getName()=='bindEntityTexture'&&ms[i].getParameterCount()==1){mt=ms[i];break;}}c=c.getSuperclass();}if(mt==null)return 'no bindEntityTexture';mt.setAccessible(true);mt.invoke(r,e);var t=Java.type('org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext').texture();var T=Java.type('org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152');var ex=t!=null&&!mc.getResourceManager().getResource(t).isEmpty();var out='skin '+t+' exists '+ex+' own '+T.namesOwnSkin(e.getClass());log.info('am2skin '+out);return out;}catch(x){return 'skin error '+x;}})()
+shot mage-skin
+logabsent binds the texture \S*dark_mage
+cmd /kill @e[type=!player]
+cmd /difficulty peaceful

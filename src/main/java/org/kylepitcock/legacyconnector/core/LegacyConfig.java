@@ -117,11 +117,15 @@ public final class LegacyConfig {
             # uses the current formula.
             combat.legacyArmor = true
 
-            # true (default): legacy weapons (swords, tools and any other item that deals damage, from 1.7.10 and older mods) hit as they did
-            # in the old game: full damage on every click, no attack cooldown or recharge bar, no sweep attack (the victim's own 10 tick
-            # invulnerability after a hit still limits the hit rate, as it did). Vanilla and modern items keep the current rules. false:
-            # legacy weapons swing at the bare hand's speed with the current recharge, as before this option existed. items.modernCombat = true
-            # wins over this: it gives legacy weapons the 1.9 cooldown (sword 1.6, pickaxe 1.2, axe and shovel 1.0) whatever this says.
+            # How legacy swords and tools (1.7.10 and older mods) fight. true (default): they follow the current game's combat, fitted the
+            # way 1.9 fitted vanilla's: an attack cooldown with the recharge bar (sword 1.6 attacks per second and 1 less damage, pickaxe 1.2,
+            # axe and shovel 1.0) and the sword's sweep attack. false: the old game's combat, see combat.legacyAttacks below.
+            items.modernCombat = true
+
+            # Only read while items.modernCombat = false. true (default): legacy weapons (swords, tools and any other item that deals damage,
+            # from 1.7.10 and older mods) hit as they did in the old game: full damage on every click, no attack cooldown or recharge bar, no
+            # sweep attack (the victim's own 10 tick invulnerability after a hit still limits the hit rate, as it did). Vanilla and modern
+            # items keep the current rules either way. false: legacy weapons swing at the bare hand's speed with the current recharge.
             combat.legacyAttacks = true
 
             # Names of legacy mod dimensions, comma separated modid:dimensionId:name entries: lotr:100:middle_earth makes LOTR's dimension 100
@@ -195,6 +199,15 @@ public final class LegacyConfig {
             # Minecraft 1.11.2 mods (mods/1.11.2/; translated as 1.12.2 with the 1.11.2 names and signatures; alpha). false runs such jars as plain
             # 1.12.2 (read by the loader at startup).
             versions.minecraft1112 = true
+            # Minecraft 1.10.2 mods (mods/1.10.2/; translated as 1.12.2 with the 1.11.2 and 1.10.2 names, signatures and null-as-empty ItemStack rules; alpha). false
+            # runs such jars as plain 1.12.2 (read by the loader at startup).
+            versions.minecraft1102 = true
+            # Minecraft 1.9.4 mods (mods/1.9.4/; 1.9, 1.9.2 and 1.9.4; translated as 1.12.2 with the 1.9.4 names and signatures; alpha). false runs such
+            # jars as plain 1.12.2 (read by the loader at startup).
+            versions.minecraft194 = true
+            # Minecraft 1.8.9 mods (mods/1.8.9/; 1.8 and 1.8.8 too; translated as 1.12.2 through the forward tables 1.8.9 to 1.12.2; alpha). false runs such jars as plain
+            # 1.12.2 (read by the loader at startup).
+            versions.minecraft189 = true
             # Minecraft 1.19.2 Forge mods (mods/1.19.2/; translated in place with the 1.19.2 to 1.20.1 tables, then as Forge 1.20.1 mods; alpha). false
             # translates such jars as if they were 1.20.1 jars, as before (read by the loader at startup; needs experimental.forge1201).
             versions.minecraft1192 = true
@@ -207,6 +220,9 @@ public final class LegacyConfig {
             # Minecraft 1.16.5 Forge mods (mods/1.16.5/; MCP names renamed to Mojang's, translated in place with the 1.16.5 to 1.17.1 tables, then
             # as Forge 1.17.1 mods; alpha). false leaves such jars alone (read by the loader at startup; needs experimental.forge1201).
             versions.minecraft1165 = true
+            # Minecraft 1.15.2 Forge mods (mods/1.15.2/; MCP names renamed to Mojang's, translated in place with the 1.15.2 to 1.16.5 tables, then
+            # as Forge 1.16.5 mods; alpha). false hands such jars to the 1.16.5 rule (read by the loader at startup; needs experimental.forge1201).
+            versions.minecraft1152 = true
             # A reference to a missing Minecraft 1.21.1 class, method or field no longer keeps a Forge 1.20.1 mod from loading; the
             # stand-in throws only when it runs (read by the loader at startup).
             experimental.forge1201.softlink = true
@@ -214,6 +230,10 @@ public final class LegacyConfig {
             # unit (own mod id, relocated packages) instead of being skipped. experimental.forge1201.sideBySideLibraries is an alias.
             # Per-library overrides: experimental.sideBySideLibraries.include / .exclude = comma separated mod ids (read by the loader at startup).
             experimental.sideBySideLibraries = true
+            # A 1.12.2 mod whose mod id a native 1.21.1 mod of the pack also holds (the same mod, ported) is not run and serves its 1.12.2 add-ons
+            # as the native mod's API library from where it is, answered with the native mod's content (native bridging; Twilight Forest has an
+            # adapter). false runs both copies and only reports the clash. The jar is not moved (read by the loader at startup).
+            experimental.nativeApiLibraries = true
 
             # Pack maker switches, read by the loader at startup.
             # Legacy mods to leave out entirely (their legacy ids, comma separated; the whole jar is skipped when all its mods are listed).
@@ -247,6 +267,10 @@ public final class LegacyConfig {
             # 1.12.2 mods can read and change blocks below y=0 (down to the modern world bottom): a quarry mines the deepslate layers. Off: 1.12's world floor at y=0
             # (a mod that indexes chunk sections with y>>4 then never sees a negative y).
             legacy.deepWorld1122 = true
+            # Java deserialization (ObjectInputStream) in hosted legacy mods may only read the JDK's value types, the mod's own classes and its
+            # dependencies' (a crafted stream naming another class can run code while it is read; old mods read such data from the network).
+            # enforce: refuse the rest (one warning per class); log: allow everything but report what would be refused; off: no filter.
+            legacy.deserializationFilter = enforce
             # The loader drops its translation tables after mod discovery (read by the loader at startup).
             perf.releaseLoaderData = true
             # One loading warning listing translated mods with unresolved references or heavy stub use, shown once per set of mods.
@@ -401,6 +425,14 @@ public final class LegacyConfig {
     /** {@code permissions.native.enabled} (on): legacy commands and 1.12.2 permission nodes are NeoForge permission nodes (LuckPerms, FTB Ranks). */
     public static boolean nativePermissions() {
         return bool("permissions.native.enabled", true);
+    }
+
+    /**
+     * {@code scripts.kubejs} (on): with KubeJS installed, legacy ZenScript files ({@code legacy-scripts/1.7.10}, {@code 1.12.2}) are translated
+     * to KubeJS server scripts and run by KubeJS (compat/kubejs), instead of being read as recipe data by core/scripts/LegacyScripts.
+     */
+    public static boolean kubeJsScripts() {
+        return bool("scripts.kubejs", true);
     }
 
     /** {@code tags.common.enabled} (on): common and vanilla category tags for legacy bosses, mobs, foods, tools, buckets and fluids. */
@@ -643,6 +675,22 @@ public final class LegacyConfig {
         return bool("oreDictionary.sameThings", false);
     }
 
+    /**
+     * {@code registry.overrides} (on): a legacy mod that registers its own object under a name vanilla holds (Forge 36-47 registry overrides, on by
+     * default there) takes that name and id, as on Forge (RegistryOverrides1201). Off: the vanilla entry stays and the mod's object is left out.
+     */
+    public static boolean registryOverrides() {
+        return bool("registry.overrides", true);
+    }
+
+    /**
+     * {@code registry.overrideStatics} (on): with an accepted block or item override, the {@code Blocks}/{@code Items} field that held the vanilla object
+     * holds the replacement, as Forge 43/47's vanilla object holders did. Off: the fields keep the vanilla object (it still answers its name and id).
+     */
+    public static boolean registryOverrideStatics() {
+        return bool("registry.overrideStatics", true);
+    }
+
     /** {@code combat.legacyArmor} (on): worn 1.7.10 armor pieces reduce damage by Forge 1.7.10's rule (see LegacyArmor1710). */
     public static boolean legacyArmor() {
         return bool("combat.legacyArmor", true);
@@ -650,7 +698,7 @@ public final class LegacyConfig {
 
     /**
      * {@code combat.legacyAttacks} (on): legacy weapons hit with the old game's rules, no attack cooldown (ItemBridge). Ignored while
-     * {@link #modernWeaponCombat()} is on.
+     * {@link #modernWeaponCombat()} is on, which is the default: the old combat is the opt-in ({@code items.modernCombat = false}).
      */
     public static boolean legacyAttacks() {
         return bool("combat.legacyAttacks", true);
@@ -893,10 +941,11 @@ public final class LegacyConfig {
 
     /**
      * {@code items.modernCombat}: legacy swords and tools join 1.21's attack cooldown as 1.9 fitted vanilla's (a sword swings at 1.6 and
-     * deals 1 less, pickaxes 1.2, shovels and axes 1.0). Off: they keep the bare-hand speed (no cooldown), as before.
+     * deals 1 less, pickaxes 1.2, shovels and axes 1.0). On by default since 0.6.1; off: {@link #legacyAttacks()} decides (the old game's
+     * combat without a cooldown, or the bare hand's speed).
      */
     public static boolean modernWeaponCombat() {
-        return bool("items.modernCombat", false);
+        return bool("items.modernCombat", true);
     }
 
     /**

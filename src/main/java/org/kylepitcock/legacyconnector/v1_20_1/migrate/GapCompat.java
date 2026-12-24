@@ -18,7 +18,6 @@ import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 /**
@@ -68,15 +67,6 @@ public final class GapCompat {
         return new net.minecraft.world.level.SpawnData(entity, rules, Optional.empty());
     }
 
-    /** The jigsaw piece constructor without the liquid settings 1.21 added (the default of the vanilla pools). */
-    public static net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece newPoolPiece(
-            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates,
-            net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement element, BlockPos pos, int groundLevelDelta,
-            net.minecraft.world.level.block.Rotation rotation, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
-        return new net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece(templates, element, pos, groundLevelDelta, rotation, box,
-                LiquidSettings.APPLY_WATERLOGGING);
-    }
-
     /** {@code Player.triggerRecipeCrafted(Recipe, List)}: 1.21.1 takes the holder (the recipe's id is looked up in the recipe manager). */
     public static void triggerRecipeCrafted(Player player, Recipe<?> recipe, List<ItemStack> items) {
         ResourceLocation id = RecipeCompat.getId(recipe);
@@ -117,29 +107,123 @@ public final class GapCompat {
         return entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
     }
 
-    /** {@code BlockState.isValidSpawn(level, pos, placementType, entityType)}: the placement type decides in 1.21.1 (the block rule is part of it). */
+    /**
+     * {@code BlockState.isValidSpawn(level, pos, placementType, entityType)} (Forge 40-47): the block's own override ({@link LegacySpawnRuleSource}),
+     * else Forge's default, the state's spawn predicate.
+     */
     public static boolean stateIsValidSpawn(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos,
             net.minecraft.world.entity.SpawnPlacementType type, net.minecraft.world.entity.EntityType<?> entityType) {
-        return type.isSpawnPositionOk(level, pos, entityType);
+        return blockIsValidSpawn(state.getBlock(), state, level, pos, type, entityType);
     }
 
-    /** {@code Block.isValidSpawn(state, level, pos, type, entityType)} (a super call): the block's own spawn predicate, vanilla's default for a plain block. */
+    /** {@code block.isValidSpawn(state, level, pos, placementType, entityType)}: the block's own override, else the state's spawn predicate. */
     public static boolean blockIsValidSpawn(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.entity.SpawnPlacementType type, net.minecraft.world.entity.EntityType<?> entityType) {
+        if (block instanceof LegacySpawnRuleSource own) return own.isValidSpawn(state, level, pos, type, entityType);
+        return state.isValidSpawn(level, pos, entityType);
+    }
+
+    /** {@code super.isValidSpawn(...)} inside an override: Forge's default, the state's spawn predicate. */
+    public static boolean blockIsValidSpawnDefault(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
             net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.entity.SpawnPlacementType type, net.minecraft.world.entity.EntityType<?> entityType) {
         return state.isValidSpawn(level, pos, entityType);
     }
 
-    /** {@code BlockState.getExpDrop(level, random, pos, fortune, silkTouch)}: asks the block without a breaker or tool. */
+    /** {@code BlockState.getExpDrop(level, random, pos, fortune, silkTouch)}: as {@link #expDrop}. */
     public static int stateExpDrop(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.LevelReader level,
             net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch) {
-        return level instanceof net.minecraft.world.level.LevelAccessor la ? state.getExpDrop(la, pos, null, null, net.minecraft.world.item.ItemStack.EMPTY) : 0;
+        return expDrop(state.getBlock(), state, level, pos, fortune, silkTouch);
     }
 
-    /** {@code Block.getExpDrop(state, level, random, pos, fortune, silkTouch)} (a super call): blocks drop no experience unless they override it. */
+    /**
+     * A legacy {@code getExpDrop(.., fortune, silkTouch)} question (Forge 1.16-1.20.1) asked of the block: NeoForge asks with the breaker's tool, so the block
+     * gets a tool carrying those enchantment levels ({@link #toolWith}), and the answer passes the enchantments' experience effects as the game's own break
+     * does ({@code EnchantmentHelper.processBlockExperience}: silk touch gives none, as Forge's blocks answered). Without a server level to run the
+     * effects in (a client level), silk touch answers 0 directly.
+     */
+    public static int expDrop(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.LevelReader level, BlockPos pos, int fortune, int silkTouch) {
+        return expDrop(null, block, state, level, pos, fortune, silkTouch);
+    }
+
+    /**
+     * {@code super.getExpDrop(state, level, .., pos, fortune, silkTouch)} inside a legacy override (Forge 1.16-1.20.1): Forge's answer of the game class
+     * the mod's block extends, asked the same way as {@link #expDrop}: no experience for a plain block, the ore's, spawner's or sculk block's own for
+     * those (Forge patched them to override it; NeoForge 1.21.1's classes answer the same through its {@code getExpDrop}, called on the game class
+     * without going back through the mod's bridged override).
+     */
+    public static int expDropAbove(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.LevelReader level, BlockPos pos, int fortune, int silkTouch) {
+        return expDrop(GAME_EXP_DROP.get(block.getClass()), block, state, level, pos, fortune, silkTouch);
+    }
+
+    private static int expDrop(java.lang.invoke.MethodHandle game, net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.LevelReader level, BlockPos pos, int fortune, int silkTouch) {
+        if (!(level instanceof net.minecraft.world.level.LevelAccessor accessor)) return 0;
+        ItemStack tool = toolWith(level.registryAccess(), fortune, silkTouch);
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        int xp;
+        if (game == null) {
+            xp = block.getExpDrop(state, accessor, pos, blockEntity, null, tool);
+        } else {
+            try {
+                xp = (int) game.invoke(block, state, accessor, pos, blockEntity, (net.minecraft.world.entity.Entity) null, tool);
+            } catch (RuntimeException | Error e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        if (accessor instanceof net.minecraft.world.level.ServerLevelAccessor server) {
+            return net.minecraft.world.item.enchantment.EnchantmentHelper.processBlockExperience(server.getLevel(), tool, xp);
+        }
+        return silkTouch > 0 ? 0 : xp;
+    }
+
+    /**
+     * The tool of a legacy question that gave only enchantment levels: an item of no tool kind (a stick, which no block treats as its tool) carrying
+     * fortune and silk touch at those levels; no stack (bare hand) when both are 0. A level the world's enchantment registry lacks is left out.
+     */
+    public static ItemStack toolWith(net.minecraft.core.HolderLookup.Provider registries, int fortune, int silkTouch) {
+        if (fortune <= 0 && silkTouch <= 0) return ItemStack.EMPTY;
+        ItemStack tool = new ItemStack(net.minecraft.world.item.Items.STICK);
+        var enchantments = registries.lookup(Registries.ENCHANTMENT);
+        if (enchantments.isEmpty()) return tool;
+        if (fortune > 0) enchantments.get().get(net.minecraft.world.item.enchantment.Enchantments.FORTUNE).ifPresent(h -> tool.enchant(h, fortune));
+        if (silkTouch > 0) enchantments.get().get(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH).ifPresent(h -> tool.enchant(h, silkTouch));
+        return tool;
+    }
+
+    /** {@code block.getExpDrop(state, level, random, pos, fortune, silkTouch)} (Forge 1.19-1.20.1): as {@link #expDrop}. */
     public static int blockExpDrop(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
             net.minecraft.world.level.LevelReader level, net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch) {
-        return 0;
+        return expDrop(block, state, level, pos, fortune, silkTouch);
     }
+
+    /** {@code super.getExpDrop(state, level, random, pos, fortune, silkTouch)} inside an override: as {@link #expDropAbove}. */
+    public static int blockExpDropDefault(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.LevelReader level, net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch) {
+        return expDropAbove(block, state, level, pos, fortune, silkTouch);
+    }
+
+    /** NeoForge's {@code getExpDrop} of the nearest game class ({@code net.minecraft}) above a block class: mods' classes never live in that package. */
+    private static final ClassValue<java.lang.invoke.MethodHandle> GAME_EXP_DROP = new ClassValue<>() {
+        @Override
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
+            Class<?> game = type;
+            while (game != null && !game.getName().startsWith("net.minecraft.")) game = game.getSuperclass();
+            if (game == null) throw new IllegalStateException(type.getName() + " has no game block class above it");
+            try {
+                GapCompat.class.getModule().addReads(game.getModule());
+                return java.lang.invoke.MethodHandles.privateLookupIn(game, java.lang.invoke.MethodHandles.lookup()).findSpecial(game, "getExpDrop",
+                        java.lang.invoke.MethodType.methodType(int.class, net.minecraft.world.level.block.state.BlockState.class,
+                                net.minecraft.world.level.LevelAccessor.class, BlockPos.class, BlockEntity.class, net.minecraft.world.entity.Entity.class,
+                                ItemStack.class), game);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("getExpDrop of " + game.getName(), e);
+            }
+        }
+    };
 
     /** The random source of the level (the 1.20.1 {@code getExpDrop} got one). */
     public static net.minecraft.util.RandomSource randomOf(net.minecraft.world.level.LevelAccessor level) {
@@ -196,12 +280,51 @@ public final class GapCompat {
     }
 
     /**
-     * {@code BaseContainerBlockEntity.setCustomName(Component)}: the name is only readable in 1.21.1 ({@code getCustomName}); it is set the way an item stack's
-     * components are applied to the block entity (the {@code custom_name} component).
+     * {@code BaseContainerBlockEntity.setCustomName(Component)}: the name is only readable in 1.21.1 ({@code getCustomName}); it is written to the (private)
+     * field. Applying only a {@code custom_name} component also applied the absent lock and container components: the lock was reset and every item of the
+     * container was cleared. Without the field, {@link #setCustomNameViaComponents} renames through the container's whole component state.
      */
     public static void setCustomName(net.minecraft.world.level.block.entity.BaseContainerBlockEntity container, net.minecraft.network.chat.Component name) {
-        var map = net.minecraft.core.component.DataComponentMap.builder().set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name).build();
-        container.applyComponents(map, net.minecraft.core.component.DataComponentPatch.EMPTY);
+        if (CONTAINER_NAME != null) {
+            try {
+                CONTAINER_NAME.set(container, name);
+                return;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // falls through
+            }
+        }
+        setCustomNameViaComponents(container, name);
+    }
+
+    /**
+     * The rename without the field: every component the block entity has now ({@code collectComponents}: its name, lock, contents and the components it
+     * keeps) goes back in with the new name, as the patch, so the lock, the items and the kept components stay as they were.
+     */
+    static void setCustomNameViaComponents(net.minecraft.world.level.block.entity.BaseContainerBlockEntity container, net.minecraft.network.chat.Component name) {
+        var all = new net.minecraft.core.component.PatchedDataComponentMap(net.minecraft.core.component.DataComponentMap.EMPTY);
+        all.setAll(container.collectComponents());
+        all.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name);
+        container.applyComponents(net.minecraft.core.component.DataComponentMap.EMPTY, all.asPatch());
+    }
+
+    /**
+     * The 1.19.2 {@code setCustomName(Component)} of a mod container that answers its own interface with it (a name-setter API of the mod implemented by
+     * Minecraft's method in 1.19.2): mc-defaults.tsv adds it to concrete subclasses that do not declare it.
+     */
+    public static void containerSetCustomName(Object container, net.minecraft.network.chat.Component name) {
+        setCustomName((net.minecraft.world.level.block.entity.BaseContainerBlockEntity) container, name);
+    }
+
+    private static final java.lang.reflect.Field CONTAINER_NAME = containerNameField();
+
+    private static java.lang.reflect.Field containerNameField() {
+        try {
+            java.lang.reflect.Field f = net.minecraft.world.level.block.entity.BaseContainerBlockEntity.class.getDeclaredField("name");
+            f.setAccessible(true);
+            return f;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** {@code AreaEffectCloud.setPotion(Potion)}: the cloud holds potion contents now. */

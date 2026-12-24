@@ -13,6 +13,7 @@ public final class CompatComponents {
      */
     public static final String KEY = "legacyconnector:legacy_meta";
 
+
     private CompatComponents() {}
 
     public static Integer get(ItemStack stack) {

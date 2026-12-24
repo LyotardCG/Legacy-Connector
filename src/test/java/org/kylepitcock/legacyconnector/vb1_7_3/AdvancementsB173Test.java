@@ -86,4 +86,18 @@ class AdvancementsB173Test {
         assertEquals(AdvancementsB173.rootOf(original.mcc$namespace).toString(),definition.get("parent").getAsString());
         assertEquals(id,AdvancementsB173.idOf(original));
     }
+
+    /** Beta kept statistics through death: the counters live in the part of the player's data the game copies to the respawned player. */
+    @Test void modStatCountersSurviveRespawnAndOldTopLevelCountersMove() {
+        var data=new net.minecraft.nbt.CompoundTag();
+        assertEquals(3,AdvancementsB173.count(data,"mod:blocks",3));
+        // respawn: only PlayerPersisted is copied
+        var respawned=new net.minecraft.nbt.CompoundTag();respawned.put("PlayerPersisted",data.getCompound("PlayerPersisted").copy());
+        assertEquals(5,AdvancementsB173.count(respawned,"mod:blocks",2));
+        // counters stored at the top level by an earlier build move under PlayerPersisted, added to those already there
+        var old=new net.minecraft.nbt.CompoundTag();var top=new net.minecraft.nbt.CompoundTag();top.putInt("mod:blocks",4);old.put("legacyconnector_beta_stats",top);
+        assertEquals(5,AdvancementsB173.count(old,"mod:blocks",1));
+        assertFalse(old.contains("legacyconnector_beta_stats"));
+        assertEquals(Integer.MAX_VALUE,AdvancementsB173.count(old,"mod:blocks",Integer.MAX_VALUE));
+    }
 }

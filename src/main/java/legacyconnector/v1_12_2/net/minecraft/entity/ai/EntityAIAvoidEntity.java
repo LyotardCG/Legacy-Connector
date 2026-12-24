@@ -12,11 +12,48 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
 
     public EntityAIAvoidEntity(legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature, Class<?> classToAvoid, com.google.common.base.Predicate<?> selector, float avoidDistance,
             double farSpeed, double nearSpeed) {
+        this(creature, new ClassFilter(classToAvoid), selector, avoidDistance, farSpeed, nearSpeed);
+    }
+
+    private EntityAIAvoidEntity(legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature, ClassFilter filter, com.google.common.base.Predicate<?> selector,
+            float avoidDistance, double farSpeed, double nearSpeed) {
         super(creature, 1, pathfinder(m -> new net.minecraft.world.entity.ai.goal.AvoidEntityGoal<>(m, net.minecraft.world.entity.LivingEntity.class,
-                legacyClass(classToAvoid).and(mcc$test(selector)), avoidDistance, farSpeed, nearSpeed,
+                filter.and(mcc$test(selector)), avoidDistance, farSpeed, nearSpeed,
                 net.minecraft.world.entity.EntitySelector.NO_CREATIVE_OR_SPECTATOR::test)));
         this.entity = creature;
-        this.classToAvoid = classToAvoid;
+        this.classToAvoid = filter.cls;
+        this.mcc$filter = filter;
+    }
+
+    private final ClassFilter mcc$filter;
+
+    /** The class the task runs from, as the field holds it now (mods change it by reflection). */
+    public final Class<?> mcc$classToAvoid() {
+        return classToAvoid;
+    }
+
+    /** The legacy class filter of the modern goal; follows {@code classToAvoid} when a mod changes the field. */
+    private static final class ClassFilter implements java.util.function.Predicate<net.minecraft.world.entity.LivingEntity> {
+        Class<?> cls;
+        java.util.function.Predicate<net.minecraft.world.entity.LivingEntity> test;
+
+        ClassFilter(Class<?> cls) {
+            set(cls);
+        }
+
+        void set(Class<?> cls) {
+            this.cls = cls;
+            this.test = legacyClass(cls);
+        }
+
+        @Override
+        public boolean test(net.minecraft.world.entity.LivingEntity e) {
+            return test.test(e);
+        }
+    }
+
+    private void mcc$followField() {
+        if (mcc$filter.cls != classToAvoid) mcc$filter.set(classToAvoid);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -59,6 +96,7 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
 
     @Override
     public boolean shouldExecute() {
+        mcc$followField();
         boolean r = super.shouldExecute();
         mcc$syncClosest();
         return r;
@@ -66,6 +104,7 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
 
     @Override
     public boolean shouldContinueExecuting() {
+        mcc$followField();
         mcc$syncClosest();
         return super.shouldContinueExecuting();
     }

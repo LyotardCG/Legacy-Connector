@@ -49,7 +49,10 @@ final class BundledLibraries {
     /** Development / testing: a folder with the same layout (index.txt + jars) instead of the embedded resources. */
 
     /** A set of library jars that belong together. */
-    private record Group(String id, String description, List<String> filePrefixes, List<String> usage, boolean always, boolean compatibleWithOthers) {}
+    /** Marks, in a jar's usage, a group whose packages the jar carries itself. */
+    static final String OWN = "own:";
+
+    record Group(String id, String description, List<String> filePrefixes, List<String> usage, boolean always, boolean compatibleWithOthers) {}
 
     private static final List<Group> GROUPS = List.of(
             // Scala 2.10 is what Forge 1.6.4 / 1.5.2 mods (bdew's Gendustry and BD Lib) were compiled for; it is not binary compatible with 2.11 (trait
@@ -68,7 +71,11 @@ final class BundledLibraries {
             new Group("argo", "argo JSON parser (a Minecraft 1.6.4 launcher library)", List.of("argo-"), List.of("argo/"), false, true),
             // The 1.7.10 / 1.12.2 dedicated servers had commons-codec as well as the clients; the 1.21.1 client still does, its dedicated
             // server does not: a legacy mod's Base64 / DigestUtils failed with NoClassDefFoundError only there. Loaded where the game lacks it.
-            new Group("codec", "commons-codec", List.of("commons-codec-"), List.of("org/apache/commons/codec/"), false, true));
+            new Group("codec", "commons-codec", List.of("commons-codec-"), List.of("org/apache/commons/codec/"), false, true),
+            // Minecraft 1.12.2 to 1.16.5 shipped netty-all, whose HTTP codec mods use (CC: Tweaked's HTTP API and websockets); 1.21.1 ships netty's
+            // modules without netty-codec-http. The game's own version; a pack or host that ships the codec serves the legacy mods instead.
+            new Group("nettyhttp", "netty HTTP codec (part of the netty-all that Minecraft 1.12.2 to 1.16.5 shipped)", List.of("netty-codec-http-"),
+                    List.of("io/netty/handler/codec/http/"), false, true));
 
     /** What was decided, for the log and the report. */
     record Result(Map<LegacyJar, String> unsupported, List<String> notes) {
@@ -103,6 +110,12 @@ final class BundledLibraries {
         return library.bytes();
     }
 
+    /** The group with that id (tests). */
+    static Group group(String id) {
+        for (Group g : GROUPS) if (g.id.equals(id)) return g;
+        throw new IllegalArgumentException(id);
+    }
+
     private static Group groupOf(String file) {
         for (Group g : GROUPS) for (String p : g.filePrefixes) if (file.startsWith(p)) return g;
         return null;
@@ -131,13 +144,15 @@ final class BundledLibraries {
 
             // Which groups does each legacy jar reference?
             Map<LegacyJar, Set<String>> usage = new LinkedHashMap<>();
+            Map<String, Map<String, String>> ownCopies = new LinkedHashMap<>(); // group id -> package a legacy jar carries itself -> that jar
+            Map<String, Path> carrierPaths = new LinkedHashMap<>();
             Properties cache = loadUsageCache(cacheDir);
             boolean cacheChanged = false;
             // the jars not in the usage cache are scanned in parallel first (each reads its own jar)
             Map<LegacyJar, String> keys = new java.util.HashMap<>();
             for (LegacyJar jar : legacy) {
                 Path p = jar.existing();
-                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size());
+                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own2");
             }
             Map<LegacyJar, Set<String>> scanned = new java.util.concurrent.ConcurrentHashMap<>();
             legacy.parallelStream().filter(jar -> cache.getProperty(keys.get(jar)) == null).forEach(jar -> scanned.put(jar, scanUsage(jar.existing())));
@@ -161,6 +176,18 @@ final class BundledLibraries {
                 if (jar.version == LegacyVersion.V1_20_1) {
                     used.remove("scala");
                     used.remove("scala210");
+                }
+                // a jar that carries a library's packages itself (a mod that shades a few netty classes) provides them: the layer's copy beside it
+                // would put one package in two modules, which stops the game at module resolution
+                for (var it = used.iterator(); it.hasNext(); ) {
+                    String u = it.next();
+                    if (!u.startsWith(OWN)) continue;
+                    it.remove();
+                    int colon = u.indexOf(':', OWN.length());
+                    if (colon < 0) continue;
+                    ownCopies.computeIfAbsent(u.substring(OWN.length(), colon), k -> new LinkedHashMap<>())
+                            .putIfAbsent(u.substring(colon + 1), jar.existing().getFileName().toString());
+                    carrierPaths.putIfAbsent(jar.existing().getFileName().toString(), jar.existing());
                 }
                 usage.put(jar, used);
             }
@@ -201,11 +228,33 @@ final class BundledLibraries {
                     for (var e : usage.entrySet()) if (e.getValue().contains(g.id)) unsupported.put(e.getKey(), reason);
                     continue;
                 }
+                // packages a legacy jar carries itself stay that jar's: the layer's copy leaves them out (one package in two modules stops the game at
+                // module resolution) and serves the rest
+                Map<String, String> carried = g.compatibleWithOthers ? ownCopies.getOrDefault(g.id, Map.of()) : Map.of();
+                if (!carried.isEmpty()) {
+                    Set<String> all = new TreeSet<>();
+                    for (String f : byGroup.get(g)) all.addAll(packages(read(f)));
+                    String who = String.join(", ", new TreeSet<>(carried.values()));
+                    if (carried.keySet().containsAll(all)) {
+                        notes.add(g.description + ": not loaded, " + who + " carries all of its packages");
+                        LOG.info("Legacy Connector: {} is carried by {}; Legacy Connector's copy is not loaded", g.description, who);
+                        continue;
+                    }
+                    // the rest of the bundled copy links into the carrier's classes, which may be another version of the library: both are logged
+                    String bundled = byGroup.get(g).stream().map(f -> libraryVersion(f)).distinct().collect(java.util.stream.Collectors.joining(", "));
+                    String theirs = new TreeSet<>(carried.values()).stream().map(c -> c + " " + carriedVersion(carrierPaths.get(c), g))
+                            .collect(java.util.stream.Collectors.joining(", "));
+                    notes.add(g.description + ": " + carried.size() + " of its packages are carried by " + who + "; Legacy Connector's copy (" + bundled
+                            + ") leaves them out; carried copy: " + theirs);
+                    LOG.info("Legacy Connector: {} packages {} are carried by {}; the bundled copy ({}) leaves them out and links into the carried copy ({})",
+                            g.description, carried.keySet(), who, bundled, theirs);
+                }
                 // packages of all files of the group, and who else provides them (the game itself first: its libraries are in its layers)
                 Map<String, Set<String>> clash = new LinkedHashMap<>(); // provider -> packages
                 Set<String> host = g.compatibleWithOthers ? SplitPackageResolver.hostPackages() : Set.of();
                 for (String f : byGroup.get(g)) {
                     for (String pkg : packages(read(f))) {
+                        if (carried.containsKey(pkg)) continue;
                         String other = host.contains(pkg) ? "the game" : providers.get(pkg);
                         if (other != null) clash.computeIfAbsent(other, k -> new TreeSet<>()).add(pkg.replace('/', '.'));
                     }
@@ -214,8 +263,10 @@ final class BundledLibraries {
                     Files.createDirectories(libDir);
                     deleteStaleLibDirs(cacheDir, libDir);
                     for (String f : byGroup.get(g)) {
-                        Path target = libDir.resolve(f);
-                        if (!Files.exists(target)) writeLibrary(read(f), target);
+                        // a copy without the carried packages gets a name of its own (what it leaves out decides its contents)
+                        Path target = libDir.resolve(carried.isEmpty() ? f
+                                : f.substring(0, f.length() - 4) + "-without-" + Integer.toHexString(new TreeSet<>(carried.keySet()).hashCode()) + ".jar");
+                        if (!Files.exists(target)) writeLibrary(read(f), target, carried.keySet());
                         keep.add(target);
                         pipeline.addPath(target);
                     }
@@ -275,6 +326,54 @@ final class BundledLibraries {
 
     /** The jar of this group is written with the marker FML needs to put it into the game layer; signatures are dropped. */
     private static void writeLibrary(byte[] jar, Path target) throws IOException {
+        writeLibrary(jar, target, Set.of());
+    }
+
+    /** The bundled library's version (its manifest's Implementation-Version), or "version unknown". */
+    private static String libraryVersion(String file) {
+        try (java.util.jar.JarInputStream in = new java.util.jar.JarInputStream(new ByteArrayInputStream(read(file)))) {
+            Manifest m = in.getManifest();
+            String v = m == null ? null : m.getMainAttributes().getValue(Attributes.Name.IMPLEMENTATION_VERSION);
+            return file + (v == null ? " (version unknown)" : " " + v);
+        } catch (IOException | RuntimeException e) {
+            return file + " (version unknown)";
+        }
+    }
+
+    /**
+     * The version of the library a legacy jar carries: a Maven pom.properties or netty's io.netty.versions.properties under META-INF, when the
+     * jar kept one; shaded copies are often minimised and keep neither.
+     */
+    static String carriedVersion(Path jar, Group g) {
+        if (jar == null) return "(version unknown)";
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            Enumeration<? extends ZipEntry> en = zip.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                boolean pom = n.startsWith("META-INF/maven/") && n.endsWith("/pom.properties")
+                        && g.filePrefixes.stream().anyMatch(prefix -> n.contains("/" + prefix.substring(0, prefix.length() - 1) + "/"));
+                if (!pom && !n.equals("META-INF/io.netty.versions.properties")) continue;
+                Properties props = new Properties();
+                try (InputStream in = zip.getInputStream(e)) {
+                    props.load(in);
+                }
+                for (String k : props.stringPropertyNames()) {
+                    // pom.properties: "version"; io.netty.versions.properties: "<artifact>.version" (netty-codec-http.version)
+                    boolean artifact = g.filePrefixes.stream().anyMatch(prefix -> k.equals(prefix.substring(0, prefix.length() - 1) + ".version"));
+                    if (pom && k.equals("version") || artifact) {
+                        return "version " + props.getProperty(k);
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            // unreadable: reported as unknown
+        }
+        return "(version unknown: no version file in the jar)";
+    }
+
+    /** Writes the library, leaving out the classes of {@code without} (packages, internal names). */
+    static void writeLibrary(byte[] jar, Path target, Set<String> without) throws IOException {
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); OutputStream os = Files.newOutputStream(tmp)) {
             Manifest m = new Manifest();
@@ -288,6 +387,8 @@ final class BundledLibraries {
                     continue;
                 }
                 if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC"))) continue;
+                int slash = n.lastIndexOf('/');
+                if (slash > 0 && n.endsWith(".class") && without.contains(n.substring(0, slash))) continue;
                 entries.put(n, in.readAllBytes());
             }
             if (m.getMainAttributes().getValue(Attributes.Name.MANIFEST_VERSION) == null) m.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
@@ -391,15 +492,22 @@ final class BundledLibraries {
 
     // ---- which libraries does a legacy jar reference? ----
 
-    private static Set<String> scanUsage(Path jar) {
+    static Set<String> scanUsage(Path jar) {
         Set<String> out = new TreeSet<>();
         List<Group> open = new ArrayList<>(GROUPS);
+        List<Group> own = new ArrayList<>();
+        for (Group g : GROUPS) if (g.compatibleWithOthers) own.add(g);
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             Enumeration<? extends ZipEntry> en = zip.entries();
-            while (en.hasMoreElements() && !open.isEmpty()) {
+            while (en.hasMoreElements() && !(open.isEmpty() && own.isEmpty())) {   // own: every entry name is looked at
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
+                for (Group g : own) {
+                    int slash = n.lastIndexOf('/');
+                    if (slash > 0 && g.usage.stream().anyMatch(n::startsWith)) out.add(OWN + g.id + ":" + n.substring(0, slash));
+                }
+                if (open.isEmpty()) continue;
                 byte[] data;
                 try (InputStream in = zip.getInputStream(e)) {
                     data = in.readAllBytes();

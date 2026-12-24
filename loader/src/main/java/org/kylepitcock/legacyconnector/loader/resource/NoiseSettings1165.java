@@ -23,7 +23,8 @@ import java.util.Map;
  *   <li>3D noise: {@code old_blended_noise} (1.16's blended noise; 1.18 kept it for the End) with the old {@code sampling}, times 128 because
  *       {@code BlendedNoise} divides 1.16's value by 128.</li>
  *   <li>Terrain height: 1.16 added {@code ((1 - 2y/height) * density_factor + density_offset + depth term) * scale term} (times 4 above the
- *       surface), the depth and scale terms blended from the 5x5 biomes around the column. With the dimension file in the same jar
+ *       surface); with {@code random_density_offset} the gradient takes 1.16's per-column offset ({@code legacyconnector:random_density_1165},
+ *       runtime {@code RandomDensity1165}: 1.16's noise and formula), the depth and scale terms blended from the 5x5 biomes around the column. With the dimension file in the same jar
  *       ({@link #applyAll}) the biomes' 1.16 depth and scale are read from their files: constants for a fixed biome, the
  *       {@code legacyconnector:terrain_1165} density function (runtime {@code Terrain1165}) for checkerboard and 1.16 multi-noise sources, whose
  *       climate noises become the router's (and a 1.21 multi-noise source with the same points). {@code amplified} as 1.16 did it.</li>
@@ -38,7 +39,8 @@ import java.util.Map;
  *       name when the mod gave none.</li>
  *   <li>Structures: the biomes' 1.16 {@code starts} become 1.21 structure biome tags, limited to the structures the dimension's settings list;
  *       spacing is vanilla's (1.21 spaces per structure set, alike in every dimension; a dimension with other spacing is counted).</li>
- *   <li>Lost: simplex surface noise, the random density offset, eroded badlands pillars and frozen ocean icebergs outside vanilla's own biomes,
+ *   <li>Eroded badlands pillars and frozen ocean icebergs: the biome goes into the layer's surface extension tag ({@link #surfaceExtensions}).</li>
+ *   <li>Lost: simplex surface noise for 1.21 surface rules (they read their own noises; the 1.16 builders get 1.16's, simplex or not),
  *       a mod's own surface builder code (its configured blocks, default pattern); no aquifers or ore veins (1.16 had none). The climate noises
  *       are seeded from the world seed, not the file's seed.</li>
  * </ul>
@@ -90,6 +92,13 @@ final class NoiseSettings1165 {
         double factor = doubleOf(noise, "density_factor", 1.0);
         double offset = doubleOf(noise, "density_offset", -0.46875);
         JsonElement gradient = gradient(minY, minY + height, factor + offset, -factor + offset);
+        if (noise.has("random_density_offset") && noise.get("random_density_offset").getAsBoolean()) {
+            // 1.16 added a per-column offset to 1 - 2y/height before the factor (runtime RandomDensity1165, 1.16's noise and formula)
+            JsonObject random = new JsonObject();
+            random.addProperty("type", "legacyconnector:random_density_1165");
+            random.addProperty("cell_width", sizeH * 4);
+            gradient = add(gradient, mul(flatCache(random), factor));
+        }
         JsonObject sampling = noise.get("sampling") instanceof JsonObject s ? s : new JsonObject();
         JsonObject blended = new JsonObject();
         blended.addProperty("type", "minecraft:old_blended_noise");
@@ -308,6 +317,9 @@ final class NoiseSettings1165 {
         o.add("default_block", defaultBlock != null ? defaultBlock : block("minecraft:stone"));
         o.add("default_fluid", old.get("default_fluid") instanceof JsonObject f ? state(f) : block("minecraft:water"));
         o.addProperty("sea_level", seaLevel);
+        // 1.16's surface noise for the builders: simplex unless the settings turned it off (the nether's and the end's did)
+        if (old.get("noise") instanceof JsonObject noise && noise.has("simplex_surface_noise") && !noise.get("simplex_surface_noise").getAsBoolean())
+            o.addProperty("simplex_surface_noise", false);
         return o;
     }
 
@@ -558,7 +570,8 @@ final class NoiseSettings1165 {
             Map.entry("mansion", new int[] {80, 20, 10387319}), Map.entry("ruined_portal", new int[] {40, 15, 34222645}),
             Map.entry("shipwreck", new int[] {24, 4, 165745295}), Map.entry("ocean_ruin", new int[] {20, 8, 14357621}),
             Map.entry("bastion_remnant", new int[] {27, 4, 30084232}), Map.entry("fortress", new int[] {27, 4, 30084232}),
-            Map.entry("nether_fossil", new int[] {2, 1, 14357921}), Map.entry("buried_treasure", new int[] {1, 0, 0}));
+            Map.entry("nether_fossil", new int[] {2, 1, 14357921}), Map.entry("buried_treasure", new int[] {1, 0, 0}),
+            Map.entry("mineshaft", new int[] {1, 0, 0}));
 
     /**
      * Converts the jar's 1.16 noise settings with what its dimensions say about them (biomes, their depth, scale and surfaces), rewrites 1.16
@@ -591,7 +604,16 @@ final class NoiseSettings1165 {
             if (gen == null) continue;
             JsonObject source = gen.get("biome_source") instanceof JsonObject b ? b : new JsonObject();
             String dimId = idOf(d.getKey(), "dimension");
+            // a mod's own generator that carries 1.16's structure settings itself (its placement grids, no noise settings), as a field of its own or as
+            // its settings: the grids stand as well
+            modGrids(gen);
+            if (gen.get("settings") instanceof JsonObject own && !isOld(own) && own.get("structures") instanceof JsonObject) {
+                JsonObject wrapper = new JsonObject();
+                wrapper.add("structures", own);
+                modGrids(wrapper);
+            }
             if (gen.get("settings") instanceof JsonObject inline && isOld(inline)) {
+                vanillaGrids(dimId, inline, out, stats);
                 Context ctx = context(dimId + "_settings", source, biomeFiles, entries, out, gen);
                 gen.add("settings", approximate(inline, ctx));
                 out.put(d.getKey(), GSON.toJson(d.getValue()).getBytes(StandardCharsets.UTF_8));
@@ -601,6 +623,7 @@ final class NoiseSettings1165 {
             }
             if (!(gen.get("settings") instanceof com.google.gson.JsonPrimitive p) || !p.isString()) continue;
             String settings = withNamespace(p.getAsString());
+            if (oldSettings.get(settings) != null) vanillaGrids(dimId, oldSettings.get(settings), out, stats);
             if (!oldSettings.containsKey(settings) || contexts.containsKey(settings)) continue;
             Context ctx = context(settings, source, biomeFiles, entries, out, gen);
             contexts.put(settings, ctx);
@@ -614,7 +637,48 @@ final class NoiseSettings1165 {
             count(c.getValue(), stats);
         }
         structureStarts(biomeFiles, allowed, out, stats);
+        modStructureSets(biomeFiles, out, stats);
+        surfaceExtensions(biomeFiles, entries, out, stats);
         return out;
+    }
+
+    /**
+     * 1.16's eroded badlands and frozen ocean surface builders also raised terracotta pillars and packed ice icebergs; 1.21 runs that code (the
+     * surface system's two extensions) for the vanilla biomes and for the biomes in the layer's tags {@code legacyconnector:surface_1165/...}
+     * (runtime {@code SurfaceExtensions1165}). Each biome file with one of those builders goes into its tag.
+     */
+    private static void surfaceExtensions(Map<String, JsonObject> biomeFiles, Map<String, byte[]> entries, Map<String, byte[]> out,
+            DataConverter1201.Stats stats) {
+        Map<String, java.util.TreeSet<String>> tags = new java.util.TreeMap<>();
+        for (String id : biomeFiles.keySet()) {
+            String builder = biome(id, null, biomeFiles, entries).builder();
+            String tag = switch (builder == null ? "" : builder) {
+                case "minecraft:eroded_badlands" -> "eroded_badlands";
+                case "minecraft:frozen_ocean" -> "frozen_ocean";
+                default -> null;
+            };
+            if (tag == null) continue;
+            tags.computeIfAbsent(tag, k -> new java.util.TreeSet<>()).add(id);
+            stats.add("surface_extension_tagged");
+        }
+        for (var t : tags.entrySet()) {
+            String path = "data/legacyconnector/tags/worldgen/biome/surface_1165/" + t.getKey() + ".json";
+            JsonObject tag = parse(out.get(path));
+            if (tag == null) {
+                tag = new JsonObject();
+                tag.addProperty("replace", false);
+                tag.add("values", new JsonArray());
+            }
+            JsonArray values = tag.get("values") instanceof JsonArray v ? v : new JsonArray();
+            for (String id : t.getValue()) {
+                JsonObject v = new JsonObject();
+                v.addProperty("id", id);
+                v.addProperty("required", false);
+                if (!values.contains(v)) values.add(v);
+            }
+            tag.add("values", values);
+            out.put(path, GSON.toJson(tag).getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private static boolean hasInlineOld(JsonObject dimension) {
@@ -628,10 +692,11 @@ final class NoiseSettings1165 {
     }
 
     /**
-     * The structures a dimension's settings list, for each biome of the dimension (intersected when a biome is in several). A structure whose
-     * 1.16 spacing differs from vanilla's keeps vanilla's: 1.21 spaces by structure set, for every dimension alike (counted).
+     * The structures a dimension's settings list, for each biome of the dimension (intersected when a biome is in several). A vanilla structure
+     * whose 1.16 spacing differs from vanilla's keeps it in that dimension ({@link #vanillaGrids}).
      */
     private static void allow(Map<String, java.util.Set<String>> allowed, Context ctx, JsonObject settings, DataConverter1201.Stats stats) {
+        modGrids(settings);
         if ("average".equals(ctx.source())) return;   // the dimension's biomes are not known
         java.util.Set<String> names = new java.util.HashSet<>();
         if (settings.get("structures") instanceof JsonObject structures) {
@@ -640,11 +705,6 @@ final class NoiseSettings1165 {
                 for (var e : map.entrySet()) {
                     String name = e.getKey().substring(e.getKey().indexOf(':') + 1);
                     names.add(name);
-                    int[] vanilla = VANILLA_SPACING.get(name);
-                    if (vanilla != null && e.getValue() instanceof JsonObject sp && (intOf(sp, "spacing", vanilla[0]) != vanilla[0]
-                            || intOf(sp, "separation", vanilla[1]) != vanilla[1])) {
-                        stats.add("structure_spacing_kept_vanilla");
-                    }
                 }
             }
         }
@@ -656,10 +716,106 @@ final class NoiseSettings1165 {
         }
     }
 
+    /** Where a dimension's own grids for vanilla structures go: {@code data/<namespace>/<this>/<path>.json} of the dimension's id. */
+    public static final String VANILLA_GRIDS_FOLDER = "legacyconnector/structure_spacing_1165";
+
+    /**
+     * 1.16 spaced each structure by the grid of the dimension's settings; 1.21 spaces a vanilla structure set alike in every dimension. The grids
+     * a dimension's settings give vanilla structures that differ from 1.16's own (spacing, separation and salt; the stronghold rings' distance,
+     * spread and count) are written beside the dimension, keyed by the 1.16 structure feature; the runtime gives that dimension's structure state
+     * those grids (StructureSpacing1165). A grid equal to 1.16's own keeps 1.21's, as the overworld does. The grids it gives mods' structures are
+     * written too: a mod structure's one set takes one grid (registered in code, or the first dimension's, {@link #modStructureSets}), and a dimension
+     * whose settings space it otherwise gets its own copy of the set at runtime (one equal to the set's changes nothing).
+     */
+    private static void vanillaGrids(String dimId, JsonObject settings, Map<String, byte[]> out, DataConverter1201.Stats stats) {
+        if (dimId == null || !(settings.get("structures") instanceof JsonObject structures)) return;
+        JsonObject grids = new JsonObject();
+        if (structures.get("stronghold") instanceof JsonObject sh && (intOf(sh, "distance", 32) != 32 || intOf(sh, "spread", 3) != 3
+                || intOf(sh, "count", 128) != 128)) {
+            grids.add("minecraft:stronghold", sh.deepCopy());
+        }
+        if (structures.get("structures") instanceof JsonObject map) {
+            for (var e : map.entrySet()) {
+                String id = withNamespace(e.getKey());
+                if (!(e.getValue() instanceof JsonObject sp)) continue;
+                if (!id.startsWith("minecraft:")) {
+                    if (sp.has("spacing")) grids.add(id, sp.deepCopy());
+                    continue;
+                }
+                int[] vanilla = VANILLA_SPACING.get(id.substring(10));
+                if (vanilla == null) continue;
+                if (intOf(sp, "spacing", vanilla[0]) != vanilla[0] || intOf(sp, "separation", vanilla[1]) != vanilla[1]
+                        || intOf(sp, "salt", vanilla[2]) != vanilla[2]) {
+                    grids.add(id, sp.deepCopy());
+                }
+            }
+        }
+        if (grids.size() == 0) return;
+        String[] parts = dimId.split(":", 2);
+        out.put("data/" + parts[0] + "/" + VANILLA_GRIDS_FOLDER + "/" + parts[1] + ".json", GSON.toJson(grids).getBytes(StandardCharsets.UTF_8));
+        stats.add("structure_spacing_per_dimension");
+    }
+
+    /** The placement grids a dimension's settings give mods' structures, by structure id (the first dimension's grid for a structure in several). */
+    private static final ThreadLocal<Map<String, JsonObject>> MOD_GRIDS = ThreadLocal.withInitial(java.util.LinkedHashMap::new);
+
+    private static void modGrids(JsonObject settings) {
+        if (!(settings.get("structures") instanceof JsonObject structures) || !(structures.get("structures") instanceof JsonObject map)) return;
+        for (var e : map.entrySet()) {
+            String id = withNamespace(e.getKey());
+            if (!id.startsWith("minecraft:") && e.getValue() instanceof JsonObject grid && grid.has("spacing")) MOD_GRIDS.get().putIfAbsent(id, grid);
+        }
+    }
+
+    /**
+     * A mod structure whose placement grid a dimension's settings give (1.16's {@code structures} map, keyed by the structure feature) and that
+     * biomes start under the same id (the configured structure, registered in code under the feature's name): a structure set with that grid, a
+     * random spread as the layer makes from a grid registered in code. 1.21 spaces a structure set alike in every dimension; the structure's biomes
+     * keep it to the mod's dimensions. A structure set the layer makes from a grid registered in code has the same path and stands for the same
+     * structure.
+     */
+    private static void modStructureSets(Map<String, JsonObject> biomeFiles, Map<String, byte[]> out, DataConverter1201.Stats stats) {
+        Map<String, JsonObject> grids = MOD_GRIDS.get();
+        try {
+            if (grids.isEmpty()) return;
+            java.util.Set<String> started = new java.util.HashSet<>();
+            for (JsonObject b : biomeFiles.values()) {
+                if (b.get("starts") instanceof JsonArray a) for (JsonElement e : a) if (e.isJsonPrimitive()) started.add(withNamespace(e.getAsString()));
+            }
+            for (var g : grids.entrySet()) {
+                if (!started.contains(g.getKey())) continue;
+                String[] id = g.getKey().split(":", 2);
+                String path = "data/" + id[0] + "/worldgen/structure_set/" + id[1] + ".json";
+                if (out.containsKey(path)) continue;
+                JsonObject set = new JsonObject();
+                JsonArray structures = new JsonArray();
+                JsonObject entry = new JsonObject();
+                entry.addProperty("structure", g.getKey());
+                entry.addProperty("weight", 1);
+                structures.add(entry);
+                set.add("structures", structures);
+                JsonObject placement = new JsonObject();
+                placement.addProperty("type", "minecraft:random_spread");
+                int spacing = Math.max(1, intOf(g.getValue(), "spacing", 1));
+                placement.addProperty("spacing", spacing);
+                placement.addProperty("separation", Math.max(0, Math.min(intOf(g.getValue(), "separation", 0), spacing - 1)));
+                placement.addProperty("salt", intOf(g.getValue(), "salt", 0));
+                set.add("placement", placement);
+                out.put(path, GSON.toJson(set).getBytes(StandardCharsets.UTF_8));
+                stats.add("structure_sets_from_dimension_grid");
+            }
+        } finally {
+            grids.clear();
+        }
+    }
+
     /**
      * 1.16 biomes listed the configured structures that could start in them ({@code starts}); 1.21 structures list their biomes through a tag
      * instead. Each vanilla start of a biome file becomes the biome's entry in that structure's {@code has_structure} tag, unless a dimension the
-     * biome generates in does not list the structure.
+     * biome generates in does not list the structure. A mod's configured structure (registered in code, placed by the layer's structure set) gets
+     * the biomes that start it in {@code <mod>:has_structure/<name>}, which the layer's structure reads beside the biomes mods add it to while
+     * biomes load; its dimensions are not checked here: a mod adds its own structures to a dimension's settings in code (at world load), and the
+     * biomes already keep it to the mod's dimensions.
      */
     private static void structureStarts(Map<String, JsonObject> biomeFiles, Map<String, java.util.Set<String>> allowed, Map<String, byte[]> out,
             DataConverter1201.Stats stats) {
@@ -670,16 +826,27 @@ final class NoiseSettings1165 {
             for (JsonElement s : starts) {
                 if (!s.isJsonPrimitive()) continue;
                 String id = withNamespace(s.getAsString());
-                if (!id.startsWith("minecraft:")) continue;   // a mod's structure: registered in code, placed by the layer's structure sets
+                if (!id.startsWith("minecraft:")) {
+                    // a mod's structure: registered in code, placed by the layer's structure set in the biomes of this tag
+                    // not required: a biome left out at load (a part 1.21.1 cannot read) must not void the others
+                    JsonArray values = tags.computeIfAbsent(id, k -> new JsonArray());
+                    JsonObject optional = new JsonObject();
+                    optional.addProperty("id", b.getKey());
+                    optional.addProperty("required", false);
+                    if (!values.contains(optional)) values.add(optional);
+                    stats.add("structure_starts_tagged_mod");
+                    continue;
+                }
                 String[] vanilla = VANILLA_STARTS.get(id.substring(10));
                 if (vanilla == null || allow != null && !allow.contains(vanilla[0])) continue;
-                JsonArray values = tags.computeIfAbsent(vanilla[1], k -> new JsonArray());
+                JsonArray values = tags.computeIfAbsent("minecraft:" + vanilla[1], k -> new JsonArray());
                 if (!values.contains(new com.google.gson.JsonPrimitive(b.getKey()))) values.add(b.getKey());
                 stats.add("structure_starts_tagged");
             }
         }
         for (var t : tags.entrySet()) {
-            String path = "data/minecraft/tags/worldgen/biome/has_structure/" + t.getKey() + ".json";
+            String[] key = t.getKey().split(":", 2);
+            String path = "data/" + key[0] + "/tags/worldgen/biome/has_structure/" + key[1] + ".json";
             JsonObject tag = parse(out.get(path));
             if (tag == null) {
                 tag = new JsonObject();

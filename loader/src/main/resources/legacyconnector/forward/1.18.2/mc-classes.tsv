@@ -122,6 +122,9 @@ net/minecraft/world/entity/decoration/Motive	net/minecraft/world/entity/decorati
 net/minecraft/world/level/block/OreBlock	net/minecraft/world/level/block/DropExperienceBlock	hand
 net/minecraft/commands/synchronization/ArgumentSerializer	org/kylepitcock/legacyconnector/v1_18_2/migrate/ArgumentSerializer1182	hand
 net/minecraft/commands/synchronization/EmptyArgumentSerializer	org/kylepitcock/legacyconnector/v1_18_2/migrate/EmptyArgumentSerializer1182	hand
+# 1.19 replaced the static ArgumentTypes registry with the argument type info registry: a class literal of it (a library that looks up
+# register(String, Class, ArgumentSerializer) by reflection) is the helper that registers into it, which has the same static members
+net/minecraft/commands/synchronization/ArgumentTypes	org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182	hand
 # the 1.19 structure rework: 1.18.2 structure features, configured structure features and piece generators are stand-ins over 1.21.1 structures
 net/minecraft/world/level/levelgen/feature/StructureFeature	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureFeature1182	hand
 net/minecraft/world/level/levelgen/feature/ConfiguredStructureFeature	org/kylepitcock/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182	hand
@@ -133,3 +136,75 @@ net/minecraft/world/level/levelgen/structure/PostPlacementProcessor	org/kylepitc
 net/minecraft/world/level/levelgen/feature/configurations/JigsawConfiguration	org/kylepitcock/legacyconnector/v1_18_2/world/structure/JigsawConfiguration1182	hand
 net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$PieceFactory	org/kylepitcock/legacyconnector/v1_18_2/world/structure/JigsawPlacement1182$PieceFactory	hand
 net/minecraft/world/level/chunk/FeatureAccess	net/minecraft/world/level/chunk/StructureAccess	hand
+# 1.19 renamed the item-on-block trigger (ItemInteractWithBlockTrigger; stage C maps that onto 1.21.1's ItemUsedOnLocationTrigger); trigger(ServerPlayer, BlockPos, ItemStack) kept its shape
+net/minecraft/advancements/critereon/ItemUsedOnBlockTrigger	net/minecraft/advancements/critereon/ItemInteractWithBlockTrigger	hand
+net/minecraft/advancements/critereon/ItemUsedOnBlockTrigger$TriggerInstance	net/minecraft/advancements/critereon/ItemInteractWithBlockTrigger$TriggerInstance	hand
+# 1.19 made the location trigger (CriteriaTriggers.LOCATION) a PlayerTrigger; its instance class already maps there
+net/minecraft/advancements/critereon/LocationTrigger	net/minecraft/advancements/critereon/PlayerTrigger	hand
+# 1.19 made search trees immutable (built from their sources): MutableSearchTree is the SearchTree it extended (add: mc-calls.tsv, refresh: the
+# 1.20.1 row), ReloadableIdSearchTree a stand-in that is refreshed from the values added to it
+net/minecraft/client/searchtree/MutableSearchTree	net/minecraft/client/searchtree/SearchTree	hand
+net/minecraft/client/searchtree/ReloadableIdSearchTree	org/kylepitcock/legacyconnector/v1_18_2/client/ReloadableIdSearchTree1182	hand
+# ATM 7 lane (2026-12-18): 1.16 to 1.18 client classes 1.19 removed (the option family, the chat narrator, memory tracker, folder packs); same layer
+# classes as stage A1 (forward/1.16.5/mc-classes.tsv)
+com/mojang/blaze3d/platform/MemoryTracker	org/kylepitcock/legacyconnector/v1_16_5/migrate/MemoryTracker1165	hand
+net/minecraft/client/CycleOption	org/kylepitcock/legacyconnector/v1_16_5/client/CycleOption1165	hand
+net/minecraft/client/Option	org/kylepitcock/legacyconnector/v1_16_5/client/Option1165	hand
+net/minecraft/client/ProgressOption	org/kylepitcock/legacyconnector/v1_16_5/client/ProgressOption1165	hand
+net/minecraft/client/gui/chat/NarratorChatListener	org/kylepitcock/legacyconnector/v1_16_5/client/NarratorChatListener1165	hand
+net/minecraft/client/gui/components/SliderButton	org/kylepitcock/legacyconnector/v1_16_5/client/gui/SliderButton1165	hand
+net/minecraft/server/packs/FolderPackResources	org/kylepitcock/legacyconnector/v1_16_5/migrate/FolderPackResources1165	hand
+net/minecraft/server/packs/ResourcePackFileNotFoundException	org/kylepitcock/legacyconnector/v1_16_5/migrate/ResourcePackFileNotFound1165	hand
+# ATM 7 lane (2026-12-18), group 2: 1.18.2's item string parser (NBT syntax; 1.20.5 parses components) and the volume slider (gone in 1.19)
+net/minecraft/commands/arguments/item/ItemParser	org/kylepitcock/legacyconnector/v1_18_2/migrate/ItemParser1182	hand
+net/minecraft/client/gui/components/VolumeSlider	org/kylepitcock/legacyconnector/v1_18_2/client/gui/VolumeSlider1182	hand
+# 1.18.2 noise settings parts 1.19 folded into the density functions (Noise1182); the router of noises only is 1.19's NoiseRouter (same 15 functions)
+net/minecraft/world/level/levelgen/NoiseSlider	org/kylepitcock/legacyconnector/v1_18_2/world/NoiseSlider1182	hand
+net/minecraft/world/level/levelgen/NoiseSamplingSettings	org/kylepitcock/legacyconnector/v1_18_2/world/NoiseSamplingSettings1182	hand
+net/minecraft/world/level/biome/TerrainShaper	org/kylepitcock/legacyconnector/v1_18_2/world/TerrainShaper1182	hand
+net/minecraft/world/level/levelgen/NoiseRouterWithOnlyNoises	net/minecraft/world/level/levelgen/NoiseRouter	hand
+# 1.18.2's per-piece noise effect (NoiseEffect1182; pieces choose it through NeoForge's PieceBeardifierModifier)
+net/minecraft/world/level/levelgen/feature/NoiseEffect	org/kylepitcock/legacyconnector/v1_18_2/world/structure/NoiseEffect1182	hand
+# tag entry kinds (round 10, fork A): 1.16-1.18's Tag.ElementEntry, OptionalElementEntry, TagEntry, OptionalTagEntry (public id each) became the
+# one class TagEntry in 1.19: TagEntry subclasses of their kind that keep the id field (TagEntries1182)
+net/minecraft/tags/Tag$ElementEntry	org/kylepitcock/legacyconnector/v1_18_2/migrate/TagEntries1182$ElementEntry	hand
+net/minecraft/tags/Tag$OptionalElementEntry	org/kylepitcock/legacyconnector/v1_18_2/migrate/TagEntries1182$OptionalElementEntry	hand
+net/minecraft/tags/Tag$TagEntry	org/kylepitcock/legacyconnector/v1_18_2/migrate/TagEntries1182$TagRefEntry	hand
+net/minecraft/tags/Tag$OptionalTagEntry	org/kylepitcock/legacyconnector/v1_18_2/migrate/TagEntries1182$OptionalTagEntry	hand
+# resources a mod made itself (round 10, fork A): 1.16-1.18's SimpleResource; 1.19's Resource is the class (SimpleResource1182 builds it)
+net/minecraft/server/packs/resources/SimpleResource	net/minecraft/server/packs/resources/Resource	hand
+# 1.18.2's RegistryAccess.Writable (1.19.3 removed it): DimensionType.registerBuiltin's registries and builtinCopy() (WritableAccess1182)
+net/minecraft/core/RegistryAccess$Writable	org/kylepitcock/legacyconnector/v1_18_2/world/WritableAccess1182	hand
+# 1.19 merged the mob spawn packet into the entity spawn packet (it gained the head rotation): a mod that builds, reads or writes one, or
+# overrides Entity.recreateFromPacket with it, uses the entity packet (stage C maps the LivingEntity constructor, stage D the buffer forms)
+net/minecraft/network/protocol/game/ClientboundAddMobPacket	net/minecraft/network/protocol/game/ClientboundAddEntityPacket	hand
+# 1.19 moved the mineshaft pieces with the other structures and spelled the class MineshaftPieces (the generated rows match exact names only)
+net/minecraft/world/level/levelgen/structure/MineShaftPieces	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces	hand
+net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftCorridor	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftCorridor	hand
+net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftCrossing	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftCrossing	hand
+net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftPiece	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftPiece	hand
+net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftRoom	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftRoom	hand
+net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftStairs	net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftStairs	hand
+net/minecraft/world/level/levelgen/feature/MineshaftFeature$Type	net/minecraft/world/level/levelgen/structure/structures/MineshaftStructure$Type	hand
+# 1.16.5 stage rows a 1.18.2 jar needs as well (the same class, gone from 1.21.1; copied by an exact match against the 1.18.2 probe's unresolved references)
+# (not TooltipAccessor: 1.17-1.19.2 answered a List, 1.16 an Optional; the 1.19.2 stage maps it to LegacyTooltipAccessor1192, Tombstone, FpsReducer)
+com/mojang/blaze3d/audio/OggAudioStream	net/minecraft/client/sounds/JOrbisAudioStream	hand
+net/minecraft/client/renderer/texture/TextureAtlasSprite$InterpolationData	org/kylepitcock/legacyconnector/v1_16_5/client/InterpolationData1165	hand
+net/minecraft/client/renderer/texture/Stitcher$SpriteLoader	org/kylepitcock/legacyconnector/v1_16_5/client/SpriteLoader1165	hand
+# 1.19 renamed the glow lichen feature and its configuration to multiface growth (the configuration gained the block it places: GlowLichen1182)
+net/minecraft/world/level/levelgen/feature/GlowLichenFeature	net/minecraft/world/level/levelgen/feature/MultifaceGrowthFeature	hand
+net/minecraft/world/level/levelgen/feature/configurations/GlowLichenConfiguration	net/minecraft/world/level/levelgen/feature/configurations/MultifaceGrowthConfiguration	hand
+# 1.18.2 CycleButton.TooltipSupplier: a Function<T, List<FormattedCharSequence>>; withTooltip converts it (v1_18_2/client/gui/CycleTooltips1182)
+net/minecraft/client/gui/components/CycleButton$TooltipSupplier	java/util/function/Function	hand
+# 1.16.5 stage rows for members 1.18.2 shares (sweep of the 1.18.2 probe, 2026-12-21: exact owner, name and descriptor of a reference that did not link)
+net/minecraft/client/AmbientOcclusionStatus	org/kylepitcock/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	hand
+net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylepitcock/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
+# RegistryResourceAccess (1.18: one data-pack registry entry at a time; 1.19.3: RegistryDataLoader loads whole registries)
+net/minecraft/resources/RegistryResourceAccess	org/kylepitcock/legacyconnector/v1_18_2/world/RegistryResourceAccess1182	hand
+net/minecraft/resources/RegistryResourceAccess$ParsedEntry	org/kylepitcock/legacyconnector/v1_18_2/world/RegistryResourceAccess1182$ParsedEntry	hand
+# 1.19 renamed the chunk sections' game event dispatcher (GameEventDispatcher -> GameEventListenerRegistry, NOOP, isEmpty, register, unregister kept)
+net/minecraft/world/level/gameevent/GameEventDispatcher	net/minecraft/world/level/gameevent/GameEventListenerRegistry	hand
+# MatchTool.Serializer (Blood Magic registers its own condition type over it; 1.20.5 reads conditions by codec): the 1.16.5 stand-in, which 1.16.5 jars reach through this stage too
+net/minecraft/world/level/storage/loot/predicates/MatchTool$Serializer	org/kylepitcock/legacyconnector/v1_16_5/migrate/MatchToolSerializer1165	hand
+# ArgumentTypes.Entry (an argument type's id and class; KubeJS reads ArgumentTypes.BY_CLASS to look argument types up by name)
+net/minecraft/commands/synchronization/ArgumentTypes$Entry	org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182$Entry	hand

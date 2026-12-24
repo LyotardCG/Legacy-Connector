@@ -27,7 +27,26 @@ public final class LiquidBlocks1201 {
 
     /** The argument of {@code new LiquidBlock(Supplier, Properties)} (stage D row, through {@code EntityCompat.fluidOf}). */
     public static FlowingFluid fluidOf(Supplier<? extends FlowingFluid> fluid) {
-        return resolveOr(fluid, () -> net.minecraft.world.level.material.Fluids.WATER);
+        // a fluid that is still being built (Immersive Engineering 1.16 builds its block inside the fluid's constructor, before the flowing fluid
+        // exists): Forge 1.16 to 1.20.1 read the fluid's states when the block first needed them, 1.21.1's constructor reads them at once
+        return resolveReadyOr(fluid, LiquidBlocks1201::ready, () -> net.minecraft.world.level.material.Fluids.WATER);
+    }
+
+    /** {@link #resolveOr} where a value that is not {@code ready} yet counts as not there: the block waits for it as for a missing one. */
+    static <F> F resolveReadyOr(Supplier<? extends F> supplier, java.util.function.Predicate<? super F> ready, Supplier<? extends F> placeholder) {
+        return resolveOr(() -> {
+            F f = supplier.get();
+            return f == null || ready.test(f) ? f : null;
+        }, placeholder);
+    }
+
+    /** Whether the fluid answers its source and flowing forms, which the {@code LiquidBlock} constructor builds its states from. */
+    static boolean ready(FlowingFluid fluid) {
+        try {
+            return fluid.getSource() != null && fluid.getFlowing() != null;
+        } catch (RuntimeException e) {
+            return false; // a fluid whose forms are registry objects not registered yet
+        }
     }
 
     /** The supplier's value, or the placeholder (the supplier then waits for the constructor's end, {@link #takeUnresolved}). */
@@ -74,7 +93,7 @@ public final class LiquidBlocks1201 {
             } catch (RuntimeException | LinkageError e) {
                 continue; // not registered yet
             }
-            if (!(fluid instanceof FlowingFluid flowing)) continue;
+            if (!(fluid instanceof FlowingFluid flowing) || !ready(flowing)) continue;
             try {
                 setFluid((LiquidBlock) p[0], flowing);
             } catch (ReflectiveOperationException | RuntimeException e) {

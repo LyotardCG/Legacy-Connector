@@ -1,0 +1,13 @@
+# ATM9 census rows 6 and 7: recipes that were absent at runtime although their files convert correctly offline and nothing in the pack
+# removes them by a script (Botania gaia_pylon: MythicBotany's own recipe remover replaces it; Theurgy strata_from_cobblestone: see the KubeJS pair), and Caupona's stew recipes whose output fluid resolved empty (seaweed_soup,
+# goulash). Each mod with its required dependencies only; each set has a control recipe of the same mod (mana_pylon, mineral_from_iron_ingot, borscht).
+mods: 1.20.1 Botania-1.20.1-450-FORGE
+mods: 1.20.1 Patchouli-1.20.1-84.1-FORGE
+mods: 1.20.1 curios-forge-5.14.1+1.20.1
+mods: 1.20.1 theurgy-1.20.1-1.25.0
+mods: 1.20.1 modonomicon-1.20.1-forge-1.79.2
+mods: 1.20.1 geckolib-forge-1.20.1-4.8.2
+mods: 1.20.1 caupona-1.20.1-0.4.13
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^missing 0 :: (function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var rm=server.getRecipeManager();var ids=["botania:gaia_pylon", "botania:mana_pylon", "theurgy:calcination/strata_from_cobblestone", "theurgy:calcination/mineral", "caupona:cooking/seaweed_soup", "caupona:cooking/goulash", "caupona:cooking/borscht"];var miss=[];for(var i=0;i<ids.length;i++){if(!rm.byKey(RL.parse(ids[i])).isPresent())miss.push(ids[i]);}var fl=[];['caupona:seaweed_soup','caupona:goulash','caupona:borscht'].forEach(function(f){fl.push(f+'='+R.FLUID.containsKey(RL.parse(f)));});return 'missing '+miss.length+' | '+miss.join(',')+' | fluids '+fl.join(',');}catch(x){var e=x;while(e.getCause&&e.getCause()!=null)e=e.getCause();return 'err '+e;}})()

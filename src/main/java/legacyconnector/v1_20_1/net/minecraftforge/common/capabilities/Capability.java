@@ -28,10 +28,42 @@ public final class Capability<T> {
         this.mcc$item = item;
     }
 
-    /** Forge's "tell me when this capability is registered": registration is immediate here, so the callback runs at once. */
+    /**
+     * Whether the capability counts as registered. Forge registered a capability when the mod owning its interface did; here a capability is
+     * registered once named, except one whose interface cannot be loaded (its mod, an optional dependency, is not installed): Forge never registered
+     * that one, so its listeners never ran.
+     */
+    private volatile boolean registered = true;
+    private java.util.List<java.util.function.Consumer<Capability<T>>> pending;
+
+    /** Forge's "tell me when this capability is registered": at once for a registered capability, else when (if ever) it is registered. */
     public Capability<T> addListener(java.util.function.Consumer<Capability<T>> listener) {
+        synchronized (this) {
+            if (!registered) {
+                if (pending == null) pending = new java.util.ArrayList<>();
+                pending.add(listener);
+                return this;
+            }
+        }
         listener.accept(this);
         return this;
+    }
+
+    /** The interface of this capability is not installed (see {@link #registered}). */
+    synchronized void mcc$absent() {
+        registered = false;
+    }
+
+    /** A mod registered the interface after all: the waiting listeners run. */
+    void mcc$register() {
+        java.util.List<java.util.function.Consumer<Capability<T>>> run;
+        synchronized (this) {
+            if (registered) return;
+            registered = true;
+            run = pending;
+            pending = null;
+        }
+        if (run != null) for (var l : run) l.accept(this);
     }
 
     public String getName() {
@@ -39,7 +71,7 @@ public final class Capability<T> {
     }
 
     public boolean isRegistered() {
-        return true;
+        return registered;
     }
 
     @SuppressWarnings("unchecked")

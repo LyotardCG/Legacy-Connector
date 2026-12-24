@@ -1,0 +1,4 @@
+# Forge 1.4.7 -> 1.7.10 class renames (old<TAB>new; old names in 1.5.2 packaged form, see flat-names.tsv), on top of forward/1.6.4 and forward/1.5.2
+# (the tables merge, they do not chain: a 1.4.7 name needs its own row even when 1.5.2 renamed it again).
+# 1.4.7's rail shape helper; 1.5 made it BlockBaseRailLogic, 1.7 the inner class BlockRailBase.Rail
+net/minecraft/block/RailLogic	net/minecraft/block/BlockRailBase$Rail

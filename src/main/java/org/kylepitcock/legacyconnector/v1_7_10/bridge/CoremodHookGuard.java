@@ -53,7 +53,7 @@ public final class CoremodHookGuard {
     public static CoremodHookGuard of(Class<?> owner, Method method, int param) {
         if (method.getReturnType() != boolean.class || "false".equals(Flags.COREMOD_GUARDS.get())) return null; // the property switches the guards off for timing
         Class<?>[] types = method.getParameterTypes();
-        int slot = 0;
+        int slot = java.lang.reflect.Modifier.isStatic(method.getModifiers()) ? 0 : 1; // an instance hook's receiver is local 0
         for (int i = 0; i < param; i++) slot += types[i] == long.class || types[i] == double.class ? 2 : 1;
         ClassLoader loader = owner.getClassLoader();
         try (InputStream in = loader == null ? null : loader.getResourceAsStream(owner.getName().replace('.', '/') + ".class")) {

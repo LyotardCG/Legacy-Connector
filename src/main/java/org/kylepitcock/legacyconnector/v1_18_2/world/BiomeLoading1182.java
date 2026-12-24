@@ -39,7 +39,22 @@ public class BiomeLoading1182 extends Event implements org.kylepitcock.legacycon
     }
 
     public Biome.ClimateSettings getClimate() {
-        return builder.getClimateSettings().build();
+        Biome.ClimateSettings climate = builder.getClimateSettings().build();
+        CLIMATE_OF.put(climate, builder.getClimateSettings());
+        return climate;
+    }
+
+    /** The climate builders behind the climates {@link #getClimate()} handed out (Forge 36 handed out the biome's own, mutable climate). */
+    private static final java.util.Map<Biome.ClimateSettings, ClimateSettingsBuilder> CLIMATE_OF =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /**
+     * 1.16 {@code climate.precipitation = ...} on a climate from {@link #getClimate()}: the loading biome rains (or snows) or not. A climate from
+     * elsewhere is a record since 1.19.4 and stays as it is.
+     */
+    public static void setPrecipitation(Biome.ClimateSettings climate, boolean hasPrecipitation) {
+        ClimateSettingsBuilder c = climate == null ? null : CLIMATE_OF.get(climate);
+        if (c != null) c.setHasPrecipitation(hasPrecipitation);
     }
 
     public void setClimate(Biome.ClimateSettings climate) {

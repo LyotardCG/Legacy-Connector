@@ -48,6 +48,8 @@ public final class Advancements1122 {
     private static boolean registered;
     /** {@code namespace:path} of every converted advancement. */
     private static final Set<String> CONVERTED = new HashSet<>();
+    /** The 1.12 JSON of each converted file, by modern id (what a coremod hook that reads advancement files is given). */
+    private static final Map<String, JsonObject> ORIGINALS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Set<String> REPORTED = new HashSet<>();
 
     private Advancements1122() {}
@@ -117,7 +119,10 @@ public final class Advancements1122 {
             int c = id.indexOf(':');
             String ns = c < 0 ? "minecraft" : id.substring(0, c);
             String path = c < 0 ? id : id.substring(c + 1);
-            if (ns.equals("minecraft")) return "minecraft:" + Ids.normalizePath(path);
+            if (ns.equals("minecraft")) {
+                String renamed = org.kylepitcock.legacyconnector.v1_12_2.bridge.GameRecipe1122.renamedVanilla(path);
+                return renamed != null ? renamed : "minecraft:" + Ids.normalizePath(path);
+            }
             return Ids.modernModId(ns) + ":" + Ids.normalizePath(path).replace('/', '_') + "_code";
         }
 
@@ -187,6 +192,7 @@ public final class Advancements1122 {
     private static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
         if (type != PackType.SERVER_DATA) return;
         CONVERTED.clear();
+        ORIGINALS.clear();
         Map<String, AdvancementConverter1122.Result> converted = new LinkedHashMap<>();
         int failed = 0;
         int custom = 0;
@@ -199,6 +205,7 @@ public final class Advancements1122 {
                 // Forge 1.12 advancement conditions ("forge:mod_loaded" and the like): files with a failing condition are skipped by Forge
                 if (root0.getAsJsonObject().has("conditions") && !conditionsHold(root0.getAsJsonObject().get("conditions"))) continue;
                 converted.put(entry.key, AdvancementConverter1122.convert(root0.getAsJsonObject(), RESOLVER));
+                ORIGINALS.put(entry.key, root0.getAsJsonObject());
             } catch (IOException | RuntimeException | LinkageError e) {
                 failed++;
                 LOG.warn("Cannot convert the 1.12.2 advancement {}: {}", entry.key, e.toString());
@@ -233,6 +240,11 @@ public final class Advancements1122 {
         }
         LOG.info("1.12.2 advancements of mod jars: {} converted, {} failed to convert; {} use a trigger of a mod, {} contain a criterion that can not be met here",
                 converted.size(), failed, custom, impossible);
+    }
+
+    /** The 1.12 JSON of a mod's advancement file the game loads under this id, or null for any other advancement. */
+    public static JsonObject original(String id) {
+        return ORIGINALS.get(id);
     }
 
     private record Entry(String key, Path file) {}
@@ -386,8 +398,15 @@ public final class Advancements1122 {
                 continue;
             }
             if (!file.isFile() || !seenJars.add(file.getPath())) continue;
-            try (java.util.jar.JarFile jar = new java.util.jar.JarFile(file)) {
-                var manifest = jar.getManifest();
+            // a class-only translation lists and reads its unchanged files from the installed jar
+            try (java.util.zip.ZipFile jar = org.kylepitcock.legacyconnector.core.TranslatedJars.open(file)) {
+                java.util.zip.ZipEntry manifestEntry = jar.getEntry(java.util.jar.JarFile.MANIFEST_NAME);
+                java.util.jar.Manifest manifest = null;
+                if (manifestEntry != null) {
+                    try (var in = jar.getInputStream(manifestEntry)) {
+                        manifest = new java.util.jar.Manifest(in);
+                    }
+                }
                 if (manifest == null || !"GAMELIBRARY".equals(manifest.getMainAttributes().getValue("FMLModType"))
                         || !"1.12.2".equals(manifest.getMainAttributes().getValue("LegacyConnector-Legacy-Version"))) continue;
                 List<String> names = new ArrayList<>();
@@ -399,29 +418,19 @@ public final class Advancements1122 {
                             && LegacyMods.find(parts[2]) != null) names.add(n);
                 }
                 if (names.isEmpty()) continue;
-                java.nio.file.FileSystem fs = FS_CACHE.computeIfAbsent(file.getPath(), k -> {
-                    try {
-                        return java.nio.file.FileSystems.newFileSystem(file.toPath());
-                    } catch (IOException | RuntimeException e) {
-                        return null;
-                    }
-                });
-                if (fs == null) continue;
                 java.util.Collections.sort(names);
                 for (String n : names) {
                     String[] parts = n.split("/", 5);
                     String name = Ids.normalizePath(parts[4].substring(0, parts[4].length() - ".json".length()));
                     if (name.startsWith("_") || name.contains("/_")) continue;
                     String key = Ids.normalizePath(parts[2]) + ":" + name;
-                    if (out.stream().noneMatch(e -> e.key.equals(key))) out.add(new Entry(key, fs.getPath(n)));
+                    if (out.stream().noneMatch(e -> e.key.equals(key))) out.add(new Entry(key, org.kylepitcock.legacyconnector.core.TranslatedJars.entryPath(file.toPath(), n)));
                 }
             } catch (IOException | RuntimeException e) {
                 LOG.warn("Cannot read the addon advancements of {}: {}", file.getName(), e.toString());
             }
         }
     }
-
-    private static final Map<String, java.nio.file.FileSystem> FS_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Whether the {@code conditions} array of a file holds (only a missing mod fails it; unknown condition types hold). */
     private static boolean conditionsHold(JsonElement conditions) {

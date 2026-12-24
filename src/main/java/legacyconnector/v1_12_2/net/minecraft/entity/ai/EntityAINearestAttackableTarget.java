@@ -34,6 +34,11 @@ public class EntityAINearestAttackableTarget<T extends EntityLivingBase> extends
         this.targetEntitySelector = targetSelector;
     }
 
+    /** The class the task targets, as the field holds it now (mods change it by reflection). */
+    public final Class<T> mcc$targetClass() {
+        return targetClass;
+    }
+
     @Override
     public boolean shouldExecute() {
         if (targetChance > 0 && taskOwner.getRNG().nextInt(targetChance) != 0) return false;

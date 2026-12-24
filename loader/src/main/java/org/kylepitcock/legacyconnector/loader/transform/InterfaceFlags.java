@@ -20,13 +20,21 @@ public final class InterfaceFlags {
 
     /** @return the number of call sites and handles that were corrected */
     public static int apply(ClassNode node, Hierarchy h) {
+        return apply(node, owner -> interfaceOwner(owner, h));
+    }
+
+    /**
+     * The same with another source of class kinds: {@code kind} answers whether a class is an interface, or null when it does not know the class
+     * exactly (its call sites then stay as they are).
+     */
+    public static int apply(ClassNode node, java.util.function.Function<String, Boolean> kind) {
         int fixed = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
             for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode m) {
                     if (m.owner.startsWith("[")) continue;
-                    Boolean itf = interfaceOwner(m.owner, h);
+                    Boolean itf = kind.apply(m.owner);
                     if (itf == null && m.getOpcode() == Opcodes.INVOKEINTERFACE) itf = Boolean.TRUE; // unknown owner: keep it an interface call
                     if (itf != null && m.itf != itf) {
                         m.itf = itf;
@@ -36,14 +44,14 @@ public final class InterfaceFlags {
                         fixed++;
                     }
                 } else if (insn instanceof InvokeDynamicInsnNode d) {
-                    Handle bsm = fix(d.bsm, h);
+                    Handle bsm = fix(d.bsm, kind);
                     if (bsm != d.bsm) {
                         d.bsm = bsm;
                         fixed++;
                     }
                     for (int i = 0; i < d.bsmArgs.length; i++) {
                         if (d.bsmArgs[i] instanceof Handle handle) {
-                            Handle f = fix(handle, h);
+                            Handle f = fix(handle, kind);
                             if (f != handle) {
                                 d.bsmArgs[i] = f;
                                 fixed++;
@@ -56,9 +64,9 @@ public final class InterfaceFlags {
         return fixed;
     }
 
-    private static Handle fix(Handle handle, Hierarchy h) {
+    private static Handle fix(Handle handle, java.util.function.Function<String, Boolean> kind) {
         if (handle.getTag() < Opcodes.H_INVOKEVIRTUAL) return handle; // field handles
-        Boolean itf = interfaceOwner(handle.getOwner(), h);
+        Boolean itf = kind.apply(handle.getOwner());
         if (itf == null && handle.getTag() == Opcodes.H_INVOKEINTERFACE) itf = Boolean.TRUE;
         if (itf == null || itf == handle.isInterface()) return handle;
         int tag = handle.getTag();

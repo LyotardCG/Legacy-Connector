@@ -120,6 +120,26 @@ public final class MathFacade1192 {
         v.z = Mth.clamp(v.z, min, max);
     }
 
+    /** {@code setX/setY/setZ(float)} of 1.19.2's vector: JOML has the public fields only. */
+    public static void v3SetX(Vector3f v, float x) {
+        v.x = x;
+    }
+
+    public static void v3SetY(Vector3f v, float y) {
+        v.y = y;
+    }
+
+    public static void v3SetZ(Vector3f v, float z) {
+        v.z = z;
+    }
+
+    /** {@code set(float[])}: the first three values. */
+    public static void v3SetArray(Vector3f v, float[] values) {
+        v.x = values[0];
+        v.y = values[1];
+        v.z = values[2];
+    }
+
     public static void v3Set(Vector3f v, float x, float y, float z) {
         v.x = x;
         v.y = y;
@@ -236,6 +256,31 @@ public final class MathFacade1192 {
         v.x = v.x * o.x();
         v.y = v.y * o.y();
         v.z = v.z * o.z();
+    }
+
+    /** {@code setX/setY/setZ/setW(float)} of 1.19.2's vector: JOML has the public fields only. */
+    public static void v4SetX(Vector4f v, float x) {
+        v.x = x;
+    }
+
+    public static void v4SetY(Vector4f v, float y) {
+        v.y = y;
+    }
+
+    public static void v4SetZ(Vector4f v, float z) {
+        v.z = z;
+    }
+
+    public static void v4SetW(Vector4f v, float w) {
+        v.w = w;
+    }
+
+    /** {@code set(float[])}: the first four values. */
+    public static void v4SetArray(Vector4f v, float[] values) {
+        v.x = values[0];
+        v.y = values[1];
+        v.z = values[2];
+        v.w = values[3];
     }
 
     public static void v4Set(Vector4f v, float x, float y, float z, float w) {
@@ -800,6 +845,20 @@ public final class MathFacade1192 {
     /** {@code new Matrix3f(Matrix4f)}: the upper left 3x3. */
     public static Matrix3f m3FromMatrix4f(Matrix4f m) {
         return new Matrix3f(m);
+    }
+
+    /**
+     * 1.19.2's {@code Transformation.toAffine(Matrix4f)}: divides the matrix by its {@code m33} in place (as 1.19.2 did) and answers its upper left
+     * 3x3 and its translation column. 1.19.3 folded this into {@code Transformation.ensureDecomposed}.
+     */
+    public static com.mojang.datafixers.util.Pair<Matrix3f, org.joml.Vector3f> toAffine(Matrix4f m) {
+        m4Multiply(m, 1.0F / m.m33());
+        return com.mojang.datafixers.util.Pair.of(new Matrix3f(m), new org.joml.Vector3f(m.m30(), m.m31(), m.m32()));
+    }
+
+    /** 1.19.2's {@code Matrix3f.svdDecompose()}: left rotation, scale, right rotation; moved to {@code MatrixUtil.svdDecompose(Matrix3f)} in 1.19.3. */
+    public static org.apache.commons.lang3.tuple.Triple<Quaternionf, org.joml.Vector3f, Quaternionf> m3SvdDecompose(Matrix3f m) {
+        return com.mojang.math.MatrixUtil.svdDecompose(m);
     }
 
     public static Matrix3f createScaleMatrix3(float x, float y, float z) {

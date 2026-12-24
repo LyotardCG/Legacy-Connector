@@ -312,6 +312,11 @@ public final class OreDictBridge {
     private static final java.util.concurrent.ConcurrentHashMap<String, ModernItems> MODERN_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile int tagGeneration;
 
+    /** How often the tags were bound again (see {@link #tagsChanged}). */
+    public static int tagGeneration() {
+        return tagGeneration;
+    }
+
     /** Tags were (re)bound: what {@link #modernItemsCached} remembered is out of date. */
     public static void tagsChanged() {
         tagGeneration++;
@@ -361,6 +366,17 @@ public final class OreDictBridge {
         int w = OreDictionary.WILDCARD_VALUE;
         reg("logWood", new ItemStack(Blocks.log, 1, w), new ItemStack(Blocks.log2, 1, w));
         reg("plankWood", new ItemStack(Blocks.planks, 1, w));
+        // logs newer than 1.7.10 (cherry, mangrove, stripped, wood): mods derive recipes from this list while they load, before tags are bound
+        try {
+            for (String tag : new String[] {"minecraft:logs", "minecraft:bamboo_blocks"}) {
+                for (var item : org.kylepitcock.legacyconnector.core.ModernCrafting.vanillaTagItems(tag)) {
+                    ItemStack s = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(item));
+                    if (s != null && !registered("logWood", s)) OreDictionary.registerOre("logWood", s);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("The modern logs could not be added to logWood", e);
+        }
         reg("slabWood", new ItemStack(Blocks.wooden_slab, 1, w));
         reg("stairWood", new ItemStack(Blocks.oak_stairs), new ItemStack(Blocks.spruce_stairs), new ItemStack(Blocks.birch_stairs),
                 new ItemStack(Blocks.jungle_stairs), new ItemStack(Blocks.acacia_stairs), new ItemStack(Blocks.dark_oak_stairs));

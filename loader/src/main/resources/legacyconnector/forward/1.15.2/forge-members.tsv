@@ -1,0 +1,8 @@
+# 1.15.2 -> 1.16.5 (forward stage A0): Forge members renamed by Forge 36: original-owner TAB name(descriptor) TAB new name TAB provenance; columns as
+# forward/1.20.1/forge-members.tsv (owner and descriptor in the jar's own names).
+# EntityEvent.EyeHeight became EntityEvent.Size (the eye height getters and setter got Eye in their names)
+net/minecraftforge/event/entity/EntityEvent$EyeHeight	getOldHeight()F	getOldEyeHeight	hand
+net/minecraftforge/event/entity/EntityEvent$EyeHeight	getNewHeight()F	getNewEyeHeight	hand
+net/minecraftforge/event/entity/EntityEvent$EyeHeight	setNewHeight(F)V	setNewEyeHeight	hand
+# Forge 1.15's LazyOptional.map was lazy (a LazyOptional); Forge 1.16 named that lazyMap and made map answer an Optional
+net/minecraftforge/common/util/LazyOptional	map(Lnet/minecraftforge/common/util/NonNullFunction;)Lnet/minecraftforge/common/util/LazyOptional;	lazyMap	hand

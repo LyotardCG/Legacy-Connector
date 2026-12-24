@@ -135,7 +135,7 @@ public final class EventBridge1710 {
                 int x = cx + dx, z = cz + dz;
                 net.minecraft.world.level.chunk.ChunkAccess access;
                 try {
-                    if (!region.hasChunk(x, z)) continue;
+                    if (!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x, z)) continue;
                     access = region.getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
                 } catch (RuntimeException ex) {
                     continue;
@@ -151,6 +151,17 @@ public final class EventBridge1710 {
                 }
             }
         }
+    }
+
+    /** Posts LivingUpdateEvent for a living entity; true when a handler cancelled the update. */
+    static boolean livingUpdate(LivingEntity l) {
+        if (!wants(forge(), LivingEvent.LivingUpdateEvent.class)) return false;
+        // 1.7.10 had no armor stand: every non-player living entity was a mob, and handlers act on that (a worn jetpack flies its mob)
+        if (l instanceof net.minecraft.world.entity.decoration.ArmorStand) return false;
+        EntityLivingBase view = (EntityLivingBase) EntityBridge.wrap(l);
+        boolean cancelled = forge().post(new LivingEvent.LivingUpdateEvent(view));
+        view.mcc$syncPreviousEquipment();
+        return cancelled;
     }
 
     public static void register(IEventBus gameBus) {
@@ -178,6 +189,7 @@ public final class EventBridge1710 {
             if (wants(fml(), TickEvent.PlayerTickEvent.class)) fml().post(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player(e.getEntity())));
         });
         gameBus.addListener((PlayerTickEvent.Post e) -> armorTick(e.getEntity()));
+        gameBus.addListener((PlayerTickEvent.Post e) -> specialArmorDisplay(e.getEntity()));
         gameBus.addListener((PlayerTickEvent.Post e) -> {
             if (wants(fml(), TickEvent.PlayerTickEvent.class)) fml().post(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player(e.getEntity())));
         });
@@ -210,7 +222,7 @@ public final class EventBridge1710 {
             // before the login event
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp && sp.connection != null) {
                 var manager = legacyconnector.v1_7_10.net.minecraft.network.NetworkManager.mcc$of(sp.connection.connection);
-                var handler = new legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer(
+                var handler = legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$get$playerNetServerHandler(
                         (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP) player(sp));
                 FmlChannelBridge.fireHandshake(legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side.SERVER,
                         legacyconnector.v1_7_10.cpw.mods.fml.common.network.handshake.NetworkDispatcher.get(manager), handler);
@@ -227,7 +239,7 @@ public final class EventBridge1710 {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp && sp.connection != null
                     && wants(fml(), legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLNetworkEvent.ServerDisconnectionFromClientEvent.class)) {
                 fml().post(new legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLNetworkEvent.ServerDisconnectionFromClientEvent(
-                        new legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP) player(sp)),
+                        legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$get$playerNetServerHandler((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP) player(sp)),
                         legacyconnector.v1_7_10.net.minecraft.network.NetworkManager.mcc$of(sp.connection.connection)));
             }
         });
@@ -614,19 +626,32 @@ public final class EventBridge1710 {
             forge().post(legacy);
             e.setNewFovModifier(legacy.newfov);
         });
+        // a mod dimension's generator belongs to the level that loads with it (two levels of one id: the named key and the old dim_<id>),
+        // bound before the mods' WorldEvent.Load
+        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (LevelEvent.Load e) -> {
+            if (e.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
+                    && sl.getChunkSource().getGenerator() instanceof org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator g) g.bind(sl);
+        });
         gameBus.addListener((LevelEvent.Load e) -> worldEvent(e.getLevel(), WorldEvent.Load::new));
         gameBus.addListener((LevelEvent.Unload e) -> worldEvent(e.getLevel(), WorldEvent.Unload::new));
         gameBus.addListener((LevelEvent.Save e) -> worldEvent(e.getLevel(), WorldEvent.Save::new));
         gameBus.addListener((LevelEvent.CreateSpawnPosition e) -> {
-            if (!wants(forge(), WorldEvent.CreateSpawnPosition.class)) return;
-            World world = World.mcc$wrap(e.getLevel());
-            legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings;
-            try {
-                settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings(world.getWorldInfo());
-            } catch (RuntimeException ex) {
-                settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings();
+            if (wants(forge(), WorldEvent.CreateSpawnPosition.class)) {
+                World world = World.mcc$wrap(e.getLevel());
+                legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings;
+                try {
+                    settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings(world.getWorldInfo());
+                } catch (RuntimeException ex) {
+                    settings = new legacyconnector.v1_7_10.net.minecraft.world.WorldSettings();
+                }
+                if (forge().post(new WorldEvent.CreateSpawnPosition(world, settings))) {
+                    e.setCanceled(true);
+                    return;
+                }
             }
-            if (forge().post(new WorldEvent.CreateSpawnPosition(world, settings))) e.setCanceled(true);
+            // then, as WorldServer.createSpawnPosition went on: a legacy world type's own biome provider picks the spawn
+            if (!e.isCanceled() && e.getLevel() instanceof net.minecraft.server.level.ServerLevel level
+                    && LegacySpawn1710.create(level, e.getSettings())) e.setCanceled(true);
         });
 
         // ---- Forge bus: entities
@@ -634,13 +659,13 @@ public final class EventBridge1710 {
             if (!wants(forge(), EntityJoinWorldEvent.class)) return;
             if (forge().post(new EntityJoinWorldEvent(EntityBridge.wrap(e.getEntity()), World.mcc$wrap(e.getLevel())))) e.setCanceled(true);
         });
+        // 1.7.10 posted LivingUpdateEvent first thing in EntityLivingBase.onUpdate. A player's update ran its own start before that
+        // (noClip = isSpectator()...), so a handler's noClip or motion held for that tick's move: players get the event from
+        // Player.tick's super.tick() call (PlayerLivingUpdateMixin), every other living entity before its tick.
+        org.kylepitcock.legacyconnector.core.PlayerLivingUpdate.add(EventBridge1710::livingUpdate);
         gameBus.addListener((EntityTickEvent.Pre e) -> {
-            if (!(e.getEntity() instanceof LivingEntity l) || !wants(forge(), LivingEvent.LivingUpdateEvent.class)) return;
-            // 1.7.10 had no armor stand: every non-player living entity was a mob, and handlers act on that (a worn jetpack flies its mob)
-            if (l instanceof net.minecraft.world.entity.decoration.ArmorStand) return;
-            EntityLivingBase view = (EntityLivingBase) EntityBridge.wrap(l);
-            if (forge().post(new LivingEvent.LivingUpdateEvent(view))) e.setCanceled(true);
-            view.mcc$syncPreviousEquipment();
+            if (!(e.getEntity() instanceof LivingEntity l) || l instanceof net.minecraft.world.entity.player.Player) return;
+            if (livingUpdate(l)) e.setCanceled(true);
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingAttackEvent e) -> {
             if (!wants(forge(), LivingAttackEvent.class)) return;
@@ -662,7 +687,9 @@ public final class EventBridge1710 {
                 active.put(e.getEntity(), e.getAmount());
                 try {
                     LivingHurtEvent legacy = new LivingHurtEvent(victim, source, e.getAmount());
-                    if (forge().post(legacy)) e.setCanceled(true);
+                    // a cancelled LivingHurtEvent only skipped damageEntity in 1.7.10: the hurt-resistance time, the hurt animation and the
+                    // knockback of the hit stood (armour that absorbs whole hits still grants i-frames), so the hit goes on with no damage
+                    if (forge().post(legacy)) e.setAmount(0.0F);
                     else e.setAmount(legacy.ammount);
                 } finally {
                     if (outer == null) active.remove(e.getEntity());
@@ -749,6 +776,10 @@ public final class EventBridge1710 {
                     new legacyconnector.v1_7_10.net.minecraft.world.ChunkCoordIntPair(e.getPos().x, e.getPos().z), player));
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.Clone e) -> {
+            if (EntityBridge.wrap(e.getOriginal()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP before
+                    && EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP now) {
+                legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$keepHandler(before, now);
+            }
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.Clone.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer now)) return;
             if (!(EntityBridge.wrap(e.getOriginal()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer before)) return;
@@ -853,7 +884,7 @@ public final class EventBridge1710 {
      */
     public static void renderTickStart(float partial) {
         frameShiftY = 0;
-        if (!wants(fml(), TickEvent.RenderTickEvent.class)) return;
+        if (!wants(fml(), TickEvent.RenderTickEvent.class) || org.kylepitcock.legacyconnector.core.client.LegacyRenderTicks.transitionFrame()) return; // not in a world change's frames (LegacyRenderTicks)
         try {
             fml().post(new TickEvent.RenderTickEvent(TickEvent.Phase.START, partial));
         } catch (RuntimeException | LinkageError e) {
@@ -865,7 +896,7 @@ public final class EventBridge1710 {
      * Fallback for FML's RenderTickEvent.Phase.END when no HUD pass ran (e.g., while a screen is open).
      */
     public static void renderTickEndNoGui(float partial) {
-        if (!wants(fml(), TickEvent.RenderTickEvent.class)) return;
+        if (!wants(fml(), TickEvent.RenderTickEvent.class) || org.kylepitcock.legacyconnector.core.client.LegacyRenderTicks.transitionFrame()) return; // not in a world change's frames (LegacyRenderTicks)
         try {
             fml().post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, partial));
         } catch (RuntimeException | LinkageError e) {
@@ -878,7 +909,7 @@ public final class EventBridge1710 {
      * legacy drawing that mods do from it (oxygen and radiation meters, custom HUDs) has somewhere to draw.
      */
     public static void renderTick(TickEvent.Phase phase, float partial, net.minecraft.client.gui.GuiGraphics graphics) {
-        if (!wants(fml(), TickEvent.RenderTickEvent.class)) return;
+        if (!wants(fml(), TickEvent.RenderTickEvent.class) || org.kylepitcock.legacyconnector.core.client.LegacyRenderTicks.transitionFrame()) return; // not in a world change's frames (LegacyRenderTicks)
         org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.beginGui(graphics);
         net.minecraft.world.entity.Entity local = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.localPlayer(); // via a client class: the verifier would load LocalPlayer on a server
         double before = 0;
@@ -1251,6 +1282,16 @@ public final class EventBridge1710 {
                     e.setCanceled(true);
                     return;
                 }
+                var renderer = legacyRenderPlayer();
+                if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$partsReplaced(renderer.modelBipedMain)
+                        && org.kylepitcock.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.drawBound(renderer, e.getEntity(), partial,
+                                e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)) {
+                    // a handler bound its own model parts: 1.7.10 drew the player through them; the modern post event will not come, so it is posted here
+                    e.setCanceled(true);
+                    postInWorld(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post(player, renderer, partial, x, y, z),
+                            e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
+                    return;
+                }
                 // Specials.Pre/Post are posted from the specials layer (inside the model's matrix, as 1.7.10's renderSpecials did), see postPlayerSpecials
                 syncHiddenParts(e.getRenderer().getModel(), legacyRenderPlayer().modelBipedMain);
             } finally {
@@ -1577,6 +1618,50 @@ public final class EventBridge1710 {
         } catch (RuntimeException | LinkageError ex) {
             if (specialArmorFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Events").error("ISpecialArmor of {} failed", living, ex);
         }
+    }
+
+    private static int armorDisplayFailures;
+    private static final java.util.UUID ARMOR_DISPLAY = java.util.UUID.nameUUIDFromBytes("legacyconnector:armor_display".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+    /**
+     * The armor bar of worn {@code ISpecialArmor} pieces. Forge 1.7.10 showed {@code ForgeHooks.getTotalArmorValue}: such a piece counted
+     * its {@code getArmorDisplay(player, stack, slot)} (slots 0 boots .. 3 helmet), which may follow its charge (an empty energy suit shows
+     * no armor), any other armor piece its {@code damageReduceAmount}. The pieces' own item modifiers carry {@code damageReduceAmount}; a
+     * transient armor modifier adds the difference, every 10 ticks on the server (the attribute syncs to the client). Its id starts with
+     * {@code legacy_armor_}, so the damage maths leaves it out like the pieces' own ({@link LegacyArmor1710}): the legacy rule already
+     * applied these pieces, the bar only shows them. Under the modern armor rule ({@code combat.legacyArmor} false) nothing is added.
+     */
+    private static void specialArmorDisplay(net.minecraft.world.entity.player.Player player) {
+        if (player.level().isClientSide() || player.tickCount % 10 != 0 || armorDisplayFailures > 20) return;
+        var armor = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+        if (armor == null) return;
+        double extra = 0;
+        boolean any = false;
+        if (org.kylepitcock.legacyconnector.core.LegacyConfig.legacyArmor()) {
+            for (int i = 0; i < 4; i++) {
+                var stack = player.getItemBySlot(ARMOR_SLOTS[3 - i]);
+                if (stack.isEmpty() || !(stack.getItem() instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter)
+                        || !(adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraftforge.common.ISpecialArmor special)) continue;
+                any = true;
+                try {
+                    int shown = special.getArmorDisplay(player(player), ItemStack.mcc$wrap(stack), i);
+                    int carried = adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor plain && plain.armorType == 3 - i
+                            ? Math.max(0, plain.damageReduceAmount) : 0;
+                    extra += shown - carried;
+                } catch (RuntimeException | LinkageError ex) {
+                    if (armorDisplayFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Events").error("getArmorDisplay of {} failed", adapter.legacyItem().getClass().getName(), ex);
+                }
+            }
+        }
+        var current = armor.getModifier(ARMOR_DISPLAY);
+        if (!any || extra == 0) {
+            if (current != null) armor.removeModifier(ARMOR_DISPLAY);
+            return;
+        }
+        if (current != null && current.getAmount() == extra) return;
+        if (current != null) armor.removeModifier(ARMOR_DISPLAY);
+        armor.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(ARMOR_DISPLAY, "legacyconnector:armor_display", extra,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
     }
 
     /** 1.7.10 called {@code Item.onArmorTick} for every worn armor stack on every player tick (boots of the traveller, hover armor, ...). */

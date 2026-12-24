@@ -48,6 +48,16 @@ public final class RawChannels {
         WIRE.put(name, factory);
     }
 
+    /**
+     * The payload of a known channel built from a buffer that holds a whole packet's bytes (Forge's raw login payloads and their answers; for a
+     * {@code SimpleChannel} the message index first), or null when no channel of that name exists on this side. The buffer is not read.
+     */
+    public static CustomPacketPayload fromWire(ResourceLocation name, FriendlyByteBuf data) {
+        byte[] bytes = new byte[data.readableBytes()];
+        data.getBytes(data.readerIndex(), bytes);
+        return fromWire(name, bytes);
+    }
+
     /** The payload of a known channel built from a packet's whole bytes, or null when no channel of that name exists on this side. */
     public static CustomPacketPayload fromWire(ResourceLocation name, byte[] wire) {
         WireFactory f = name == null ? null : WIRE.get(name);

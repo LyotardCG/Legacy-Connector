@@ -1,0 +1,32 @@
+# 1.16.5 Tinkers' Construct (+ Mantle) from ATM 6: the mod's own ToolEquipmentChangeEvent extends Forge 36's LivingEvent and its client handler calls the
+# inherited getEntityLiving(), which names the mod's class. forge-members.tsv rows name Forge's classes only; the rename now reaches a mod's subclass through
+# its supertypes (Forge1201Transformer.forgeMember). Before, the first player tick threw NoSuchMethodError and the game stopped. Equipment changes (held
+# items swapped, armour put on) fire the event. The scenario also checks TConstruct's loading: structure spacing (1.16's
+# NoiseGeneratorSettings.bootstrap()), modifier registry names (set by the deferred register, as Forge 36 did) and the sprite transformer serializers. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh tconstruct1165-tick
+mods: 1.16.5 TConstruct-1.16.5-3.3
+mods: 1.16.5 Mantle-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode survival @s
+cmd /give @s minecraft:iron_sword
+cmd /give @s minecraft:iron_helmet
+wait 40
+slot 0
+wait 10
+slot 1
+wait 10
+slot 0
+useitem
+wait 10
+slot 2
+useitem
+wait 60
+expect ^tconstruct$ :: String(Java.type('net.neoforged.fml.ModList').get().getModContainerById('tconstruct').map(function(c){ return c.getModId(); }).orElse('missing'))
+expect ^ticking$ :: mc.player != null && mc.player.tickCount > 100 ? 'ticking' : 'stopped ' + (mc.player == null ? 'no player' : mc.player.tickCount)
+expect ^grey_to_sprite registered, init true$ :: (function(){ var S=Java.type('slimeknights.tconstruct.library.client.data.spritetransformer.ISpriteTransformer').SERIALIZER; var f=S.getClass().getDeclaredField('deserializers'); f.setAccessible(true); var keys=String(f.get(S).keySet()); var g=Java.type('slimeknights.tconstruct.library.client.data.spritetransformer.GreyToSpriteTransformer').class.getDeclaredField('init'); g.setAccessible(true); return (keys.indexOf('tconstruct:grey_to_sprite') >= 0 ? 'grey_to_sprite registered' : 'missing in ' + keys) + ', init ' + g.get(null); })()
+logabsent NoSuchMethodError
+logabsent Unknown serializer
+logabsent Modifier has null registry name
+logabsent NoiseGeneratorSettings.bootstrap
+logabsent getEntityLiving

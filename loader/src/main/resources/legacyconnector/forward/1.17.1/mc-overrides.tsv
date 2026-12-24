@@ -1,0 +1,6 @@
+# 1.17.1 -> 1.18.2 (forward stage A2; 1.16.5 jars pass it too). Same columns as forward/1.20.1/mc-overrides.tsv: owner TAB name TAB descriptor TAB new override point
+
+# AbstractWidget.isHovered() of 1.16 and 1.17 answered hovered OR focused; 1.18 renamed it isHoveredOrFocused() (the isHovered() of 1.19.4 and later is
+# a different method: the hover flag alone). A 1.16/1.17 widget's own isHovered() is its isHoveredOrFocused() override, with its super and own calls.
+# A class that also declares a method named isHoveredOrFocused keeps it; its isHovered() then becomes isHovered$1192 (1.19.2 mc-overrides.tsv), and its super call isHoveredOrFocused() (1.19.2 mc-calls.tsv).
+net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	isHoveredOrFocused

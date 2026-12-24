@@ -108,5 +108,17 @@ class LegacyModsIdentityTest {
             assertTrue(order.indexOf(a)<order.indexOf(b), "stable order within cyclic component");
         });
     }
+    @Test void anAddOnHostedOnAnotherVersionsModRunsAfterIt()throws Exception{
+        // a 1.12.2 add-on requiring botania with only 1.7.10 Botania present (the cross-version linker hosts it there): it runs after it,
+        // and lookups by the add-on's version still find no mod of that version
+        var host=mod("1.7.10","Botania","");var addon=mod("1.12.2","aaa_addon","required-after:botania");var same=mod("1.12.2","botania","");
+        withMods(List.of(addon,host),()->{assertEquals(List.of(host,addon),LegacyMods.ordered());assertNull(LegacyMods.byLegacyId("botania","1.12.2"));});
+        // a mod of the add-on's own family wins over the other version's
+        withMods(List.of(addon,host,same),()->{var order=LegacyMods.ordered();assertTrue(order.indexOf(same)<order.indexOf(addon));});
+    }
 
+    @Test void anAddonOfAnotherVersionRunsAfterItsParentEvenWhenItAskedToRunBefore()throws Exception{
+        var parent=mod("1.7.10","Botania","");var addon=mod("1.12.2","botania_tweaks","required-before:botania;after:jei");var other=mod("1.12.2","aaa","");
+        withMods(List.of(addon,other,parent),()->{var ordered=LegacyMods.ordered();assertTrue(ordered.indexOf(parent)<ordered.indexOf(addon),"the hosted parent's preInit makes what the add-on reads");});
+    }
 }

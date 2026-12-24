@@ -181,16 +181,17 @@ public final class RecipesB173 {
         }
         JsonArray pattern = new JsonArray();
         JsonObject keys = new JsonObject();
+        boolean any = false;
         for (String row : rows) {
-            pattern.add(row);
-            for (char c : row.toCharArray()) {
+            String kept = keptRow(row, key.keySet());
+            for (char c : kept.toCharArray()) {
                 if (c == ' ') continue;
-                JsonElement ing = key.get(c);
-                if (ing == null) return null;
-                keys.add(String.valueOf(c), ing);
+                keys.add(String.valueOf(c), key.get(c));
+                any = true;
             }
+            pattern.add(kept);
         }
-        if (rows.isEmpty()) return null;
+        if (rows.isEmpty() || !any) return null;
         JsonObject o = new JsonObject();
         o.addProperty("type", "minecraft:crafting_shaped");
         o.addProperty("category", "misc");
@@ -200,6 +201,16 @@ public final class RecipesB173 {
         if (result == null) return null;
         o.add("result", result);
         return craftingResult(o, r);
+    }
+
+    /**
+     * A pattern row as Beta's {@code CraftingManager.addRecipe} read it: a character without an ingredient is an empty slot (a key
+     * defined twice and another never, a lower-case letter for an upper-case key); the recipe still crafted, with nothing there.
+     */
+    static String keptRow(String row, java.util.Set<Character> defined) {
+        StringBuilder kept = new StringBuilder(row.length());
+        for (char c : row.toCharArray()) kept.append(c != ' ' && defined.contains(c) ? c : ' ');
+        return kept.toString();
     }
 
     private static JsonObject shapelessJson(Recipe r) {

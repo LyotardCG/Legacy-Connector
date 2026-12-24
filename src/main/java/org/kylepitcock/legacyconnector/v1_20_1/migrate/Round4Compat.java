@@ -93,7 +93,7 @@ public final class Round4Compat {
         return HolderCompat.holder(enchantment).value().isPrimaryItem(stack);
     }
 
-    /** {@code stack.canApplyAtEnchantingTable(enchantment)} through the IItemStackExtension interface. */
+    /** {@code stack.canApplyAtEnchantingTable(enchantment)} (on ItemStack or through the IItemStackExtension interface): the enchanting table picks primary items. */
     public static boolean stackCanApplyAtEnchantingTable(ItemStack stack, LegacyEnchantment enchantment) {
         return stack.isPrimaryItemFor(HolderCompat.holder(enchantment));
     }
@@ -136,13 +136,14 @@ public final class Round4Compat {
     /** The condition array of a 1.20.1 loot entry constructor as the list 1.21.1 takes. */
     public static java.util.List<net.minecraft.world.level.storage.loot.predicates.LootItemCondition> conditionList(
             net.minecraft.world.level.storage.loot.predicates.LootItemCondition[] conditions) {
-        return conditions == null ? java.util.List.of() : java.util.List.of(conditions);
+        // a view of the mod's array, as the 1.20.1 entry kept the array itself (List.of would copy it and refuse a null element)
+        return conditions == null ? java.util.List.of() : java.util.Arrays.asList(conditions);
     }
 
     /** The function array of a 1.20.1 loot entry constructor as the list 1.21.1 takes. */
     public static java.util.List<net.minecraft.world.level.storage.loot.functions.LootItemFunction> functionList(
             net.minecraft.world.level.storage.loot.functions.LootItemFunction[] functions) {
-        return functions == null ? java.util.List.of() : java.util.List.of(functions);
+        return functions == null ? java.util.List.of() : java.util.Arrays.asList(functions);
     }
 
     // ------------------------------------------------------------------ tooltip hide flags
@@ -216,6 +217,8 @@ public final class Round4Compat {
 
     /** {@code StatePropertiesPredicate.fromJson(json)}: a record with a codec now. */
     public static net.minecraft.advancements.critereon.StatePropertiesPredicate statePropertiesFromJson(com.google.gson.JsonElement json) {
+        // an absent "state" key (null or JSON null) was StatePropertiesPredicate.ANY up to 1.20.1; 1.21.1 has no ANY: no properties match every state
+        if (json == null || json.isJsonNull()) return new net.minecraft.advancements.critereon.StatePropertiesPredicate(java.util.List.of());
         return net.minecraft.advancements.critereon.StatePropertiesPredicate.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, json)
                 .getOrThrow(com.google.gson.JsonParseException::new);
     }
@@ -267,11 +270,27 @@ public final class Round4Compat {
                 .map(be -> ((net.minecraft.world.level.block.entity.SpawnerBlockEntity) be).getSpawner()).orElse(null);
     }
 
-    /** {@code evaluator.getBlockPathType(getter, x, y, z, mob)}: the path type of the block, asked through a pathfinding context of the mob. */
+    /**
+     * {@code evaluator.getBlockPathType(getter, x, y, z, mob)}: the path type of the block, asked through a pathfinding context of the mob.
+     * 1.20.1 evaluators answered without being prepared; 1.21.1's read the mob and its size that {@code prepare} sets ("this.mob is null"
+     * otherwise). An evaluator that is not in use is prepared on a small region around the block for the one question and released
+     * after it; one in use (a path search is running) is asked as it stands. Without a mob the block's own path type is the answer.
+     */
     public static net.minecraft.world.level.pathfinder.PathType blockPathType(net.minecraft.world.level.pathfinder.NodeEvaluator evaluator,
                                                                           net.minecraft.world.level.BlockGetter getter, int x, int y, int z,
                                                                           net.minecraft.world.entity.Mob mob) {
-        return evaluator.getPathTypeOfMob(new net.minecraft.world.level.pathfinder.PathfindingContext(mob.level(), mob), x, y, z, mob);
+        if (mob == null) return net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, new BlockPos(x, y, z));
+        if (evaluator.mob != null) {
+            return evaluator.getPathTypeOfMob(new net.minecraft.world.level.pathfinder.PathfindingContext(mob.level(), mob), x, y, z, mob);
+        }
+        int r = net.minecraft.util.Mth.ceil(Math.max(mob.getBbWidth(), mob.getBbHeight())) + 2;
+        BlockPos at = new BlockPos(x, y, z);
+        evaluator.prepare(new net.minecraft.world.level.PathNavigationRegion(mob.level(), at.offset(-r, -r, -r), at.offset(r, r, r)), mob);
+        try {
+            return evaluator.getPathTypeOfMob(evaluator.currentContext, x, y, z, mob);
+        } finally {
+            evaluator.done();
+        }
     }
 
     /** {@code state.getBeaconColorMultiplier(level, pos, beaconPos)}: the tint as float RGB, null when the block does not tint the beam. */
@@ -286,7 +305,7 @@ public final class Round4Compat {
         return entity.getLootTable().location();
     }
 
-    /** {@code super.getLootTable()} of a mod's entity: the default table of its type. */
+    /** {@code super.getLootTable()} and {@code super.getDefaultLootTable()} of a mod's entity: the default table of its type, as the id 1.20.1 returned. */
     public static net.minecraft.resources.ResourceLocation superLootTableLocation(LivingEntity entity) {
         return entity.getType().getDefaultLootTable().location();
     }

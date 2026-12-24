@@ -273,6 +273,134 @@ class Mc1201TablesAuditTest {
         assertTrue(bad.isEmpty(), "classes renamed by two rows of one table (the later row wins in the loader):\n" + String.join("\n", bad));
     }
 
+    private static final Path FORWARD = Path.of("src", "main", "resources", "legacyconnector", "forward");
+
+    /** The non-comment rows of one stage table, split on tabs and stripped; empty when the stage has no such table. */
+    private static List<String[]> stageRows(Path stage, String table) throws IOException {
+        Path file = stage.resolve(table);
+        List<String[]> out = new ArrayList<>();
+        if (!Files.isRegularFile(file)) return out;
+        for (String line : Files.readAllLines(file)) {
+            if (line.isBlank() || line.startsWith("#")) continue;
+            out.add(line.strip().split("\t", -1));
+        }
+        return out;
+    }
+
+    /** The target columns of a call row with trailing "-" placeholders dropped ("Helper name -" and "Helper name" are the same row). */
+    private static String callTarget(String[] row, int from) {
+        int end = row.length;
+        while (end > from && (row[end - 1].isEmpty() || row[end - 1].equals("-"))) end--;
+        return String.join("\t", java.util.Arrays.copyOfRange(row, from, end));
+    }
+
+    private static Set<String> auditList(String resource) throws IOException {
+        Set<String> out = new java.util.TreeSet<>();
+        try (InputStream in = Mc1201TablesAuditTest.class.getResourceAsStream(resource)) {
+            for (String l : lines(in)) out.add(l.strip());
+        }
+        return out;
+    }
+
+    /**
+     * Two rows of one call table for the same owner+name+desc that go to different helpers: the loader keeps the last ({@code Mc1201Tables} reads
+     * {@code mc-calls.tsv} then {@code lib-calls.tsv} into one map; {@code ForgeApiRewrites1201} reads {@code forge-call-rewrites.tsv} the same way), so the
+     * other is dead, and whoever wrote it believes a call works that the live row handles differently (two lanes fixing the same gap). The duplicates of
+     * 2026-12-18 are frozen in {@code legacyconnector/audit/call-row-duplicates-baseline.txt}; that list may only shrink.
+     */
+    @Test
+    void callRowsOfOneKeyGoToOneHelper() throws IOException {
+        Set<String> found = new java.util.TreeSet<>();
+        try (var stages = Files.list(FORWARD)) {
+            for (Path stage : stages.filter(Files::isDirectory).sorted().toList()) {
+                Map<String, Map<String, Set<String>>> mc = new HashMap<>();   // key -> target -> tables
+                for (String table : List.of("mc-calls.tsv", "lib-calls.tsv")) {
+                    for (String[] r : stageRows(stage, table)) {
+                        if (r.length < 4) continue;
+                        mc.computeIfAbsent(r[0] + " " + r[1] + " " + r[2], k -> new java.util.LinkedHashMap<>())
+                                .computeIfAbsent(callTarget(r, 3), k -> new java.util.TreeSet<>()).add(table);
+                    }
+                }
+                Map<String, Map<String, Set<String>>> forge = new HashMap<>();
+                for (String[] r : stageRows(stage, "forge-call-rewrites.tsv")) {
+                    if (r.length < 2) continue;
+                    forge.computeIfAbsent(r[0], k -> new java.util.LinkedHashMap<>()).computeIfAbsent(callTarget(r, 1), k -> new java.util.TreeSet<>())
+                            .add("forge-call-rewrites.tsv");
+                }
+                for (Map<String, Map<String, Set<String>>> keys : List.of(mc, forge)) {
+                    for (var e : keys.entrySet()) {
+                        if (e.getValue().size() < 2) continue;
+                        Set<String> tables = new java.util.TreeSet<>();
+                        e.getValue().values().forEach(tables::addAll);
+                        found.add(stage.getFileName() + "\t" + String.join("+", tables) + "\t" + e.getKey());
+                    }
+                }
+            }
+        }
+        Set<String> baseline = auditList("/legacyconnector/audit/call-row-duplicates-baseline.txt");
+        List<String> added = found.stream().filter(k -> !baseline.contains(k)).toList();
+        List<String> gone = baseline.stream().filter(k -> !found.contains(k)).toList();
+        assertTrue(added.isEmpty(), "call rows of one key that go to different helpers (the loader keeps the last; keep the better one, delete the other):\n"
+                + String.join("\n", added));
+        assertTrue(gone.isEmpty(), "fixed duplicates still listed in call-row-duplicates-baseline.txt (remove these lines):\n" + String.join("\n", gone));
+    }
+
+    /** The class renames of one stage over all its class tables (mc-, lib-, forge-classes.tsv): a hand row wins over a generated one, as in the loader. */
+    private static Map<String, String> stageClassRenames(Path stage, List<String> twice) throws IOException {
+        Map<String, String> out = new HashMap<>();
+        Map<String, String> fileOf = new HashMap<>();
+        Set<String> hand = new HashSet<>();
+        try (var tables = Files.list(stage)) {
+            for (Path table : tables.filter(t -> t.getFileName().toString().endsWith("-classes.tsv")).sorted().toList()) {
+                String name = table.getFileName().toString();
+                for (String[] r : stageRows(stage, name)) {
+                    if (r.length < 2) continue;
+                    String before = fileOf.putIfAbsent(r[0], name);
+                    if (twice != null && before != null && !before.equals(name)) twice.add(stage.getFileName() + ": " + r[0] + " in " + before + " and " + name);
+                    boolean generated = r.length > 2 && r[2].equals("gen");
+                    if (generated && hand.contains(r[0])) continue;
+                    out.put(r[0], r[1]);
+                    if (!generated) hand.add(r[0]);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A class renamed in two class tables of one stage (mc- and forge-classes.tsv, or a lib- table): two writers of the same rename. */
+    @Test
+    void noClassIsRenamedInTwoTablesOfOneStage() throws IOException {
+        List<String> twice = new ArrayList<>();
+        try (var stages = Files.list(FORWARD)) {
+            for (Path stage : stages.filter(Files::isDirectory).sorted().toList()) stageClassRenames(stage, twice);
+        }
+        assertTrue(twice.isEmpty(), "classes renamed in two tables of one stage:\n" + String.join("\n", twice));
+    }
+
+    /**
+     * Stage A1 (1.16.5 jars) and stage A2 (1.17.1 jars) rename the same old class to different targets: one of them is usually stale (a generated A2
+     * row that A1 corrected by hand for 1.16.5 jars only, leaving 1.17.1 jars with the wrong class). A difference that is right (the two Forge versions
+     * differ) is listed with its reason in {@code legacyconnector/audit/class-row-stage-waivers.txt}.
+     */
+    @Test
+    void stagesA1AndA2RenameAClassAlike() throws IOException {
+        Map<String, String> a1 = stageClassRenames(FORWARD.resolve(ForwardStage.A1_1165.dir()), null);
+        Map<String, String> a2 = stageClassRenames(FORWARD.resolve(ForwardStage.A2_1171.dir()), null);
+        Set<String> waived = new HashSet<>();
+        for (String l : auditList("/legacyconnector/audit/class-row-stage-waivers.txt")) waived.add(l.split("\t")[0]);
+        List<String> bad = new ArrayList<>();
+        Set<String> differing = new HashSet<>();
+        for (var e : a1.entrySet()) {
+            String other = a2.get(e.getKey());
+            if (other == null || other.equals(e.getValue())) continue;
+            differing.add(e.getKey());
+            if (!waived.contains(e.getKey())) bad.add(e.getKey() + ": 1.16.5 -> " + e.getValue() + ", 1.17.1 -> " + other);
+        }
+        List<String> stale = waived.stream().filter(w -> !differing.contains(w)).sorted().toList();
+        assertTrue(bad.isEmpty(), "classes stages A1 and A2 rename differently (fix the stale row or waive it with a reason):\n" + String.join("\n", bad));
+        assertTrue(stale.isEmpty(), "waivers in class-row-stage-waivers.txt that no longer differ (remove them):\n" + String.join("\n", stale));
+    }
+
     @Test
     void standInSupersMatchTheSources() throws java.io.IOException {
         List<String> bad = standInRowsWrong("1.20.1", List.of("mc-classes.tsv"), "org/kylepitcock/legacyconnector/v1_20_1/migrate/");
@@ -282,6 +410,8 @@ class Mc1201TablesAuditTest {
         bad.addAll(standInRowsWrong("1.18.2", List.of("mc-classes.tsv", "forge-classes.tsv"), "org/kylepitcock/legacyconnector/v1_18_2/"));
         // forward stage A1 (1.16.5): stand-ins of its own package, named by its Minecraft and Forge class tables
         bad.addAll(standInRowsWrong("1.16.5", List.of("mc-classes.tsv", "forge-classes.tsv"), "org/kylepitcock/legacyconnector/v1_16_5/"));
+        // forward stage A0 (1.15.2): stand-ins of its own package
+        bad.addAll(standInRowsWrong("1.15.2", List.of("mc-classes.tsv", "forge-classes.tsv"), "org/kylepitcock/legacyconnector/v1_15_2/"));
         assertTrue(bad.isEmpty(), "stand-in-supers.tsv rows missing or wrong (expected rows):\n" + String.join("\n", bad));
     }
 
@@ -392,8 +522,8 @@ class Mc1201TablesAuditTest {
     void selfBridgeRowsPointAtHelperMethodsWithTheCalledDescriptor() throws IOException {
         if (!Files.isDirectory(CLASSES)) return;
         List<String> bad = new ArrayList<>();
-        for (ForwardStage stage : ForwardStage.ALL) {
-            try (InputStream in = stage.open("mc-bridges.tsv")) {
+        for (ForwardStage stage : ForwardStage.ALL) for (String table : List.of("mc-bridges.tsv", "lib-bridges.tsv")) {
+            try (InputStream in = stage.open(table)) {
                 if (in == null) continue;
                 for (String l : lines(in)) {
                     String[] r = l.split("\t", -1);
@@ -411,7 +541,7 @@ class Mc1201TablesAuditTest {
                     desc.append(')').append(org.objectweb.asm.Type.getReturnType(r[4]).getDescriptor());
                     Set<String> declared = staticMethods(cls);
                     if (declared != null && !declared.contains(parts[1].substring(dot + 1) + desc)) {
-                        bad.add(stage.dir() + ": " + r[0] + "." + r[3] + r[4] + " -> " + cls + "." + parts[1].substring(dot + 1) + desc);
+                        bad.add(stage.dir() + "/" + table + ": " + r[0] + "." + r[3] + r[4] + " -> " + cls + "." + parts[1].substring(dot + 1) + desc);
                     }
                 }
             }
@@ -452,6 +582,66 @@ class Mc1201TablesAuditTest {
         assertTrue(bad.isEmpty(), "=args helper tokens naming no class of the layer:\n" + String.join("\n", bad));
     }
 
+    /**
+     * A helper token of an {@code =args} row ({@code Class.method@a+b}) is called with the old arguments' exact types and must answer the new
+     * parameter's type (Mc1201Migration.rewriteArgs): a helper declared with Object parameters is a missing method at run time. Every stage's rows are
+     * checked; the types of an earlier stage's row are mapped through its own and every later stage's class table, as the later stages remap the call.
+     */
+    @Test
+    void argsRowHelpersHaveTheCalledDescriptor() throws IOException {
+        if (!Files.isDirectory(CLASSES)) return;
+        List<String> bad = new ArrayList<>();
+        List<ForwardStage> stages = ForwardStage.ALL;
+        for (int si = 0; si < stages.size(); si++) {
+        List<Map<String, String>> maps = new ArrayList<>();
+        for (ForwardStage later : stages.subList(si, stages.size())) maps.add(stageClassMap(later));
+        List<String[]> stageRows = new ArrayList<>();
+        try (InputStream in = stages.get(si).open("mc-calls.tsv")) {
+            if (in == null) continue;
+            for (String l : lines(in)) stageRows.add(l.split("\t", -1));
+        }
+        for (String[] r : stageRows) {
+            if (r.length < 6 || !r[3].equals("=args") || !r[5].startsWith("(")) continue;
+            org.objectweb.asm.Type[] old = org.objectweb.asm.Type.getArgumentTypes(mapThrough(r[2].replace("@special", "").replace("@virtual", "").replace("@static", ""), maps));
+            org.objectweb.asm.Type[] now = org.objectweb.asm.Type.getArgumentTypes(mapThrough(r[5], maps.subList(1, maps.size())));   // the new descriptor is already in this stage's target names
+            String[] toks = r[4].split(";", 2)[0].split(",");
+            for (int j = 0; j < toks.length && j < now.length; j++) {
+                String tok = toks[j].strip();
+                int at = tok.indexOf('@');
+                if (at < 0 || tok.substring(at + 1).startsWith("this")) continue;
+                String helper = tok.substring(0, at);
+                int dot = helper.lastIndexOf('.');
+                String cls = helper.substring(0, dot);
+                cls = cls.contains("/") ? cls : "org/kylepitcock/legacyconnector/v1_20_1/migrate/" + cls;
+                StringBuilder desc = new StringBuilder("(");
+                if (!tok.substring(at + 1).isEmpty()) for (String a : tok.substring(at + 1).split("\\+")) desc.append(old[Integer.parseInt(a)].getDescriptor());
+                desc.append(')').append(now[j].getDescriptor());
+                Set<String> declared = staticMethods(cls);
+                if (declared != null && !declared.contains(helper.substring(dot + 1) + desc))
+                    bad.add(stages.get(si).dir() + ": " + r[0] + "." + r[1] + r[2] + " -> " + cls + "." + helper.substring(dot + 1) + desc);
+            }
+        }
+        }
+        assertTrue(bad.isEmpty(), "=args helper tokens without a helper of the descriptor the rewrite calls:\n" + String.join("\n", bad));
+    }
+
+    private static Map<String, String> stageClassMap(ForwardStage stage) throws IOException {
+        Map<String, String> m = new HashMap<>();
+        try (InputStream in = stage.open("mc-classes.tsv")) {
+            if (in == null) return m;
+            for (String l : lines(in)) {
+                String[] r = l.split("\t", -1);
+                if (r.length >= 2) m.put(r[0], r[1]);
+            }
+        }
+        return m;
+    }
+
+    private static String mapThrough(String desc, List<Map<String, String>> maps) {
+        for (Map<String, String> m : maps) desc = mapDesc(desc, m);
+        return desc;
+    }
+
     private static Set<String> staticMethods(String cls) {
         Path f = CLASSES.resolve(cls + ".class");
         if (!Files.exists(f)) return null;
@@ -484,5 +674,48 @@ class Mc1201TablesAuditTest {
         }
         assertTrue(!found.isEmpty(), "no abstract facade event found under " + facade);
         org.junit.jupiter.api.Assertions.assertEquals(found, new java.util.TreeSet<>(Subscribers1201.LAYER_ABSTRACT_EVENTS));
+    }
+
+    /**
+     * The in-place chain merges its stages (calls and fields: the earliest stage wins a key; bridges: every stage's are added), and every chain that
+     * holds a stage holds every later one. A row the next stage with the same key repeats, or a bridge a later stage repeats, is a copy to keep in step
+     * by hand: put a row in the newest stage whose source still has the shape (it then applies to that source and every older one);
+     * {@code tools/dev/dedup_forward_tables.py --apply} removes such copies.
+     */
+    @Test
+    void noForwardStageRepeatsARowOfALaterStage() {
+        List<ForwardStage> stages = ForwardStage.ALL;
+        List<Mc1201Tables> loaded = new ArrayList<>();
+        for (ForwardStage s : stages) loaded.add(Mc1201Tables.load(s));
+        List<String> copies = new ArrayList<>();
+        for (int i = 0; i < stages.size(); i++) {
+            Mc1201Tables here = loaded.get(i);
+            for (var e : here.calls.entrySet()) {
+                for (int j = i + 1; j < stages.size(); j++) {
+                    Object later = loaded.get(j).calls.get(e.getKey());
+                    if (later == null) continue;
+                    if (later.equals(e.getValue())) copies.add(stages.get(i).dir() + " mc-calls " + e.getKey() + " (also " + stages.get(j).dir() + ")");
+                    break;
+                }
+            }
+            for (var e : here.fields.entrySet()) {
+                for (int j = i + 1; j < stages.size(); j++) {
+                    Object later = loaded.get(j).fields.get(e.getKey());
+                    if (later == null) continue;
+                    if (later.equals(e.getValue())) copies.add(stages.get(i).dir() + " mc-fields " + e.getKey() + " (also " + stages.get(j).dir() + ")");
+                    break;
+                }
+            }
+            for (Mc1201Tables.Bridge b : here.bridges) {
+                for (int j = i + 1; j < stages.size(); j++) {
+                    if (loaded.get(j).bridges.contains(b)) {
+                        copies.add(stages.get(i).dir() + " mc-bridges " + b.owner() + "." + b.oldName() + b.oldDesc() + " (also " + stages.get(j).dir() + ")");
+                        break;
+                    }
+                }
+            }
+        }
+        assertTrue(copies.isEmpty(), copies.size() + " forward-table rows repeat a later stage's row (put a row in the newest stage whose source still has "
+                + "the shape; tools/dev/dedup_forward_tables.py --apply removes the copies):\n" + String.join("\n", copies));
     }
 }

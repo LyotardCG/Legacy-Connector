@@ -20,6 +20,24 @@ public class ShaderGroup {
     private int mainFramebufferHeight;
     private float field_148036_j;
     private float field_148037_k;
+    /** The frame this chain last ran in (see {@link #loadShaderGroup}). */
+    private long mcc$drawnFrame = -1L;
+    private static long mcc$frame;
+
+    /** A new frame starts (RenderFrameEvent.Pre, also in menus). */
+    public static void mcc$newFrame() {
+        mcc$frame++;
+    }
+
+    /** How many frames ago the chain last ran (-1: never); for client checks. */
+    public long mcc$framesSinceDrawn() {
+        return mcc$drawnFrame < 0 ? -1L : mcc$frame - mcc$drawnFrame;
+    }
+
+    /** Whether a modern chain was loaded (false when the program could not be compiled). */
+    public boolean mcc$loaded() {
+        return mcc$chain != null;
+    }
 
     public ShaderGroup(TextureManager textures, IResourceManager resources, Framebuffer main, ResourceLocation location) {
         this.mainFramebuffer = main;
@@ -63,6 +81,11 @@ public class ShaderGroup {
 
     /** Runs the chain over the main framebuffer; {@code partialTicks} advances the chain's clock as in 1.7.10. */
     public void loadShaderGroup(float partialTicks) {
+        // once per frame: 1.7.10's EntityRenderer.updateCameraAndRender ran the renderer's chain after the world every frame; here the world
+        // render's end runs it (RenderEvents1710), and a mod that also runs it itself (a renderer subclass calling super.updateCameraAndRender,
+        // a render tick handler calling this) does not run it a second time
+        if (mcc$drawnFrame == mcc$frame) return;
+        mcc$drawnFrame = mcc$frame;
         float delta = partialTicks < field_148037_k ? 1.0F - field_148037_k + partialTicks : partialTicks - field_148037_k;
         field_148037_k = partialTicks;
         field_148036_j += delta;

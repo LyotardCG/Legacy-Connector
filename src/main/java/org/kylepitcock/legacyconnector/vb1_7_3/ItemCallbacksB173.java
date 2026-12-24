@@ -144,7 +144,8 @@ final class ItemCallbacksB173 {
                     World.mcc$wrap(target.level()), actor)) {
                 // Beta had no cooldown: combat.legacyAttacks (on) deals the item's whole bonus on every hit
                 float strength = attacker instanceof Player player
-                        ? bonusStrength(org.kylepitcock.legacyconnector.core.LegacyConfig.legacyAttacks(), player.getAttackStrengthScale(0.5F)) : 1F;
+                        ? bonusStrength(org.kylepitcock.legacyconnector.core.LegacyConfig.legacyAttacks()
+                                && !org.kylepitcock.legacyconnector.core.LegacyConfig.modernWeaponCombat(), player.getAttackStrengthScale(0.5F)) : 1F;
                 // Native Player.attack invokes this after cooldown scaling and before critical damage.
                 // Add only the legacy item's contribution; retain native attributes and enchantments.
                 return attackDamageBonus(legacy, original, strength);

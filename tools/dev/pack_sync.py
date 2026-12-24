@@ -14,7 +14,8 @@ name does not have yet (never overwrites: a test run's own settings win).
 Prints one line: "pack <n> jars, <copied> copied, <removed> removed, set <hash>"; the hash names the mod set (paths and sizes), so a kept
 test world can be tied to it.
 """
-import argparse, hashlib, os, shutil, sys, zipfile
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
+import argparse, hashlib, io, os, shutil, sys, zipfile
 from pathlib import Path
 
 
@@ -29,7 +30,21 @@ def is_neoforge(jar):
     try:
         with zipfile.ZipFile(jar) as z:
             names = set(z.namelist())
-            return "META-INF/neoforge.mods.toml" in names
+            if "META-INF/neoforge.mods.toml" in names:
+                return True
+            if "META-INF/mods.toml" in names:
+                return False
+            # a NeoForge language loader or library without mods metadata (a language provider's "-with-library" jar): it names
+            # a NeoForge service
+            if any(n.startswith("META-INF/services/net.neoforged.") for n in names):
+                return True
+            # a pure Jar-in-Jar container (e.g. a language provider's "-all" jar): NeoForge when a nested jar is
+            for n in names:
+                if n.startswith("META-INF/jarjar/") and n.endswith(".jar"):
+                    with z.open(n) as f, zipfile.ZipFile(io.BytesIO(f.read())) as inner:
+                        if "META-INF/neoforge.mods.toml" in inner.namelist():
+                            return True
+            return False
     except (zipfile.BadZipFile, OSError):
         return False
 

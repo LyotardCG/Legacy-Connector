@@ -21,6 +21,20 @@ public final class Stage1Blocks {
         return sign.getFrontText().getMessage(line, filtered);
     }
 
+    /** {@code SignBlockEntity.getRenderMessages(boolean filtered, Function)}: the formatted lines of the front text, cached by the text as before. */
+    public static net.minecraft.util.FormattedCharSequence[] getRenderMessages(SignBlockEntity sign, boolean filtered,
+            java.util.function.Function<Component, net.minecraft.util.FormattedCharSequence> formatter) {
+        return sign.getFrontText().getRenderMessages(filtered, formatter);
+    }
+
+    /**
+     * {@code SignBlockEntity.setEditable(boolean)}: 1.19.2 kept an unsaved flag that the sign was cleared of after an edit. 1.20 signs take edits
+     * while they are not waxed, from the player allowed to edit them; clearing that player is what "not editable" did, and true asks nothing more.
+     */
+    public static void setEditable(SignBlockEntity sign, boolean editable) {
+        if (!editable) sign.setAllowedPlayerEditor(null);
+    }
+
     /** {@code SignBlockEntity.setColor(DyeColor)}: true when the color changed. */
     public static boolean setColor(SignBlockEntity sign, DyeColor color) {
         if (sign.getFrontText().getColor() == color) return false;

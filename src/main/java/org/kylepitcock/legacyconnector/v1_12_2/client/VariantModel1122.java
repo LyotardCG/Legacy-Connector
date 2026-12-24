@@ -39,7 +39,37 @@ public record VariantModel1122(ResourceLocation model, int x, int y, boolean uvl
         bakingSprites = spriteGetter;
         BlockModelRotation rotation = BlockModelRotation.by(x, y);
         if (rotation == null) rotation = BlockModelRotation.X0_Y0;
-        return baker.bake(model, new Variant(model, rotation.getRotation(), uvlock, 1), spriteGetter);
+        BakedModel baked = baker.bake(model, new Variant(model, rotation.getRotation(), uvlock, 1), spriteGetter);
+        // The child's own "render_type" (the layer a 1.12 block's multi-layer model draws this part in) is the geometry context's hint: the
+        // referenced model has none, so its baked quads advertised the solid layer and a composite parent dropped them from the translucent pass.
+        ResourceLocation hint = context.getRenderTypeHint();
+        if (baked != null && hint != null) {
+            var group = context.getRenderType(hint);
+            if (!group.isEmpty()) return new Layered(baked, group.block(), group.entity());
+        }
+        return baked;
+    }
+
+    private static final class Layered extends net.minecraftforge.client.model.BakedModelWrapper<BakedModel> {
+        private final net.minecraftforge.client.ChunkRenderTypeSet types;
+        private final net.minecraft.client.renderer.RenderType type;
+
+        Layered(BakedModel base, net.minecraft.client.renderer.RenderType type, net.minecraft.client.renderer.RenderType entity) {
+            super(base);
+            this.type = entity;
+            this.types = net.minecraftforge.client.ChunkRenderTypeSet.of(type);
+        }
+
+        @Override
+        public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.util.RandomSource rand, net.minecraftforge.client.model.data.ModelData data) {
+            return types;
+        }
+
+        @Override
+        public java.util.List<net.minecraft.client.renderer.RenderType> getRenderTypes(net.minecraft.world.item.ItemStack stack, boolean fabulous) {
+            return java.util.List.of(type);
+        }
     }
 
     @Override

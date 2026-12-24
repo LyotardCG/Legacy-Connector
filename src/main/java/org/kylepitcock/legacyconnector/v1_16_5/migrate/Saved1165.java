@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat;
@@ -51,6 +52,60 @@ public final class Saved1165 {
             load(data, tag);
             return data;
         };
+    }
+
+    /**
+     * {@code data.load(tag)} called on a saved data (1.16's {@code WorldSavedData.load}, which 1.21.1's {@code SavedData} lacks): the data's own
+     * {@code load} (mods reload their data from a sync packet or an import).
+     */
+    public static void loadData(SavedData data, CompoundTag tag) {
+        load(data, tag);
+    }
+
+    /**
+     * 1.16's {@code readTagFromDisk(name, version)} read a mod's file through the one generic SAVED_DATA fix type, whose fixes target vanilla's saved-data
+     * layouts. 1.21.1 split that type per vanilla file and reads a file unfixed when given none, which is how a mod's own file reads here.
+     */
+    public static DataFixTypes noFix() {
+        return null;
+    }
+
+    /**
+     * {@code data.getId()}: the name the data is saved under. A mod's data was built with it ({@link #named}); data the game made (maps, raids) is
+     * looked up by its value in the server's storages, as 1.16 kept the name in the data itself. Null when no storage holds it (1.16 had no such data).
+     */
+    public static String getId(SavedData data) {
+        String name = NAMES.get(data);
+        if (name != null) return name;
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return null;
+        for (var level : server.getAllLevels()) {
+            for (Map.Entry<String, SavedData> e : cache(level.getDataStorage()).entrySet()) {
+                if (e.getValue() == data) return e.getKey();
+            }
+        }
+        return null;
+    }
+
+    private static volatile java.lang.reflect.Field cacheField;
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, SavedData> cache(DimensionDataStorage storage) {
+        try {
+            java.lang.reflect.Field f = cacheField;
+            if (f == null) {
+                for (java.lang.reflect.Field c : DimensionDataStorage.class.getDeclaredFields()) {
+                    if (Map.class.isAssignableFrom(c.getType()) && !java.lang.reflect.Modifier.isStatic(c.getModifiers())) {
+                        c.setAccessible(true);
+                        f = cacheField = c;
+                        break;
+                    }
+                }
+            }
+            return f == null ? Map.of() : (Map<String, SavedData>) f.get(storage);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return Map.of();
+        }
     }
 
     /** The mod's {@code load(CompoundTag)} (1.16's abstract {@code WorldSavedData.load}; 1.21.1's {@code SavedData} has no such method). */

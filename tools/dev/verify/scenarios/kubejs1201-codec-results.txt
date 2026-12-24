@@ -1,0 +1,17 @@
+# A 1.20.1 recipe hook (KubeJS) reads every recipe in its 1.20.1 shape and parses it with the recipe's own 1.20.1 reader. Readers built on 1.20.1's
+# item stack codec (Ad Astra's machines through Resourceful Lib, AE2's entropy manipulator blocks) took {"id": ...}, vanilla's took {"item": ...}: the
+# layer's legacy view now shows both, so the rocket and entropy recipes parse instead of being dropped.
+mods: 1.20.1 kubejs-forge-2001.6.5
+mods: 1.20.1 rhino-forge-2001.2.3
+mods: 1.20.1 architectury-9.2.14-forge
+mods: 1.20.1 ad_astra-forge-1.20.1-1.15.20
+mods: 1.20.1 resourcefullib-forge-1.20.1-2.1.29
+mods: 1.20.1 resourcefulconfig-forge-1.20.1-2.1.3
+mods: 1.20.1 botarium-forge-1.20.1-2.3.4
+mods: 1.20.1 appliedenergistics2-forge-15.4.9
+mods: 1.20.1 guideme-20.1.13
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^recipes true true true :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');var rm=server.getRecipeManager();function has(s){return rm.byKey(RL.parse(s)).isPresent();}return 'recipes '+has('ad_astra:nasa_workbench/tier_2_rocket_from_nasa_workbench')+' '+has('ad_astra:compressing/desh_plate_from_compressing_desh_ingots')+' '+has('ae2:entropy/cool/grass_block_dirt');})()
+logabsent Could not parse ad_astra
+logabsent Either inputBlock or inputFluid needs to be not null

@@ -32,10 +32,14 @@ public class LegacyScreen1122 extends Screen implements ScreenGuard.Host {
         if (!failed) failed = !ScreenGuard.run(this, code);
     }
 
+    /** initGui is not entered again from inside itself (a resize the init caused rebuilds the screen, #470). */
+    private final ReentryGuard initGuard = new ReentryGuard();
+
     @Override
     protected void init() {
+        if (initGuard.running()) return;
         failed = false;
-        guard(() -> legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height));
+        initGuard.run(() -> guard(() -> legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height)));
     }
 
     @Override

@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.mixinplugin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -106,6 +107,38 @@ class MixinSelfCheckTest {
 
         // on a client the client-only mixin counts too
         assertEquals(2, MixinSelfCheck.evaluate(List.of(feature, hook, pending, clientOnly), records, true).featureNotApplied());
+    }
+
+    /**
+     * An optional injector pinned to another version's shape (a selector with another descriptor, an {@code @At} member the target's method does not
+     * call, e.g. a mod replaced the body) has nothing to hook: not a failed feature. The same injector on a matching method still counts.
+     */
+    @Test
+    void optionalInjectorsMatchExactDescriptorsAndCalledMembers() {
+        ClassNode t = new ClassNode();
+        t.name = "lib/ScriptFile";
+        var preload = new org.objectweb.asm.tree.MethodNode(0, "preload", "(Llib/Source;)Ljava/lang/Throwable;", null, null);
+        t.methods.add(preload);
+        var load = new org.objectweb.asm.tree.MethodNode(0, "load", "()Z", null, null);
+        load.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKEVIRTUAL, "lib/Context", "evaluateString", "(Ljava/lang/String;)Ljava/lang/Object;"));
+        load.instructions.add(new org.objectweb.asm.tree.InsnNode(Opcodes.ICONST_1));
+        t.methods.add(load);
+        var rec = new MixinSelfCheck.TargetRecord(Set.of(), Map.of(), MixinSelfCheck.methodNames(t), MixinSelfCheck.referencedOwners(t));
+
+        var otherShape = new MixinSelfCheck.Injector("h", "Inject", List.of("preload(Llib/Source;)V"), true, Set.of());
+        var sameShape = new MixinSelfCheck.Injector("h", "Inject", List.of("preload(Llib/Source;)Ljava/lang/Throwable;"), true, Set.of());
+        assertTrue(MixinSelfCheck.notApplicable(otherShape, rec), "another version's overload");
+        assertFalse(MixinSelfCheck.notApplicable(sameShape, rec));
+
+        String called = "Llib/Context;evaluateString(Ljava/lang/String;)Ljava/lang/Object;";
+        String other = "Llib/Context;evaluateString(Ljava/lang/String;I)Ljava/lang/Object;";
+        assertFalse(MixinSelfCheck.notApplicable(new MixinSelfCheck.Injector("h", "ModifyArg", List.of("load()Z"), true, Set.of("lib/Context", called)), rec));
+        assertTrue(MixinSelfCheck.notApplicable(new MixinSelfCheck.Injector("h", "ModifyArg", List.of("load()Z"), true, Set.of("lib/Context", other)), rec),
+                "the method calls another overload");
+        assertTrue(MixinSelfCheck.notApplicable(new MixinSelfCheck.Injector("h", "ModifyArg", List.of("preload"), true, Set.of("lib/Context", called)), rec),
+                "the selected method does not call it (a replaced body)");
+        assertFalse(MixinSelfCheck.notApplicable(new MixinSelfCheck.Injector("h", "ModifyArg", List.of("load()Z"), false, Set.of("lib/Context", other)), rec),
+                "a required injector is never excused");
     }
 
     @Test

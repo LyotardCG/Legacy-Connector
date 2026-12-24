@@ -1,99 +1,3 @@
-# 1.18.2 -> 1.19.2 (forward stage B). Columns as in forward/1.20.1/mc-fields.tsv: owner, name, old descriptor, new name (- = same),
-# new descriptor (- = same), post (value = the new field is a Holder: unwrap it).
-# Sound events 1.18.2 and 1.19.2 typed SoundEvent that 1.21.1 holds as Holder.Reference (from the 1.21.1 member index; the rows stages C and D
-# already carry are left out).
-net/minecraft/sounds/SoundEvents	AMBIENT_CAVE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_BASALT_DELTAS_ADDITIONS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_BASALT_DELTAS_LOOP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_BASALT_DELTAS_MOOD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_CRIMSON_FOREST_ADDITIONS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_CRIMSON_FOREST_LOOP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_CRIMSON_FOREST_MOOD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_NETHER_WASTES_ADDITIONS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_NETHER_WASTES_LOOP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_NETHER_WASTES_MOOD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_SOUL_SAND_VALLEY_ADDITIONS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_SOUL_SAND_VALLEY_LOOP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_SOUL_SAND_VALLEY_MOOD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_WARPED_FOREST_ADDITIONS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_WARPED_FOREST_LOOP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	AMBIENT_WARPED_FOREST_MOOD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	BREEZE_WIND_CHARGE_BURST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_CREATIVE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_CREDITS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_5	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_13	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_BLOCKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CAT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CHIRP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_FAR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_MALL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_MELLOHI	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_PIGSTEP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_STAL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_STRAD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_WAIT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_WARD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_OTHERSIDE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_RELIC	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CREATOR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CREATOR_MUSIC_BOX	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_PRECIPICE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DRAGON	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_END	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_GAME	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_MENU	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_BASALT_DELTAS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_CRIMSON_FOREST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_DEEP_DARK	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_DRIPSTONE_CAVES	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_GROVE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_JAGGED_PEAKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_LUSH_CAVES	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_SWAMP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_FOREST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_OLD_GROWTH_TAIGA	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_MEADOW	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_CHERRY_GROVE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_NETHER_WASTES	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_FROZEN_PEAKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_SNOWY_SLOPES	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_SOUL_SAND_VALLEY	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_STONY_PEAKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_WARPED_FOREST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_FLOWER_FOREST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_DESERT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_BADLANDS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_JUNGLE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_SPARSE_JUNGLE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_BIOME_BAMBOO_JUNGLE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_UNDER_WATER	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_BASEDRUM	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_BASS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_BELL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_CHIME	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_FLUTE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_GUITAR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_HARP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_HAT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_PLING	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_SNARE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_XYLOPHONE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IRON_XYLOPHONE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_COW_BELL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_DIDGERIDOO	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_BIT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_BANJO	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_ZOMBIE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_SKELETON	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_CREEPER	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_ENDER_DRAGON	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_WITHER_SKELETON	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	NOTE_BLOCK_IMITATE_PIGLIN	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	RAID_HORN	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	RESPAWN_ANCHOR_DEPLETE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	UI_BUTTON_CLICK	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	WIND_CHARGE_BURST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 # Forge 1.18.2 structure features: the structure type registry
 legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	STRUCTURE_FEATURES	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylepitcock/legacyconnector/v1_18_2/world/structure/Structures1182.structureFeatures
 legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries$Keys	STRUCTURE_FEATURES	Lnet/minecraft/resources/ResourceKey;	net/minecraft/core/registries/Registries.STRUCTURE_TYPE	-	-
@@ -102,6 +6,8 @@ legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	GLOBAL_LOO
 legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	LOOT_MODIFIER_SERIALIZERS	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylepitcock/legacyconnector/v1_18_2/loot/Loot1182.lootModifierSerializers
 # Forge 36/37 decorators registry (the layer's registry of FeatureDecorator1171)
 legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	DECORATORS	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylepitcock/legacyconnector/v1_17_1/world/Features1171.decorators
+# Forge 36/37 block placer type registry (the layer's registry of BlockPlacerType1171)
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	BLOCK_PLACER_TYPES	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylepitcock/legacyconnector/v1_17_1/world/BlockPlacerType1171.registry
 # enum codecs: 1.18.2 typed CODEC as Codec, 1.19 as StringRepresentable.EnumCodec (a Codec): read the field in its new type
 net/minecraft/core/Direction$Axis	CODEC	Lcom/mojang/serialization/Codec;	-	Lnet/minecraft/util/StringRepresentable$EnumCodec;	-
 net/minecraft/core/Direction	CODEC	Lcom/mojang/serialization/Codec;	-	Lnet/minecraft/util/StringRepresentable$EnumCodec;	-
@@ -140,3 +46,70 @@ net/minecraft/world/entity/ai/village/poi/PoiType	BEE_NEST	Lnet/minecraft/world/
 net/minecraft/world/entity/ai/village/poi/PoiType	NETHER_PORTAL	Lnet/minecraft/world/entity/ai/village/poi/PoiType;	net/minecraft/world/entity/ai/village/poi/PoiTypes.NETHER_PORTAL	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182.poiType
 net/minecraft/world/entity/ai/village/poi/PoiType	LODESTONE	Lnet/minecraft/world/entity/ai/village/poi/PoiType;	net/minecraft/world/entity/ai/village/poi/PoiTypes.LODESTONE	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182.poiType
 net/minecraft/world/entity/ai/village/poi/PoiType	LIGHTNING_ROD	Lnet/minecraft/world/entity/ai/village/poi/PoiType;	net/minecraft/world/entity/ai/village/poi/PoiTypes.LIGHTNING_ROD	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182.poiType
+# batch wide-rows (1.16.5 lane): 1.19 moved the built-in dimension type keys and effect ids to BuiltinDimensionTypes
+net/minecraft/world/level/dimension/DimensionType	OVERWORLD_LOCATION	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.OVERWORLD	-	-
+net/minecraft/world/level/dimension/DimensionType	NETHER_LOCATION	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.NETHER	-	-
+net/minecraft/world/level/dimension/DimensionType	END_LOCATION	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.END	-	-
+net/minecraft/world/level/dimension/DimensionType	OVERWORLD_CAVES_LOCATION	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.OVERWORLD_CAVES	-	-
+net/minecraft/world/level/dimension/DimensionType	OVERWORLD_EFFECTS	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.OVERWORLD_EFFECTS	-	-
+net/minecraft/world/level/dimension/DimensionType	NETHER_EFFECTS	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.NETHER_EFFECTS	-	-
+net/minecraft/world/level/dimension/DimensionType	END_EFFECTS	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/dimension/BuiltinDimensionTypes.END_EFFECTS	-	-
+# r10-entity-ai: the non-job types (no type since 1.19: null, what a profession without a job site answers), every type, every type's states
+net/minecraft/world/entity/ai/village/poi/PoiType	UNEMPLOYED	Lnet/minecraft/world/entity/ai/village/poi/PoiType;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/PoiTypes1182.none
+net/minecraft/world/entity/ai/village/poi/PoiType	NITWIT	Lnet/minecraft/world/entity/ai/village/poi/PoiType;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/PoiTypes1182.none
+net/minecraft/world/entity/ai/village/poi/PoiType	ALL	Ljava/util/function/Predicate;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/PoiTypes1182.all
+net/minecraft/world/entity/ai/village/poi/PoiType	ALL_STATES	Ljava/util/Set;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/PoiTypes1182.allStates
+# ATM 7 lane (2026-12-18): fields of stages A1/A2 for API that lasted to 1.18.2 (as the mc-calls rows above)
+net/minecraft/client/resources/model/ModelBakery	STATIC_DEFINITIONS	Ljava/util/Map;	-	none	org/kylepitcock/legacyconnector/v1_16_5/client/RemovedFields1165.staticDefinitions
+net/minecraft/world/level/dimension/DimensionType	DEFAULT_OVERWORLD	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylepitcock/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
+net/minecraft/world/level/dimension/DimensionType	DEFAULT_END	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylepitcock/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
+net/minecraft/world/level/levelgen/feature/treedecorators/LeaveVineDecorator	INSTANCE	Lnet/minecraft/world/level/levelgen/feature/treedecorators/LeaveVineDecorator;	-	none-name	org/kylepitcock/legacyconnector/v1_16_5/world/FeatureConfigs1165.leaveVine
+# ATM 7 lane (2026-12-18): 1.18.2's built-in painting motives (Motive.X, the class is PaintingVariant now) are data entries since 1.19;
+# PaintingVariants.X are their keys (Members1182.paintingVariant: the server's entry, else the game's own value)
+net/minecraft/world/entity/decoration/PaintingVariant	KEBAB	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.KEBAB	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	AZTEC	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.AZTEC	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	ALBAN	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.ALBAN	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	AZTEC2	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.AZTEC2	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	BOMB	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.BOMB	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	PLANT	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.PLANT	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	WASTELAND	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.WASTELAND	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	POOL	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.POOL	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	COURBET	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.COURBET	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	SEA	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.SEA	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	SUNSET	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.SUNSET	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	CREEBET	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.CREEBET	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	WANDERER	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.WANDERER	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	GRAHAM	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.GRAHAM	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	MATCH	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.MATCH	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	BUST	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.BUST	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	STAGE	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.STAGE	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	VOID	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.VOID	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	SKULL_AND_ROSES	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.SKULL_AND_ROSES	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	WITHER	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.WITHER	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	FIGHTERS	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.FIGHTERS	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	POINTER	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.POINTER	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	PIGSCENE	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.PIGSCENE	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	BURNING_SKULL	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.BURNING_SKULL	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	SKELETON	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.SKELETON	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+net/minecraft/world/entity/decoration/PaintingVariant	DONKEY_KONG	Lnet/minecraft/world/entity/decoration/PaintingVariant;	net/minecraft/world/entity/decoration/PaintingVariants.DONKEY_KONG	Lnet/minecraft/resources/ResourceKey;	org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182.paintingVariant
+# 1.18.2 noise settings constants (protected in 1.21.1, and without their 1.18.2 slides and noise there): Noise1182 by name
+net/minecraft/world/level/levelgen/NoiseSettings	NETHER_NOISE_SETTINGS	Lnet/minecraft/world/level/levelgen/NoiseSettings;	-	none-name	org/kylepitcock/legacyconnector/v1_18_2/world/Noise1182.settings
+net/minecraft/world/level/levelgen/NoiseSettings	END_NOISE_SETTINGS	Lnet/minecraft/world/level/levelgen/NoiseSettings;	-	none-name	org/kylepitcock/legacyconnector/v1_18_2/world/Noise1182.settings
+net/minecraft/world/level/levelgen/NoiseSettings	CAVES_NOISE_SETTINGS	Lnet/minecraft/world/level/levelgen/NoiseSettings;	-	none-name	org/kylepitcock/legacyconnector/v1_18_2/world/Noise1182.settings
+net/minecraft/world/level/levelgen/NoiseSettings	FLOATING_ISLANDS_NOISE_SETTINGS	Lnet/minecraft/world/level/levelgen/NoiseSettings;	-	none-name	org/kylepitcock/legacyconnector/v1_18_2/world/Noise1182.settings
+# Forge 36-40's DimensionSpecialEffects.EFFECTS (made public by mods' access transformers, or read through a static accessor): mods put their own
+# effects there for their dimensions' ids. 1.21.1's forType asks NeoForge's DimensionSpecialEffectsManager instead, so the field is a view whose
+# entries the manager answers too (DimensionEffects1165, DimensionEffects1165Mixin). In stage B so 1.16.5, 1.17.1 and 1.18.2 jars share it
+net/minecraft/client/renderer/DimensionSpecialEffects	EFFECTS	Lit/unimi/dsi/fastutil/objects/Object2ObjectMap;	-	none	org/kylepitcock/legacyconnector/v1_16_5/client/DimensionEffects1165.effects
+# 1.16.5 stage rows for members 1.18.2 shares (sweep of the 1.18.2 probe, 2026-12-21: exact owner, name and descriptor of a reference that did not link)
+net/minecraft/world/entity/animal/TropicalFish	COMMON_VARIANTS	[I	-	none	org/kylepitcock/legacyconnector/v1_16_5/migrate/Variants1165.fishCommonVariants
+# 1.16-1.18.2 Direction.BY_NAME (1.19 dropped the map; byName remains): the same map, also for static getter accessors (Mixin1201)
+net/minecraft/core/Direction	BY_NAME	Ljava/util/Map;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/Misc1182.directionsByName
+# PowderSnowCauldronBlock.LEVEL: the field LayeredCauldronBlock declares, named through its 1.17-1.19 subclass (1.20 made powder snow a LayeredCauldronBlock)
+net/minecraft/world/level/block/PowderSnowCauldronBlock	LEVEL	Lnet/minecraft/world/level/block/state/properties/IntegerProperty;	net/minecraft/world/level/block/LayeredCauldronBlock.LEVEL	-	-
+# LivingEntity.DATA_EFFECT_COLOR_ID (1.20.5: a particle list): the stand-in key entityData set/get translate (Entities1165, as the 1.16.5 stage)
+net/minecraft/world/entity/LivingEntity	DATA_EFFECT_COLOR_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;	-	none	org/kylepitcock/legacyconnector/v1_16_5/migrate/Entities1165.effectColorAccessor
+# VideoSettingsScreen.OPTIONS (1.21.1 builds the list at init): an empty list of the mod's own (ClientMembers1182.videoOptions)
+net/minecraft/client/gui/screens/options/VideoSettingsScreen	OPTIONS	[Lorg/kylepitcock/legacyconnector/v1_16_5/client/Option1165;	-	none	org/kylepitcock/legacyconnector/v1_18_2/client/ClientMembers1182.videoOptions
+# ArgumentTypes.BY_CLASS (private in 1.18.2, read through an access transformer or mixin): built from 1.21.1's argument type registry
+org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182	BY_CLASS	Ljava/util/Map;	-	none	org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182.byClass

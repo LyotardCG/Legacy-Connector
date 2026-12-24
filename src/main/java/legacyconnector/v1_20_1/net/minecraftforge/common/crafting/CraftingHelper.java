@@ -66,7 +66,9 @@ public final class CraftingHelper {
                         if (parsed instanceof net.minecraft.world.item.crafting.Ingredient i) return com.mojang.serialization.DataResult.success(AbstractIngredient.Bridge.adopt(i, s));
                         return com.mojang.serialization.DataResult.error(() -> "The ingredient serializer did not return an ingredient");
                     } catch (RuntimeException e) {
-                        return com.mojang.serialization.DataResult.error(() -> String.valueOf(e.getMessage()));
+                        // an exception without a message said only "null": name it and where it came from
+                        StackTraceElement top = e.getStackTrace().length > 0 ? e.getStackTrace()[0] : null;
+                        return com.mojang.serialization.DataResult.error(() -> e.getMessage() != null ? e.getMessage() : e + (top == null ? "" : " at " + top));
                     }
                 }
 
@@ -177,9 +179,48 @@ public final class CraftingHelper {
         return true;
     }
 
+    /** Ingredients whose own {@code toJson} is running ({@link #toLegacyJson}): a subclass calling {@code super.toJson()} must not land in itself again. */
+    private static final ThreadLocal<java.util.Set<net.minecraft.world.item.crafting.Ingredient>> WRITING_JSON =
+            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /**
+     * Forge 1.20.1's {@code Ingredient.toJson()} for an ingredient that is not vanilla (its serializer is not the vanilla one): the subclass's own
+     * {@code toJson}, which writes its {@code type} and its own fields; null for any other ingredient (the caller encodes it with the 1.21.1 codec). An
+     * ingredient class that extends {@code Ingredient} directly and is built in code (GregTech's sized ingredient in its recipe builder) is not custom on
+     * 1.21.1, so the codec saw an empty vanilla ingredient and wrote {@code []}: the recipe it was written into loaded with an empty input and never matched.
+     */
+    @SuppressWarnings("rawtypes")
+    public static JsonElement toLegacyJson(net.minecraft.world.item.crafting.Ingredient ingredient) {
+        if (ingredient == null) return null;
+        AbstractIngredient.Bridge bridge = ingredient.getCustomIngredient() instanceof AbstractIngredient.Bridge b ? b : null;
+        net.minecraft.world.item.crafting.Ingredient owner = bridge != null && bridge.owner() != null ? bridge.owner() : ingredient;
+        if (owner.getClass() == net.minecraft.world.item.crafting.Ingredient.class) return null;
+        IIngredientSerializer serializer = bridge != null && bridge.serializer != null ? bridge.serializer : serializerOf(owner);
+        if (serializer == null || serializer instanceof VanillaIngredientSerializer) return null;
+        java.util.Set<net.minecraft.world.item.crafting.Ingredient> active = WRITING_JSON.get();
+        if (!active.add(owner)) return null;
+        try {
+            if (owner instanceof AbstractIngredient a) return a.toJson();
+            java.lang.reflect.Method m = owner.getClass().getMethod("toJson");
+            if (m.getParameterCount() != 0 || !JsonElement.class.isAssignableFrom(m.getReturnType())) return null;
+            return (JsonElement) m.invoke(owner);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error err) throw err;
+            return null;
+        } catch (ReflectiveOperationException e) {
+            return null;
+        } finally {
+            active.remove(owner);
+        }
+    }
+
     private static final Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> SERIALIZER_GETTERS = new ConcurrentHashMap<>();
 
-    /** The 1.20.1 {@code getSerializer()} of an ingredient class (declared on {@code Ingredient} in 1.20.1, so subclasses that extend it directly have it). */
+    /**
+     * The 1.20.1 {@code getSerializer()} of an ingredient class (declared on {@code Ingredient} in 1.20.1, so subclasses that extend it directly have it). A
+     * class that does not declare one gets {@code Ingredient}'s own, put back with what mods' injections into it answer (a library's ingredient classes).
+     */
     static IIngredientSerializer<?> serializerOf(net.minecraft.world.item.crafting.Ingredient ingredient) {
         if (ingredient instanceof AbstractIngredient a) return a.getSerializer();
         if (ingredient.getClass() == net.minecraft.world.item.crafting.Ingredient.class) return null;
@@ -191,7 +232,9 @@ public final class CraftingHelper {
                 return java.util.Optional.empty();
             }
         }).orElse(null);
-        if (m == null) return null;
+        if (m == null) {
+            return org.kylepitcock.legacyconnector.v1_20_1.LegacyQueries1201.ingredientSerializer(ingredient) instanceof IIngredientSerializer<?> s ? s : null;
+        }
         try {
             return (IIngredientSerializer<?>) m.invoke(ingredient);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -218,6 +261,8 @@ public final class CraftingHelper {
     }
 
     public static ResourceLocation getID(IIngredientSerializer<?> serializer) {
+        // Forge's nested Serializer of its own ingredient (PartialNBTIngredient.Serializer.INSTANCE): the id of the serializer it answers through
+        if (serializer instanceof ForwardingIngredientSerializer<?> f) serializer = f.delegate();
         for (var e : INGREDIENTS.entrySet()) if (e.getValue() == serializer) return e.getKey();
         return null;
     }
@@ -327,11 +372,22 @@ public final class CraftingHelper {
         }
     }
 
-    /** 1.20.1 recipes carried {@code conditions}; the data converter writes them as {@code neoforge:conditions}, which this evaluates. */
+    /**
+     * 1.20.1 recipes carried {@code conditions}; the data converter writes them as {@code neoforge:conditions}, which this evaluates. Forge's condition
+     * type names ({@code forge:mod_loaded}, the {@code conditions} that legacy readers of recipe files see) are read as NeoForge's. A reader that has
+     * no context (one it took from a member 1.21.1 dropped) tests against the running data reload's.
+     */
     public static boolean processConditions(JsonObject json, String memberName, ICondition.IContext context) {
         String member = json.has(memberName) ? memberName : json.has("neoforge:conditions") ? "neoforge:conditions" : null;
         if (member == null) return true;
-        return ICondition.LIST_CODEC.parse(JsonOps.INSTANCE, json.get(member)).result().map(list -> list.stream().allMatch(c -> c.test(context))).orElse(true);
+        ICondition.IContext ctx = context != null ? context : reloadContextOrEmpty();
+        JsonElement conditions = org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.get(member).deepCopy());
+        return ICondition.LIST_CODEC.parse(JsonOps.INSTANCE, conditions).result().map(list -> list.stream().allMatch(c -> c.test(ctx))).orElse(true);
+    }
+
+    private static ICondition.IContext reloadContextOrEmpty() {
+        ICondition.IContext reload = org.kylepitcock.legacyconnector.core.event.GuardedReloadListeners.reloadContext();
+        return reload != null ? reload : ICondition.IContext.EMPTY;
     }
 
     public static JsonObject serialize(ICondition condition) {
@@ -340,12 +396,14 @@ public final class CraftingHelper {
 
     /** A condition from its JSON object ({"type": ...}). */
     public static ICondition getCondition(JsonObject json) {
-        return ICondition.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow(JsonSyntaxException::new);
+        JsonElement modern = org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.deepCopy());
+        return ICondition.CODEC.parse(JsonOps.INSTANCE, modern).getOrThrow(JsonSyntaxException::new);
     }
 
     public static boolean processConditions(com.google.gson.JsonArray conditions, ICondition.IContext context) {
+        ICondition.IContext ctx = context != null ? context : reloadContextOrEmpty();
         for (JsonElement e : conditions) {
-            if (!getCondition(e.getAsJsonObject()).test(context)) return false;
+            if (!getCondition(e.getAsJsonObject()).test(ctx)) return false;
         }
         return true;
     }

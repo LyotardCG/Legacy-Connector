@@ -25,6 +25,11 @@ public final class NoiseRouters1192 {
     public static Method findMethod(Class<?> clazz, String name, Class<?>... params) {
         Method adapter = ReflectiveAdapters1192.find(clazz, name, params == null ? new Class<?>[0] : params);
         if (adapter != null) return adapter;
+        // 1.18.2's router methods took the noise settings (overworld(NoiseSettings, boolean), overworldWithoutCaves(NoiseSettings), ...)
+        if (clazz == NoiseRouterData.class && params != null && params.length > 0 && params[0] == net.minecraft.world.level.levelgen.NoiseSettings.class) {
+            Method old = org.kylepitcock.legacyconnector.v1_18_2.world.Noise1182.routerMethod(name, params);
+            if (old != null) return old;
+        }
         if (clazz == NoiseRouterData.class && params != null && params.length > 0 && params[0] == Registry.class) {
             try {
                 return NoiseRouters1192.class.getMethod(name, params);

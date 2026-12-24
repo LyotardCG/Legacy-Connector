@@ -1,0 +1,55 @@
+# Reported (Alex's Caves 1.20.1): the Hologram Projector shows no entity or the wrong one. The projector keeps the entity type its Holocoder was
+# bound to and draws that entity through Citadel's post effect: AC renders the model into the effect's target with a render type of 1.20.1's
+# POSITION_COLOR_TEX format (and the beacon beam program), Citadel processes and blits that target. The layer used to stand in POSITION_TEX_COLOR
+# for that removed format (same elements, other order), so the program read the uv as colour and the model drew nothing; the light cone (AC's own
+# program) still showed. Steps: bind a Holocoder to a cow, use it on a projector in front of a black wall, check the entity type on server and
+# client, count the pixels the hologram puts into the effect target above the light cone (sampled mid-frame), screenshot. Under an Iris shader
+# pack the model draws with Iris's beacon program into the pack's buffers, not into the effect target: there the check counts the screen
+# pixels over the wall that changed between a frame before the projector was used and one after (logged without a pack too).
+mods: 1.20.1 alexscaves-2.0.2
+mods: 1.20.1 citadel-2.6.3-1.20.1
+wait 40
+cmd /gamemode creative
+cmd /clear @s
+cmd /give @s alexscaves:holocoder
+slot 0
+expect ^cow .*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var c=Java.type('net.minecraft.world.entity.EntityType').COW.create(lv);c.setNoAi(true);c.moveTo(p.getX()+2,p.getY(),p.getZ(),0,0);lv.addFreshEntity(c);return 'cow '+c.getId();}})).get()
+wait 10
+expect ^bound .*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var H=Java.type('net.minecraft.world.InteractionHand');var cow=null;var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(String(e.getType())=='entity.minecraft.cow')cow=e;}if(cow==null)return 'bound nocow';return 'bound '+mc.gameMode.interact(mc.player,cow,H.MAIN_HAND);}})).get()
+wait 10
+expect ^holocoder .*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var s=p.getMainHandItem();return 'holocoder '+s+' data='+s.getComponents().get(Java.type('net.minecraft.core.component.DataComponents').CUSTOM_DATA);}})).get()
+cmd /fill ~-5 ~-1 ~6 ~5 ~6 ~6 minecraft:black_concrete
+expect ^placed$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var pos=p.blockPosition().offset(0,0,3);p.serverLevel().setBlockAndUpdate(pos,BR.BLOCK.get(RL.parse('alexscaves:hologram_projector')).defaultBlockState());return 'placed';}})).get()
+wait 10
+expect ^look$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){mc.player.setYRot(0);mc.player.setXRot(10);return 'look';}})).get()
+wait 20
+expect ^screen armed$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var S=Java.type('java.lang.System');var GL=Java.type('org.lwjgl.opengl.GL30');var GL11=Java.type('org.lwjgl.opengl.GL11');var BU=Java.type('org.lwjgl.BufferUtils');var base=null;var L=new (Java.type('java.util.function.Consumer'))({accept:function(e){try{var st=S.getProperty('lc.holo.screen.state');if(st!='base'&&st!='after')return;var t=mc.getMainRenderTarget();var w=t.width,h=t.height;var b=BU.createByteBuffer(w*h*4);GL.glBindFramebuffer(0x8CA8,t.frameBufferId);GL11.glReadPixels(0,0,w,h,0x1908,0x1401,b);t.bindWrite(false);if(st=='base'){base=b;S.setProperty('lc.holo.screen.state','based');return;}var n=0;for(var y=Math.ceil(h*0.57);y<h;y++){for(var x=Math.floor(w*0.3);x<Math.floor(w*0.7);x++){var j=(y*w+x)*4;var dd=Math.abs((b.get(j)&255)-(base.get(j)&255))+Math.abs((b.get(j+1)&255)-(base.get(j+1)&255))+Math.abs((b.get(j+2)&255)-(base.get(j+2)&255));if(dd>60)n++;}}S.setProperty('lc.holo.screen',''+n);S.setProperty('lc.holo.screen.state','done');}catch(x){S.setProperty('lc.holo.screen','err '+x);S.setProperty('lc.holo.screen.state','done');}}});Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').LOWEST,false,Java.type('net.neoforged.neoforge.client.event.RenderGuiEvent$Pre').class,L);S.setProperty('lc.holo.screen.state','base');return 'screen armed';}})).get()
+wait 10
+expect ^screen base taken$ :: 'screen base ' + (Java.type('java.lang.System').getProperty('lc.holo.screen.state')=='based'?'taken':'missing')
+expect ^used .*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var H=Java.type('net.minecraft.world.InteractionHand');var pos=mc.player.blockPosition().offset(0,0,3);var hit=new (Java.type('net.minecraft.world.phys.BlockHitResult'))(Java.type('net.minecraft.world.phys.Vec3').atCenterOf(pos),Java.type('net.minecraft.core.Direction').UP,pos,false);return 'used '+mc.gameMode.useItemOn(mc.player,H.MAIN_HAND,hit);}})).get()
+wait 40
+shot alexscaves1201-hologram
+expect ^projector server=entity.minecraft.cow/entity.minecraft.cow client=entity.minecraft.cow/entity.minecraft.cow$ :: (function(){function rd(lv,pos){var be=lv.getBlockEntity(pos);if(be==null)return 'none';var f=be.getClass().getDeclaredField('entityType');f.setAccessible(true);var d=be.getDisplayEntity(lv);return f.get(be)+'/'+(d==null?'null':d.getType());}var pos=mc.player.blockPosition().offset(0,0,3);var srv=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){return rd(server.overworld(),pos);}})).get();var cli=mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){return rd(mc.level,pos);}})).get();return 'projector server='+srv+' client='+cli;})()
+wait 10
+expect ^listening$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var cl=mc.getClass().getClassLoader();var C=Java.type('java.lang.Class');var P=C.forName('com.github.alexmodguy.alexscaves.client.ClientProxy',true,cl);var f=P.getDeclaredField('HOLOGRAM_SHADER');f.setAccessible(true);var id=f.get(null);var R=C.forName('com.github.alexthe666.citadel.client.shader.PostEffectRegistry',true,cl);var gm=R.getMethod('getRenderTargetFor',C.forName('net.minecraft.resources.ResourceLocation',true,cl));var GL=Java.type('org.lwjgl.opengl.GL30');var GL11=Java.type('org.lwjgl.opengl.GL11');var BU=Java.type('org.lwjgl.BufferUtils');var S=Java.type('java.lang.System');var E=Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent');var L=new (Java.type('java.util.function.Consumer'))({accept:function(e){try{if(String(e.getStage())!='minecraft:after_entities'||S.getProperty('lc.holo.above')!=null)return;var t=gm.invoke(null,id);var w=t.width,h=t.height;var b=BU.createByteBuffer(w*h*4);GL.glBindFramebuffer(0x8CA8,t.frameBufferId);GL11.glReadPixels(0,0,w,h,0x1908,0x1401,b);var above=0;for(var j=0;j<w*h;j++){if(((b.get(j*4)&255)+(b.get(j*4+1)&255)+(b.get(j*4+2)&255))>0&&((j/w)|0)>h*0.57)above++;}S.setProperty('lc.holo.above',''+above);mc.getMainRenderTarget().bindWrite(false);}catch(x){S.setProperty('lc.holo.above','err '+x);}}});Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').LOWEST,false,E.class,L);return 'listening';}})).get()
+wait 10
+expect ^screen after$ :: (function(){Java.type('java.lang.System').setProperty('lc.holo.screen.state','after');return 'screen after';})()
+wait 10
+expect ^hologram (effect target [1-9][0-9]+ |pack .*screen [1-9][0-9]+$).*$ :: (function(){var S=Java.type('java.lang.System');var compat=Java.type('org.kylepitcock.legacyconnector.compat.IrisState').compatPack();return 'hologram '+(compat?'pack target '+S.getProperty('lc.holo.above')+' screen '+S.getProperty('lc.holo.screen'):'effect target '+S.getProperty('lc.holo.above')+' screen '+S.getProperty('lc.holo.screen'));})()
+logabsent Exception in thread|could not find uniform named Sampler0 in the specified shader program
+# Maglev rail: getRailMaxSpeed is the vanilla rail's plus 0.3 (Forge's rail extension method). A cart resting on it gets 0.7 blocks per tick
+# as its rail speed limit (AbstractMinecart.getMaxSpeedWithRail, what the cart's movement is clamped to); on a plain rail 0.4.
+cmd /fill ~10 ~-1 ~10 ~14 ~-1 ~12 minecraft:stone
+cmd /fill ~10 ~ ~10 ~14 ~ ~10 alexscaves:magnetic_levitation_rail
+cmd /fill ~10 ~ ~12 ~14 ~ ~12 minecraft:rail
+wait 10
+expect ^carts$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var T=Java.type('net.minecraft.world.entity.EntityType');function cart(dz,tag){var c=T.MINECART.create(lv);c.moveTo(Math.floor(p.getX())+12.5,Math.floor(p.getY())+0.1,Math.floor(p.getZ())+dz+0.5,0,0);c.addTag(tag);lv.addFreshEntity(c);}cart(10,'lc_maglev');cart(12,'lc_plain');return 'carts';}})).get()
+wait 5
+expect ^rail speeds maglev=0\.7[0-9]* plain=0\.4[0-9]*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var A=Java.type('net.minecraft.world.entity.vehicle.AbstractMinecart').class;var m=A.getDeclaredMethod('getMaxSpeedWithRail');m.setAccessible(true);var o={};var it=lv.getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(e.getTags().contains('lc_maglev'))o.m=m.invoke(e);if(e.getTags().contains('lc_plain'))o.p=m.invoke(e);}return 'rail speeds maglev='+o.m+' plain='+o.p;}})).get()
+# Flytrap: reported darker in the inventory slot than placed. Shown in the hotbar and placed in front of the black wall.
+cmd /kill @e[type=minecraft:minecart]
+cmd /give @s alexscaves:flytrap
+slot 1
+cmd /setblock ~1 ~ ~4 alexscaves:flytrap
+wait 10
+shot alexscaves1201-flytrap

@@ -1,0 +1,27 @@
+# 1.16.5 KubeJS (+ Rhino, Architectury) from ATM 6 in a client: startup and client scripts load, and /reload on the integrated server runs the server
+# scripts again through the 1.16 DataPackRegistries hooks (ServerResources1165) without doubling or leaking recipes. The scenario writes a server
+# script that adds one shaped recipe and a client script, then counts the recipes before the first /reload, after it and after a second one: the
+# script's recipe is added once, and a second /reload keeps the count; the script runs once per /reload (counted in latest.log: KubeJS rewrites
+# logs/kubejs/server.txt on every load). The client script is loaded by F3+T (KubeJS 1.16 reloads client scripts
+# from its mixin into KeyboardHandler.handleDebugKeys, not on every resource reload). Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh kubejs1165-reload
+mods: 1.16.5 kubejs-forge-1605
+mods: 1.16.5 rhino-forge-1605
+mods: 1.16.5 architectury-1.28
+expect ^kubejs$ :: String(Java.type('net.neoforged.fml.ModList').get().getModContainerById('kubejs').map(function(c){ return c.getModId(); }).orElse('missing'))
+expect ^startup scripts$ :: (function(){ var p = java.nio.file.Paths.get('logs/kubejs/startup.txt'); return java.nio.file.Files.exists(p) && String(new java.lang.String(java.nio.file.Files.readAllBytes(p))).indexOf('Loaded') >= 0 ? 'startup scripts' : 'no startup log'; })()
+js (function(){ var F = java.nio.file.Files, P = java.nio.file.Paths; F.createDirectories(P.get('kubejs/server_scripts')); F.createDirectories(P.get('kubejs/client_scripts')); F.write(P.get('kubejs/server_scripts/lc_probe.js'), new java.lang.String("onEvent('recipes', function (event) { event.shaped('minecraft:diamond_block', ['SSS', 'S S', 'SSS'], { S: 'minecraft:cobblestone' }); console.info('lc server probe ran'); });\n").getBytes('UTF-8')); F.write(P.get('kubejs/client_scripts/lc_probe.js'), new java.lang.String("console.info('lc client probe ran');\n").getBytes('UTF-8')); java.lang.System.setProperty('lc.recipes0', String(server.getRecipeManager().getRecipes().size())); return 'written'; })()
+cmd /reload
+wait 200
+js (function(){ java.lang.System.setProperty('lc.recipes1', String(server.getRecipeManager().getRecipes().size())); return java.lang.System.getProperty('lc.recipes0') + ' -> ' + java.lang.System.getProperty('lc.recipes1'); })()
+cmd /reload
+wait 200
+expect ^one added, kept$ :: (function(){ var a = Number(java.lang.System.getProperty('lc.recipes0')), b = Number(java.lang.System.getProperty('lc.recipes1')), c = server.getRecipeManager().getRecipes().size(); return (b == a + 1 ? 'one added' : 'added ' + (b - a)) + ', ' + (c == b ? 'kept' : 'second reload ' + b + ' -> ' + c); })()
+expect ^ran twice$ :: (function(){ var t = String(new java.lang.String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get('logs/latest.log')))); var n = t.split('lc server probe ran').length - 1; return n == 2 ? 'ran twice' : 'ran ' + n + ' times'; })()
+js (function(){ var m = mc.keyboardHandler.getClass().getDeclaredMethod('handleDebugKeys', java.lang.Integer.TYPE); m.setAccessible(true); return 'F3+T ' + m.invoke(mc.keyboardHandler, 84); })()
+wait 300
+expect ^client script$ :: (function(){ var p = java.nio.file.Paths.get('logs/latest.log'); return java.nio.file.Files.exists(p) && String(new java.lang.String(java.nio.file.Files.readAllBytes(p))).indexOf('lc client probe ran') >= 0 ? 'client script' : 'no client probe'; })()
+expect ^connected$ :: mc.getConnection() != null && mc.player != null ? 'connected' : 'disconnected'
+logabsent StackOverflowError
+logabsent NoSuchMethodError
+logabsent Legacy 1.16.5 mod 'kubejs' cannot run here

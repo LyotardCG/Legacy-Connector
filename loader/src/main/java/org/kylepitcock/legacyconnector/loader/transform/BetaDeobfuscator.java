@@ -211,6 +211,14 @@ public final class BetaDeobfuscator {
             if (moved != null) return moved;
             moved = BetaJars.moved(internalName);
             if (moved != null) return moved;
+            // a mod built in MCP's net.minecraft.src and moved to the default package by its release obfuscator keeps the MCP package
+            // in the names its obfuscator does not rewrite (generic signatures): those name the mod's own default-package class
+            if (internalName.startsWith(BetaJars.API_PACKAGE) && internalName.indexOf('/', BetaJars.API_PACKAGE.length()) < 0) {
+                String own = internalName.substring(BetaJars.API_PACKAGE.length());
+                moved = localMoved.get(own);
+                if (moved == null) moved = BetaJars.moved(own);
+                if (moved != null) return moved;
+            }
             // a default-package class no jar of the set has: another mod's API that came as a jar mod or an installer (ShockAhPI's
             // DimensionBase and ToolBase, PlayerAPI's PlayerBase, GuiAPI's ModSettings); the layer provides it (shim or synthesized)
             if (internalName.indexOf('/') < 0 && !internalName.isEmpty() && !internalName.startsWith("[")) return BetaJars.API_PACKAGE + internalName;

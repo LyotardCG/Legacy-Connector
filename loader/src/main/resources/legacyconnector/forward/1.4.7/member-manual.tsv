@@ -28,6 +28,11 @@ F	net/minecraft/util/Direction	field_71578_g	rotateLeft
 F	net/minecraft/entity/EntityHanging	xPosition	field_146063_b
 F	net/minecraft/entity/EntityHanging	yPosition	field_146064_c
 F	net/minecraft/entity/EntityHanging	zPosition	field_146062_d
+# 1.4.7 had two explosion sources (explosion difficulty-scaled, explosion2 not); 1.5 merged them into the one explosion source
+F	net/minecraft/util/DamageSource	explosion2	explosion
+# 1.4.7 RailLogic(BlockRail, World, x, y, z) is the inner BlockRailBase.Rail: the rail is its outer instance (BlockRail was then the base of every rail)
+C	net/minecraft/block/BlockRailBase$Rail	(Lnet/minecraft/block/BlockRail;Lnet/minecraft/world/World;III)V	(Lnet/minecraft/block/BlockRailBase;Lnet/minecraft/world/World;III)V	args	0	1	2	3	4
+M	net/minecraft/block/RailLogic	refreshTrackShape	(ZZ)V	func_150655_a
 # 1.4.7 getBlockName() is the unlocalized name ("tile." + name), 1.7.10's getUnlocalizedName()
 M	net/minecraft/block/Block	getBlockName	()Ljava/lang/String;	getUnlocalizedName
 # Texture indices: mods that call the index API of 1.4.7 get the sheet index behind the icon (round trip through SpriteSheets147)

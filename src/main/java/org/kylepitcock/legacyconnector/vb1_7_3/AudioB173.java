@@ -67,19 +67,32 @@ public final class AudioB173 implements GeneratedPack.Contributor {
     }
     /** No APPDATA/user.home lookup: folders always belong to this instance. */
     public static Catalog scan(Path gameDirectory){
-        List<Source> entries=new ArrayList<>();
+        Map<String,Source> entries=new LinkedHashMap<>();
         for(Kind kind:Kind.values()){
-            Path root=gameDirectory.resolve("resources/mod/"+kind.name().toLowerCase(Locale.ROOT));
-            if(!Files.isDirectory(root))continue;
-            try(var walk=Files.walk(root)){
-                for(Path file:walk.filter(Files::isRegularFile).sorted().toList()){
-                    String name=root.relativize(file).toString().replace('\\','/');
-                    if(Arrays.stream(name.split("/")).anyMatch(n->n.startsWith("."))||!supported(file))continue;
-                    entries.add(new Source(kind,name,SoundEntry.key(name,kind!=Kind.STREAMING),file.toAbsolutePath().normalize()));
-                }
-            }catch(java.io.IOException e){LOG.warn("Cannot read Beta audio folder {}",root,e);}
+            // Beta's own resource folders first (Minecraft.installResource: sound/ and newsound/ are effects, streaming/ records,
+            // music/ and newmusic/ music; mods such as More Creeps told players to drop their sounds there), then AudioMod's mod/<kind>.
+            for(String folder:roots(kind)){
+                Path root=gameDirectory.resolve("resources/"+folder);
+                if(!Files.isDirectory(root))continue;
+                try(var walk=Files.walk(root)){
+                    for(Path file:walk.filter(Files::isRegularFile).sorted().toList()){
+                        String name=root.relativize(file).toString().replace('\\','/');
+                        if(Arrays.stream(name.split("/")).anyMatch(n->n.startsWith("."))||!supported(file))continue;
+                        entries.put(kind+":"+name,new Source(kind,name,SoundEntry.key(name,kind!=Kind.STREAMING),file.toAbsolutePath().normalize()));
+                    }
+                }catch(java.io.IOException e){LOG.warn("Cannot read Beta audio folder {}",root,e);}
+            }
         }
-        return new Catalog(entries);
+        return new Catalog(new ArrayList<>(entries.values()));
+    }
+    private static List<String> roots(Kind kind){
+        String mod="mod/"+kind.name().toLowerCase(Locale.ROOT);
+        return switch(kind){
+            case SOUND->List.of("sound","newsound",mod);
+            case STREAMING->List.of("streaming",mod);
+            case MUSIC->List.of("music","newmusic",mod);
+            case CAVEMUSIC->List.of(mod);
+        };
     }
     public static synchronized Catalog reload(Path gameDirectory){
         Map<String,Source> all=new LinkedHashMap<>();

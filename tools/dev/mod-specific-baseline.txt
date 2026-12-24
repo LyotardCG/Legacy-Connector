@@ -3,7 +3,7 @@ loader/src/main/java/org/kylepitcock/legacyconnector/loader/LegacyModDecl.java	2
 loader/src/main/java/org/kylepitcock/legacyconnector/loader/resource/DataConverter1201.java	2
 loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/Ae2CoremodConfig.java	1
 loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/CallRewrites1201.java	5
-loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/Forge1201Transformer.java	62
+loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/Forge1201Transformer.java	59
 src/main/java/legacyconnector/v1_20_1/Compat1201.java	3
 src/main/java/org/kylepitcock/legacyconnector/LegacyConnector.java	1
 src/main/java/org/kylepitcock/legacyconnector/api/LegacySupport.java	3

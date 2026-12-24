@@ -52,7 +52,7 @@ public final class SavedDataFiles {
 
     /**
      * Renames {@code legacy_<name>.dat} to {@code <name>.dat} in the data folder of {@code storage} (once per folder), for every
-     * name {@link #file} would not prefix. A file that exists under the new name wins and the old one is left alone; a file that
+     * name {@link #file} would not prefix. When both exist the one saved last wins and the other is kept; a file that
      * cannot be renamed is skipped (logged once), and never fails the world load.
      */
     public static void migrate(DimensionDataStorage storage) {
@@ -82,7 +82,12 @@ public final class SavedDataFiles {
                 if (!file(name).equals(name)) continue; // would be prefixed anyway
                 Path target = folder.resolve(name + ".dat");
                 try {
-                    if (Files.exists(target)) {
+                    if (Files.exists(target) && Files.getLastModifiedTime(p).compareTo(Files.getLastModifiedTime(target)) > 0) {
+                        // an earlier build went on saving under the prefixed name: that file holds the later play
+                        Files.move(target, folder.resolve(name + ".dat.old"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        Files.move(p, target);
+                        LOG.info("Legacy saved data {} is newer than {}.dat and replaces it (kept as {}.dat.old)", n, name, name);
+                    } else if (Files.exists(target)) {
                         LOG.warn("Both {} and {}.dat exist in {}; the newer name is used, the old file is left as it is", n, name, folder);
                     } else {
                         Files.move(p, target);

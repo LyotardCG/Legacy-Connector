@@ -1,0 +1,79 @@
+# 1.16.5 SecurityCraft security camera in a real client: the view renders through the 1.16 game and level renderer members (projection, renderLevel,
+# sky). A camera 20 blocks from the player is mounted through the mod's own SecurityCameraBlock.mountCamera; the client views through the mod's
+# SecurityCamera entity, the chest in front of the camera is a block entity in the client level, and the shot shows the camera's view (the chest and
+# the floor from above), not the player's. Then a camera 400 blocks east (25 chunks, beyond the view distance) is mounted the same way: the mod's
+# server mixins send the chunks around it through 1.16's ChunkManager.updateChunkTracking and keep them tracked through checkerboardDistance, both put
+# back by the layer (ChunkMapExtraTrackingMixin, core/ExtraChunkTracking); the mod's client cache keeps them past the client's own view (its injection
+# into 1.16's ClientChunkProvider.replaceWithPacketData, moved onto 1.21.1's); the chest in front of that camera is in the client level and the shot
+# shows it. First, with no camera, the layer's tracking alone: chunks tracked beyond the player's view (core/ExtraChunkTracking, the 1.16
+# ChunkManager.updateChunkTracking put back): a chunk 20 chunks west is loaded through 1.16's updateChunkTracking(player, pos, null, false, true): the
+# server counts it as tracked (block and entity updates reach the player) once sent, and forgets it with (..., true, false). A chunk 2 west tracked
+# the same way stays tracked when the player moves 40 chunks east (1.21.1 drops it from the view; the extra tracking keeps it) until released.
+# Last, a frame linked to the far camera (FrameBlockEntity.setCameraOnClientAndUpdate): the feed's own target shows terrain and the chest
+# (the hosted 1.16 renderChunks/chunksToCompile/ChunkRender), and the frame's face shows the feed, sky included (1.16's alpha test was off in a
+# block entity's renderer: AlphaTest1165). Under a shader pack only "feed, no atlas noise" is checked: the pack lights the quad its own way
+# and its programs drop alpha-0 texels (Iris 1.8.14 compiles a cut-off into each program).
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh securitycraft1165-camera
+mods: 1.16.5 SecurityCraft v1.10.1
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+cmd /forceload add -320 0
+cmd /forceload add -32 0
+wait 40
+expect ^far before false$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var t=C.getDeclaredMethod('isChunkTracked',Java.type('net.minecraft.server.level.ServerPlayer').class,Java.type('int').class,Java.type('int').class);t.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);out='far before '+t.invoke(server.overworld().getChunkSource().chunkMap,p,-20,0);}catch(e){out='error '+e;}});out
+expect ^tracked$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var SP=Java.type('net.minecraft.server.level.ServerPlayer').class;var CP=Java.type('net.minecraft.world.level.ChunkPos');var m=C.getDeclaredMethod('updateChunkTracking',SP,CP.class,Java.type('net.minecraft.network.protocol.Packet[]').class,Java.type('boolean').class,Java.type('boolean').class);m.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);var cm=server.overworld().getChunkSource().chunkMap;m.invoke(cm,p,new CP(-20,0),null,false,true);m.invoke(cm,p,new CP(-2,0),null,false,true);out='tracked';}catch(e){out='error '+e;}});out
+wait 40
+expect ^far after true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var t=C.getDeclaredMethod('isChunkTracked',Java.type('net.minecraft.server.level.ServerPlayer').class,Java.type('int').class,Java.type('int').class);t.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);out='far after '+t.invoke(server.overworld().getChunkSource().chunkMap,p,-20,0);}catch(e){out='error '+e;}});out
+cmd /tp @s 640 160 0
+wait 80
+expect ^near kept true far true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var t=C.getDeclaredMethod('isChunkTracked',Java.type('net.minecraft.server.level.ServerPlayer').class,Java.type('int').class,Java.type('int').class);t.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);var cm=server.overworld().getChunkSource().chunkMap;out='near kept '+t.invoke(cm,p,-2,0)+' far '+t.invoke(cm,p,-20,0);}catch(e){out='error '+e;}});out
+expect ^released false false$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var SP=Java.type('net.minecraft.server.level.ServerPlayer').class;var CP=Java.type('net.minecraft.world.level.ChunkPos');var m=C.getDeclaredMethod('updateChunkTracking',SP,CP.class,Java.type('net.minecraft.network.protocol.Packet[]').class,Java.type('boolean').class,Java.type('boolean').class);m.setAccessible(true);var t=C.getDeclaredMethod('isChunkTracked',SP,Java.type('int').class,Java.type('int').class);t.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);var cm=server.overworld().getChunkSource().chunkMap;m.invoke(cm,p,new CP(-20,0),null,true,false);m.invoke(cm,p,new CP(-2,0),null,true,false);out='released '+t.invoke(cm,p,-2,0)+' '+t.invoke(cm,p,-20,0);}catch(e){out='error '+e;}});out
+cmd /forceload remove all
+cmd /tp @s 0.5 149 0.5 0 0
+wait 60
+cmd /fill 16 148 -4 24 148 8 minecraft:stone
+cmd /fill 16 149 -4 24 152 -4 minecraft:stone
+cmd /setblock 20 151 -3 securitycraft:security_camera[facing=south]
+cmd /setblock 20 149 2 minecraft:chest[facing=north]
+cmd /data merge block 20 149 2 {Items:[{Slot:0b,id:"minecraft:diamond",Count:1b}]}
+wait 20
+expect ^mounted$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var p=server.getPlayerList().getPlayers().get(0);var l=p.serverLevel();var pos=new (Java.type('net.minecraft.core.BlockPos'))(20,151,-3);l.getBlockState(pos).getBlock().mountCamera(l,pos,p);return 'mounted';}})).get()
+wait 100
+expect ^view SecurityCamera$ :: 'view '+mc.getCameraEntity().getClass().getSimpleName()
+expect ^chest near loaded ChestBlockEntity$ :: (function(){var b=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(20,149,2));return 'chest near '+(b==null?'none':'loaded '+b.getClass().getSimpleName());})()
+shot securitycraft1165-camera
+cmd /forceload add 400 -16 440 16
+wait 40
+cmd /fill 416 148 -4 424 148 8 minecraft:stone
+cmd /fill 416 149 -4 424 152 -4 minecraft:stone
+cmd /setblock 420 151 -3 securitycraft:security_camera[facing=south]
+cmd /setblock 420 149 2 minecraft:chest[facing=north]
+cmd /data merge block 420 149 2 {Items:[{Slot:0b,id:"minecraft:diamond",Count:1b}]}
+wait 20
+expect ^mounted far$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var p=server.getPlayerList().getPlayers().get(0);var l=p.serverLevel();var pos=new (Java.type('net.minecraft.core.BlockPos'))(420,151,-3);l.getBlockState(pos).getBlock().mountCamera(l,pos,p);return 'mounted far';}})).get()
+wait 160
+expect ^far view SecurityCamera player chunk 0$ :: 'far view '+mc.getCameraEntity().getClass().getSimpleName()+' player chunk '+mc.player.chunkPosition().x
+expect ^far chunk tracked true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('net.minecraft.server.level.ChunkMap').class;var t=C.getDeclaredMethod('isChunkTracked',Java.type('net.minecraft.server.level.ServerPlayer').class,Java.type('int').class,Java.type('int').class);t.setAccessible(true);var p=server.getPlayerList().getPlayers().get(0);out='far chunk tracked '+t.invoke(server.overworld().getChunkSource().chunkMap,p,26,0);}catch(e){out='error '+e;}});out
+expect ^chest far loaded ChestBlockEntity$ :: (function(){var b=mc.level.getBlockEntity(new (Java.type('net.minecraft.core.BlockPos'))(420,149,2));return 'chest far '+(b==null?'none':'loaded '+b.getClass().getSimpleName());})()
+shot securitycraft1165-camera-far
+expect ^dismounted$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var p=server.getPlayerList().getPlayers().get(0);var l=p.serverLevel();var BP=Java.type('net.minecraft.core.BlockPos');p.getCamera().stopViewing(p);return 'dismounted';}})).get()
+wait 60
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+cmd /setblock 0 150 3 securitycraft:keypad_frame[facing=north]
+wait 10
+cmd /data merge block 0 150 3 {cameras:[{global_pos:{dimension:"minecraft:overworld",pos:[I;420,151,-3]}}]}
+wait 10
+expect ^owned$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var p=server.getPlayerList().getPlayers().get(0);var l=p.serverLevel();var BP=Java.type('net.minecraft.core.BlockPos');try{l.getBlockEntity(new BP(0,150,3)).setOwner(p.getUUID().toString(),p.getName().getString());return 'owned';}catch(e){return 'error '+e;}}})).get()
+expect ^linked$ :: (function(){var BP=Java.type('net.minecraft.core.BlockPos');var GP=Java.type('net.minecraft.core.GlobalPos');var be=mc.level.getBlockEntity(new BP(0,150,3));var gp=GP.of(mc.level.dimension(),new BP(420,151,-3));try{be.setOwner(mc.player.getUUID().toString(),mc.player.getName().getString());if(be.getCameraPositions().isEmpty())be.getCameraPositions().add(Java.type('org.apache.commons.lang3.tuple.Pair').of(gp,null));be.setCameraOnClientAndUpdate(gp);return 'linked';}catch(e){return 'error '+e;}})()
+wait 200
+expect ^feed visible true stone [1-9][0-9]{3,} chest [1-9][0-9]+$ :: (function(){var out='not run';mc.executeBlocking(function(){try{var BP=Java.type('net.minecraft.core.BlockPos');var GP=Java.type('net.minecraft.core.GlobalPos');var be=mc.level.getBlockEntity(new BP(0,150,3));var gp=GP.of(mc.level.dimension(),new BP(420,151,-3));var H=be.getClass().getClassLoader().loadClass('net.geforcemods.securitycraft.entity.camera.FrameFeedHandler');var feed=H.getMethod('getFeed',GP.class).invoke(null,gp);if(feed==null){out='no feed';return;}var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(feed.renderTarget());var n=0,w=0;for(var y=0;y<img.getHeight();y+=2)for(var x=0;x<img.getWidth();x+=2){var c=img.getPixelRGBA(x,y);var r=c&255,g=(c>>8)&255,b=(c>>16)&255;if(Math.abs(r-b)<24&&Math.abs(r-g)<24&&r>50&&r<190)n++;else if(r-b>40&&r>g&&g>b)w++;}img.writeToFile(mc.gameDirectory.toPath().resolve('control/out/securitycraft1165-feed-target.png'));img.close();out='feed visible '+feed.hasVisibleSections()+' stone '+n+' chest '+w;}catch(e){out='error '+e;}});return out;})()
+shot securitycraft1165-frame-feed
+expect ^frame face gray [0-9]+ mixed [0-9]+ sky [0-9]+ (ok|pack)$ :: (function(){var out='not run';mc.executeBlocking(function(){try{var t=mc.getMainRenderTarget();var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(t);var W=img.getWidth(),H=img.getHeight();var g=0,m=0,all=0;for(var y=Math.floor(H*0.45);y<Math.floor(H*0.6);y++)for(var x=Math.floor(W*0.45);x<Math.floor(W*0.55);x++){var c=img.getPixelRGBA(x,y);var r=c&255,gg=(c>>8)&255,b=(c>>16)&255;all++;var mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);if(mx-mn<24&&r>50&&r<190)g++;else if(mx-mn>60&&!(b>r+30&&b>gg))m++;}var sky=0,top=0;for(var y=Math.floor(H*0.43);y<Math.floor(H*0.46);y++)for(var x=Math.floor(W*0.45);x<Math.floor(W*0.55);x++){var c2=img.getPixelRGBA(x,y);var r2=c2&255,b2=(c2>>16)&255;top++;if(b2>r2+40)sky++;}var pack=false;try{pack=Java.type('net.irisshaders.iris.api.v0.IrisApi').getInstance().isShaderPackInUse();}catch(e2){}img.close();out='frame face gray '+Math.round(100*g/all)+' mixed '+Math.round(100*m/all)+' sky '+Math.round(100*sky/top)+(pack?(m*10<all?' pack':' bad'):((g*2>all&&m*10<all&&sky*2>top)?' ok':' bad'));}catch(e){out='error '+e;}});return out;})()
+cmd /forceload remove all
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent NoSuchFieldError

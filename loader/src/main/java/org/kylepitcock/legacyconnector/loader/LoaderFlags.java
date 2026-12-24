@@ -19,6 +19,7 @@ public enum LoaderFlags {
     CROSS_VERSION_MODS("legacyconnector.crossVersionMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: family:modId pairs, mods of another legacy version whose API the family's mods link to (they count as loaded for them)."),
     AUDIT("legacyconnector.audit", Type.TOGGLE, "true", Category.DEBUG, "Toggle: the translation-time audit of each legacy jar against the shim's liveness index (report section and logs/legacyconnector-audit.json); false skips it."),
     CROSS_VERSION("legacyconnector.crossVersion", Type.TOGGLE, "true", Category.COMPAT, "false turns off the bridge between legacy versions: calls from one version's mods into another version's classes (game objects converted), the shared ore dictionary and inter-mod messages, and other-version mods whose API links counting as loaded."),
+    CROSS_FIT_EVERY_GAP("legacyconnector.crossFitEveryGap", Type.FLAG, "false", Category.DEBUG, "true: the cross-version fit lists every reference that keeps a mod from counting as loaded for another version's mods (load report notes), not only the first, and skips its cache."),
     NATIVE_CROSS_CALLS("legacyconnector.nativeCrossCalls", Type.TOGGLE, "true", Category.COMPAT, "false: native 1.21.1 mods' calls into classes of hosted 1.12.2 and 1.7.10 jars are left as they are (they fail where the two releases' game types differ); true converts the game objects at those calls."),
     PRESENT_LEGACY_MODS("legacyconnector.presentLegacyMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the legacy mods and APIs present in the pack."),
     /** Set by the loader: packages of the legacy APIs found in the jars. */
@@ -33,6 +34,7 @@ public enum LoaderFlags {
     FORGE1201_MODS("legacyconnector.forge1201.mods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the 1.20.1 mods translated in place."),
     /** Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2). */
     FORGE1201_SOURCES("legacyconnector.forge1201.sources", Type.STRING, "", Category.INTERNAL, "Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2)."),
+    FORGE1201_SERVICES("legacyconnector.forge1201.services", Type.STRING, "", Category.INTERNAL, "Set by the loader: ModLauncher transformation service classes of 1.20.1 service jars, run by the runtime before the game reads its options."),
     NATIVE_CALLED("legacyconnector.nativeCalled", Type.STRING, "", Category.INTERNAL, "Set by the loader: the legacy ids of hosted mods whose classes native 1.21.1 mods call; their postInit and loadComplete run after the native mods' common setup."),
     /** Set by the loader: mods with missing dependencies (shown in the load report). */
     MISSING_DEPENDENCIES("legacyconnector.missingDependencies", Type.STRING, "", Category.INTERNAL, "Set by the loader: mods with missing dependencies (shown in the load report)."),
@@ -49,15 +51,22 @@ public enum LoaderFlags {
     /** false: references to missing 1.21.1 symbols fail at link time instead of becoming stand-ins (wins over the config key). */
     FORGE1201_SOFTLINK("legacyconnector.forge1201.softlink", Type.STRING, "true", Category.COMPAT, "false: references to missing 1.21.1 symbols fail at link time instead of becoming stand-ins (wins over the config key)."),
     /** true or false: 1.2.5 hosting on or off, wins over the config key. */
+    MC1102("legacyconnector.mc1102", Type.STRING, "unset", Category.COMPAT, "true or false: 1.10.2 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
+    MC189("legacyconnector.mc189", Type.STRING, "unset", Category.COMPAT, "true or false: 1.8.9 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
     MC1112("legacyconnector.mc1112", Type.STRING, "unset", Category.COMPAT, "true or false: 1.11.2 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
+    MC194("legacyconnector.mc194", Type.STRING, "unset", Category.COMPAT, "true or false: 1.9.4 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
     /** true or false: 1.19.2 source-version handling on or off, wins over the config key. */
     MC1165("legacyconnector.mc1165", Type.STRING, "unset", Category.COMPAT, "true or false: 1.16.5 source-version handling on or off (off: Forge 1.16.5 jars are not taken), wins over the config key."),
+    MC1152("legacyconnector.mc1152", Type.STRING, "unset", Category.COMPAT, "true or false: 1.15.2 source-version handling on or off (off: Forge 1.15.2 jars are not taken as 1.15.2; those with MCP names fall to 1.16.5), wins over the config key."),
     MC1171("legacyconnector.mc1171", Type.STRING, "unset", Category.COMPAT, "true or false: 1.17.1 source-version handling on or off (off: such jars are translated as if they were 1.18.2 jars), wins over the config key."),
     MC1182("legacyconnector.mc1182", Type.STRING, "unset", Category.COMPAT, "true or false: 1.18.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 or 1.19.2 jars), wins over the config key."),
     MC1192("legacyconnector.mc1192", Type.STRING, "unset", Category.COMPAT, "true or false: 1.19.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 jars), wins over the config key."),
     /** true or false: 1.7.2 hosting on or off, wins over the config key. */
     MC172("legacyconnector.mc172", Type.STRING, "unset", Category.COMPAT, "true or false: 1.7.2 hosting on or off, wins over the config key."),
     MC125("legacyconnector.mc125", Type.STRING, "unset", Category.COMPAT, "true or false: 1.2.5 hosting on or off, wins over the config key."),
+    MC132("legacyconnector.mc132", Type.STRING, "unset", Category.COMPAT, "true or false: 1.3.2 hosting on or off, wins over the config key."),
+    /** false: reads of the literal height 0 are not turned into reads of the world's bottom layer (loader pass WorldFloorReadRewriter). */
+    FLOOR_READS("legacyconnector.floorReads", Type.STRING, "unset", Category.WORKAROUND, "false: 1.7.10 reads of the block at the literal height 0 stay at y=0 instead of reading the world's bottom layer (diagnostic switch)."),
     /** true or false: side-by-side library versions on or off, wins over the config key. */
     SIDE_BY_SIDE_LIBRARIES("legacyconnector.sideBySideLibraries", Type.STRING, "unset", Category.COMPAT, "true or false: side-by-side library versions on or off, wins over the config key."),
     /** Directory of a translation cache shared by several game directories or worktrees (read through on a local miss, published to after a translation); env LEGACYCONNECTOR_SHARED_CACHE is the fallback. */
@@ -67,6 +76,8 @@ public enum LoaderFlags {
     /** Size cap of the shared cache in GiB (0 = no cap). */
     SHARED_CACHE_MAX_GB("legacyconnector.sharedCacheMaxGb", Type.INT, "20", Category.PERF, "Size cap of the shared translation cache in GiB (0 = no cap): past it the least recently used entries go first, down to 90% of the cap."),
     /** Threads translating jars at once (0 = automatic). */
+    CLASS_ONLY_CACHE("legacyconnector.classOnlyCache", Type.TOGGLE, "true", Category.PERF, "Overrides the config key perf.classOnlyCache: a translated legacy jar stores only what the layer wrote (classes, generated and changed files, META-INF); its unchanged files are read from the user's jar, which is never modified, moved or copied. false writes whole translated jars."),
+    OVERLAY_ORIGINALS("legacyconnector.overlayOriginals", Type.STRING, "", Category.INTERNAL, "Set by the loader: one line per class-only translated jar, the translated jar and the user's jar it reads its unchanged files from, tab separated."),
     TRANSLATION_DEPS("legacyconnector.translationDeps", Type.TOGGLE, "true", Category.PERF, "Cached 1.20.1 translations are kept per mod: each records which classes of the other mods (and of the native 1.21.1 mods) it looked up, and is reused while those answers stay the same, so adding or removing a mod re-translates only the mods that used it. false keys every translation on the whole mod set again."),
     TRANSLATION_THREADS("legacyconnector.translationThreads", Type.INT, "0", Category.PERF, "Threads translating jars at once (0 = automatic: the cores but two, one per 768 MB of heap, at most 10; the largest jars start first)."),
     /** Vanilla client jar of a legacy version (key written with the version without dots, for example vanilla1122); default: config coremods.vanillaJar or the launcher's copy. */
@@ -97,6 +108,8 @@ public enum LoaderFlags {
     CHECK_JSON("legacyconnector.check.json", Type.PATH, "unset", Category.TOOL, "File the offline check writes its result to as JSON."),
     /** Directory the offline check keeps the translated jars in. */
     CHECK_KEEP("legacyconnector.check.keep", Type.PATH, "unset", Category.TOOL, "Directory the offline check keeps the translated jars in."),
+    /** Compiled runtime classes the offline check indexes the layer's own classes from (members a stand-in lacks are reported as missing). */
+    CHECK_LAYER_CLASSES("legacyconnector.check.layerClasses", Type.PATH, "unset", Category.TOOL, "Compiled runtime classes the offline check indexes the layer's own classes from."),
     /** -q: the offline check does not print the link report. */
     CHECK_QUIET("legacyconnector.check.quiet", Type.STRING, "", Category.TOOL, "-q: the offline check does not print the link report."),
     /** Vanilla jar of the offline check. */
@@ -109,6 +122,12 @@ public enum LoaderFlags {
     GAP_ASSUME_NATIVE("gap.assumeNative", Type.STRING, "unset", Category.TOOL, "1.20.1 gap analyzer: comma list of API package prefixes of libraries assumed to exist natively on 1.21.1."),
     /** 1.20.1 gap analyzer: also analyzes nested jars that are native library builds. */
     GAP_KEEP_NATIVE_LIBS("gap.keepNativeLibs", Type.FLAG, "false", Category.TOOL, "1.20.1 gap analyzer: also analyzes nested jars that are native library builds."),
+    /** 1.20.1 gap analyzer: native 1.21.1 jars (or folders of them) installed beside the set; overrides the automatic detection. */
+    GAP_NATIVE_MODS("gap.nativeMods", Type.STRING, "unset", Category.TOOL, "1.20.1 gap analyzer: comma list of native 1.21.1 jars or folders installed beside the set, instead of the automatic detection (native mod jars among the targets, the parent of a version folder such as mods/1.20.1/, native jars among the surveyed ones). A 1.20.1 library is taken as replaced only when its native build is among them, otherwise it is translated as the fallback its callers link against."),
+    /** 1.20.1 gap analyzer: a list file (one jar per line) of the game's runtime class path, indexed as present (the gap tasks write it). */
+    GAP_RUNTIME_CLASSPATH("gap.runtimeClasspath", Type.PATH, "unset", Category.TOOL, "1.20.1 gap analyzer: a list file (one jar per line) of the game's runtime libraries (FML, mergetool, NeoForge's libraries), indexed as present; the gap tasks write it from the dev client's class path."),
+    /** 1.20.1 gap analyzer: threads translating the jars (-Dgap.translate); 0 = half the cores, at least 1. */
+    GAP_THREADS("gap.threads", Type.INT, "0", Category.TOOL, "1.20.1 gap analyzer: threads that translate the jars in parallel with -Dgap.translate (0 = automatic: half the cores, at least 1, so other games and builds on the machine keep the rest)."),
     /** 1.20.1 gap analyzer: rows per list in the report. */
     GAP_LIMIT("gap.limit", Type.INT, "400", Category.TOOL, "1.20.1 gap analyzer: rows per list in the report."),
     /** 1.20.1 gap analyzer: Forge version named in the report heading. */
@@ -117,6 +136,8 @@ public enum LoaderFlags {
     GAP_SHIM_INDEX("gap.shimIndex", Type.PATH, "unset", Category.TOOL, "1.20.1 gap analyzer: the real shim index, so facade classes get their in-game names."),
     /** 1.20.1 gap analyzer: lists the soft-linked references per jar. */
     GAP_SOFTLIST("gap.softlist", Type.FLAG, "false", Category.TOOL, "1.20.1 gap analyzer: lists the soft-linked references per jar."),
+    /** 1.20.1 gap analyzer: prints each jar's translation notes that start with this text ("Loss: " lists every loss). */
+    GAP_NOTES("gap.notes", Type.STRING, "unset", Category.TOOL, "1.20.1 gap analyzer: prints each jar's translation notes that start with this text (\"Loss: \" lists every loss)."),
     /** 1.20.1 gap analyzer: second SRG table whose names win (experimental 1.19.2). */
     /** Offline chain experiments (stage C): the Forge version of the jars the gap tool translates; its stages run in order. */
     GAP_SOURCE("gap.source", Type.STRING, "1.20.1", Category.TOOL, "Gap analyzer/transformer: source version of the jars (1.20.1; 1.19.2 runs stage C then D, offline only)."),
@@ -125,6 +146,10 @@ public enum LoaderFlags {
     GAP_TRANSLATE("gap.translate", Type.FLAG, "false", Category.TOOL, "1.20.1 gap analyzer: runs the jars through the real 1.20.1 transformer first."),
     /** 1.20.1 gap analyzer: directory to keep the translated jars in. */
     GAP_TRANSLATED_DIR("gap.translated.dir", Type.PATH, "unset", Category.TOOL, "1.20.1 gap analyzer: directory to keep the translated jars in."),
+    /** Offline tools (gap analyzers, offline check): folder their temporary folders go in (default: java.io.tmpdir). */
+    TOOL_TMP("legacyconnector.tmp", Type.PATH, "unset", Category.TOOL, "Offline tools (gap analyzers, offline check): folder their temporary folders go in (default java.io.tmpdir; the Gradle property -PlcTmp or the environment variable LEGACYCONNECTOR_TMP sets it and java.io.tmpdir)."),
+    /** Offline tools: keep their temporary folders when they finish (deleted by default, on success and on failure). */
+    TOOL_TMP_KEEP("legacyconnector.tmp.keep", Type.FLAG, "false", Category.TOOL, "Offline tools: keep their temporary folders when they finish (by default they are deleted, on success and on failure)."),
     /** 1.20.1 mixin survey: number of samples per target. */
     SURVEY_SAMPLE("survey.sample", Type.INT, "30", Category.TOOL, "1.20.1 mixin survey: number of samples per target."),
     /** 1.20.1 mixin triage: directory with the rename tables. */

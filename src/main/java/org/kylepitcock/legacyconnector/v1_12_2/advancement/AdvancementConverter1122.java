@@ -24,6 +24,14 @@ public final class AdvancementConverter1122 {
 
     private AdvancementConverter1122() {}
 
+    /**
+     * Whether a criterion of this trigger becomes {@link #LEGACY_TRIGGER} (the legacy trigger's own instances and listeners decide it): every trigger of a
+     * mod, and vanilla's inventory_changed (1.12 predicates of Forge and mods' items run their own deserializers).
+     */
+    public static boolean wrapsLegacy(String trigger) {
+        return trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:");
+    }
+
     /** Registry knowledge of the running game. Every method returns null (or an empty list) for what does not exist. */
     public interface Resolver {
         /** Modern item ids of a 1.12 item: the one subtype of {@code data}, or all subtypes when {@code data} is null or the wildcard. */
@@ -179,7 +187,7 @@ public final class AdvancementConverter1122 {
             JsonObject cond = c.has("conditions") ? c.getAsJsonObject("conditions") : new JsonObject();
             // Vanilla 1.12 inventory criteria can contain Forge/custom item predicates and NBT.
             // Run their original deserializers on native inventory changes instead of widening them.
-            if (trigger.equals("minecraft:inventory_changed") || !trigger.startsWith("minecraft:")) {
+            if (wrapsLegacy(trigger)) {
                 JsonObject wrapped = new JsonObject();
                 wrapped.addProperty("trigger", trigger);
                 wrapped.add("conditions", cond);

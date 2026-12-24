@@ -11,6 +11,7 @@ The report's "colour" lines are methods whose trailing four colour floats became
 Interface methods (GeoRenderer) are also listed for each renderer class, because a call is written against the receiver's class.
 The block between the markers is replaced; everything else in the files is kept.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import re, sys, pathlib
 
 RENDERERS = ["GeoRenderer", "GeoEntityRenderer", "GeoBlockRenderer", "GeoItemRenderer", "GeoArmorRenderer", "GeoReplacedEntityRenderer",

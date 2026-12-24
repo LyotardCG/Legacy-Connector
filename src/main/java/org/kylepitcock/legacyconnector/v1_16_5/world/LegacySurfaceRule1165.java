@@ -13,7 +13,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.Noises;
 import net.minecraft.world.level.levelgen.SurfaceRules;
 import org.kylepitcock.legacyconnector.v1_16_5.migrate.ConfiguredSurfaceBuilder1165;
 import org.kylepitcock.legacyconnector.v1_16_5.migrate.SurfaceBuilder1165;
@@ -29,7 +28,7 @@ import org.kylepitcock.legacyconnector.v1_16_5.migrate.SurfaceBuilderConfigurati
  * ({@link BiomeTerrain1165#surface}). Answers null (the next rule decides) when there is no builder or it failed.
  */
 public record LegacySurfaceRule1165(Optional<String> builder, Optional<BlockState> top, Optional<BlockState> under, Optional<BlockState> underwater,
-        BlockState defaultBlock, BlockState defaultFluid, int seaLevel) implements SurfaceRules.RuleSource {
+        BlockState defaultBlock, BlockState defaultFluid, int seaLevel, boolean simplexSurfaceNoise) implements SurfaceRules.RuleSource {
     public static final MapCodec<LegacySurfaceRule1165> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             com.mojang.serialization.Codec.STRING.optionalFieldOf("builder").forGetter(LegacySurfaceRule1165::builder),
             BlockState.CODEC.optionalFieldOf("top").forGetter(LegacySurfaceRule1165::top),
@@ -37,7 +36,15 @@ public record LegacySurfaceRule1165(Optional<String> builder, Optional<BlockStat
             BlockState.CODEC.optionalFieldOf("underwater").forGetter(LegacySurfaceRule1165::underwater),
             BlockState.CODEC.fieldOf("default_block").forGetter(LegacySurfaceRule1165::defaultBlock),
             BlockState.CODEC.fieldOf("default_fluid").forGetter(LegacySurfaceRule1165::defaultFluid),
-            com.mojang.serialization.Codec.INT.fieldOf("sea_level").forGetter(LegacySurfaceRule1165::seaLevel)).apply(i, LegacySurfaceRule1165::new));
+            com.mojang.serialization.Codec.INT.fieldOf("sea_level").forGetter(LegacySurfaceRule1165::seaLevel),
+            com.mojang.serialization.Codec.BOOL.optionalFieldOf("simplex_surface_noise", true).forGetter(LegacySurfaceRule1165::simplexSurfaceNoise))
+            .apply(i, LegacySurfaceRule1165::new));
+
+    /** The rule with 1.16's default surface noise (simplex, as the overworld's settings had it). */
+    public LegacySurfaceRule1165(Optional<String> builder, Optional<BlockState> top, Optional<BlockState> under, Optional<BlockState> underwater,
+            BlockState defaultBlock, BlockState defaultFluid, int seaLevel) {
+        this(builder, top, under, underwater, defaultBlock, defaultFluid, seaLevel, true);
+    }
     static final KeyDispatchDataCodec<LegacySurfaceRule1165> DISPATCH = KeyDispatchDataCodec.of(CODEC);
     private static final Set<Object> FAILED = ConcurrentHashMap.newKeySet();
 
@@ -101,8 +108,8 @@ public record LegacySurfaceRule1165(Optional<String> builder, Optional<BlockStat
                 random = new Random((long) cx * 341873128712L + (long) cz * 132897987541L);
             }
             int height = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x & 15, z & 15) + 1;
-            // 1.16's surface noise (about -8 to 8): 1.21's surface noise at 8.25 times, the scale vanilla's own rules took over from 1.16
-            double noise = context.randomState.getOrCreateNoise(Noises.SURFACE).getValue(x, 0, z) * 8.25D;
+            // 1.16's own surface noise (simplex or Perlin as the dimension's settings chose), seeded with the world seed
+            double noise = SurfaceNoises1165.builderValue(rule.simplexSurfaceNoise, x, z);
             try {
                 builder.initNoise(seed);
                 builder.apply(random, chunk, biome.value(), x, z, height, noise, rule.defaultBlock, rule.defaultFluid, rule.seaLevel, seed, config);
@@ -116,4 +123,5 @@ public record LegacySurfaceRule1165(Optional<String> builder, Optional<BlockStat
             }
         }
     }
+
 }

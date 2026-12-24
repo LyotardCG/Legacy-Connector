@@ -51,10 +51,16 @@ public final class Dispensers1122 {
             return defaultObject;
         }
 
+        /** Another legacy version's behaviour (a 1.12.2 add-on's class extending 1.7.10 Botania's {@code BehaviourSeeds}), converted. */
         @Override
-        public void putObject(Item item, IBehaviorDispenseItem behavior) {
-            super.putObject(item, behavior);
-            if (item == null || behavior == null) return;
+        protected Object mcc$adapt(Object value) {
+            return value == null || value instanceof IBehaviorDispenseItem ? value
+                    : org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.convert(value, IBehaviorDispenseItem.class);
+        }
+
+        @Override
+        protected void mcc$kept(Object key, Object value) {
+            if (!(key instanceof Item item) || !(value instanceof IBehaviorDispenseItem behavior)) return;
             if (!install(item, behavior)) {
                 synchronized (PENDING) {
                     PENDING.put(item, behavior);

@@ -18,9 +18,28 @@ public final class MigrateContext {
     private record Stamped(HolderLookup.Provider provider, int generation) {}
 
     private static final ThreadLocal<Stamped> PROVIDER = new ThreadLocal<>();
+    /** The random state a bridged chunk generator method was last called with on this thread, and its world generation. */
+    private record StampedState(net.minecraft.world.level.levelgen.RandomState state, int generation) {}
+    private static final ThreadLocal<StampedState> RANDOM_STATE = new ThreadLocal<>();
     /** Bumped when a world is left: what was remembered before belongs to the registries of that world (issue 113's class of defect). */
     private static volatile int generation;
     private static final ThreadLocal<EntityDataScope> ENTITY_DATA = new ThreadLocal<>();
+    /** The transition a bridged {@code changeDimension(ServerLevel)} override was entered with (its super call travels with it). */
+    private static final ThreadLocal<net.minecraft.world.level.portal.DimensionTransition> TRANSITION = new ThreadLocal<>();
+
+    /**
+     * The transition for a legacy super call {@code super.changeDimension(level)}: the one the bridge was entered with (the portal's own destination,
+     * position and rotation), taken once; a call that was not entered through the bridge, or names another level, moves the entity as
+     * {@code Round5Compat.changeDimension} does (same position, motion and rotation).
+     */
+    public static net.minecraft.world.level.portal.DimensionTransition transition(net.minecraft.world.entity.Entity entity,
+            net.minecraft.server.level.ServerLevel level) {
+        net.minecraft.world.level.portal.DimensionTransition remembered = TRANSITION.get();
+        TRANSITION.remove();
+        if (remembered != null && remembered.newLevel() == level) return remembered;
+        return new net.minecraft.world.level.portal.DimensionTransition(level, entity.position(), entity.getDeltaMovement(), entity.getYRot(),
+                entity.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
+    }
     private static final class EntityDataScope {
         final Entity entity;
         final SynchedEntityData.Builder builder;
@@ -63,6 +82,18 @@ public final class MigrateContext {
         return s.provider();
     }
 
+    /** The tracker entry a bridged getAddEntityPacket of this thread was last called with (see {@link #serverEntity}). */
+    private static final ThreadLocal<net.minecraft.server.level.ServerEntity> SERVER_ENTITY = new ThreadLocal<>();
+
+    /**
+     * The tracker entry ({@code ServerEntity}) a bridged {@code getAddEntityPacket} of this thread was last called with: 1.21.1 passes it to the method
+     * (the spawn packet reads its last sent position and rotation), 1.20.1's took none, so a mod's {@code super.getAddEntityPacket()} in such an override
+     * gets it here.
+     */
+    public static net.minecraft.server.level.ServerEntity serverEntity() {
+        return SERVER_ENTITY.get();
+    }
+
     /** Called first thing by a generated bridge method with the new parameter that carries context. */
     public static void remember(Object o) {
         if (o instanceof HolderLookup.Provider p) {
@@ -75,6 +106,14 @@ public final class MigrateContext {
             PROVIDER.set(new Stamped(p, generation));
             last = p;
             if (p instanceof RegistryAccess ra) lastAccess = ra;
+        } else if (o instanceof net.minecraft.world.level.portal.DimensionTransition transition) {
+            TRANSITION.set(transition);
+        } else if (o instanceof net.minecraft.world.level.levelgen.RandomState state) {
+            RANDOM_STATE.set(new StampedState(state, generation));
+        } else if (o instanceof net.minecraft.world.level.chunk.ChunkGeneratorStructureState state) {
+            RANDOM_STATE.set(new StampedState(state.randomState(), generation));
+        } else if (o instanceof net.minecraft.server.level.ServerEntity serverEntity) {
+            SERVER_ENTITY.set(serverEntity);
         } else if (o instanceof SynchedEntityData.Builder builder) {
             EntityDataScope scope = ENTITY_DATA.get();
             if (scope != null && scope.builder == builder) {
@@ -90,11 +129,35 @@ public final class MigrateContext {
         }
     }
 
+    /**
+     * The random state a bridged chunk generator method of this thread was last called with (1.19 moved the seeded noise out of the generator into
+     * it), or null. A generator that hands the work to another one (a wrapper and its delegate) passes the delegate no state: the delegate's
+     * calls in the old form find the one the world gave the wrapper here.
+     */
+    public static net.minecraft.world.level.levelgen.RandomState randomState() {
+        StampedState s = RANDOM_STATE.get();
+        if (s == null) return null;
+        if (s.generation() != generation) {
+            RANDOM_STATE.remove();
+            return null;
+        }
+        return s.state();
+    }
+
     /** The registry access to use for NBT and component conversion. Never null once a server or a client level exists; a vanilla-only empty one before. */
     public static HolderLookup.Provider provider() {
         HolderLookup.Provider p = current();
         if (p != null) return p;
         return registries();
+    }
+
+    /**
+     * A registry-aware view of a plain buffer, for a call the loader reconnected automatically where 1.21.1 takes a {@code RegistryFriendlyByteBuf}
+     * ({@code CallAdapter1201}): the same bytes (indices shared), with the current registries; one that already is registry-aware passes through.
+     */
+    public static net.minecraft.network.RegistryFriendlyByteBuf registryBuf(net.minecraft.network.FriendlyByteBuf buf) {
+        if (buf == null || buf instanceof net.minecraft.network.RegistryFriendlyByteBuf) return (net.minecraft.network.RegistryFriendlyByteBuf) buf;
+        return new net.minecraft.network.RegistryFriendlyByteBuf(buf, registries());
     }
 
     public static RegistryAccess registries() {
@@ -103,12 +166,12 @@ public final class MigrateContext {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         // The client's own registries on a client thread: holders of the integrated server's (another instance with the same keys)
         // made client stacks no packet could encode ("Can't find id for ... minecraft:sharpness" when a creative slot was sent)
-        if (FMLEnvironment.dist.isClient() && Client.onRenderThread()) {
+        if ((FMLEnvironment.dist != null && FMLEnvironment.dist.isClient()) && Client.onRenderThread()) {
             RegistryAccess ra = Client.registries();
             if (ra != null) return ra;
         }
         if (server != null) return server.registryAccess();
-        if (FMLEnvironment.dist.isClient()) {
+        if ((FMLEnvironment.dist != null && FMLEnvironment.dist.isClient())) {
             RegistryAccess ra = Client.registries();
             if (ra != null) return ra;
         }

@@ -27,6 +27,11 @@ public final class LegacyVillages1122 implements LegacyVillageSource {
 
     private LegacyVillages1122() {}
 
+    /** Whether a 1.12.2 mod registered a village creation handler (the village self test runs only then). */
+    public static synchronized boolean anyHandler() {
+        return registered;
+    }
+
     public static synchronized void register() {
         if (registered) return;
         registered = true;

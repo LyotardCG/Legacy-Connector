@@ -60,6 +60,9 @@ public final class SilentFailureChecks {
         check("1.7.10 forge hooks: onLivingAttack is true only when an attack was cancelled", this::livingAttackHook);
         check("1.7.10 entity tracker: an entity removed this tick can still be looked up", this::trackerRemovedEntity);
         check("oredict: an ore name registered for (id, damage) tags only that subtype", this::oreTagsPerSubtype);
+        check("1.20.1 commands: a translated result consumer gets the parsed context of the command that ran", this::commandResultContext);
+        check("1.20.1 packs: a translated write of Pack.required replaces the pack's selection record", this::packSelectionWrite);
+        check("1.20.1 registries: a translated read of MappedRegistry.toId sees the registry's ids", this::registryToId);
         LOG.info("SILENT FAILURE CHECKS: {} passed, {} failed", passed, failures.size());
         for (String f : failures) LOG.error("SILENT FAILURE CHECK FAILED: {}", f);
         if (Flags.SELF_TEST_FAIL_FAST.on() && !failures.isEmpty()) {
@@ -126,6 +129,85 @@ public final class SilentFailureChecks {
             if (m.getValue().size() > 1) out.add(BuiltInRegistries.ITEM.getKey(m.getKey()) + " stands for several damages " + m.getValue());
         }
         return out;
+    }
+
+    /** The command the result consumer check runs: read-only, with an argument node, so a parsed context has nodes and input. */
+    static final String CONTEXT_PROBE_COMMAND = "time query gametime";
+
+    /**
+     * 1.20.1's {@code withCallback(ResultConsumer)} hands the consumer the dispatcher's parsed context through CommandResultContext1201Mixin (an
+     * optional injector: a 1.21.1 change to its target makes it skip without an error). Runs a read-only command through the server's own dispatcher
+     * with such a consumer: it must be called once, with the context of that command.
+     */
+    private List<String> commandResultContext() {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        java.util.concurrent.atomic.AtomicReference<com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack>> seen =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        int[] calls = {0};
+        net.minecraft.commands.CommandSourceStack source = org.kylepitcock.legacyconnector.v1_20_1.migrate.RemovedCalls1201.withCallback(
+                server.createCommandSourceStack().withSuppressedOutput(), (ctx, success, result) -> {
+                    calls[0]++;
+                    seen.set(ctx);
+                });
+        server.getCommands().performPrefixedCommand(source, CONTEXT_PROBE_COMMAND);
+        return contextProblems(calls[0], seen.get());
+    }
+
+    /**
+     * A mod's {@code @Mutable @Accessor} write of 1.20.1's {@code Pack.required} is translated to {@code RemovedCalls1201.setPackRequired}, which replaces
+     * the pack's {@code PackSelectionConfig} through the layer's PackSelectionAccess1201 mixin. Flips {@code required} of an available pack through that
+     * path, reads the record back, and writes the old value back the same way: a mixin that did not apply throws (ClassCastException) or leaves the
+     * record as it was.
+     */
+    private List<String> packSelectionWrite() {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        var packs = server.getPackRepository().getAvailablePacks();
+        if (packs.isEmpty()) return List.of("no available pack to write to");
+        net.minecraft.server.packs.repository.Pack pack = packs.iterator().next();
+        net.minecraft.server.packs.PackSelectionConfig before = pack.selectionConfig();
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.RemovedCalls1201.setPackRequired(pack, !before.required());
+        net.minecraft.server.packs.PackSelectionConfig written = pack.selectionConfig();
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.RemovedCalls1201.setPackRequired(pack, before.required());
+        return packSelectionProblems(before, written, pack.selectionConfig());
+    }
+
+    /**
+     * A mod's read of 1.20.1's {@code MappedRegistry.toId} is translated to {@code RegistryInternals1201.toId}, a view over
+     * the 1.21.1 map through the layer's MappedRegistryToIdAccess1201 mixin. Read-only: the view must give the item registry's own id of an item.
+     */
+    private List<String> registryToId() {
+        var registry = (net.minecraft.core.MappedRegistry<net.minecraft.world.item.Item>) BuiltInRegistries.ITEM;
+        var view = org.kylepitcock.legacyconnector.v1_20_1.migrate.RegistryInternals1201.toId(registry);
+        return toIdProblems(BuiltInRegistries.ITEM.getId(net.minecraft.world.item.Items.STONE), view.getInt(net.minecraft.world.item.Items.STONE),
+                BuiltInRegistries.ITEM.size(), view.size());
+    }
+
+    /** What is wrong with the view's answer (empty: the registry's id of the probe item and the registry's size). */
+    static List<String> toIdProblems(int id, int viewId, int size, int viewSize) {
+        List<String> out = new ArrayList<>();
+        if (viewId != id) out.add("the view gave id " + viewId + ", the registry " + id);
+        if (viewSize != size) out.add("the view holds " + viewSize + " entries, the registry " + size);
+        return out;
+    }
+
+    /** What is wrong with a flip of {@code required} and its undo (empty: only {@code required} changed, and the undo gave the old record back). */
+    static List<String> packSelectionProblems(net.minecraft.server.packs.PackSelectionConfig before, net.minecraft.server.packs.PackSelectionConfig written,
+            net.minecraft.server.packs.PackSelectionConfig restored) {
+        List<String> out = new ArrayList<>();
+        if (written.required() == before.required()) out.add("the write left required at " + before.required() + ": PackSelectionAccess1201 did not apply");
+        else if (written.defaultPosition() != before.defaultPosition() || written.fixedPosition() != before.fixedPosition())
+            out.add("the write changed more than required: " + before + " became " + written);
+        if (!restored.equals(before)) out.add("writing the old value back gave " + restored + ", not " + before);
+        return out;
+    }
+
+    /** What is wrong with what the consumer got (empty: one call with the parsed context of the probe command). */
+    static List<String> contextProblems(int calls, com.mojang.brigadier.context.CommandContext<?> ctx) {
+        if (calls != 1) return List.of("the consumer was called " + calls + " times, expected once");
+        if (ctx == null || ctx.getNodes().isEmpty() || !CONTEXT_PROBE_COMMAND.equals(ctx.getInput()))
+            return List.of("the consumer got no parsed context (input '" + (ctx == null ? null : ctx.getInput()) + "', "
+                    + (ctx == null ? 0 : ctx.getNodes().size()) + " nodes): CommandResultContext1201Mixin did not apply");
+        return List.of();
     }
 
     private void check(String name, Supplier<List<String>> body) {
@@ -257,6 +339,14 @@ public final class SilentFailureChecks {
 
     // ---------------------------------------------------------------- network
 
+    /**
+     * Legacy channels travel as the play-phase payload. The one payload meant for another phase is Forge's login wrapper ({@code LoginExchange}): it
+     * carries the login payloads of legacy channels in the configuration phase, where NeoForge 1.21.1 put what Forge sent as login queries.
+     */
+    static boolean configurationPayloadExpected(String phase, ResourceLocation id) {
+        return phase.equals("CONFIGURATION") && id.equals(legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange.TYPE.id());
+    }
+
     @SuppressWarnings("unchecked")
     private List<String> networkPhases() {
         List<String> out = new ArrayList<>();
@@ -268,8 +358,9 @@ public final class SilentFailureChecks {
             for (var proto : regs.entrySet()) {
                 for (ResourceLocation id : proto.getValue().keySet()) {
                     if (!id.getNamespace().equals("legacyconnector")) continue;
-                    if (String.valueOf(proto.getKey()).equals("PLAY")) playSeen = true;
-                    else out.add("payload " + id + " registered for the " + proto.getKey() + " phase");
+                    String phase = String.valueOf(proto.getKey());
+                    if (phase.equals("PLAY")) playSeen = true;
+                    else if (!configurationPayloadExpected(phase, id)) out.add("payload " + id + " registered for the " + phase + " phase");
                 }
             }
             if (!playSeen) out.add("the play-phase LegacyPayload is not registered at all");

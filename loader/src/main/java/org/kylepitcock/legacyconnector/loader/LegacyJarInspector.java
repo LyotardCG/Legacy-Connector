@@ -65,15 +65,40 @@ public final class LegacyJarInspector {
     /**
      * Returns null if the jar is not a legacy Forge mod (e.g. it is a modern NeoForge/Forge/Fabric mod).
      */
+    /** FML's version file next to its loader class: a Forge or FML release jar, not a mod built against it. */
+    static boolean legacyPlatformJar(ZipFile zip) {
+        return zip.getEntry("fmlversion.properties") != null
+                && (zip.getEntry("cpw/mods/fml/common/Loader.class") != null || zip.getEntry("net/minecraftforge/fml/common/Loader.class") != null);
+    }
+
     public static LegacyJar inspect(Path path) throws IOException {
         try (ZipFile zip = new ZipFile(path.toFile())) {
             // Legacy Connector itself, whatever the file is called (a second copy of the jar in mods/ is not a legacy mod:
             // translating it puts the loader's packages in two modules and the game does not start).
             if (zip.getEntry("org/kylepitcock/legacyconnector/loader/LegacyModLocator.class") != null) return null;
+            // A legacy Forge or FML distribution itself (the universal or server jar a 1.2.5-1.12.2 pack ships): it is the platform the layer
+            // stands in for, not a mod. Hosting it puts a second copy of FML's loader classes next to the shim's.
+            if (legacyPlatformJar(zip)) return null;
             // A translated jar out of someone's cache (see Provenance): reported to the locator, which refuses it.
             if (zip.getEntry(Provenance.RESOURCE) != null) {
                 DERIVATIVES.add(path);
                 return null;
+            }
+            // A NeoForge library: it registers NeoForge's own FML services (a language loader, a mod file locator or reader), which no Forge-era jar
+            // can carry (they are NeoForge 20.2+ interfaces). It is loaded as it is, never translated (The Impossible Library ships its NeoForge 1.21
+            // code beside its 1.12 and 1.16 code).
+            if (neoForgeSpiServices(zip)) return null;
+            // A ModLauncher transformation service with no mod metadata (Forge 1.17 to 1.20.1 ran it from mods/): a 1.20.1 game library whose service
+            // the runtime runs before the game reads its options (LegacyServices1201)
+            List<String> services = org.kylepitcock.legacyconnector.loader.transform.LegacyServices1201.services(zip);
+            if (!services.isEmpty()) {
+                LegacyJar jar = new LegacyJar(path);
+                readManifest(zip, jar);
+                jar.version = LegacyVersion.V1_20_1;
+                jar.versionEvidence = "ModLauncher transformation service without mod metadata (Forge 1.17 to 1.20.1 loaded it from mods/): " + String.join(", ", services);
+                jar.transformationServices.addAll(services);
+                jar.serviceId = serviceId(zip);
+                return jar;
             }
             // A Forge 1.20.1 mod speaks mods.toml: it is ours (in-place remap), unlike a NeoForge or later Forge mod.
             // (multi-loader jars also carry fabric.mod.json / quilt.mod.json: those are dropped when the jar is translated)
@@ -82,6 +107,16 @@ public final class LegacyJarInspector {
             // A 1.20.x jar that ships neoforge.mods.toml too (Terralith: both files, the same text, Minecraft pinned to [1.20,1.21)) is no NeoForge 1.21.1 mod:
             // NeoForge would reject it or ignore its data. Decided by the Minecraft range the neoforge file declares.
             if (!templateToml && zip.getEntry("META-INF/neoforge.mods.toml") != null) {
+                // A Forge jar of a multi-loader build that also packs the NeoForge metadata TEMPLATE, its ${...} placeholders never filled (Neruina 2.1.2
+                // for 1.18.2: loaderVersion = "${loader_version}", minecraft "${minecraft_dependency}"): NeoForge cannot read that file, so the Forge one is
+                // the jar's metadata; unless a class has a NeoForge entry point (then the jar does carry NeoForge code).
+                if (zip.getEntry("META-INF/mods.toml") != null && unfilledNeoForgeToml(zip) && !hasNeoForgeEntry(zip)) {
+                    LegacyJar forge = inspectForge1201(zip, path);
+                    if (forge != null) {
+                        forge.versionEvidence = "neoforge.mods.toml is an unfilled template (${...}); " + forge.versionEvidence;
+                        return forge;
+                    }
+                }
                 LegacyJar pinned = inspectPinnedNeoForgeToml(zip, path);
                 if (pinned != null) return pinned;
             }
@@ -166,10 +201,27 @@ public final class LegacyJarInspector {
                     c = supers.get(c);
                 }
             }
+            // Minecraft 1.3.2 (obfuscation of its own, fingerprinted by its join table): asked before the 1.2.5 and 1.4.7 paths, which would take or reject such a jar
+            String mc132Evidence = null;
+            if ((refs17 > 0 || !modLoaderMods.isEmpty() || !found.isEmpty()) && refs112 == 0 && jar.coreModClass == null) {
+                mc132Evidence = Mc132Jars.evidence(zip, jar, found, path, infoById, () -> NotchFingerprint.scores(zip));
+            }
+            if (mc132Evidence != null) {
+                String apiDist = found.isEmpty() ? Mc125Jars.apiDistribution(zip) : null;
+                if (apiDist != null) {
+                    Mc125Jars.recordApiDistribution(path, apiDist + " for Minecraft 1.3.2");
+                    return null;
+                }
+                if (found.isEmpty() && modLoaderMods.isEmpty()) return null;
+                if (!Mc132Jars.enabled()) {
+                    Mc125Jars.record132(path, mc132Evidence);
+                    return null;
+                }
+            }
             // 1.2.5 mods that touch FML's optional classes (IC2, Forestry, PortalGun, LogisticsPipes) have cpw/mods/fml references but no @Mod: ModLoader mods of 1.2.5 all the same
             boolean bare = found.isEmpty() && refs17 == 0 && refs112 == 0 && infoById.isEmpty() && jar.coreModClass == null;
             boolean fml125Candidate = !bare && found.isEmpty() && refs112 == 0 && jar.coreModClass == null && !modLoaderMods.isEmpty();
-            if (bare || fml125Candidate) {
+            if (mc132Evidence == null && (bare || fml125Candidate)) {
                 // no FML at all: a Beta 1.7.3 ModLoader / Forge 1.0 mod (in mods/b1.7.3/, or linking to b1.7.3's names), else a 1.4.7
                 // ModLoader mod (BaseMod subclasses: decided below) or not a legacy mod; mods/1.4.7/ never holds b1.7.3 jars
                 Path folder = path.getParent() == null ? null : path.getParent().getFileName();
@@ -246,6 +298,14 @@ public final class LegacyJarInspector {
 
             if (unique.isEmpty() && jar.coreModClass != null && !jar.coreModClass.isBlank()) jar.containerModIds.addAll(infoById.keySet());
             if (jar.coreModClass != null && !jar.coreModClass.isBlank()) addCoreModContainerIds(zip, jar);
+            if (unique.isEmpty() && jar.coreModClass != null && !jar.coreModClass.isBlank()) CoreModContainers.read(zip, jar);
+            if (mc132Evidence != null) {
+                // Minecraft 1.3.2: hosted as 1.4.7 once Notch125To147 has renamed it with the 1.3.2 table
+                jar.version = LegacyVersion.V1_4_7;
+                jar.sourceVersion = LegacyVersion.V1_3_2;
+                jar.versionEvidence = "Minecraft 1.3.2, " + mc132Evidence + " (hosted as 1.4.7 after the 1.3.2 to 1.4.7 name rewrite)";
+                return jar.mods.isEmpty() ? null : jar;
+            }
             if (mc125Evidence != null) {
                 // Minecraft 1.2.5 (opt-in): hosted as 1.4.7 once Notch125To147 has renamed it
                 jar.version = LegacyVersion.V1_4_7;
@@ -255,11 +315,29 @@ public final class LegacyJarInspector {
             }
             jar.version = chooseVersion(zip, jar, infoById, refs17, refs112, markers, !modLoaderMods.isEmpty());
             if (jar.version == LegacyVersion.V1_12_2) {
+                // a Minecraft 1.9.x jar says so (mods/1.9.4/ or a declared 1.9 version, Mc194Jars); the folder beats a declared newer version
+                String evidence194 = Mc194Jars.evidence(zip, jar, infoById);
+                // a Minecraft 1.10.2 jar: hosted as 1.12.2, with the 1.11.2 and 1.10.2 tables on top (Mc1102Jars; asked before 1.11.2, whose class evidence matches 1.10.2 jars too)
+                String evidence1102 = evidence194 != null ? null : Mc1102Jars.evidence(zip, jar, infoById);
                 // a Minecraft 1.11.2 jar: hosted as 1.12.2, with the 1.11.2 tables on top (Mc1112Jars)
-                String evidence1112 = Mc1112Jars.evidence(zip, jar, infoById);
-                if (evidence1112 != null) {
+                String evidence1112 = evidence194 != null || evidence1102 != null ? null : Mc1112Jars.evidence(zip, jar, infoById);
+                if (evidence194 != null) {
+                    jar.sourceVersion = LegacyVersion.V1_9_4;
+                    jar.versionEvidence = "Minecraft 1.9.4, " + evidence194 + " (hosted as 1.12.2 with the 1.9.4 to 1.12.2 name and signature tables)";
+                } else if (evidence1102 != null) {
+                    jar.sourceVersion = LegacyVersion.V1_10_2;
+                    jar.versionEvidence = "Minecraft 1.10.2, " + evidence1102 + " (hosted as 1.12.2 with the 1.11.2 and 1.10.2 name, signature and ItemStack tables)";
+                } else if (evidence1112 != null) {
                     jar.sourceVersion = LegacyVersion.V1_11_2;
                     jar.versionEvidence = "Minecraft 1.11.2, " + evidence1112 + " (hosted as 1.12.2 with the 1.11.2 name and signature tables)";
+                }
+            }
+            if (jar.version == LegacyVersion.V1_12_2 && jar.sourceVersion == null) {
+                // a Minecraft 1.8.x jar: hosted as 1.12.2 through the chain of forward tables 1.8.9 to 1.12.2 (Mc189Jars)
+                String evidence189 = Mc189Jars.evidence(zip, jar, infoById);
+                if (evidence189 != null) {
+                    jar.sourceVersion = LegacyVersion.V1_8_9;
+                    jar.versionEvidence = "Minecraft 1.8.9, " + evidence189 + " (hosted as 1.12.2 through the 1.8.9 to 1.12.2 forward tables)";
                 }
             }
             if (jar.version == LegacyVersion.V1_7_10 && refs17 > 0) {
@@ -348,7 +426,8 @@ public final class LegacyJarInspector {
 
     /**
      * A Forge 1.20.1 jar: {@code mods.toml} with {@code modLoader} {@code javafml}, {@code lowcodefml}, {@code kotlinforforge} or {@code kotori_scala} (the
-     * Kotlin and Scala language providers have NeoForge 1.21.1 builds that keep these loader names) that depends on {@code minecraft} 1.20 / 1.20.1 and not
+     * Kotlin and Scala language providers have NeoForge 1.21.1 builds that keep these loader names; {@code scorge}, the Scala loader of Forge 1.16, is hosted by
+     * the Java loader, ScorgeEntries1201) that depends on {@code minecraft} 1.20 / 1.20.1 and not
      * on NeoForge. Returns null for everything else (Forge mods of other versions, NeoForge 1.20.1 mods).
      */
     static LegacyJar inspectForge1201(ZipFile zip, Path path) throws IOException {
@@ -362,11 +441,40 @@ public final class LegacyJarInspector {
         return PINNED_NATIVE;
     }
 
+    /** True when a Minecraft range contains a version of the Forge 1.16 to 1.19 lines (the ones a mods.toml jar of this layer can be). */
+    static boolean pinsForge116To119(String mc) {
+        for (int[] v : new int[][] {{1, 16, 5}, {1, 16, 1}, {1, 17, 1}, {1, 18, 2}, {1, 19, 2}, {1, 19, 4}}) if (rangeContains(mc, v)) return true;
+        return false;
+    }
+
     /**
      * A jar with {@code neoforge.mods.toml} whose {@code minecraft} dependency excludes 1.21.1 but names 1.20.x. With a {@code mods.toml} next to it, or without
      * any code (a data pack), it is a 1.20.1 jar for this layer; a NeoForge 1.20.2+ jar with code is left to the game and reported. A range that accepts
      * 1.21.1, or none, is a native mod.
      */
+    /** Whether the jar's neoforge.mods.toml is a build template: its loader version or Minecraft range is still a {@code ${...}} placeholder. */
+    static boolean unfilledNeoForgeToml(ZipFile zip) throws IOException {
+        String neo;
+        try (InputStream in = zip.getInputStream(zip.getEntry("META-INF/neoforge.mods.toml"))) {
+            neo = new String(in.readAllBytes(), StandardCharsets.UTF_8).replaceAll("(?s)'''.*?'''|\"\"\".*?\"\"\"", "\"\"");
+        }
+        var loader = java.util.regex.Pattern.compile("(?m)^\\s*loaderVersion\\s*=\\s*[\"']([^\"']*)[\"']").matcher(neo);
+        String mc = dependencyRange(neo, "minecraft");
+        return (loader.find() && loader.group(1).contains("${")) || (mc != null && mc.contains("${"));
+    }
+
+    /** Whether a class of the jar (outside META-INF) carries NeoForge's {@code @Mod} entry annotation. */
+    private static boolean hasNeoForgeEntry(ZipFile zip) throws IOException {
+        for (var en = zip.entries(); en.hasMoreElements(); ) {
+            ZipEntry e = en.nextElement();
+            if (!e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
+            try (InputStream in = zip.getInputStream(e)) {
+                if (new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains("Lnet/neoforged/fml/common/Mod;")) return true;
+            }
+        }
+        return false;
+    }
+
     private static LegacyJar inspectPinnedNeoForgeToml(ZipFile zip, Path path) throws IOException {
         String neo;
         try (InputStream in = zip.getInputStream(zip.getEntry("META-INF/neoforge.mods.toml"))) {
@@ -376,7 +484,18 @@ public final class LegacyJarInspector {
         // no Minecraft pin at all (a multi-loader jar whose NeoForge file is a template): decided by the code like the 1.21.1 case, see below
         if (mc == null || mc.isBlank()) return zip.getEntry("META-INF/mods.toml") == null ? null : inspectMislabelledForgeJar(zip, path, "(no minecraft pin)");
         if (rangeContains(mc, new int[] {1, 21, 1})) return inspectMislabelledForgeJar(zip, path, mc);
-        if (!rangeContains(mc, new int[] {1, 20, 1}) && !rangeContains(mc, new int[] {1, 20})) return null;
+        if (!rangeContains(mc, new int[] {1, 20, 1}) && !rangeContains(mc, new int[] {1, 20})) {
+            // a Forge 1.16 to 1.19 jar that ships its mods.toml a second time as neoforge.mods.toml (same text, an old Minecraft pin): NeoForge rejects
+            // the copy, the Forge file is the jar's real metadata
+            if (zip.getEntry("META-INF/mods.toml") != null && pinsForge116To119(mc)) {
+                LegacyJar jar = inspectForge1201(zip, path);
+                if (jar != null) {
+                    jar.versionEvidence = "neoforge.mods.toml copies mods.toml (minecraft " + mc.strip() + "); " + jar.versionEvidence;
+                    return jar;
+                }
+            }
+            return null;
+        }
         boolean forgeToml = zip.getEntry("META-INF/mods.toml") != null;
         boolean hasCode = false;
         for (var en = zip.entries(); en.hasMoreElements(); ) {
@@ -508,16 +627,19 @@ public final class LegacyJarInspector {
         // Forge 1.20.1 dependency tables are separate TOML tables; preserve them for NeoForge mod dependency validation and ordering.
         // Some released mods (including AlienEvo) use a placeholder owner such as "examplemod" for a single-mod jar.
         readForge1201Dependencies(text, mods);
-        if (loader == null || !java.util.Set.of("javafml", "lowcodefml", "kotlinforforge", "kotori_scala").contains(loader) || mods.isEmpty() || mods.stream().anyMatch(d -> d.legacyId == null)) return null;
+        if (loader == null || !java.util.Set.of("javafml", "lowcodefml", "kotlinforforge", "kotori_scala", "scorge").contains(loader) || mods.isEmpty() || mods.stream().anyMatch(d -> d.legacyId == null)) return null;
         // Minecraft 1.18.2 (Forge 38 to 40) and 1.19.2 (Forge 43): hosted by the same in-place chain, with forward stages B (1.18.2 to 1.19.2) and C
         // (1.19.2 to 1.20.1) in front (Mc1182Jars, Mc1192Jars). 1.18.2 first: a wide-range 1.18.2 jar also carries 1.19.2's class markers.
         // 1.17.1 (Forge 37, forward stage A2 in front of B) before both: its jars also carry the 1.18.2 markers of API 1.19 removed
         // 1.16.5 (Forge 36, MCP names; forward stage A1 in front of A2) first of all: asked before 1.17.1, whose markers it does not carry
-        String evidence1165 = Mc1165Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1171 = evidence1165 != null ? null : Mc1171Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1182 = evidence1165 != null || evidence1171 != null ? null : Mc1182Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1192 = evidence1165 != null || evidence1171 != null || evidence1182 != null ? null : Mc1192Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence = evidence1165 != null ? "Minecraft 1.16.5, " + evidence1165 + " (hosted through the 1.20.1 chain after forward stages A1, A2, B and C)"
+        // 1.15.2 (Forge 29 to 31, MCP names; forward stage A0 in front of A1) before all of them: its MCP names look like 1.16.5's to Mc1165Jars
+        String evidence1152 = Mc1152Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1165 = evidence1152 != null ? null : Mc1165Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1171 = evidence1152 != null || evidence1165 != null ? null : Mc1171Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1182 = evidence1152 != null || evidence1165 != null || evidence1171 != null ? null : Mc1182Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1192 = evidence1152 != null || evidence1165 != null || evidence1171 != null || evidence1182 != null ? null : Mc1192Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence = evidence1152 != null ? "Minecraft 1.15.2, " + evidence1152 + " (hosted through the 1.20.1 chain after forward stages A0, A1, A2, B and C)"
+                : evidence1165 != null ? "Minecraft 1.16.5, " + evidence1165 + " (hosted through the 1.20.1 chain after forward stages A1, A2, B and C)"
                 : evidence1171 != null ? "Minecraft 1.17.1, " + evidence1171 + " (hosted through the 1.20.1 chain after forward stages A2, B and C)"
                 : evidence1182 != null ? "Minecraft 1.18.2, " + evidence1182 + " (hosted through the 1.20.1 chain after forward stages B and C)"
                 : evidence1192 != null ? "Minecraft 1.19.2, " + evidence1192 + " (hosted through the 1.20.1 chain after forward stage C)"
@@ -542,6 +664,7 @@ public final class LegacyJarInspector {
         }
         if (evidence1171 != null) jar.sourceVersion = LegacyVersion.V1_17_1;
         if (evidence1165 != null) jar.sourceVersion = LegacyVersion.V1_16_5;
+        if (evidence1152 != null) jar.sourceVersion = LegacyVersion.V1_15_2;
         jar.versionEvidence = evidence;
         return jar;
     }
@@ -614,6 +737,9 @@ public final class LegacyJarInspector {
             any = true;
             String lo = m.group(2), hi = m.group(3) == null ? lo : m.group(4);
             boolean loIncl = m.group(1).equals("["), hiIncl = m.group(5).equals("]");
+            // one version without a comma is that version (Maven writes it [v]; Extreme Sound Muffler 1.19.2 wrote "[1.19.2)", which Forge accepted): a
+            // bracket of the wrong kind made the range empty, and the jar was not seen as a 1.19.2 jar
+            if (m.group(3) == null && !lo.isEmpty()) loIncl = hiIncl = true;
             boolean ok = true;
             if (!lo.isEmpty()) {
                 int c = compareVersions(version, lo);
@@ -1356,6 +1482,31 @@ public final class LegacyJarInspector {
         if (manifest == null) return false;
         try (InputStream in = zip.getInputStream(manifest)) {
             return new Manifest(in).getMainAttributes().getValue("FMLCorePlugin") != null;
+        }
+    }
+
+    /** NeoForge's own FML service files: a jar that registers one is a NeoForge library (see {@link #inspect}). */
+    static final List<String> NEOFORGE_SPI_SERVICES = List.of(
+            "META-INF/services/net.neoforged.neoforgespi.language.IModLanguageLoader",
+            "META-INF/services/net.neoforged.neoforgespi.locating.IModFileCandidateLocator",
+            "META-INF/services/net.neoforged.neoforgespi.locating.IModFileReader");
+
+    static boolean neoForgeSpiServices(ZipFile zip) {
+        for (String s : NEOFORGE_SPI_SERVICES) if (zip.getEntry(s) != null) return true;
+        return false;
+    }
+
+    /** {@code Automatic-Module-Name}, else {@code Implementation-Title}, lower case: the id a service jar without mod metadata goes by. */
+    private static String serviceId(ZipFile zip) {
+        ZipEntry entry = zip.getEntry(JarFile.MANIFEST_NAME);
+        if (entry == null) return null;
+        try (InputStream in = zip.getInputStream(entry)) {
+            Attributes attrs = new Manifest(in).getMainAttributes();
+            String id = attrs.getValue("Automatic-Module-Name");
+            if (id == null || id.isBlank()) id = attrs.getValue("Implementation-Title");
+            return id == null || id.isBlank() ? null : id.strip().toLowerCase(java.util.Locale.ROOT);
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
     }
 

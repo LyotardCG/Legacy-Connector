@@ -48,7 +48,7 @@ public class BlockMushroom extends legacyconnector.v1_7_10.net.minecraft.block.B
 
     @Override
     public boolean canBlockStay(World world, int x, int y, int z) {
-        if (y < 0 || y >= world.getHeight()) return false;
+        if (y < world.mcc$buildBottom() || y >= world.mcc$buildTop()) return false;
         Block below = world.getBlock(x, y - 1, z);
         return below == legacyconnector.v1_7_10.net.minecraft.init.Blocks.mycelium
                 || below == legacyconnector.v1_7_10.net.minecraft.init.Blocks.dirt && world.getBlockMetadata(x, y - 1, z) == 2

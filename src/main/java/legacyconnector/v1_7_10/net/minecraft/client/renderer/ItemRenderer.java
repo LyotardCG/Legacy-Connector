@@ -65,6 +65,13 @@ public class ItemRenderer {
         if (held.isEmpty()) itemToRender = null;
         else if (itemToRender == null || itemToRender.mcc$modern() != held) itemToRender = ItemStack.mcc$wrap(held);
         equippedItemSlot = player.getInventory().selected;
+        // 1.7.10's updateEquippedItem moved the raise animation here every tick; the modern hand renderer owns it now, so the legacy fields follow it
+        // (coremod accessors read them: FiskHeroes' getEquippedProgressSH for its offhand hand animation read a constant 1.0)
+        var hand = Minecraft.getInstance().gameRenderer == null ? null : Minecraft.getInstance().gameRenderer.itemInHandRenderer;
+        if (hand != null) {
+            equippedProgress = hand.mainHandHeight;
+            prevEquippedProgress = hand.oMainHandHeight;
+        }
         mcc$lastSyncedItem = itemToRender;
     }
 
@@ -138,13 +145,78 @@ public class ItemRenderer {
     }
 
     public void renderItem(EntityLivingBase entity, ItemStack stack, int pass) {
+        renderItem(entity, stack, pass, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType.EQUIPPED);
+    }
+
+    private final RenderBlocks mcc$renderBlocks = new RenderBlocks();
+
+    /**
+     * As 1.7.10 (with Forge): the item in the caller's own space, which its renderer (RenderBiped.renderEquippedItems, a mod's entity renderer)
+     * has already moved to the hand. An IItemRenderer for the type draws it (moved by -0.5 for EQUIPPED_BLOCK, as ForgeHooksClient did), a 3D
+     * block is a unit cube centred on the origin, anything else is the flat item turned by 1.7.10's fixed held-icon transform. No modern hand
+     * transform is added: one on top of the caller's made held items small and upright.
+     */
+    public void renderItem(EntityLivingBase entity, ItemStack stack, int pass, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType type) {
         var pose = RenderContext.pose();
+        if (pose == null || stack == null || stack.getItem() == null) return;
+        var custom = legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.getItemRenderer(stack, type);
+        if (custom != null) {
+            RenderContext.push();
+            try {
+                var textures = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
+                textures.bindTexture(textures.getResourceLocation(stack.getItemSpriteNumber()));
+                if (custom.shouldUseRenderHelper(type, stack, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRendererHelper.EQUIPPED_BLOCK)) {
+                    RenderContext.translate(-0.5F, -0.5F, -0.5F);
+                }
+                // render lock before the renderer's monitor, the order every thread keeps (LegacyItemRenderer)
+                boolean itemLock = RenderContext.holdItemLock();
+                try {
+                    synchronized (custom) {
+                        custom.renderItem(type, stack, mcc$renderBlocks, entity);
+                    }
+                } finally {
+                    RenderContext.releaseItemLock(itemLock);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("IItemRenderer.renderItem", custom, e, null);
+            } finally {
+                RenderContext.pop();
+            }
+            return;
+        }
+        // the modern stack's model draws every layer at once: once, for the first pass
+        if (pass != 0) return;
         var modern = ItemStack.mcc$toModern(stack);
-        if (pose == null || modern == null || modern.isEmpty()) return;
+        if (modern == null || modern.isEmpty()) return;
         var mc = Minecraft.getInstance();
         LivingEntity living = entity != null && entity.mcc$entity instanceof LivingEntity l ? l : null;
-        mc.getItemRenderer().renderStatic(living, modern, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose, RenderContext.buffers(), (net.minecraft.world.level.Level) (Object) mc.level,
-                RenderContext.light(), RenderContext.overlay(), 0);
+        boolean block3d = false;
+        if (stack.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock) {
+            try {
+                var block = legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(stack.getItem());
+                block3d = block != null && RenderBlocks.renderItemIn3d(block.getRenderType());
+            } catch (RuntimeException | LinkageError ignored) {
+                // a block that cannot answer its render type is drawn flat
+            }
+        }
+        RenderContext.push();
+        try {
+            if (!block3d) {
+                // 1.7.10's held icon: renderItemIn2D (0..1, 1/16 deep behind z = 0, the icon's u mirrored) after these turns
+                RenderContext.translate(0.0F, -0.3F, 0.0F);
+                RenderContext.scale(1.5F, 1.5F, 1.5F);
+                RenderContext.rotate(50.0F, 0.0F, 1.0F, 0.0F);
+                RenderContext.rotate(335.0F, 0.0F, 0.0F, 1.0F);
+                RenderContext.translate(-0.9375F, -0.0625F, 0.0F);
+                // the flat item model spans -0.5..0.5 around the origin: moved onto that square, turned so its back (the mirrored icon) faces +z
+                RenderContext.translate(0.5F, 0.5F, -1.0F / 32.0F);
+                RenderContext.rotate(180.0F, 0.0F, 1.0F, 0.0F);
+            }
+            mc.getItemRenderer().renderStatic(living, modern, ItemDisplayContext.NONE, false, pose, RenderContext.buffers(),
+                    (net.minecraft.world.level.Level) (Object) mc.level, RenderContext.light(), RenderContext.overlay(), 0);
+        } finally {
+            RenderContext.pop();
+        }
     }
 
     /**
@@ -216,7 +288,4 @@ public class ItemRenderer {
         t.draw();
     }
 
-    public void renderItem(EntityLivingBase entity, ItemStack stack, int pass, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType type) {
-        renderItem(entity, stack, pass);
-    }
 }

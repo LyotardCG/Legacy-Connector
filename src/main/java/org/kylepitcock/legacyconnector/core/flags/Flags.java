@@ -16,6 +16,7 @@ public enum Flags implements Switch {
     /** Which self tests run (comma list of blocks, entities, dimensions, worldgen, villages, terrain, placement); unset runs them all. Blocks covers items and creative tabs. */
     SELF_TEST_PARTS("legacyconnector.selfTestParts", Type.STRING, "unset", Category.TEST, "Which self tests run (comma list of blocks, entities, dimensions, worldgen, villages, terrain, placement); unset runs them all. Blocks covers items and creative tabs."),
     /** Any value: client smoke test on the title screen (missing textures and models per mod), then quits. */
+    VILLAGE_TEST_ALWAYS("legacyconnector.villageTestAlways", Type.FLAG, "false", Category.TEST, "Runs the village self test even when no legacy mod registered a village creation handler (it is skipped then, with an all-zero summary)."),
     CLIENT_SELF_TEST("legacyconnector.clientSelfTest", Type.STRING, "unset", Category.TEST, "Any value: client smoke test on the title screen (missing textures and models per mod), then quits."),
     /** A failed silent-failure check during the self test throws instead of only being logged. */
     SELF_TEST_FAIL_FAST("legacyconnector.selfTestFailFast", Type.FLAG, "false", Category.TEST, "A failed silent-failure check during the self test throws instead of only being logged."),
@@ -23,6 +24,10 @@ public enum Flags implements Switch {
     ASSETS_SELF_TEST("legacyconnector.assetsSelfTest", Type.STRING, "unset", Category.TEST, "Any value: a dedicated server generates the client assets anyway (1.12.2, Beta 1.7.3) so the self test can check them."),
     /** Folder of name.vert/name.frag legacy GLSL pairs that GlslDriverTest translates, compiles and links with the real driver (hidden window); unset skips that test (gradle -PglslDir=...). */
     GLSL_DIR("legacyconnector.glslDir", Type.STRING, "unset", Category.TEST, "Folder of name.vert/name.frag legacy GLSL pairs that GlslDriverTest translates, compiles and links with the real driver (hidden window); unset skips that test (gradle -PglslDir=...)."),
+    /** Folder of MineTweaker/CraftTweaker scripts the ZenScript corpus tests translate and run (ZenCorpusTest, ZenCorpusRunTest); unset means test-mods-zs, and a missing folder skips those tests. */
+    ZS_CORPUS("legacyconnector.zsCorpus", Type.STRING, "unset", Category.TEST, "Folder of MineTweaker/CraftTweaker scripts the ZenScript corpus tests translate and run (ZenCorpusTest, ZenCorpusRunTest); unset means test-mods-zs, and a missing folder skips those tests."),
+    /** Jar files (path-separator list) of library builds whose methods the layer's mixins inject into; InjectorTargetsKeepThisTest checks them (set by the test task: full JEI builds); unset checks the class path only. */
+    MIXIN_TARGET_LIBS("legacyconnector.mixinTargetLibs", Type.STRING, "unset", Category.TEST, "Jar files (path-separator list) of library builds whose methods the layer's mixins inject into; InjectorTargetsKeepThisTest checks them (set by the test task: full JEI builds); unset checks the class path only."),
     /** Comma list of 1.12.2 client proxy classes the server self test runs first, so their blockstate mappers and model registrations exist. */
     ASSETS_CLIENT_PROXIES("legacyconnector.assetsClientProxies", Type.STRING, "unset", Category.TEST, "Comma list of 1.12.2 client proxy classes the server self test runs first, so their blockstate mappers and model registrations exist."),
     /** Stops the server after this many ticks (0 = never). */
@@ -128,6 +133,8 @@ public enum Flags implements Switch {
     SHOT_RENDER_DISTANCE("legacyconnector.shotRenderDistance", Type.INT, "16", Category.TEST, "Render distance in chunks of the screenshot test."),
     /** Semicolon list of commands the screenshot test runs. */
     SHOT_COMMANDS("legacyconnector.shotCommands", Type.STRING, "legacyconnector mods", Category.TEST, "Semicolon list of commands the screenshot test runs."),
+    /** Keeps the "item." / "tile." prefix in the modern ids of legacy content, as before 2026-12-20 (to make a world the old way and test that it loads). */
+    KEEP_ID_PREFIXES("legacyconnector.keepIdPrefixes", Type.FLAG, "false", Category.TEST, "Keeps the item./tile. prefix in the modern ids of legacy blocks and items, as before 2026-12-20 (for testing that older worlds load)."),
     /** World folder the screenshot test opens instead of creating a new world; created under that name when it does not exist yet. */
     SHOT_LOAD_WORLD("legacyconnector.shotLoadWorld", Type.STRING, "", Category.TEST, "World folder the screenshot test opens instead of creating a new world; created under that name when it does not exist yet (pack runs keep their world)."),
     /** World seed of the screenshot test. */
@@ -164,7 +171,12 @@ public enum Flags implements Switch {
     SOFTLINK("legacyconnector.softlink", Type.STRING, "degrade", Category.DEBUG, "1.20.1 soft link: strict makes the no-op and default stand-ins of missing 1.21.1 members throw (our tests); anything else degrades quietly and counts."),
     /** Every 10 s heap and direct memory, every 30 s a per-level entity and chunk census in the log. */
     NET_TRACE("legacyconnector.netTrace", Type.STRING, "unset", Category.DEBUG, "Comma-separated 1.20.1 channel namespaces (or *): logs each send, receipt and handling of their messages with the thread."),
+    /** The content summary also logs every legacy item and block by registry name (items with legacy id and metadata), the block self test the names it placed (also LEGACYCONNECTOR_CONTENT_IDS in the environment). */
+    CONTENT_IDS("legacyconnector.contentIds", Type.FLAG, "false", Category.DEBUG, "The content summary also logs every legacy item and block by registry name (items with legacy id and metadata), the block self test the names it placed (also LEGACYCONNECTOR_CONTENT_IDS in the environment)."),
     MEMORY_LOG("legacyconnector.memoryLog", Type.FLAG, "false", Category.DEBUG, "Every 10 s heap and direct memory, every 30 s a per-level entity and chunk census in the log."),
+    SECOND_VIEW_PROBE("legacyconnector.secondViewProbe", Type.FLAG, "false", Category.DEBUG, "Whole second views (a mod's EntityRenderer.renderWorld) record what each frame drew and where its first block entity landed (SecondWorldView.lastFrameReport; reads the depth buffer back)."),
+    /** How long a translated pre-1.20.1 Forge mod waits at most, at construction, for each required hosted dependency (milliseconds). */
+    CONSTRUCTION_WAIT_MS("legacyconnector.constructionWaitMs", Type.INT, "30000", Category.DEBUG, "How many milliseconds a translated 1.16.5 to 1.19.2 Forge mod waits at most, at construction, for each required hosted dependency to finish its own (Forge constructed dependencies first; FML 4 runs them in parallel)."),
     /** Client: a frame that takes longer than this many milliseconds in a world is logged with the render and server thread stacks seen while it waited (0 = off). */
     FRAME_STALL_MS("legacyconnector.frameStallMs", Type.INT, "1000", Category.DEBUG, "Client: a frame that takes longer than this many milliseconds in a world is logged with the render and server thread stacks seen while it waited (0 = off)."),
     /** Logs mean, median, 99th percentile and maximum server tick time and the heap every N ticks (0 = off). */
@@ -185,11 +197,12 @@ public enum Flags implements Switch {
     COREMOD_HOOKS_REPORT("legacyconnector.coremodHooks.report", Type.STRING, "unset", Category.DEBUG, "full: the coremod hook discovery prints every site instead of a summary."),
     /** false switches off the guards around coremod hook calls (for timing). */
     EARLY_CHUNK_LOAD("legacyconnector.earlyChunkLoad", Type.TOGGLE, "true", Category.DEBUG, "false: the legacy ChunkEvent.Load of a chunk is posted only when the chunk is promoted to a full chunk (after its decoration) instead of before the decoration of it and its neighbours, as 1.12.2 and 1.7.10 did (for comparing)."),
+    LEGACY_RECIPE_VIEW("legacyconnector.legacyRecipeView", Type.TOGGLE, "true", Category.DEBUG, "false: legacy recipe JSON hooks (a mixin on RecipeManager.apply of a 1.20.1 or older mod) get the 1.21.1-shaped recipes instead of their own version's shape (for comparing runs)."),
     COREMOD_GUARDS("legacyconnector.coremodGuards", Type.TOGGLE, "true", Category.DEBUG, "false switches off the guards around coremod hook calls (for timing)."),
     /** Direct memory in MB above which the guard requests a garbage collection. */
     DIRECT_MEMORY_GC_MB("legacyconnector.directMemoryGcMb", Type.LONG, "1024", Category.PERF, "Direct memory in MB above which the guard requests a garbage collection."),
-    /** false: legacy geometry keeps the modern render types' own alpha cutoff and fog. */
-    FIXED_FUNCTION("legacyconnector.render.fixedFunction", Type.TOGGLE, "true", Category.COMPAT, "false: legacy geometry keeps the modern render types' own alpha cutoff and fog (no fixed-function shader for the legacy alpha test, GL_FOG off or the legacy code's own fog parameters)."),
+    /** false: legacy geometry keeps the core shaders' own alpha cutoff, fog and lighting. */
+    FIXED_FUNCTION("legacyconnector.render.fixedFunction", Type.TOGGLE, "true", Category.COMPAT, "false: legacy geometry keeps the core shaders' own alpha cutoff, fog and lighting (no fixed-function shader for the legacy alpha test, GL_FOG off or the legacy code's own fog parameters, or a 1.16 render type's alpha, fog, lighting and lightmap shards)."),
     /** false turns off the render lock that item rendering forces (measurement switch). */
     ITEM_LOCK("legacyconnector.itemLock", Type.TOGGLE, "true", Category.PERF, "false turns off the render lock that item rendering forces (measurement switch)."),
     /** Instances of a 1.12.2 mod dimension's chunk generator that build terrain at once (0: half the cores, at most 8; 1: one, as before). */
@@ -236,6 +249,8 @@ public enum Flags implements Switch {
     FORGE1201_MODS("legacyconnector.forge1201.mods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the 1.20.1 mods translated in place."),
     /** Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2). */
     FORGE1201_SOURCES("legacyconnector.forge1201.sources", Type.STRING, "", Category.INTERNAL, "Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2)."),
+    FORGE1201_SERVICES("legacyconnector.forge1201.services", Type.STRING, "", Category.INTERNAL, "Set by the loader: ModLauncher transformation service classes of 1.20.1 service jars, run by the runtime before the game reads its options."),
+    OVERLAY_ORIGINALS("legacyconnector.overlayOriginals", Type.STRING, "", Category.INTERNAL, "Set by the loader: one line per class-only translated jar, the translated jar and the user's jar it reads its unchanged files from, tab separated."),
     NATIVE_CALLED("legacyconnector.nativeCalled", Type.STRING, "", Category.INTERNAL, "Set by the loader: the legacy ids of hosted mods whose classes native 1.21.1 mods call; their postInit and loadComplete run after the native mods' common setup."),
     /** Set by the loader: mods with missing dependencies (shown in the load report). */
     MISSING_DEPENDENCIES("legacyconnector.missingDependencies", Type.STRING, "", Category.INTERNAL, "Set by the loader: mods with missing dependencies (shown in the load report)."),
@@ -244,7 +259,7 @@ public enum Flags implements Switch {
     /** Set by the loader: SERVER or CLIENT, answered to coremods asking for the side. */
     SIDE("legacyconnector.side", Type.STRING, "unset", Category.INTERNAL, "Set by the loader: SERVER or CLIENT, answered to coremods asking for the side."),
     /** Seconds the process may stay alive after System.exit before the exit watchdog dumps the threads and halts it (0 = off). */
-    EXIT_GRACE_SECONDS("legacyconnector.exitGraceSeconds", Type.INT, "20", Category.WORKAROUND, "Seconds the process may stay alive after the game called System.exit (a shutdown hook that never returns); then the threads go to logs/legacyconnector-exit-threads.txt and the JVM is halted (0 = off). A game still stopping 120 s after it was asked to quit also writes that file, without stopping anything."),
+    EXIT_GRACE_SECONDS("legacyconnector.exitGraceSeconds", Type.INT, "60", Category.WORKAROUND, "Seconds the process may stay alive after the game called System.exit (a shutdown hook that never returns); then the threads go to logs/legacyconnector-exit-threads.txt and the JVM is halted, after naming the shutdown hooks that did not return (0 = off; also turns off ending a dedicated server whose start failed). A game still stopping 120 s after it was asked to quit also writes that file, without stopping anything."),
     /** true: legacy renderers take the capture lock (the loader sets it when a jar has a render library with static state). */
     RENDER_LOCK("legacyconnector.renderLock", Type.FLAG, "unset", Category.WORKAROUND, "true: legacy renderers take the capture lock (the loader sets it when a jar has a render library with static state).");
 

@@ -32,6 +32,11 @@ public final class CreativeTabBridge {
         return TAB_IDS.get(tab);
     }
 
+    /** Whether this modern tab id is the tab of a legacy custom tab (its contents are the legacy tab's listing). */
+    public static synchronized boolean isLegacyTab(ResourceLocation id) {
+        return id != null && TAB_IDS.containsValue(id);
+    }
+
     /** The ids of the modern tabs created for the tabs the mod with this modern id made. */
     public static synchronized java.util.List<ResourceLocation> modernTabIdsOf(String modernModId) {
         java.util.List<ResourceLocation> out = new ArrayList<>();

@@ -1,0 +1,36 @@
+# 1.16.5 raw glClipPlane cutting a draw that no fixed-function program makes (ClipMesh): a vanilla render type a mod wraps with a clip plane
+# (Mahou Tsukai's clip type wraps any type), or any legacy draw while a shader pack's programs replace the core shaders. A red wall is drawn
+# through RenderType.solid() each frame (its draw of a finished mesh, as a batch ends; drawn at once, so a performance mod that defers the
+# shared buffer source cannot move it past the plane; after the entities), first with no plane on (both halves of the screen red), then with the eye-space
+# plane x >= 0 on around the draw (the left half of the screen cut away, the right half kept), counted on the frame; then the same wall kept in a vertex buffer (uploaded once) and drawn each frame through 1.16's
+# VertexBuffer.draw (Vertex1165.draw), first with no plane, then with the plane on (read back and clipped at the draw). Run it three ways: plain
+# (NOPERF=1), with Sodium (performance mods, no pack) and with Iris and a shader pack (the game directory's shaderpacks/<pack>.zip and
+# config/iris.properties choosing it):
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh clip1165-draw
+#   JAR_ROOT=<root with run-perfmods> SEARCH_EXTRA=<...> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh clip1165-draw
+mods: 1.16.5 mahoutsukai-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+cmd /fill -8 148 -8 8 148 8 minecraft:stone
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /tp @s 0.5 149 0.5 0 0
+wait 40
+expect ^drawing$ :: (function(){ var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader(); var K=Java.type('java.lang.Class'); var S=Java.type('java.lang.System'); var D=Java.type('double').class; var F=K.forName('org.kylepitcock.legacyconnector.v1_16_5.migrate.GlFixed1165', true, L); var cp=F.getDeclaredMethod('clipPlane', Java.type('int').class, D, D, D, D, Java.type('org.joml.Matrix4f').class); cp.setAccessible(true); var en=F.getMethod('clipEnable', Java.type('int').class, Java.type('boolean').class); var RT=Java.type('net.minecraft.client.renderer.RenderType'); var Stage=Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent$Stage'); var atlas=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS); var vb=null; var sp=atlas.getSprite(Java.type('net.minecraft.resources.ResourceLocation').parse('minecraft:block/white_concrete')); Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').NORMAL, false, Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent').class, new (Java.type('java.util.function.Consumer'))({accept: function(e){ if (e.getStage() !== Stage.AFTER_ENTITIES) return; var VF=Java.type('com.mojang.blaze3d.vertex.VertexFormat$Mode'); var vc=Java.type('com.mojang.blaze3d.vertex.Tesselator').getInstance().begin(VF.QUADS, Java.type('com.mojang.blaze3d.vertex.DefaultVertexFormat').BLOCK); var m=e.getPoseStack().last().pose(); var q=[[2,-1],[-2,-1],[-2,2],[2,2]]; for (var pass=0; pass<2; pass++) for (var i=0; i<4; i++) { var k=pass==0 ? i : 3-i; vc.addVertex(m, q[k][0], q[k][1], 4).setColor(255,0,0,255).setUv(k==0||k==3 ? sp.getU0() : sp.getU1(), k<2 ? sp.getV1() : sp.getV0()).setLight(15728880).setNormal(0,0,pass==0 ? -1 : 1); } var on=S.getProperty('lc.clip.on')=='1'; if (on) { cp.invoke(null, 0x3000, 1.0, 0.0, 0.0, 0.0, new (Java.type('org.joml.Matrix4f'))()); en.invoke(null, 0x3000, true); } try { if (S.getProperty('lc.clip.vbo')=='1') { var mesh=vc.buildOrThrow(); if (vb == null) { vb=new (Java.type('com.mojang.blaze3d.vertex.VertexBuffer'))(Java.type('com.mojang.blaze3d.vertex.VertexBuffer$Usage').STATIC); vb.bind(); vb.upload(mesh); Java.type('com.mojang.blaze3d.vertex.VertexBuffer').unbind(); } else mesh.close(); RT.solid().setupRenderState(); try { Java.type('org.kylepitcock.legacyconnector.v1_16_5.migrate.Vertex1165').draw(vb, new (Java.type('org.joml.Matrix4f'))(), 7); } finally { RT.solid().clearRenderState(); } } else RT.solid().draw(vc.buildOrThrow()); } finally { if (on) en.invoke(null, 0x3000, false); } }})); return 'drawing'; })()
+wait 20
+expect ^unclipped left ([1-9][0-9]{3,}) right ([1-9][0-9]{3,})$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), l=0, r=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var R=c&255, G=(c>>8)&255, B=(c>>16)&255; if (R > 60 && R > 2*G && R > 2*B) { if (x < w/2 - 2) l++; else if (x > w/2 + 2) r++; } } return 'unclipped left ' + l + ' right ' + r; } finally { img.close(); } })()
+shot clip1165-unclipped
+expect ^on$ :: (function(){ Java.type('java.lang.System').setProperty('lc.clip.on', '1'); return 'on'; })()
+wait 20
+expect ^clipped left ([0-9]{1,2}) right ([1-9][0-9]{3,}) draws [1-9][0-9]*$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), l=0, r=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var R=c&255, G=(c>>8)&255, B=(c>>16)&255; if (R > 60 && R > 2*G && R > 2*B) { if (x < w/2 - 2) l++; else if (x > w/2 + 2) r++; } } return 'clipped left ' + l + ' right ' + r + ' draws ' + Java.type('org.kylepitcock.legacyconnector.core.glsl.ClipMesh').clipped(); } finally { img.close(); } })()
+shot clip1165-clipped
+expect ^off$ :: (function(){ Java.type('java.lang.System').setProperty('lc.clip.on', '0'); return 'off'; })()
+expect ^vbo$ :: (function(){ Java.type('java.lang.System').setProperty('lc.clip.vbo', '1'); return 'vbo'; })()
+wait 20
+expect ^kept unclipped left ([1-9][0-9]{3,}) right ([1-9][0-9]{3,})$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), l=0, r=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var R=c&255, G=(c>>8)&255, B=(c>>16)&255; if (R > 60 && R > 2*G && R > 2*B) { if (x < w/2 - 2) l++; else if (x > w/2 + 2) r++; } } return 'kept unclipped left ' + l + ' right ' + r; } finally { img.close(); } })()
+expect ^on$ :: (function(){ Java.type('java.lang.System').setProperty('lc.clip.on', '1'); return 'on'; })()
+wait 20
+expect ^kept clipped left ([0-9]{1,2}) right ([1-9][0-9]{3,})$ :: (function(){ var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); try { var w=img.getWidth(), h=img.getHeight(), l=0, r=0; for (var y=0; y<h; y++) for (var x=0; x<w; x++) { var c=img.getPixelRGBA(x,y); var R=c&255, G=(c>>8)&255, B=(c>>16)&255; if (R > 60 && R > 2*G && R > 2*B) { if (x < w/2 - 2) l++; else if (x > w/2 + 2) r++; } } return 'kept clipped left ' + l + ' right ' + r; } finally { img.close(); } })()
+shot clip1165-kept-clipped
+expect ^off$ :: (function(){ Java.type('java.lang.System').setProperty('lc.clip.on', '0'); Java.type('java.lang.System').setProperty('lc.clip.vbo', '0'); return 'off'; })()
+logabsent FATAL ERROR in native method
+logabsent Exception in thread "Render thread"

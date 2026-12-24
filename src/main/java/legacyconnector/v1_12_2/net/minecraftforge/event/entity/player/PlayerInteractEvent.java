@@ -199,4 +199,9 @@ public class PlayerInteractEvent extends PlayerEvent {
             super(player, EnumHand.MAIN_HAND, new BlockPos(player.mcc$x(), player.mcc$y(), player.mcc$z()), null);
         }
     }
+
+    /** The 1.8.9 event had one class and an action field; mods of that version read it through {@code Redirects189.interactAction}. */
+    public enum Action {
+        RIGHT_CLICK_AIR, RIGHT_CLICK_BLOCK, LEFT_CLICK_BLOCK
+    }
 }

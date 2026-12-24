@@ -11,7 +11,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts;
  * Legacy entity classes (as spawn lists name them) to modern entity types and back: a mod's entities through their
  * registration, vanilla's through their 1.7.10 names ({@code EntityList}) and the modern ids those became.
  */
-final class SpawnClasses {
+public final class SpawnClasses {
     private SpawnClasses() {}
 
     /** 1.7.10 entity names whose modern id is not the name in snake case. */
@@ -35,6 +35,11 @@ final class SpawnClasses {
         if (info != null) return info.id();
         EntityType<?> type = modernType(cls);
         return type == null ? null : BuiltInRegistries.ENTITY_TYPE.getKey(type);
+    }
+
+    /** The registry id of the entity a 1.7.10 mod registered as {@code legacyName} (vanilla or a mod's), or null. */
+    public static ResourceLocation modernIdOf(String legacyName) {
+        return legacyName == null ? null : modernId(EntityList.stringToClassMapping.get(legacyName));
     }
 
     static EntityType<?> modernType(Class<?> cls) {

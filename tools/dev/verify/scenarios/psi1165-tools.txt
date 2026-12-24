@@ -1,0 +1,15 @@
+# Psi 1.16-97 (1.16.5) with Patchouli. Psi's ItemPsimetalShovel is a vanilla ShovelItem whose properties carry Forge 36 tool types; the layer's
+# hook at the end of Item's constructor read the shovel's tier before TieredItem had stored it: a NullPointerException, Psi's ModItems failed to
+# initialise and the ATM6 pack's mod loading with it. The vanilla type's level is now read once the item is built. The game must reach the world
+# with Psi's tools registered and the shovel a shovel at its tier's level.
+# Run quiet and off the system drive, e.g.
+#   SEARCH_EXTRA="<test jars>/test-mods-1165/modrinth <test jars>/test-mods-1165/atm6" VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh psi1165-tools
+mods: 1.16.5 1.16-97
+mods: 1.16.5 Patchouli-1.16.4-53.2
+world: minecraft:flat
+wait 40
+expect ^psimetal_shovel ShovelItem digs dirt$ :: (function(){ var R=Java.type('net.minecraft.resources.ResourceLocation'); var B=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var i=B.ITEM.get(R.fromNamespaceAndPath('psi','psimetal_shovel')); var Sh=Java.type('net.minecraft.world.item.ShovelItem'); var S=Java.type('net.minecraft.world.item.ItemStack'); var dirt=Java.type('net.minecraft.world.level.block.Blocks').DIRT.defaultBlockState(); return 'psimetal_shovel ' + (Sh.class.isInstance(i) ? 'ShovelItem' : i.getClass().getSimpleName()) + (new S(i).isCorrectToolForDrops(dirt) || new S(i).getDestroySpeed(dirt) > 1 ? ' digs dirt' : ' does not dig dirt'); })()
+logabsent Cannot invoke "net.minecraft.world.item.Tier
+logabsent Could not initialize class vazkii.psi.common.item.base.ModItems
+logabsent Legacy 1.16.5 mod psi threw

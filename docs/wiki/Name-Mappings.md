@@ -47,6 +47,21 @@ touched. Rules:
 - names a mod adds in code only after registering the block are too late for its id (the name key is used);
 - `blocks.names = none` turns own names off as well.
 
+## Translation-key prefixes
+
+Many legacy mods registered content under its translation key (`GameRegistry.registerItem(item, item.getUnlocalizedName())`), which
+gave modern ids such as `mod:item.copper_wire` or `mod:tile.marble`. Legacy Minecraft never showed those names; as modern ids the prefix
+only clutters `/give`, F3+H and JEI. So a derived id whose path starts with `item.` or `tile.` loses that prefix (`mod:copper_wire`), for
+blocks, their item blocks and items, subtypes (`mod:copper_wire_3`) and numeric-id mods alike (all versions on the 1.7.10 shim). Rules:
+
+- only the modern id changes: the legacy name (`GameRegistry.findItem`, `findUniqueIdentifierFor`, the ore dictionary, IMC, NEI
+  data) keeps the prefix, as the mod wrote it;
+- the prefixed id stays an alias of the new one (block and item), so worlds saved with the prefixed ids keep their blocks and items;
+- a list or config entry for the derived id still wins; the config key is still the prefixed name;
+- when the unprefixed id is already taken (a mod registers both `item.gear` and `gear`), the later one keeps its prefix (logged once);
+- `names.txt` lists each renamed id with the source `prefix`;
+- `-Dlegacyconnector.keepIdPrefixes=true` (test switch, Gradle `-PkeepIdPrefixes=true`) keeps the prefixes, to make a world the old way.
+
 The table lists them with source `name`. As with list names, the derived id stays an alias.
 
 ## Old names stay valid

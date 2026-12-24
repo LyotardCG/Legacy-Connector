@@ -64,6 +64,15 @@ public final class WorldgenData1192 {
     }
 
     /** The mod a loss of {@code id} is counted on: the mod whose code registered it, else the id's namespace. */
+    /** Whether a 1.16 mod made this biome (its features are its own objects: {@link #ownFeatures1165}). */
+    public static boolean madeBy1165(ResourceLocation biome) {
+        try {
+            return "1.16.5".equals(org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(lossOwner(biome)));
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     static String lossOwner(ResourceLocation id) {
         String mod = REGISTERED_BY.get(id);
         return mod != null ? mod : id.getNamespace();
@@ -110,6 +119,21 @@ public final class WorldgenData1192 {
         });
     }
 
+    /** The id a mod registered {@code value} under in code into {@code registry} (by identity), or null. */
+    public static synchronized ResourceLocation idOf(ResourceKey<? extends Registry<?>> registry, Object value) {
+        Map<ResourceLocation, Other> of = OTHER.get(registry.location());
+        if (of == null || value == null) return null;
+        for (var e : of.entrySet()) if (e.getValue().value() == value) return e.getKey();
+        return null;
+    }
+
+    /** The object a mod registered in code into {@code registry} under {@code id}, or null. */
+    public static synchronized Object recordedValue(ResourceKey<? extends Registry<?>> registry, ResourceLocation id) {
+        Map<ResourceLocation, Other> of = OTHER.get(registry.location());
+        Other o = of == null || id == null ? null : of.get(id);
+        return o == null ? null : o.value();
+    }
+
     /** What mods registered in code into a data driven registry (other than features), by id (1.17 structures get their structure sets from it). */
     public static synchronized Map<ResourceLocation, Object> recorded(ResourceKey<? extends Registry<?>> registry) {
         Map<ResourceLocation, Object> out = new LinkedHashMap<>();
@@ -124,18 +148,142 @@ public final class WorldgenData1192 {
             JsonElement json = encodeConfigured(e.getKey(), e.getValue());
             if (json != null) put(out, path(e.getKey(), "configured_feature"), json);
         }
+        // what a biome names but is not written: left out of the biome's data (an id without a file stops the world registries from loading)
+        java.util.Set<String> unwritten = new java.util.HashSet<>();
+        // placed features written the same are kept apart (distinct)
+        java.util.Set<String> placedJson = new java.util.HashSet<>();
         for (var e : PLACED.entrySet()) {
             JsonElement json = encodePlaced(e.getKey(), e.getValue());
-            if (json != null) put(out, path(e.getKey(), "placed_feature"), json);
+            if (json != null) {
+                put(out, path(e.getKey(), "placed_feature"), distinct(e.getKey(), json, placedJson));
+            } else {
+                unwritten.add(e.getKey().toString());
+            }
         }
+        // biomes last: they name the carvers and features written before them
+        java.util.List<Map.Entry<ResourceLocation, Other>> biomes = new java.util.ArrayList<>();
         for (var registry : OTHER.values()) {
             for (var e : registry.entrySet()) {
+                if (e.getValue().registry().equals(Registries.BIOME)) {
+                    biomes.add(e);
+                    continue;
+                }
                 JsonElement json = encodeOther(e.getKey(), e.getValue());
                 if (json != null) {
                     String folder = Registries.elementsDirPath(e.getValue().registry());
+                    if (e.getValue().registry().equals(Registries.PLACED_FEATURE)) json = distinct(e.getKey(), json, placedJson);
                     put(out, "data/" + e.getKey().getNamespace() + "/" + folder + "/" + e.getKey().getPath() + ".json", json);
+                } else {
+                    unwritten.add(e.getKey().toString());
                 }
             }
+        }
+        for (var e : biomes) {
+            JsonElement json = encodeOther(e.getKey(), e.getValue());
+            if (json == null) continue;
+            if (json.isJsonObject()) withoutUnwritten(e.getKey(), json.getAsJsonObject(), unwritten);
+            if (json.isJsonObject() && e.getValue().value() instanceof net.minecraft.world.level.biome.Biome biome
+                    && "1.16.5".equals(org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(lossOwner(e.getKey()))))
+                ownFeatures1165(e.getKey(), json.getAsJsonObject(), biome);
+            put(out, "data/" + e.getKey().getNamespace() + "/" + Registries.elementsDirPath(Registries.BIOME) + "/" + e.getKey().getPath() + ".json", json);
+        }
+    }
+
+    /**
+     * A biome a 1.16 mod made: its features written in place, each with a {@code legacyconnector:distinct} step naming the biome, its step and its
+     * place, so they are the biome's own objects. 1.16 decorated every biome in its own order and had no order across biomes; 1.18's feature index
+     * joins the orders of all biomes listing equal features, and a 1.16 mod's biomes list the game's features (copied from a game biome, or by id) in
+     * orders of their own: two of them, or one and a game biome, in opposite orders make a feature order cycle and no chunk can be decorated
+     * ("Feature order cycle found"). A feature that cannot be written is left out, as in the biome's own written form.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static void ownFeatures1165(ResourceLocation biome, JsonObject json, net.minecraft.world.level.biome.Biome value) {
+        com.google.gson.JsonArray steps = new com.google.gson.JsonArray();
+        try {
+            var features = value.getGenerationSettings().features();
+            for (int s = 0; s < features.size(); s++) {
+                com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+                int i = 0;
+                for (var holder : features.get(s)) {
+                    DataResult<JsonElement> result = encode((Codec) net.minecraft.world.level.levelgen.placement.PlacedFeature.DIRECT_CODEC, holder.value());
+                    JsonElement placed = result.result().orElse(null);
+                    if (placed == null || !placed.isJsonObject() || !placed.getAsJsonObject().has("placement")
+                            || !placed.getAsJsonObject().get("placement").isJsonArray()) {
+                        i++;   // left out, as the biome's written form leaves a feature that cannot be written
+                        continue;
+                    }
+                    JsonObject step = new JsonObject();
+                    step.addProperty("type", "legacyconnector:distinct");
+                    step.addProperty("of", biome + "#" + s + "/" + i++);
+                    placed.getAsJsonObject().getAsJsonArray("placement").add(step);
+                    list.add(placed);
+                }
+                steps.add(list);
+            }
+        } catch (RuntimeException | StackOverflowError e) {
+            return;
+        }
+        json.add("features", steps);
+    }
+
+    /**
+     * A placed feature written the same as an earlier one gets a {@code legacyconnector:distinct} step naming its own id, so the two load as unequal
+     * objects ({@link org.kylepitcock.legacyconnector.core.worldgen.DistinctPlacement} says why vanilla's feature sorter needs that).
+     */
+    static JsonElement distinct(ResourceLocation id, JsonElement json, java.util.Set<String> written) {
+        if (written.add(json.toString())) return json;
+        if (!json.isJsonObject() || !json.getAsJsonObject().has("placement") || !json.getAsJsonObject().get("placement").isJsonArray()) return json;
+        JsonObject copy = json.getAsJsonObject().deepCopy();
+        JsonObject step = new JsonObject();
+        step.addProperty("type", "legacyconnector:distinct");
+        step.addProperty("of", id.toString());
+        copy.getAsJsonArray("placement").add(step);
+        return copy;
+    }
+
+    /**
+     * Leaves the features and carvers a biome names but that are not written out of its data, reported. A feature or carver a mod adds to its biome
+     * as an object gets its id while the biome is built ({@link DirectHolders1192}), before every registry event (BOP's features, the layer's 1.17
+     * random patch); whether it can be written is known only now.
+     */
+    static void withoutUnwritten(ResourceLocation biome, JsonObject json, java.util.Set<String> unwritten) {
+        if (unwritten.isEmpty()) return;
+        for (String field : new String[] {"features", "carvers"}) {
+            JsonElement value = json.get(field);
+            if (value != null) json.add(field, without(biome, value, unwritten));
+        }
+    }
+
+    private static JsonElement without(ResourceLocation biome, JsonElement value, java.util.Set<String> unwritten) {
+        if (value.isJsonArray()) {
+            com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
+            for (JsonElement e : value.getAsJsonArray()) {
+                if (e.isJsonPrimitive() && unwritten.contains(e.getAsString())) {
+                    left(biome, e.getAsString());
+                    continue;
+                }
+                kept.add(without(biome, e, unwritten));
+            }
+            return kept;
+        }
+        if (value.isJsonObject()) {
+            JsonObject kept = new JsonObject();
+            for (var e : value.getAsJsonObject().entrySet()) {
+                JsonElement v = e.getValue();
+                if (v.isJsonPrimitive() && unwritten.contains(v.getAsString())) {
+                    left(biome, v.getAsString());
+                    continue;
+                }
+                kept.add(e.getKey(), without(biome, v, unwritten));
+            }
+            return kept;
+        }
+        return value;
+    }
+
+    private static void left(ResourceLocation biome, String id) {
+        if (WARNED.add(ResourceLocation.parse(biome + "_" + id.replace(':', '_')))) {
+            LOG.warn("1.19.2 biome {}: {} cannot be written as data and is left out of the biome", biome, id);
         }
     }
 
@@ -194,6 +342,10 @@ public final class WorldgenData1192 {
                 }
                 String message = (e.getMessage() != null ? e.getMessage() : e.toString()) + at;
                 errors.add(message);
+            } catch (StackOverflowError e) {
+                // plain JSON writes every holder whole: a reference chain that comes back to itself (a template pool's fallback, the empty pool
+                // falling back to itself) never ends. The entry fails like any other, with the reasons of the attempts that write by id
+                errors.add("a reference cycle written whole (" + value.getClass().getSimpleName() + ")");
             }
         }
         // every attempt's reason: the first (writing by id) usually names the cause, the last (plain JSON) only the first reference it met
@@ -211,7 +363,8 @@ public final class WorldgenData1192 {
     }
 
     private static JsonElement encodeConfigured(ResourceLocation id, ConfiguredFeature<?, ?> feature) {
-        var result = encode(ConfiguredFeature.DIRECT_CODEC, feature);
+        ConfiguredFeature<?, ?> adapted = org.kylepitcock.legacyconnector.v1_16_5.world.TwinOres1165.adaptConfiguredFeature(feature);
+        var result = encode(ConfiguredFeature.DIRECT_CODEC, adapted);
         if (result.error().isPresent()) {
             // placed features, biome modifiers and tree growers still name it: a feature that places nothing keeps the id bound (one unbound id
             // stops the world registries from loading)

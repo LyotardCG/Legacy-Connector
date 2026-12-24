@@ -1,0 +1,18 @@
+# 1.16.5 map mods: JourneyMap's palette read and Xaero's World Map's deferred setup.
+# JourneyMap's JMChunkSnapshot.fromMinecraftNbt reads a chunk tag in 1.16's layout through container.read(palette, longs) (Palettes1165); the
+# diamond block sits at palette index 1 of section 4, stone fills the rest. Xaero's World Map makes its framebuffers in work it queues with Forge 36's
+# DeferredWorkQueue.runLater, which must run on the main thread after the parallel setup (run at once on the setup thread it crashed the start with
+# "Rendersystem called from wrong thread"). Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh maps1165-palettes
+mods: 1.16.5 common-networking-forge-1.0.6-1.16.5
+mods: 1.16.5 journeymap-forge-1.16.5
+mods: 1.16.5 xaerolib-forge-1.16.5
+mods: 1.16.5 xaeroworldmap-forge-1.16.5
+cmd /gamerule doMobSpawning false
+wait 100
+expect ^jm sections .*diamond_block.*stone :: (function(){ try { var CT=Java.type('net.minecraft.nbt.CompoundTag'); var LT=Java.type('net.minecraft.nbt.ListTag'); var root=new CT(); var level=new CT(); root.putInt('DataVersion', 2586); root.putString('Status', 'full'); level.putString('Status', 'full'); level.putInt('xPos', 0); level.putInt('zPos', 0); var sec=new CT(); sec.putByte('Y', 4); var pal=new LT(); var a=new CT(); a.putString('Name', 'minecraft:stone'); pal.add(a); var b=new CT(); b.putString('Name', 'minecraft:diamond_block'); pal.add(b); sec.put('Palette', pal); var arr=[]; for (var i=0; i<256; i++) arr.push(0); arr[101]=4096; sec.putLongArray('BlockStates', Java.to(arr, 'long[]')); var secs=new LT(); secs.add(sec); level.put('Sections', secs); root.put('Level', level); var JM=Java.type('journeymap.common.chunk.JMChunkSnapshot'); var snap=JM.fromMinecraftNbt(mc.level, new (Java.type('net.minecraft.world.level.ChunkPos'))(0, 0), root); if (snap == null) return 'jm null'; var s=snap.getSections(); var found='none'; for (var j=0; j<s.length; j++) { if (s[j] != null && !s[j].hasOnlyAir()) found=j + ' ' + s[j].getBlockState(3, 6, 5) + ' ' + s[j].getBlockState(0, 0, 0); } return 'jm sections ' + s.length + ' ' + found; } catch (e) { return 'error ' + e; } })()
+logabsent IncompatibleClassChangeError
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent VerifyError
+logabsent NoSuchFieldError

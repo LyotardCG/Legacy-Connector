@@ -183,7 +183,7 @@ public final class EntityViewsB173 {
         view.blocksSameBlockSpawning=modern.blocksBuilding;
         view.yaw=modern.getYRot();view.pitch=modern.getXRot();
         if(view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity living && modern instanceof net.minecraft.world.entity.LivingEntity nativeLiving){
-            living.health=Math.round(nativeLiving.getHealth());living.mcc$movementSpeed(NativeMovementSpeedB173.read(nativeLiving));
+            living.health=Math.round(nativeLiving.getHealth());living.mcc$movementSpeed(NativeMovementSpeedB173.read(nativeLiving));living.mcc$readLastHurt(nativeLiving);
         }
         if(view instanceof legacyconnector.vb1_7_3.net.minecraft.entity.ItemEntity item&&modern instanceof net.minecraft.world.entity.item.ItemEntity nativeItem){
             item.stack=StacksB173.toLegacy(nativeItem.getItem());item.itemAge=EntityFieldsB173.itemAge(nativeItem);item.pickupDelay=EntityFieldsB173.pickupDelay(nativeItem);

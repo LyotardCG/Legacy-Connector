@@ -1,0 +1,21 @@
+# Fisk's Superheroes 1.7.10: a shadow dome placed by the mod itself while chunks rebuild. The dome entity (EntityShadowDome) grows on the client
+# each tick and adds its dome to the mod's client list (ClientEventHandler.addShadow); the sky light hook (CoremodSites.Client.SKY_LIGHT, on the
+# client level and the chunk meshing region; Sodium's LevelSlice through compat) darkens what the chunks are rebuilt with. Run it with and without
+# the perf mods (Sodium): the meshing threads read the dome list while the client thread changes it. Checks: the mod's entity runs (its dome is in
+# the mod's list and has grown); sky light lower inside than outside (15); no meshing guard line and no hook failure; the shot after the rebuild shows
+# the ground dark under the dome and lit outside it.
+mods: 1.7.10 FiskHeroes-1.7.10-2.4.0
+cmd /time set noon
+cmd /gamerule doDaylightCycle false
+cmd /fill -24 148 -8 24 148 40 minecraft:stone
+cmd /tp @s 0.5 149 -6.5 0 20
+wait 40
+expect ^spawned true$ :: (function(){var r="";mc.executeBlocking(function(){try{var D=Java.type("com.fiskmods.heroes.common.entity.effect.EntityShadowDome"),W=Java.type("legacyconnector.v1_7_10.net.minecraft.world.World");var w=W.mcc$wrap(mc.level);var e=new D(w);var f=D.class.getDeclaredField("radius");f.setAccessible(true);f.setFloat(e,8.0);e.setPosition(0.5,149.0,14.5);r="spawned "+w.spawnEntityInWorld(e);java.lang.System.getProperties().put("lc.dome",e);}catch(x){r="error "+x;}});return r;})()
+wait 80
+expect ^dome listed true radius \d+\.\d light \d :: (function(){var r="";mc.executeBlocking(function(){try{var H=Java.type("com.fiskmods.heroes.common.event.ClientEventHandler"),W=Java.type("legacyconnector.v1_7_10.net.minecraft.world.World");var f=H.class.getDeclaredField("shadows");f.setAccessible(true);var set=f.get(H.INSTANCE).get(W.mcc$wrap(mc.level));var d=null;if(set!=null){var it=set.iterator();while(it.hasNext())d=it.next();}r=d==null?"dome listed false":"dome listed true radius "+d.radius.toFixed(1)+" light "+d.lightLevel.toFixed(2);}catch(x){r="error "+x;}});return r;})()
+expect ^sky darker true inside \d+ outside 15$ :: (function(){var r="";mc.executeBlocking(function(){var L=Java.type("net.minecraft.world.level.LightLayer"),BP=Java.type("net.minecraft.core.BlockPos");var i=mc.level.getBrightness(L.SKY,new BP(0,149,14)),o=mc.level.getBrightness(L.SKY,new BP(20,149,36));r="sky darker "+(i<o)+" inside "+i+" outside "+o;});return r;})()
+expect ^rebuilt$ :: (function(){mc.execute(function(){mc.levelRenderer.allChanged();});return "rebuilt";})()
+wait 60
+shot fisk-dome-entity
+logabsent A coremod hook failed \(sky light
+logabsent A coremod hook failed on a chunk meshing thread

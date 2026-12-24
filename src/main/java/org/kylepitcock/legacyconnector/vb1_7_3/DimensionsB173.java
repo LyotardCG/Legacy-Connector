@@ -137,7 +137,7 @@ public final class DimensionsB173 {
         var sourceLevel=player.serverLevel();
         double sourceX=player.getX(),sourceY=player.getY(),sourceZ=player.getZ();
         float sourceYaw=player.getYRot(),sourcePitch=player.getXRot();
-        var callbackActor=Minecraft.mcc$currentPlayerContext();var minecraft=Minecraft.mcc$instance();var previousWorld=minecraft.world;
+        var callbackActor=Minecraft.mcc$currentPlayerContext();var minecraft=Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
         try{
             Loc position=source.getDistanceScale(new Loc(legacy.x,legacy.z),true);
             position=destination.getDistanceScale(position,false);
@@ -172,7 +172,7 @@ public final class DimensionsB173 {
             }
             return false;
         }
-        finally{minecraft.world=callbackActor==legacy?legacy.world:previousWorld;}
+        finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,callbackActor==legacy?legacy.world:previousWorld);}
     }
     public static void respawn(ServerPlayer player,boolean force,int requested){
         if(!player.server.isSameThread()){player.server.execute(()->respawn(player,force,requested));return;}
@@ -202,7 +202,7 @@ public final class DimensionsB173 {
             }
             PlayerViewB173.release(player);var replacementView=PlayerViewB173.of(replacement);replacementView.mcc$afterTravel();sync(replacement);
             var callbackActor=Minecraft.mcc$currentPlayerContext();
-            if(callbackActor!=null&&callbackActor.mcc$modern==player)Minecraft.mcc$instance().world=replacementView.world;
+            if(callbackActor!=null&&callbackActor.mcc$modern==player)legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(Minecraft.mcc$instance(),replacementView.world);
         }catch(RuntimeException|LinkageError error){fail("Native respawn failed",error);}
     }
     private static boolean finite(double... values){for(double value:values)if(!Double.isFinite(value))return false;return true;}

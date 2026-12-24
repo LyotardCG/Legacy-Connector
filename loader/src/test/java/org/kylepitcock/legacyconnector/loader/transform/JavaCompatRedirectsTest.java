@@ -108,6 +108,50 @@ class JavaCompatRedirectsTest implements Opcodes {
                 insns(m).toString());
     }
 
+    /** A lambda made from {@code Property::getValue}: Function.apply(Object) implemented by a method handle in the bootstrap arguments. */
+    private static org.objectweb.asm.tree.InvokeDynamicInsnNode methodReference(MethodNode m, String owner, String name, String desc, int tag) {
+        org.objectweb.asm.Handle metafactory = new org.objectweb.asm.Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;"
+                        + "Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        String erased = "(Ljava/lang/Object;)Ljava/lang/Object;";
+        String instantiated = "(L" + owner + ";)Ljava/lang/String;";
+        m.visitInvokeDynamicInsn("apply", "()Ljava/util/function/Function;", metafactory, org.objectweb.asm.Type.getType(erased),
+                new org.objectweb.asm.Handle(tag, owner, name, desc, false), org.objectweb.asm.Type.getType(instantiated));
+        m.visitInsn(POP);
+        m.visitInsn(RETURN);
+        return (org.objectweb.asm.tree.InvokeDynamicInsnNode) m.instructions.getFirst();
+    }
+
+    @Test
+    void methodReferenceToARedirectedVirtualMethodBecomesAStaticHandle() {
+        ClassNode n = node("t/Ref");
+        MethodNode m = method(n, "f", "()V");
+        var indy = methodReference(m, "com/mojang/authlib/properties/Property", "getValue", "()Ljava/lang/String;", H_INVOKEVIRTUAL);
+        assertEquals(1, JavaCompatRedirects.apply(n));
+        org.objectweb.asm.Handle h = (org.objectweb.asm.Handle) indy.bsmArgs[1];
+        assertEquals(H_INVOKESTATIC, h.getTag());
+        assertEquals(COMPAT + "LibraryCompat", h.getOwner());
+        assertEquals("getValue", h.getName());
+        assertEquals("(Lcom/mojang/authlib/properties/Property;)Ljava/lang/String;", h.getDesc());
+        // the lambda's own types are unchanged
+        assertEquals("(Ljava/lang/Object;)Ljava/lang/Object;", indy.bsmArgs[0].toString());
+        assertEquals("(Lcom/mojang/authlib/properties/Property;)Ljava/lang/String;", indy.bsmArgs[2].toString());
+    }
+
+    @Test
+    void methodReferencesToOtherMethodsAndSuperReferencesAreLeftAlone() {
+        ClassNode n = node("t/Ref2");
+        MethodNode m = method(n, "f", "()V");
+        var indy = methodReference(m, "java/lang/Object", "toString", "()Ljava/lang/String;", H_INVOKEVIRTUAL);
+        ClassNode n2 = node("t/Ref3");
+        MethodNode m2 = method(n2, "f", "()V");
+        var special = methodReference(m2, "com/mojang/authlib/properties/Property", "getValue", "()Ljava/lang/String;", H_INVOKESPECIAL);
+        assertEquals(0, JavaCompatRedirects.apply(n));
+        assertEquals(0, JavaCompatRedirects.apply(n2));
+        assertEquals(H_INVOKEVIRTUAL, ((org.objectweb.asm.Handle) indy.bsmArgs[1]).getTag());
+        assertEquals(H_INVOKESPECIAL, ((org.objectweb.asm.Handle) special.bsmArgs[1]).getTag());
+    }
+
     @Test
     void superCallsToARedirectedMethodAreLeftAlone() {
         ClassNode n = node("t/B");
@@ -276,6 +320,28 @@ class JavaCompatRedirectsTest implements Opcodes {
         m.visitInsn(IRETURN);
         assertEquals(1, JavaCompatRedirects.apply(n));
         assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "UnsafeCompat.fieldOffset(Lsun/misc/Unsafe;Ljava/lang/reflect/Field;)I")), insns(m).toString());
+        // defineClass (Java 11) and defineAnonymousClass (Java 17) too: a mod's bundled Objenesis or cglib
+        MethodNode d = method(n, "d", "(Lsun/misc/Unsafe;[B)V");
+        d.visitVarInsn(ALOAD, 0);
+        d.visitInsn(ACONST_NULL);
+        d.visitVarInsn(ALOAD, 1);
+        d.visitInsn(ICONST_0);
+        d.visitInsn(ICONST_0);
+        d.visitInsn(ACONST_NULL);
+        d.visitInsn(ACONST_NULL);
+        d.visitMethodInsn(INVOKEVIRTUAL, "sun/misc/Unsafe", "defineClass",
+                "(Ljava/lang/String;[BIILjava/lang/ClassLoader;Ljava/security/ProtectionDomain;)Ljava/lang/Class;", false);
+        d.visitInsn(POP);
+        d.visitVarInsn(ALOAD, 0);
+        d.visitInsn(ACONST_NULL);
+        d.visitVarInsn(ALOAD, 1);
+        d.visitInsn(ACONST_NULL);
+        d.visitMethodInsn(INVOKEVIRTUAL, "sun/misc/Unsafe", "defineAnonymousClass", "(Ljava/lang/Class;[B[Ljava/lang/Object;)Ljava/lang/Class;", false);
+        d.visitInsn(POP);
+        d.visitInsn(RETURN);
+        assertEquals(2, JavaCompatRedirects.apply(n));
+        assertTrue(insns(d).contains(op(INVOKESTATIC, COMPAT + "UnsafeCompat.defineClass(Lsun/misc/Unsafe;Ljava/lang/String;[BIILjava/lang/ClassLoader;Ljava/security/ProtectionDomain;)Ljava/lang/Class;")), insns(d).toString());
+        assertTrue(insns(d).contains(op(INVOKESTATIC, COMPAT + "UnsafeCompat.defineAnonymousClass(Lsun/misc/Unsafe;Ljava/lang/Class;[B[Ljava/lang/Object;)Ljava/lang/Class;")), insns(d).toString());
     }
 
     @Test
@@ -356,12 +422,129 @@ class JavaCompatRedirectsTest implements Opcodes {
         assertEquals(methods, n.methods.size());
     }
 
+    /** A beta9 filter with only the varargs {@code filter}: log4j 2.6+ calls the fixed-arity overloads, which now pack their parameters. */
+    @Test
+    void beta9FilterAnswersFixedArityOverloads() throws Exception {
+        String result = "org/apache/logging/log4j/core/Filter$Result";
+        String head = "(Lorg/apache/logging/log4j/core/Logger;Lorg/apache/logging/log4j/Level;Lorg/apache/logging/log4j/Marker;Ljava/lang/String;";
+        ClassNode n = node("t/Beta9Filter");
+        n.interfaces.add("org/apache/logging/log4j/core/Filter");
+        MethodNode init = new MethodNode(ACC_PUBLIC, "<init>", "()V", null, null);
+        init.visitVarInsn(ALOAD, 0);
+        init.visitMethodInsn(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
+        init.visitInsn(RETURN);
+        init.maxStack = 1;
+        init.maxLocals = 1;
+        n.methods.add(init);
+        // filter(..., String msg, Object... params): DENY when it sees three parameters with the last one "x", NEUTRAL otherwise
+        MethodNode varargs = new MethodNode(ACC_PUBLIC | ACC_VARARGS, "filter", head + "[Ljava/lang/Object;)L" + result + ";", null, null);
+        org.objectweb.asm.Label neutral = new org.objectweb.asm.Label();
+        varargs.visitVarInsn(ALOAD, 5);
+        varargs.visitInsn(ARRAYLENGTH);
+        varargs.visitInsn(ICONST_3);
+        varargs.visitJumpInsn(IF_ICMPNE, neutral);
+        varargs.visitLdcInsn("x");
+        varargs.visitVarInsn(ALOAD, 5);
+        varargs.visitInsn(ICONST_2);
+        varargs.visitInsn(AALOAD);
+        varargs.visitMethodInsn(INVOKEVIRTUAL, "java/lang/Object", "equals", "(Ljava/lang/Object;)Z", false);
+        varargs.visitJumpInsn(IFEQ, neutral);
+        varargs.visitFieldInsn(GETSTATIC, result, "DENY", "L" + result + ";");
+        varargs.visitInsn(ARETURN);
+        varargs.visitLabel(neutral);
+        varargs.visitFieldInsn(GETSTATIC, result, "NEUTRAL", "L" + result + ";");
+        varargs.visitInsn(ARETURN);
+        n.methods.add(varargs);
+        // the fixed-arity overloads (10) and the life cycle (6)
+        assertEquals(16, JavaCompatRedirects.apply(n));
+        assertEquals(0, JavaCompatRedirects.apply(n), "nothing is added twice");
+
+        org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(org.objectweb.asm.ClassWriter.COMPUTE_FRAMES);
+        n.accept(w);
+        byte[] bytes = w.toByteArray();
+        Class<?> c = new ClassLoader(getClass().getClassLoader()) {
+            Class<?> define() {
+                return defineClass("t.Beta9Filter", bytes, 0, bytes.length);
+            }
+        }.define();
+        var filter = (org.apache.logging.log4j.core.Filter) c.getConstructor().newInstance();
+        var level = org.apache.logging.log4j.Level.INFO;
+        assertEquals(org.apache.logging.log4j.core.Filter.Result.DENY, filter.filter(null, level, null, "m", "a", "b", "x"));
+        assertEquals(org.apache.logging.log4j.core.Filter.Result.NEUTRAL, filter.filter(null, level, null, "m", "a", "b", "c"));
+        assertEquals(org.apache.logging.log4j.core.Filter.Result.NEUTRAL, filter.filter(null, level, null, "m", "a"));
+        assertEquals(org.apache.logging.log4j.core.Filter.Result.NEUTRAL,
+                filter.filter(null, level, null, "m", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"));
+    }
+
+    @Test
+    void filterWithoutVarargsMethodGetsNoOverloads() {
+        ClassNode n = node("t/ModernFilter");
+        n.interfaces.add("org/apache/logging/log4j/core/Filter");
+        assertEquals(0, JavaCompatRedirects.addFilterArities(n));
+    }
+
     @Test
     void filterInterfaceItselfIsNotExtended() {
         ClassNode n = node("t/FilterIface");
         n.access |= ACC_INTERFACE | ACC_ABSTRACT;
         n.interfaces.add("org/apache/logging/log4j/core/Filter");
         assertEquals(0, JavaCompatRedirects.apply(n));
+    }
+
+    @Test
+    void objectInputStreamsAreBuiltByTheGuardedFactory() {
+        ClassNode n = node("t/Reader");
+        MethodNode m = method(n, "f", "(Ljava/io/InputStream;)Ljava/io/ObjectInputStream;");
+        m.visitTypeInsn(NEW, "java/io/ObjectInputStream");
+        m.visitInsn(DUP);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKESPECIAL, "java/io/ObjectInputStream", "<init>", "(Ljava/io/InputStream;)V", false);
+        m.visitInsn(ARETURN);
+        assertEquals(1, JavaCompatRedirects.guardDeserialization(n));
+        assertEquals(List.of(op(ALOAD, ""), op(INVOKESTATIC, COMPAT + "LegacyDeserialization.objectInputStream(Ljava/io/InputStream;)Ljava/io/ObjectInputStream;"),
+                op(ARETURN, "")), insns(m));
+    }
+
+    @Test
+    void aModsOwnStreamSubclassIsGuardedAfterItsSuperCall() {
+        ClassNode n = node("t/OwnStream");
+        n.superName = "java/io/ObjectInputStream";
+        MethodNode init = new MethodNode(ACC_PUBLIC, "<init>", "(Ljava/io/InputStream;)V", null, null);
+        n.methods.add(init);
+        init.visitVarInsn(ALOAD, 0);
+        init.visitVarInsn(ALOAD, 1);
+        init.visitMethodInsn(INVOKESPECIAL, "java/io/ObjectInputStream", "<init>", "(Ljava/io/InputStream;)V", false);
+        init.visitInsn(RETURN);
+        assertEquals(1, JavaCompatRedirects.guardDeserialization(n));
+        assertEquals(List.of(op(ALOAD, ""), op(ALOAD, ""), op(INVOKESPECIAL, "java/io/ObjectInputStream.<init>(Ljava/io/InputStream;)V"),
+                op(ALOAD, ""), op(INVOKESTATIC, COMPAT + "LegacyDeserialization.guard(Ljava/io/ObjectInputStream;)V"), op(RETURN, "")), insns(init));
+    }
+
+    @Test
+    void commonsLangDeserializeAndModFiltersGoThroughTheGuard() {
+        ClassNode n = node("t/Lang");
+        MethodNode m = method(n, "f", "([BLjava/io/ObjectInputStream;Ljava/io/ObjectInputFilter;)Ljava/lang/Object;");
+        m.visitVarInsn(ALOAD, 1);
+        m.visitVarInsn(ALOAD, 2);
+        m.visitMethodInsn(INVOKEVIRTUAL, "java/io/ObjectInputStream", "setObjectInputFilter", "(Ljava/io/ObjectInputFilter;)V", false);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKESTATIC, "org/apache/commons/lang3/SerializationUtils", "deserialize", "([B)Ljava/lang/Object;", false);
+        m.visitInsn(ARETURN);
+        assertEquals(2, JavaCompatRedirects.guardDeserialization(n));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "LegacyDeserialization.setObjectInputFilter(Ljava/io/ObjectInputStream;Ljava/io/ObjectInputFilter;)V")));
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "LegacyDeserialization.deserialize([B)Ljava/lang/Object;")));
+    }
+
+    @Test
+    void castsToTheForgeDelegateTypeConvertHolders() {
+        ClassNode n = node("t/Brewing");
+        MethodNode m = method(n, "f", "(Ljava/lang/Object;)Ljava/lang/Object;");
+        m.visitVarInsn(ALOAD, 0);
+        m.visitTypeInsn(CHECKCAST, DelegateCasts1182.DELEGATE);
+        m.visitInsn(ARETURN);
+        assertEquals(1, DelegateCasts1182.apply(n));
+        assertEquals(List.of(op(ALOAD, ""), op(INVOKESTATIC, "org/kylepitcock/legacyconnector/v1_18_2/migrate/RegistryNames1182.asDelegate(Ljava/lang/Object;)L"
+                + DelegateCasts1182.DELEGATE + ";"), op(ARETURN, "")), insns(m));
     }
 
     @Test

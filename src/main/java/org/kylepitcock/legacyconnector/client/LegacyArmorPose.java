@@ -66,6 +66,13 @@ public final class LegacyArmorPose {
         active = false;
     }
 
+    /** The wearer's modern part that a legacy armor part named in {@link #begin} stands for, or null (no armor is being drawn, or another part). */
+    public static ModelPart modernOf(Object part) {
+        if (!active || part == null) return null;
+        for (int i = 0; i < 6; i++) if (LEGACY[i] == part) return MODERN[i];
+        return null;
+    }
+
     /**
      * Called by a legacy model part in place of its own transform: when the part is one of the named armor parts, applies the matching modern
      * part's pose (and the slim narrowing) and answers true.

@@ -43,6 +43,16 @@ public final class ModLoaderHooks125 {
             return hooks.isEmpty();
         }
 
+        /** Calls each hook {@code filter} takes once, keeping them all (FML's world-load tick, {@code ClientWorldLoadTick164}). */
+        public void runEach(Predicate<M> filter, java.util.function.Consumer<M> call) {
+            List<M> snapshot;
+            synchronized (this) {
+                if (hooks.isEmpty()) return;
+                snapshot = new ArrayList<>(hooks.keySet());
+            }
+            for (M mod : snapshot) if (filter.test(mod)) call.accept(mod);
+        }
+
         /**
          * One tick: calls the hooks that are due and drops the ones whose callback answered false.
          *

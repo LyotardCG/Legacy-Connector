@@ -19,6 +19,15 @@ public final class HolderSets1192 {
     }
 
     /**
+     * 1.19.2 {@code new HolderSet.Named(registry, tag)}: an unbound named set, the usual fallback for a tag the registry does not have
+     * ({@code registry.getTag(tag).orElse(new Named(registry, tag))}, empty until bound). Its owner is the registry's holder owner since 1.19.3, and the
+     * constructor is package-private there (opened by the layer's access transformer).
+     */
+    public static <T> net.minecraft.core.HolderSet.Named<T> named(Registry<T> registry, net.minecraft.tags.TagKey<T> tag) {
+        return new net.minecraft.core.HolderSet.Named<>(registry.holderOwner(), tag);
+    }
+
+    /**
      * 1.19.2 {@code holder.bind(key, value)}: a registry of the mod's own (Repurposed Structures' map registries) binds the holders it makes; 1.19.3
      * split it into the package-private {@code bindKey} and the protected {@code bindValue} (an access transformer cannot widen it: a Minecraft
      * subclass overrides it as protected), reached here by reflection. Without it the holders stayed unbound and the mod's own freeze check stopped
@@ -35,6 +44,17 @@ public final class HolderSets1192 {
             throw new IllegalStateException(e.getCause());
         }
     }
+
+    /** 1.19.2 {@code holder.getType()}: whether the holder is a stand-alone one or the intrusive one of a built object (a private field since 1.19.3). */
+    public static Holder.Reference.Type referenceType(Holder.Reference<?> holder) {
+        try {
+            return (Holder.Reference.Type) TYPE.get(holder);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static final java.lang.reflect.Field TYPE = net.neoforged.fml.util.ObfuscationReflectionHelper.findField(Holder.Reference.class, "type");
 
     private static final java.lang.reflect.Method BIND_KEY = net.neoforged.fml.util.ObfuscationReflectionHelper.findMethod(Holder.Reference.class, "bindKey",
             ResourceKey.class);
@@ -69,4 +89,19 @@ public final class HolderSets1192 {
         }
         return null;
     }
+
+    // --- ATM8 client gaps
+    /**
+     * A call of 1.19.2's {@code HolderSet.isValidInRegistry(registry)} (Spirit's recipe codec, while the recipe packet is written: the player
+     * could not join, pack client run 34): 1.19.3's {@code canSerializeIn(registry.holderOwner())}. A null registry answers false.
+     */
+    public static <T> boolean isValidInRegistry(net.minecraft.core.HolderSet<T> set, Registry<T> registry) {
+        return registry != null && set.canSerializeIn(registry.holderOwner());
+    }
+
+    /** As above for one holder: {@code Holder.isValidInRegistry(registry)}. */
+    public static <T> boolean isValidInRegistry(Holder<T> holder, Registry<T> registry) {
+        return registry != null && holder.canSerializeIn(registry.holderOwner());
+    }
+    // --- END ATM8 client gaps
 }

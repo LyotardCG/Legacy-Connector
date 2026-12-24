@@ -1,0 +1,17 @@
+# 1.7.10 ISpecialArmor: the armor bar shows getArmorDisplay (an empty IC2 nano chestplate shows no armor, a charged one does), and the
+# armor slots ask isValidArmor (the chestplate fits the chest slot only)
+mods: 1.7.10 industrialcraft-2-2.2.827-experimental
+wait 20
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 156 6 minecraft:air
+cmd /tp @s 0.5 149 0.5 180 20
+wait 20
+expect ^equipped ic2:.*nano.*chest.*$ :: (function(){var r="none";server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var S=Java.type("net.minecraft.world.entity.EquipmentSlot");var I=Java.type("net.minecraft.world.item.ItemStack");var it=R.ITEM.keySet().iterator();while(it.hasNext()){var k=it.next();if(k.getNamespace()=="ic2"&&k.getPath().indexOf("nano")>=0&&k.getPath().indexOf("chest")>=0){var p=server.getPlayerList().getPlayers().get(0);p.setItemSlot(S.CHEST,new I(R.ITEM.get(k)));r="equipped "+k;break;}}});return r;})()
+wait 30
+expect ^empty armor=0(\.0)?$ :: (function(){var r="?";server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);r="empty armor="+p.getArmorValue();});return r;})()
+expect ^slots chest=true head=false$ :: (function(){var r="?";server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);var S=Java.type("net.minecraft.world.entity.EquipmentSlot");var s=p.getItemBySlot(S.CHEST);r="slots chest="+s.canEquip(S.CHEST,p)+" head="+s.canEquip(S.HEAD,p);});return r;})()
+expect ^charged [0-9.]+$ :: (function(){var r="?";server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);var S=Java.type("net.minecraft.world.entity.EquipmentSlot");var s=p.getItemBySlot(S.CHEST);var legacy=Java.type("legacyconnector.v1_7_10.net.minecraft.item.ItemStack").mcc$wrap(s);var E=s.getItem().legacyItem().getClass().getClassLoader().loadClass("ic2.api.item.ElectricItem");var m=E.getField("manager").get(null);r="charged "+m.charge(legacy,1.0E9,4,true,false);});return r;})()
+wait 30
+expect ^charged armor=[1-9][0-9]*(\.0)?$ :: (function(){var r="?";server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);r="charged armor="+p.getArmorValue();});return r;})()
+expect ^client armor=[1-9][0-9]*$ :: "client armor=" + mc.player.getArmorValue()
+shot ic2-1710-nano-armor-bar

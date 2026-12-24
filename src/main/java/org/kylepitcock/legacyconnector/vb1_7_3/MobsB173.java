@@ -98,7 +98,9 @@ public final class MobsB173 {
             if(registration.mod()==null||LegacyLifecycle.isFailed(registration.mod().modernId))continue;
             if(!cowFamily(legacy))continue; // every other family is admitted (or reported) by AnimalsB173
             String reason=unsupportedBehaviour(legacy);
-            if(reason!=null){reject(legacy,reason);continue;}
+            // not a refusal: AnimalsB173 hosts a cow-family class with behaviour the native cow cannot take (nativeCow is false then),
+            // and reports its own refusals; a WARN here read as "not hosted" for a mob that is hosted (a farm cow that overrides setPosition)
+            if(reason!=null){LOG.debug("Beta cow-family mob {} goes to the animal host: {}",legacy.getName(),reason);continue;}
             try{legacy.getConstructor(World.class);}catch(NoSuchMethodException e){reject(legacy,"missing public World constructor");continue;}
             String path=registration.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]+","_");
             if(path.isEmpty())path="entity_"+registration.id();

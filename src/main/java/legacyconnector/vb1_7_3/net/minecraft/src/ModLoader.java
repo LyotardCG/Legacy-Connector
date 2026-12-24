@@ -269,6 +269,7 @@ public final class ModLoader {
     }
 
     public static void setPrivateValue(Class<?> owner, Object instance, int index, Object value) {
+        if (org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, index, instance, value)) return;
         try {
             Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, index);
             f.setAccessible(true);
@@ -281,6 +282,7 @@ public final class ModLoader {
     }
 
     public static void setPrivateValue(Class<?> owner, Object instance, String name, Object value) throws NoSuchFieldException {
+        if (org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, name, instance, value)) return;
         try {
             Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, name);
             f.setAccessible(true);

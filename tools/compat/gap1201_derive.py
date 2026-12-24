@@ -14,6 +14,7 @@ Joins every unresolved Minecraft symbol (net/minecraft, com/mojang) with the ver
 With --emit-rows the unambiguous renames are written as table rows (mc-classes.rows.tsv, mc-members.rows.tsv) that are NOT yet in the committed
 tables; `tools/dev/audit_1201_tables.py report` and the probe check them afterwards.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -191,7 +192,7 @@ def main():
         print(f"| {n} | {tag} | {kind} | `{sym}` | {info} |")
     if a.json:
         import json
-        json.dump([{"jars": n, "class": tag, "kind": kind, "symbol": sym, "answer": info} for n, tag, kind, sym, info in rows], open(a.json, "w"), indent=0)
+        json.dump([{"jars": n, "class": tag, "kind": kind, "symbol": sym, "answer": info} for n, tag, kind, sym, info in rows], open(a.json, "w", encoding="utf-8"), indent=0)
     if a.emit_rows:
         out = pathlib.Path(a.emit_rows)
         out.mkdir(parents=True, exist_ok=True)

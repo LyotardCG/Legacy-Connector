@@ -55,7 +55,7 @@ public final class ModKeys125 {
         var key = mapping.getKey();
         long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
-            return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) && org.lwjgl.glfw.GLFW.glfwGetMouseButton(window, key.getValue()) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) && org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window, key.getValue());
         }
         if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) {
             // unbound (-1) or below the keyboard range: asking GLFW logs "Invalid key" every tick

@@ -72,4 +72,24 @@ class JsCoremods1201Test {
         }
         assertTrue(found > 0);
     }
+
+    /** A coremod script that loads a shared file with ASMAPI.loadFile: the file (and what it loads) is found, and converted like the script. */
+    @Test
+    void filesLoadedByAScriptAreFoundAndConverted() {
+        Map<String, byte[]> jar = new java.util.HashMap<>();
+        jar.put("coremods/hook.js", ("function initializeCoreMod() {\n    Java.type('net.minecraftforge.coremod.api.ASMAPI').loadFile('coremods/core_functions.js')\n"
+                + "    return {};\n}\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        jar.put("coremods/core_functions.js", "var ASM = Java.type('net.minecraftforge.coremod.api.ASMAPI');\nASM.loadFile(\"/coremods/more.js\");\n"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        jar.put("coremods/more.js", "var x = 1;\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        java.util.Set<String> listed = java.util.Set.of("coremods/hook.js");
+        assertEquals(java.util.Set.of("coremods/core_functions.js", "coremods/more.js"), JsCoremods1201.loadedFiles(listed, jar::get));
+        // a listed script or a file the jar lacks is not a library
+        jar.put("coremods/other.js", "ASMAPI.loadFile('coremods/hook.js'); ASMAPI.loadFile('coremods/missing.js');".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(java.util.Set.of(), JsCoremods1201.loadedFiles(java.util.Set.of("coremods/other.js", "coremods/hook.js"), jar::get)
+                .stream().filter(f -> !f.equals("coremods/core_functions.js") && !f.equals("coremods/more.js")).collect(java.util.stream.Collectors.toSet()));
+        String converted = convert(new String(jar.get("coremods/core_functions.js"), java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue(converted.contains("net.neoforged.coremod.api.ASMAPI"), converted);
+        assertFalse(converted.contains("net.minecraftforge.coremod.api.ASMAPI"), converted);
+    }
 }

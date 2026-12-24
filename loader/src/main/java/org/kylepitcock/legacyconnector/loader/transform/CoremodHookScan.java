@@ -150,9 +150,12 @@ public final class CoremodHookScan {
         try {
             long start = System.nanoTime();
             List<Change> changes = changes(transformers, vanillaJar, mc, forge);
-            List<CoremodHookDiscovery.Hook> hooks = hooks(changes);
+            // a method a coremod replaced and the shim class declares is swapped in place (CoremodInPlaceSwaps): its hooks would run the dispatch twice at
+            // the places keyed by that method, so they are keyed apart (only a place outside the shim method asks for them)
+            List<CoremodHookDiscovery.Hook> hooks = CoremodInPlaceSwaps.markSwapped(hooks(changes), changes, mc);
             CoremodAdditionMixins.record(mc, changes);
             CoremodClassSwaps.write(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-swaps-")), mc);
+            CoremodInPlaceSwaps.list(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-swaps-")), mc);
             writeStructure(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-structure-")), mc);
             if (hooks.isEmpty()) {
                 Files.deleteIfExists(file);
@@ -171,7 +174,10 @@ public final class CoremodHookScan {
                 text.append(PreSeventeenKeys.toSeventeen(mc, h.site())).append('\t').append(h.owner()).append('\t').append(h.name()).append('\t')
                         .append(PreSeventeenKeys.toSeventeen(mc, h.desc())).append('\t').append(h.combineOp());
                 String store = h.store();
-                if (!store.isEmpty() && addedFields.contains(store)) text.append('\t').append(store);
+                if (!store.isEmpty() && !addedFields.contains(store)) store = "";
+                // seventh column: the key the instruction diff gave before the insertion was moved to its real place (the run time's fallback)
+                if (!h.raw().isEmpty()) text.append('\t').append(store).append('\t').append(PreSeventeenKeys.toSeventeen(mc, h.raw()));
+                else if (!store.isEmpty()) text.append('\t').append(store);
                 text.append('\n');
             }
             Files.createDirectories(file.getParent());

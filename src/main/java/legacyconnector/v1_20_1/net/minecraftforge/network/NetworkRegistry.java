@@ -35,6 +35,18 @@ public class NetworkRegistry {
         return java.util.Optional.of(new NetworkInstance(channel, () -> version, v -> true, v -> true));
     }
 
+    /**
+     * Forge's private factory of a channel's instance, which mods call reflectively to build their own copy of Forge's {@code SimpleChannel} class on
+     * it (Pixelmon 9). The instance's raw channel is made now, so it is registered with the payload types like a channel made with {@link #newEventChannel}.
+     */
+    @SuppressWarnings("unused")
+    private static NetworkInstance createInstance(ResourceLocation name, Supplier<String> networkProtocolVersion, Predicate<String> clientAcceptedVersions,
+            Predicate<String> serverAcceptedVersions) {
+        NetworkInstance instance = new NetworkInstance(name, networkProtocolVersion, clientAcceptedVersions, serverAcceptedVersions);
+        instance.raw();
+        return instance;
+    }
+
     public static Predicate<String> acceptMissingOr(String version) {
         return v -> true;
     }

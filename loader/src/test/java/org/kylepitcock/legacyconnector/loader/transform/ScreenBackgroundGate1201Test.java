@@ -45,6 +45,20 @@ class ScreenBackgroundGate1201Test {
         assertTrue(hasGate(n));
     }
 
+    /** A mod container screen draws the gradient only when it asks for it and its own background layer where render asks for the background. */
+    @Test
+    void aLegacyContainerScreenGetsTheContainerGate() {
+        ClassNode n = screen("my/MachineScreen", false);
+        n.superName = "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen";
+        Mc1201Migration.apply(n, new Mc1201Hierarchy().add(n));
+        MethodNode gate = null;
+        for (MethodNode m : n.methods) if (m.name.equals("renderBackground") && m.desc.equals(DESC)) gate = m;
+        org.junit.jupiter.api.Assertions.assertNotNull(gate);
+        List<String> calls = new ArrayList<>();
+        for (var insn : gate.instructions) if (insn instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.name);
+        assertTrue(calls.contains("backgroundDrawingNow") && calls.contains("renderTransparentBackground") && calls.contains("renderBg"), calls.toString());
+    }
+
     @Test
     void aMixinExtendingScreenDoesNotGetTheGate() {
         ClassNode n = screen("my/mixin/ContainerScreenMixin", true);

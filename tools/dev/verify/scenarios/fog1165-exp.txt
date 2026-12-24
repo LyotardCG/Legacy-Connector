@@ -1,0 +1,26 @@
+# 1.16.5 exponential fog (GlState1165, FogDensity1165, ExpFogSource): a 1.16 mod cancels Forge 36's EntityViewRenderEvent.FogDensity and sets a
+# density; Forge 36 then kept the frame's equation (EXP2, 1.16's per-frame setup) and drew exp2 fog of that density on everything, terrain included.
+# The layer posts the event (FogDensity1165) and draws exp2 fog of the density on the core shaders' geometry too. The listener here is a generic
+# stand-in for such a mod (it registers on the event the layer posts, as a translated 1.16 listener does).
+# Look at the shots: fog1165-exp2 fades the ground smoothly from the player (exp2 of density 0.06: half at about 14 blocks, gone by about 35),
+# where a linear fog would start late and end abruptly.
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh fog1165-exp
+mods: 1.16.5 CodeChickenLib-1.16.5
+mods: 1.16.5 EnderStorage-1.16.5
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /weather clear
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+cmd /fill -20 148 -150 20 148 -100 minecraft:stone
+cmd /fill -20 148 -99 20 148 -50 minecraft:stone
+cmd /fill -20 148 -49 20 148 0 minecraft:stone
+cmd /fill -20 148 1 20 148 6 minecraft:stone
+cmd /tp @s 0.5 150 0.5 180 12
+wait 60
+shot fog1165-default
+expect ^armed$ :: var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var FD=C.forName('org.kylepitcock.legacyconnector.v1_16_5.client.FogDensity1165',true,L);FD.static.install();Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').NORMAL,false,FD,function(e){e.setCanceled(true);e.setDensity(0.06);});'armed'
+wait 20
+shot fog1165-exp2

@@ -35,8 +35,11 @@ public class ItemDoor extends Item {
         boolean doorLeft = world.getBlock(x - dx, y, z - dz) == door || world.getBlock(x - dx, y + 1, z - dz) == door;
         boolean doorRight = world.getBlock(x + dx, y, z + dz) == door || world.getBlock(x + dx, y + 1, z + dz) == door;
         boolean hingeRight = doorLeft && !doorRight || right > left;
-        world.setBlock(x, y, z, door, meta, 2);
+        boolean placed = world.setBlock(x, y, z, door, meta, 2);
         world.setBlock(x, y + 1, z, door, 8 | (hingeRight ? 1 : 0), 2);
+        // 1.7.10's item stack played the block's place sound for a mod's door item; the modern block place path is bypassed here. A
+        // generation region has no live level, so village doors stay silent.
+        if (placed && door.stepSound != null) world.mcc$playPlaceSound(door, x, y, z);
         world.notifyBlocksOfNeighborChange(x, y, z, door);
         world.notifyBlocksOfNeighborChange(x, y + 1, z, door);
     }

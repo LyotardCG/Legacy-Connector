@@ -39,8 +39,19 @@ public final class Blocks1192 {
         return sensitive ? 30 : 20;
     }
 
+    /**
+     * The block set of a 1.19.2 plate made with no sensitivity: a mod plate whose own {@code getSignalStrength} then counts only players (a framed
+     * obsidian plate). Stone's sounds and rules; {@code plate.sensitivity} answers null for it again (LinkGaps1192.plateSensitivity).
+     */
+    public static final BlockSetType NO_SENSITIVITY = new BlockSetType("legacyconnector_no_sensitivity", BlockSetType.STONE.canOpenByHand(),
+            BlockSetType.STONE.canOpenByWindCharge(), BlockSetType.STONE.canButtonBeActivatedByArrows(), BlockSetType.STONE.pressurePlateSensitivity(),
+            BlockSetType.STONE.soundType(), BlockSetType.STONE.doorClose(), BlockSetType.STONE.doorOpen(), BlockSetType.STONE.trapdoorClose(),
+            BlockSetType.STONE.trapdoorOpen(), BlockSetType.STONE.pressurePlateClickOff(), BlockSetType.STONE.pressurePlateClickOn(),
+            BlockSetType.STONE.buttonClickOff(), BlockSetType.STONE.buttonClickOn());
+
     /** {@code PressurePlateBlock(Sensitivity, Properties)}: wooden plates reacted to every entity, stone plates to mobs. */
     public static BlockSetType plateSet(LegacySensitivity sensitivity) {
+        if (sensitivity == null) return NO_SENSITIVITY;
         return sensitivity == LegacySensitivity.MOBS ? BlockSetType.STONE : BlockSetType.OAK;
     }
 

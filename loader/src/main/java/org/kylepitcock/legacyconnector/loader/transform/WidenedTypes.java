@@ -30,39 +30,80 @@ import org.objectweb.asm.tree.TypeInsnNode;
  * the interface declares goes to the interface; a member only the old class has gets its receiver cast back. {@code instanceof} keeps the old class: in
  * 1.21.1 a task that is no {@code Behavior} has none of its members. The old class as a super class, {@code new} and its other members stay: a mod task
  * that extends {@code Behavior} is still one, and is a {@code BehaviorControl} too. A member a Minecraft ancestor declares with the old type keeps it.
+ * <p>
+ * An optional third column names a helper class for a type widened to {@code Object} (1.19.2's {@code GuiComponent}, the super class of Screen and every
+ * widget then, no super class of them in 1.21.1): a call of an old class's instance member goes to the helper's static {@code name(Object self, ...)}
+ * instead of casting the receiver back, since the receiver may be a 1.21.1 screen that never was one.
+ * <p>
+ * An optional fourth column {@code superclass} marks a row whose new type is a class that the old one (a layer stand-in) extends, where every value of the
+ * new type was an instance of the old class in the source version (1.18.2's {@code BaseComponent}: every mutable text component was one; on 1.21.1 a
+ * component the game makes is a {@code MutableComponent} and no stand-in). There {@code instanceof} widens too, and calls stay {@code invokevirtual}.
+ * <p>
+ * The fourth column {@code class} marks a row whose new type is a super class of the old one that other 1.21.1 classes extend too (1.16's
+ * {@code GenericHeadModel}, now {@code SkullModel}: 1.16's {@code DragonHeadModel} extended it, 1.21.1's extends {@code SkullModelBase}). Values and
+ * calls widen as for an interface, calls stay {@code invokevirtual}; {@code instanceof} keeps the old class.
+ * <p>
+ * A call of an old class's member whose descriptor spells the old class ({@code plainCopy()} answering it) goes to the new type with the widened
+ * descriptor when the host declares that. A call of a layer class keeps its descriptor: the layer's classes are never rewritten.
  */
 final class WidenedTypes {
     private static final String FILE = "mc-widened.tsv";
     private static final Map<String, Map<String, String>> BY_SOURCE = new ConcurrentHashMap<>();
+    private static final Map<String, Map<String, String>> HELPERS = new ConcurrentHashMap<>();
+    private static final Map<String, Map<String, String>> KINDS = new ConcurrentHashMap<>();
+    /** The fourth column's value for a row whose new type is a super class every value of which was an instance of the old class. */
+    static final String SUPERCLASS = "superclass";
+    /** The fourth column's value for a row whose new type is a super class that classes other than the old one extend. */
+    static final String CLASS = "class";
 
     private WidenedTypes() {}
 
     /** Old class -> interface, for the stages on the way from {@code source} to the host. */
     static Map<String, String> of(String source) {
-        return BY_SOURCE.computeIfAbsent(source, s -> {
-            Map<String, String> out = new LinkedHashMap<>();
-            for (ForwardStage stage : ForwardStage.chainFrom(s)) {
-                try (InputStream in = stage.open(FILE)) {
-                    if (in == null) continue;
-                    for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
-                        if (l.isBlank() || l.startsWith("#")) continue;
-                        String[] c = l.split("\t");
-                        if (c.length < 2) throw new IllegalStateException("Bad row in " + stage.resource(FILE) + ": " + l);
-                        out.put(c[0].strip(), c[1].strip());
-                    }
-                } catch (IOException e) {
-                    throw new IllegalStateException("Corrupt table " + stage.resource(FILE), e);
+        return BY_SOURCE.computeIfAbsent(source, s -> read(s, 1));
+    }
+
+    /** Old class -> helper class for its instance members (the optional third column), for the stages on the way from {@code source} to the host. */
+    static Map<String, String> helpersOf(String source) {
+        return HELPERS.computeIfAbsent(source, s -> read(s, 2));
+    }
+
+    private static Map<String, String> read(String s, int column) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (ForwardStage stage : ForwardStage.chainFrom(s)) {
+            try (InputStream in = stage.open(FILE)) {
+                if (in == null) continue;
+                for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                    if (l.isBlank() || l.startsWith("#")) continue;
+                    String[] c = l.split("\t");
+                    if (c.length < 2) throw new IllegalStateException("Bad row in " + stage.resource(FILE) + ": " + l);
+                    if (c.length > column && !c[column].isBlank()) out.put(c[0].strip(), c[column].strip());
                 }
+            } catch (IOException e) {
+                throw new IllegalStateException("Corrupt table " + stage.resource(FILE), e);
             }
-            return Map.copyOf(out);
-        });
+        }
+        return Map.copyOf(out);
+    }
+
+    /** Old class -> kind (the optional fourth column: {@link #SUPERCLASS}), for the stages on the way from {@code source} to the host. */
+    static Map<String, String> kindsOf(String source) {
+        return KINDS.computeIfAbsent(source, s -> read(s, 3));
     }
 
     static int apply(ClassNode node, String source, Mc1201Hierarchy h) {
-        return apply(node, of(source), h);
+        return apply(node, of(source), helpersOf(source), kindsOf(source), h);
     }
 
     static int apply(ClassNode node, Map<String, String> widened, Mc1201Hierarchy h) {
+        return apply(node, widened, Map.of(), Map.of(), h);
+    }
+
+    static int apply(ClassNode node, Map<String, String> widened, Map<String, String> helpers, Mc1201Hierarchy h) {
+        return apply(node, widened, helpers, Map.of(), h);
+    }
+
+    static int apply(ClassNode node, Map<String, String> widened, Map<String, String> helpers, Map<String, String> kinds, Mc1201Hierarchy h) {
         if (widened.isEmpty() || !mentions(node, widened)) return 0;
         int n = 0;
         for (FieldNode f : node.fields) {
@@ -83,7 +124,9 @@ final class WidenedTypes {
             for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof TypeInsnNode t) {
                     // new: the class itself; instanceof: the honest question (a BehaviorBuilder task is no Behavior and has none of its members)
-                    if (t.getOpcode() == Opcodes.NEW || t.getOpcode() == Opcodes.INSTANCEOF) continue;
+                    if (t.getOpcode() == Opcodes.NEW) continue;
+                    // a super class every value of which was one (1.18.2's BaseComponent): the question is the same
+                    if (t.getOpcode() == Opcodes.INSTANCEOF && !SUPERCLASS.equals(kinds.get(t.desc))) continue;
                     String to = internal(t.desc, widened);
                     if (!to.equals(t.desc)) {
                         t.desc = to;
@@ -91,10 +134,22 @@ final class WidenedTypes {
                     }
                 } else if (insn instanceof MethodInsnNode call) {
                     String to = widened.get(call.owner);
-                    if (to != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL && hostDeclares(to, call.name + call.desc, false, h)) {
+                    boolean superclass = to != null && (SUPERCLASS.equals(kinds.get(call.owner)) || CLASS.equals(kinds.get(call.owner)));
+                    String wide = desc(call.desc, widened);
+                    if (to != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL && (hostDeclares(to, call.name + call.desc, false, h)
+                            || (!wide.equals(call.desc) && hostDeclares(to, call.name + wide, false, h)))) {
+                        // also a member whose descriptor spells the old class (plainCopy() answering it): the host's form with the new type
+                        if (!hostDeclares(to, call.name + call.desc, false, h)) call.desc = wide;
                         call.owner = to;
-                        call.itf = true;
-                        call.setOpcode(Opcodes.INVOKEINTERFACE);
+                        call.itf = !superclass;
+                        call.setOpcode(superclass ? Opcodes.INVOKEVIRTUAL : Opcodes.INVOKEINTERFACE);
+                        n++;
+                    } else if (to != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL && helpers.containsKey(call.owner)) {
+                        // a member of a class widened to Object: the helper takes any receiver (a 1.21.1 screen that was a GuiComponent in 1.19.2)
+                        call.desc = "(Ljava/lang/Object;" + desc(call.desc, widened).substring(1);
+                        call.owner = helpers.get(call.owner);
+                        call.itf = false;
+                        call.setOpcode(Opcodes.INVOKESTATIC);
                         n++;
                     } else if (to != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
                         // a member only the old class has: its receiver may now be typed as the interface
@@ -131,7 +186,7 @@ final class WidenedTypes {
                             String td = desc(t.getDescriptor(), widened);
                             if (!td.equals(t.getDescriptor())) indy.bsmArgs[i] = Type.getMethodType(td);
                         } else if (a instanceof Handle hd) {
-                            Handle to = handle(hd, widened, h);
+                            Handle to = handle(hd, widened, helpers, kinds, h);
                             if (to != hd) {
                                 indy.bsmArgs[i] = to;
                                 n++;
@@ -163,10 +218,15 @@ final class WidenedTypes {
         m.maxLocals = next;
     }
 
-    private static Handle handle(Handle hd, Map<String, String> widened, Mc1201Hierarchy h) {
+    private static Handle handle(Handle hd, Map<String, String> widened, Map<String, String> helpers, Map<String, String> kinds, Mc1201Hierarchy h) {
         String to = widened.get(hd.getOwner());
+        String helper = helpers.get(hd.getOwner());
+        if (helper != null && hd.getTag() == Opcodes.H_INVOKEVIRTUAL) {
+            return new Handle(Opcodes.H_INVOKESTATIC, helper, hd.getName(), "(Ljava/lang/Object;" + desc(hd.getDesc(), widened).substring(1), false);
+        }
         if (to != null && hd.getTag() == Opcodes.H_INVOKEVIRTUAL && hostDeclares(to, hd.getName() + hd.getDesc(), false, h)) {
-            return new Handle(Opcodes.H_INVOKEINTERFACE, to, hd.getName(), hd.getDesc(), true);
+            return SUPERCLASS.equals(kinds.get(hd.getOwner())) || CLASS.equals(kinds.get(hd.getOwner())) ? new Handle(Opcodes.H_INVOKEVIRTUAL, to, hd.getName(), hd.getDesc(), false)
+                    : new Handle(Opcodes.H_INVOKEINTERFACE, to, hd.getName(), hd.getDesc(), true);
         }
         if (!legacyOwner(hd.getOwner(), h)) return hd;
         boolean field = hd.getTag() <= Opcodes.H_PUTSTATIC;
@@ -175,11 +235,16 @@ final class WidenedTypes {
         return new Handle(hd.getTag(), hd.getOwner(), hd.getName(), d, hd.isInterface());
     }
 
-    /** A class of a legacy jar (this one or a peer), or one nobody knows: not Minecraft's (also one 1.21.1 removed), not the JDK's. */
+    /** A layer class: the layer's classes are never rewritten, so a call of one keeps its descriptor. */
+    static boolean layerOwner(String owner) {
+        return owner.startsWith("org/kylepitcock/legacyconnector/") || owner.startsWith("legacyconnector/");
+    }
+
+    /** A class of a legacy jar (this one or a peer), or one nobody knows: not Minecraft's (also one 1.21.1 removed), not the JDK's, not the layer's. */
     private static boolean legacyOwner(String owner, Mc1201Hierarchy h) {
         // a Minecraft class 1.21.1 no longer has (1.19.2's RunIf) is no mod class: its table rows key on the old descriptor
         return !owner.startsWith("[") && !owner.startsWith("java/") && !owner.startsWith("javax/") && !owner.startsWith("net/minecraft/")
-                && !owner.startsWith("com/mojang/") && !h.isMinecraft(owner);
+                && !owner.startsWith("com/mojang/") && !layerOwner(owner) && !h.isMinecraft(owner);
     }
 
     /** A Minecraft class on the way up from {@code owner} declares the member ({@code name+desc} or {@code name:desc}) with exactly this descriptor. */

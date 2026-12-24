@@ -4,6 +4,7 @@ not look for (it knows the 1.20.1 -> 1.21.1 changes). Counts files and jars per 
 
 usage: python -I data1192_extra.py <jar-dir> [--json out.json]
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, json, pathlib, re, sys, zipfile
 
 CHECKS = {

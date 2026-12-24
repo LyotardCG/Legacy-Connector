@@ -5,6 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
+import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -31,7 +32,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.compat.srparasites.SrpStationary1
  * aiStep -> onLivingUpdate, the server AI step -> the legacy task lists and updateAITasks, ...).
  */
 public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.kylepitcock.legacyconnector.core.LimbSwing.Touch, IEntityAdditionalSpawnData, net.minecraft.world.entity.monster.RangedAttackMob,
-        net.minecraft.world.entity.PlayerRideableJumping {
+        net.minecraft.world.entity.PlayerRideableJumping, net.minecraft.world.entity.OwnableEntity {
     static final EntityDataAccessor<CompoundTag> DATA = SynchedEntityData.defineId(MobHost1122.class, EntityDataSerializers.COMPOUND_TAG);
 
     private Entity legacy;
@@ -265,11 +266,15 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
             if (!level().isClientSide()) discard();
             return;
         }
+        var ticking = legacy;
+        ticking.mcc$beginTick();
         try {
             legacy.onUpdate();
             failedTicks = 0;
         } catch (RuntimeException | LinkageError e) {
             if (Hosts1122.tickFailed(this, legacy.getClass(), e, ++failedTicks)) discard();
+        } finally {
+            ticking.mcc$endTick();
         }
         parts.follow();
         if (!level().isClientSide()) {
@@ -310,6 +315,8 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public void mcc$superAiStep() {
         super.aiStep();
+        // 1.12 counted the interpolation steps down in onLivingUpdate; the modern entity counts its own
+        if (legacy instanceof EntityLiving l && !HookState1122.customLerp(legacy)) l.newPosRotationIncrements = lerpSteps;
     }
 
     @Override
@@ -644,7 +651,10 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
-        else super.lerpTo(x, y, z, yaw, pitch, steps, false);
+        else {
+            if (legacy instanceof EntityLiving l) l.mcc$interpolateTo(x, y, z, yaw, pitch, steps);
+            super.lerpTo(x, y, z, yaw, pitch, steps, false);
+        }
     }
 
     @Override
@@ -736,6 +746,66 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public int mcc$superArmorValue() {
         return super.getArmorValue();
+    }
+
+    /**
+     * A legacy entity that keeps its equipment itself (overrides {@code getItemStackFromSlot}, e.g. a mannequin holding a suit in its own
+     * list) answers for its slots: vanilla's equipment sync to the clients, the armour value and the armour layers read getItemBySlot,
+     * as 1.12's EntityLivingBase.onUpdate read getItemStackFromSlot to send SPacketEntityEquipment. Without this the client copy never
+     * got the stacks and drew the entity bare.
+     */
+    @Override
+    public net.minecraft.world.item.ItemStack getItemBySlot(net.minecraft.world.entity.EquipmentSlot slot) {
+        EntityLivingBase l = living();
+        if (l != null && !inEquipment
+                && Hosts1122.overrides(legacy.getClass(), "getItemStackFromSlot", legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.class)) {
+            inEquipment = true;
+            try {
+                return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(l.getItemStackFromSlot(EntityLivingBase.mcc$slot(slot)));
+            } catch (RuntimeException e) {
+                Hosts1122.failed(legacy.getClass(), "getItemStackFromSlot", e);
+            } finally {
+                inEquipment = false;
+            }
+        }
+        return super.getItemBySlot(slot);
+    }
+
+    /** The other half: equipment set by vanilla (the client's equipment packet, commands, dispensers) goes to a legacy setItemStackToSlot override. */
+    @Override
+    public void setItemSlot(net.minecraft.world.entity.EquipmentSlot slot, net.minecraft.world.item.ItemStack stack) {
+        EntityLivingBase l = living();
+        if (l != null && !inEquipment
+                && Hosts1122.overrides(legacy.getClass(), "setItemStackToSlot", legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.class,
+                        legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class)) {
+            inEquipment = true;
+            try {
+                l.setItemStackToSlot(EntityLivingBase.mcc$slot(slot), org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack));
+                return;
+            } catch (RuntimeException e) {
+                Hosts1122.failed(legacy.getClass(), "setItemStackToSlot", e);
+            } finally {
+                inEquipment = false;
+            }
+        }
+        super.setItemSlot(slot, stack);
+    }
+
+    /** Set while a legacy equipment override runs: its super call (the shim's slot view) reaches the host's own slots. */
+    private boolean inEquipment;
+
+    /**
+     * Runs the shim's own slot access (the {@code super} of a legacy {@code getItemStackFromSlot}/{@code setItemStackToSlot}) on the host's
+     * own slots: the override must not be asked again, or a legacy override that calls super for a slot it does not keep would recurse.
+     */
+    public <T> T mcc$ownSlots(java.util.function.Supplier<T> access) {
+        boolean was = inEquipment;
+        inEquipment = true;
+        try {
+            return access.get();
+        } finally {
+            inEquipment = was;
+        }
     }
 
     @Override
@@ -1031,6 +1101,8 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     @Override
     public void mcc$setSize(float width, float height) {
+        // still in the legacy entity's constructor: its size is its type's (spawn room checks read the type)
+        if (legacy == null) org.kylepitcock.legacyconnector.core.host.LegacyTypeSize.constructed(getType(), width, height);
         if (width == this.width && height == this.height) return;
         this.width = width;
         this.height = height;
@@ -1053,6 +1125,22 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
             legacy.mcc$writeEntityToNBT(new NBTTagCompound(tag));
             legacy.mcc$writeCaps(new NBTTagCompound(tag));
         }, legacy, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(getType()), blockPosition().toShortString());
+        // a legacy owned entity (tameable) also exposes its owner the modern way: "Owner" as a UUID int array, as vanilla tameables save it
+        UUID owner = getOwnerUUID();
+        if (owner != null && !tag.contains("Owner")) tag.putUUID("Owner", owner);
+    }
+
+    /** {@code /execute on owner}, owner checks of vanilla code: the owner of a legacy {@code IEntityOwnable} (tamed animals). */
+    @Override
+    public UUID getOwnerUUID() {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.IEntityOwnable owned) {
+            try {
+                return owned.getOwnerId();
+            } catch (RuntimeException | LinkageError e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -1115,6 +1203,37 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     }
 
     @Override
+    public boolean shouldBlockExplode(net.minecraft.world.level.Explosion explosion, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state, float power) {
+        Boolean own = HostForwards1122.explosionDestroys(legacy, explosion, pos, state, power);
+        return own != null ? own : super.shouldBlockExplode(explosion, level, pos, state, power);
+    }
+
+    @Override
+    public float getBlockExplosionResistance(net.minecraft.world.level.Explosion explosion, net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.material.FluidState fluid, float resistance) {
+        Float own = HostForwards1122.explosionResistance(legacy, explosion, pos, state);
+        return own != null ? own : super.getBlockExplosionResistance(explosion, level, pos, state, fluid, resistance);
+    }
+
+    @Override
+    public boolean isControlledByLocalInstance() {
+        Boolean here = HostForwards1122.steeredHere(legacy);
+        return here != null ? here : super.isControlledByLocalInstance();
+    }
+
+    @Override
+    public boolean is(net.minecraft.world.entity.Entity other) {
+        return super.is(other) || HostForwards1122.sameEntity(legacy, other);
+    }
+
+    @Override
+    protected boolean canRide(net.minecraft.world.entity.Entity vehicle) {
+        Boolean rides = HostForwards1122.canRide(legacy, vehicle);
+        return rides != null ? rides && super.canRide(vehicle) : super.canRide(vehicle);
+    }
+
+    @Override
     protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
         Boolean fits = HostForwards1122.canFit(legacy, passenger);
         return fits != null ? fits : super.canAddPassenger(passenger);
@@ -1145,6 +1264,52 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
         return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
+    }
+
+    @Override
+    public boolean isAttackable() {
+        Boolean answer = HostForwards1122.attackable(legacy);
+        return answer != null ? answer : super.isAttackable();
+    }
+
+    @Override
+    public boolean ignoreExplosion() {
+        Boolean answer = HostForwards1122.immuneToExplosions(legacy);
+        return answer != null ? answer : super.ignoreExplosion();
+    }
+
+    @Override
+    public boolean isInvulnerable() {
+        Boolean answer = HostForwards1122.invulnerableFlag(legacy);
+        return answer != null ? answer : super.isInvulnerable();
+    }
+
+    @Override
+    public net.minecraft.world.level.material.PushReaction getPistonPushReaction() {
+        var answer = HostForwards1122.pushReaction(legacy);
+        return answer != null ? answer : super.getPistonPushReaction();
+    }
+
+    @Override
+    public boolean canCollideWith(net.minecraft.world.entity.Entity other) {
+        return super.canCollideWith(other) || !isPassengerOfSameVehicle(other) && HostForwards1122.collidesWith(legacy, other);
+    }
+
+    @Override
+    protected boolean shouldDropLoot() {
+        Boolean answer = HostForwards1122.dropsLoot(legacy);
+        return answer != null ? answer : super.shouldDropLoot();
+    }
+
+    @Override
+    public boolean isAffectedByPotions() {
+        Boolean answer = HostForwards1122.hitByPotions(legacy);
+        return answer != null ? answer : super.isAffectedByPotions();
+    }
+
+    @Override
+    protected void pushEntities() {
+        if (!HostForwards1122.pushesEntities(legacy)) super.pushEntities();
     }
 
     // ------------------------------------------------------------------ Entity hooks the modern movement code reaches

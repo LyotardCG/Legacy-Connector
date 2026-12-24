@@ -107,6 +107,7 @@ public class ModelBiped extends ModelBase {
         if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.listed() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.listed()) {
             if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
             mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+            mcc$seedModernPose();
             if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
             return;
         }
@@ -114,7 +115,40 @@ public class ModelBiped extends ModelBase {
         final boolean heroPoses = org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.poseHooks();
         if (heroPoses) org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAnglesPre(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
         mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+        mcc$seedModernPose();
         if (heroPoses) org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAngles(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+    }
+
+    /**
+     * While armor is drawn on a wearer the six main parts take the wearer's modern pose (LegacyArmorPose draws them so), but a model that
+     * copies the main parts' fields onto parts of its own after posing (Fisk's multi-layer suit: {@code sync()} copies rotation points and angles
+     * onto the second-layer parts) would copy the legacy pose: arms through the suit, no crouch. The fields hold the modern pose from here on.
+     */
+    private void mcc$seedModernPose() {
+        if (org.kylepitcock.legacyconnector.client.LegacyArmorPose.modernOf(bipedHead) == null) return;
+        mcc$seed(bipedHead);
+        mcc$seed(bipedBody);
+        mcc$seed(bipedRightArm);
+        mcc$seed(bipedLeftArm);
+        mcc$seed(bipedRightLeg);
+        mcc$seed(bipedLeftLeg);
+        bipedHeadwear.rotationPointX = bipedHead.rotationPointX;
+        bipedHeadwear.rotationPointY = bipedHead.rotationPointY;
+        bipedHeadwear.rotationPointZ = bipedHead.rotationPointZ;
+        bipedHeadwear.rotateAngleX = bipedHead.rotateAngleX;
+        bipedHeadwear.rotateAngleY = bipedHead.rotateAngleY;
+        bipedHeadwear.rotateAngleZ = bipedHead.rotateAngleZ;
+    }
+
+    private static void mcc$seed(ModelRenderer part) {
+        var modern = org.kylepitcock.legacyconnector.client.LegacyArmorPose.modernOf(part);
+        if (modern == null) return;
+        part.rotationPointX = modern.x;
+        part.rotationPointY = modern.y;
+        part.rotationPointZ = modern.z;
+        part.rotateAngleX = modern.xRot;
+        part.rotateAngleY = modern.yRot;
+        part.rotateAngleZ = modern.zRot;
     }
 
     /** The vanilla pose alone, without the hooks coremods put around {@link #setRotationAngles}. */

@@ -46,6 +46,17 @@ public final class LegacyResourceConverter {
     /** 1.9 and later: a sounds.json entry without a namespace names a vanilla (minecraft:) sound; before, the mod's own domain. */
     private boolean bareSoundsAreVanilla;
 
+    /** Set for jars before 1.13 ({@link #squareFrames}). */
+    private boolean squareAnimationFrames;
+
+    /**
+     * Jars before 1.13: an animated texture's frames are squares as wide as the image, whatever its .mcmeta says ({@link #squareFrames}).
+     */
+    public LegacyResourceConverter squareAnimationFrames(boolean square) {
+        this.squareAnimationFrames = square;
+        return this;
+    }
+
     /** Set for jars of 1.12.2 and later ({@link #convertSounds}). */
     public LegacyResourceConverter bareSoundsAreVanilla(boolean vanilla) {
         this.bareSoundsAreVanilla = vanilla;
@@ -130,8 +141,12 @@ public final class LegacyResourceConverter {
         } else if (modern.matches("assets/[^/]+/shaders/program/[^/]+\\.(vsh|fsh)")) {
             // GLSL 1.20 post-processing programs in the subset the core profile accepts become #version 150 (else PostShaders1122 skips their chain)
             data = LegacyShaderConverter.toCoreProfile(modern, data);
+        } else if (modern.matches("assets/[^/]+/shaders/(program|post)/[^/]+\\.json")) {
+            // legacy ResourceLocations lowercased their paths: "vertex": "bloomVertexBase" named bloomvertexbase.vsh
+            data = LegacyShaderConverter.lowercaseShaderRefs(modern, data);
         } else if (modern.endsWith(".mcmeta")) {
             data = sanitizeMcmeta(data);
+            if (squareAnimationFrames && modern.endsWith(".png.mcmeta")) data = squareFrames(data);
         } else if (modern.endsWith(".json") && modern.contains("/models/") && !isVanillaShapedModel(data)) {
             // a mod's own data format under models/ (Lycanites Mobs' mob parts: a top-level array): the modern model loader reads every
             // models/**.json as a model and logs an error per file. Staged outside the pack; the legacy resource manager finds it at its original path.
@@ -574,6 +589,26 @@ public final class LegacyResourceConverter {
         }
     }
 
+    /**
+     * Up to 1.12, an animation's frames were squares as wide as the image: the {@code width} and {@code height} an .mcmeta named were
+     * read but never used. Mods wrote them as frame counts ({@code "width":1,"height":5} for a 16x80 strip of five
+     * frames); 1.21 reads them as the frame size in pixels and cut those strips into 1x5 pixel frames, so layered item icons lost their
+     * animated layers. They are dropped, so 1.21 makes the square frames 1.12 made.
+     */
+    static byte[] squareFrames(byte[] data) {
+        try {
+            if (!(JsonParser.parseString(new String(data, StandardCharsets.UTF_8)) instanceof JsonObject root)
+                    || !(root.get("animation") instanceof JsonObject anim) || !(anim.has("width") || anim.has("height"))) {
+                return data;
+            }
+            anim.remove("width");
+            anim.remove("height");
+            return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException e) {
+            return data;
+        }
+    }
+
     private static void dropNullElements(JsonElement e) {
         if (e.isJsonArray()) {
             JsonArray array = e.getAsJsonArray();
@@ -708,6 +743,7 @@ public final class LegacyResourceConverter {
         try {
             JsonElement root = JsonParser.parseString(text);
             fixRefs(root, null);
+            keepTintedWater(root);
             return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
         } catch (RuntimeException e) {
             // a file cut off before its closing brackets (BiblioCraft's models/item/atlascover.json) is closed here
@@ -716,6 +752,7 @@ public final class LegacyResourceConverter {
                 try {
                     JsonElement root = JsonParser.parseString(closed);
                     fixRefs(root, null);
+                    keepTintedWater(root);
                     return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
                 } catch (RuntimeException again) {
                     // not just a missing tail
@@ -822,6 +859,23 @@ public final class LegacyResourceConverter {
 
     /** Key of a converted model json that keeps a parent name no valid id can hold (read by the 1.12.2 runtime's custom model loading). */
     public static final String LEGACY_PARENT = "legacyconnector:legacy_parent";
+
+    /** A model that tints a face of the water texture itself (tintindex) keeps the vanilla grey one: the pre-tinted copy would tint twice. */
+    private static void keepTintedWater(JsonElement root) {
+        if (!(root instanceof JsonObject model) || !(model.get("textures") instanceof JsonObject textures) || !(model.get("elements") instanceof JsonArray elements)) return;
+        for (JsonElement e : elements) {
+            if (!(e instanceof JsonObject element) || !(element.get("faces") instanceof JsonObject faces)) continue;
+            for (var f : faces.entrySet()) {
+                if (!(f.getValue() instanceof JsonObject face) || !face.has("tintindex") || !(face.get("texture") instanceof JsonPrimitive tex)) continue;
+                String ref = tex.getAsString();
+                if (!ref.startsWith("#")) continue;
+                if (textures.get(ref.substring(1)) instanceof JsonPrimitive p && p.isString() && p.getAsString().startsWith("legacyconnector:block/water_")
+                        && p.getAsString().endsWith("_legacy")) {
+                    textures.addProperty(ref.substring(1), "minecraft:" + p.getAsString().substring("legacyconnector:".length(), p.getAsString().length() - "_legacy".length()));
+                }
+            }
+        }
+    }
 
     private static void fixRefs(JsonElement element, String key) {
         if (element instanceof JsonObject obj) {
@@ -979,6 +1033,9 @@ public final class LegacyResourceConverter {
         if (!ns.equals("minecraft")) return ref;
         String path = colon < 0 ? ref : ref.substring(colon + 1);
         path = VanillaTextureRenames.modern(path);
+        // 1.13 made the water textures grey and tints them in code; a legacy model that names them untinted means the 1.12 blue, which the
+        // runtime writes pre-tinted (ModernizedTextures.waterCopies)
+        if (path.equals("block/water_still") || path.equals("block/water_flow") || path.equals("block/water_overlay")) return "legacyconnector:" + path + "_legacy";
         return colon < 0 ? path : "minecraft:" + path;
     }
 

@@ -11,6 +11,7 @@ The static constants (GUI_ICONS_LOCATION...) read through a subclass get mc-fiel
 usage: python tools/dev/gen_gui_rows_1192.py            rewrites the blocks between the BEGIN/END markers in place (mc-calls.tsv, mc-fields.tsv)
        python tools/dev/gen_gui_rows_1192.py --print    prints it
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -64,6 +65,12 @@ MEMBERS = [
     ("blit", f"({P}IIIFFIIII)V", True),
     ("blit", f"({P}IIIIFFIIII)V", True),
     ("blit", f"({P}IIFFIIII)V", True),
+    # private static in 1.16-1.19.2, opened by mods' access transformers (screens and widgets call it through their own class)
+    ("innerBlit", "(Lorg/joml/Matrix4f;IIIIIFFFF)V", True),
+    # its PoseStack form (x1, x2, y1, y2, blitOffset, uWidth, vHeight, u, v, textureWidth, textureHeight), same access
+    ("innerBlit", f"({P}IIIIIIIFFII)V", True),
+    # the matrix-and-buffer gradient (protected static; a screen fills its own position-colour buffer with it)
+    ("fillGradient", "(Lorg/joml/Matrix4f;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/CompatBufferBuilder;IIIIIII)V", True),  # class renames apply first
     ("getBlitOffset", "()I", False),
     ("setBlitOffset", "(I)V", False),
 ]

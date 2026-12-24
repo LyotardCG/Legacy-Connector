@@ -29,8 +29,11 @@ import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 public final class OverrideHooks1201 {
     private OverrideHooks1201() {}
 
-    private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST,
-            EquipmentSlot.HEAD};
+    /** Built on first use: a Minecraft class loaded by this helper's own initialiser could not be mixed into any more (HelperStaticInitTest). */
+    private static final class Slots {
+        static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST,
+                EquipmentSlot.HEAD};
+    }
 
     // ------------------------------------------------------------------ Item.getDefaultAttributeModifiers(EquipmentSlot)
 
@@ -49,7 +52,7 @@ public final class OverrideHooks1201 {
 
     private static ItemAttributeModifiers convertSlots(java.util.function.Function<EquipmentSlot, Multimap<Attribute, AttributeModifier>> source) {
         Map<List<Object>, EnumSet<EquipmentSlot>> slots = new LinkedHashMap<>();
-        for (EquipmentSlot slot : SLOTS) {
+        for (EquipmentSlot slot : Slots.SLOTS) {
             Multimap<Attribute, AttributeModifier> map = source.apply(slot);
             if (map == null) continue;
             for (Map.Entry<Attribute, AttributeModifier> e : map.entries()) {
@@ -61,7 +64,7 @@ public final class OverrideHooks1201 {
         for (Map.Entry<List<Object>, EnumSet<EquipmentSlot>> e : slots.entrySet()) {
             Attribute attribute = (Attribute) e.getKey().get(0);
             AttributeModifier modifier = (AttributeModifier) e.getKey().get(1);
-            if (e.getValue().size() == SLOTS.length) {
+            if (e.getValue().size() == Slots.SLOTS.length) {
                 out.add(HolderCompat.holder(attribute), modifier, EquipmentSlotGroup.ANY);
             } else {
                 for (EquipmentSlot slot : e.getValue()) out.add(HolderCompat.holder(attribute), modifier, EquipmentSlotGroup.bySlot(slot));

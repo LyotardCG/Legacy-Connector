@@ -32,6 +32,20 @@ public class FurnaceRecipes {
 
     @SuppressWarnings("unchecked")
     public void addSmeltingRecipe(ItemStack input, ItemStack output, float xp) {
+        getSmeltingList();
+        // a mod smelting an input a vanilla entry takes (same item, same damage) to another result replaces that entry, as the id-keyed map of 1.4.7
+        // did (RedPower's Stone -> Stone Wafer over the Smooth Stone the host smelts): the vanilla entry counts as removed, so its modern recipes go
+        if (input.getItem() != null) {
+            synchronized (vanilla) {
+                for (Object key : new java.util.ArrayList<>(vanilla)) {
+                    ItemStack k = (ItemStack) key;
+                    if (k.getItem() != input.getItem() || k.getItemDamage() != input.getItemDamage() || !smeltingList.containsKey(key)) continue;
+                    ItemStack was = vanillaResult.get(key);
+                    if (was != null && was.getItem() == output.getItem() && was.getItemDamage() == output.getItemDamage()) continue;
+                    smeltingList.remove(key);
+                }
+            }
+        }
         smeltingList.put(input, output);
         if (input.getItem() != null && input.getItemDamage() != 32767) {
             metaSmeltingList.put(java.util.Arrays.asList(legacyconnector.v1_6_4.net.minecraft.util.Ids.itemId(input.getItem()), input.getItemDamage()), output);
@@ -47,7 +61,9 @@ public class FurnaceRecipes {
             Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
             if (!func_151397_a(input, (ItemStack) e.getKey())) continue;
             // a vanilla entry: once a server runs the recipe manager decides (a data pack may have removed or changed it)
-            if (vanilla.contains(e.getKey()) && net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != null) return mcc$modernResult(input);
+            if (vanilla.contains(e.getKey()) && net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != null) {
+                return mcc$changed(e.getKey(), e.getValue()) ? (ItemStack) e.getValue() : mcc$modernResult(input);
+            }
             // a data pack or KubeJS changed or removed the translated recipe: the recipe manager decides
             if (RecipeBridge.replacementOf(e.getKey()) != null) return mcc$modernResult(input);
             return (ItemStack) e.getValue();
@@ -94,6 +110,8 @@ public class FurnaceRecipes {
 
     /** The input keys of the vanilla entries (modern recipes already, so never translated again). */
     private final java.util.Set<Object> vanilla = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** The result each vanilla entry was seeded with, so a mod writing another result for a vanilla input is noticed. */
+    private final java.util.Map<Object, ItemStack> vanillaResult = new java.util.IdentityHashMap<>();
     private final java.util.concurrent.atomic.AtomicBoolean seeded = new java.util.concurrent.atomic.AtomicBoolean();
 
     /**
@@ -125,6 +143,7 @@ public class FurnaceRecipes {
                     smeltingList.put(in, out);
                     experienceList.put(out, Float.parseFloat(r[6]));
                     vanilla.add(in);
+                    vanillaResult.put(in, out);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     // an entry the host cannot resolve is left out
                 }
@@ -158,10 +177,86 @@ public class FurnaceRecipes {
                 smeltingList.put(in, out);
                 experienceList.put(out, e.experience());
                 vanilla.add(in);
+                vanillaResult.put(in, out);
             }
         } catch (RuntimeException | LinkageError e) {
             // without the vanilla pack the 1.7.10 entries stay
         }
+    }
+
+    /** Whether a mod gave the vanilla entry {@code key} another result than it was seeded with. */
+    private boolean mcc$changed(Object key, Object value) {
+        ItemStack was = vanillaResult.get(key);
+        if (was == null || value == was) return false;
+        if (!(value instanceof ItemStack now)) return true;
+        return now.getItem() != was.getItem() || now.getItemDamage() != was.getItemDamage() || ItemStack.mcc$get$stackSize(now) != ItemStack.mcc$get$stackSize(was);
+    }
+
+    /** A vanilla input a mod gave another result: the vanilla pack's smelting inputs the key took, and the new result (modern). */
+    public record ChangedVanilla(java.util.Set<String> inputs, String result, int count, float experience) {}
+
+    /**
+     * The modern items of the vanilla entries mods removed from the list (1.7.10 mods took vanilla smelting results out this way and expected
+     * the input not to smelt any more): the ids of the vanilla pack's smelting inputs each removed key took. Inputs whose result a mod changed
+     * are in it too (their vanilla recipes give way to {@link #mcc$changedVanilla}). Empty when nothing was removed or changed.
+     */
+    public java.util.Set<String> mcc$removedVanillaInputs() {
+        java.util.List<Object> removed = new java.util.ArrayList<>();
+        java.util.Map<Object, Object> changed = new java.util.IdentityHashMap<>();
+        mcc$vanillaEdits(removed, changed);
+        removed.addAll(changed.keySet());
+        return mcc$modernInputs(removed);
+    }
+
+    /** The vanilla inputs whose result a mod changed (writing another result for the vanilla key), grouped per key. */
+    public java.util.List<ChangedVanilla> mcc$changedVanilla() {
+        java.util.Map<Object, Object> changed = new java.util.IdentityHashMap<>();
+        mcc$vanillaEdits(new java.util.ArrayList<>(), changed);
+        java.util.List<ChangedVanilla> out = new java.util.ArrayList<>();
+        for (var e : changed.entrySet()) {
+            if (!(e.getValue() instanceof ItemStack result) || result.getItem() == null) continue;
+            net.minecraft.world.item.ItemStack modern = ItemStack.mcc$toModern(result);
+            if (modern.isEmpty()) continue;
+            java.util.Set<String> inputs = mcc$modernInputs(java.util.List.of(e.getKey()));
+            if (inputs.isEmpty()) continue;
+            Object xp = experienceList.get(result);
+            out.add(new ChangedVanilla(inputs, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(modern.getItem()).toString(), modern.getCount(),
+                    xp instanceof Float f ? f : 0.0F));
+        }
+        out.sort(java.util.Comparator.comparing(c -> c.inputs().toString()));
+        return out;
+    }
+
+    private void mcc$vanillaEdits(java.util.List<Object> removed, java.util.Map<Object, Object> changed) {
+        getSmeltingList();
+        java.util.Map<Object, Object> now = new java.util.IdentityHashMap<>();
+        synchronized (vanilla) {
+            for (Object o : new java.util.ArrayList<>(smeltingList.entrySet())) {
+                Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
+                now.put(e.getKey(), e.getValue());
+            }
+            for (Object key : vanilla) {
+                if (!now.containsKey(key)) removed.add(key);
+                else if (mcc$changed(key, now.get(key))) changed.put(key, now.get(key));
+            }
+        }
+    }
+
+    /** The ids of the vanilla pack's smelting inputs that the legacy {@code keys} take. */
+    private java.util.Set<String> mcc$modernInputs(java.util.List<Object> keys) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        if (keys.isEmpty()) return out;
+        for (var e : org.kylepitcock.legacyconnector.core.ModernSmelting.entries()) {
+            ItemStack in = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(e.input()));
+            if (in == null || in.getItem() == null) continue;
+            for (Object key : keys) {
+                if (func_151397_a(in, (ItemStack) key)) {
+                    out.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.input()).toString());
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     private static ItemStack mcc$stack(String kind, String field, int damage) throws ReflectiveOperationException {

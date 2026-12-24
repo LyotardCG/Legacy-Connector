@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
  * button is drawn while it is hovered or focused, as 1.19.2's {@code Button.renderButton} did.
  */
 public class LegacyButton1192 extends Button {
-    private final LegacyButtonOnTooltip onTooltip;
+    private LegacyButtonOnTooltip onTooltip;
 
     public LegacyButton1192(int x, int y, int width, int height, Component message, OnPress onPress, LegacyButtonOnTooltip onTooltip) {
         super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
@@ -24,6 +24,11 @@ public class LegacyButton1192 extends Button {
 
     public LegacyButtonOnTooltip legacyTooltip() {
         return onTooltip;
+    }
+
+    /** {@code button.onTooltip = callback} of a mod (Gui1192Widgets.setOnTooltip). */
+    void setLegacyTooltip(LegacyButtonOnTooltip onTooltip) {
+        this.onTooltip = onTooltip;
     }
 
     @Override

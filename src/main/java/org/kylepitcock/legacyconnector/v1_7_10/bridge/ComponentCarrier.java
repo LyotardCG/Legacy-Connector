@@ -40,6 +40,11 @@ public final class ComponentCarrier {
             DataComponents.ENTITY_DATA, DataComponents.REPAIR_COST, DataComponents.UNBREAKABLE);
     private static final AtomicInteger FAILURES = new AtomicInteger();
 
+    /** Whether a component holds what a 1.7.10 stack kept in its tag (the vanilla components carried or mirrored there, or the custom data). */
+    static boolean fromLegacyTag(DataComponentType<?> type) {
+        return type == DataComponents.CUSTOM_DATA || VANILLA.contains(type);
+    }
+
     private ComponentCarrier() {}
 
     /** Whether a component type outside {@link #VANILLA} is another mod's (built-in registry: the answer never changes). */
@@ -68,6 +73,9 @@ public final class ComponentCarrier {
             if (id != null) FOREIGN.put(type, foreign); // a type not registered yet is asked again
             return foreign;
         }
+        // mirrored as the legacy Explosion / Fireworks keys (FireworkTags) on the vanilla star and rocket
+        if (type == DataComponents.FIREWORK_EXPLOSION) return !stack.is(net.minecraft.world.item.Items.FIREWORK_STAR);
+        if (type == DataComponents.FIREWORKS) return !stack.is(net.minecraft.world.item.Items.FIREWORK_ROCKET);
         // what the legacy tag itself holds stays the legacy tag's: mirrored enchantments, a written book's pages
         if (type == DataComponents.ENCHANTMENTS) return !hasKey(stack, "ench");
         if (type == DataComponents.STORED_ENCHANTMENTS) return !hasKey(stack, "StoredEnchantments");

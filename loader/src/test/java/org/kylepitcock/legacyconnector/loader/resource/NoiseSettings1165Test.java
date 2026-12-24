@@ -113,6 +113,107 @@ class NoiseSettings1165Test {
     }
 
     @Test
+    void aModStructureStartedByBiomesGetsTheirTagWhateverTheDimensionLists() {
+        Map<String, byte[]> m = jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}");
+        // the dimension's settings list no structure (the mod adds its own in code at world load); the biome starts the mod's structure
+        m.put("data/m/worldgen/biome/sandy.json", SANDY.replace("{\"depth\"", "{\"starts\":[\"m:configured_tower\"],\"depth\"")
+                .getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, stats);
+        JsonObject tag = json(out.get("data/m/tags/worldgen/biome/has_structure/configured_tower.json"));
+        JsonObject entry = tag.getAsJsonArray("values").get(0).getAsJsonObject();
+        assertEquals("m:sandy", entry.get("id").getAsString());
+        assertFalse(entry.get("required").getAsBoolean());
+        assertFalse(tag.get("replace").getAsBoolean());
+        assertEquals(1, stats.counts.get("structure_starts_tagged_mod"));
+    }
+
+    @Test
+    void aModGeneratorsOwnStructureSettingsGiveTheirGridsToo() {
+        Map<String, byte[]> m = new java.util.LinkedHashMap<>();
+        m.put("data/m/dimension/hive.json", ("{\"type\":\"m:hive\",\"generator\":{\"type\":\"m:own_generator\",\"biome_source\":{\"type\":\"m:source\"},"
+                + "\"settings\":{\"structures\":{\"m:cave_room\":{\"spacing\":3,\"separation\":1,\"salt\":722299384}}}}}").getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/sandy.json", SANDY.replace("{\"depth\"", "{\"starts\":[\"m:cave_room\"],\"depth\"")
+                .getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, new DataConverter1201.Stats());
+        JsonObject placement = json(out.get("data/m/worldgen/structure_set/cave_room.json")).getAsJsonObject("placement");
+        assertEquals(3, placement.get("spacing").getAsInt());
+        assertEquals(1, placement.get("separation").getAsInt());
+        // the mod's generator settings stay as they were
+        assertTrue(new String(out.get("data/m/dimension/hive.json"), StandardCharsets.UTF_8).contains("m:own_generator"));
+    }
+
+    @Test
+    void aModGeneratorsOwnStructuresFieldGivesItsGrids() {
+        Map<String, byte[]> m = new java.util.LinkedHashMap<>();
+        m.put("data/m/dimension/hive.json", ("{\"type\":\"m:hive\",\"generator\":{\"type\":\"m:own_generator\",\"biome_source\":{\"type\":\"m:source\"},"
+                + "\"structures\":{\"structures\":{\"m:stream\":{\"spacing\":8,\"separation\":6,\"salt\":938497222}}}}}").getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/sandy.json", SANDY.replace("{\"depth\"", "{\"starts\":[\"m:stream\"],\"depth\"")
+                .getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, new DataConverter1201.Stats());
+        assertEquals(8, json(out.get("data/m/worldgen/structure_set/stream.json")).getAsJsonObject("placement").get("spacing").getAsInt());
+    }
+
+    @Test
+    void aModStructureGridInTheDimensionSettingsBecomesItsStructureSet() {
+        Map<String, byte[]> m = jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}");
+        m.put("data/m/worldgen/noise_settings/other.json", SETTINGS.replace("\"structures\":{\"structures\":{}}",
+                "\"structures\":{\"structures\":{\"m:tower\":{\"spacing\":20,\"separation\":6,\"salt\":1637078000},"
+                        + "\"m:unstarted\":{\"spacing\":9,\"separation\":2,\"salt\":5}}}").getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/sandy.json", SANDY.replace("{\"depth\"", "{\"starts\":[\"m:tower\"],\"depth\"")
+                .getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, new DataConverter1201.Stats());
+        JsonObject set = json(out.get("data/m/worldgen/structure_set/tower.json"));
+        assertEquals("m:tower", set.getAsJsonArray("structures").get(0).getAsJsonObject().get("structure").getAsString());
+        JsonObject placement = set.getAsJsonObject("placement");
+        assertEquals("minecraft:random_spread", placement.get("type").getAsString());
+        assertEquals(20, placement.get("spacing").getAsInt());
+        assertEquals(6, placement.get("separation").getAsInt());
+        assertEquals(1637078000, placement.get("salt").getAsInt());
+        // a grid for a structure no biome starts under that id: no set
+        assertNull(out.get("data/m/worldgen/structure_set/unstarted.json"));
+    }
+
+    @Test
+    void aDimensionsOwnGridsForVanillaStructuresAreWrittenBesideIt() {
+        Map<String, byte[]> m = jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}");
+        m.put("data/m/worldgen/noise_settings/other.json", SETTINGS.replace("\"structures\":{\"structures\":{}}",
+                "\"structures\":{\"stronghold\":{\"distance\":0,\"spread\":0,\"count\":0},\"structures\":{"
+                        + "\"minecraft:monument\":{\"spacing\":10,\"separation\":5,\"salt\":10387313},"
+                        + "\"minecraft:village\":{\"spacing\":32,\"separation\":8,\"salt\":10387312},"
+                        + "\"m:tower\":{\"spacing\":20,\"separation\":6,\"salt\":1}}}").getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, stats);
+        JsonObject grids = json(out.get("data/m/" + NoiseSettings1165.VANILLA_GRIDS_FOLDER + "/other.json"));
+        assertEquals(10, grids.getAsJsonObject("minecraft:monument").get("spacing").getAsInt());
+        assertEquals(5, grids.getAsJsonObject("minecraft:monument").get("separation").getAsInt());
+        assertEquals(0, grids.getAsJsonObject("minecraft:stronghold").get("count").getAsInt());
+        // 1.16's own village grid keeps 1.21's; a mod structure's grid is written as given (its set may have another dimension's grid)
+        assertNull(grids.get("minecraft:village"));
+        assertEquals(20, grids.getAsJsonObject("m:tower").get("spacing").getAsInt());
+        // settings that keep every 1.16 grid write nothing
+        assertNull(NoiseSettings1165.applyAll(jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}"), new DataConverter1201.Stats())
+                .get("data/m/" + NoiseSettings1165.VANILLA_GRIDS_FOLDER + "/other.json"));
+    }
+
+    @Test
+    void erodedBadlandsAndFrozenOceanBiomesJoinTheSurfaceExtensionTags() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/biome/hoodoos.json", "{\"depth\":0.1,\"scale\":0.2,\"surface_builder\":\"minecraft:eroded_badlands\"}".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/icy.json", ("{\"depth\":-1.0,\"scale\":0.1,\"surface_builder\":{\"type\":\"minecraft:frozen_ocean\",\"config\":{"
+                + "\"top_material\":{\"Name\":\"minecraft:grass_block\"},\"under_material\":{\"Name\":\"minecraft:dirt\"},"
+                + "\"underwater_material\":{\"Name\":\"minecraft:gravel\"}}}}").getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/sandy.json", SANDY.getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = NoiseSettings1165.applyAll(m, new DataConverter1201.Stats());
+        JsonObject eroded = json(out.get("data/legacyconnector/tags/worldgen/biome/surface_1165/eroded_badlands.json"));
+        assertEquals(1, eroded.getAsJsonArray("values").size());
+        assertEquals("m:hoodoos", eroded.getAsJsonArray("values").get(0).getAsJsonObject().get("id").getAsString());
+        assertFalse(eroded.getAsJsonArray("values").get(0).getAsJsonObject().get("required").getAsBoolean());
+        JsonObject frozen = json(out.get("data/legacyconnector/tags/worldgen/biome/surface_1165/frozen_ocean.json"));
+        assertEquals("m:icy", frozen.getAsJsonArray("values").get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    @Test
     void badlandsBuilderKeepsItsBands() {
         Map<String, byte[]> m = jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}");
         m.put("data/m/worldgen/biome/sandy.json", "{\"depth\":0.1,\"scale\":0.2,\"surface_builder\":\"minecraft:badlands\"}".getBytes(StandardCharsets.UTF_8));
@@ -157,5 +258,21 @@ class NoiseSettings1165Test {
         Map<String, byte[]> out = NoiseSettings1165.applyAll(m, stats);
         assertArrayEquals(SETTINGS.getBytes(StandardCharsets.UTF_8), out.get("data/m/worldgen/noise_settings/other.json"));
         assertTrue(stats.counts.isEmpty());
+    }
+
+    /** Loss row 51: 1.16's random density offset enters the gradient, times the density factor, through the layer's function. */
+    @Test
+    void randomDensityOffsetIsCarried() {
+        Map<String, byte[]> m = jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}");
+        String with = SETTINGS.replace("\"density_factor\":1.0", "\"density_factor\":0.5,\"random_density_offset\":true,\"simplex_surface_noise\":true");
+        m.put("data/m/worldgen/noise_settings/other.json", with.getBytes(StandardCharsets.UTF_8));
+        String settings = new String(NoiseSettings1165.applyAll(m, new DataConverter1201.Stats()).get("data/m/worldgen/noise_settings/other.json"),
+                StandardCharsets.UTF_8);
+        assertTrue(settings.contains("\"type\":\"legacyconnector:random_density_1165\",\"cell_width\":4}"), settings);
+        assertTrue(settings.contains("\"cell_width\":4}},\"argument2\":{\"type\":\"minecraft:constant\",\"argument\":0.5}"),
+                "times the density factor: " + settings);
+        String without = new String(NoiseSettings1165.applyAll(jar("{\"type\":\"minecraft:fixed\",\"biome\":\"m:sandy\"}"),
+                new DataConverter1201.Stats()).get("data/m/worldgen/noise_settings/other.json"), StandardCharsets.UTF_8);
+        assertFalse(without.contains("random_density_1165"), without);
     }
 }

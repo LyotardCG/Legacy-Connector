@@ -56,6 +56,7 @@ final class LegacySpawnData {
         if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) o = a.shootingEntity;
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball f) o = f.shootingEntity;
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) o = t.getThrower();
+        else if (legacy instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.registry.IThrowableEntity t) o = t.getThrower(); // FML's spawn message named it too
         return o == null ? null : o.mcc$entity;
     }
 
@@ -69,6 +70,8 @@ final class LegacySpawnData {
             if (owner instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase l) f.shootingEntity = l;
         } else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) {
             if (owner instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase l) t.mcc$setThrower(l);
+        } else if (legacy instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.registry.IThrowableEntity t) {
+            t.setThrower(owner);
         }
     }
 

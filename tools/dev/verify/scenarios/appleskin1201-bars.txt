@@ -1,0 +1,24 @@
+# 1.20.1 status bar heights in a real client: Forge 1.20.1's ForgeGui was the game's GUI and mods read and added to its leftHeight/rightHeight
+# to place their bars; the layer hands mods a separate ForgeGui instance that takes the game GUI's heights and passes back what mods add.
+# AppleSkin draws its saturation and exhaustion overlay and its held-food preview over the hunger bar at the height it reads there. At 8 of
+# 20 food, holding bread: the shot must show AppleSkin's overlay on the hunger bar (right of the hotbar, not above it or on the armour row).
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1201-corpus VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh appleskin1201-bars
+mods: 1.20.1 appleskin-forge-mc1.20.1
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /difficulty easy
+cmd /gamemode survival @s
+cmd /gamerule doMobSpawning false
+cmd /give @s minecraft:bread 4
+cmd /give @s minecraft:iron_chestplate
+wait 40
+# half hungry, set on the server player (synced to the client): AppleSkin shows the held bread's restore over the bar
+expect ^set 8$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get: function(){var p=server.getPlayerList().getPlayers().get(0);p.getFoodData().setFoodLevel(8);p.getFoodData().setSaturation(0);return 'set '+p.getFoodData().getFoodLevel();}})).get()
+# the test world starts peaceful, which refills hunger: easy keeps it
+slot 0
+wait 40
+expect ^food 8 of 20 holding minecraft:bread$ :: 'food '+mc.player.getFoodData().getFoodLevel()+' of 20 holding '+Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(mc.player.getMainHandItem().getItem())
+expect ^heights game [0-9]+ [0-9]+ forge [0-9]+ [0-9]+$ :: (function(){var C=Java.type('java.lang.Class');var Lo=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var F=C.forName('legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.ForgeGui',true,Lo);var g=F.getMethod('mcc$instance').invoke(null);return 'heights game '+mc.gui.leftHeight+' '+mc.gui.rightHeight+' forge '+F.getField('leftHeight').get(g)+' '+F.getField('rightHeight').get(g);})()
+shot appleskin1201-bars
+logabsent NoSuchMethodError
+logabsent NoSuchFieldError

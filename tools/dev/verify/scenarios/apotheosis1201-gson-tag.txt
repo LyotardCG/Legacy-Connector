@@ -1,0 +1,11 @@
+# A 1.20.1 library serializes item stacks with Gson (its stack adapter writes stack.getTag() through the context, with an NBT adapter registered for
+# exactly CompoundTag). The layer's stack tag is a live view (a CompoundTag subclass), so Gson took its reflective adapter for it, walked into the stack
+# and recursed into the stack adapter: the server overflowed its stack as a player joined. A layer tag view now reaches Gson as the plain tag.
+mods: 1.20.1 Apotheosis-1.20.1-7.4.8
+mods: 1.20.1 ApothicAttributes-1.20.1-1.3.7
+mods: 1.20.1 Placebo-1.20.1-8.6.3
+cmd /tp @s 0.5 150 0.5
+wait 60
+expect ^json \{ :: (function(){var A=Java.type('dev.shadowsoffire.placebo.json.ItemAdapter');var S=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');return 'json '+A.ITEM_READER.toJson(new S(I.DIAMOND_SWORD));})()
+logabsent StackOverflowError
+logabsent Exception in server tick loop

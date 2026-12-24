@@ -26,6 +26,9 @@ public enum LegacyArmorMaterials implements LegacyArmorMaterial, net.minecraft.u
     public static final net.minecraft.util.StringRepresentable.EnumCodec CODEC = MiscCompat.fromEnum(LegacyArmorMaterials::values);
 
     /** The private table of the 1.20.1 enum (base durability per slot), which mods read through an access transformer. */
+    /** 1.16 to 1.19's {@code ArmorMaterials.HEALTH_PER_SLOT} (feet, legs, chest, head; mods read it through an access transformer). */
+    public static final int[] HEALTH_PER_SLOT = {13, 15, 16, 11};
+
     public static final java.util.EnumMap<ArmorItem.Type, Integer> HEALTH_FUNCTION_FOR_TYPE = new java.util.EnumMap<>(ArmorItem.Type.class);
 
     static {

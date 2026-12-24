@@ -38,7 +38,7 @@ public final class FmlChannelBridge {
 
     private FmlChannelBridge() {}
 
-    private static final java.util.Set<String> UNKNOWN_CHANNELS = ConcurrentHashMap.newKeySet();
+    private static final org.kylepitcock.legacyconnector.core.network.PeerNames UNKNOWN_CHANNELS = new org.kylepitcock.legacyconnector.core.network.PeerNames();
 
     public static void register(String name, EnumMap<Side, FMLEmbeddedChannel> channels) {
         CHANNELS.put(name, channels);
@@ -136,8 +136,10 @@ public final class FmlChannelBridge {
         boolean server = context.player() instanceof ServerPlayer;
         var dispatcher = legacyconnector.v1_7_10.cpw.mods.fml.common.network.handshake.NetworkDispatcher.get(
                 legacyconnector.v1_7_10.net.minecraft.network.NetworkManager.mcc$of(context.connection()));
+        // the player's own handler, as in 1.7.10 (one per connection): what a mod or coremod keeps on it (added fields) is there for the next packet
         Runnable delivery = () -> deliver(payload.channel(), payload.data(), server ? Side.SERVER : Side.CLIENT,
-                server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge.wrap(context.player())) : NetHandlerPlayClient.INSTANCE, dispatcher);
+                server ? EntityPlayerMP.mcc$get$playerNetServerHandler((EntityPlayerMP) EntityBridge.wrap(context.player())) : NetHandlerPlayClient.INSTANCE,
+                dispatcher);
         // a player's packet is one explicit action: server-side handlers' reads load chunks as in 1.7.10 (World.MCC_LOAD_ON_READ)
         context.enqueueWork(server ? () -> legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(delivery) : delivery);
     }
@@ -190,13 +192,15 @@ public final class FmlChannelBridge {
         }
         EnumMap<Side, FMLEmbeddedChannel> channels = CHANNELS.get(channelName);
         if (channels == null) {
+            if (coremodPayload(channelName, data, side, netHandler)) return;
             if (side == Side.SERVER && channelName.startsWith("MC|") && netHandler instanceof NetHandlerPlayServer s) {
                 VanillaPayloads1710.handleServer(channelName, data, s.playerEntity);
                 return;
             }
             org.kylepitcock.legacyconnector.core.degraded.Ledgers.packetDropped("channel no mod registered", channelName, String.valueOf(side));
-            if (UNKNOWN_CHANNELS.add(channelName + "/" + side)) {
-                LOG.warn("A {}-side custom payload arrived for legacy channel '{}' that no mod registered (logged once per channel; its data is dropped)", side, channelName);
+            if (UNKNOWN_CHANNELS.first(side + "/" + channelName)) {
+                LOG.warn("A {}-side custom payload arrived for legacy channel '{}' that no mod registered (logged once per channel; its data is dropped)", side,
+                        org.kylepitcock.legacyconnector.core.network.PeerNames.shown(channelName));
             }
             return;
         }
@@ -212,5 +216,20 @@ public final class FmlChannelBridge {
         } catch (RuntimeException e) {
             LOG.error("Legacy channel {} failed to handle a message", channelName, e);
         }
+    }
+
+    /**
+     * A payload of a channel no mod registered with FML reached the game's own handler in 1.7.10 ({@code handleCustomPayload} on the client,
+     * {@code processVanilla250Packet} on the server), where coremods put hooks first; a hook answering true took the packet.
+     */
+    private static boolean coremodPayload(String channelName, byte[] data, Side side, Object netHandler) {
+        if (side == Side.SERVER) {
+            if (!(netHandler instanceof NetHandlerPlayServer) || !CoremodSites.SERVER_PAYLOAD.active()) return false;
+            return CoremodSites.SERVER_PAYLOAD.cancels(
+                    new legacyconnector.v1_7_10.net.minecraft.network.play.client.C17PacketCustomPayload(channelName, data), netHandler);
+        }
+        if (!(netHandler instanceof NetHandlerPlayClient) || !CoremodSites.Client.CUSTOM_PAYLOAD.active()) return false;
+        return CoremodSites.Client.CUSTOM_PAYLOAD.cancels(
+                new legacyconnector.v1_7_10.net.minecraft.network.play.server.S3FPacketCustomPayload(channelName, data), netHandler);
     }
 }

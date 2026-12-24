@@ -9,6 +9,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.loot.LootDataType;
 import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyLootData;
 
 /**
@@ -18,7 +20,55 @@ import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyLootData;
 public final class Loot1192 {
     private Loot1192() {}
 
+    /**
+     * 1.19.2's {@code new LootContext(random, luck, level, tables, conditions, params, dynamicDrops)} (1.20 split the parameters into {@code LootParams}):
+     * the same context over a {@code LootParams} of the level, parameters, drops and luck, with that random. The table and condition lookups are the
+     * level's registries in 1.21.1 (the same data the functions answered), so they are not needed. A null level is allowed, as in 1.19.2.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.minecraft.world.level.storage.loot.LootContext newContext(net.minecraft.util.RandomSource random, float luck,
+            net.minecraft.server.level.ServerLevel level, java.util.function.Function tables, java.util.function.Function conditions,
+            java.util.Map params, java.util.Map dynamicDrops) {
+        return new LegacyLootContext1192(random, luck, level, tables, conditions, params, dynamicDrops);
+    }
+
     /** The builder a mod's old {@code getDrops(state, builder)} override receives: the parameters vanilla passed, shared. */
+    /** 1.16-1.19 {@code LivingEntity.createLootContext(hitByPlayer, source)} as an entity overrides it (bridged onto {@code dropFromLootTable}). */
+    public interface EntityLoot {
+        LegacyLootContextBuilder1192 createLootContext(boolean hitByPlayer, net.minecraft.world.damagesource.DamageSource source);
+    }
+
+    /**
+     * 1.16-1.19 vanilla {@code LivingEntity.createLootContext(hitByPlayer, source)}: the entity, its position, the damage and its sources, and the player
+     * who last hurt it with that player's luck when the kill counts as theirs. The random is 1.21.1's loot table seed when one is set, else the entity's.
+     */
+    public static LegacyLootContextBuilder1192 entityLootContext(net.minecraft.world.entity.LivingEntity entity, boolean hitByPlayer,
+            net.minecraft.world.damagesource.DamageSource source) {
+        LegacyLootContextBuilder1192 b = new LegacyLootContextBuilder1192((net.minecraft.server.level.ServerLevel) entity.level())
+                .withOptionalRandomSeed(entity.getLootTableSeed(), entity.getRandom())
+                .withParameter(LootContextParams.THIS_ENTITY, entity)
+                .withParameter(LootContextParams.ORIGIN, entity.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, source)
+                .withOptionalParameter(LootContextParams.ATTACKING_ENTITY, source.getEntity())
+                .withOptionalParameter(LootContextParams.DIRECT_ATTACKING_ENTITY, source.getDirectEntity());
+        if (hitByPlayer && entity.lastHurtByPlayer != null) {
+            b = b.withParameter(LootContextParams.LAST_DAMAGE_PLAYER, entity.lastHurtByPlayer).withLuck(entity.lastHurtByPlayer.getLuck());
+        }
+        return b;
+    }
+
+    /**
+     * 1.21.1's {@code dropFromLootTable(source, hitByPlayer)} of an entity with a 1.16-1.19 {@code createLootContext} override: as 1.19's, the entity's
+     * loot table rolled with the context the override builds (global loot modifiers apply, as in vanilla's own roll).
+     */
+    public static void dropFromLootTable(Object self, net.minecraft.world.damagesource.DamageSource source, boolean hitByPlayer) {
+        net.minecraft.world.entity.LivingEntity entity = (net.minecraft.world.entity.LivingEntity) self;
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        LegacyLootContextBuilder1192 builder = ((EntityLoot) self).createLootContext(hitByPlayer, source);
+        net.minecraft.world.level.storage.loot.LootTable table = level.getServer().reloadableRegistries().getLootTable(entity.getLootTable());
+        table.getRandomItems(builder.create(LootContextParamSets.ENTITY), entity::spawnAtLocation);
+    }
+
     public static LegacyLootContextBuilder1192 wrap(LootParams.Builder params) {
         return new LegacyLootContextBuilder1192(params);
     }
@@ -85,13 +135,16 @@ public final class Loot1192 {
     }
 
     /**
-     * {@code LootTables.serialize(table)}: the table as JSON, in the shape 1.19.2 code reads. 1.20.5 renamed a {@code minecraft:loot_table} entry's
-     * {@code name} to {@code value}; mods that walk the JSON (MineColonies' loot analyzer reads every entry's {@code name}) find it under the old key too.
+     * {@code LootTables.serialize(table)}: the table as JSON, in the shape 1.19.2 code reads ({@link
+     * org.kylepitcock.legacyconnector.v1_20_1.migrate.LootJson1201#toLegacy}: entry names, {@code set_nbt}, {@code looting_enchant}, ...), with the
+     * table entries' {@code name} also kept beside {@code value}. Code that walks the JSON itself reads the function and entry names it knows.
      */
     public static com.google.gson.JsonElement serialize(net.minecraft.world.level.storage.loot.LootTable table) {
         com.google.gson.JsonElement json = net.minecraft.world.level.storage.loot.LootTable.DIRECT_CODEC.encodeStart(
                 net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE,
                         org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.provider()), table).getOrThrow();
+        json = org.kylepitcock.legacyconnector.v1_20_1.migrate.LootJson1201.toLegacy(json,
+                org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyLootDeserializers::componentsTag);
         legacyShape(json);
         return json;
     }
@@ -115,6 +168,14 @@ public final class Loot1192 {
         return context.getResolver().get(net.minecraft.core.registries.Registries.LOOT_TABLE,
                         net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id))
                 .map(net.minecraft.core.Holder::value).orElse(net.minecraft.world.level.storage.loot.LootTable.EMPTY);
+    }
+
+    /** {@code context.getCondition(id)}: the predicate of that id through the context's resolver (1.20 made predicates registry entries), or null. */
+    public static net.minecraft.world.level.storage.loot.predicates.LootItemCondition condition(net.minecraft.world.level.storage.loot.LootContext context,
+            ResourceLocation id) {
+        return context.getResolver().get(net.minecraft.core.registries.Registries.PREDICATE,
+                        net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PREDICATE, id))
+                .map(net.minecraft.core.Holder::value).orElse(null);
     }
 
     /**
@@ -161,9 +222,4 @@ public final class Loot1192 {
         items.addAll(splittable);
         net.minecraft.Util.shuffle(items, random);
     }
-
-    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.storage.loot.LootTable> tableKey(ResourceLocation id) {
-        return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id);
-    }
-
 }

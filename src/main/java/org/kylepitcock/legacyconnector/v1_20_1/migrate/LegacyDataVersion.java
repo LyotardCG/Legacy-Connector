@@ -30,9 +30,12 @@ public final class LegacyDataVersion {
     public static final int V1_20_1 = 3465;
     /** Minecraft 1.19.2's data version. */
     public static final int V1_19_2 = 3120;
+    /** Minecraft 1.18.2's data version. */
+    public static final int V1_18_2 = 2975;
 
     private static volatile DataFixer view1201;
     private static volatile DataFixer view1192;
+    private static volatile DataFixer view1182;
 
     /** {@code version.getDataVersion()} in a 1.20.1 mod. */
     public static DataVersion dataVersion(WorldVersion version) {
@@ -42,6 +45,23 @@ public final class LegacyDataVersion {
     /** {@code version.getDataVersion()} in a 1.19.2 mod. */
     public static DataVersion dataVersion1192(WorldVersion version) {
         return dataVersion(version, V1_19_2);
+    }
+
+    /** {@code version.getDataVersion()} in a 1.18.2 mod. */
+    public static DataVersion dataVersion1182(WorldVersion version) {
+        return dataVersion(version, V1_18_2);
+    }
+
+    /** {@code version.getWorldVersion()} in a 1.18.2 mod (1.18.2's int data version; 1.19.2 renamed the getter). */
+    public static int worldVersion1182(WorldVersion version) {
+        return dataVersion1182(version).getVersion();
+    }
+
+    /** {@code DataFixers.getDataFixer()} in a 1.18.2 mod (Structurize 1.18.2 refused a newest schema beyond its list of versions). */
+    public static DataFixer dataFixer1182() {
+        DataFixer v = view1182;
+        if (v == null) view1182 = v = view(DataFixers.getDataFixer(), V1_18_2, SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        return v;
     }
 
     static DataVersion dataVersion(WorldVersion version, int era) {

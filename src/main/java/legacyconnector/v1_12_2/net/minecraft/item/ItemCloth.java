@@ -16,7 +16,7 @@ public class ItemCloth extends ItemBlock {
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
+    protected String defaultKey(ItemStack stack) {
         return super.getUnlocalizedName() + "." + EnumDyeColor.byMetadata(stack.getMetadata()).getUnlocalizedName();
     }
 }

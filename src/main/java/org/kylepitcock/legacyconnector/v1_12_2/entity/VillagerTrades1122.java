@@ -7,7 +7,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Trades mods add to the vanilla careers ({@code VillagerCareer.addTrade}) become modern villager trades of the matching profession and
- * level (career levels past five join level five). Each legacy trade list is asked for a trade whenever a villager rolls a new offer.
+ * level (career levels past five join level five). 1.12's own trades of those careers are not added: the modern villagers have theirs. Each legacy trade list is asked for a trade whenever a villager rolls a new offer.
  */
 public final class VillagerTrades1122 {
     private VillagerTrades1122() {}
@@ -21,7 +21,10 @@ public final class VillagerTrades1122 {
                         var trades = career.getTrades(level);
                         if (trades == null) continue;
                         int modernLevel = Math.min(5, level + 1);
-                        for (EntityVillager.ITradeList trade : trades) e.getTrades().get(modernLevel).add(listing(trade));
+                        for (EntityVillager.ITradeList trade : trades) {
+                            // 1.12's own trades of the vanilla careers: the modern vanilla villager already trades natively
+                            if (!VillagerRegistry.mcc$vanillaTrade(trade)) e.getTrades().get(modernLevel).add(listing(trade));
+                        }
                     }
                 }
             }

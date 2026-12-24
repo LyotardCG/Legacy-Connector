@@ -6,17 +6,13 @@ import com.google.common.collect.Multimap;
 import java.lang.reflect.InvocationTargetException;
 import java.util.UUID;
 import java.util.function.Supplier;
-import legacyconnector.v1_20_1.net.minecraftforge.common.util.LazyOptional;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -36,8 +32,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.storage.LevelData;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.wrapper.SidedInvWrapper;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 /** Entity, item and block signature changes of 1.21.1 that need a helper (called by code the loader rewrote, see {@code mc-calls.tsv}). */
@@ -51,11 +45,13 @@ public final class EntityCompat {
         return entity.maxUpStep();
     }
 
-    /** {@code Entity.setMaxUpStep(float)}: the step height is an attribute of living entities now. */
+    /** {@code Entity.setMaxUpStep(float)}: the step height is an attribute of living entities now; other entities keep it in the layer. */
     public static void setMaxUpStep(Entity entity, float height) {
         if (entity instanceof LivingEntity living) {
             var attribute = living.getAttribute(Attributes.STEP_HEIGHT);
             if (attribute != null) attribute.setBaseValue(height);
+        } else {
+            org.kylepitcock.legacyconnector.core.LegacyStepHeight.set(entity, height);
         }
     }
 
@@ -220,24 +216,6 @@ public final class EntityCompat {
         return EquipmentSlot.MAINHAND;
     }
 
-    public static CompoundTag handlerSerialize(ItemStackHandler handler) {
-        return handler.serializeNBT(MigrateContext.provider());
-    }
-
-    public static void handlerDeserialize(ItemStackHandler handler, CompoundTag tag) {
-        handler.deserializeNBT(MigrateContext.provider(), tag);
-    }
-
-    @SuppressWarnings("unchecked")
-    public static LazyOptional<net.neoforged.neoforge.items.IItemHandlerModifiable>[] sidedWrappers(WorldlyContainer container, Direction... sides) {
-        LazyOptional<net.neoforged.neoforge.items.IItemHandlerModifiable>[] out = new LazyOptional[sides.length];
-        for (int i = 0; i < sides.length; i++) {
-            Direction side = sides[i];
-            out[i] = LazyOptional.of(() -> new SidedInvWrapper(container, side));
-        }
-        return out;
-    }
-
     public static boolean addBrewingRecipe(Object recipe) {
         return LegacyBrewing.addRecipe(recipe); // replayed into RegisterBrewingRecipesEvent
     }
@@ -337,8 +315,13 @@ public final class EntityCompat {
     /** The map codec behind a record codec (1.21.1's {@code IGlobalLootModifier.codec()} is a {@code MapCodec}). */
     public static com.mojang.serialization.MapCodec<?> toMapCodec(com.mojang.serialization.Codec<?> codec) {
         if (codec instanceof com.mojang.serialization.MapCodec.MapCodecCodec<?> m) return m.codec();
-        return codec.fieldOf("value");
+        // the same map codec for the same codec: a registry finds a type by its map codec, so the registration and a later codec() must agree
+        synchronized (FIELD_CODECS) {
+            return FIELD_CODECS.computeIfAbsent(codec, c -> c.fieldOf("value"));
+        }
     }
+
+    private static final java.util.Map<com.mojang.serialization.Codec<?>, com.mojang.serialization.MapCodec<?>> FIELD_CODECS = new java.util.WeakHashMap<>();
 
     /**
      * A 1.20.1 {@code () -> CODEC} lambda for a type interface (StructureType, PlacementModifierType, ...) whose {@code codec()} is a {@code MapCodec} now:

@@ -1,0 +1,16 @@
+# 1.19.2's MobEffectInstance.setNoCounter(true) made the effect list show "**:**" in place of the time (MobEffectUtil.formatDuration); a mod's
+# client packet handler sets it on the client's instance. 1.21.1 has no such flag: the layer keeps it per instance (identity: the instance's hash
+# changes every tick) and its formatDuration hook answers "**:**" for a flagged instance only, also 40 ticks later. Shot: the inventory's effect
+# list, speed without a time, jump boost with one.
+mods: 1.19.2 tombstone-8.2.12-1.19.2
+wait 40
+cmd /effect give @s minecraft:speed 600 0
+cmd /effect give @s minecraft:jump_boost 600 0
+wait 20
+js (function(){var ME=Java.type('net.minecraft.world.effect.MobEffects');var e=mc.player.getEffect(ME.MOVEMENT_SPEED);Java.type('org.kylepitcock.legacyconnector.v1_19_2.migrate.Common1192').setNoCounter(e,true);return 'flagged';})()
+wait 40
+expect COUNTER flagged=\*\*:\*\* other=\d+:\d+ :: (function(){try{var ME=Java.type('net.minecraft.world.effect.MobEffects');var U=Java.type('net.minecraft.world.effect.MobEffectUtil');var e=mc.player.getEffect(ME.MOVEMENT_SPEED);var other=mc.player.getEffect(ME.JUMP);return 'COUNTER flagged='+U.formatDuration(e,1.0,20.0).getString()+' other='+U.formatDuration(other,1.0,20.0).getString();}catch(x){return 'ERR '+x;}})()
+expect screen=ok :: (function(){mc.setScreen(new (Java.type('net.minecraft.client.gui.screens.inventory.InventoryScreen'))(mc.player));return 'screen=ok';})()
+wait 10
+shot effect-list
+js mc.setScreen(null); "closed"

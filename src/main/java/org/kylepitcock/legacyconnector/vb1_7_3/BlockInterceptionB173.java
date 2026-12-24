@@ -27,12 +27,12 @@ public final class BlockInterceptionB173 {
         var writes=ACTIVE.get();var write=new Write(world,position.x(),position.y(),position.z(),id);
         if(writes.contains(write))return id;
         writes.push(write);
-        var mc=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=mc.world;
+        var mc=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(mc);
         var actor=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$currentPlayerContext();
         try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(world,actor!=null&&actor.world==world?actor:null)){
             for(var interceptor:INTERCEPTORS)if(interceptor.canIntercept(world,position,id))return interceptor.intercept(world,position,id);
             return id;
-        }finally{mc.world=previousWorld;writes.pop();if(writes.isEmpty())ACTIVE.remove();}
+        }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(mc,previousWorld);writes.pop();if(writes.isEmpty())ACTIVE.remove();}
     }
     /** Null means retain the exact incoming native state, including properties with no legacy representation. */
     public static BlockState replacement(Level level,BlockPos position,BlockState incoming){

@@ -1,0 +1,27 @@
+# Ars Magica 2 1.7.10's coremod draws into EntityRenderer.setupCameraTransform: a roll of the projection right after gluPerspective (flipView: the
+# view turns upside down while the player's gravity is flipped) and a translation right after the view bob (shiftView: the eye moves with the flip
+# and with shrinking). Places: CoremodSites.Client.PROJECTION_TURN (the projection matrix of renderLevel) and VIEW_SHIFT (after bobView). Checks:
+# both places hold the hooks; wearing the ender boots (without them the mod clears the flip every tick) and with the flip set on both sides,
+# the flip turns toward 180 degrees, the projection turn becomes a half turn about the view axis (m00 and m11 near -1) and the shift a
+# translation; shots before and after (upside down).
+mods: 1.7.10 1.7.10_AM2-1.4.0.009
+mods: 1.7.10 AnimationAPI-1.7.10
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /fill -4 148 6 4 152 6 minecraft:oak_planks
+cmd /fill -4 153 -4 4 153 5 minecraft:glass
+cmd /tp @s 0.5 149 -0.5 0 10
+wait 40
+expect ^places true true$ :: (function(){var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client");return "places "+(C.PROJECTION_TURN.listed()&&C.PROJECTION_TURN.active())+" "+(C.VIEW_SHIFT.listed()&&C.VIEW_SHIFT.active());})()
+expect ^before turn none$ :: (function(){var r="";mc.executeBlocking(function(){var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),S=Java.type("org.kylepitcock.legacyconnector.v1_7_10.client.CoremodClientSites");var m=S.drawnBy(C.PROJECTION_TURN,1.0);r="before turn "+(m==null?"none":m.m00().toFixed(2)+","+m.m11().toFixed(2));});return r;})()
+expect ^frustum before -[0-9.]+,[0-9.]+$ :: (function(){var r="";mc.executeBlocking(function(){var f=mc.levelRenderer.getClass().getDeclaredField("cullingFrustum");f.setAccessible(true);var m=f.get(mc.levelRenderer).matrix;r="frustum before "+m.m00().toFixed(2)+","+m.m11().toFixed(2);});return r;})()
+shot am2-view-before
+cmd /item replace entity @s armor.feet with arsmagica2:enderboots
+wait 10
+expect ^flipped true true$ :: (function(){var r="";var E=Java.type("am2.playerextensions.ExtendedProperties"),B=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge");server.executeBlocking(function(){var p=E.For(B.wrap(server.getPlayerList().getPlayers().get(0)));p.setIsFlipped(true);r="flipped "+p.getIsFlipped();});mc.executeBlocking(function(){var p=E.For(B.wrap(mc.player));p.setIsFlipped(true);r+=" "+p.getIsFlipped();});return r;})()
+wait 60
+expect ^after rotation [0-9.]+ turn -?[01]\.[0-9]+,-?[01]\.[0-9]+ shift (none|[-0-9.]+)$ :: (function(){var r="";mc.executeBlocking(function(){var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),S=Java.type("org.kylepitcock.legacyconnector.v1_7_10.client.CoremodClientSites"),E=Java.type("am2.playerextensions.ExtendedProperties"),B=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge");var p=E.For(B.wrap(mc.player));var m=S.drawnBy(C.PROJECTION_TURN,1.0),s=S.drawnBy(C.VIEW_SHIFT,1.0);r="after rotation "+p.getFlipRotation().toFixed(1)+" turn "+(m==null?"none":m.m00().toFixed(2)+","+m.m11().toFixed(2))+" shift "+(s==null?"none":s.m31().toFixed(3));});return r;})()
+expect ^half turn true$ :: (function(){var r="";mc.executeBlocking(function(){var C=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites$Client"),S=Java.type("org.kylepitcock.legacyconnector.v1_7_10.client.CoremodClientSites");var m=S.drawnBy(C.PROJECTION_TURN,1.0);r="half turn "+(m!=null&&m.m00()<-0.95&&m.m11()<-0.95);});return r;})()
+expect ^frustum flipped [0-9.]+,-[0-9.]+$ :: (function(){var r="";mc.executeBlocking(function(){var f=mc.levelRenderer.getClass().getDeclaredField("cullingFrustum");f.setAccessible(true);var m=f.get(mc.levelRenderer).matrix;r="frustum flipped "+m.m00().toFixed(2)+","+m.m11().toFixed(2);});return r;})()
+shot am2-view-flipped
+expect ^unflipped false$ :: (function(){var r="";var E=Java.type("am2.playerextensions.ExtendedProperties"),B=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge");server.executeBlocking(function(){E.For(B.wrap(server.getPlayerList().getPlayers().get(0))).setIsFlipped(false);});mc.executeBlocking(function(){var p=E.For(B.wrap(mc.player));p.setIsFlipped(false);r="unflipped "+p.getIsFlipped();});return r;})()
+logabsent A coremod hook failed \(view transform\)

@@ -10,6 +10,7 @@ Symbols are counted per distinct MOD (a jar that bundles two mods counts for the
 so one missing method that blocks 40 mods outranks 40 methods that each block one. Also groups by class, because adding one class
 with all its members usually closes many symbols at once. Client-only noise (java.awt, sun., ...) is flagged with --exclude.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, json, pathlib, re, sys
 
 NOISE = ("java.awt.", "javax.swing.", "sun.", "com.sun.", "jdk.", "org.lwjgl.", "paulscode.")

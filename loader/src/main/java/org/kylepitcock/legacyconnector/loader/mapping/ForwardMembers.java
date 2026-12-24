@@ -143,7 +143,7 @@ public final class ForwardMembers {
      */
     public String method(String owner, String name, String desc, Function<String, String[]> supers) {
         if (methods.isEmpty()) return name;
-        return find(owner, name + desc, methods, supers, name);
+        return find(owner, name + finalDesc(desc), methods, supers, name);
     }
 
     public String field(String owner, String name, Function<String, String[]> supers) {
@@ -151,14 +151,46 @@ public final class ForwardMembers {
         return find(owner, name, fields, supers, name);
     }
 
+    /** Source versions hosted as 1.12.2 (1.8.9): their tables name classes as 1.12.2 does (the class renames apply first), the lookups run over 1.12.2's hierarchy. */
+    private boolean hosted() {
+        return version.isSourceOn1122();
+    }
+
+    private String finalName(String c) {
+        if (!hosted() || c == null) return c;
+        String r = ForwardRenames.forVersion(version).get(c);
+        return r != null ? r : c;
+    }
+
+    private String finalDesc(String desc) {
+        if (!hosted() || desc.indexOf('L') < 0) return desc;
+        var renames = ForwardRenames.forVersion(version);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < desc.length(); i++) {
+            char ch = desc.charAt(i);
+            if (ch == 'L') {
+                int semi = desc.indexOf(';', i);
+                if (semi > 0) {
+                    String c = desc.substring(i + 1, semi);
+                    out.append('L').append(renames.getOrDefault(c, c)).append(';');
+                    i = semi;
+                    continue;
+                }
+            }
+            out.append(ch);
+        }
+        return out.toString();
+    }
+
     private String find(String owner, String key, Map<String, String> table, Function<String, String[]> extra, String unchanged) {
-        LegacyHierarchyData data = LegacyHierarchyData.forVersion(version);
+        LegacyHierarchyData data = LegacyHierarchyData.forVersion(hosted() ? LegacyVersion.V1_12_2 : version);
         ArrayDeque<String> todo = new ArrayDeque<>();
         Set<String> seen = new HashSet<>();
         todo.add(owner);
         while (!todo.isEmpty() && seen.size() < 64) {
             String c = todo.poll();
             if (c == null || !seen.add(c)) continue;
+            c = finalName(c);
             // the tables name classes as 1.5.2/1.6.4 do (packaged); the walk runs over the version's own (flat in 1.4.7) hierarchy
             String hit = table.get(ForwardRenames.flat(version, c) + "." + key);
             if (hit != null) return hit;

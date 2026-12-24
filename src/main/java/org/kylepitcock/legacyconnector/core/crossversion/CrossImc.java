@@ -27,7 +27,83 @@ public final class CrossImc {
 
     private static final List<Entry> SINKS = new CopyOnWriteArrayList<>();
 
+    /**
+     * A message whose format changed between the sender's and the receiver's release of the receiving mod (1.7.10 EnderIO's
+     * {@code recipe:alloysmelter} XML, which 1.12.2 EnderIO no longer reads): the translator carries it out in the receiver's terms.
+     */
+    public interface Translator {
+        /**
+         * @param value the sender's own value (a String, or the sender version's NBT compound or stack)
+         * @return true when the message was handled (it is then not delivered as is)
+         */
+        boolean translate(String key, Object value, String sender);
+    }
+
+    private record Translation(String fromFamily, String toFamily, String modId, Translator translator) {}
+
+    private static final List<Translation> TRANSLATORS = new CopyOnWriteArrayList<>();
+
+    /** Messages from mods of {@code fromFamily} to {@code modId} (any case) hosted at {@code toFamily} go through {@code translator} first. */
+    public static void registerTranslator(String fromFamily, String toFamily, String modId, Translator translator) {
+        TRANSLATORS.add(new Translation(fromFamily, toFamily, modId.toLowerCase(java.util.Locale.ROOT), translator));
+    }
+
     private CrossImc() {}
+
+    /** Hooks around a legacy mod's IMC event, keyed by family and lower-case mod id. */
+    private static final java.util.Map<String, List<Runnable>> BEFORE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, List<Runnable>> AFTER = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> STARTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> DONE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static String phaseKey(String family, String modId) {
+        return family + "/" + modId.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Runs {@code hook} right before {@code modId} of {@code family} gets its IMC event (every mod's init is done, so the pack's registries
+     * are complete), or at once when that has passed. A translator that has to look things up in the receiver's version queues its messages
+     * here.
+     */
+    public static void beforeImc(String family, String modId, Runnable hook) {
+        String key = phaseKey(family, modId);
+        if (STARTED.contains(key)) run(hook);
+        else BEFORE.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()).add(hook);
+    }
+
+    /**
+     * Runs {@code hook} right after {@code modId} of {@code family} handled its IMC event (a mod that builds its tables there, such as from its
+     * own recipe files, has them), or at once when that has passed.
+     */
+    public static void afterImc(String family, String modId, Runnable hook) {
+        String key = phaseKey(family, modId);
+        if (DONE.contains(key)) run(hook);
+        else AFTER.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>()).add(hook);
+    }
+
+    /** The platform of {@code family}: {@code modId}'s IMC event is about to be posted. */
+    public static void imcStarting(String family, String modId) {
+        String key = phaseKey(family, modId);
+        STARTED.add(key);
+        List<Runnable> hooks = BEFORE.remove(key);
+        if (hooks != null) hooks.forEach(CrossImc::run);
+    }
+
+    /** The platform of {@code family}: {@code modId} handled its IMC event. */
+    public static void imcDone(String family, String modId) {
+        String key = phaseKey(family, modId);
+        DONE.add(key);
+        List<Runnable> hooks = AFTER.remove(key);
+        if (hooks != null) hooks.forEach(CrossImc::run);
+    }
+
+    private static void run(Runnable hook) {
+        try {
+            hook.run();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Legacy Connector: an IMC phase hook failed", e);
+        }
+    }
 
     public static void register(String family, Sink sink) {
         SINKS.add(new Entry(family, sink));
@@ -57,6 +133,14 @@ public final class CrossImc {
             if (LegacyMods.family(record.version).equals(LegacyMods.family(family))) continue;
             target = LegacyMods.family(record.version);
             String to = record.legacyId;
+            for (Translation t : TRANSLATORS) {
+                if (!t.fromFamily.equals(LegacyMods.family(family)) || !t.toFamily.equals(target) || !t.modId.equals(to.toLowerCase(java.util.Locale.ROOT))) continue;
+                try {
+                    if (t.translator.translate(key, value, sender)) return true;
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.warn("Legacy Connector: message {} from {} to {} could not be translated for {}", key, sender, to, target, e);
+                }
+            }
             for (Entry e : SINKS) {
                 if (!e.family.equals(target)) continue;
                 e.sink.deliver(to, key, portable, sender);
@@ -71,6 +155,21 @@ public final class CrossImc {
                 net.minecraftforge.fml.InterModComms.sendTo(sender, id, key, () -> v);
                 return true;
             }
+        }
+        return false;
+    }
+
+    /**
+     * A message to {@code modId} of {@code family}, straight to that version's queue (a translator's rewritten message). {@code value} is a
+     * String, a modern CompoundTag or a modern ItemStack.
+     *
+     * @return true when the queue took it
+     */
+    public static boolean deliver(String family, String modId, String key, Object value, String sender) {
+        for (Entry e : SINKS) {
+            if (!e.family.equals(family)) continue;
+            e.sink.deliver(modId, key, value, sender);
+            return true;
         }
         return false;
     }

@@ -1,0 +1,5 @@
+# A 1.20.1 mod's own shaped recipe serializer parses its pattern with ShapedRecipe's 1.20.1 static JSON helpers, looked up by reflection
+# (dissolvePattern, keyFromJson, patternFromJson): the layer answers those lookups, so the mod's backpack recipes load.
+mods: 1.20.1 travelersbackpack-forge-1.20.1-9.1.44
+wait 40
+expect BACKPACK recipes=[1-9][0-9]+ standard=ShapedBackpackRecipe ingredients=9 result=travelersbackpack:standard :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');var rm=server.getRecipeManager();var n=0;var it=rm.getRecipes().iterator();while(it.hasNext()){if(it.next().id().getNamespace()=='travelersbackpack')n++;}var r=rm.byKey(RL.parse('travelersbackpack:standard'));var s=r.isPresent()?r.get().value():null;return 'BACKPACK recipes='+n+' standard='+(s==null?'none':s.getClass().getSimpleName()+' ingredients='+s.getIngredients().size()+' result='+Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.getKey(s.getResultItem(server.registryAccess()).getItem()));}catch(e){return 'ERR '+e;}}})).join()

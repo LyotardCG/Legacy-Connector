@@ -130,7 +130,7 @@ public class World implements BlockView {
     }
     private boolean regionHasTerrain(int chunkX,int chunkZ){
         if(!(mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region))return true;
-        if(!region.hasChunk(chunkX,chunkZ))return false;
+        if(!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, chunkX,chunkZ))return false;
         var chunk=region.getChunk(chunkX,chunkZ,net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY,false);
         return chunk!=null&&!chunk.getPersistedStatus().isBefore(net.minecraft.world.level.chunk.status.ChunkStatus.NOISE);
     }
@@ -346,7 +346,7 @@ public class World implements BlockView {
     }
 
     public boolean isPosLoaded(int x, int y, int z) {
-        return mcc$level != null && (mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region?region.hasChunk(x>>4,z>>4):mcc$level.isLoaded(pos(x,y,z)));
+        return mcc$level != null && (mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region?org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x>>4,z>>4):mcc$level.isLoaded(pos(x,y,z)));
     }
 
     /** Inclusive Beta chunk-presence query; never requests or generates a chunk. */
@@ -674,6 +674,24 @@ public class World implements BlockView {
 
     /** Beta's sky darkness subtracted from sky light (0 by day). */
     public int ambientDarkness;
+
+    /**
+     * MCP {@code scheduleLightingUpdate}: Beta recomputed one light channel over a box after a block changed how much light it gives or
+     * stops. The native light engine follows block states by itself; a box queued here is checked again, so light that depends on legacy
+     * fields (luminance changed without a state change) follows too. Boxes beyond 32768 blocks are left to the engine, as are detached worlds.
+     */
+    public void queueLightUpdate(LightType type, int x1, int y1, int z1, int x2, int y2, int z2) {
+        if (mcc$level == null || mcc$generationActive()) return;
+        int minX = Math.min(x1, x2), minY = Math.max(mcc$level.getMinBuildHeight(), Math.min(y1, y2)), minZ = Math.min(z1, z2);
+        int maxX = Math.max(x1, x2), maxY = Math.min(mcc$level.getMaxBuildHeight() - 1, Math.max(y1, y2)), maxZ = Math.max(z1, z2);
+        if (maxY < minY || (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > 32768L) return;
+        var engine = mcc$level.getLightEngine();
+        var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+            if (!mcc$level.hasChunk(x >> 4, z >> 4)) continue;
+            for (int y = minY; y <= maxY; y++) engine.checkBlock(pos.set(x, y, z));
+        }
+    }
 
     /** MCP {@code getSavedLightValue(EnumSkyBlock, x, y, z)}: the raw light of one channel. */
     public int getBrightness(LightType type, int x, int y, int z) {

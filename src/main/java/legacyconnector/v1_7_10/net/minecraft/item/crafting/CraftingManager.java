@@ -48,11 +48,20 @@ public class CraftingManager {
             }
         }
         java.util.Map<Character, ItemStack> key = new java.util.HashMap<>();
-        for (; i + 1 < params.length; i += 2) {
-            Object v = params[i + 1];
-            ItemStack s = v instanceof Item it ? new ItemStack(it) : v instanceof Block b ? new ItemStack(b, 1, 32767) : v instanceof ItemStack st ? st
-                    : v instanceof String ore ? firstOre(ore) : null;
-            key.put((Character) params[i], s);
+        java.util.Map<?, ?> hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.shapedKeys(i, params);
+        if (hooked != null) {
+            // a coremod took over reading the key (DragonAPI: registry names "modid:name[:meta]" as ingredients)
+            for (var e : hooked.entrySet()) {
+                Object v = e.getValue() instanceof java.util.List<?> l && !l.isEmpty() ? l.get(0) : e.getValue();
+                if (e.getKey() instanceof Character c) key.put(c, v instanceof ItemStack st ? st : null);
+            }
+        } else {
+            for (; i + 1 < params.length; i += 2) {
+                Object v = params[i + 1];
+                // as 1.7.10: anything else (an ore dictionary name too) leaves the slot empty
+                ItemStack s = v instanceof Item it ? new ItemStack(it) : v instanceof Block b ? new ItemStack(b, 1, 32767) : v instanceof ItemStack st ? st : null;
+                key.put((Character) params[i], s);
+            }
         }
         ItemStack[] items = new ItemStack[width * height];
         for (int k = 0; k < items.length; k++) {
@@ -64,25 +73,19 @@ public class CraftingManager {
         return recipe;
     }
 
-    /** An ore dictionary name given as a shaped recipe's ingredient: its first entry (1.7.10 left the slot empty). */
-    private static ItemStack firstOre(String name) {
-        var ores = legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.getOres(name);
-        return ores == null || ores.isEmpty() ? null : ores.get(0);
-    }
-
     public void addShapelessRecipe(ItemStack output, Object... params) {
         List<ItemStack> items = new ArrayList<>();
         for (Object o : params) {
             if (o instanceof ItemStack s) items.add(s.copy());
             else if (o instanceof Item it) items.add(new ItemStack(it));
             else if (o instanceof Block b) items.add(new ItemStack(b));
-            else if (o instanceof String ore && firstOre(ore) != null) items.add(firstOre(ore).copy());
         }
         register(new ShapelessRecipes(output, items));
     }
 
     public ItemStack findMatchingRecipe(InventoryCrafting inv, World world) {
         for (Object o : recipes) {
+            if (isSwappedView(o)) continue; // vanilla's recipes are looked up in the modern manager below
             IRecipe r = (IRecipe) o;
             RecipeBridge.Replacement replaced = RecipeBridge.replacementOf(r);
             if (replaced != null) {
@@ -197,6 +200,8 @@ public class CraftingManager {
                 withVanilla.sync(vanilla);
                 return withVanilla;
             }
+        } else {
+            syncSwappedViews();
         }
         return recipes;
     }
@@ -204,8 +209,28 @@ public class CraftingManager {
     private WithVanilla withVanilla;
 
     /**
+     * A list a mod swapped in (see {@link #getRecipeList}: the mod casts the answer to its own class, so it is handed out as it is) holds the vanilla
+     * views as well, first, as 1.7.10's list did: mods that look a grid up by walking the list (crafting tables that list every result a grid
+     * can make) otherwise found no vanilla recipe at all. They are replaced when the views change (a world loads) and left out of matching,
+     * bridging and the bridge's snapshot, as the views of the unswapped list are.
+     */
+    private final org.kylepitcock.legacyconnector.v1_7_10.bridge.SwappedListViews swappedViews = new org.kylepitcock.legacyconnector.v1_7_10.bridge.SwappedListViews();
+
+    private void syncSwappedViews() {
+        swappedViews.sync(recipes, VanillaRecipes1710.views());
+    }
+
+    /** True for a vanilla view put into a swapped list: not a mod's recipe. */
+    private boolean isSwappedView(Object o) {
+        return swappedViews.contains(o);
+    }
+
+    /**
      * The list as 1.7.10 showed it once a server runs: vanilla's recipes first (read-only views, see {@link VanillaRecipes1710}), then what
-     * legacy mods registered. Additions go to the mods' list (and so to the recipe bridge); a vanilla entry cannot be removed or replaced.
+     * legacy mods registered. Additions go to the mods' list (and so to the recipe bridge). A vanilla entry a mod removes leaves the list (every
+     * remover pattern: {@code remove(i--)} loops, iterators, {@code removeIf}): 1.7.10's list shrank, and a loop that removes by index and steps
+     * back revisited the same entry forever when it stayed (TConstruct 1.6.4's recipe remover hung in preInit). The recipe leaves the game too
+     * (VanillaRecipes1710.remove: the generated pack disables it). A vanilla entry cannot be replaced.
      * It is an {@code ArrayList}, as 1.7.10's was: mods cast it (Enchiridion's recipe pages: {@code (ArrayList) getRecipeList()}; a
      * ClassCastException there closed the book as it opened). Its elements are a copy of both sides, refreshed by {@link #sync} whenever
      * {@code getRecipeList()} is called and either side changed; every change made through it is applied to the mods' list as well.
@@ -216,17 +241,19 @@ public class CraftingManager {
         private List<IRecipe> vanilla = List.of();
         private int backingMods = -1;
         private int vanillaSize;
+        /** Vanilla views mods removed: left out of every later refresh. */
+        private final java.util.Set<Object> dropped = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
         WithVanilla(RecipeList backing) {
             this.backing = backing;
         }
 
         void sync(List<IRecipe> current) {
-            if (current == vanilla && backingMods == backing.mcc$mods() && size() == current.size() + backing.size()) return;
+            if (current == vanilla && backingMods == backing.mcc$mods() && size() == vanillaSize + backing.size()) return;
             vanilla = current;
-            vanillaSize = current.size();
             super.clear();
-            super.addAll(current);
+            for (Object o : current) if (!dropped.contains(o)) super.add(o);
+            vanillaSize = size();
             super.addAll(backing);
             backingMods = backing.mcc$mods();
         }
@@ -270,7 +297,13 @@ public class CraftingManager {
 
         @Override
         public Object remove(int index) {
-            if (isVanilla(index)) return get(index);
+            if (isVanilla(index)) {
+                Object o = super.remove(index);
+                vanillaSize--;
+                dropped.add(o);
+                droppedVanilla(o);
+                return o;
+            }
             Object o = super.remove(index);
             backing.remove(index - vanillaSize);
             synced();
@@ -280,10 +313,6 @@ public class CraftingManager {
         @Override
         public boolean remove(Object o) {
             int i = indexOf(o);
-            while (isVanilla(i)) {
-                int next = subList(i + 1, size()).indexOf(o);
-                i = next < 0 ? -1 : i + 1 + next;
-            }
             if (i < 0) return false;
             remove(i);
             return true;
@@ -301,7 +330,7 @@ public class CraftingManager {
         @Override
         public boolean removeIf(java.util.function.Predicate filter) {
             boolean changed = false;
-            for (int i = size() - 1; i >= vanillaSize; i--) {
+            for (int i = size() - 1; i >= 0; i--) {
                 if (filter.test(get(i))) {
                     remove(i);
                     changed = true;
@@ -322,12 +351,16 @@ public class CraftingManager {
 
         @Override
         public void clear() {
-            for (int i = size() - 1; i >= vanillaSize; i--) remove(i);
+            for (int i = size() - 1; i >= 0; i--) remove(i);
         }
 
         @Override
         protected void removeRange(int from, int to) {
-            for (int i = to - 1; i >= Math.max(from, vanillaSize); i--) remove(i);
+            for (int i = to - 1; i >= from; i--) remove(i);
+        }
+
+        private static void droppedVanilla(Object recipe) {
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaRecipes1710.remove(recipe);
         }
 
         @Override
@@ -335,7 +368,7 @@ public class CraftingManager {
             for (int i = vanillaSize; i < size(); i++) set(i, op.apply(get(i)));
         }
 
-        /** remove() of a vanilla entry keeps it; the cursor then moves on instead of returning the same entry again. */
+        /** The cursor steps back after a removal, as ArrayList's does; a remove() that removed nothing moves on. */
         @Override
         public java.util.Iterator<Object> iterator() {
             return new java.util.Iterator<>() {
@@ -379,13 +412,15 @@ public class CraftingManager {
     /** A copy of the list (the recipe bridge compares it with what it translated); throws if it is being edited. */
     @SuppressWarnings("unchecked")
     public List<Object> mcc$snapshot() {
-        return new ArrayList<Object>(recipes);
+        ArrayList<Object> copy = new ArrayList<Object>(recipes);
+        if (!swappedViews.isEmpty()) copy.removeIf(this::isSwappedView);
+        return copy;
     }
 
     /** Recipes added straight to a list a mod swapped in are translated once loading is over. */
     public synchronized void mcc$syncSwappedList() {
         if (recipes instanceof RecipeList) return;
-        for (Object o : new ArrayList<>(recipes)) if (o instanceof IRecipe r) bridge(r);
+        for (Object o : new ArrayList<>(recipes)) if (o instanceof IRecipe r && !isSwappedView(o)) bridge(r);
     }
 
     /** Lists a recipe the bridge already translated (GameRegistry paths), without translating it again. */

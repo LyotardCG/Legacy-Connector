@@ -6,18 +6,13 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.client.event.RenderArmEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 import org.kylepitcock.legacyconnector.core.LegacyModRecord;
 import org.kylepitcock.legacyconnector.core.LegacyMods;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,7 +24,8 @@ import org.slf4j.LoggerFactory;
  * hitbox follows through {@code Entity.setSize} ({@code EntitySizes1710}).</li>
  * <li>{@code orientCameraPre}: flight roll, recoil and camera shake, wall crawling and web rappel flips rotate the view
  * ({@code ViewportEvent.ComputeCameraAngles}); the hook draws into a proxy that accumulates the rotations.</li>
- * <li>{@code renderFirstPersonArm}/{@code renderFirstPersonArmPost}: the suit's own first-person arms ({@code RenderArmEvent}).</li>
+ * <li>{@code renderFirstPersonArm}/{@code renderFirstPersonArmPost}: the suit's own first-person arms, through the generic coremod places of
+ * {@code RenderPlayer.renderFirstPersonArm} ({@code CoremodClientSites.onRenderArm}; a handler of its own here called the same hooks a second time, #151).</li>
  * <li>{@code disableLeftClick}/{@code disableBlockDestruction}: shield blocking and left-click abilities do not attack or break blocks
  * ({@code mixin/MinecraftAttackMixin}, {@code mixin/MultiPlayerGameModeMixin}).</li>
  * </ul>
@@ -42,20 +38,16 @@ public final class FiskHeroesClient {
     private static volatile boolean resolved;
     private static volatile boolean absent;
     private static int failures;
-    private static Method renderArm;
-    private static Method renderArmPost;
     private static Method orient;
     private static Method disableLeftClick;
     private static Method disableBlockDestruction;
     private static Object renderProxy;
     private static final Matrix4f CAMERA = new Matrix4f();
-    private static final Vector3f EULER = new Vector3f();
 
     private FiskHeroesClient() {}
 
     public static void register(IEventBus bus) {
         bus.addListener(EventPriority.LOW, FiskHeroesClient::onCameraAngles);
-        bus.addListener(EventPriority.LOW, FiskHeroesClient::onRenderArm);
     }
 
     private static boolean ready() {
@@ -72,10 +64,6 @@ public final class FiskHeroesClient {
             try {
                 ClassLoader loader = rec.mainClass.getClassLoader();
                 Class<?> client = Class.forName("com.fiskmods.heroes.asm.ASMHooksClient", true, loader);
-                Class<?> renderPlayer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.class;
-                Class<?> player = legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class;
-                renderArm = client.getMethod("renderFirstPersonArm", renderPlayer, player);
-                renderArmPost = client.getMethod("renderFirstPersonArmPost", renderPlayer, player);
                 disableLeftClick = client.getMethod("disableLeftClick");
                 disableBlockDestruction = client.getMethod("disableBlockDestruction");
                 Class<?> glProxy = Class.forName("com.fiskmods.heroes.client.animation.GLProxy", true, loader);
@@ -108,11 +96,11 @@ public final class FiskHeroesClient {
             CAMERA.identity();
             orient.invoke(null, renderProxy, (float) e.getPartialTick());
             if (CAMERA.m00() == 1.0F && CAMERA.m11() == 1.0F && CAMERA.m22() == 1.0F && CAMERA.m01() == 0.0F && CAMERA.m02() == 0.0F && CAMERA.m12() == 0.0F) return;
-            // the hook rotated the view in front of the camera's own yaw and pitch: roll, plus small yaw and pitch changes
-            CAMERA.getEulerAnglesZYX(EULER);
-            e.setRoll(e.getRoll() + (float) Math.toDegrees(EULER.z));
-            e.setYaw(e.getYaw() + (float) Math.toDegrees(EULER.y));
-            e.setPitch(e.getPitch() + (float) Math.toDegrees(EULER.x));
+            // the hook rotated the view in front of the camera's own pitch and yaw: the whole rotation is folded into roll, pitch and yaw
+            float[] angles = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyCameraAngles.fold(new org.joml.Matrix3d().set(CAMERA), e.getRoll(), e.getPitch(), e.getYaw());
+            e.setRoll(angles[0]);
+            e.setPitch(angles[1]);
+            e.setYaw(angles[2]);
         } catch (ReflectiveOperationException | RuntimeException ex) {
             failed("camera", ex);
         }
@@ -143,27 +131,6 @@ public final class FiskHeroesClient {
                 }
             }
             return null;
-        }
-    }
-
-    // ------------------------------------------------------------------ first-person arm
-
-    private static void onRenderArm(RenderArmEvent e) {
-        if (!enabled() || e.isCanceled() || e.getArm() != e.getPlayer().getMainArm() || e.getPlayer() != Minecraft.getInstance().player) return;
-        try {
-            var render = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.instance.mcc$playerRenderer();
-            Object legacy = EntityBridge.wrap(e.getPlayer());
-            RenderContext.beginWorld(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-            if ((Object) e.getPlayer() instanceof net.minecraft.client.player.AbstractClientPlayer skinned) RenderContext.bindTexture(skinned.getSkinTextureLocation()); // as renderItemInFirstPerson
-            try {
-                boolean defaultArm = (boolean) renderArm.invoke(null, render, legacy);
-                if (!defaultArm) e.setCanceled(true);
-                renderArmPost.invoke(null, render, legacy);
-            } finally {
-                RenderContext.end();
-            }
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            failed("first-person arm", ex);
         }
     }
 

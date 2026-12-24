@@ -22,6 +22,15 @@ Summary of the Alpha as of this date; the numbered status sections below are the
   getter instead (`GetterFieldCompat`), which also returns the value with biome and structure modifiers applied. Mixins whose
   targets changed are repaired or dropped one by one; an accessor interface of a removed field becomes a helper call at its call sites (round 6,
   `WorldGenRegion.structureManager`).
+  Shadows of a method whose 1.21.1 counterpart changed its parameter types are retargeted generically (`Mixin1201.retargetShadowWithConvertedTypes`,
+  the conversion rules of the call adapter): a registry value became its `Holder` (`Frog.setVariant(FrogVariant)`, effects, attributes, instruments,
+  cat and painting variants), the mixin's calls wrap the value in its registered holder (`HolderCompat.holderOf`: the built-in registries, then the
+  data-driven registries of the current world, else a direct holder) and unwrap a holder result; an erased generic bridge (`setVariant(Object)`) is never a
+  counterpart. A mixin into a class the layer hosts with a stand-in (`PotionUtils`, `Checkbox`...) applies to the stand-in when it declares every member the
+  mixin reaches (`stand-in-mixin-targets.tsv`). A mod that adds constants to the enum `MapDecoration.Type` (a `$VALUES` shadow and a constructor invoker)
+  is merged into the stand-in enum `LegacyMapDecorationType` like into the real one: the constant it creates is an extension constant, `MapDecorations1201`
+  registers a 1.21.1 `MapDecorationType` for it (`legacyconnector:extension/<name>`) and a client renderer asks the decoration's `render(int)` (put back by
+  `MapDecoration1201Mixin`, listed as an `E` row so a mod's injection into it applies; the red X is drawn when the mod does not draw).
 - **Data conversion** (`DataConverter1201`): pack folder names, recipes (results and ingredients as item stacks), item NBT to data components with the
   rest in `custom_data`, loot functions (`set_nbt`, `copy_nbt`...), item predicates, state predicates, `forge:` to `neoforge:` ids and Forge tags to
   convention tags. **Create 0.5 recipes** (`create:mixing`, pressing, mechanical crafting, sequenced assembly and the rest of the family) are rewritten to
@@ -287,7 +296,7 @@ recipe serializers (codecs), datagen, super-constructor calls of changed constru
 
 | Area | What exists |
 |---|---|
-| Mod loading | `FMLJavaModLoadingContext`, `ModLoadingContext.registerConfig` (call rewrite), `DistExecutor`, `NonNull*`, `IExtensionPoint$DisplayTest`/`NetworkConstants` (accepted, ignored), `IEventBus.register` on classes without subscribers (Forge allowed it), `ForgeSpawnEggItem` to `DeferredSpawnEggItem`, `mods.toml` to `neoforge.mods.toml` with the manifest's `MixinConfigs` as `[[mixins]]`, nested jars in `META-INF/jarjar` (MixinExtras dropped, Forge mods inside translated) |
+| Mod loading | `FMLJavaModLoadingContext`, `ModLoadingContext.registerConfig` (call rewrite), `DistExecutor`, `NonNull*`, `IExtensionPoint$DisplayTest`/`NetworkConstants` (accepted; NeoForge reads no display test), `registerDisplayTest` on `ModLoadingContext`/`ModContainer` (call rewrite: the display test becomes the container's `DisplayTest` extension point, as in Forge; issue 645. `registerDisplayTest` is in the 1.20.x Forge sources; the first Forge 47 build with it is not checked), `IEventBus.register` on classes without subscribers (Forge allowed it), `ForgeSpawnEggItem` to `DeferredSpawnEggItem`, `mods.toml` to `neoforge.mods.toml` with the manifest's `MixinConfigs` as `[[mixins]]`, nested jars in `META-INF/jarjar` (MixinExtras dropped, Forge mods inside translated) |
 | Registries | `ForgeRegistries` (+`Keys`), `IForgeRegistry`, tag views over the vanilla registries; `RegistryObject` stays `DeferredHolder` with the missing methods (`isPresent`, `ifPresent`, `map`...) as call rewrites; `DeferredRegister.create(IForgeRegistry, ..)` and `RegisterEvent.getForgeRegistry` rewritten |
 | Capabilities | `LazyOptional`, `Capability`, `CapabilityManager`/`CapabilityToken`, `ForgeCapabilities` (item, fluid, energy tied to the NeoForge keys), `ICapabilityProvider`/`Serializable`, `AttachCapabilitiesEvent`; every `getCapability` call goes to `Caps1201`, classes declaring it get the facade interface, and `Forge1201Runtime` registers NeoForge providers for all block entity and entity types of the legacy mods |
 | Networking | `SimpleChannel` (one payload type per channel, the mod's own encode/decode), `NetworkRegistry`/`ChannelBuilder`, `NetworkEvent.Context`, `NetworkDirection`, `PacketDistributor`, `NetworkHooks.openScreen`, `PlayMessages$SpawnEntity` |
@@ -408,6 +417,28 @@ What each bridged library needed (measured with `libApiDiff` and `gap1201 -Pgap.
   refuses a duplicate key. Such a registration now keeps the vanilla entry, logs a warning and drops the intrusive holder the mod's object made (otherwise
   the registry refuses to freeze, "Some intrusive holders were not registered"). The mod's replacement is lost. A different object under a mod's own name
   still fails, as a conflict between mods.
+- **Registry overrides taken over (2026-12-18, every in-place version: 1.16.5, 1.18.2, 1.19.2, 1.20.1).** Checked against Forge 36, 40, 43 and 47's
+  own `ForgeRegistry`/`GameData`: overrides were on by default, the replacement took the old id, and the last registration won. Vanilla blocks needed
+  the same state properties. The block's item form and the POI states followed the replacement, and Forge 43/47 pointed the `Blocks`/`Items` statics
+  at it. The layer now does the same while the registry is open (`RegistryOverrides1201`, called from `ForgeApi1201.vanillaOverride`):
+  - Same id. Registries without intrusive holders (mob effects, POI types, legacy enchantments) rebind the existing holder.
+  - Intrusive ones (blocks, items, block entity types) bind the replacement's own holder; the old object's holder keeps its key and gets the same tags.
+  - `GameData.getBlockItemMap` and the state-to-POI map are updated. The `Blocks`/`Items` field that held the vanilla object holds the replacement
+    (switch `registry.overrideStatics`).
+  - The replaced object still answers its key, id and holder, so a vanilla static of it (a block entity type) saves and syncs under the same name.
+  - Enchantments: the last registration wins (was: the first, ad5097e40). The generated data pack sits above vanilla's data, so its
+    `data/minecraft/enchantment/*.json` wins.
+  - Refused as before (the vanilla entry stays): a block with other state properties, a frozen registry, criteria triggers. `registry.overrides = false`
+    restores the old behaviour.
+  - Server runs: Apotheosis + Placebo take 18 blocks and items in 1.18.2, 1.19.2 and 1.20.1, plus the 5 colliding enchantments with Ensorcellation
+    (1.18.2, 1.19.2). CoFH Core 1.16.5 takes the shield and horse armours, Amendments 1.20.1 the leatherworker POI. Every set reached the self test.
+  - Apotheosis 1.16.5 (after the coremod guard below lets it boot) takes 20: its blocks, their items, the enchanting table's block entity type and
+    shears. Supplementaries 1.19.2 takes the shulker shell.
+  - Client scenarios `overrides1165` (CoFH Core + Ensorcellation: shield) and `overrides1192` (Apotheosis + Placebo: cactus, anvil) pass in a
+    singleplayer client: the registry entry, the `Blocks`/`Items` constant, a placed block and the item in the hand are the mod's, under the
+    vanilla name; the replaced blocks render with the vanilla models. Singleplayer shares the registries with its server, so a dedicated server
+    sending ids to a separate client is not tested (ids and keys do not change).
+  - Not run: Quark 1.16.5 is client-only on a server. First Aid 1.16.5 fails before registering.
 - **`Codec.partialDispatch` (2026-12-13).** Its subtype function answers a `DataResult` of a `MapCodec` in DFU 8 (a `Codec` before): wrapped like the other
   dispatch forms, also when the call names `PrimitiveCodec` as the owner (a dispatch on `Codec.STRING`).
 - **Citadel 2.6 to 2.7 (2026-12-13).** `CustomArmorMaterial` (gone in 2.7) is a stand-in base class for mods' armour materials (same numbers: one
@@ -508,12 +539,52 @@ Before: 17 mixin targets and 24 members/`@At` targets named in annotations do no
   an invalid mixin (missing shadow member or accessor target) is then logged and skipped by Mixin itself.
 - **Dropped**: a mixin whose targets are all Minecraft/NeoForge classes that do not exist in 1.21.1 (`PotionUtils`, `LootDataManager`, `ForgeGui`...) is removed from its config with a report note (12 in the corpus).
 - After translation: 1 unresolved target class and 1 unresolved member (down from 17 and 24; the name-only check does not see changed signatures, so a mixin can still fail to apply at runtime and is then skipped, not fatal).
+- **Selectors the refmap used to pin** (`InjectionRepair`, `Mixin1201.mapMember`): the translated jar carries no refmap, and a name-only selector takes
+  the first method of that name. Where 1.21.1 declares several (`LootTable.getRandomItemsRaw(LootParams, Consumer)` before the `(LootContext, Consumer)`
+  Botania meant), the selector is pinned to the refmap's descriptor; a single overload keeps the bare name. An owner-qualified selector follows its class
+  onto a layer stand-in when that stand-in is the mixin's target (1.19.2 `LootTables` is `LegacyLootData`): Mixin rejects a selector naming another class
+  than the target, which failed the whole mixin. A 1.19.2 `getDrops(state, LootContext.Builder)` handler gets `Loot1192.wrap` of 1.21.1's
+  `LootParams.Builder`. An `@Inject` handler that reads none of its captured parameters drops them all (Mixin takes all or none), so it fits a reshaped
+  method or constructor (Steam 'n' Rails' `TextureAtlasSprite` constructor hook, which only registers the sprite).
+- **Inner classes under a new outer** (`Mixin1201.rerouteOuterShadow`): 1.19.3 moved the sprite's `AnimatedTexture` and `InterpolationData` into
+  `SpriteContents`, so their outer instance is the contents. A legacy mixin's `@Shadow` of the outer sprite becomes 1.21.1's outer field, and each read
+  asks `SpriteOwners1192` for the sprite holding those contents (a weak map filled when a sprite is made). An `argsOnly` `@ModifyVariable` whose
+  parameter 1.21.1 kept behind added parameters of its type gets the new ordinal (`uploadFrame(frame)` is `uploadFrame(x, y, frame)`, M row). A sprite
+  mixin's `@Shadow` of the sprite's old `animatedTexture` reads `contents.animatedTexture` (`Mixin1201.MOVED_FIELDS`, only where the mixin runs in that
+  package), and its calls of the old `uploadFirstFrame()` go to the holding sprite's `uploadFirstFrame()` (`OUTER_CALLS`).
+- **Vanilla data fixing is guarded** (`Mixin1201.guardDataFix`, runtime `DataFixGuard1201`): every injector handler of a legacy mixin whose targets are
+  in `net.minecraft.util.datafix` runs in a try/catch; an exception is logged once per handler and vanilla's result stands (a void handler returns, a
+  value modifier answers its input). A mod's data-fix hook can never fail vanilla's loading of saves or structure templates. (Steam 'n' Rails 1.19.2
+  hooks `DataFixTypes.update` and runs its own fixer with `DataFixTypes.getType()`, private since 1.20: a 1.19.2 row reads it through
+  `DataFixTypesAccess1192`; without it the soft link answered null and every vanilla village template failed to load.)
+- **A mixin of a method that moved to an unrelated class moves whole** (Forge 1.19.2 `Screen.renderTooltipInternal` is 1.21.1
+  `GuiGraphics.renderTooltipInternal`; a tooltip library's `ScreenMixin` hooks its start, end and the point after drawing). The split-off copy
+  (`$Moved`) takes the C row's receiver helper for its `(Screen) this` (`MixinTargetClientCompat.screenOf`: the screen being drawn), extends `Object`
+  when it used nothing of the parent it extended to look like the old target, and keeps a `@Shadow` the new target declares itself
+  (`GuiGraphics.tooltipStack`, `ShadowsToSuper`). The original loses the handlers that moved and any missing shadow only its field initializers set.
+  An S row may now remap a locals-capturing `@Inject`: optional columns give the new point's ordinal, the new method's locals at that point and, per
+  old captured local, its index there. The tooltip's "after drawing" point (the third `ItemRenderer.blitOffset` use, gone since 1.20) becomes the
+  one `popPose()`, and the handler gets the pre event, width, height and drawn position it had in 1.19.2, not the positioner sizes 1.21.1 stores
+  first (`ScopedCaptures1201Test` checks each map against the 1.21.1 bytecode). Forge 43's tooltip hooks take the caller's own font before the
+  item's tooltip font (`Tooltips1192.fontFor`), as Forge 43 did; 1.21.1's hooks would prefer the item's. Not checked in a game client.
+- **Retyped captures** (`InjectionRepair`): a MixinExtras `@ModifyReturnValue` handler captures a prefix of its target's parameters. When 1.21.1 retyped
+  one it captured, a parameter that still carries the old value is converted back on entry into the same slot, so the handler reads what it read in
+  1.20.1: a map id `int` is a `MapId` (`id()`), a registry object is a `Holder` of it (`value()`). A retyped parameter the handler never reads is
+  dropped from it (`(int, ItemStack, boolean)` of `EnchantmentHelper.getAvailableEnchantmentResults`). Injections into the removed
+  `EnchantmentHelper.getEnchantments(ItemStack)` are not dropped: they move to `getEnchantmentsForCrafting` (`mixin-targets.tsv`).
+  An `@Inject` or a head/argument `@ModifyVariable` whose selector names the full old descriptor follows the one 1.21.1 overload that differs only in
+  such captured parameters, and converts them the same way (`retypedOverload`: `HumanoidArmorLayer.renderTrim` takes the armor material as a
+  `Holder`, the handler gets the layer's material view); two fitting overloads, or any other difference, leave the injection as it was.
 - Not done: mixin config plugins still run unchanged (they read Forge's `LoadingModList`, which the facades answer); mixins that target another mod's class are untouched.
 
 **Signature changes** (tables in `forward/1.20.1`, helpers in `org/kylepitcock/legacyconnector/v1_20_1/migrate`):
 
 - New generic in-place rule `=args` in `mc-calls.tsv` (spills the old arguments to fresh locals and builds the new ones, with optional static helpers `Class.method@a+b`): `ArmorItem(ArmorMaterial, Type, Properties)` (holder + durability from the material), `ShapedRecipe`/`ShapelessRecipe`
   without the id (pattern object), `FlowerBlock(MobEffect, int, ...)`, `LootItemConditionalFunction(LootItemCondition[])`, `TemptGoal`, `FollowOwnerGoal`; `=swappop` drops the second to last argument (`CustomRecipe(id, category)`).
+- Widgets: 1.20.1's `AbstractWidget.render` called the private `updateTooltip()` every frame, and mods widen and override it for dynamic tooltips. 1.21.1
+  has no such method; an override marks its class `LegacyTooltipUpdater` (`mc-bridges.tsv` `mark:` row), `AbstractWidgetLegacyTooltipMixin` calls it at the
+  end of the final 1.21.1 `render` of a visible widget, and `super.updateTooltip()` goes to `Members1201ClientCompat.updateTooltip` (1.20.1's own). A
+  private mod method is never bridged (it overrode nothing in 1.20.1).
 - Stand-ins (classes renamed to facades): `ArmorMaterial` (interface, built into a 1.21.1 `ArmorMaterial` holder and cached by `ArmorCompat`), `ArmorMaterials` (wraps the vanilla ones), `MobType` (answered from entity type tags), `LootDataManager` (`MinecraftServer.getLootData()` over the reloadable registries).
 - `Tier` implementations get `getIncorrectBlocksForDrops()` from their `getLevel()` (bridge). `BlockSource` (a record now) calls go to helpers. 33 class renames (`ChunkStatus`, options screens, `BlockPathTypes` to `PathType`, `GlassBlock` to `TransparentBlock`, `FrameType`, `BootstapContext`...),
   `SpawnPlacements.Type` constants, `RenderSystem.getModelViewStack()` (a `PoseStack` mirroring onto the JOML stack), `Registry.register` after the registries froze (custom stats and similar entries in common setup, the registry is opened for that one entry), `CriteriaTriggers.register`,
@@ -560,7 +631,7 @@ class counted as missing: 917), and `@file,dir` target lists work together with 
 | Item capabilities | classes declaring `initCapabilities(ItemStack, CompoundTag)` get `Caps1201$InitCapabilities1201`; the provider is created per stack (first), then the attach event's providers; `super.initCapabilities` is answered "none"; `Forge1201Runtime` registers NeoForge `ItemCapability` providers (items, fluids, energy) for every such item so NeoForge code sees them |
 | Event adapters | `Forge1201Events` posts the old event from its replacement and applies the outcome: `LivingAttackEvent` and `LivingHurtEvent` from `LivingIncomingDamageEvent` (cancel, `setAmount`), `LivingDamageEvent` (1.20.1 meaning) from `LivingDamageEvent.Pre`, `LivingEvent.LivingTickEvent` from `EntityTickEvent.Pre`, `ShieldBlockEvent` from `LivingShieldBlockEvent`, `EntityItemPickupEvent` from `ItemEntityPickupEvent.Pre` (cancel or `DENY` blocks), `PlayerSleepInBedEvent` from `CanPlayerSleepEvent`; facades in `legacyconnector/v1_20_1/net/minecraftforge/event/entity/**`. `Event.Result` is a facade enum; `setResult/getResult/hasResult` on NeoForge events are kept per event object (`@event.` rules); `setCanceled/isCanceled/isCancelable` on NeoForge event classes that are not `ICancellableEvent` go through `eventSetCanceled`/`eventIsCanceled`/`eventIsCancelable`; `SleepingTimeCheckEvent` comes from `CanContinueSleepingEvent` |
 | Class moves and renames | `ToolAction(s)` to `ItemAbility/ItemAbilities`, `IForgeShearable`, `ICondition` and the condition classes (`common/conditions`), `IForgeMenuType`, `ForgeFlowingFluid`, `ForgeEventFactory` to `EventHooks`, `ForgeHooks` to `CommonHooks`, `ForgeConfig`, `MobSpawnEvent.FinalizeSpawn`, `SpawnPlacementRegisterEvent`, `TextureStitchEvent.Post`, `EmptyHandler`, `IForgeBlock`, `ForgeBiomeModifiers.*`, `ForgeAdvancementProvider` (curated renames); member renames in the new `forward/1.20.1/forge-members.tsv` (`Tags.Items.STRING` to `STRINGS`..., `getToolAction`, `getNewTarget`, `getScrollDelta`) |
-| New facades | `IEntityAdditionalSpawnData` (bridges to `IEntityWithComplexSpawn`), `IPlantable`/`PlantType`, `ForgeSoundType`, `IShapedRecipe`, `MissingMappingsEvent` (never fired), `EventNetworkChannel` (no delivery), `ForgeVersion`/`MCPVersion`, `INBTSerializable` with the old signatures (the new ones are default methods, so NeoForge code can save the object; `ICapabilitySerializable` extends it) |
+| New facades | `IEntityAdditionalSpawnData` (bridges to `IEntityWithComplexSpawn`), `IPlantable`/`PlantType`, `ForgeSoundType`, `IShapedRecipe`, `MissingMappingsEvent` (never fired until 2026-12-20; since then posted per registry when a world opens whose `level.dat` registry snapshot names entries the game lacks, Forge's own snapshot or the one the layer writes with each save, and mods' remaps become NeoForge registry aliases that are saved with it: `MissingMappings1201`), `EventNetworkChannel` (no delivery), `ForgeVersion`/`MCPVersion`, `INBTSerializable` with the old signatures (the new ones are default methods, so NeoForge code can save the object; `ICapabilitySerializable` extends it) |
 | Gui | `IGuiOverlay`, `ForgeGui` (a `Gui` subclass), `NamedGuiOverlay`, `VanillaGuiOverlay` (each constant maps to the NeoForge layer that draws it), `RegisterGuiOverlaysEvent` (posted to each legacy mod's bus from `RegisterGuiLayersEvent`, forwards to it), `RenderGuiOverlayEvent.Pre/Post` (from `RenderGuiLayerEvent`); `ConfigScreenHandler.ConfigScreenFactory` is re-registered as `IConfigScreenFactory` on the mod container at client setup. Client side, compiled and linked, not run |
 | Recipes and NBT | `CraftingHelper` facade (`getItemStack` in the 1.20.1 `item/count/nbt` form, `getNBT`, `processConditions`, `register` for ingredient and condition serializers, which are remembered but not consulted: a mod's own ingredient type is not understood by 1.21.1); `ShapedRecipe.itemStackFromJson` rewrite; `ItemStackHandler`/`FluidTank`/`FluidStack` NBT, packet and tag methods rewritten to the registry-aware or component forms (`ForgeApi1201.registries()`), `FluidUtil.getFluidHandler` returns a `LazyOptional`; `RecipeBookType.create` and `RecipeBookCategories.create` add enum constants at runtime (`LegacyEnums`); `LazyOptional.map/orElseGet/orElseThrow/filter` take the `NonNull*` functions; `NetworkHooks.getEntitySpawningPacket`, `SimpleChannel.sendTo`, login-packet builder methods (no-ops), `ForgeRegistries.FLUID_TYPES` as a `Supplier`, `Keys.BIOME_MODIFIERS`, `IForgeRegistry.getDelegateOrThrow` |
 
@@ -697,7 +768,7 @@ The "library or other mod" part of the ATM 9 ranking was mostly **classes of mod
 
 ## 32. Status 2026-11-08: library round 2 (native libraries no longer shadowed, client-only mods deprioritised)
 
-- `Gap1201` no longer indexes the 1.20.1 copy of a library that has a native 1.21.1 build (`libraries.tsv`) over the real 1.21.1 classes (Jade, GeckoLib... were being checked against their own 1.20.1 jars); `-Dgap.keepNativeLibs=true` restores that. `GAP1201_LIBS` takes several folders separated by `;`. Citadel events (`TriState` result) are bridged (`CitadelCompat`).
+- `Gap1201` no longer indexes the 1.20.1 copy of a library that has a native 1.21.1 build (`libraries.tsv`) over the real 1.21.1 classes (Jade, GeckoLib... were being checked against their own 1.20.1 jars); `-Dgap.keepNativeLibs=true` restores that. A library is left out only when its native 1.21.1 build is installed beside the set, as the game decides. The survey finds those natives by itself (the native mod jars among the targets, the parent folder when the surveyed jars sit in a version folder such as `mods/1.20.1/`, native jars among the surveyed ones; `-Pgap.nativeMods=<jars or folders>` names them instead; with none found every library is assumed replaced, as before); otherwise it is translated as the fallback and the survey sets the fallback roots (`NativeLibraries1201.fallbackRoots`), so its callers keep their own API instead of being rewritten to the native build's shapes (Moonlight + Amendments + Supplementaries without a native Moonlight: 685 -> 230 missing classes, 518 -> 54 missing methods). The survey also indexes what the game has beside the set as present (the dev client's runtime libraries, written by the gap tasks: FML, mergetool's `Dist`...; the natives it found), lists references into mods or libraries that are not in the set under "Optional, not in this set" (printed with their count, outside the totals: that code runs only when the mod is installed), and translates the jars in parallel (`-Pgap.threads`, default half the cores). Full ATM9 set: 1790 -> 117 missing classes, 1450 -> 885 methods, 401 -> 298 fields, 332 -> 34 unresolved symbols in mixins, 8 -> 3.5 minutes. `GAP1201_LIBS` takes several folders separated by `;`. Citadel events (`TriState` result) are bridged (`CitadelCompat`).
 - Full ATM 9 run (506 jars) with the ATM 10 mods plus EMI, REI, Collective and Forge Config API Port as 1.21.1 libraries: **95 links / 20 obsolete / 391 unresolved**. Client-only mods (mods.toml client side, mostly `client` classes, or recipe viewer / minimap / overlay mods by name) are 26 of them (3 link, 3 obsolete, 20 unresolved); without them: 92 links / 17 obsolete / 371 unresolved. Client-only libraries (REI/EMI/JEI plugin APIs, Jade/WTHIT overlay APIs, JourneyMap) get no further work.
 - Still open for content mods: Balm (`Balm.initialize` takes a runtime context, networking is payload based), Botarium (no 1.21.1 jar found on the machine), Refined Storage 1 API (RS 2 is another API), Resourceful Lib/Config networking, Create 6 block entity `read/write(CompoundTag, boolean)` and recipe params, GeckoLib `GeoBone` matrix API.
 ## 31. Status 2026-11-08: registration-time constructors, recipe holders, class stand-in keys
@@ -736,6 +807,8 @@ Baseline of this loop (after the other agents merged): 34,303 unresolved pairs o
 Server batch (native Citadel 2.7.1, Citadel 2.6.2 legacy, Alex's Caves 2.0.2; `run-subtest/mods` + `mods/1.20.1`): the isolated Citadel now loads, and Alex's Caves passes mod construction, registration and the data load (it stops in feature placement of the first chunk, see below). Fixes on the way, all generic:
 
 - `@Mod.EventBusSubscriber` classes with **instance** `@SubscribeEvent` methods in their hierarchy (Citadel proxies): `Subscribers1201` removes the annotation and the `@Mod` constructor registers the static handlers (`ForgeApi1201.subscribeStatics`); Forge ignored the instance ones. A `DeferredRegister.register(bus)` of an isolated library is not attached (the native copy registers the same ids).
+- `isPathfindable(state, level, pos, type)` overrides (1.16 to 1.20; 1.20.5 dropped level and pos): the bridged override gets the level and position of the pathfinder's path type check (`PathContext1201`, set by `PathfindingContextMixin` around `WalkNodeEvaluator.getPathTypeFromState`), else an empty level at the origin. It got null before, and a block that read its neighbours crashed the server tick (Blue Skies' dripstone).
+- Forge's event bus (4.0 to 6.0) loaded every class through `EventAccessTransformer`, which made each non-private `@SubscribeEvent` method and its class public; its `register(Class)` then read the public statics. `SubscriberAccess1201` makes the same change at translation, so a package-private handler runs as it did on Forge (Tinkers' Construct's `static void commonSetup`, which sets up its material registry: without it no tool had materials). Private handlers stay out, as on Forge.
 - **#218 (Fisk's Superheroes)**: a `@Mod` constructor taking `FMLJavaModLoadingContext` gets a public `(IEventBus, ModContainer)` constructor (`ModConstructors1201`); the original becomes package private.
 - **Methods final since 1.20.1** (Create's fake player overriding `LivingEntity.eat`, a reload listener overriding `getContext`: IncompatibleClassChangeError at class load): `ClassShape1201.openFinalOverrides` gives the jar a `public-f`/`protected-f` access transformer line for each such method a class of the jar overrides. The list is `mc-final-methods.txt.gz`, generated by `tools/dev/gen_mc_final_methods.py` (never hand-picked) as a diff: final in 1.21.1 and present but not final in 1.20.1 (Mojang's 1.20.1 client jar and mappings); NeoForge classes have no vanilla 1.20.1 side and are listed when final. 51 methods: 9 vanilla, 42 NeoForge.
 - **`AbstractIngredient` subclasses**: `Ingredient` is opened by the access transformer (`public-f`), the facade `AbstractIngredient` extends it and hands NeoForge a `Bridge` (`ICustomIngredient`) that forwards to the subclass; the ingredient type (codec, network form) is made from the 1.20.1 `IIngredientSerializer` and registered by `CraftingHelper.register`. Not run in a game yet (no ATM 9 mod using it reached recipe loading).
@@ -957,6 +1030,8 @@ Why: a stand-in that throws on a load or world-start path stops the server for e
 | query returning String | DEFAULT | `defaulted` | "" |
 | query returning Collection/List/Iterable, Set, Map (new mutable empty), Optional, Stream, Iterator | DEFAULT | `defaulted` | the empty one |
 | query returning any other reference or an array | DEFAULT | `defaulted` | null |
+| a field the 1.21.1 class lacks, which the mod never writes | (field) | | the default: 0, false, null, an empty array, a tag key that matches nothing |
+| a field the 1.21.1 class lacks, which the mod writes (any class of the jar) | side store (2026-12-21) | `fieldGet*`/`fieldSet*` | what the mod wrote on that object (weak keys by identity; a static field: one slot), the default before any write |
 | primitive result of a non-query name | DEFAULT only inside `<init>`/`<clinit>`/their lambdas, else THROW | | |
 | constructors, factories (create/new/make/build/of/from/copy/parse/register/...), data movers returning a value, non-query reference results, any call on a class 1.21.1 lacks | THROW | `fail(site)` | `SoftLinkException` (an `UnsupportedOperationException`) naming mod and member |
 
@@ -1035,7 +1110,16 @@ A legacy JS coremod inserts calls to the mod's static hooks into vanilla classes
 code (`Enchantment` became `LegacyEnchantment`), the loader gives the hook a vanilla-typed overload (`CoremodHookBridges1201`: converts the
 arguments with `LegacyEnchantments.legacyOf`, calls the hook, converts the result back with `vanillaOf`), and the coremod guard
 (`JsCoremods1201.GUARD`) points the call the script inserts at it. A hook naming a layer type without a two-way conversion is still skipped and
-logged ("skipped the legacy coremod patch"). The guard may use only classes NeoForge's coremod sandbox allows (`JsCoremods1201Test`).
+logged ("skipped the legacy coremod patch"). The guard also skips a static hook the patch puts right after an original instruction when the hook
+wants a final JDK class (`UUID`, `String`, a boxed number) and the instruction yields another type, which would be a VerifyError: Apotheosis 1.16.5
+canonicalises the UUID `AttributeModifier.load` read from the tag (so 1.16's identity checks against `Item.BASE_ATTACK_DAMAGE_UUID` match), where
+1.21.1 holds a `DataResult` and ids are `ResourceLocation`s compared by equality, so vanilla already does what the patch added. The guard may use only classes NeoForge's coremod sandbox allows (`JsCoremods1201Test`).
+
+**Moved targets (2026-12-21).** A patch of a vanilla method 1.21.1 no longer has never matches, and the mod quietly loses what it added. When 1.21.1 has
+a method with the same local slots for what the patch reads, a row of `coremod-targets.tsv` (forward stage folders; old owner, name, descriptor as the
+script names them, then the 1.21.1 owner, name, descriptor) moves the patch there: the guard rewrites the target before it checks the slots, logs
+"legacy coremod patch ... moved to ...", and still skips a patch whose slots do not fit. LibX 1.18.2 stores the world seed at the end of
+`WorldGenSettings(seed, ...)`; 1.19.3 moved the seed to `WorldOptions(seed, ...)`, slot 1 in both (client scenario `libxseed1182`).
 
 ## Pack-run fixes (2026-12-14)
 
@@ -1054,3 +1138,143 @@ From ATM 8 (1.19.2, through the 1.20.1 pipeline) and ATM 9 starts. All of these 
 - **Static accessors of removed fields.** A static `@Accessor` getter and `@Mutable` setter of a field 1.21.1 removed (`TabButton.TEXTURE_LOCATION`,
   which Cumulus Menus uses to swap the tab sheet) call a helper pair (`Mixin1201.REMOVED_STATIC_FIELDS`). `TabButtonCompat` keeps the value, and
   while a mod's sheet is set, `TabButtonLegacySheetMixin` draws tab buttons from it with the 1.20.1 nine-slice. Not checked in a client.
+
+## Block spawn rules and experience super calls (2026-12-18)
+
+- **`isValidSpawn` overrides.** A block's own Forge 40-47 `isValidSpawn(state, level, pos, placementType, entityType)` (1.21.1 has no such block
+  method) is asked where Forge 47 asked it, in the on-ground spawn check about the block under the mob (`NaturalSpawner` patch; mark
+  `LegacySpawnRuleSource`, mixin `LegacyBlockSpawnRuleMixin`). A call of it without an override, and its super call, answer the state's spawn
+  predicate (Forge's default), never the placement type's whole test. Forge 36-37's `canCreatureSpawn` (the same method before Forge 40 renamed it;
+  1.16.5 and 1.17.1 jars, rows in stage A2, which both chains run) is asked the same way. Not checked in a game client.
+- **`getExpDrop` calls.** `block.getExpDrop(state, level, random, pos, fortune, silkTouch)` asks the block with a tool carrying those levels; a
+  super call inside an override answers the game class the block extends (an ore's, a spawner's or a sculk block's experience, none for a plain
+  block) without going back through the bridged override. Not checked in a game client.
+
+## Mixin injectors of moved and merged methods (2026-12-19)
+
+- **Effect ticks.** 1.20.1 ticked poison, wither, regeneration, hunger, saturation and instant health/damage in `MobEffect.applyEffectTick`; 1.21.1
+  ticks each in an override that never calls the base. A legacy mixin of the base method gets a copy holding only its `applyEffectTick` injectors,
+  aimed at those six classes (`mixin1201/EffectTickOverrides`), so its handlers run there at the same points; a cancel skips the effect's action and
+  keeps the effect. The base method and native mods' injections into it are untouched.
+- **Some injectors of a class move.** A `C` row moved a mixin only when all its injectors selected the moved method and it had no shadows. Now the
+  moving injectors go into a copy (`Mixin1201.splitMoved`, `mixin1201/InjectorCopy`) that moves on its own, listed beside the original in the
+  mod's mixin config. Shadows the copy uses become plain references to the class that declares them (`mixin1201/ShadowsToSuper`: Mixin looks a
+  shadow up in the target class only), when the 1.21.1 index shows the member as public or protected. A handler that uses a field of its own
+  mixin, an accessor, invoker, overwrite or a super call is not copied; the report names it. A `C` row whose local type is `=` says the method
+  body moved unchanged (`Player.checkRidingStatistics` is `ServerPlayer`'s since 1.20): captured locals are allowed, and `@At` targets owned by
+  the old class follow to the new one (checked against the 1.21.1 bytecode by `MovedMixinTargets1201Test`). An `M` argument token `this` hands
+  the new target instance to a static handler (`NbtUtils.update(fixer, type, ...)` is `type.update(fixer, ...)`).
+- **Moves to GuiGraphics.** 1.20 moved `ItemRenderer.renderGuiItem(stack, x, y, model)`, `renderGuiItemDecorations` and Forge's
+  `Screen.renderTooltipInternal` into `GuiGraphics`. A `C` row's seventh column `this=Helper.method` gives handlers that took the mixin for the old
+  class (`(ItemRenderer) this`) the helper's object for the new instance (the game's item renderer, with that `GuiGraphics` made the one the mod's
+  1.19.2 item calls draw into); without such a helper a class moves only when the new owner extends the old one (a handler would otherwise fail its
+  cast), and the report names it. An `M` row flag `locals` says the new body keeps the old locals: a handler capturing them gets a wrapper that passes
+  them on (LegendaryTooltips' pre-event capture). Iceberg's tooltip mixin stays out: it shadows Forge's `Screen.tooltipFont`, which `GuiGraphics` lacks.
+  Forge 1.16's `renderGuiItem(stack, x, y)` and `tryRenderGuiItem(entity, stack, x, y)` follow the same way to `renderFakeItem` and the private
+  `renderItem(entity, level, stack, x, y, seed, guiOffset)` (which every `GuiGraphics.render(Fake)Item` goes through, as every 1.16
+  `renderAndDecorate(Fake)Item` went through `tryRenderGuiItem`), and 1.16's `ClientWorld.onEntityRemoved(entity)` to
+  `ClientLevel$EntityCallbacks.onTrackingEnd(entity)`. The split-off copy names itself in its handlers' debug tables: Mixin checks the type javac
+  recorded for `this` against the new target's hierarchy and refused the copy otherwise (client scenario `aw-moved-hooks`).
+- **A field write replaced by a call.** 1.19.2 `MerchantScreen.render` set `ItemRenderer.blitOffset` before drawing each offer; 1.21.1 pushes the pose
+  at the same place with the same locals. An `S` row of the method's own name moves an `@Inject` at the field write to that call (FIELD becomes
+  INVOKE), and its locals-capturing handler then follows `render(GuiGraphics, ...)` (Inventory Profiles Next).
+- **Raw channels nobody owns.** A 1.20.1 packet on a channel that no `SimpleChannel`/`EventNetworkChannel` of the receiving side owns travels as
+  the layer's `legacyconnector:legacy_raw_payload`. Forge 1.20.1 ended such a packet in the listener's `handleCustomPayload` on the game thread: the
+  client logged "Unknown custom packet identifier", the server asked `NetworkHooks.onCustomPayload`, and mods with their own packet systems (Steam 'n'
+  Rails) read their channels at those calls in a mixin. NeoForge's `handleCustomPayload` makes neither call and the layer leaves it as it is: the
+  listeners get a layer method `lc$unownedPayload` (`ClientPacketListenerPayload1201Mixin`, `ServerPacketListenerPayload1201Mixin`) that makes the old
+  call, `LegacyRawPayload.handle` (game thread) calls it once per such packet, and S rows of `mixin-targets.tsv` move mods' injectors at that call into
+  it (a name-only selector is named in full when the new method is one the layer adds, an E row). The warning goes to a silent logger (1.21.1 prints no
+  such line); a packet no injector takes is reported once per channel and ignored, as before. Not tested with a client connected.
+- **A parameter known only at the caller.** 1.21.1 `Mob.canBeLeashed()` dropped the player using the lead. Its one caller, `Entity.interact`, asks
+  it through `canHaveALeashAttachedToIt()`; `EntityLeashingPlayer1201Mixin` holds the player for that call, and the `M` row hands it to handlers of
+  `canBeLeashed(Player)` (`MixinTargetCompat.leashingPlayer@`). An `onlyIf=Helper@` test takes no argument: handlers run only while that player is
+  known, never with a null one. `setLootTable(ResourceLocation, long)` handlers run in `setLootTable(ResourceKey)`; the seed is the block entity's as
+  it stands there (1.21.1 sets the new seed right after).
+- **The stack constructor every stack passes.** Forge 1.20.1 built stacks from an item and copies through `ItemStack(ItemLike, int, CompoundTag
+  capNbt)`; 1.21.1 does so through the private `ItemStack(ItemLike, int, PatchedDataComponentMap)`, which an `M` row names (no capability data).
+  Decoded stacks pass it too in 1.21.1, so such a handler also sees those (Iron's Spells skips stacks that already hold their data).
+- **Conditions on a reshaped call.** A `W` row also takes a MixinExtras `@WrapWithCondition` of a call that returns nothing: the wrapper of the new
+  call answers what the handler answers. An operand token `Helper@` gives a value the new call no longer takes (`GameRenderer.renderItemInHand`
+  dropped the pose stack: the handler gets a fresh one).
+  A 10th column `in=name` limits a `W` row to injectors into that method (1.21.1 `ServerEntity.sendPairingData` sends through NeoForge's
+  `PacketAndPayloadAcceptor`, while `sendChanges` still broadcasts through a `Consumer`); a redirect of a void call whose new call answers its
+  receiver returns the receiver; an operand may widen to `Object`. The row gives the operand count when the call's owner is not a game class.
+- **Targets that became static.** An `M` row whose new target is static (`Screen.getTooltipFromItem(Minecraft, ItemStack)`) makes a handler that
+  never reads the mixin instance static before its wrapper is built; one that reads it is dropped.
+- **Merged methods.** `onlyIf=` takes several tests joined by `&`. `EnchantmentHelper.doPostDamageEffects` / `doPostHurtEffects` handlers run in
+  `doPostAttackEffectsWithItemSource` for a living attacker (and a living victim); `getKnockbackBonus` handlers run in `modifyKnockback` for melee
+  hits, and the level they add changes the strength by as much; `ClientLevel.addPlayer` handlers run in `addEntity` for players.
+- None of this was checked in a game client; the 1.19.2 mixins of Botania, Steam 'n' Rails, AE2, AE2WTLib, LegendaryTooltips, Iceberg and Inventory
+  Profiles Next were translated offline.
+
+## Old methods the layer puts back for legacy mixins (2026-12-19)
+
+Some 1.19.2/1.20.1 methods that mods inject into no longer exist in 1.21.1, and their work moved somewhere without a stable name (a lambda, a shared
+compiler). The layer puts the old method back on the class as a copy with the old locals in their order (an `E` row of `mixin-targets.tsv` tells the
+mixin checks it is there), so the mods' injectors apply as written. The game goes through a copy only when a legacy mixin applied to that class
+(`LegacyMixinPlugin` sets a property per class: `legacyconnector.legacyRebuildTask`, `legacySpriteLoader`, `legacyTextureAtlas`); otherwise the
+1.21.1 code runs unchanged.
+
+- **Section compile.** 1.20.1 `RebuildTask.compile(x, y, z, pack)` built one section (`RebuildTaskLegacy1201Mixin`; wire and overlay mods).
+- **Sprite reading.** 1.20.1 `SpriteLoader.loadSprite(location, resource)` read one atlas texture (`SpriteLoaderLegacy1201Mixin`); the metadata
+  sections and NeoForge's sprite constructor come from the atlas load.
+- **Zip packs.** 1.20.1 `FilePackResources.getOrCreateZipFile()` and the `file` field (`FilePackResourcesLegacy1201Mixin`, `$get$`/`$set$` rows of
+  `mc-calls.tsv`). A shadow of a method an `E` row puts back counts as present.
+- **1.19.2 atlas loading.** `TextureAtlas.lambda$getBasicSpriteInfos$2(name, resourceManager, queue)` read a texture's size and queued its
+  `TextureAtlasSprite.Info` (the frame size); `getLoadedSprites(resourceManager, stitcher, mipLevel)` answered the stitched sprites
+  (`TextureAtlasLegacy1192Mixin`). The sprite loader uses the queued frame size and keeps any sprite a mixin put in the list in place of another.
+  A `T` row moves an `@At` at the old `Info` constructor to the stand-in's (`LegacySpriteInfo1192`, whose `width`/`height` mods write). A 1.19.2
+  sprite class that copies the sprite it replaces (images, position) writes the inherited `u0`-`v1` (opened by the access transformer) and
+  `mainImage`; `LegacyAtlasSprite1192.adopt` gives it the replaced sprite's contents. 1.19.2's `PngInfo` is the 1.16.5 stand-in (`PngInfo1165`).
+  `getBasicSpriteInfos(resourceManager, names)` (the loop over the per-texture step) and `getResourceLocation(name)` (a texture's file) are back too:
+  a library's variant for ModernFix injects at the loop's return and reads each texture's metadata again through the file. The loader reaches the
+  step through the loop, one texture at a time and serialized per atlas (mixins gather into plain maps), with a resource manager that answers the
+  texture's 1.19.2 file with the resource the 1.21.1 atlas source found (`TextureResources1192`: a 1.21.1 sprite name need not be a file). A legacy
+  mixin that throws there costs only that texture's legacy frame size (logged once); it no longer rolls back the resource reload.
+- **1.16-1.19.2 pack read points.** Libraries that serve a pack's overrides folder inject into the old `FilePackResources.getResource(String)` (a stream), `hasResource(String)` and the depth-limited `getResources(type, namespace, path, maxDepth, filter)`, and into `FolderPackResources`' `getFile`/`listResources` walk. `FilePackResourcesLegacy1201Mixin` puts the zip ones back (E rows; with 1.19's `getResources(type, namespace, path, filter)` and 1.20.1's `getOrCreateZipFile()`, one owner for every legacy version) and `FolderPackResources1165` has the folder ones. When a legacy mixin hooks one of the zip read points (`LegacyPackReads1201`, through `LegacyHookTargets`), 1.21.1's zip reads go through them; when one applied to the folder class (`LegacyMixinPlugin.LEGACY_FOLDER_PACK`), pack folders open as `FolderPackResources1165` (`FolderPacksLegacy1182Mixin`; packs with overlays still open as 1.21.1's). Checked in a client (scenario `atm7checks1182`): a zip and a folder resource pack with an overrides folder; the override replaces the pack's lang file and listings match 1.18's (including the library's own listing quirks).
+- **Mod packs.** Forge 1.19.2-1.20.1 built each mod's own pack in `ResourcePackLoader.createPackForMod(IModFileInfo)`, which returned the
+  `PathPackResources`; mods hook it to set the pack up (a texture library reads the mod's `pack.mcmeta` there and serves an overrides folder of
+  connecting models). NeoForge 1.21.1's method returns a supplier of vanilla path packs, so the old one was never called for the packs the game
+  reads. For files of hosted mods the supplier is now `LegacyModPacks1201` (`ResourcePackLoaderLegacy1201Mixin`): each opening is the old method's
+  answer at NeoForge's location (`mod/<id>`), with overlays opened as before; other mods keep NeoForge's. The stand-in pack has Forge's
+  `cacheManager` field: Forge's `ResourceCacheManager` is a stand-in that never caches (`shouldUseCache()` is false; 1.21.1 packs read the disk).
+- **Title screens.** Forge 1.20.1's `TitleScreenModUpdateIndicator` (the version-check mark on the Mods button, which mods with their own title
+  screens extend or build from the Mods button they find by its `fml.menu.mods` label) is a stand-in drawing NeoForge's icon from NeoForge's check,
+  as NeoForge's `ModsButton` does. Its factory sizes the indicator with `init(minecraft, width, height)` (1.20.1's `resize` did that; 1.21.1's
+  `resize` no longer sets the screen's game). 1.20.1's `TitleScreen.warningLabel` (the 32-bit Java notice, gone in 1.21.1 with its class) reads as
+  null through an accessor (`$get$warningLabel` row; the class is `LegacyWarningLabel1201`). Client scenario `aether1201-title`.
+- **Underwater mining.** 1.20.1's `EnchantmentHelper.hasAquaAffinity(entity)` (`LegacyQueryMethodsMixin`; 1.21.1's Aqua Affinity raises the
+  submerged mining speed attribute instead) answers whether that attribute is already 1 or more. `Player.getDigSpeed` asks it at the underwater
+  multiplier (`PlayerAquaAffinityLegacy1201Mixin`, `LegacyQueries1201`): when a mod's injection answers true the multiplier is at least 1. Without
+  one nothing changes. Client scenario `artifacts1201-sinking`.
+- **End platform.** 1.20.1's `ServerPlayer.createEndPlatform(level, spawn)` built the obsidian platform a player arriving in the End stands on;
+  1.21.1 builds it for every entity in `EndPortalBlock.getPortalDestination`. The method is back (`ServerPlayerEndPlatformLegacy1201Mixin`, body:
+  1.21.1's platform) and a player's platform goes through it (`EndPortalBlockEndPlatformLegacy1201Mixin`), so a mod's injection that builds its own
+  platform runs. Other entities get 1.21.1's. Client scenario `betterendisland1201-platform`.
+- **Exit portal.** 1.20.1's `ServerPlayer.getExitPortal(level, exitPos, isNether, border)` (the nether portal a player arrives at) is back
+  (`ServerPlayerExitPortalLegacy1201Mixin`, answers empty) and is asked for players before 1.21.1's search in `NetherPortalBlock.getExitPortal`
+  (`NetherPortalBlockExitPortalLegacy1201Mixin`); a portal a mod's injection answers (a remembered return portal) is used while its corner is still a
+  portal block. The player's portal process counts as inside the portal during the call, as in 1.20.1.
+- **Ingredient serializer.** Forge 1.20.1's `Ingredient.getSerializer()` is back (`IngredientSerializerLegacy1201Mixin`, answers the vanilla
+  serializer) so mods' injections into it apply; a library that hands Forge the serializer of its own ingredient classes that way is asked by
+  `CraftingHelper.serializerOf` (network and JSON writing) when the class does not declare one.
+- **Mob type.** 1.20.1's `LivingEntity.getMobType()` (1.21.1: entity type tags) is back (`LivingEntityMobTypeLegacy1201Mixin`) and answers from
+  the tags. For an entity whose class does not answer it itself, an UNDEAD answer (a mod's injection, an undeath effect) inverts healing and harming
+  (`isInvertedHealAndHarm`) and blocks poison and regeneration (`canBeAffected`), as 1.20.1 did; legacy callers (`MiscCompat.getMobType`) ask the
+  method too. Smite and Bane of Arthropods (1.21.1: entity predicates on the `sensitive_to_smite` / `sensitive_to_bane_of_arthropods` type tags)
+  pass for an entity whose put-back method answers UNDEAD / ARTHROPOD (`EntityPredicateLegacyMobType1201Mixin`). Client scenario `eidolon1201-undeath`.
+- **Own model classes.** A `BlockModel` subclass that overrides the six-argument `bake(baker or bakery, owner, sprites, state, location, guiLight)`
+  (1.19.2 and 1.20.1 shapes; 1.20.2 dropped the location) is baked through 1.21.1's five-argument bake (`mc-bridges.tsv`), the location being the
+  owner model's name.
+- Checked in a game client (no performance mods): the wires of a 1.20.1 wire mod draw; a 1.20.1 and a 1.19.2 connected-texture mod (and its texture
+  library) bake their blocks through the library's own model, and a wall of their glass connects. With the performance mods (Sodium, Iris and the rest of the
+  graphical-test set) the 1.20.1 ones connect as well. A 1.20.1 glass mod that only declares connecting models in its overrides folder connects. Not covered: a 1.19.2 pack's overrides folder (the
+  library's 1.19.2 pack mixins use 1.19.2's pack API, `getResource(String)`, `hasResource`, `getResources`; no 1.19.2 jar of the checked packs
+  declares one) and the variants of those mixins written for a performance mod's atlas code.
+- **Tool dig speed.** 1.20.1's `DiggerItem.speed` (a field mods and scripts read and write; 1.21.1 keeps it in the item's default Tool component) reads
+  the speed of the item's own rule; a write builds a new Tool component (the new speed in the rules that carried the old one) and applies it as the
+  item's default through NeoForge's own `Item.modifyDefaultComponentsFrom`, whose window is opened for that one call, so NeoForge's interning and
+  validation apply (`DiggerSpeed1201`; 1.19.2 rows too). NeoForge's `ModifyDefaultComponentsEvent` cannot carry it: it fires before load complete,
+  when 1.20.1 script mods write the speed. Difference: stacks created before the write keep the old default Tool component (in 1.20.1 the
+  speed was on the item, so every stack saw the write); at load complete such stacks exist only where a mod keeps one in a static field. Client scenario `kubejs1201-digspeed`.

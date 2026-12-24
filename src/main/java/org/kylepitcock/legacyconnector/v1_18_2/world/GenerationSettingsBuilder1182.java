@@ -61,15 +61,47 @@ public class GenerationSettingsBuilder1182 extends BiomeGenerationSettings.Build
         return this;
     }
 
+    /** 1.16's {@code addCarver(step, configuredCarver)} (a value; a holder since 1.18): the carver as a direct holder. */
+    public BiomeGenerationSettings.Builder addCarver(GenerationStep.Carving step, ConfiguredWorldCarver<?> carver) {
+        target.addCarver(step, Holder.direct(carver));
+        return this;
+    }
+
     @Override
     public BiomeGenerationSettings build() {
         return target.build();
     }
 
+    /**
+     * Forge 36's {@code getSurfaceBuilder()} (1.16): the surface builder given to this builder, else the loading biome's own (1.16's surface builders:
+     * {@code BiomeTerrain1165}).
+     */
+    public Optional<java.util.function.Supplier<org.kylepitcock.legacyconnector.v1_16_5.migrate.ConfiguredSurfaceBuilder1165>> getSurfaceBuilder() {
+        org.kylepitcock.legacyconnector.v1_16_5.migrate.ConfiguredSurfaceBuilder1165 surface =
+                org.kylepitcock.legacyconnector.v1_16_5.world.BiomeTerrain1165.pendingSurface(this);
+        return surface == null ? Optional.empty() : Optional.of(() -> surface);
+    }
+
+    /** 1.16's {@code surfaceBuilder(() -> configured)} on the loading biome's builder: the biome's 1.16 surface builder from now on. */
+    public BiomeGenerationSettings.Builder surfaceBuilder(java.util.function.Supplier<?> surface) {
+        org.kylepitcock.legacyconnector.v1_16_5.world.BiomeTerrain1165.surfaceBuilder(this, surface);
+        return this;
+    }
+
     /** Forge's live feature list of a step (additions and removals change the biome). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public List<Holder<PlacedFeature>> getFeatures(GenerationStep.Decoration step) {
-        if (target instanceof BiomeGenerationSettingsBuilder forge) return (List) new FeatureList(forge.getFeatures(step));
+        if (target instanceof BiomeGenerationSettingsBuilder forge) return (List) new FeatureList(forge.getFeatures(step), false);
+        throw new UnsupportedOperationException("getFeatures of a plain generation builder");
+    }
+
+    /**
+     * 1.16/1.17 Forge's {@code getFeatures(step)} (stage A2 row): the same live list, whose entries read as {@code Supplier<ConfiguredFeature>}s
+     * ({@link FeatureEntry1182}), so {@code removeIf(s -> s.get() == Features.X)} finds them; 1.18.2 code gets the biome's own holders.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static List<Object> legacyFeatures(GenerationSettingsBuilder1182 builder, GenerationStep.Decoration step) {
+        if (builder.target instanceof BiomeGenerationSettingsBuilder forge) return new FeatureList(forge.getFeatures(step), true);
         throw new UnsupportedOperationException("getFeatures of a plain generation builder");
     }
 
@@ -80,13 +112,21 @@ public class GenerationSettingsBuilder1182 extends BiomeGenerationSettings.Build
      */
     static final class FeatureList extends java.util.AbstractList<Object> implements java.util.RandomAccess {
         private final List<Holder<PlacedFeature>> list;
+        /** Entries read as suppliers of the configured feature (1.16/1.17 code), else as the biome's holders (1.18.2 code). */
+        private final boolean suppliers;
 
-        FeatureList(List<Holder<PlacedFeature>> list) {
+        FeatureList(List<Holder<PlacedFeature>> list, boolean suppliers) {
             this.list = list;
+            this.suppliers = suppliers;
+        }
+
+        private Object entry(Holder<PlacedFeature> h) {
+            return h == null || !suppliers ? h : new FeatureEntry1182(h);
         }
 
         @SuppressWarnings("unchecked")
         static Holder<PlacedFeature> holder(Object o) {
+            o = FeatureEntry1182.unwrap(o);
             Object v = o instanceof Holder<?> ? o : o instanceof java.util.function.Supplier<?> s ? s.get() : o;
             if (v instanceof Holder<?> h) return (Holder<PlacedFeature>) h;
             if (v instanceof PlacedFeature p) return Holder.direct(p);
@@ -98,7 +138,12 @@ public class GenerationSettingsBuilder1182 extends BiomeGenerationSettings.Build
 
         @Override
         public Object get(int i) {
-            return list.get(i);
+            return entry(list.get(i));
+        }
+
+        @Override
+        public Object remove(int i) {
+            return entry(list.remove(i));
         }
 
         @Override
@@ -108,7 +153,7 @@ public class GenerationSettingsBuilder1182 extends BiomeGenerationSettings.Build
 
         @Override
         public Object set(int i, Object e) {
-            return list.set(i, holder(e));
+            return entry(list.set(i, holder(e)));
         }
 
         @Override
@@ -116,10 +161,6 @@ public class GenerationSettingsBuilder1182 extends BiomeGenerationSettings.Build
             list.add(i, holder(e));
         }
 
-        @Override
-        public Object remove(int i) {
-            return list.remove(i);
-        }
     }
 
     /** Forge's live carver list of a step. */

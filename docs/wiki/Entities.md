@@ -34,7 +34,7 @@ legacy `Render`/`RenderLiving` code runs inside a render context that maps its O
 the modern pose stack and buffers, legacy models (`ModelBase`, `ModelBiped`, `ModelQuadruped`, ...) emit real
 geometry, and `Tessellator`/immediate-mode (`glBegin`) geometry is assembled into quads with the matching modern
 render type (textured, translucent or additive). Biped renderers draw worn armour (vanilla layers or a mod's
-`getArmorTexture`) as render passes and the held item through the modern item renderer.
+`getArmorTexture`) as render passes and the held item through the modern item renderer. A player's cloak position (1.7.10 named it only by SRG name: `field_71094_bP`... and their last-tick copies), camera bob (`cameraYaw`) and walked distance (`distanceWalkedModified`), which mods' capes swing by (Fisk's Superheroes), are the modern player's `xCloak`..., `bob` and `walkDist`, as on the 1.12.2 shim.
 
 ## Owner of an entity
 

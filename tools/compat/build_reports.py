@@ -12,6 +12,7 @@ current after retests): `status: works|partial|loads|fails|crashes`. Order of au
 Issues closed as duplicate or not planned are left out. The label `awaiting retest` becomes `awaiting_retest: true` (a fix is released, the
 reporter has not confirmed it yet). The mod name is resolved to the name listed on the site (report_names.py); the reporter's text is kept as `reported_as`.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json, re, subprocess, sys, pathlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

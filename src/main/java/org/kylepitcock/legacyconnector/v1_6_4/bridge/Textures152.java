@@ -97,6 +97,30 @@ public final class Textures152 {
     }
 
     /** The location a 1.5.2 texture path names. */
+    /**
+     * Whether an entity of this class names its own skin by string path (1.5.2's {@code EntityLiving.texture} / {@code getTexture()}). Only jars
+     * written for 1.5.2 or older do: 1.6 removed both, so a {@code String getTexture()} of a 1.6.4 or 1.7.10 entity is the mod's own helper (a mod
+     * whose mages return a domain-less path their renderer wraps in a {@code ResourceLocation}), and its renderer's {@code getEntityTexture} rules.
+     */
+    public static boolean namesOwnSkin(Class<?> entityClass) {
+        return OWN_SKIN.get(entityClass);
+    }
+
+    private static final ClassValue<Boolean> OWN_SKIN = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            return namesOwnSkin(org.kylepitcock.legacyconnector.util.LegacyCallers.writtenFor(type));
+        }
+    };
+
+    /** {@link #namesOwnSkin(Class)} by the version the class's jar was written for ({@code LegacyCallers.writtenFor}; empty: no translated jar). */
+    static boolean namesOwnSkin(String writtenFor) {
+        return switch (writtenFor == null ? "" : writtenFor) {
+            case "1.5.2", "1.4.7", "1.2.5" -> true; // the ids the loader writes for them (1.2.5 is hosted as 1.4.7)
+            default -> false;
+        };
+    }
+
     public static ResourceLocation location(String path) {
         if (path == null) return null;
         int colon = path.indexOf(':');

@@ -106,4 +106,17 @@ class VanillaOverlayLeftovers1201Test implements Opcodes {
         assertEquals("(" + shimDesc + ")V", ((org.objectweb.asm.Type) type.cst).getDescriptor());
         assertEquals(shimDesc, m.localVariables.get(0).desc);
     }
+
+    @Test
+    void aMixinIntoTheEnumTargetsTheShimEnum() {
+        ClassNode node = new ClassNode();
+        node.name = "example/mixin/MixinVanillaGuiOverlay";
+        node.superName = "java/lang/Object";
+        org.objectweb.asm.tree.AnnotationNode mixin = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;");
+        mixin.values = new java.util.ArrayList<>(java.util.List.of("value", java.util.List.of(org.objectweb.asm.Type.getObjectType(NATIVE))));
+        node.invisibleAnnotations = new java.util.ArrayList<>(java.util.List.of(mixin));
+
+        assertEquals(1, VanillaOverlayLeftovers1201.apply(node));
+        assertEquals(java.util.List.of(org.objectweb.asm.Type.getObjectType(SHIM)), mixin.values.get(1));
+    }
 }

@@ -1,0 +1,8 @@
+# 1.20.1 DiggerItem.speed written after loading (1.20.1 KubeJS posts its item modification event, where scripts set digSpeed, at load complete).
+# 1.21.1 keeps the speed in the item's default Tool component, which NeoForge lets mods change only inside ModifyDefaultComponentsEvent, long
+# before load complete. The layer's write helper gives the item a new default Tool component through NeoForge's own modifyDefaultComponentsFrom,
+# opening that window for the call. Checks it on a vanilla iron pickaxe in a running game: read, write, and a new stack's speed on stone.
+# The step may run more than once until it answers, so the speed before the write is kept in a system property. Any 1.20.1 mod enables the 1.20.1 layer. Jars: <test jars>.
+mods: 1.20.1 citadel-2.6.3-1.20.1
+wait 40
+expect ^before=6 after=20 stack=20 dirt=1$ :: (function(){try{var D=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.DiggerSpeed1201');var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var B=Java.type('net.minecraft.world.level.block.Blocks');var S=Java.type('net.minecraft.world.item.ItemStack');var it=R.ITEM.get(RL.parse('minecraft:iron_pickaxe'));var Sys=Java.type('java.lang.System');if(Sys.getProperty('lc.digBefore')==null){Sys.setProperty('lc.digBefore',''+D.speed(it));D.setSpeed(it,20.0);}var b=Sys.getProperty('lc.digBefore');var st=new S(it);return 'before='+b+' after='+D.speed(it)+' stack='+st.getDestroySpeed(B.STONE.defaultBlockState())+' dirt='+st.getDestroySpeed(B.DIRT.defaultBlockState());}catch(e){return 'error '+e;}})()

@@ -14,14 +14,15 @@
 # Env (defaults in brackets): PACK (required), NAME [pack folder name], MC [] (put top-level non-NeoForge jars into mods/<MC>/, e.g. 1.20.1),
 # CONFIG [] (another config folder; the pack's config/, defaultconfigs/, kubejs/ are copied anyway), BLOCKS [6] ITEMS [6] STANDS [6] (per mod; STANDS=0 leaves the armor stand shots out), MODS [] (comma list of mod ids), SKIP [] (shotSkip), SKIP_BLOCKS [] (shotSkipBlocks: mods whose block showcase is left out), TOUR [0], RD [4],
 # WORLD [minecraft:flat], SEED [20241022], SCENARIO [full], PACE [ready], WIDTH/HEIGHT [640x360], HEAP [10G], NOPERF [] (no performance mods),
-# PERFMODS [run-perfmods], JAVA [] (java executable for the client, default the captured one), GC_ARGS [-XX:+UseG1GC] (collector flags), HEAP_MIN [1G] (initial heap), JVM_EXTRA [] (more JVM arguments, e.g. -XX:StartFlightRecording=...), STALL [600] (s without log growth before the
-# game is stopped), MAXRUN [7200] (s), FRESH_WORLD [] (1: a new world even if one is kept), BUILD [] (1: Gradle writes the launch command again).
+# PERFMODS [run-perfmods], JAVA [] (java executable for the client, default the captured one), GC_ARGS [-XX:+UseG1GC] (collector flags), HEAP_MIN [1G] (initial heap), JVM_EXTRA [] (more JVM arguments, e.g. -XX:StartFlightRecording=...), STALL [600] (s without a new log line before the
+# game is stopped; the layer's periodic memory and census lines do not count, so a game idling on the mod-loading error screen is stopped too), MAXRUN [7200] (s), FRESH_WORLD [] (1: a new world even if one is kept), BUILD [] (1: Gradle writes the launch command again).
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 ROOT="$(pwd)"
 [ -n "${PACK:-}" ] || { echo "PACK=<mods folder or instance folder> is required" >&2; exit 2; }
 [ -d "$PACK" ] || { echo "no such folder: $PACK" >&2; exit 2; }
-export JAVA_HOME="${JAVA_HOME:-C:/Program Files/Java/jdk-21}"
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WINHOST=1 ;; *) WINHOST=0 ;; esac  # Linux/macOS: no cygpath or PowerShell
+[ "$WINHOST" = 1 ] && export JAVA_HOME="${JAVA_HOME:-C:/Program Files/Java/jdk-21}"
 NAME="${NAME:-$(basename "$PACK" | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//')}"
 GAME="run-pack-$NAME"
 mkdir -p "$GAME/mods" "$GAME/config"
@@ -30,10 +31,20 @@ ENVFILE=build/moddev/screenshotTestLaunchEnv.txt
 T0=$SECONDS
 
 # ---- build once
-if [ "${BUILD:-}" = 1 ] || [ ! -s "$LAUNCH" ] || grep -q "scala-library" "$LAUNCH"; then
+# The launch command names one loader jar; the loader (translation tables, transformers) changes only through a new jar. A launch whose jar is
+# gone, or older than a loader source or table, would translate with the old loader without saying so: write it again then.
+STALE_LOADER=
+if [ -s "$LAUNCH" ]; then
+  LOADER_JAR=$(grep -ho 'loader[\\/]build[\\/]libs[\\/]legacyconnector-loader-[^;" ]*\.jar' build/moddev/screenshotTest*.txt 2>/dev/null | head -1 | tr '\\' '/')
+  if [ -n "$LOADER_JAR" ] && { [ ! -f "$LOADER_JAR" ] || [ -n "$(find loader/src/main -newer "$LOADER_JAR" -type f -print -quit 2>/dev/null)" ]; }; then
+    STALE_LOADER=1; echo "the launch command's loader jar is older than the loader sources: writing it again"
+  fi
+fi
+if [ "${BUILD:-}" = 1 ] || [ -n "$STALE_LOADER" ] || [ ! -s "$LAUNCH" ] || grep -q "scala-library" "$LAUNCH"; then
   echo "writing the launch command (one Gradle run)"
   # -PembeddedLibs: the legacy-era libraries (Scala 2.11...) are read from build/legacy-libs like the release jar's, not put on the class path,
   # where they clash with a pack's own copies ("Modules kotori_scala and scala.library export package scala.runtime")
+  mkdir -p build  # a fresh checkout has none yet
   ./gradlew writeScreenshotTestLaunch -PembeddedLibs --max-workers=2 -q > build/pack-shots-gradle.log 2>&1 || { echo "Gradle failed: build/pack-shots-gradle.log" >&2; exit 1; }
 fi
 
@@ -80,7 +91,8 @@ if [ -d "$GAME/saves/$world" ]; then echo "world: $world (kept, opened)"; else e
 # ---- memory: the heap plus 2 GB must be free
 HEAP="${HEAP:-10G}"
 need_mb=$(( ${HEAP%[Gg]} * 1024 + 2048 ))
-free_mb=$(powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" 2>/dev/null | tr -d '\r')
+if [ "$WINHOST" = 1 ]; then free_mb=$(powershell -NoProfile -Command "[int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024)" 2>/dev/null | tr -d '\r')
+else free_mb=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo 2>/dev/null); fi
 if [ -n "$free_mb" ] && [ "$free_mb" -lt "$need_mb" ]; then
   echo "only ${free_mb} MB free, the client needs about ${need_mb} MB (HEAP=$HEAP + 2 GB): not started" >&2; exit 3
 fi
@@ -107,9 +119,9 @@ for a in "${base[@]}"; do
   [ "$a" = "-cp" ] && cmd+=("${props[@]}")
   cmd+=("$a")
 done
-cmd[0]="$(cygpath -u "${cmd[0]}")"
+[ "$WINHOST" = 1 ] && cmd[0]="$(cygpath -u "${cmd[0]}")"
 # JAVA=<java executable> runs the client on another Java than the captured one (e.g. a newer JDK; Minecraft 1.21.1 needs 21 or later)
-[ -n "${JAVA:-}" ] && cmd[0]="$(cygpath -u "$JAVA")"
+[ -n "${JAVA:-}" ] && { if [ "$WINHOST" = 1 ]; then cmd[0]="$(cygpath -u "$JAVA")"; else cmd[0]="$JAVA"; fi; }
 cmd+=(--width "${WIDTH:-640}" --height "${HEIGHT:-360}")
 
 LOG="$GAME/logs/latest.log"
@@ -119,24 +131,35 @@ echo "starting the client in $GAME ($(( SECONDS - T0 )) s of preparation)"
   export ALSOFT_DRIVERS=null   # no sound device at all, whatever the options say
   MSYS2_ARG_CONV_EXCL='*' exec "${cmd[@]}" ) > "$GAME/pack-shots-stdout.log" 2>&1 < /dev/null &
 jpid=$!
-start=$SECONDS; last_size=0; last_change=$SECONDS; gpid=""; status=0
-MARKERS='Preparing crash report|Screenshot test timed out|Failed to encode packet|Failed to decode packet'   # LC contains a legacy mod's load failure and goes on: not a marker
+start=$SECONDS; last_lines=0; last_change=$SECONDS; gpid=""; status=0
+# lines the layer logs on a timer whatever the game does (memory every 10 s, entity census every 30 s): they are no sign of progress
+PERIODIC='\[LegacyConnector/(Memory|Census)/\]'
+MARKERS='Preparing crash report|Crash report saved to|Screenshot test timed out|Failed to encode packet|Failed to decode packet'   # LC contains a legacy mod's load failure and goes on: not a marker
 while kill -0 $jpid 2>/dev/null; do
   sleep 5
   if [ -z "$gpid" ] && [ -f "$LOG" ]; then
     gpid=$(grep -a -o "Legacy Connector: process id [0-9]*" "$LOG" 2>/dev/null | head -1 | grep -o "[0-9]*$")
     # the user's programs stay responsive: the test client runs below normal priority
-    [ -n "$gpid" ] && powershell -NoProfile -Command "(Get-Process -Id $gpid).PriorityClass = 'BelowNormal'" >/dev/null 2>&1
+    if [ -n "$gpid" ]; then if [ "$WINHOST" = 1 ]; then powershell -NoProfile -Command "(Get-Process -Id $gpid).PriorityClass = 'BelowNormal'" >/dev/null 2>&1; else renice -n 5 -p "$gpid" >/dev/null 2>&1; fi; fi
   fi
-  size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
-  if [ "$size" != "$last_size" ]; then last_size=$size; last_change=$SECONDS; fi
+  lines=$(grep -a -c -v -E "$PERIODIC" "$LOG" 2>/dev/null); lines=${lines:-0}   # grep -c prints 0 itself when nothing matches
+  if [ "$lines" != "$last_lines" ]; then last_lines=$lines; last_change=$SECONDS; fi
   if grep -a -q -E "$MARKERS" "$LOG" 2>/dev/null; then echo "failure marker in the log:"; grep -a -m1 -E "$MARKERS" "$LOG"; status=2; break; fi
-  if [ $((SECONDS - last_change)) -ge "${STALL:-600}" ]; then echo "no log output for ${STALL:-600} s: stopped"; status=3; break; fi
+  if [ $((SECONDS - last_change)) -ge "${STALL:-600}" ]; then
+    echo "no new log line (besides the layer's memory and census lines) for ${STALL:-600} s: stopped (an error screen, or a hang). Last lines:"
+    grep -a -v -E "$PERIODIC" "$LOG" | grep -a -v -E '^[[:space:]]+at |^[[:space:]]*\.\.\. [0-9]+ more' | tail -5 | cut -c1-240
+    status=3; break
+  fi
   if [ $((SECONDS - start)) -ge "${MAXRUN:-7200}" ]; then echo "running for ${MAXRUN:-7200} s: stopped"; status=3; break; fi
 done
+# a stall or overrun: every thread of the game (the layer's own stall dumps leave out the server thread), beside the log
+if [ "$status" = 3 ] && [ -n "$gpid" ]; then
+  js="$(dirname "${cmd[0]}")/jstack"
+  if "$js" -l "$gpid" > "$GAME/logs/stall-threads.txt" 2>&1; then echo "threads: $GAME/logs/stall-threads.txt"; fi
+fi
 if kill -0 $jpid 2>/dev/null; then
   # only the process this run started (its logged process id), never one found by name
-  [ -n "$gpid" ] && powershell -NoProfile -Command "Stop-Process -Id $gpid -Force -ErrorAction SilentlyContinue" >/dev/null 2>&1
+  if [ -n "$gpid" ]; then if [ "$WINHOST" = 1 ]; then powershell -NoProfile -Command "Stop-Process -Id $gpid -Force -ErrorAction SilentlyContinue" >/dev/null 2>&1; else kill -9 "$gpid" 2>/dev/null; fi; fi
   kill $jpid 2>/dev/null
 fi
 wait $jpid 2>/dev/null

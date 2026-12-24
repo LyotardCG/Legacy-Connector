@@ -1,0 +1,19 @@
+# ATM7 (1.18.2) creative tab contents in a real window: a block that asked for its item during the legacy item registry event, before the
+# mod's own deferred item was registered (Occultism's natural otherworld sapling, read for its composter entry), cached air and filled its tab
+# and pick block with empty stacks (JEI: "Found an empty itemStack from creative tab"); the cached air is cleared once every mod bus has had its
+# items (BlockItems1182), so the block finds its item.
+# The jars are the user's (gitignored); run quiet, off the system drive:
+#   JAR_ROOT=<folder with run-perfmods> SEARCH_EXTRA="<ATM7 jar folder>" VERIFY_CLIENT_DIR=<data drive>/verify-client tools/dev/verify-client.sh atm7tabs1182
+mods: 1.18.2 occultism-1.18.2-1.84.0
+mods: 1.18.2 modonomicon-1.18.2-1.33.1
+mods: 1.18.2 curios-forge-1.18.2-5.0.9.2
+mods: 1.18.2 geckolib-forge-1.18-3.0.57
+mods: 1.18.2 SmartBrainLib-forge-1.18.2-1.9
+mods: 1.18.2 SecurityCraft v1.9.8
+mods: 1.18.2 jei-1.18.2-9.7.2.1001
+world: minecraft:flat
+wait 60
+expect ^asItem occultism:otherworld_sapling_natural stack empty false$ :: (function(){ var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries'), RL=Java.type('net.minecraft.resources.ResourceLocation'), IS=Java.type('net.minecraft.world.item.ItemStack'); var b=BR.BLOCK.get(RL.parse('occultism:otherworld_sapling_natural')); return 'asItem ' + BR.ITEM.getKey(b.asItem()) + ' stack empty ' + new IS(b).isEmpty(); })()
+expect ^cleared$ :: (function(){ var s=String(new java.lang.String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get('logs/latest.log')))); return /block\(s\) asked for their item before it was registered/.test(s) ? 'cleared' : 'no line'; })()
+logabsent Found an empty itemStack from creative tab: .*occultism
+logabsent Mixin apply for mod (occultism|securitycraft|modonomicon|curios|geckolib|smartbrainlib) failed

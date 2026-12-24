@@ -1,0 +1,100 @@
+# MalisisCore 0.14.3 + MalisisDoors 1.13.2 (test jars in <test jars>/malisis), one world, three parts:
+#
+# Part 1:
+# 1.7.10 coremod places of block collision outside a block's own space (CoremodSitesCollision; MalisisCore 0.14.3 + MalisisDoors 1.13.2, in
+# <test jars>/malisis). A carriage door is one block whose boxes span the cells next to it; MalisisCore's coremod keeps per-chunk lists of such blocks
+# (Chunk.setBlock) and answers them in the ray trace, the collision list and the item block placement. The door is set with the legacy setBlock (the
+# change place records it; the door's boxes are a thin panel next to its block). Then a cell inside the door's span but outside its own block (P), and a free cell two blocks away (Q):
+# - a stone placed at P is refused (FAIL, P stays air); the same placement at Q works (control);
+# - the block collisions of P's cell, asked as during movement, hold the door's boxes; a pig at Q walking 2 blocks toward P is stopped short;
+# - a ray trace from Q to P hits the door (its own block), on the server and in the client.
+#
+# Part 2 and 3 (after the area is cleared):
+# MalisisDoors 1.13.2 on MalisisCore 0.14.3 (KyleBeep/Legacy-Connector#667), one world for both parts of the report:
+# 1. the door factory's screen (MalisisCore's own GUI and font system, MalisisFont drawing Tessellator quads) shows its labels. MalisisCore's
+#    MinecraftFont lays text out with mc.fontRenderer's charWidth and glyphWidth arrays, read by reflection: the game's font renderer holds
+#    1.7.10's widths there (they were empty, every glyph 0 wide).
+# 2. the rusty hatch (an OBJ model drawn by its tile entity renderer, opened by its own movement animation) placed from its item on a wall side
+#    (it refuses block tops and bottoms; its MultiBlock spans 2x3x2 cells, as in 1.7.10), opened and closed again; shots closed, mid-swing, open.
+mods: 1.7.10 malisiscore-1.7.10-0.14.3
+mods: 1.7.10 malisisdoors-1.7.10-1.13.2
+world: minecraft:flat
+cmd /fill -10 148 -16 10 148 4 minecraft:stone
+cmd /fill -10 149 -16 10 156 4 minecraft:air
+cmd /gamerule doMobSpawning false
+cmd /gamerule doDaylightCycle false
+cmd /time set 6000
+cmd /tp @s 0.5 149 4.5 180 20
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+expect ^places start=1 result=1 boxes=1 place=1 change=1$ :: var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var F=C.forName('org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision',true,L);function a(n){return F.getField(n).get(null).active()?1:0;}'places start='+a('RAY_START')+' result='+a('RAY_RESULT')+' boxes='+a('EXTRA_BOXES')+' place='+a('PLACE_ALLOWED')+' change='+a('CHANGE_ALLOWED')
+expect ^door set true boxes [1-9][0-9]* .* shapes [1-9][0-9]* moved [01](\.[0-9]+)? .*stone FAIL air true control (SUCCESS|CONSUME)[A-Z_]* .*trace BLOCK .* origin true$ :: var out='not run';server.executeBlocking(function(){try{var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var BP=Java.type('net.minecraft.core.BlockPos');var V=Java.type('net.minecraft.world.phys.Vec3');var AB=Java.type('net.minecraft.world.phys.AABB');var D=Java.type('net.minecraft.core.Direction');var lv=server.overworld();var p=server.getPlayerList().getPlayers().get(0);var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(lv);var door=C.forName('net.malisis.doors.MalisisDoors$Blocks',true,L).getField('carriageDoor').get(null);var ox=0,oy=149,oz=-6;var origin=new BP(ox,oy,oz);w.setBlock(ox,oy,oz,door,0,3);var set=w.getBlock(ox,oy,oz)==door;var BT=C.forName('net.malisis.core.block.BoundingBoxType',true,L);var bb=door.getBoundingBox(w,ox,oy,oz,BT.getField('CHUNKCOLLISION').get(null));var b=bb[0];var rel=Math.abs(b.minX)<4&&Math.abs(b.minZ)<4&&Math.abs(b.minY)<4;var mn=[b.minX+(rel?ox:0),b.minY+(rel?oy:0),b.minZ+(rel?oz:0)],mx=[b.maxX+(rel?ox:0),b.maxY+(rel?oy:0),b.maxZ+(rel?oz:0)];function ov(a0,a1,c){return Math.min(a1,c+1)-Math.max(a0,c);}function inside(x,y,z){return ov(mn[0],mx[0],x)>0&&ov(mn[1],mx[1],y)>0&&ov(mn[2],mx[2],z)>0;}var P=null;for(var y=Math.floor(mn[1]);y<Math.ceil(mx[1])&&P==null;y++)for(var x=Math.floor(mn[0]);x<Math.ceil(mx[0])&&P==null;x++)for(var z=Math.floor(mn[2]);z<Math.ceil(mx[2])&&P==null;z++){if(x==ox&&y==oy&&z==oz)continue;if(ov(mn[0],mx[0],x)>0.05&&ov(mn[1],mx[1],y)>0.05&&ov(mn[2],mx[2],z)>0.05&&y==oy&&lv.getBlockState(new BP(x,y,z)).isAir())P=new BP(x,y,z);}var Q=null,dx=0,dz=0;var ds=[[1,0],[-1,0],[0,1],[0,-1]];for(var i=0;i<4&&Q==null&&P!=null;i++){var q=P.offset(2*ds[i][0],0,2*ds[i][1]);if(!inside(q.getX(),q.getY(),q.getZ())&&!inside(q.getX(),q.getY()+1,q.getZ())&&lv.getBlockState(q).isAir()&&lv.getBlockState(q.above()).isAir()&&!(q.getX()==ox&&q.getZ()==oz)){Q=q;dx=ds[i][0];dz=ds[i][1];}}if(P==null||Q==null){out='door set '+set+' boxes '+bb.length+' no cells: box '+mn+' '+mx;return;}Java.type('java.lang.System').setProperty('lc.test.malisis',P.getX()+','+P.getY()+','+P.getZ()+','+Q.getX()+','+Q.getZ()+','+ox+','+oy+','+oz);var CS=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites');var pig=Java.type('net.minecraft.world.entity.EntityType').PIG.create(lv);pig.setNoAi(true);pig.setPos(Q.getX()+0.5,Q.getY(),Q.getZ()+0.5);lv.addFreshEntity(pig);CS.movement(true);var n=0;var it=lv.getBlockCollisions(pig,new AB(P)).iterator();while(it.hasNext()){it.next();n++;}CS.movement(false);var sx=pig.getX(),sz=pig.getZ();pig.move(Java.type('net.minecraft.world.entity.MoverType').SELF,new V(-2*dx,0,-2*dz));var moved=Math.sqrt((pig.getX()-sx)*(pig.getX()-sx)+(pig.getZ()-sz)*(pig.getZ()-sz));var CC=Java.type('net.minecraft.world.level.ClipContext');var hit=lv.clip(new CC(new V(Q.getX()+0.5,P.getY()+0.5,Q.getZ()+0.5),new V(P.getX()+0.5,P.getY()+0.5,P.getZ()+0.5),CC.Block.OUTLINE,CC.Fluid.NONE,pig));pig.discard();var Items=Java.type('net.minecraft.world.item.Items');var IS=Java.type('net.minecraft.world.item.ItemStack');var H=Java.type('net.minecraft.world.InteractionHand');var BHR=Java.type('net.minecraft.world.phys.BlockHitResult');var BPC=Java.type('net.minecraft.world.item.context.BlockPlaceContext');var r=Items.STONE.place(new BPC(lv,p,H.MAIN_HAND,new IS(Items.STONE,4),new BHR(V.atCenterOf(P),D.UP,P,false)));var air=lv.getBlockState(P).isAir();var c=Items.STONE.place(new BPC(lv,p,H.MAIN_HAND,new IS(Items.STONE,4),new BHR(V.atCenterOf(Q),D.UP,Q,false)));lv.setBlockAndUpdate(Q,Java.type('net.minecraft.world.level.block.Blocks').AIR.defaultBlockState());out='door set '+set+' boxes '+bb.length+' rel '+rel+' box '+mn+' '+mx+' P '+P.toShortString()+' Q '+Q.toShortString()+' shapes '+n+' moved '+moved.toFixed(2)+' stone '+r+' air '+air+' control '+c+' trace '+hit.getType()+' '+hit.getBlockPos().toShortString()+' origin '+hit.getBlockPos().equals(origin);}catch(e){out='error '+e;}});out
+wait 20
+expect ^client trace BLOCK origin true :: var out='not set';var s=Java.type('java.lang.System').getProperty('lc.test.malisis');if(s!=null){var a=s.split(',');var V=Java.type('net.minecraft.world.phys.Vec3');var BP=Java.type('net.minecraft.core.BlockPos');var CC=Java.type('net.minecraft.world.level.ClipContext');var py=+a[1];var hit=mc.level.clip(new CC(new V(+a[3]+0.5,py+0.5,+a[4]+0.5),new V(+a[0]+0.5,py+0.5,+a[2]+0.5),CC.Block.OUTLINE,CC.Fluid.NONE,mc.player));out='client trace '+hit.getType()+' origin '+hit.getBlockPos().equals(new BP(+a[5],+a[6],+a[7]))+' at '+hit.getBlockPos().toShortString();}out
+shot malisis-collision
+# clear part 1 (its door, its pig) before the screen and hatch parts
+cmd /kill @e[type=!player]
+cmd /fill -10 149 -16 10 156 4 minecraft:air
+wait 10
+cmd /fill -4 148 -4 4 148 4 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 30
+expect ^FACTORY malisisdoors: :: (function(){var r='FACTORY none';try{var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');var P=Java.type('net.minecraft.core.BlockPos');var it=B.BLOCK.keySet().iterator();var key=null;while(it.hasNext()){var k=it.next();if(k.getNamespace()=='malisisdoors'&&k.getPath().toLowerCase().indexOf('factory')>=0){key=k;break;}}if(key==null)return 'FACTORY no block';var b=B.BLOCK.get(key);r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){server.overworld().setBlock(new P(0,149,2),b.defaultBlockState(),3);return 'FACTORY '+key;}})).get();}catch(x){r='FACTORY err '+x;}log.info(r);return r;})()
+look 0 50
+wait 10
+use
+wait 40
+expect ^SCREEN \S+ :: (function(){var r='SCREEN '+(mc.screen==null?'none':mc.screen.getClass().getName());log.info(r);return r;})()
+expect ^WIDTHS A=6 space=4 glyphs=[1-9] :: (function(){var r='WIDTHS none';try{var F=Java.type('legacyconnector.v1_7_10.net.minecraft.client.gui.FontRenderer');var c=F.class.getDeclaredField('charWidth');c.setAccessible(true);var g=F.class.getDeclaredField('glyphWidth');g.setAccessible(true);var cw=c.get(F.INSTANCE),gw=g.get(F.INSTANCE);var n=0;for(var i=0;i<gw.length;i++)if(gw[i]!=0)n++;r='WIDTHS A='+cw[65]+' space='+cw[32]+' glyphs='+n;}catch(x){r='WIDTHS err '+x;}log.info(r);return r;})()
+shot malisis-factory
+# A new factory has no door movement or sound (DoorFactoryTileEntity leaves both null and updateGui selects getId(null)), so both drop-downs
+# start empty, as in 1.7.10; selecting the first option draws its label through the same font path.
+expect ^SELECTED \S+ :: (function(){var r='SELECTED none';try{var s=mc.screen;var f=s.getClass().getDeclaredField('legacy');f.setAccessible(true);var g=f.get(s);var sf=g.getClass().getDeclaredField('selDoorMovement');sf.setAccessible(true);var sel=sf.get(g);var v=sel.selectFirst();r='SELECTED '+v;}catch(x){r='SELECTED err '+x;}log.info(r);return r;})()
+wait 5
+shot malisis-select-chosen
+click 350 88
+wait 10
+shot malisis-select-open
+expect ^closed$ :: (function(){mc.setScreen(null);return 'closed';})()
+wait 10
+cmd /fill -2 149 1 2 151 1 minecraft:stone
+cmd /tp @s 0.5 149 -1.5
+wait 30
+expect ^HATCH malisisdoors: :: (function(){var r='HATCH none';try{var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');var it=B.ITEM.keySet().iterator();var key=null;while(it.hasNext()){var k=it.next();if(k.getNamespace()=='malisisdoors'&&k.getPath().toLowerCase().indexOf('hatch')>=0){key=k;break;}}if(key==null)return 'HATCH no item';var item=B.ITEM.get(key);r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);p.getInventory().setItem(0,new (Java.type('net.minecraft.world.item.ItemStack'))(item,4));return 'HATCH '+key;}})).get();}catch(x){r='HATCH err '+x;}log.info(r);return r;})()
+slot 0
+look 0 0
+wait 10
+use
+wait 20
+expect ^PLACED \S*malisisdoors: :: (function(){var r='PLACED none';try{var P=Java.type('net.minecraft.core.BlockPos');var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();var out='';for(var y=148;y<=152;y++)for(var z=-1;z<=1;z++){var s=lv.getBlockState(new P(0,y,z));var n=String(B.BLOCK.getKey(s.getBlock()));if(n.indexOf('malisisdoors:')==0)out+=' '+y+','+z+'='+n+(lv.getBlockEntity(new P(0,y,z))!=null?'+te':'');}return 'PLACED'+(out==''?' nothing':out);}})).get();}catch(x){r='PLACED err '+x;}log.info(r);return r;})()
+cmd /tp @s 2.5 149 -1.5
+look 45 -8
+wait 20
+shot hatch-closed
+expect ^AIM \S*rustyhatch :: (function(){var h=mc.hitResult;var r='AIM '+(h==null||h.getType()!=Java.type('net.minecraft.world.phys.HitResult$Type').BLOCK?'none':String(Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.getKey(mc.level.getBlockState(h.getBlockPos()).getBlock())));log.info(r);return r;})()
+use
+wait 2
+shot hatch-open-02
+wait 2
+shot hatch-open-04
+wait 4
+shot hatch-open-08
+wait 4
+shot hatch-open-12
+wait 8
+shot hatch-open-20
+expect ^STATE \S+ :: (function(){var r='STATE none';try{var P=Java.type('net.minecraft.core.BlockPos');r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();var out='';for(var y=150;y<=152;y++)for(var z=-1;z<=0;z++){var te=lv.getBlockEntity(new P(0,y,z));out+=' '+y+','+z+'='+(te==null?'-':te.getClass().getSimpleName());}return 'STATE'+out;}})).get();}catch(x){r='STATE err '+x;}log.info(r);return r;})()
+wait 30
+shot hatch-open
+use
+wait 6
+shot hatch-closing
+wait 40
+shot hatch-closed-again
+cmd /tp @s 0.5 149 -3.5
+look 0 -30
+wait 20
+shot hatch-below
+logabsent A coremod hook failed \((block ray trace|extra collision boxes|item block may place|chunk block may change)
+logabsent Exception rendering|threw an error|RustyHatch\S* (failed|threw)
+logabsent MalisisFont|MinecraftFont\] Failed

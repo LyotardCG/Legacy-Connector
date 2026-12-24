@@ -1,0 +1,35 @@
+# 1.19.2 mods' own @Accessor / @Invoker of game members 1.21.1 reshaped, stood in through call rows (forward/1.19.2/mc-calls.tsv):
+#  - a crafting table block whose menu hands its grid the block's stored list (CraftingContainer.items set): an item put into the grid is still
+#    there when the menu is opened again;
+#  - a furnace helper asking Forge 1.19.2's instance canBurn(recipe, items, max): raw iron smelts into an empty output, not into a full one of
+#    another item;
+#  - a point of interest type that registers its block states by hand (PoiTypes.registerBlockStates(holder)): its states answer it, and the
+#    call does not throw because NeoForge mapped them already (it did, and the mod's setup stopped before its network: no player could join);
+#  - an armour layer that draws a second model through HumanoidArmorLayer.renderModel: a third-person shot of the player wearing it, no draw error.
+#  - a chunk generator subclass whose codec hands back the generator's noise registry through an accessor (NoiseBasedChunkGenerator.noises, removed
+#    in 1.19.3): a sky-island generator decoded from JSON reads the server's noise registry and encodes again (the Garden of Glass world type of
+#    that generator needs a separate mod the pack does not have, so its codec is checked directly).
+# (Screen.openLink is not called here: it opens the system browser.)
+# Run: SEARCH_EXTRA=<atm8 pack mods folder> tools/dev/verify-client.sh atm81192-invoker-standins
+mods: 1.19.2 ImmersiveEngineering-1.19.2
+mods: 1.19.2 Botania-1.19.2-440
+mods: 1.19.2 Patchouli-1.19.2
+mods: 1.19.2 curios-forge-1.19.2
+mods: 1.19.2 Oh_The_Biomes_You'll_Go-forge-1.19.2
+mods: 1.19.2 TerraBlender-forge-1.19.2
+mods: 1.19.2 CorgiLib-forge-1.19.2
+mods: 1.19.2 geckolib-forge-1.19
+mods: 1.19.2 create-1.19.2
+world: minecraft:flat
+wait 60
+expect ^POI states=[1-9][0-9]* answered=[1-9][0-9]*$ :: (function(){var out='not run';server.executeBlocking(function(){try{var RK=Java.type('net.minecraft.core.registries.Registries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var PT=Java.type('net.minecraft.world.entity.ai.village.poi.PoiTypes');var reg=server.registryAccess().registryOrThrow(RK.POINT_OF_INTEREST_TYPE);var h=reg.getHolder(RL.fromNamespaceAndPath('byg','forager')).get();var st=h.value().matchingStates().iterator();var n=0,ok=0;while(st.hasNext()){var s=st.next();n++;var f=PT.forState(s);if(f.isPresent()&&f.get().is(RL.fromNamespaceAndPath('byg','forager')))ok++;}out='POI states='+n+' answered='+ok;}catch(e){out='error '+e;}});log.info('SCENARIO '+out);return out;})()
+expect ^BURN empty=true full=false$ :: (function(){var out='not run';server.executeBlocking(function(){try{var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var B=Java.type('net.minecraft.world.level.block.Blocks');var NL=Java.type('net.minecraft.core.NonNullList');var RT=Java.type('net.minecraft.world.item.crafting.RecipeType');var SRI=Java.type('net.minecraft.world.item.crafting.SingleRecipeInput');var X=Java.type('vazkii.botania.xplat.XplatAbstractions');var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var pos=p.blockPosition().offset(2,0,0);lv.setBlockAndUpdate(pos,B.FURNACE.defaultBlockState());var be=lv.getBlockEntity(pos);var ore=new IS(I.RAW_IRON);be.setItem(0,ore.copy());var rec=lv.getRecipeManager().getRecipeFor(RT.SMELTING,new SRI(ore),lv).get().value();var items=NL.withSize(3,IS.EMPTY);items.set(0,ore.copy());var a=X.INSTANCE.canFurnaceBurn(be,rec,items,64);items.set(2,new IS(I.COBBLESTONE,64));var b=X.INSTANCE.canFurnaceBurn(be,rec,items,64);out='BURN empty='+a+' full='+b;}catch(e){out='error '+e;}});log.info('SCENARIO '+out);return out;})()
+expect ^GRID kept=minecraft:diamond menu=.*$ :: (function(){var out='not run';server.executeBlocking(function(){try{var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var pos=p.blockPosition().offset(-2,0,0);lv.setBlockAndUpdate(pos,BR.BLOCK.get(RL.fromNamespaceAndPath('immersiveengineering','craftingtable')).defaultBlockState());var be=lv.getBlockEntity(pos);function open(){p.openMenu(be);return p.containerMenu;}var m=open();var grid=null;for(var i=0;i<m.slots.size();i++){var c=m.slots.get(i).container;if(c instanceof Java.type('net.minecraft.world.inventory.CraftingContainer')){grid=m.slots.get(i);break;}}if(grid==null){out='GRID none menu='+m.getClass().getName();return;}grid.set(new IS(I.DIAMOND));p.closeContainer();var m2=open();var kept='empty';for(var i=0;i<m2.slots.size();i++){var c=m2.slots.get(i).container;if(c instanceof Java.type('net.minecraft.world.inventory.CraftingContainer')&&!m2.slots.get(i).getItem().isEmpty()){kept=''+BR.ITEM.getKey(m2.slots.get(i).getItem().getItem());break;}}p.closeContainer();out='GRID kept='+kept+' menu='+m.getClass().getSimpleName();}catch(e){out='error '+e;}});log.info('SCENARIO '+out);return out;})()
+expect ^SKYGEN decoded=true noises=server encoded=true$ :: (function(){var out='not run';server.executeBlocking(function(){try{var RK=Java.type('net.minecraft.core.registries.Registries');var JO=Java.type('com.mojang.serialization.JsonOps');var RO=Java.type('net.minecraft.resources.RegistryOps');var JP=Java.type('com.google.gson.JsonParser');var G=Java.type('vazkii.botania.common.world.SkyblockChunkGenerator');var ops=RO.create(JO.INSTANCE,server.registryAccess());var json=JP.parseString('{"biome_source":{"type":"minecraft:fixed","biome":"minecraft:plains"},"settings":"minecraft:overworld"}');var gen=G.CODEC.parse(ops,json).getOrThrow();var getter=G.class.getDeclaredMethod('lambda$static$0',G.class);getter.setAccessible(true);var reg=getter.invoke(null,gen);var enc=G.CODEC.encodeStart(ops,gen).getOrThrow();out='SKYGEN decoded='+(gen!=null)+' noises='+(reg===server.registryAccess().registryOrThrow(RK.NOISE)?'server':String(reg))+' encoded='+(enc.has('settings')&&enc.has('biome_source'));}catch(e){out='SKYGEN error '+e;}});log.info('SCENARIO '+out);return out;})()
+cmd /item replace entity @s armor.chest with create:netherite_backtank
+cmd /item replace entity @s armor.head with create:netherite_diving_helmet
+wait 5
+expect ^VIEW .*$ :: (function(){var CT=Java.type('net.minecraft.client.CameraType');mc.options.setCameraType(CT.THIRD_PERSON_FRONT);var r='VIEW '+mc.options.getCameraType();log.info('SCENARIO '+r);return r;})()
+wait 20
+shot create-layered-armor
+logabsent (?i)SoftLinkException.*(setItems|registerBlockStates|callCanBurn|callRenderModel|getNoises)|NoSuchMethodError.*(setItems|RegisterBlockStates|CanBurn|RenderModel|getNoises)

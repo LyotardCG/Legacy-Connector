@@ -162,6 +162,11 @@ public final class NotchNames {
 
     private String find(String owner, String name, String desc, Map<String, String> table, Map<String, String[]> locals, int depth) {
         if (owner == null || depth > 24) return null;
+        // a game class named by its MCP name (the superclass another mod's jar, built against MCP names, gives its own class): its notch name
+        if (owner.indexOf('/') > 0) {
+            String notch = notchClass(owner);
+            if (notch != null) owner = notch;
+        }
         String hit = table.get(owner + "." + name + desc);
         if (hit != null) return hit;
         String[] up = supers.get(owner);

@@ -24,6 +24,13 @@ public final class PalladiumGeckoRenderLayer1201 implements Opcodes {
             "(L" + GEO_ANIMATABLE + ";JL" + ANIMATION_STATE + ";)V";
     public static final String NEW_HANDLE_ANIMATIONS_DESC =
             "(L" + GEO_ANIMATABLE + ";JL" + ANIMATION_STATE + ";F)V";
+    /**
+     * The call as the mod's jar has it, GeckoLib 4.0-4.8's {@code core} package names. lib-classes.tsv folds them into 4.9's names when the native
+     * 1.21.1 GeckoLib is installed, so this descriptor remains only when the pack's 1.20.1 GeckoLib is hosted instead. That library's
+     * {@code GeoModel.handleAnimations} has exactly this descriptor: the call already matches and nothing is adapted.
+     */
+    public static final String HOSTED_1201_HANDLE_ANIMATIONS_DESC =
+            "(Lsoftware/bernie/geckolib/core/animatable/GeoAnimatable;JLsoftware/bernie/geckolib/core/animation/AnimationState;)V";
 
     private PalladiumGeckoRenderLayer1201() {}
 
@@ -38,6 +45,7 @@ public final class PalladiumGeckoRenderLayer1201 implements Opcodes {
 
         int legacyCalls = 0;
         int adaptedCalls = 0;
+        int hostedCalls = 0;
         MethodNode targetMethod = null;
         MethodInsnNode targetCall = null;
 
@@ -59,6 +67,8 @@ public final class PalladiumGeckoRenderLayer1201 implements Opcodes {
                     targetCall = call;
                 } else if (NEW_HANDLE_ANIMATIONS_DESC.equals(call.desc)) {
                     adaptedCalls++;
+                } else if (HOSTED_1201_HANDLE_ANIMATIONS_DESC.equals(call.desc)) {
+                    hostedCalls++;
                 } else {
                     throw new IllegalStateException(
                             "Palladium GeckoRenderLayer has an unknown GeoModel.handleAnimations descriptor: "
@@ -67,9 +77,9 @@ public final class PalladiumGeckoRenderLayer1201 implements Opcodes {
             }
         }
 
-        // Permit the transformer to be run again on an already adapted class.
-        if (legacyCalls == 0 && adaptedCalls == 1) return 0;
-        if (legacyCalls != 1 || adaptedCalls != 0 || targetMethod == null || targetCall == null) {
+        // Permit the transformer to be run again on an already adapted class, and leave the hosted 1.20.1 GeckoLib's call as it is.
+        if (legacyCalls == 0 && hostedCalls + adaptedCalls == 1) return 0;
+        if (legacyCalls != 1 || adaptedCalls != 0 || hostedCalls != 0 || targetMethod == null || targetCall == null) {
             throw new IllegalStateException(
                     "Palladium GeckoRenderLayer expected exactly one legacy GeoModel.handleAnimations call; found "
                             + legacyCalls + " legacy and " + adaptedCalls + " adapted");

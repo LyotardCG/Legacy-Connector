@@ -96,19 +96,103 @@ public final class ClasspathTextures {
      * A texture of a domain that a mod serves itself: 1.7.10 mods put their own manager into the resource manager's
      * {@code domainResourceManagers} (DragonAPI's {@code DirectResourceManager} answers {@code custom_path:Reika/...} from the class path),
      * and the game's texture loading asked it. The modern game knows nothing of it, so the image is read through that manager and
-     * registered once under {@code legacyconnector:domain/<domain>/<path>}. Null when no mod serves the domain (an ordinary asset).
+     * registered once under {@code legacyconnector:domain/<domain>/<path>}. The same holds for a file the game does not have that a
+     * legacy pack has: one a mod added at run time ({@code reloadResourcePack}, {@code defaultResourcePacks}) or a mod's custom pack
+     * ({@code getCustomResourcePackClass}: Fisk's Heroes serves its HeroPacks' textures so); 1.7.10 served those at once, the modern
+     * game only from its next resource reload. Null when neither applies (an ordinary asset).
      */
     public static ResourceLocation modServed(String domain, String path) {
         if (domain == null || path == null || !path.regionMatches(true, path.length() - 4, ".png", 0, 4)) return null;
+        var legacy = new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(domain, path);
+        Opener opener;
         legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager own = modManager(domain);
-        if (own == null) return null;
+        if (own != null) {
+            opener = () -> own.getResource(legacy).getInputStream();
+        } else {
+            legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack pack = legacyPackOnly(domain, path, legacy);
+            if (pack == null) return null;
+            opener = () -> pack.getInputStream(legacy);
+        }
         String key = domain + ":" + path;
         ResourceLocation rl = LOCATIONS.computeIfAbsent(key, k -> {
             ResourceLocation named = name("/" + Ids.namespace(domain) + "/" + path);
             return new ResourceLocation("legacyconnector", "domain/" + named.getPath().substring("classpath/".length()));
         });
-        ensure(rl, key, () -> own.getResource(new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(domain, path)).getInputStream());
+        ensure(rl, key, opener);
         return rl;
+    }
+
+    /** "domain:path" -> when a texture was last found in no legacy pack the game lacks it from; asked again after {@link #RECHECK_MS}. */
+    private static final Map<String, Long> NOT_IN_PACKS = new ConcurrentHashMap<>();
+    private static final long RECHECK_MS = 5000;
+    /** "domain:path" -> whether the game itself has the file. */
+    private static final Map<String, Boolean> GAME_HAS = new ConcurrentHashMap<>();
+
+    /** The legacy pack that has {@code path} when the game does not (newest first: runtime packs, then mods' custom packs), or null. */
+    private static legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack legacyPackOnly(String domain, String path,
+            legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation legacy) {
+        String key = domain + ":" + path;
+        Long missed = NOT_IN_PACKS.get(key);
+        if (missed != null && System.currentTimeMillis() - missed < RECHECK_MS) return null;
+        try {
+            boolean gameHas = GAME_HAS.computeIfAbsent(key, k -> {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                // a 1.4.7 sheet bound as "/eloraam/machine/machine1.png" is "minecraft:/eloraam/...": without its leading slash, as
+                // TextureLocations.modern reads it (the packs log "Invalid segment ''" for a path that starts with one)
+                String p = Ids.normalizePath(path);
+                while (p.startsWith("/")) p = p.substring(1);
+                ResourceLocation rl = ResourceLocation.tryBuild(Ids.namespace(domain), p);
+                return mc == null || rl == null || mc.getResourceManager().getResource(rl).isPresent();
+            });
+            if (gameHas) return null;
+            var game = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getResourceManager();
+            if (game instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.SimpleReloadableResourceManager s
+                    && s.domainResourceManagers.get(domain) instanceof legacyconnector.v1_7_10.net.minecraft.client.resources.FallbackResourceManager packs) {
+                var found = packs.mcc$packWith(legacy);
+                if (found != null) return found;
+            }
+            var added = LegacyResourcePacks.injected();
+            for (int i = added.size() - 1; i >= 0; i--) {
+                try {
+                    if (added.get(i).resourceExists(legacy)) return added.get(i);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // a broken pack serves nothing
+                }
+            }
+            var custom = org.kylepitcock.legacyconnector.v1_7_10.LegacyModPacks.customPackWith(legacy);
+            if (custom != null) return custom;
+        } catch (RuntimeException | LinkageError e) {
+            return null; // no legacy client (server, or before it exists)
+        }
+        NOT_IN_PACKS.put(key, System.currentTimeMillis());
+        return null;
+    }
+
+    /**
+     * A pack was added to {@code domain} at run time: the game is asked again which files it has, and the domain's textures that were
+     * read from packs already are read again, under the same names (legacy locations keep the modern name they map to), from the packs
+     * as they are now (a reloaded pack's edited files).
+     */
+    public static void forgetDomain(String domain) {
+        String prefix = domain + ":";
+        GAME_HAS.keySet().removeIf(k -> k.startsWith(prefix));
+        NOT_IN_PACKS.keySet().removeIf(k -> k.startsWith(prefix));
+        for (var e : LOCATIONS.entrySet()) {
+            if (!e.getKey().startsWith(prefix) || !DONE.contains(e.getValue())) continue;
+            String path = e.getKey().substring(prefix.length());
+            ResourceLocation rl = e.getValue();
+            RenderSystem.recordRenderCall(() -> {
+                var legacy = new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(domain, path);
+                if (modManager(domain) != null) return; // a mod's own manager: it answers as before
+                var pack = legacyPackOnly(domain, path, legacy);
+                if (pack == null) return; // the game has the file now, or nothing does: the texture read before stays
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                if (mc == null || mc.getTextureManager() == null) return;
+                mc.getTextureManager().release(rl); // the name is the layer's own: the image read before goes
+                DONE.remove(rl);
+                ensure(rl, e.getKey(), () -> pack.getInputStream(legacy));
+            });
+        }
     }
 
     /** The manager a mod installed for {@code domain}, or null (none, or one of the layer's own per-domain managers). */

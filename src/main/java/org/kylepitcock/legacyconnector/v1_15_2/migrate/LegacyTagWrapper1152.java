@@ -1,0 +1,128 @@
+package org.kylepitcock.legacyconnector.v1_15_2.migrate;
+
+import java.util.Collection;
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluid;
+import org.kylepitcock.legacyconnector.v1_17_1.migrate.Tag1171;
+import org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171;
+
+/**
+ * Minecraft 1.15.2's tag wrappers ({@code new ItemTags.Wrapper(new ResourceLocation("forge", "ingots/copper"))}): a tag by name that reads the current
+ * tag collection on every use. 1.16 replaced them by {@code ItemTags.bind(name)} / Forge's optional tags; forward stage A0 renames each wrapper class to
+ * the nested class here ({@code forward/1.15.2/mc-classes.tsv}), which is the same named tag the 1.16-1.17 chain makes ({@link Tags1171}), so the
+ * wrapper works wherever such a tag is accepted.
+ */
+public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
+    private final Tag1171.Named<T> tag;
+
+    protected LegacyTagWrapper1152(Tag1171.Named<T> tag) {
+        this.tag = tag;
+    }
+
+    @Override
+    public ResourceLocation getName() {
+        return tag.getName();
+    }
+
+    /** 1.15's {@code Tag.getId()}. */
+    public ResourceLocation getId() {
+        return tag.getName();
+    }
+
+    @Override
+    public boolean contains(T value) {
+        return tag.contains(value);
+    }
+
+    @Override
+    public List<T> getValues() {
+        return tag.getValues();
+    }
+
+    /** 1.15's {@code getSource()}: the entries the tag was built from; the values stand in for them. */
+    public Collection<T> getSource() {
+        return tag.getValues();
+    }
+
+    @Override
+    public boolean isDefaulted() {
+        return tag.isDefaulted();
+    }
+
+    @Override
+    public String toString() {
+        return "Tag[" + getName() + "]";
+    }
+
+    /** 1.15's {@code ItemTags.Wrapper}. */
+    public static class Items extends LegacyTagWrapper1152<Item> {
+        public Items(ResourceLocation id) {
+            super(Tags1171.itemOptional(id));
+        }
+    }
+
+    /** 1.15's {@code BlockTags.Wrapper}. */
+    public static class Blocks extends LegacyTagWrapper1152<Block> {
+        public Blocks(ResourceLocation id) {
+            super(Tags1171.blockOptional(id));
+        }
+    }
+
+    /** 1.15's {@code FluidTags.Wrapper}. */
+    public static class Fluids extends LegacyTagWrapper1152<Fluid> {
+        public Fluids(ResourceLocation id) {
+            super(Tags1171.fluidOptional(id));
+        }
+    }
+
+    /** 1.15's {@code EntityTypeTags.Wrapper}. */
+    public static class EntityTypes extends LegacyTagWrapper1152<EntityType<?>> {
+        public EntityTypes(ResourceLocation id) {
+            super(Tags1171.entityTypeOptional(id));
+        }
+    }
+
+    /** 1.15's {@code Tag.getId()} on any tag: the name of a named one, else null. */
+    public static ResourceLocation id(Tag1171<?> tag) {
+        return tag instanceof Tag1171.Named<?> n ? n.getName() : null;
+    }
+
+    /** 1.15's {@code Tag.getSource()} on any tag. */
+    public static Collection<?> source(Tag1171<?> tag) {
+        return tag.getValues();
+    }
+
+    // 1.15's tag constants (BlockTags.LEAVES, Tags.Items.INGOTS ...) were typed Tag; the 1.17.1 stage's helpers answer them by name (gen_tag_fields_1152.py)
+
+    public static Tag1171<?> blockField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.blockField(name);
+    }
+
+    public static Tag1171<?> itemField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.itemField(name);
+    }
+
+    public static Tag1171<?> fluidField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.fluidField(name);
+    }
+
+    public static Tag1171<?> entityTypeField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.entityTypeField(name);
+    }
+
+    public static Tag1171<?> forgeItemField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.forgeItemField(name);
+    }
+
+    public static Tag1171<?> forgeBlockField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.forgeBlockField(name);
+    }
+
+    public static Tag1171<?> forgeFluidField(String name) {
+        return org.kylepitcock.legacyconnector.v1_17_1.migrate.Tags1171.forgeFluidField(name);
+    }
+}

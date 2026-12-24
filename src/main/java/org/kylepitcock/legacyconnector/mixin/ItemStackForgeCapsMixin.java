@@ -8,6 +8,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** The providers mods attach to this object live in it, and are freed with it (see {@link Caps1201.Holder1201}). */
 @Mixin(ItemStack.class)
@@ -23,6 +26,13 @@ public abstract class ItemStackForgeCapsMixin implements Caps1201.Holder1201, IC
     @Override
     public void legacyconnector$caps(Object caps) {
         legacyconnector$caps = caps;
+    }
+
+    /** Forge serialized the stack's providers (capNBT) when it was copied or saved: their data goes into the stack's component first. */
+    @Inject(method = {"copy", "save(Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/Tag;",
+            "save(Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/nbt/Tag;)Lnet/minecraft/nbt/Tag;"}, at = @At("HEAD"))
+    private void legacyconnector$writeBackCaps(CallbackInfoReturnable<?> cir) {
+        Caps1201.writeBack((ItemStack) (Object) this);
     }
 
     /** Forge 1.20.1's game objects were capability providers: this one is one again, answering through the layer (see {@link Caps1201#objectGetCapability}). */

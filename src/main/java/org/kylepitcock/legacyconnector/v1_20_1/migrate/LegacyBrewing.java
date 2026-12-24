@@ -50,6 +50,48 @@ public final class LegacyBrewing {
             this.to = to;
         }
 
+        /** Forge 36 to 40's {@code from} field ({@code IRegistryDelegate<T>}, 1.19 made it a holder). */
+        public static org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryDelegate1182<?> fromDelegate(Mix<?> mix) {
+            return org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.delegate(mix.from.value());
+        }
+
+        /** Forge 36 to 40's {@code to} field. */
+        public static org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryDelegate1182<?> toDelegate(Mix<?> mix) {
+            return org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.delegate(mix.to.value());
+        }
+
+        /** Vanilla 1.16's {@code from} field (the value itself). */
+        public static Object fromValue(Mix<?> mix) {
+            return mix.from.value();
+        }
+
+        /** Vanilla 1.16's {@code to} field (the value itself). */
+        public static Object toValue(Mix<?> mix) {
+            return mix.to.value();
+        }
+
+        /**
+         * 1.16 to 1.18's constructor {@code MixPredicate(T from, Ingredient, T to)} (Forge 36 to 40: {@code T extends ForgeRegistryEntry}, which is
+         * {@code Object} here): a potion or a container item, resolved to its registered holder. Quark builds its mixes through it by reflection
+         * ({@code Class.forName} of the old class, {@code getConstructor(ForgeRegistryEntry, Ingredient, ForgeRegistryEntry)}) and adds them to
+         * {@code POTION_MIXES}.
+         */
+        @SuppressWarnings("unchecked")
+        public Mix(Object from, Ingredient ingredient, Object to) {
+            this((Holder.Reference<T>) registeredHolder(from), ingredient, (Holder.Reference<T>) registeredHolder(to));
+        }
+
+        /** The registered holder of a potion or an item; anything else (or a value not registered yet) fails, as the old registry delegate lookup did. */
+        static Holder.Reference<?> registeredHolder(Object value) {
+            if (value instanceof Holder.Reference<?> holder) return holder;
+            if (value instanceof Potion potion) return net.minecraft.core.registries.BuiltInRegistries.POTION.getResourceKey(potion)
+                    .flatMap(net.minecraft.core.registries.BuiltInRegistries.POTION::getHolder)
+                    .orElseThrow(() -> new IllegalArgumentException("Legacy Connector: potion not registered: " + potion));
+            if (value instanceof Item item) return item.builtInRegistryHolder();
+            throw new IllegalArgumentException("Legacy Connector: a brewing mix of " + (value == null ? "null" : value.getClass().getName())
+                    + " (a potion or an item was expected)");
+        }
+
         /** 1.20.1 Forge's constructor: the registry resolves the values to their holders. */
         public Mix(IForgeRegistry<T> registry, T from, Ingredient ingredient, T to) {
             this(registry.getDelegateOrThrow(from), ingredient, registry.getDelegateOrThrow(to));

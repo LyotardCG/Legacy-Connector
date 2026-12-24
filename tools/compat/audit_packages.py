@@ -8,6 +8,7 @@ A package is a set of related members (PACKAGES: regexes over "Class.member" of 
 version the script prints the number of distinct mods and sites of every member, and the package's mod total (a mod counts once per
 package). Rows come from audit_report.rank, so the loader's allowlist is already applied.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))

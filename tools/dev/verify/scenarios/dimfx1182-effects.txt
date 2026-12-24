@@ -1,0 +1,19 @@
+# Forge 36-40 dimension effects put into DimensionRenderInfo.EFFECTS in a real client: Twilight Forest 1.18.2 puts its own effects (sky,
+# clouds, weather) under its dimension's effects id. In the Twilight Forest the client level must draw with that mod's effects; back in the
+# overworld the overworld's effects stay vanilla's. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-atm7 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh dimfx1182-effects
+mods: 1.18.2 twilightforest-1.18.2
+cmd /gamemode creative @s
+cmd /gamerule doMobSpawning false
+wait 40
+expect ^overworld net\.minecraft\. :: (function(){return 'overworld '+mc.level.effects().getClass().getName();})()
+cmd /execute in twilightforest:twilight_forest run tp @s 0 120 0
+wait 200
+expect ^twilight twilightforest: :: (function(){return 'twilight '+mc.level.dimension().location();})()
+expect ^effects twilightforest\. :: (function(){return 'effects '+mc.level.effects().getClass().getName();})()
+look 0 25
+wait 200
+shot dimfx1182-twilight
+cmd /execute in minecraft:overworld run tp @s 0 160 0
+wait 120
+expect ^back minecraft:overworld net\.minecraft\. :: (function(){return 'back '+mc.level.dimension().location()+' '+mc.level.effects().getClass().getName();})()

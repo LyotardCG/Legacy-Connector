@@ -40,6 +40,19 @@ public class FallbackResourceManager implements IResourceManager {
         throw new FileNotFoundException(location.toString());
     }
 
+    /** The newest pack that has {@code location}, or null. */
+    public IResourcePack mcc$packWith(ResourceLocation location) {
+        for (int i = resourcePacks.size() - 1; i >= 0; i--) {
+            IResourcePack pack = (IResourcePack) resourcePacks.get(i);
+            try {
+                if (pack.resourceExists(location)) return pack;
+            } catch (RuntimeException | LinkageError e) {
+                // a broken pack serves nothing
+            }
+        }
+        return null;
+    }
+
     @Override
     public List getAllResources(ResourceLocation location) throws IOException {
         List out = new ArrayList();

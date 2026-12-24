@@ -43,6 +43,12 @@ public abstract class PlayerSwapPlayerMixin {
         if (result != PlayerSwapRuntime.NOT_HANDLED) cir.setReturnValue((Boolean) result);
     }
 
+    @Inject(method = "causeFoodExhaustion", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapExhaustion(float amount, CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.EXHAUSTION)
+                && PlayerSwapRuntime.call(this, SwapSlot.EXHAUSTION, amount, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
     @Inject(method = "stopSleepInBed", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapStopSleepInBed(boolean wakeImmediately, boolean updateLevelForSleepingPlayers, CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.WAKE)

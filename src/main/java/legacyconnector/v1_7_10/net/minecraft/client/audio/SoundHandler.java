@@ -197,6 +197,17 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
         if (instance != null) net.minecraft.client.Minecraft.getInstance().getSoundManager().stop(instance);
     }
 
+    /** The legacy sounds still playing, for the sound manager's {@code playingSounds} view (keyed by an id of the sound, as 1.7.10 keyed them by a UUID string). */
+    java.util.Map<String, ISound> mcc$playingSounds() {
+        java.util.List<ISound> sounds;
+        synchronized (playing) {
+            sounds = new java.util.ArrayList<>(playing.keySet());
+        }
+        java.util.Map<String, ISound> out = new java.util.LinkedHashMap<>();
+        for (ISound s : sounds) if (s != null && isSoundPlaying(s)) out.put(Integer.toHexString(System.identityHashCode(s)), s);
+        return out;
+    }
+
     public boolean isSoundPlaying(ISound sound) {
         SoundInstance instance;
         synchronized (playing) {

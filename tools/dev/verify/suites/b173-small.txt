@@ -1,0 +1,9 @@
+b1.7.3 IndustrialCraft__v1.00
+b1.7.3 zAdvanced_Machines
+b1.7.3 ClaySoldierModV1
+b1.7.3 glowstone_seeds
+b1.7.3 potatoes_1-0
+b1.7.3 melaphyre_1-4
+b1.7.3 IncredibleFungus
+b1.7.3 IronFence
+b1.7.3 ReiMinimap_v1.8

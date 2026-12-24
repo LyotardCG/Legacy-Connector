@@ -24,7 +24,10 @@ public abstract class RecipeJsonAliasMixin {
             at = @At("RETURN"), require = 0)
     private void legacyconnector$legacyResultKeys(ResourceManager manager, ProfilerFiller profiler,
             CallbackInfoReturnable<Map<ResourceLocation, JsonElement>> cir) {
-        if ((Object) this instanceof RecipeManager && org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.legacyReadersPresent())
+        if ((Object) this instanceof RecipeManager && org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.legacyReadersPresent()) {
+            // a type whose serializer is the hosted legacy mod's: its files in the shape that mod wrote them
+            org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.useHostedOriginals(cir.getReturnValue());
             org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.addLegacyResultKeys(cir.getReturnValue());
+        }
     }
 }

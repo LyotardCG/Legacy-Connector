@@ -20,6 +20,6 @@ mkdir -p build/devtools run-subtest/logs
 if [ -n "$LIBS" ]; then : > "$out"; for l in $LIBS; do cat "tools/dev/server-scripts/$l.js" >> "$out"; echo >> "$out"; done; cat "$file" >> "$out"; else cat tools/dev/server-scripts/lib-rotary.js tools/dev/server-scripts/rig.js "$file" > "$out"; fi
 [[ " $* " == *" --fresh "* ]] && rm -rf run-subtest/world
 rm -f run-subtest/logs/latest.log
-./gradlew runServerSubTest "-PautostopTicks=$ticks" "-PserverTickScriptFrom=$from" "-PserverTickScript=$PWD/$out" > "build/devtools/serverscript-run.log" 2>&1 || true
+./gradlew runServerSubTest $GRADLE_EXTRA "-PautostopTicks=$ticks" "-PserverTickScriptFrom=$from" "-PserverTickScript=$PWD/$out" > "build/devtools/serverscript-run.log" 2>&1 || true
 # the script's output is the "SERVERSCRIPT:" log lines (a multi-line result continues on lines that do not start with a timestamp)
 awk '/^\[[0-9]+[A-Za-z]+[0-9]+ /{show=($0 ~ /SERVERSCRIPT/ || $0 ~ /Server thread\/(ERROR|WARN)/)} show && !/^\tat |^Caused by|more$/' run-subtest/logs/latest.log | cut -c1-400

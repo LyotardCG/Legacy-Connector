@@ -11,6 +11,7 @@ Writes <out-dir>/jars.tsv (per jar: unresolved by area), symbols.tsv (every Mine
 Classes: a = a pure rename/move between 1.19.2 and 1.20.1 exists (mechanical candidate), b = changed shape / removed between 1.19.2 and 1.20.1,
 c = the symbol still exists unchanged in 1.20.1: the 1.20.1 layer lacks it too (not 1.19.2 work).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, pathlib, re, sys, zipfile
 
 SHAPES = [

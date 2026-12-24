@@ -1,0 +1,6 @@
+# A 1.20.1 mod's injection into ServerPlayer.createEndPlatform (1.21.1 builds the End platform in EndPortalBlock.getPortalDestination; the layer
+# puts the method back and sends a player's platform through it): the mod's own spawn platform replaces the obsidian one (vanilla: obsidian under the spawn).
+mods: 1.20.1 YungsBetterEndIsland-1.20-Forge-2.0.6
+mods: 1.20.1 YungsApi-1.20-Forge-4.0.6
+wait 40
+expect below=block\.minecraft\.end_stone_bricks :: (function(){try{var p=server.getPlayerList().getPlayers().get(0);var L=Java.type('net.minecraft.world.level.Level');var end=server.getLevel(L.END);var EPB=Java.type('net.minecraft.world.level.block.Blocks').END_PORTAL;var t=EPB.getPortalDestination(server.overworld(),p,p.blockPosition());var BP=Java.type('net.minecraft.core.BlockPos');var c={};for(var x=95;x<=105;x++)for(var z=-5;z<=5;z++)for(var y=45;y<=55;y++){var id=''+end.getBlockState(new BP(x,y,z)).getBlock().getDescriptionId();c[id]=(c[id]||0)+1;}var o=[];for(var k in c)if(k.indexOf('air')<0)o.push(k+'='+c[k]);return 'PLATFORM dest='+t.pos()+' below='+end.getBlockState(new BP(100,49,0)).getBlock().getDescriptionId()+' '+o.join(',');}catch(e){return 'ERR '+e;}})()

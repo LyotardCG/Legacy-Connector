@@ -2,6 +2,7 @@ package legacyconnector.v1_20_1.net.minecraftforge.network.simple;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import legacyconnector.v1_20_1.net.minecraftforge.network.HandshakeHandler;
+import legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.network.RawChannels;
 import net.minecraft.network.FriendlyByteBuf;
@@ -66,14 +68,13 @@ class SimpleChannelLoginTest {
                 .add();
         ch.messageBuilder(Ack.class, 4).encoder((m, b) -> {}).decoder(b -> new Ack()).consumerMainThread(SimpleChannelLoginTest::noop).add();
 
-        List<SimpleChannel.Payload> payloads = ch.loginPayloads(true);
+        List<LoginExchange.Outgoing> payloads = ch.loginPayloads(true);
         assertEquals(List.of(true), asked);
         assertEquals(2, payloads.size());
-        assertEquals(0, ((Sync) payloads.get(0).message).loginIndex);
-        assertEquals(1, ((Sync) payloads.get(1).message).loginIndex);
-        assertEquals(2, ((Sync) payloads.get(1).message).value);
-        // Forge's wire format of a message: index byte, then the mod's encoding
-        assertArrayEquals(new byte[] {3, 0, 0, 0, 2}, payloads.get(1).wireBytes());
+        assertEquals("a", payloads.get(0).context());
+        assertTrue(payloads.get(0).needsResponse());
+        // Forge's wire format of a message: index byte, then the mod's encoding (the login index the exchange gives it is set first)
+        assertArrayEquals(new byte[] {3, 0, 0, 0, 2}, payloads.get(1).encode().apply(4));
     }
 
     /**
@@ -103,10 +104,14 @@ class SimpleChannelLoginTest {
         SimpleChannel ch = channel("login_default");
         ch.messageBuilder(Sync.class, 0).encoder((m, b) -> b.writeInt(m.value)).decoder(b -> new Sync(b.readInt()))
                 .consumerMainThread(SimpleChannelLoginTest::noop).markAsLoginPacket().add();
-        List<SimpleChannel.Payload> payloads = ch.loginPayloads(false);
+        List<LoginExchange.Outgoing> payloads = ch.loginPayloads(false);
         assertEquals(1, payloads.size());
-        assertEquals(7, ((Sync) payloads.get(0).message).value);
+        assertArrayEquals(new byte[] {0, 0, 0, 0, 7}, payloads.get(0).encode().apply(0));
         assertTrue(channel("login_none").loginPayloads(false).isEmpty());
+        SimpleChannel quiet = channel("login_quiet");
+        quiet.messageBuilder(Sync.class, 0).encoder((m, b) -> b.writeInt(m.value)).decoder(b -> new Sync(b.readInt()))
+                .consumerMainThread(SimpleChannelLoginTest::noop).markAsLoginPacket().noResponse().add();
+        assertFalse(quiet.loginPayloads(false).get(0).needsResponse(), "noResponse(): the server does not wait for an answer");
     }
 
     @Test

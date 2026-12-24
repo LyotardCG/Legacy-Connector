@@ -32,6 +32,15 @@ public final class Round7Compat {
     private Round7Compat() {
     }
 
+    // --- ATM8 client gaps
+    /** {@code Mth.average(long[])} (gone in 1.20.3), as 1.20.1 had it: the sum over the count (NaN for no values). */
+    public static double average(long[] values) {
+        long sum = 0L;
+        for (long v : values) sum += v;
+        return (double) sum / (double) values.length;
+    }
+    // --- END ATM8 client gaps
+
     /** {@code ObfuscationReflectionHelper.remapName(domain, name)}: names are Mojang names at run time, nothing to remap. */
     public static String remapName(Object domain, String name) {
         return name;
@@ -44,6 +53,9 @@ public final class Round7Compat {
      * failed the class initializer, and every mod built on it at construction.
      */
     public static java.lang.reflect.Field findField(Class<?> clazz, String name) {
+        // Forge's field where NeoForge's class has a different one of the same name (the item model shaper's locations): the stand-in
+        java.lang.reflect.Field forgeFirst = org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.forgeFieldFirst(clazz, name);
+        if (forgeFirst != null) return forgeFirst;
         try {
             return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(clazz, name);
         } catch (net.neoforged.fml.util.ObfuscationReflectionHelper.UnableToFindFieldException e) {
@@ -52,6 +64,8 @@ public final class Round7Compat {
             if (component != null) return component;
             // Forge's ForgeConfigSpec.childConfig: the stand-in the rewritten Field.get answers with the loaded config
             if (ForgeConfigInternals1201.isChildConfig(clazz, name)) return ForgeConfigInternals1201.childConfigField();
+            // Forge's ModConfig.configData: the stand-in whose Field.get/set read and store the config's loaded data
+            if (ForgeConfigInternals1201.isConfigData(clazz, name)) return ForgeConfigInternals1201.configDataField();
             java.lang.reflect.Field standIn = org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.standIn(clazz, name);
             if (standIn != null) return standIn;
             if (clazz != null && clazz.getName().startsWith("net.neoforged.bus.")) {
@@ -85,7 +99,14 @@ public final class Round7Compat {
                 throw new IllegalStateException("Legacy Connector: could not set the stair base", e);
             }
         }
-        net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue((Class<Object>) clazz, instance, value, name);
+        try {
+            net.neoforged.fml.util.ObfuscationReflectionHelper.setPrivateValue((Class<Object>) clazz, instance, value, name);
+        } catch (net.neoforged.fml.util.ObfuscationReflectionHelper.UnableToFindFieldException e) {
+            // a field 1.21.1 no longer has: the setter of its access row, as a direct write gets (FieldAccessRows1201; none: nothing to change)
+            FieldAccessRows1201.Accessor accessor = FieldAccessRows1201.find(clazz, name);
+            if (accessor == null) throw e;
+            accessor.set(instance, value);
+        }
     }
 
     @SuppressWarnings("unchecked")

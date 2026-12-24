@@ -8,6 +8,7 @@ finding is a file that 1.21.1 would not load as the mod meant it (it is not a va
 breaking changes between Forge 1.20.1 and NeoForge 1.21.1). Output: per category, files and jars affected; per jar, files
 per category. Exit code 0 always (it is a measurement).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import json
 import re
 import sys
@@ -287,7 +288,7 @@ def main(argv):
             for e in examples[k]:
                 print('   ', e)
     if json_out:
-        with open(json_out, 'w') as f:
+        with open(json_out, 'w', encoding="utf-8") as f:
             json.dump({'jars': n_jars, 'total': dict(total), 'jarsHit': {k: len(v) for k, v in jars_hit.items()}, 'perJar': per_jar}, f, indent=1)
 
 

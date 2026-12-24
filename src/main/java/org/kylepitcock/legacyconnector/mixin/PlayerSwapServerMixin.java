@@ -24,6 +24,13 @@ public abstract class PlayerSwapServerMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.TICK, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
+    /** The server player's movement statistics and their exhaustion ({@code EntityPlayerMP.addMovementStat}; only the server player has the method). */
+    @Inject(method = "checkMovementStatistics", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapMovementStat(double dx, double dy, double dz, CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.MOVEMENT_STAT)
+                && PlayerSwapRuntime.call(this, SwapSlot.MOVEMENT_STAT, dx, dy, dz) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
     @Inject(method = "rideTick", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapRideTick(CallbackInfo ci) {
         if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.RIDE)

@@ -1,0 +1,16 @@
+# 1.16.5 mods asking whether OptiFine shaders are on are answered from Iris (compat/OptiFineShaderProbe, loader OptiFineShaderProbes), and nothing more:
+# mahoutsukai's ShaderHelper.shadersOn() (Class.forName of net.optifine.Config, isShaders()) answers the shader pack state; structurize, which goes on
+# to reflect on OptiFine's rendering classes (ShadersRender, SVertexBuilder), finds them absent and keeps its OptiFine compat off as without OptiFine.
+# Without a shader pack (with or without Iris) the probe answers no; with Iris and a loaded pack the probe line in the log reads 'shaders=true' (the
+# game directory needs shaderpacks/<pack>.zip and config/iris.properties choosing it). Run both ways:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the 1.16.5 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh optifine1165-probe
+#   SEARCH_EXTRA=<...> JAR_ROOT=<root with run-perfmods: Iris, Sodium> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh optifine1165-probe
+mods: 1.16.5 mahoutsukai-1.16.5-v1.34.54
+mods: 1.16.5 structurize
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+wait 20
+expect ^shaders= :: var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var H=C.forName('stepsword.mahoutsukai.render.shader.ShaderHelper',true,L).static;var out='shaders='+H.shadersOn();log.info('probe '+out);out
+shot optifine1165-probe
+logabsent Optifine found. But could not access related methods
+logabsent NullPointerException

@@ -81,6 +81,11 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         }
     }
 
+    /** Whether the mod's container handles slot clicks itself ({@code slotClick} overridden). */
+    public boolean mcc$handlesClicks() {
+        return overridesSlotClick;
+    }
+
     public Container legacy() {
         return legacy;
     }
@@ -96,7 +101,12 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
     @Override
     public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType type, Player player) {
         if (!overridesSlotClick || inSlotClick) {
-            super.clicked(slotId, button, type, player);
+            try {
+                super.clicked(slotId, button, type, player);
+            } finally {
+                // an inventory backed by an item's tag (a bag, a gauntlet) wrote its slots into that stack: it reaches the modern stack now
+                if (!inSlotClick) Stacks1122.flushViews();
+            }
             return;
         }
         inSlotClick = true;
@@ -104,6 +114,7 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
             legacy.slotClick(slotId, button, ClickType.mcc$of(type), legacyPlayer(player));
         } finally {
             inSlotClick = false;
+            Stacks1122.flushViews();
         }
     }
 
@@ -201,6 +212,7 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
         if (p != null) {
             if (p instanceof IContainerListener l) legacy.removeListener(l);
             legacy.onContainerClosed(p);
+            Stacks1122.flushViews();
         }
     }
 

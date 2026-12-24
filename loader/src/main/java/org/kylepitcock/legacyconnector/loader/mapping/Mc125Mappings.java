@@ -53,7 +53,17 @@ public final class Mc125Mappings {
 
     /** Where the table goes below the output folder: the resource path the loader reads it from. */
     static Path tableFile(Path out) {
-        return out.resolve("legacyconnector/mappings/1.2.5/notch-to-147.tsv");
+        return tableFile(out, "1.2.5");
+    }
+
+    /** The table of a source version ({@code 1.2.5} or {@code 1.3.2}) below the output folder. */
+    static Path tableFile(Path out, String version) {
+        return out.resolve("legacyconnector/mappings/" + version + "/notch-to-147.tsv");
+    }
+
+    /** A curated 1.2.5 table (reviewed pairs, aliases): 1.3.2 reads the same files (the Feather names it joins on are shared), no copy of its own. */
+    private static InputStream curated(String name) {
+        return Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/1.2.5/" + name);
     }
 
     /** Parses a tiny v2 file (classes, fields and methods only) into rows grouped by class. */
@@ -155,15 +165,17 @@ public final class Mc125Mappings {
     }
 
     /**
-     * args: calamus1.2.5-client feather1.2.5-client calamus1.2.5-server feather1.2.5-server calamus1.4.7 feather1.4.7 outDir
+     * args: calamus1.2.5-client feather1.2.5-client calamus1.2.5-server feather1.2.5-server calamus1.4.7 feather1.4.7 outDir [calamus1.3.2 feather1.3.2]
+     * (1.3.2 is one merged jar, not a client and a server: its table has only client rows {@code c}, which {@code Notch125To147} also uses for a server jar).
      */
     public static void main(String[] args) throws IOException {
         if (args.length == 2 && args[0].equals("--skip")) {
             // lenient bundle build whose inputs could not be fetched: leave no (possibly stale) table behind
-            Files.deleteIfExists(Path.of(args[1]).resolve("legacyconnector/mappings/1.2.5/notch-to-147.tsv"));
+            Files.deleteIfExists(tableFile(Path.of(args[1]), "1.2.5"));
+            Files.deleteIfExists(tableFile(Path.of(args[1]), "1.3.2"));
             return;
         }
-        if (args.length != 7) throw new IllegalArgumentException("usage: <calamus125c> <feather125c> <calamus125s> <feather125s> <calamus147> <feather147> <outDir>");
+        if (args.length != 7 && args.length != 9) throw new IllegalArgumentException("usage: <calamus125c> <feather125c> <calamus125s> <feather125s> <calamus147> <feather147> <outDir> [<calamus132> <feather132>]");
         Names v147 = load(Path.of(args[4]), Path.of(args[5]));
         Map<String, String> readableTo147 = new HashMap<>();
         for (var e : v147.classes.entrySet()) readableTo147.put(e.getValue(), e.getKey());
@@ -173,15 +185,15 @@ public final class Mc125Mappings {
         StringBuilder nameChanges = new StringBuilder(), rejectedChanges = new StringBuilder(), classChanges = new StringBuilder(), classRejected = new StringBuilder();
         final char T = (char) 9, LF = (char) 10;
         java.util.Set<String> reviewedClasses = new java.util.HashSet<>();
-        try (InputStream in = Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/1.2.5/reviewed-class-pairs.tsv")) {
+        try (InputStream in = curated("reviewed-class-pairs.tsv")) {
             if (in != null) for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("" + LF)) if (!line.startsWith("#") && !line.isBlank()) reviewedClasses.add(line.replace("" + (char) 13, ""));
         }
         java.util.Set<String> reviewed = new java.util.HashSet<>();
-        try (InputStream in = Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/1.2.5/reviewed-name-changes.tsv")) {
+        try (InputStream in = curated("reviewed-name-changes.tsv")) {
             if (in != null) for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) if (!line.startsWith("#") && !line.isBlank()) reviewed.add(line.replace("\r", ""));
         }
         Map<String, String> aliases = new HashMap<>(); // "kind owner.name125" to name147 (manual-aliases.tsv)
-        try (InputStream in = Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/1.2.5/manual-aliases.tsv")) {
+        try (InputStream in = curated("manual-aliases.tsv")) {
             if (in != null) {
                 for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
                     String[] p = line.replace("\r", "").split("\t");
@@ -199,11 +211,18 @@ public final class Mc125Mappings {
         }
         Path out = Path.of(args[6]);
         Files.createDirectories(tableFile(out).getParent());
+        if (args.length == 9) Files.createDirectories(tableFile(out, "1.3.2").getParent());
         StringBuilder report = new StringBuilder("1.2.5 to 1.4.7 join (class, member name and descriptor in Feather names)\n");
-        try (BufferedWriter table = Files.newBufferedWriter(tableFile(out), StandardCharsets.UTF_8)) {
-            String[] sides = {"c", "s"};
-            for (int s = 0; s < 2; s++) {
-                Names v125 = load(Path.of(args[s * 2]), Path.of(args[s * 2 + 1]));
+        // one table per source version; the body below is indented for the single table it had before 1.3.2 was added
+        List<String> versions = new ArrayList<>(List.of("1.2.5"));
+        if (args.length == 9) versions.add("1.3.2");
+        for (String sourceVersion : versions) {
+        boolean merged = sourceVersion.equals("1.3.2");
+        report.append(sourceVersion.equals("1.2.5") ? "" : "\n######## " + sourceVersion + " to 1.4.7\n");
+        try (BufferedWriter table = Files.newBufferedWriter(tableFile(out, sourceVersion), StandardCharsets.UTF_8)) {
+            String[] sides = merged ? new String[] {"c"} : new String[] {"c", "s"};
+            for (int s = 0; s < sides.length; s++) {
+                Names v125 = merged ? load(Path.of(args[7]), Path.of(args[8])) : load(Path.of(args[s * 2]), Path.of(args[s * 2 + 1]));
                 int classesJoined = 0, membersJoined = 0, membersTotal = 0, joinedByErasure = 0, joinedByName = 0, joinedByInter = 0, joinedByAlias = 0;
                 Map<String, int[]> areaClasses = new TreeMap<>(); // area -> {classes, joined, members, joined members}
                 Map<String, List<String>> lostClasses = new TreeMap<>();
@@ -391,9 +410,9 @@ public final class Mc125Mappings {
                     table.write("B\t" + sides[s] + "\t" + m[1] + "\t" + m[2] + "\t" + m[3] + "\t" + bestRow[1] + "\t" + bestRow[2] + "\t" + bestRow[3] + "\n");
                     bridgeReport.append("  ").append(ownerReadable).append(": ").append(memberName(m, ownerReadable)).append(' ').append(oldDesc).append(" -> ").append(v147.readableDesc(bestRow[3])).append("\n");
                 }
-                report.append("\n== ").append(s == 0 ? "client" : "server").append(": ").append(bridgeRows).append(" bridge rows (override signatures changed between versions), ")
+                report.append("\n== ").append(merged ? "merged" : s == 0 ? "client" : "server").append(": ").append(bridgeRows).append(" bridge rows (override signatures changed between versions), ")
                         .append(bridgeSkipped).append(" ambiguous or unbridgeable\n").append(bridgeReport);
-                report.append("\n== ").append(s == 0 ? "client" : "server").append(": classes joined ").append(classesJoined).append(" of ").append(v125.classes.size())
+                report.append("\n== ").append(merged ? "merged" : s == 0 ? "client" : "server").append(": classes joined ").append(classesJoined).append(" of ").append(v125.classes.size())
                         .append(", members joined ").append(membersJoined).append(" of ").append(membersTotal).append(" (").append(joinedByErasure)
                         .append(" by name with the class types of the descriptor ignored, ").append(joinedByName).append(" fields by name only, ").append(joinedByInter)
                         .append(" by the same intermediary name, ").append(joinedByLeftover).append(" leftover candidates, NOT joined: see the report, ").append(joinedByAlias).append(" by manual alias)\n");
@@ -412,6 +431,7 @@ public final class Mc125Mappings {
                     report.append("\n");
                 }
             }
+        }
         }
         Files.writeString(out.resolve("join-report.txt"), report.toString(), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("join-name-changes.tsv"), nameChanges.toString(), StandardCharsets.UTF_8);

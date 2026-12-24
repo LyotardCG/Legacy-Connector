@@ -4,12 +4,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.fml.ModContainer;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.event.IModBusEvent;
-import net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModLoadingContext;
+import net.neoforged.fml.event.IModBusEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import org.kylepitcock.legacyconnector.core.Quarantine;
 import org.kylepitcock.legacyconnector.core.flags.Flags;
 import org.kylepitcock.legacyconnector.core.problems.LegacyProblems;
@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Containment of load-phase failures of one translated 1.20.1 mod. A listener a mod put on its mod bus (setup, registration, config, IMC and load complete
  * events) that throws while the game is still loading would make FML stop the whole start with a loading error. The guard catches it, attributes it to the
- * mod that registered the listener, records the event and exception ({@link LegacyProblems} {@code load_failure}, the log, the quarantine list so the
+ * mod that registered the listener, records the event and exception ({@link LegacyProblems} {@code load_failure}, the log, for a link failure the quarantine list so the
  * next launch leaves the mod out) and lets the other mods continue.
  *
  * <p>Limits: only listeners that go through {@code ForgeApi1201.addListenerSafe}, {@code busRegister}'s per-method path and {@code subscribeStatics} are guarded.
@@ -31,6 +31,9 @@ import org.slf4j.LoggerFactory;
 public final class LoadGuard1201 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/LoadGuard");
     private static final Map<String, String> FAILED = new ConcurrentHashMap<>();
+    /** The failed mods put on the quarantine list (a link failure: left out on the next launch); the others are kept. */
+    /** Mods whose loading failed on a missing API (package-private for tests). */
+    static final java.util.Set<String> LEFT_OUT = ConcurrentHashMap.newKeySet();
     private static volatile boolean loadingDone;
 
     private LoadGuard1201() {}
@@ -57,6 +60,20 @@ public final class LoadGuard1201 {
         return Map.copyOf(FAILED);
     }
 
+    /** The failed mods left out on the next launch (a link failure), with their reasons; the rest of {@link #failed()} keep loading. */
+    public static Map<String, String> leftOut() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (var e : FAILED.entrySet()) if (LEFT_OUT.contains(e.getKey())) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
+    /** The failed mods whose failure was contained and that keep loading (not a missing API), with their reasons. */
+    public static Map<String, String> kept() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (var e : FAILED.entrySet()) if (!LEFT_OUT.contains(e.getKey())) out.put(e.getKey(), e.getValue());
+        return out;
+    }
+
     /** Wraps a listener registered by {@code modId}; the original when the mod is not a translated one. */
     public static <T extends Event> Consumer<T> guard(String modId, Consumer<T> listener) {
         if (modId == null || !Forge1201Runtime.modIds().contains(modId)) return listener;
@@ -70,25 +87,32 @@ public final class LoadGuard1201 {
      * handlers of several mods, a RegisterCommandsEvent handler). A translated mod's failure in one of these is contained and put on the mod.
      */
     static final java.util.Set<String> CONTAINED_GAME_EVENTS = java.util.Set.of(
-            "net.minecraftforge.event.level.LevelEvent$Load",
-            "net.minecraftforge.event.level.LevelEvent$Unload",
-            "net.minecraftforge.event.LootTableLoadEvent",
-            "net.minecraftforge.event.RegisterCommandsEvent",
-            "net.minecraftforge.event.AddReloadListenerEvent",
-            "net.minecraftforge.event.TagsUpdatedEvent",
-            "net.minecraftforge.event.server.ServerAboutToStartEvent",
-            "net.minecraftforge.event.server.ServerStartingEvent",
+            "net.neoforged.neoforge.event.level.LevelEvent$Load",
+            "net.neoforged.neoforge.event.level.LevelEvent$Unload",
+            "net.neoforged.neoforge.event.LootTableLoadEvent",
+            "net.neoforged.neoforge.event.RegisterCommandsEvent",
+            "net.neoforged.neoforge.event.AddReloadListenerEvent",
+            "net.neoforged.neoforge.event.TagsUpdatedEvent",
+            "net.neoforged.neoforge.event.server.ServerAboutToStartEvent",
+            "net.neoforged.neoforge.event.server.ServerStartingEvent",
             // notification events posted from a packet handler that many listeners wait for (JEI starts on RecipesUpdatedEvent): NeoForge stops a
             // dispatch at the first listener that throws, so one legacy listener failing on something the translation could not supply kept every
             // later listener, JEI's included, from seeing the event (JEI never started; mods keeping the client recipe manager from it had none)
-            "net.minecraftforge.client.event.RecipesUpdatedEvent",
-            "net.minecraftforge.client.event.ClientPlayerNetworkEvent$LoggingIn",
-            "net.minecraftforge.client.event.ClientPlayerNetworkEvent$LoggingOut",
-            "net.minecraftforge.event.OnDatapackSyncEvent",
+            "net.neoforged.neoforge.client.event.RecipesUpdatedEvent",
+            "net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent$LoggingIn",
+            "net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent$LoggingOut",
+            "net.neoforged.neoforge.event.OnDatapackSyncEvent",
             // Forge 1.20.1's ForgeGui ran each overlay (its Pre event, render, Post event) in a try/catch ("Error rendering overlay"): a handler that
             // threw skipped that overlay for the frame and the game went on. NeoForge's GuiLayerManager lets it crash the client (a HUD handler
             // reading a capability before the server's join sync arrived crashed every join).
-            "net.minecraftforge.client.event.RenderGuiLayerEvent");
+            "net.neoforged.neoforge.client.event.RenderGuiLayerEvent",
+            // ScreenEvent (Opening, Init, Render, Closing...) fires on every screen transition — including Minecraft.onGameLoadFinished opening
+            // TitleScreen at the end of resource reload. A legacy mod throwing there (e.g. a broken main-menu mixin accessor) aborted the initial
+            // reload and triggered a fallback reload without resource packs, or crashed every time a screen opened.
+            "net.neoforged.neoforge.client.event.ScreenEvent",
+            // ViewportEvent (ComputeCameraAngles, ComputeFov, ComputeFogColor, RenderFog) fires on every rendered frame; a failing legacy handler
+            // should be logged once and skipped rather than crashing the client on every frame.
+            "net.neoforged.neoforge.client.event.ViewportEvent");
 
     /**
      * Wraps a game-bus listener of a translated mod's {@code @EventBusSubscriber} ({@link AutoSubscribers1201}); the original for any other mod. A failure
@@ -100,19 +124,54 @@ public final class LoadGuard1201 {
         return gameListener(modId, listener, enabled(), () -> loadingDone);
     }
 
+    /**
+     * NeoForge 1.21.1 fires {@code ViewportEvent.ComputeCameraAngles} from inside {@code Camera.setup}, whereas Forge 1.16.5–1.20.1 fired it from
+     * {@code GameRenderer.renderLevel} after {@code Camera.setup}. A translated listener that constructs a helper {@code Camera} and calls
+     * {@code setup()} would otherwise recurse infinitely into itself and overflow the stack.
+     */
+    private static final ThreadLocal<Boolean> IN_COMPUTE_CAMERA_ANGLES = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     static <T extends Event> Consumer<T> gameListener(String modId, Consumer<T> listener, boolean contain, java.util.function.BooleanSupplier loaded) {
         return event -> {
+            boolean cameraAngles = event.getClass().getName().equals("net.neoforged.neoforge.client.event.ViewportEvent$ComputeCameraAngles");
+            if (cameraAngles) {
+                if (IN_COMPUTE_CAMERA_ANGLES.get()) return;
+                IN_COMPUTE_CAMERA_ANGLES.set(Boolean.TRUE);
+            }
+            // a thread Forge never fired game events on (the creative search tree's tooltip workers): main-thread state answers it with copies
+            boolean offThread = LegacyThreads.enter();
+            // a render event's pose stack: what the listener leaves pushed is popped after it (client only; the class touches client rendering)
+            Object[] pose = CLIENT ? org.kylepitcock.legacyconnector.core.client.EventPoseGuard.before(event) : null;
             try {
                 listener.accept(event);
             } catch (VirtualMachineError e) {
                 throw e;
             } catch (Throwable t) {
-                boolean contained = contain && (!loaded.getAsBoolean() || containedGameEvent(event.getClass()));
+                // a missing API (soft link, missing class or member) fails every time and is the layer's gap, not a state the game could be left corrupt by:
+                // contained after loading too, so a handler of an unrelated screen or tick cannot crash the client (logged once per mod and event)
+                // a mod already left out for a missing API: what fails later (its static init never finished: "Could not initialize class")
+                // follows from that gap, and its handlers must not take the world load down with them
+                boolean contained = contain && (!loaded.getAsBoolean() || containedGameEvent(event.getClass()) || LEFT_OUT.contains(modId)
+                        || org.kylepitcock.legacyconnector.v1_20_1.migrate.FailureAttribution1201.isLinkFailure(t) || sharedStateRace(t));
                 failGame(modId, event.getClass().getSimpleName(), t, contained);
                 if (!contained) sneaky(t);
                 skipAsForgeDid(event);
+            } finally {
+                if (offThread) LegacyThreads.exit();
+                if (cameraAngles) IN_COMPUTE_CAMERA_ANGLES.set(Boolean.FALSE);
+                if (pose != null) org.kylepitcock.legacyconnector.core.client.EventPoseGuard.after(pose, modId, event);
             }
         };
+    }
+
+    private static final boolean CLIENT = clientDist();
+
+    private static boolean clientDist() {
+        try {
+            return net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT;
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
     }
 
     /**
@@ -120,7 +179,18 @@ public final class LoadGuard1201 {
      * cancelling does the same here (listeners that do not receive cancelled events are skipped, the layer is not drawn).
      */
     static void skipAsForgeDid(Event event) {
-        if (event instanceof net.minecraftforge.client.event.RenderGuiLayerEvent.Pre pre) pre.setCanceled(true);
+        if (event instanceof net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre pre) pre.setCanceled(true);
+    }
+
+    /**
+     * A handler that lost a race on its own shared state: the client and the integrated server tick players at once, and a mod's static cache in a
+     * plain HashMap, filled on first use from both threads, throws ConcurrentModificationException in the thread that saw the other one's write
+     * (Forge 1.18.2 had the same race). The failing read or computeIfAbsent left the map unchanged, and the next tick asks again, so the call is
+     * skipped instead of crashing the game.
+     */
+    static boolean sharedStateRace(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause() == c ? null : c.getCause()) if (c instanceof java.util.ConcurrentModificationException) return true;
+        return false;
     }
 
     static boolean containedGameEvent(Class<?> type) {
@@ -138,9 +208,17 @@ public final class LoadGuard1201 {
         if (!GAME_REPORTED.add(modId + "|" + eventName)) return;
         String version = Forge1201Runtime.sourceVersion(modId);
         if (contained) LOG.error("Legacy {} mod {} threw in its {} handler ({}); the failure is contained, so this mod's part of it is missing. If it repeats, "
-                + "report it with latest.log", version, modId, eventName, link ? "it uses something 1.21.1 lacks" : "not a missing API", t);
+                + "report it with latest.log", version, modId, eventName, link ? "it uses something 1.21.1 lacks" : sharedStateRace(t) ? "a race between threads on the mod's own state" : "not a missing API", t);
         else LOG.error("Legacy {} mod {} threw in its {} handler ({}); the event continues to fail as it would have", version, modId, eventName,
                 link ? "it uses something 1.21.1 lacks" : "not a missing API", t);
+    }
+
+    /** The parallel setup event a legacy handler is running in on this thread (Forge 36's {@code DeferredWorkQueue.runLater} queues onto it). */
+    private static final ThreadLocal<net.neoforged.fml.event.lifecycle.ParallelDispatchEvent> PARALLEL = new ThreadLocal<>();
+
+    /** The parallel setup event a legacy handler is running in on this thread, or null. */
+    public static net.neoforged.fml.event.lifecycle.ParallelDispatchEvent currentParallelEvent() {
+        return PARALLEL.get();
     }
 
     /**
@@ -150,29 +228,35 @@ public final class LoadGuard1201 {
      * after loading: a half-done handler there can leave shared state inconsistent. Nested event types are listed by their binary name.
      */
     static final java.util.Set<String> ADDITIVE_MOD_EVENTS = java.util.Set.of(
-            "net.minecraftforge.event.AddPackFindersEvent",
-            "net.minecraftforge.event.BuildCreativeModeTabContentsEvent",
-            "net.minecraftforge.event.entity.EntityAttributeCreationEvent",
-            "net.minecraftforge.event.entity.EntityAttributeModificationEvent",
-            "net.minecraftforge.event.entity.RegisterSpawnPlacementsEvent",
-            "net.minecraftforge.capabilities.RegisterCapabilitiesEvent",
-            "net.minecraftforge.client.event.RegisterClientReloadListenersEvent",
-            "net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent",
-            "net.minecraftforge.client.event.RegisterColorHandlersEvent",
-            "net.minecraftforge.client.event.RegisterEntitySpectatorShadersEvent",
-            "net.minecraftforge.client.event.RegisterGuiLayersEvent",
-            "net.minecraftforge.client.event.RegisterItemDecorationsEvent",
-            "net.minecraftforge.client.event.RegisterKeyMappingsEvent",
-            "net.minecraftforge.client.event.RegisterMenuScreensEvent",
-            "net.minecraftforge.client.event.RegisterParticleProvidersEvent",
-            "net.minecraftforge.client.event.RegisterShadersEvent",
-            "net.minecraftforge.client.event.EntityRenderersEvent",
-            "net.minecraftforge.client.event.ModelEvent$RegisterAdditional");
+            "net.neoforged.neoforge.event.AddPackFindersEvent",
+            "net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent",
+            "net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent",
+            "net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent",
+            "net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent",
+            "net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent",
+            "net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent",
+            "net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent",
+            "net.neoforged.neoforge.client.event.RegisterColorHandlersEvent",
+            "net.neoforged.neoforge.client.event.RegisterEntitySpectatorShadersEvent",
+            "net.neoforged.neoforge.client.event.RegisterGuiLayersEvent",
+            "net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent",
+            "net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent",
+            "net.neoforged.neoforge.client.event.RegisterMenuScreensEvent",
+            "net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent",
+            "net.neoforged.neoforge.client.event.RegisterShadersEvent",
+            "net.neoforged.neoforge.client.event.EntityRenderersEvent",
+            "net.neoforged.neoforge.client.event.ModelEvent$RegisterAdditional",
+            // --- ATM8 client gaps: BakingCompleted comes after the models are final (NeoForge posts it for reading them; a legacy handler builds its own
+            // wrappers there). A half-done one misses only its own models; rethrown, it failed the whole client resource reload and the rerun of mod
+            // setup broke every mod (pack client runs 20-23). ModifyBakingResult stays rethrown: its handlers edit the shared result.
+            "net.neoforged.neoforge.client.event.ModelEvent$BakingCompleted");
 
     static boolean additiveModEvent(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) if (ADDITIVE_MOD_EVENTS.contains(c.getName())) return true;
         return false;
     }
+
+    private static final String BAKE_EVENT = "net.neoforged.neoforge.client.event.ModelEvent$ModifyBakingResult";
 
     static <T extends Event> Consumer<T> legacyListener(String modId, Consumer<T> listener, boolean containLoadFailures) {
         return legacyListener(modId, listener, containLoadFailures, () -> loadingDone, LoadGuard1201::additiveModEvent);
@@ -180,16 +264,39 @@ public final class LoadGuard1201 {
 
     static <T extends Event> Consumer<T> legacyListener(String modId, Consumer<T> listener, boolean containLoadFailures, java.util.function.BooleanSupplier loaded,
             java.util.function.Predicate<Class<?>> additive) {
+        java.util.Set<Class<?>> ranOnce = ConcurrentHashMap.newKeySet();
         return event -> {
+            if (oneShot(event.getClass()) && !ranOnce.add(event.getClass())) {
+                // a failed first resource reload is rolled back and the reload runs again: NeoForge then posts the setup events a second time, and
+                // handlers written for one call (registries, message kinds, config files) failed with "already registered" errors
+                if (CONTAINED.add("again:" + modId + ":" + event.getClass().getName()))
+                    LOG.warn("{} posted a second time (a resource reload was rolled back); the handler of legacy mod {} already ran and is not run again",
+                            event.getClass().getSimpleName(), modId);
+                return;
+            }
             // Forge 1.20.1 never emitted equipment changes for the new BODY slot.
             if (event instanceof LivingEquipmentChangeEvent change && !legacyEquipmentSlot(change.getSlot())) return;
+            if (event instanceof net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent spawn
+                    && !specialSpawnPosted(Forge1201Runtime.sourceVersion(modId), spawn.getSpawnType())) return;
             try {
-                if (event instanceof net.minecraftforge.event.LootTableLoadEvent loot) {
+                if (event instanceof net.neoforged.neoforge.event.LootTableLoadEvent loot) {
                     // which mod's handler leaves a null pool entry (dropped later by LootNullEntries1201, the loss goes to this mod)
                     int before = org.kylepitcock.legacyconnector.v1_20_1.migrate.LootNullEntries1201.nullCount(loot.getTable());
                     listener.accept(event);
                     if (org.kylepitcock.legacyconnector.v1_20_1.migrate.LootNullEntries1201.nullCount(loot.getTable()) > before) {
                         org.kylepitcock.legacyconnector.v1_20_1.migrate.LootNullEntries1201.noteAdder(loot.getName(), modId);
+                    }
+                } else if (event.getClass().getName().equals(BAKE_EVENT)) {
+                    // the bake's own sprites while a legacy handler runs (atlases are installed after the bake; see BakeTextures)
+                    org.kylepitcock.legacyconnector.v1_20_1.migrate.BakeTextures.during(event, () -> listener.accept(event));
+                } else if (event instanceof net.neoforged.fml.event.lifecycle.ParallelDispatchEvent parallel) {
+                    net.neoforged.fml.event.lifecycle.ParallelDispatchEvent outer = PARALLEL.get();
+                    PARALLEL.set(parallel);
+                    try {
+                        listener.accept(event);
+                    } finally {
+                        if (outer == null) PARALLEL.remove();
+                        else PARALLEL.set(outer);
                     }
                 } else {
                     listener.accept(event);
@@ -216,11 +323,39 @@ public final class LoadGuard1201 {
 
     private static final java.util.Set<String> CONTAINED = ConcurrentHashMap.newKeySet();
 
+    /** The mod lifecycle events Forge posted once per game start; a legacy handler of one of them runs once (see {@link #legacyListener}). */
+    private static final java.util.Set<String> ONE_SHOT = java.util.Set.of(
+            "net.neoforged.fml.event.lifecycle.FMLConstructModEvent",
+            "net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent",
+            "net.neoforged.fml.event.lifecycle.FMLClientSetupEvent",
+            "net.neoforged.fml.event.lifecycle.FMLDedicatedServerSetupEvent",
+            "net.neoforged.fml.event.lifecycle.InterModEnqueueEvent",
+            "net.neoforged.fml.event.lifecycle.InterModProcessEvent",
+            "net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent");
+
+    static boolean oneShot(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) if (ONE_SHOT.contains(c.getName())) return true;
+        return false;
+    }
+
     /** A legacy listener of a {@link ContainedLegacyEvent} threw: the stack once per mod and event, the rest of the listeners still run. */
     private static void containedOnce(String modId, String eventName, Throwable t) {
         if (CONTAINED.add(modId + " " + eventName)) {
             LOG.warn("Legacy mod {} threw in its {} listener; the failure is contained (logged once), the other listeners and the server go on", modId, eventName, t);
         }
+    }
+
+    /**
+     * Whether a mod made for {@code source} saw the finalize event of a mob spawned this way. Up to 1.19.2 the event was Forge's
+     * {@code LivingSpawnEvent.SpecialSpawn} (the layer renames it to NeoForge's {@code FinalizeSpawnEvent}), which Forge posted from spawners and
+     * natural spawning, never for the mobs a structure template places while chunks generate: Forge 1.19.3 began posting the finalize event there.
+     * A 1.18.2 handler reading the mob's own level there (Sophisticated Backpacks asks it for the local difficulty) loads a chunk synchronously from a
+     * world generation thread, which waits for the very chunk being generated: the world never finished loading.
+     */
+    static boolean specialSpawnPosted(String source, net.minecraft.world.entity.MobSpawnType type) {
+        if (type != net.minecraft.world.entity.MobSpawnType.STRUCTURE) return true;
+        return !(source.startsWith("1.16") || source.startsWith("1.17") || source.startsWith("1.18")
+                || source.equals("1.19") || source.equals("1.19.1") || source.equals("1.19.2"));
     }
 
     private static boolean legacyEquipmentSlot(EquipmentSlot slot) {
@@ -274,7 +409,7 @@ public final class LoadGuard1201 {
         if (!(event instanceof IModBusEvent)) return;
         ModLoadingContext context = ModLoadingContext.get();
         java.util.Set<String> failed = new java.util.HashSet<>();
-        postAtEachPriority(phase -> net.minecraftforge.fml.ModList.get().forEachModInOrder(container -> {
+        postAtEachPriority(phase -> net.neoforged.fml.ModList.get().forEachModInOrder(container -> {
             if (failed.contains(container.getModId())) return;
             context.setActiveContainer(container);
             try {
@@ -308,7 +443,7 @@ public final class LoadGuard1201 {
         if (!(event instanceof IModBusEvent)) return;
         java.util.Set<String> failed = new java.util.HashSet<>();
         for (EventPriority phase : EventPriority.values()) {
-            net.minecraftforge.fml.ModList.get().forEachModInOrder(container -> {
+            net.neoforged.fml.ModList.get().forEachModInOrder(container -> {
                 if (failed.contains(container.getModId())) return;
                 boolean inPost = false;
                 try {
@@ -343,7 +478,7 @@ public final class LoadGuard1201 {
         if (!(event instanceof IModBusEvent) || !containsRegisterEvents()) return false;
         java.util.Set<String> failed = new java.util.HashSet<>();
         for (EventPriority phase : EventPriority.values()) {
-            net.minecraftforge.fml.ModList.get().forEachModInOrder(container -> {
+            net.neoforged.fml.ModList.get().forEachModInOrder(container -> {
                 if (failed.contains(container.getModId())) return;
                 try {
                     container.acceptEvent(phase, (Event & IModBusEvent) event);
@@ -393,10 +528,19 @@ public final class LoadGuard1201 {
      */
     public static java.util.Set<Object> containUnregistered(String registry, java.util.Collection<Object> pending) {
         if (Forge1201Runtime.modIds().isEmpty()) return java.util.Set.of();
-        return containUnregistered(registry, pending, LoadGuard1201::builderOf);
+        return containUnregistered(registry, pending, LoadGuard1201::builderOf, Forge1201Runtime::sourceVersion);
     }
 
     static java.util.Set<Object> containUnregistered(String registry, java.util.Collection<Object> pending, java.util.function.Function<Object, String> modOf) {
+        return containUnregistered(registry, pending, modOf, mod -> null);
+    }
+
+    /**
+     * {@code versionOf} gives the version a mod was written for: one written before 1.18.2 (1.16.5...) built objects it never registered as a matter of
+     * course (Create's lookup helpers), since those versions had no intrusive holders; its objects are dropped with a warning, not put on it as a failure.
+     */
+    static java.util.Set<Object> containUnregistered(String registry, java.util.Collection<Object> pending, java.util.function.Function<Object, String> modOf,
+            java.util.function.Function<String, String> versionOf) {
         java.util.Set<Object> drop = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         if (loadingDone || !enabled()) return drop;
         Map<String, java.util.List<String>> byMod = new java.util.LinkedHashMap<>();
@@ -408,12 +552,18 @@ public final class LoadGuard1201 {
             java.util.List<String> names = byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>());
             if (names.size() < 10) names.add(value.getClass().getName());
         }
-        byMod.forEach((mod, names) -> fail(mod, "registration (" + registry + ")",
-                new IllegalStateException("built and never registered, left out of the registry: " + names)));
+        byMod.forEach((mod, names) -> {
+            if (org.kylepitcock.legacyconnector.util.LegacyCallers.beforeIntrusiveHolders(versionOf.apply(mod))) {
+                LOG.warn("Registry {}: object(s) legacy mod {} built and never registered (harmless before 1.18.2) are left out: {}", registry, mod, names);
+                return;
+            }
+            fail(mod, "registration (" + registry + ")", new IllegalStateException("built and never registered, left out of the registry: " + names));
+        });
         return drop;
     }
 
-    private static final Map<Object, String> BUILT_BY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** By identity: the object is still in its constructor here, and its own {@code hashCode} may read fields not set yet or ask for its registry name. */
+    private static final Map<Object, String> BUILT_BY = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     /**
@@ -433,6 +583,16 @@ public final class LoadGuard1201 {
     }
 
     /** The translated mod an object belongs to: its class's jar, else the mod whose code built it ({@link #noteBuilt}). */
+    /**
+     * An object a translated mod built and left out of its registry ON PURPOSE: the mod bound its intrusive holder itself (to a placeholder key), the
+     * way 1.18.2 and 1.19.2 mods dismissed an object they would not register; up to 1.19.2 the freeze failed only on unbound intrusive holders,
+     * 1.20+ fails on every unregistered one. Such an object is no failure of the mod.
+     */
+    public static boolean dismissedByTranslatedMod(Object value, net.minecraft.core.Holder.Reference<?> holder) {
+        return value != null && holder != null && holder.isBound() && !loadingDone && enabled() && !Forge1201Runtime.modIds().isEmpty()
+                && builderOf(value) != null;
+    }
+
     static String builderOf(Object value) {
         String mod = translatedModOf(value.getClass());
         return mod != null ? mod : BUILT_BY.get(value);
@@ -450,7 +610,7 @@ public final class LoadGuard1201 {
 
     private static String translatedModOfModule(String module) {
         try {
-            for (var file : net.minecraftforge.fml.ModList.get().getModFiles()) {
+            for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
                 if (!module.equals(file.moduleName())) continue;
                 for (var info : file.getMods()) if (Forge1201Runtime.modIds().contains(info.getModId())) return info.getModId();
             }
@@ -495,9 +655,77 @@ public final class LoadGuard1201 {
         String module = c.getModule().getName();
         if (module == null) return false;
         for (String id : FAILED.keySet()) {
-            var container = net.minecraftforge.fml.ModList.get().getModContainerById(id).orElse(null);
+            var container = net.neoforged.fml.ModList.get().getModContainerById(id).orElse(null);
             if (container != null && module.equals(container.getModInfo().getOwningFile().moduleName())) return true;
         }
+        return false;
+    }
+
+    /**
+     * The owner of the member a {@code NoSuchMethodError} or {@code NoSuchFieldError} names when that class is another mod's (not the JDK's, Minecraft's,
+     * NeoForge's, the layer's, nor a class of {@code modId} itself), else null. Such a link failure is a mismatch between two mods' versions: the class is
+     * there and lacks the member, as it did on the original loader.
+     */
+    public static String otherModsMember(String modId, Throwable root) {
+        if (!(root instanceof NoSuchMethodError || root instanceof NoSuchFieldError)) return null;
+        String owner = memberOwner(root.getMessage());
+        if (owner == null || hostOwned(owner)) return null;
+        try {
+            Class<?> c = Class.forName(owner, false, Thread.currentThread().getContextClassLoader());
+            String module = c.getModule().getName();
+            if (module == null) return null;
+            var own = net.neoforged.fml.ModList.get().getModContainerById(modId).orElse(null);
+            if (own == null || module.equals(own.getModInfo().getOwningFile().moduleName())) return null;
+            return owner;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException notFound) {
+            return null;
+        }
+    }
+
+    /**
+     * The id of the native (not translated) mod whose jar holds {@code owner}, or null when the owner is a translated legacy mod's class or unknown. A
+     * legacy mod that misses a member of a NATIVE 1.21.1 mod (GeckoLib 4 for 1.21.1 no longer has {@code GeckoLib.initialize()}) is not a version mismatch
+     * the original loader had: it is an API of the library's 1.20.1 build that the layer does not translate for the native build yet.
+     */
+    public static String nativeModOf(String owner) {
+        try {
+            Class<?> c = Class.forName(owner, false, Thread.currentThread().getContextClassLoader());
+            String module = c.getModule().getName();
+            if (module == null) return null;
+            for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
+                if (!module.equals(file.moduleName())) continue;
+                java.util.Set<String> legacy = Forge1201Runtime.modIds();
+                String first = null;
+                for (var mod : file.getMods()) {
+                    if (legacy.contains(mod.getModId())) return null;
+                    if (first == null) first = mod.getModId();
+                }
+                return first;
+            }
+            return null;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException notFound) {
+            return null;
+        }
+    }
+
+    /** The class a JVM {@code NoSuchMethodError}/{@code NoSuchFieldError} message names ({@code 'void a.b.C.m(x.Y)'}, {@code 'int a.b.C.f'}), or null. */
+    static String memberOwner(String message) {
+        if (message == null) return null;
+        String m = message.trim();
+        if (m.length() > 1 && m.charAt(0) == '\'' && m.charAt(m.length() - 1) == '\'') m = m.substring(1, m.length() - 1);
+        int paren = m.indexOf('(');
+        String head = paren < 0 ? m : m.substring(0, paren);
+        int space = head.lastIndexOf(' ');
+        String member = space < 0 ? head : head.substring(space + 1);
+        int dot = member.lastIndexOf('.');
+        if (dot <= 0) return null;
+        String owner = member.substring(0, dot);
+        return owner.matches("[\\w$]+(\\.[\\w$]+)+") ? owner : null;
+    }
+
+    private static boolean hostOwned(String owner) {
+        for (String p : new String[] {"java.", "javax.", "jdk.", "sun.", "net.minecraft.", "com.mojang.", "net.neoforged.", "net.minecraftforge.", "cpw.mods.",
+                "legacyconnector.", "org.kylepitcock."}) if (owner.startsWith(p)) return true;
         return false;
     }
 
@@ -508,6 +736,21 @@ public final class LoadGuard1201 {
         if (reason.length() > 200) reason = reason.substring(0, 200) + "...";
         boolean first = FAILED.putIfAbsent(modId, reason) == null;
         String version = Forge1201Runtime.sourceVersion(modId);
+        String otherMod = otherModsMember(modId, root);
+        if (otherMod != null) {
+            // a member another installed mod lacks: the two mods' versions do not match, as they would not on the original loader; leaving this mod
+            // out would not help it, so it is kept
+            LegacyProblems.record(LegacyProblems.Kind.RUNTIME_ERROR, modId, eventName, root.toString());
+            String nativeMod = nativeModOf(otherMod);
+            if (first && nativeMod != null) LOG.error("Legacy {} mod {} uses {} in its {} handler, which the installed native 1.21.1 build of {} no longer has: "
+                    + "Legacy Connector does not translate that part of the library's {} API for its 1.21.1 build yet (a gap of the layer, not of the mod). The "
+                    + "failure is contained and the mod is kept; that part of it may be missing", version, modId, otherMod, eventName, nativeMod, version, t);
+            else if (first) LOG.error("Legacy {} mod {} uses {} in its {} handler, which the installed version of that mod does not have (the two versions do not "
+                    + "match, also on the original loader). The failure is contained and the mod is kept; that part of it may be missing", version, modId,
+                    otherMod, eventName, t);
+            else LOG.error("Legacy {} mod {} threw again in its {} handler: {}", version, modId, eventName, root.toString());
+            return;
+        }
         if (!org.kylepitcock.legacyconnector.v1_20_1.migrate.FailureAttribution1201.isLinkFailure(t)) {
             // an exception in the mod's own code (not a missing API): contained, the mod is kept (it may come from another mod or from the layer)
             LegacyProblems.record(LegacyProblems.Kind.RUNTIME_ERROR, modId, eventName, root.toString());
@@ -517,6 +760,7 @@ public final class LoadGuard1201 {
             return;
         }
         LegacyProblems.record(LegacyProblems.Kind.LOAD_FAILURE, modId, eventName, root.toString());
+        LEFT_OUT.add(modId);
         if (first) {
             LOG.error("Legacy {} mod {} cannot run here ({} in its {} handler); the failure is contained, the mod may be incomplete and is left out on the next launch",
                     version, modId, root.getClass().getSimpleName(), eventName, t);

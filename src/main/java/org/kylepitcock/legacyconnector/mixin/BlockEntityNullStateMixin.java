@@ -30,6 +30,11 @@ public abstract class BlockEntityNullStateMixin {
             ci.cancel();
             return;
         }
+        // the 1.7.10 host of a hybrid tile that another version's block made (ForeignHost1710): it stays out of every chunk
+        if (org.kylepitcock.legacyconnector.v1_7_10.adapter.ForeignHost1710.building()) {
+            ci.cancel();
+            return;
+        }
         BlockEntity self = (BlockEntity) (Object) this;
         // Forge 36 tiles built while their own type is still being made (the type's supplier reads a holder not yet bound): no type to check against;
         // a 1.20.1 mod's block entity built with an air state as a placeholder (Apotheosis's ApothSpawnerBlock keeps one in a static field for its

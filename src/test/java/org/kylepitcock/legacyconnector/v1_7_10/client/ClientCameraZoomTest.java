@@ -5,8 +5,47 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.EntityRenderer;
 import org.junit.jupiter.api.Test;
 
-/** Verifies {@link ClientEvents1710#zoomedFov} and reflection access to {@link EntityRenderer#cameraZoom}/{@code camRoll}. */
+/** Verifies {@link ClientEvents1710#zoomedFov}, reflection access to {@link EntityRenderer#cameraZoom}/{@code camRoll}, and when {@code renderWorld} is a second view. */
 class ClientCameraZoomTest {
+    // The shim Minecraft's static instance reads the game directory, and the renderers it builds read the client only on a client dist.
+    // Set both here (server side, as ItemRendererOverrideTest does) instead of relying on an earlier test of the JVM, then restore the dist.
+    private static net.neoforged.api.distmarker.Dist before;
+
+    @org.junit.jupiter.api.BeforeAll
+    static void serverSide(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        if (net.neoforged.fml.loading.FMLPaths.GAMEDIR.get() == null) net.neoforged.fml.loading.FMLPaths.loadAbsolutePaths(dir);
+        var loaderDist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        loaderDist.setAccessible(true);
+        if (loaderDist.get(null) == null) loaderDist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        before = net.neoforged.fml.loading.FMLEnvironment.dist;
+        setEnvironmentDist(net.neoforged.api.distmarker.Dist.DEDICATED_SERVER);
+    }
+
+    @org.junit.jupiter.api.AfterAll
+    static void restoreSide() throws Exception {
+        setEnvironmentDist(before);
+    }
+
+    @SuppressWarnings("removal")
+    private static void setEnvironmentDist(net.neoforged.api.distmarker.Dist d) throws Exception {
+        var uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        sun.misc.Unsafe u = (sun.misc.Unsafe) uf.get(null);
+        var field = net.neoforged.fml.loading.FMLEnvironment.class.getDeclaredField("dist");
+        u.putObjectVolatile(u.staticFieldBase(field), u.staticFieldOffset(field), d);
+    }
+
+    @Test
+    void renderWorldIsASecondViewOnlyOutsideTheMainFrame() {
+        // inside the main frame's world-drawn hooks the main view is drawn already: nothing to draw, nothing touched (no GL here)
+        boolean[] drew = {true};
+        SecondView1710.inMainFrame(() -> drew[0] = SecondView1710.renderWorld(0.5F));
+        assertEquals(false, drew[0]);
+        // off the render thread (here: no render thread at all) a mod's call draws nothing and does not throw
+        new EntityRenderer().renderWorld(0.5F, 0L);
+        assertEquals(false, SecondView1710.renderWorld(0.5F));
+    }
+
     @Test
     void computesZoomedFovAndGuardsInvalidValues() {
         assertEquals(70.0D, ClientEvents1710.zoomedFov(70.0D, 1.0D), 1e-6D);

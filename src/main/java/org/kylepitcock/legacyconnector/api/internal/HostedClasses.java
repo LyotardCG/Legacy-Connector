@@ -15,9 +15,9 @@ public final class HostedClasses {
         if (version == null || className == null || className.isEmpty()) return Optional.empty();
         String[] prefixes = switch (version) {
             // the 1.6.4 forward layer (ModLoader, BaseMod, ...) first, then the 1.7.10 shim it sits on
-            case V1_6_4, V1_5_2, V1_4_7, V1_2_5 -> new String[] {"legacyconnector.v1_6_4.", "legacyconnector.v1_7_10."};
+            case V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2 -> new String[] {"legacyconnector.v1_6_4.", "legacyconnector.v1_7_10."};
             case V1_7_10, V1_7_2 -> new String[] {"legacyconnector.v1_7_10."};
-            case V1_12_2, V1_11_2 -> new String[] {"legacyconnector.v1_12_2."};
+            case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> new String[] {"legacyconnector.v1_12_2."};
             case VB1_7_3 -> new String[] {"legacyconnector.vb1_7_3."};
             // Forge 1.20.1 classes NeoForge lacks are facades; Minecraft classes are the modern ones
             case V1_20_1 -> new String[] {"legacyconnector.v1_20_1.", ""};

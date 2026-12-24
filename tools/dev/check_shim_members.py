@@ -13,6 +13,7 @@ field or a public/protected method of the snapshot is gone (also not inherited f
 (run --update to record them). With --update: accepts the current state as the new snapshot, which is how an INTENDED removal is
 approved: say so in the commit message. Private, synthetic and mcc$ (layer-internal) members are not part of the contract.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, gzip, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

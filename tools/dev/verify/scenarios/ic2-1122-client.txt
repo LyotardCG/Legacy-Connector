@@ -1,0 +1,24 @@
+# IndustrialCraft 2 2.8.221-ex112 (issue 504) on a client, alone. Its client preInit found SimpleReloadableResourceManager.domainResourceManagers and
+# Locale's map by field type, and SoundManager.loaded (fixed 15be25d5d, beb93e6ab): IC2 failed preInit there and was disabled, which a server run
+# cannot show. Checks that no IC2 load phase or Localization reload failed, that its items exist, and draws a machine a player placed: ic2:te holds
+# all machines in a property the metadata does not hold, over a thousand models (they all drew the missing texture past the old cap of 512).
+mods: 1.12.2 industrialcraft-2-2.8.221-ex112
+wait 60
+logabsent Legacy mod ic2 .* failed during
+logabsent ic2\.core\.init\.Localization.*(Exception|failed)
+expect ^IC2 items [1-9][0-9]+$ :: (function(){var R=Java.type('net.minecraft.core.registries.BuiltInRegistries');var n=0;R.ITEM.keySet().forEach(function(k){if(String(k.getNamespace())=='ic2')n++;});return 'IC2 items '+n;})()
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 156 6 minecraft:air
+cmd /tp @s 0.5 149 2.5 180 30
+wait 10
+cmd /gamemode survival
+cmd /clear @s
+cmd /give @s ic2:te_3
+slot 0
+wait 5
+look 180 55
+wait 3
+use
+wait 20
+expect ^tile ic2\..+$ :: (function(){var BP=Java.type('net.minecraft.core.BlockPos');var l=server.overworld();var p=new BP(0,149,1);var be=l.getChunk(p).getBlockEntity(p);var st=l.getBlockState(p);return be==null?'no tile at '+st:'tile '+be.legacy().getClass().getName();})()
+shot ic2-placed-machine

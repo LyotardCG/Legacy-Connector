@@ -34,9 +34,55 @@ public abstract class LegacyStrictNBTIngredient extends AbstractIngredient {
         return false;
     }
 
-    /** 1.20.1's own serializer wrote the stack as a plain ingredient here (its rows map to the vanilla one); subclasses give their own. */
+    /**
+     * Forge's own serializer of this ingredient, registered as Forge registered it ({@code forge:nbt}): the whole stack, item and data, in JSON and on
+     * the network. Subclasses that do not name their own (Placebo's NBTIngredient, Apotheosis' potion ingredients) used the plain vanilla serializer
+     * here, which is no registered ingredient type: the recipe sync failed on them, and the stack's data was lost.
+     */
+    public static final IIngredientSerializer<LegacyStrictNBTIngredient> SERIALIZER = new IIngredientSerializer<>() {
+        @Override
+        public LegacyStrictNBTIngredient parse(net.minecraft.network.FriendlyByteBuf buffer) {
+            return new Plain(ItemStack.STREAM_CODEC.decode(new net.minecraft.network.RegistryFriendlyByteBuf(buffer,
+                    org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries())));
+        }
+
+        @Override
+        public LegacyStrictNBTIngredient parse(com.google.gson.JsonObject json) {
+            return new Plain(CraftingHelper.getItemStack(json, true));
+        }
+
+        @Override
+        public void write(net.minecraft.network.FriendlyByteBuf buffer, LegacyStrictNBTIngredient ingredient) {
+            ItemStack.STREAM_CODEC.encode(new net.minecraft.network.RegistryFriendlyByteBuf(buffer,
+                    org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries()), ingredient.stack);
+        }
+    };
+
+    static {
+        CraftingHelper.register(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("forge", "nbt"), SERIALIZER);
+    }
+
     @Override
     public IIngredientSerializer<? extends Ingredient> getSerializer() {
-        return VanillaIngredientSerializer.INSTANCE;
+        return SERIALIZER;
+    }
+
+    /** Forge's JSON form: type, item, count and the stack's NBT. */
+    @Override
+    public com.google.gson.JsonElement toJson() {
+        com.google.gson.JsonObject json = new com.google.gson.JsonObject();
+        json.addProperty("type", "forge:nbt");
+        json.addProperty("item", String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())));
+        json.addProperty("count", stack.getCount());
+        var tag = org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt.getTag(stack);
+        if (tag != null) json.addProperty("nbt", tag.toString());
+        return json;
+    }
+
+    /** The ingredient the serializer reads back. */
+    static final class Plain extends LegacyStrictNBTIngredient {
+        Plain(ItemStack stack) {
+            super(stack);
+        }
     }
 }

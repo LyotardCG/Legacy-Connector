@@ -1,0 +1,7 @@
+# 1.20.1 EditBox.tick(): Nature's Compass's search field overrides it (super.tick(), then its own pseudo-cursor counter that blinks the cursor of
+# its placeholder text). 1.21.1's edit box has no tick, and a screen's box.tick() call went to an empty helper, so the counter never moved. A mark
+# row (B3 G-47) lets ClientCompat.editBoxTick run the override; its own super.tick() is answered as the base class, not back into the override.
+# Two ticks move the counter by two.
+mods: 1.20.1 NaturesCompass-1.20.1
+wait 40
+expect ^EDITTICK 0>2$ :: (function(){try{var C=Java.type('java.lang.Class').forName('com.chaosthedude.naturescompass.gui.TransparentTextField');var k=C.getConstructors()[0];var box=k.newInstance(mc.font,Java.type('java.lang.Integer').valueOf(0),Java.type('java.lang.Integer').valueOf(0),Java.type('java.lang.Integer').valueOf(100),Java.type('java.lang.Integer').valueOf(20),Java.type('net.minecraft.network.chat.Component').empty());var f=C.getDeclaredField('pseudoCursorCounter');f.setAccessible(true);var a=f.get(box);var CC=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.ClientCompat');CC.editBoxTick(box);CC.editBoxTick(box);return 'EDITTICK '+a+'>'+f.get(box);}catch(e){return 'ERR '+e;}})()

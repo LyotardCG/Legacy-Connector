@@ -132,8 +132,22 @@ public final class BiomeDictionary1182 {
             this.subTypes = subTypes;
             for (String t : tags) this.tags.add(TagKey.create(Registries.BIOME, ResourceLocation.parse(t)));
             // a type a mod creates is also a tag of the common namespace, so tag data written for it applies
-            if (tags.length == 0) this.tags.add(TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_" + name.toLowerCase(Locale.ROOT))));
+            if (tags.length == 0) this.tags.add(TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", tagPath(name))));
             BY_NAME.put(name, this);
+        }
+
+        /**
+         * The common tag path of a mod's own type: {@code is_<name>}. Forge took any string as a type name (a mod that builds one from an
+         * object's default {@code toString()} has {@code .} and {@code @} in it), so characters a tag path cannot hold become {@code _}.
+         */
+        static String tagPath(String name) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            StringBuilder out = new StringBuilder("is_");
+            for (int i = 0; i < lower.length(); i++) {
+                char c = lower.charAt(i);
+                out.append(ResourceLocation.validPathChar(c) ? c : '_');
+            }
+            return out.toString();
         }
 
         boolean in(Holder<Biome> biome) {

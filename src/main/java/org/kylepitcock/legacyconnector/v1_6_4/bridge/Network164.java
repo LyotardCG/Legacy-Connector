@@ -77,8 +77,9 @@ public final class Network164 {
     }
 
     private static void receiveRegistered(String channel, byte[] data, Side side, Object netHandler) {
-        // only classes mods registered are built from the wire
-        if (data.length == 0 || !Packet.mcc$classById.containsKey(data[0] & 0xFF) || !(netHandler instanceof INetHandler handler)) return;
+        // only classes mods registered, and registered for this side, are built from the wire
+        if (data.length == 0 || !Packet.mcc$classById.containsKey(data[0] & 0xFF) || !legacyconnector.v1_6_4.forward.Packets164.readOn(data[0] & 0xFF, side == Side.SERVER)
+                || !(netHandler instanceof INetHandler handler)) return;
         try {
             Packet packet = legacyconnector.v1_6_4.forward.Packets164.readPacket(new DataInputStream(new ByteArrayInputStream(data)), side == Side.SERVER, null);
             if (packet != null) packet.processPacket(handler);
@@ -161,14 +162,19 @@ public final class Network164 {
         }
     }
 
-    private static void receiveTiny(String channel, byte[] data, Side side, Object netHandler) {
+    /** A tiny packet's data had an unsigned short as its length. */
+    private static final int MAX_TINY = 65535;
+
+    static void receiveTiny(String channel, byte[] data, Side side, Object netHandler) {
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
             String modId = in.readUTF();
             short tag = in.readShort();
-            byte[] payload = new byte[in.readInt()];
-            in.readFully(payload);
             ITinyPacketHandler handler = TINY.get(modId);
             if (handler == null) return;
+            int length = in.readInt();
+            if (length < 0 || length > MAX_TINY || length > in.available()) throw new IOException("bad length " + length);
+            byte[] payload = new byte[length];
+            in.readFully(payload);
             Packet131MapData packet = new Packet131MapData((short) networkId(modId), tag, payload);
             handler.handle(netHandler instanceof INetHandler h ? h : null, packet);
         } catch (IOException | RuntimeException | LinkageError e) {

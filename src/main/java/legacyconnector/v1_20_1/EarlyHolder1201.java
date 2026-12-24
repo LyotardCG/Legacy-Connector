@@ -11,7 +11,10 @@ import net.neoforged.neoforge.registries.DeferredHolder;
  * another entry is being made is made then; its own registration later puts that same object into the registry.
  * <p>
  * A registry that is data-driven in 1.21.1 (banner patterns...) had built-in entries in 1.20.1, so a mod could read its holder while it loaded; now
- * there is no registry to bind to then (NeoForge: "Registry not present"). Such a holder answers with the entry of the running game's registries once a
+ * there is no registry to bind to then (NeoForge: "Registry not present").
+ * <p>
+ * While the layer posts Forge 36 to 40's {@code RegistryEvent.Register} of a registry, an entry of that registry is made when read: Forge's deferred
+ * register had registered it before the mods' subscribers got the event (a mod registering its screens in the menu event reads its menu types). Such a holder answers with the entry of the running game's registries once a
  * world exists, and before that with the mod's own value (see {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.DataEntryKeys1201}).
  */
 final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
@@ -27,6 +30,8 @@ final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
         if (isBound()) return super.value();
         if (net.minecraft.core.registries.BuiltInRegistries.REGISTRY.containsKey(getKey().registry())) {
             T early = entry.early();
+            // Forge 36 to 40's deferred registers had registered their entries before the mods' subscribers got the legacy event of the registry
+            if (early == null && org.kylepitcock.legacyconnector.v1_18_2.Registry1182.inLegacyEvent(getKey().registry())) early = entry.get();
             return early != null ? early : super.value();
         }
         return dataDriven();

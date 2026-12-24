@@ -147,7 +147,7 @@ public final class BetaDeferredGenEntities {
                 var locks=ownerLocks(entry.owner());int acquired=0;
                 for(var lock:locks){if(!lock.tryLock())break;acquired++;}
                 if(acquired!=locks.size()){for(int i=acquired-1;i>=0;i--)locks.get(i).unlock();continue;}
-                var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=minecraft.world;
+                var minecraft=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance();var previousWorld=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$get$world(minecraft);
                 try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(level),null)){
                     Entity entity=EntityType.loadEntityRecursive(tag,level,java.util.function.Function.identity());
                     if(entity==null||entity.getSelfAndPassengers().anyMatch(node->node.isRemoved()||(node instanceof B173EntityHost host&&host.legacy()==null))){warn(level,"original entity restore/admission unavailable",null);continue;}
@@ -166,7 +166,7 @@ public final class BetaDeferredGenEntities {
                     }
                     for(var id:ids)if(level.getEntity(id) instanceof B173EntityHost host)host.syncView();
                     if(accepted&&existingTree(level,tag,null))data.acceptedEntity(entry.sequence());else warn(level,"native entity admission retained for retry",null);
-                }finally{minecraft.world=previousWorld;for(int i=locks.size()-1;i>=0;i--)locks.get(i).unlock();}
+                }finally{legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,previousWorld);for(int i=locks.size()-1;i>=0;i--)locks.get(i).unlock();}
             }catch(RuntimeException|LinkageError error){warn(level,"generation entity replay failed; durable NBT retained",error);}
         }
     }

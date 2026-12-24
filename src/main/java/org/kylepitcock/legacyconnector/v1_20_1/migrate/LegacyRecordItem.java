@@ -13,12 +13,19 @@ public class LegacyRecordItem extends Item {
     private final int analogOutput;
     private final Supplier<SoundEvent> sound;
     private final int lengthInTicks;
+    /** False for a disc of 1.16 to 1.18, whose constructor took no length: the song's length is read from its sound file ({@link LegacyJukeboxSongs}). */
+    private final boolean lengthGiven;
 
     public LegacyRecordItem(int analogOutput, Supplier<SoundEvent> sound, Item.Properties properties, int lengthInTicks) {
+        this(analogOutput, sound, properties, lengthInTicks, true);
+    }
+
+    private LegacyRecordItem(int analogOutput, Supplier<SoundEvent> sound, Item.Properties properties, int lengthInTicks, boolean lengthGiven) {
         super(properties.stacksTo(1));
         this.analogOutput = analogOutput;
         this.sound = sound;
         this.lengthInTicks = lengthInTicks;
+        this.lengthGiven = lengthGiven;
     }
 
     /** The vanilla 1.20.1 constructor: its length is in seconds (the 13 disc passes 178), Forge's {@code Supplier} one takes ticks. */
@@ -26,17 +33,20 @@ public class LegacyRecordItem extends Item {
         this(analogOutput, () -> sound, properties, ticks(lengthInSeconds));
     }
 
-    /** Length given to a record of Forge 1.18.2, whose constructors took none (the game read it from nothing: a disc played until its sound ended). */
+    /**
+     * Length given to a record of 1.16 to 1.18, whose constructors took none (a disc played until its sound ended), when its sound file cannot be read:
+     * the song's length is otherwise the sound's own ({@link LegacyJukeboxSongs}).
+     */
     public static final int LENGTH_1182_TICKS = 180 * 20;
 
     /** Forge 1.18.2's {@code RecordItem(int, SoundEvent, Properties)}: no length, the usual disc length stands in. */
     public LegacyRecordItem(int analogOutput, SoundEvent sound, Item.Properties properties) {
-        this(analogOutput, () -> sound, properties, LENGTH_1182_TICKS);
+        this(analogOutput, () -> sound, properties, LENGTH_1182_TICKS, false);
     }
 
     /** Forge 1.18.2's {@code RecordItem(int, Supplier<SoundEvent>, Properties)}. */
     public LegacyRecordItem(int analogOutput, Supplier<SoundEvent> sound, Item.Properties properties) {
-        this(analogOutput, sound, properties, LENGTH_1182_TICKS);
+        this(analogOutput, sound, properties, LENGTH_1182_TICKS, false);
     }
 
     /** Seconds of a record to ticks (a library constructor that passed the vanilla length in seconds: {@code lib-calls.tsv}). */
@@ -54,6 +64,11 @@ public class LegacyRecordItem extends Item {
 
     public int getLengthInTicks() {
         return lengthInTicks;
+    }
+
+    /** True when the mod gave the length (1.19+ constructors); false when it is {@link #LENGTH_1182_TICKS}, standing in for the sound's own. */
+    public boolean isLengthGiven() {
+        return lengthGiven;
     }
 
     /** The disc's description line ("C418 - 11"). */

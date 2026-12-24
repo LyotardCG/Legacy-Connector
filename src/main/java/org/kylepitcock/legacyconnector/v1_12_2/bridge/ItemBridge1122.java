@@ -167,6 +167,79 @@ public final class ItemBridge1122 {
         registerNow(item);
     }
 
+    /**
+     * After a block registry override ({@link BlockBridge1122#adoptOverride}): the original block's item becomes the replacement's, as Forge's
+     * BlockCallbacks.onAdd did ({@code blockToItem.forcePut(newBlock, oldItem)}), and ItemBlocks waiting for the replacement are registered.
+     */
+    static synchronized void adoptBlock(Block original, Block replacement) {
+        Item item = BLOCK_ITEMS.remove(original);
+        if (item != null && !BLOCK_ITEMS.containsKey(replacement)) BLOCK_ITEMS.put(replacement, item);
+        var map = legacyconnector.v1_12_2.net.minecraftforge.registries.GameData.getBlockItemMap();
+        synchronized (map) {
+            Item known = map.get(original);
+            if (known != null && !map.containsKey(replacement)) map.forcePut(replacement, known);
+        }
+        blockRegistered(replacement);
+    }
+
+    /**
+     * An item registry override (Forge 1.12's ForgeRegistry on a registry that allows overrides): {@code replacement} was registered under the
+     * name of {@code original}. As in 1.12 the replacement becomes the item of that name: the modern items made for the original (ids,
+     * subtypes, saved stacks) now run the replacement's code; the original's block loses its item and the replacement's block gets it
+     * (Forge's ItemCallbacks.onAdd). Stacks of the original object still convert to the same modern items.
+     */
+    static synchronized void adoptOverride(Item original, Item replacement) {
+        String by = legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId();
+        Map<Integer, net.minecraft.world.item.Item> v = VARIANTS.get(original);
+        if (v == null) {
+            // the original never became a modern item (an ItemBlock still waiting for its block): the replacement registers as a new item
+            for (var waiting : PENDING_BLOCK_ITEMS.values()) waiting.removeIf(i -> i == original);
+            LOG.info("Registry override: {} of {} replaces {} under {}; the first had no modern item, so it is registered as a new one",
+                    replacement.getClass().getName(), by, original.getClass().getName(), replacement.getRegistryName());
+            register(replacement);
+            return;
+        }
+        for (var modern : v.values()) {
+            if (modern instanceof Legacy1122Item li) li.mcc$rebind(replacement);
+            else if (modern instanceof Legacy1122BlockItem bi) bi.mcc$rebind(replacement);
+        }
+        VARIANTS.put(replacement, v); // the original's entry stays: stacks of the original object convert to the same modern items
+        for (int i = 0; i < MOD_ITEMS.size(); i++) if (MOD_ITEMS.get(i) == original) MOD_ITEMS.set(i, replacement);
+        replacement.mcc$modern = original.mcc$modern;
+        var map = legacyconnector.v1_12_2.net.minecraftforge.registries.GameData.getBlockItemMap();
+        if (original instanceof ItemBlock ob && ob.getBlock() != null) {
+            if (BLOCK_ITEMS.get(ob.getBlock()) == original) BLOCK_ITEMS.remove(ob.getBlock());
+            synchronized (map) {
+                if (map.get(ob.getBlock()) == original) map.remove(ob.getBlock());
+            }
+        }
+        if (replacement instanceof ItemBlock rb && rb.getBlock() != null) {
+            BLOCK_ITEMS.put(rb.getBlock(), replacement);
+            synchronized (map) {
+                map.forcePut(rb.getBlock(), replacement);
+            }
+        }
+        Dispensers1122.onItemRegistered(replacement);
+        var first = v.values().iterator().next();
+        LOG.info("Registry override: {} now runs {} in place of {} (by {}; {} modern item(s))", BuiltInRegistries.ITEM.getKey(first),
+                replacement.getClass().getName(), original.getClass().getName(), by, v.size());
+        String limits = itemLimits(first, replacement);
+        if (limits != null) LOG.warn("Registry override of {}: the modern item was made for {}, so {}", BuiltInRegistries.ITEM.getKey(first),
+                original.getClass().getName(), limits);
+    }
+
+    /** What a modern item made for another legacy item cannot do for {@code replacement}: null when nothing. */
+    static String itemLimits(net.minecraft.world.item.Item modern, Item replacement) {
+        boolean placesBlock = modern instanceof net.minecraft.world.item.BlockItem;
+        if (replacement instanceof ItemBlock rb && rb.getBlock() != null) {
+            if (!placesBlock) return "it places no block (the first item was no block item)";
+            var block = BlockBridge1122.modern(rb.getBlock());
+            if (block != null && block != ((net.minecraft.world.item.BlockItem) modern).getBlock()) return "it places the first item's block";
+            return null;
+        }
+        return placesBlock ? "it stays a block item of the first item's block" : null;
+    }
+
     /** Registers the ItemBlocks that waited for this block. */
     static synchronized void blockRegistered(Object block) {
         var items = PENDING_BLOCK_ITEMS.remove(block);
@@ -183,6 +256,23 @@ public final class ItemBridge1122 {
         } finally {
             flushingPending = false;
         }
+    }
+
+    /**
+     * A plain item block of another version's hybrid block ({@link HybridBlock1122}): the block's own version's item block, so placing it runs
+     * the block's own placement; answers whether it was registered. An item block of the add-on's own class stays a 1.12 item.
+     */
+    static synchronized boolean registerHybridItemBlock(ItemBlock item, legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
+        if (item.getClass() != ItemBlock.class || !(item.getBlock() instanceof HybridBlock1122 view)) return false;
+        var host = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.hybridHost(view.mcc$hybrid());
+        Object modern = host == null ? null : host.registerItemBlock(view.mcc$hybrid(), name.getNamespace(), name.getPath());
+        if (!(modern instanceof net.minecraft.world.item.Item m)) return false;
+        item.mcc$modern = m;
+        Map<Integer, net.minecraft.world.item.Item> v = new LinkedHashMap<>();
+        v.put(0, m);
+        VARIANTS.put(item, v);
+        BLOCK_ITEMS.put(view, item);
+        return true;
     }
 
     private static void registerNow(Item item) {
@@ -280,7 +370,9 @@ public final class ItemBridge1122 {
         } finally {
             completingSubtypes = false;
         }
+        org.kylepitcock.legacyconnector.core.NameMappings.aliasRenamedSubtypes();
     }
+
 
     private static void completeSubtypes0() {
         int added = 0;
@@ -339,12 +431,30 @@ public final class ItemBridge1122 {
         catch (RuntimeException | LinkageError e) { propertyFailure(item, "damageable", e); return item.mcc$rawDamageable(); }
     }
 
+    /**
+     * An item whose durability depends on the stack (1.12 Forge's {@code getMaxDamage(ItemStack)}): it says it is damageable, has no subtypes and
+     * no fixed maximum (Tinkers' Construct's tools read theirs from the tool's stats). The modern item has no durability component then, so the
+     * damage stays in the stack's damage value unclamped ({@code Legacy1122Item}) and the legacy item answers the maximum per stack.
+     */
+    public static boolean stackDurability(Item item) {
+        try {
+            return item != null && item.mcc$vanillaModern == null && item.isDamageable() && item.getMaxDamage() <= 0 && !item.getHasSubtypes();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     static int stackLimit(Item item) {
         try { return item.getItemStackLimit(); }
         catch (RuntimeException | LinkageError e) { propertyFailure(item, "stackLimit", e); return item.mcc$rawStackLimit(); }
     }
 
     /** The metadata values the creative inventory lists for this item (at least 0). */
+    private static boolean listsItself(List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> list, Item item) {
+        for (var s : list) if (!s.isEmpty() && s.getItem() == item) return true;
+        return false;
+    }
+
     static List<Integer> metas(Item item) {
         List<Integer> out = new ArrayList<>();
         // an item that never called setHasSubtypes but lists stacks of several metadata values in the creative inventory is still one item per
@@ -361,6 +471,14 @@ public final class ItemBridge1122 {
                     // many items list their subtypes only for their own tab (Electroblob's Wizardry spell books: `if (tab == WizardryTabs.SPELLS)`)
                     var own = item.getCreativeTab();
                     if (own != null && own != CreativeTabs.SEARCH) item.getSubItems(own, list);
+                    // an item with no tab of its own that lists its stacks only for a given mod tab (1.12's inventory asked every item for every tab)
+                    if (!listsItself(list, item)) {
+                        for (CreativeTabs tab : CreativeTabs.mcc$get$CREATIVE_TAB_ARRAY()) {
+                            if (tab == null || tab == CreativeTabs.SEARCH || tab == own) continue;
+                            item.getSubItems(tab, list);
+                            if (listsItself(list, item)) break;
+                        }
+                    }
                 } finally {
                     if (depth == 0) SUBTYPE_DISCOVERY_DEPTH.remove(); else SUBTYPE_DISCOVERY_DEPTH.set(depth);
                 }

@@ -9,7 +9,8 @@ import com.google.gson.JsonObject;
  * surface builders with a surface rule per dimension; vanilla's own rules kept each pattern under the new biome names (windswept hills stone,
  * old growth taiga podzol, badlands bands, swamp water, the nether's soul sand and gravel layers, ...). This rebuilds the rule of each 1.16 builder
  * type from those, with the materials of the biome's 1.16 configuration where 1.16 took them from it, and heights relative to the dimension's sea
- * level. Builders the rules cannot express: eroded badlands pillars and frozen ocean icebergs (1.21 hard codes both to the vanilla biomes); a mod's own
+ * level. Eroded badlands pillars and frozen ocean icebergs are not rules: 1.21's surface system raises them for the biomes of the layer's surface
+ * extension tags ({@code NoiseSettings1165.surfaceExtensions}). A mod's own
  * builder type gets the default pattern with its configured materials.
  */
 final class SurfaceRules1165 {

@@ -35,7 +35,11 @@ final class CrossFold {
         /** A trailing stack or hand only the newer version passes. */
         DROP(1, 0),
         /** The same, missing: an empty stack or the main hand. */
-        FILL(0, 1);
+        FILL(0, 1),
+        /** A metadata value to the receiver block's state of it (a hybrid block's {@code createTileEntity(World, IBlockState)} called as 1.7.10's {@code (World, int)}). */
+        SELF_STATE(1, 1),
+        /** A block state to its metadata (the reverse, a super call of the hybrid's into its parent's {@code (World, int)}). */
+        STATE_TO_META(1, 1);
 
         final int takes, gives;
 
@@ -80,6 +84,9 @@ final class CrossFold {
             if (kind(a, "block") && restFrom >= 2 && kind(b, "blockstate") && from.get(i + 1) == int.class && step(Step.JOIN_STATE, from, i, to, j, out)) return true;
             if (b == int.class && kind(a, "facing") && step(Step.SIDE_TO_INT, from, i, to, j, out)) return true;
             if (a == int.class && kind(b, "facing") && step(Step.INT_TO_SIDE, from, i, to, j, out)) return true;
+            // a lone metadata value and a state: only the receiver block tells which state (the loader asks for these in hybrid counterparts)
+            if (a == int.class && kind(b, "blockstate") && step(Step.SELF_STATE, from, i, to, j, out)) return true;
+            if (kind(a, "blockstate") && b == int.class && step(Step.STATE_TO_META, from, i, to, j, out)) return true;
         }
         if (b == null && optional(a) && step(Step.DROP, from, i, to, j, out)) return true;
         return a == null && optional(b) && step(Step.FILL, from, i, to, j, out);
@@ -139,6 +146,9 @@ final class CrossFold {
                 }
                 case DROP -> { }
                 case FILL -> out[j] = CrossVersion.empty(params[j]);
+                case SELF_STATE -> out[j] = skip > 0 && in[0] != null ? CrossVersion.stateOf(in[0], (Integer) in[i], params[j]) : null;
+                // the receiver's family keeps the metadata (the hybrid block, of its parent's version)
+                case STATE_TO_META -> out[j] = in[i] == null || skip == 0 || in[0] == null ? 0 : CrossVersion.metaOf(in[i], in[0].getClass());
             }
             i += s.takes;
             j += s.gives;

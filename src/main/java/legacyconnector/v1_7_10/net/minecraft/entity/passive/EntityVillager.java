@@ -100,6 +100,15 @@ public class EntityVillager extends EntityAgeable implements legacyconnector.v1_
         return mcc$entity instanceof net.minecraft.world.entity.npc.Villager v ? v : null;
     }
 
+    /**
+     * 1.7.10's private {@code addDefaultEquipmentAndRecipies(int)} (mods call it by reflection to give a villager its trades): the villager
+     * makes the trades of its profession and level as it does when it levels up, with the legacy trade handlers run on them.
+     */
+    private void addDefaultEquipmentAndRecipies(int count) {
+        var v = villager();
+        if (v != null && !v.level().isClientSide()) v.updateTrades();
+    }
+
     public int getProfession() {
         var v = villager();
         return v == null ? 0 : VillagerBridge.idOf(v.getVillagerData().getProfession());

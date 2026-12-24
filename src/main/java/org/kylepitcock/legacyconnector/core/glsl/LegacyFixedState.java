@@ -179,6 +179,36 @@ public final class LegacyFixedState {
         out.accept("lc_LightModelProduct.sceneColor", new float[] {emission[0] + scene[0], emission[1] + scene[1], emission[2] + scene[2], emission[3] + scene[3]});
     }
 
+    /**
+     * The GL lighting state 1.16's {@code GlStateManager.setupLevelDiffuseLighting} (and the item and GUI variants built on it) left for the game's two
+     * diffuse lights: {@code GL_LIGHT0}/{@code GL_LIGHT1} at the directions {@code light0}/{@code light1} (w 0, through {@code modelView} as GL
+     * transformed them), diffuse 0.6, no ambient or specular, light model ambient 0.4; materials at GL's initial values. 1.17+ keeps these directions as
+     * shader lights, which a 1.16 mod's GLSL reads as {@code gl_LightSource[0..1]}. Colours and directions a 1.16 mod set with {@code glLight} since
+     * the game set its lights up are those ({@link GameLights}).
+     */
+    public static LegacyFixedState gameLighting(float[] light0, float[] light1, Matrix4f modelView) {
+        LegacyFixedState s = new LegacyFixedState();
+        GameLights.State game = GameLights.current();
+        float[][] dirs = {light0, light1};
+        for (int i = 0; i < 2; i++) {
+            org.joml.Vector3f own = game.eyeDirection[i];
+            if (own != null) {
+                s.light(GL_LIGHT0 + i, GL_POSITION, new float[] {own.x, own.y, own.z, 0f}, new Matrix4f()); // already in eye space
+            } else {
+                if (dirs[i] == null) continue;
+                s.light(GL_LIGHT0 + i, GL_POSITION, new float[] {dirs[i][0], dirs[i][1], dirs[i][2], 0f}, modelView);
+            }
+            float[] d = game.diffuse(i);
+            s.light(GL_LIGHT0 + i, GL_DIFFUSE, new float[] {d[0], d[1], d[2], d[3]}, null);
+            float[] a = game.ambient[i];
+            s.light(GL_LIGHT0 + i, GL_AMBIENT, new float[] {a[0], a[1], a[2], a[3]}, null);
+            s.light(GL_LIGHT0 + i, GL_SPECULAR, new float[] {0f, 0f, 0f, 1f}, null);
+        }
+        float[] m = game.model;
+        s.lightModel(GL_LIGHT_MODEL_AMBIENT, new float[] {m[0], m[1], m[2], m[3]});
+        return s;
+    }
+
     // ------------------------------------------------------------------ the process-wide state the legacy calls write
 
     private static final LegacyFixedState CURRENT = new LegacyFixedState();
@@ -209,7 +239,7 @@ public final class LegacyFixedState {
             for (int i = 0; i < 16; i += 5) b.put(i, 1f);
             org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.readModelView(b);
             b.rewind();
-            return new Matrix4f(b);
+            return MatrixBuffers.read(b); // a heap buffer: never JOML's Unsafe path, which reads at its raw address
         } catch (RuntimeException | LinkageError e) {
             return null;
         }

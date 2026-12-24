@@ -1,0 +1,23 @@
+# A 1.16 node evaluator's super.evaluateBlockPathType(level, canOpenDoors, canEnterDoors, pos, type) (1.16 to 1.18; 1.16.5 Alex's Mobs: the
+# tiger's EntityTiger$NodeProcessor overrides it and calls super, Citadel's CustomCollisionsNodeProcessor too). The super call goes to the 1.20.1
+# three-argument form (Pathing1165.evaluateBlockPathType, FacadeCompat): the door and rail adjustment. On the server: the tiger's
+# evaluator's own method answers for a block beside a cactus, through the rewritten super call. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh alexsmobs1165-tiger-path
+mods: 1.16.5 citadel-1.8.1
+mods: 1.16.5 alexsmobs-1.12.1
+cmd /gamemode creative @s
+cmd /fill -10 148 -10 10 148 10 minecraft:stone
+cmd /fill -10 149 -10 10 153 10 minecraft:air
+cmd /setblock 5 148 0 minecraft:sand
+cmd /setblock 5 149 0 minecraft:cactus
+cmd /tp @s 0.5 149 -6.5 0 20
+cmd /summon alexsmobs:tiger -4.5 149 0.5 {NoAI:1b,PersistenceRequired:1b}
+wait 40
+expect ^tiger alexsmobs:tiger :: (function(){ try { var lvl=server.overworld(); var AABB=Java.type('net.minecraft.world.phys.AABB'); var list=lvl.getEntities(null, new AABB(-30, 100, -30, 30, 200, 30)); for (var i=0;i<list.size();i++){ var e=list.get(i); var id=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType())); if (id=='alexsmobs:tiger') return 'tiger ' + id + ' nav ' + e.getNavigation().getClass().getSimpleName(); } return 'no tiger'; } catch (x) { return 'js error ' + x; } })()
+# the tiger evaluator's own 1.16 method, whose super call is the rewritten one: the block beside the cactus
+expect ^type [A-Z_]+ :: (function(){ try { var lvl=server.overworld(); var AABB=Java.type('net.minecraft.world.phys.AABB'); var list=lvl.getEntities(null, new AABB(-30, 100, -30, 30, 200, 30)); var BP=Java.type('net.minecraft.core.BlockPos'); var PT=Java.type('net.minecraft.world.level.pathfinder.PathType'); for (var i=0;i<list.size();i++){ var e=list.get(i); if (String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(e.getType()))!='alexsmobs:tiger') continue; var ev=e.getNavigation().getNodeEvaluator(); var c=ev.getClass(); var m=null; while (c != null && m == null) { var ms=c.getDeclaredMethods(); for (var k=0;k<ms.length;k++) if (ms[k].getName()=='evaluateBlockPathType' && ms[k].getParameterCount()==5) m=ms[k]; c=c.getSuperclass(); } if (m == null) return 'no 1.16 method on ' + ev.getClass().getName(); m.setAccessible(true); return 'type ' + m.invoke(ev, lvl, false, false, new BP(4, 149, 0), PT.WALKABLE) + ' via ' + m.getDeclaringClass().getSimpleName(); } return 'no tiger'; } catch (x) { return 'js error ' + x; } })()
+# (no path step: a path asked for from the script is not planned on this floor for a vanilla wolf either, so it says nothing about the tiger)
+shot alexsmobs1165-tiger-path
+logabsent NoSuchMethodError
+logabsent AbstractMethodError

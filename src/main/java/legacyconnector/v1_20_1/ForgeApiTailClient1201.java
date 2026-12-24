@@ -44,7 +44,47 @@ public final class ForgeApiTailClient1201 {
     public static void registerEntityRenderer(EntityRenderersEvent.RegisterRenderers event, EntityType type,
             net.minecraft.client.renderer.entity.EntityRendererProvider provider) {
         if (copyFactory(provider, "entity renderer")) return;
-        event.registerEntityRenderer(type, context -> {
+        event.registerEntityRenderer(type, guardedEntityRenderer(type, provider));
+    }
+
+    // --- ATM8 client gaps
+    /**
+     * {@code EntityRenderers.register(type, provider)}, vanilla's static registration: guarded like the event's. Unguarded, a renderer that cannot be built
+     * failed vanilla's entity renderer reload listener and the whole client resource reload (pack client run 25).
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerEntityRendererStatic(EntityType type, net.minecraft.client.renderer.entity.EntityRendererProvider provider) {
+        if (copyFactory(provider, "entity renderer")) return;
+        registerEntityProvider(type, guardedEntityRenderer(type, provider));
+    }
+
+    /**
+     * Vanilla's static {@code EntityRenderers.register}, one caller at a time. Legacy mods call it from their client setup handlers, which run in parallel;
+     * 1.21.1's provider map is a fastutil map, which fails when two threads grow it at once (Forge 1.19.2's was a plain HashMap). Every static
+     * registration the layer makes goes through here.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerEntityProvider(EntityType type, net.minecraft.client.renderer.entity.EntityRendererProvider provider) {
+        synchronized (net.minecraft.client.renderer.entity.EntityRenderers.class) {
+            net.minecraft.client.renderer.entity.EntityRenderers.register(type, provider);
+        }
+    }
+
+    /** Vanilla's static {@code BlockEntityRenderers.register}, one caller at a time (as {@link #registerEntityProvider}). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerBlockEntityProvider(net.minecraft.world.level.block.entity.BlockEntityType type,
+            net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider provider) {
+        synchronized (net.minecraft.client.renderer.blockentity.BlockEntityRenderers.class) {
+            net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(type, provider);
+        }
+    }
+    // --- END ATM8 client gaps
+
+    /** The provider, building a renderer that draws nothing when the legacy one cannot be built. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static net.minecraft.client.renderer.entity.EntityRendererProvider guardedEntityRenderer(EntityType type,
+            net.minecraft.client.renderer.entity.EntityRendererProvider provider) {
+        return context -> {
             try {
                 return provider.create(context);
             } catch (RuntimeException | LinkageError e) {
@@ -52,7 +92,7 @@ public final class ForgeApiTailClient1201 {
                         EntityType.getKey(type), e.toString());
                 return new net.minecraft.client.renderer.entity.NoopRenderer<>(context);
             }
-        });
+        };
     }
 
     private static final java.util.Set<String> COPY_FACTORIES_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -102,7 +142,28 @@ public final class ForgeApiTailClient1201 {
     public static void registerBlockEntityRenderer(EntityRenderersEvent.RegisterRenderers event, net.minecraft.world.level.block.entity.BlockEntityType type,
             net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider provider) {
         if (copyFactory(provider, "block entity renderer")) return;
-        event.registerBlockEntityRenderer(type, context -> {
+        event.registerBlockEntityRenderer(type, guardedBlockEntityRenderer(type, provider));
+    }
+
+    // --- ATM8 client gaps
+    /**
+     * {@code BlockEntityRenderers.register(type, provider)}, vanilla's static registration (a multi-loader library's Forge side calls it): guarded like the
+     * event's. Unguarded, a renderer that cannot be built (a model part the mod makes in a form 1.21.1 lacks) failed vanilla's block entity renderer reload
+     * listener and with it the whole client resource reload (pack client run 24).
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static void registerBlockEntityRendererStatic(net.minecraft.world.level.block.entity.BlockEntityType type,
+            net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider provider) {
+        if (copyFactory(provider, "block entity renderer")) return;
+        registerBlockEntityProvider(type, guardedBlockEntityRenderer(type, provider));
+    }
+    // --- END ATM8 client gaps
+
+    /** The provider, building a renderer that draws nothing when the legacy one cannot be built. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider guardedBlockEntityRenderer(
+            net.minecraft.world.level.block.entity.BlockEntityType type, net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider provider) {
+        return context -> {
             try {
                 return provider.create(context);
             } catch (RuntimeException | LinkageError e) {
@@ -110,7 +171,7 @@ public final class ForgeApiTailClient1201 {
                         net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type), e.toString());
                 return (be, partialTick, poseStack, buffers, light, overlay) -> { };
             }
-        });
+        };
     }
 
     public static float guiPartialTick(RenderGuiEvent event) {
@@ -128,10 +189,15 @@ public final class ForgeApiTailClient1201 {
 
     // ---- RenderGuiOverlayEvent members on the native RenderGuiLayerEvent (the class the curated alias maps to)
 
-    /** Forge's {@code getOverlay()}: the {@code NamedGuiOverlay} of the vanilla overlay drawn by the layer (a layer of another mod gets a no-op wrapper carrying its id). */
+    /**
+     * Forge's {@code getOverlay()}: the {@code NamedGuiOverlay} of the vanilla overlay drawn by the layer, or the one a legacy mod registered under the layer's
+     * id (both what {@code GuiOverlayManager.findOverlay} answers); a layer of a 1.21.1 mod gets a no-op wrapper carrying its id.
+     */
     public static legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay layerOverlay(RenderGuiLayerEvent event) {
         var overlay = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.byLayer(event.getName());
-        return overlay != null ? overlay.type()
+        if (overlay != null) return overlay.type();
+        var registered = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.GuiOverlayManager.mcc$registered(event.getName());
+        return registered != null ? registered
                 : new legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay(event.getName(), (gui, graphics, partialTick, width, height) -> {
                 });
     }
@@ -142,6 +208,28 @@ public final class ForgeApiTailClient1201 {
 
     public static legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay layerOverlay(RenderGuiLayerEvent.Post event) {
         return layerOverlay((RenderGuiLayerEvent) event);
+    }
+
+    /**
+     * Forge 47's {@code new RenderGuiOverlayEvent.Pre/Post(window, graphics, partialTick, overlay)}: a mod that draws an overlay in place of the
+     * vanilla one (cancels its Pre) posts these itself so other mods' hooks around that overlay still run. NeoForge's event takes the frame's
+     * delta tracker and the layer's name (what listeners match on; a legacy listener's getOverlay() answers the overlay by that name); the
+     * layer itself draws nothing, as the poster has drawn the overlay already.
+     */
+    public static RenderGuiLayerEvent.Pre layerPre(com.mojang.blaze3d.platform.Window window, net.minecraft.client.gui.GuiGraphics graphics, float partialTick,
+            legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
+        return new RenderGuiLayerEvent.Pre(graphics, Minecraft.getInstance().getTimer(), overlay.id(), layerOf(overlay));
+    }
+
+    /** {@link #layerPre}'s Post. */
+    public static RenderGuiLayerEvent.Post layerPost(com.mojang.blaze3d.platform.Window window, net.minecraft.client.gui.GuiGraphics graphics, float partialTick,
+            legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
+        return new RenderGuiLayerEvent.Post(graphics, Minecraft.getInstance().getTimer(), overlay.id(), layerOf(overlay));
+    }
+
+    private static net.minecraft.client.gui.LayeredDraw.Layer layerOf(legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
+        return (graphics, delta) -> {
+        };
     }
 
     public static float layerPartialTick(RenderGuiLayerEvent event) {
@@ -237,10 +325,11 @@ public final class ForgeApiTailClient1201 {
         return event.getSkin(PlayerSkin.Model.byName(skin)) instanceof LivingEntityRenderer<?, ?> living ? living : null;
     }
 
-    // the registrations that took a bare name in 1.20.1 and a ResourceLocation now: the name lives in the namespace of the mod being loaded
+    // the registrations that took a bare name in 1.20.1 and a ResourceLocation now: the name lives in the namespace of the mod being loaded, its content
+    // namespace (a mod hosted under a reserved id as <id>_legacy keeps <id>: its model files name "<id>:turtle")
 
     private static ResourceLocation activeName(String name) {
-        return name.indexOf(':') >= 0 ? ResourceLocation.parse(name) : ResourceLocation.fromNamespaceAndPath(ModLoadingContext.get().getActiveNamespace(), name);
+        return name.indexOf(':') >= 0 ? ResourceLocation.parse(name) : ResourceLocation.fromNamespaceAndPath(legacyconnector.v1_20_1.ForgeApiTail1201.activeNamespace(net.neoforged.fml.ModLoadingContext.get()), name);
     }
 
     /** {@code ModelEvent.RegisterAdditional.register(ResourceLocation)}: the model is a standalone one in 1.21.1. */

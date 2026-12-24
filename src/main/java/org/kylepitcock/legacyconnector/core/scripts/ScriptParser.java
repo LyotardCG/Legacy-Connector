@@ -12,25 +12,42 @@ import java.util.Map;
  * {@code a | b} alternatives, lists, Groovy maps, strings, numbers, member calls). Control flow, functions and arithmetic are not
  * recipe data: such a statement is reported as unsupported with its file and line, and the rest of the script still applies.
  */
-final class ScriptParser {
-    /** A parsed value. */
-    sealed interface Value permits Item, Ore, ListV, MapV, Str, Num, Null, Alt, Call, Ref, Unknown {}
+public final class ScriptParser {
+    /** A parsed value. Public for the KubeJS runtime ({@code compat/kubejs}), which builds its recipes from these values too. */
+    public sealed interface Value permits Item, Ore, ListV, MapV, Str, Num, Null, Alt, Call, Ref, Unknown, Tagged, Liquid, Conditioned {}
     /** {@code mod:name}, meta (-1 = any), count, from a bracket or item(...). */
-    record Item(String name, int meta, int count) implements Value {
+    public record Item(String name, int meta, int count) implements Value {
         Item withCount(int n) { return new Item(name, meta, n); }
     }
-    record Ore(String name, int count) implements Value {}
-    record ListV(List<Value> items) implements Value {}
-    record MapV(Map<String, Value> entries) implements Value {}
-    record Str(String text) implements Value {}
-    record Num(double value) implements Value {}
-    record Null() implements Value {}
-    record Alt(List<Value> options) implements Value {}
+    public record Ore(String name, int count) implements Value {}
+    public record ListV(List<Value> items) implements Value {}
+    public record MapV(Map<String, Value> entries) implements Value {}
+    public record Str(String text) implements Value {}
+    public record Num(double value) implements Value {}
+    public record Null() implements Value {}
+    public record Alt(List<Value> options) implements Value {}
     /** {@code target.name(args)}; target null for a bare call. */
-    record Call(Value target, String name, List<Value> args) implements Value {}
+    public record Call(Value target, String name, List<Value> args) implements Value {}
     /** An identifier or member path not bound to a variable ({@code recipes}, {@code furnace}, {@code mods.x}). */
-    record Ref(String path) implements Value {}
-    record Unknown(String text) implements Value {}
+    public record Ref(String path) implements Value {}
+    public record Unknown(String text) implements Value {}
+    /** An item with a legacy data tag (maps, lists, strings, numbers): as an ingredient it needs those components, as a result it gets them. */
+    public record Tagged(Item item, Map<String, Object> tag) implements Value {}
+    /** A liquid by its legacy name and amount (mB): as an ingredient, any container holding at least that much of it. */
+    public record Liquid(String name, int amount) implements Value {}
+    /**
+     * An ingredient with CraftTweaker's conditions and what crafting leaves in its slot. {@code minDamage}/{@code maxDamage}: -1 for none.
+     * {@code remainder}: null (the item's own remainder), "keep" (reuse, giveBack), "none" (noReturn), "damage" ({@code damage} points,
+     * transformDamage), "replace" ({@code replaceWith}, transformReplace) or "function" (a script transformer, {@code transform}: its key in
+     * {@code ScriptFunctions}; the runtime knows whether it is the old {@code transform} that was handed the player). {@code conditions}: keys of
+     * script conditions ({@code only}, {@code condition}) the stack must also pass.
+     */
+    public record Conditioned(Value base, int minDamage, int maxDamage, String remainder, int damage, Value replaceWith, List<String> conditions,
+                              String transform) implements Value {
+        public Conditioned(Value base, int minDamage, int maxDamage, String remainder, int damage, Value replaceWith) {
+            this(base, minDamage, maxDamage, remainder, damage, replaceWith, List.of(), null);
+        }
+    }
 
     /** One statement and where it starts. */
     record Statement(String text, int line) {}
@@ -236,6 +253,14 @@ final class ScriptParser {
         }
         Value bound = vars.get(id);
         return bound != null ? bound : new Ref(id);
+    }
+
+    /**
+     * A bracket's value as the data path reads it (the text between {@code <} and {@code >}): {@link Item}, {@link Ore} or {@link Unknown}.
+     * Shared with the KubeJS runtime so both paths resolve brackets alike.
+     */
+    public static Value bracketValue(String inner) {
+        return bracket(inner == null ? "" : inner.strip());
     }
 
     /** {@code mod:name}, {@code mod:name:meta}, {@code mod:name:*}, {@code ore:name}; other bracket kinds are unknown. */

@@ -35,6 +35,8 @@ public abstract class RendererLivingEntity extends Render {
     }
 
     public void doRender(EntityLivingBase entity, double x, double y, double z, float yaw, float partialTicks) {
+        var start = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_RENDER_START;
+        if (start.active()) start.fire(this, entity, x, y, z, yaw, partialTicks);
         LivingEntity m = entity.mcc$entity instanceof LivingEntity l ? l : null;
         if (m == null) return;
         if (mainModel == null) {
@@ -72,12 +74,12 @@ public abstract class RendererLivingEntity extends Render {
                 int result = shouldRenderPass(entity, pass, partialTicks);
                 if (result > 0 && renderPassModel != null) {
                     renderPassModel.setLivingAnimations(entity, swing, swingAmount, partialTicks);
-                    renderPassModel.render(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+                    mcc$passRender(0, entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
                     // 1.7.10 reads the result as flags: 15 in the low bits = draw the pass again with the enchantment glint,
                     // 16 in the high nibble = func_82408_c (colour/overlay hook) and one more draw
                     if ((result & 240) == 16) {
                         func_82408_c(entity, pass, partialTicks);
-                        renderPassModel.render(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+                        mcc$passRender(1, entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
                     }
                     if ((result & 15) == 15) renderPassGlint(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
                 }
@@ -94,11 +96,15 @@ public abstract class RendererLivingEntity extends Render {
         float t = (entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + 0.0F;
         bindTexture(GLINT);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glEnable(3042);
-        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(0.5F, 0.5F, 0.5F, 1.0F);
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[0],
+                0.5F, 0.5F, 0.5F, 1.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthFunc(514);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthMask(false);
         for (int k = 0; k < 2; k++) {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDisable(2896);
+            // 1.7.10's glint layer colour: (0.5, 0.25, 0.8) times 0.76
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[1],
+                    0.38F, 0.19F, 0.608F, 1.0F);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glBlendFunc(768, 1);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5890);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glLoadIdentity();
@@ -106,8 +112,10 @@ public abstract class RendererLivingEntity extends Render {
             RenderContext.rotate(30.0F - k * 60.0F, 0.0F, 0.0F, 1.0F);
             RenderContext.translate(0.0F, t * (0.001F + k * 0.003F) * 20.0F, 0.0F);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5888);
-            renderPassModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
+            mcc$passRender(2, entity, swing, swingAmount, age, headYaw, pitch, scale);
         }
+        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[2],
+                1.0F, 1.0F, 1.0F, 1.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5890);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glLoadIdentity();
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5888);
@@ -116,12 +124,51 @@ public abstract class RendererLivingEntity extends Render {
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthMask(true);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthFunc(515);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDisable(3042);
-        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
+
+    /**
+     * One of 1.7.10's render pass model draws ({@code call}: 0 the pass, 1 its second layer, 2 the glint), or the coremod hooks that stand in for it
+     * ({@code CoremodSites.Client.PASS_MODEL_RENDER}).
+     */
+    private void mcc$passRender(int call, EntityLivingBase entity, float swing, float swingAmount, float age, float headYaw, float pitch, float scale) {
+        var site = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PASS_MODEL_RENDER[call];
+        if (site.active() && site.stands(renderPassModel, entity, swing, swingAmount, age, headYaw, pitch, scale, this, call)) return;
+        renderPassModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
+    }
+
+    /**
+     * 1.7.10's model draw: a visible entity is drawn; an invisible one the viewing player may still see (a teammate who sees friendly
+     * invisibles) is drawn see-through (alpha 0.15, blended, no depth writes); for anyone else only the model's pose is set.
+     */
+    /** How many see-through draws {@link #renderModel} made (diagnostics; scenarios read it). */
+    public static int mcc$seeThroughDraws;
 
     protected void renderModel(EntityLivingBase entity, float swing, float swingAmount, float age, float headYaw, float pitch, float scale) {
         bindEntityTexture(entity);
-        if (!entity.isInvisible()) mainModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
+        if (!entity.isInvisible()) {
+            mainModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
+            return;
+        }
+        var viewer = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$thePlayer(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
+        if (viewer == null || entity.isInvisibleToPlayer(viewer)) {
+            mainModel.setRotationAngles(swing, swingAmount, age, headYaw, pitch, scale, entity);
+            return;
+        }
+        mcc$seeThroughDraws++;
+        RenderContext.push();
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 0.15F);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthMask(false);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glEnable(3042);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glBlendFunc(770, 771);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glAlphaFunc(516, 0.003921569F);
+        try {
+            mainModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
+        } finally {
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDisable(3042);
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glAlphaFunc(516, 0.1F);
+            RenderContext.pop();
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthMask(true);
+        }
     }
 
     protected void renderLivingAt(EntityLivingBase entity, double x, double y, double z) {

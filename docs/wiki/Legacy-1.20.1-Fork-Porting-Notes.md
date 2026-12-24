@@ -1,7 +1,7 @@
-# Legacy 1.20.1 fork porting notes (kentvillamor08)
+# Legacy 1.20.1 fork porting notes
 
-> Written by the contributor kentvillamor08 in the fork `kentvillamor08/Legacy-Connector-1.20.1` while building an independent Forge 1.20.1 pipeline
-> (pilot mod: Symbiote). Included unchanged below for reference and credit. It describes the fork's design (separate `Forge1201*` loader classes, scoped
+> Written by an outside contributor in a fork of this project while building an independent Forge 1.20.1 pipeline
+> (pilot mod: Symbiote). Included unchanged below for reference. It describes the fork's design (separate `Forge1201*` loader classes, scoped
 > call-site adapter profiles, offline verifiers), not our main pipeline: for that see [Legacy-1.20.1-Estimate](Legacy-1.20.1-Estimate.md).
 > The ported offline tools live in `loader/.../tools/forge1201`. Gradle task names and commands mentioned here (`inspectForge1201`, `transformForge1201`, ...)
 > belong to the fork's build files and do not exist in this repository.

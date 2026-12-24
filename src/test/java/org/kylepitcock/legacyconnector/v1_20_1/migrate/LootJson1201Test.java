@@ -36,6 +36,12 @@ class LootJson1201Test {
     }
 
     @Test
+    void setCustomDataIsSetNbtWithTheSameTag() {
+        assertEquals(json("{'function':'minecraft:set_nbt','tag':'{Charged:1b}','conditions':[{'condition':'minecraft:survives_explosion'}]}"),
+                legacy("{'function':'minecraft:set_custom_data','tag':'{Charged:1b}','conditions':[{'condition':'minecraft:survives_explosion'}]}"));
+    }
+
+    @Test
     void lootingFunctionsAndConditionsAreTheLootingOnesAgain() {
         assertEquals(json("{'function':'minecraft:looting_enchant','count':{'type':'minecraft:uniform','min':0.0,'max':1.0}}"),
                 legacy("{'function':'minecraft:enchanted_count_increase','enchantment':'minecraft:looting','count':{'type':'minecraft:uniform','min':0.0,'max':1.0}}"));

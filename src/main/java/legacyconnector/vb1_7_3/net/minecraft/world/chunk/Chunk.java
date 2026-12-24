@@ -105,6 +105,25 @@ public class Chunk {
         world.removeBlockEntity((this.x << 4) + x, y, (this.z << 4) + z);
     }
 
+    /**
+     * Beta's light at a chunk-relative position after the sky has darkened by {@code ambientDarkness}: the darkened sky light or the block
+     * light, whichever is brighter (minimap mods shade their maps with it).
+     */
+    public int getLight(int x, int y, int z, int ambientDarkness) {
+        if (blocks != null) return valid(x, y, z) && y >= (heightmap[z << 4 | x] & 255) ? Math.max(0, 15 - ambientDarkness) : 0;
+        if (world == null) return 0;
+        int wx = (this.x << 4) + x, wz = (this.z << 4) + z;
+        int sky = world.getBrightness(legacyconnector.vb1_7_3.net.minecraft.world.LightType.SKY, wx, y, wz) - ambientDarkness;
+        int block = world.getBrightness(legacyconnector.vb1_7_3.net.minecraft.world.LightType.BLOCK, wx, y, wz);
+        return Math.max(block, sky);
+    }
+
+    /** Beta's per-chunk random (slime chunks: {@code getSlimeRandom(987234911L).nextInt(10) == 0}), seeded as Beta seeded it. */
+    public java.util.Random getSlimeRandom(long salt) {
+        long seed = world == null ? 0L : world.getSeed();
+        return new java.util.Random(seed + (long) (x * x * 4987142) + (long) (x * 5947611) + (long) (z * z) * 4392871L + (long) (z * 389711) ^ salt);
+    }
+
     /** MCP {@code setChunkModified}: the modern chunk is saved. */
     public void markDirty() {
         dirty = true;

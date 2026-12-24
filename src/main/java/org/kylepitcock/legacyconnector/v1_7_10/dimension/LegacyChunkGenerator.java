@@ -51,6 +51,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     private boolean failed;
     /** Set while the mod's generator is being constructed (a constructor reading currentChunkProvider must not recurse). */
     private boolean creating;
+    /** The level this generator belongs to (two levels of one id each have their own generator and world provider). */
+    private final LevelBinding<net.minecraft.server.level.ServerLevel> binding = new LevelBinding<>();
 
     public LegacyChunkGenerator(int dimension, BiomeSource biomeSource) {
         this(dimension, biomeSource, "");
@@ -110,14 +112,53 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     protected com.mojang.serialization.Codec<? extends ChunkGenerator> codec() { return REGISTERED_CODEC;
     }
 
-    /** The mod's chunk provider (created once, from the provider of the dimension's level). */
+    /**
+     * Binds this generator to the level that loads with it ({@code LevelEvent.Load}). A save can load two levels of one mod dimension (the named
+     * key and the old {@code legacyconnector:dim_<id>}); found by id, both generators used the named level's world provider, so the old key's
+     * terrain, decoration and population ran over the other level's world. A mod chunk provider already made over another level is made
+     * again over this one.
+     */
+    public void bind(net.minecraft.server.level.ServerLevel level) {
+        if (!worldType.isEmpty()) return;
+        boolean remade;
+        synchronized (this) {
+            remade = binding.bind(level);
+            if (remade) {
+                LOG.info("Dimension {}: its generator is made again over its own level {}", LegacyDimensions.label(dimension), level.dimension().location());
+                legacy = null;
+                failed = false;
+                binding.dropped();
+            }
+        }
+        // after this monitor, not inside it: modernTerrain holds decideLock while it asks legacy() (this)
+        if (remade) {
+            synchronized (decideLock) {
+                modern = null;
+            }
+        }
+        if (getBiomeSource() instanceof LegacyBiomeSource b) b.bind(level);
+    }
+
+    /** The level this generator is bound to (null before one loaded with it); for checks. */
+    public net.minecraft.server.level.ServerLevel mcc$boundLevel() {
+        return binding.own();
+    }
+
+    /** The world provider of this generator's level: the bound level's, else the dimension's level found by id. */
+    private legacyconnector.v1_7_10.net.minecraft.world.WorldProvider worldProvider() {
+        var own = binding.own();
+        return own != null ? LegacyDimensions.provider(own, dimension) : LegacyDimensions.provider(dimension);
+    }
+
+    /** The mod's chunk provider (created once, from the provider of the generator's level). */
     private synchronized IChunkProvider legacy() {
         if (legacy == null && !failed && !creating) {
-            var provider = LegacyDimensions.provider(dimension);
+            var provider = worldProvider();
             if (provider != null) {
                 creating = true;
                 try {
                     legacy = provider.createChunkGenerator();
+                    binding.made(binding.own());
                     if (legacy == null) {
                         LOG.warn("The world provider of dimension {} has no chunk generator", org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension));
                         failed = true;
@@ -235,7 +276,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                     modern = new ModernTerrain1710.Decision(null, "off (not a mod dimension)");
                 } else {
                     IChunkProvider provider = legacy();
-                    modern = ModernTerrain1710.decide(dimension, provider, LegacyDimensions.provider(dimension));
+                    modern = ModernTerrain1710.decide(dimension, provider, worldProvider());
                 }
             }
             return modern;
@@ -276,6 +317,88 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
         populate(level, chunk, true);
+    }
+
+    private static final ThreadLocal<Boolean> LOCATING = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    /**
+     * Eyes of ender and {@code /locate} in a dimension whose mod chunk provider answers {@code findClosestStructure} itself: as in 1.7.10
+     * ({@code ItemEnderEye} asked {@code World.findClosestStructure("Stronghold", ...)}, which asked the dimension's chunk provider), the
+     * vanilla structures of the request are looked up by their legacy names ("Stronghold", "Village", "Mineshaft", "Temple", "Fortress",
+     * "Monument") through the provider, and its answer is the answer for them. Other structures of the request (modern mods') and every
+     * dimension whose provider has no answer of its own go through the modern locator. Maps that skip known structures (explorer maps,
+     * which 1.7.10 did not have) always do.
+     */
+    @Override
+    public com.mojang.datafixers.util.Pair<BlockPos, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> findNearestMapStructure(
+            net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.HolderSet<net.minecraft.world.level.levelgen.structure.Structure> structures, BlockPos pos, int radius, boolean skipKnown) {
+        IChunkProvider provider = skipKnown || LOCATING.get() ? null : legacy();
+        if (provider == null || !providerOverridesLocate(provider)) return super.findNearestMapStructure(level, structures, pos, radius, skipKnown);
+        java.util.Map<String, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> byName = new java.util.LinkedHashMap<>();
+        List<net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> modern = new java.util.ArrayList<>();
+        for (var holder : structures) {
+            String name = holder.unwrapKey().map(k -> legacyStructureName(k.location())).orElse(null);
+            if (name == null) modern.add(holder);
+            else byName.putIfAbsent(name, holder);
+        }
+        if (byName.isEmpty()) return super.findNearestMapStructure(level, structures, pos, radius, skipKnown);
+        com.mojang.datafixers.util.Pair<BlockPos, net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.Structure>> best = null;
+        double bestDistance = Double.MAX_VALUE;
+        World world = World.mcc$wrap(level);
+        LOCATING.set(Boolean.TRUE);
+        try {
+            for (var entry : byName.entrySet()) {
+                legacyconnector.v1_7_10.net.minecraft.world.ChunkPosition at;
+                try {
+                    at = provider.findClosestStructure(world, entry.getKey(), pos.getX(), pos.getY(), pos.getZ());
+                } catch (RuntimeException | LinkageError failure) {
+                    org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("legacy findClosestStructure", provider, failure);
+                    continue;
+                }
+                if (at == null) continue;
+                BlockPos found = new BlockPos(at.chunkPosX, at.chunkPosY, at.chunkPosZ);
+                double distance = found.distSqr(pos);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = com.mojang.datafixers.util.Pair.of(found, entry.getValue());
+                }
+            }
+        } finally {
+            LOCATING.set(Boolean.FALSE);
+        }
+        if (!modern.isEmpty()) {
+            var other = super.findNearestMapStructure(level, net.minecraft.core.HolderSet.direct(modern), pos, radius, skipKnown);
+            if (other != null && other.getFirst().distSqr(pos) < bestDistance) best = other;
+        }
+        return best;
+    }
+
+    /**
+     * Runs the modern locator without asking the mod's chunk provider again: what the game itself knows, the default answer of a provider
+     * that has none of its own (a provider's {@code findClosestStructure} that falls back to its parent ends here, never in itself).
+     */
+    public static <T> T locateNatively(java.util.function.Supplier<T> locate) {
+        boolean previous = LOCATING.get();
+        LOCATING.set(Boolean.TRUE);
+        try {
+            return locate.get();
+        } finally {
+            LOCATING.set(previous);
+        }
+    }
+
+    /** The 1.7.10 name of a vanilla structure (the names {@code World.findClosestStructure} took), null for any other. */
+    static String legacyStructureName(net.minecraft.resources.ResourceLocation id) {
+        if (!"minecraft".equals(id.getNamespace())) return null;
+        String path = id.getPath();
+        if (path.equals("stronghold")) return "Stronghold";
+        if (path.startsWith("village_")) return "Village";
+        if (path.startsWith("mineshaft")) return "Mineshaft";
+        if (path.equals("desert_pyramid") || path.equals("jungle_pyramid") || path.equals("swamp_hut") || path.equals("igloo")) return "Temple";
+        if (path.equals("fortress")) return "Fortress";
+        if (path.equals("monument")) return "Monument";
+        return null;
     }
 
     private static final ClassValue<Boolean> OVERRIDES_LOCATE = new ClassValue<>() {
@@ -441,6 +564,14 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             }
             // Chunk.populateChunk ran the mods' IWorldGenerators right after the provider's populate, in every dimension
             // (Thaumcraft's Outer Lands maze, ores and structures other mods add to a mod's dimension).
+            // a coremod's check before that pass (ChunkProviderServer.populate) may skip it for the chunk
+            if (!intercepted && worldGenerators && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.SKIP_GENERATORS.listed()) {
+                var wp = worldProvider();
+                World world = wp == null ? null : wp.worldObj;
+                IChunkProvider own = world == null ? null : world.getChunkProvider();
+                intercepted = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.generatorsSkipped(chunk.getPos().x, chunk.getPos().z, world,
+                        provider, own != null ? own : provider);
+            }
             if (!intercepted && worldGenerators) WorldGenBridge.decorateModDimension(level, chunk.getPos().x, chunk.getPos().z, provider);
         } finally {
             World.mcc$leaveRegion(previous);
@@ -465,7 +596,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     private boolean intercept(int chunkX, int chunkZ, IChunkProvider provider) {
         if (INTERCEPTORS.isEmpty()) return false;
-        var wp = LegacyDimensions.provider(dimension);
+        var wp = worldProvider();
         World world = wp == null ? null : wp.worldObj;
         if (world == null) return false;
         boolean skip = false;
@@ -481,7 +612,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     /** The chunk manager's own monitor, held inside {@link LegacyGeneration#monitor} (mods synchronize on it too). */
     private Object biomeLock(IChunkProvider provider) {
-        var wp = LegacyDimensions.provider(dimension);
+        var wp = worldProvider();
         return wp != null && wp.worldChunkMgr != null ? wp.worldChunkMgr : provider;
     }
 

@@ -1,0 +1,60 @@
+# 1.15.2 -> 1.16.5 (forward stage A0): class renames and moves (old TAB new TAB provenance). Keys are Mojang 1.15.2 names (Mcp1165Names.get("1.15.2") put them there), values Mojang 1.16.5 names; later stages rename on.
+# Provenance: gen = emitted by tools/compat/forward_delta_mojang.py (a class 1.16.5 lacks whose simple name exists once there), hand = curated; a hand row wins.
+net/minecraft/client/resources/language/Language	net/minecraft/client/resources/language/LanguageInfo	hand
+net/minecraft/server/packs/Pack	net/minecraft/server/packs/PackResources	hand
+net/minecraft/server/packs/repository/UnopenedPack	net/minecraft/server/packs/repository/Pack	hand
+net/minecraft/world/entity/fishing/FishingHook	net/minecraft/world/entity/projectile/FishingHook	gen
+net/minecraft/world/entity/fishing/FishingHook$FishHookState	net/minecraft/world/entity/projectile/FishingHook$FishHookState	gen
+net/minecraft/world/entity/global/LightningBolt	net/minecraft/world/entity/LightningBolt	gen
+net/minecraft/world/item/BlockPlaceContext	net/minecraft/world/item/context/BlockPlaceContext	gen
+net/minecraft/world/item/DirectionalPlaceContext	net/minecraft/world/item/context/DirectionalPlaceContext	gen
+net/minecraft/world/item/DirectionalPlaceContext$1	net/minecraft/world/item/context/DirectionalPlaceContext$1	gen
+net/minecraft/world/item/ItemPropertyFunction	net/minecraft/client/renderer/item/ItemPropertyFunction	gen
+net/minecraft/world/item/UseOnContext	net/minecraft/world/item/context/UseOnContext	gen
+net/minecraft/world/level/PortalForcer	net/minecraft/world/level/portal/PortalForcer	gen
+net/minecraft/world/level/biome/BiomeDefaultFeatures	net/minecraft/data/worldgen/BiomeDefaultFeatures	gen
+net/minecraft/world/level/levelgen/feature/DesertVillagePools	net/minecraft/data/worldgen/DesertVillagePools	gen
+net/minecraft/world/level/levelgen/feature/PlainVillagePools	net/minecraft/data/worldgen/PlainVillagePools	gen
+net/minecraft/world/level/levelgen/feature/SavannaVillagePools	net/minecraft/data/worldgen/SavannaVillagePools	gen
+net/minecraft/world/level/levelgen/feature/SnowyVillagePools	net/minecraft/data/worldgen/SnowyVillagePools	gen
+net/minecraft/world/level/levelgen/feature/TaigaVillagePools	net/minecraft/data/worldgen/TaigaVillagePools	gen
+net/minecraft/world/level/levelgen/placement/RangeDecoratorConfiguration	net/minecraft/world/level/levelgen/feature/configurations/RangeDecoratorConfiguration	gen
+net/minecraft/util/datafix/OminousBannerBlockEntityRenameFix	net/minecraft/util/datafix/fixes/OminousBannerBlockEntityRenameFix	gen
+net/minecraft/util/datafix/OminousBannerRenameFix	net/minecraft/util/datafix/fixes/OminousBannerRenameFix	gen
+# Block.Properties became AbstractBlock.Properties (Mojang: BlockBehaviour$Properties; 45 of 200 corpus jars)
+net/minecraft/world/level/block/Block$Properties	net/minecraft/world/level/block/state/BlockBehaviour$Properties	hand
+# dimensions: a 1.15 DimensionType was the identity of a dimension (a level key since 1.16), Dimension the per-level rules object (stand-ins, see Dims1152)
+net/minecraft/world/level/dimension/DimensionType	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimensionType1152	hand
+net/minecraft/world/level/dimension/Dimension	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimension1152	hand
+net/minecraft/world/level/dimension/NormalDimension	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimension1152$Overworld	hand
+net/minecraft/world/level/dimension/NetherDimension	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimension1152$Nether	hand
+net/minecraft/world/level/dimension/end/TheEndDimension	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyDimension1152$End	hand
+# text: 1.15's Style was mutable (1.16 copies on every change): a stand-in bound to its component (LegacyStyle1152)
+net/minecraft/network/chat/Style	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyStyle1152	hand
+# attributes: SharedMonsterAttributes became Attributes (same constant names); the interfaces Attribute/AttributeInstance became the classes of their implementations
+net/minecraft/world/entity/monster/SharedMonsterAttributes	net/minecraft/world/entity/ai/attributes/Attributes	hand
+net/minecraft/world/entity/ai/attributes/BaseAttributeMap	net/minecraft/world/entity/ai/attributes/AttributeMap	hand
+net/minecraft/world/entity/ai/attributes/ModifiableAttributeMap	net/minecraft/world/entity/ai/attributes/AttributeMap	hand
+net/minecraft/world/entity/ai/attributes/ModifiableAttributeInstance	net/minecraft/world/entity/ai/attributes/AttributeInstance	hand
+net/minecraft/world/entity/ai/attributes/BaseAttribute	net/minecraft/world/entity/ai/attributes/Attribute	hand
+# tags: 1.15's wrappers (a tag by name) are the named tags of the 1.16-1.17 chain (Tags1171), one class per registry so new X.Wrapper(id) still works
+net/minecraft/tags/ItemTags$Wrapper	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyTagWrapper1152$Items	hand
+net/minecraft/tags/BlockTags$Wrapper	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyTagWrapper1152$Blocks	hand
+net/minecraft/tags/FluidTags$Wrapper	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyTagWrapper1152$Fluids	hand
+net/minecraft/tags/EntityTypeTags$Wrapper	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyTagWrapper1152$EntityTypes	hand
+net/minecraft/world/level/biome/Biome$SpawnerData	net/minecraft/world/level/biome/MobSpawnSettings$SpawnerData	hand
+# DataFixerUpper 2 (1.15) -> 4+ (1.16): the serialization types moved to com.mojang.serialization
+com/mojang/datafixers/Dynamic	com/mojang/serialization/Dynamic	hand
+com/mojang/datafixers/OptionalDynamic	com/mojang/serialization/OptionalDynamic	hand
+com/mojang/datafixers/types/DynamicOps	com/mojang/serialization/DynamicOps	hand
+com/mojang/datafixers/types/JsonOps	com/mojang/serialization/JsonOps	hand
+# 1.15's pooled mutable position (try-with-resources): a stand-in, each acquire makes a new one
+net/minecraft/core/BlockPos$PooledMutableBlockPos	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyPooledBlockPos1152	hand
+# 1.15's loot serializers (name and class; 1.16: types in a registry): stand-ins over the layer's JSON serializer (Loot1152)
+net/minecraft/world/level/storage/loot/predicates/LootItemCondition$Serializer	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyConditionSerializer1152	hand
+net/minecraft/world/level/storage/loot/functions/LootItemFunction$Serializer	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyFunctionSerializer1152	hand
+net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Serializer	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyConditionalFunctionSerializer1152	hand
+# 1.15's level storage (MCP SaveHandler): a stand-in answering the world's folder
+net/minecraft/world/level/storage/LevelStorage	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacyLevelStorage1152	hand
+# 1.15's SitGoal (1.16 SitWhenOrderedToGoal): a stand-in whose wantToSit sets the mob's order
+net/minecraft/world/entity/ai/goal/SitGoal	org/kylepitcock/legacyconnector/v1_15_2/migrate/LegacySitGoal1152	hand

@@ -25,7 +25,7 @@ public final class LegacyB173Cow extends Cow {
         legacy.prevX=xo;legacy.prevY=yo+legacy.standingEyeHeight;legacy.prevZ=zo;
         legacy.setPosition(getX(),getY()+legacy.standingEyeHeight,getZ());legacy.pitch=getXRot();legacy.prevPitch=xRotO;
         legacy.bodyYaw=yBodyRot;legacy.lastBodyYaw=yBodyRotO;legacy.yaw=getYHeadRot();legacy.prevYaw=yHeadRotO;
-        legacy.hurtTime=hurtTime;legacy.deathTime=deathTime;legacy.health=(int)Math.ceil(getHealth());legacy.age=tickCount;legacy.onGround=onGround();
+        legacy.hurtTime=hurtTime;legacy.deathTime=deathTime;legacy.health=(int)Math.ceil(getHealth());legacy.age=tickCount;legacy.onGround=onGround();legacy.mcc$readLastHurt(this);
         legacy.lastWalkAnimationSpeed=walkAnimation.speed(0);legacy.walkAnimationSpeed=walkAnimation.speed(1);legacy.walkAnimationProgress=walkAnimation.position(1);
         return legacy;
     }
@@ -51,14 +51,14 @@ public final class LegacyB173Cow extends Cow {
         if(legacy==null)return;
         legacy.setPositionAndAngles(getX(),getY(),getZ(),getYRot(),getXRot());
         legacy.velocityX=getDeltaMovement().x;legacy.velocityY=getDeltaMovement().y;legacy.velocityZ=getDeltaMovement().z;
-        legacy.health=(int)Math.ceil(getHealth());legacy.hurtTime=hurtTime;legacy.deathTime=deathTime;
+        legacy.health=(int)Math.ceil(getHealth());legacy.hurtTime=hurtTime;legacy.deathTime=deathTime;legacy.mcc$readLastHurt(this);
         legacy.onGround=onGround();legacy.fireTicks=getRemainingFireTicks();legacy.age=tickCount;
         legacy.despawnCounter=getNoActionTime();legacy.dead=isRemoved();
     }
     private void push(){
         if(!Float.isFinite(legacy.width)||!Float.isFinite(legacy.height)||legacy.width<0||legacy.height<0)throw new IllegalStateException("Invalid legacy mob dimensions");
         setPos(legacy.x,legacy.y,legacy.z);setYRot(legacy.yaw);setXRot(legacy.pitch);
-        setDeltaMovement(legacy.velocityX,legacy.velocityY,legacy.velocityZ);setHealth(legacy.health);setRemainingFireTicks(legacy.fireTicks);
+        setDeltaMovement(legacy.velocityX,legacy.velocityY,legacy.velocityZ);setHealth(legacy.health);legacy.mcc$writeLastHurt(this);setRemainingFireTicks(legacy.fireTicks);
         setNoActionTime(legacy.despawnCounter);
         entityData.set(WIDTH,legacy.width);entityData.set(HEIGHT,legacy.height);entityData.set(TEXTURE,legacy.mcc$texture()==null?"/mob/cow.png":legacy.mcc$texture());
         refreshDimensions();if(legacy.dead)discard();
@@ -132,7 +132,7 @@ public final class LegacyB173Cow extends Cow {
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);if(legacy==null)return;pull();
         if(tag.contains("betaWidth"))legacy.width=tag.getFloat("betaWidth");if(tag.contains("betaHeight"))legacy.height=tag.getFloat("betaHeight");
-        legacy.readNbt(NbtB173.fromModern(tag.getCompound("beta")));push();
+        if(tag.contains("beta"))legacy.readNbt(NbtB173.fromModern(tag.getCompound("beta")));push();
         if(tag.contains("betaTexture"))entityData.set(TEXTURE,tag.getString("betaTexture"));
     }
 }

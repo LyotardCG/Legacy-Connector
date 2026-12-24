@@ -1,0 +1,11 @@
+# 1.20.1 WolfModel.setColor(r, g, b) (B2 G3-1, c08efc5d6): 1.21.1's model takes one packed colour. Ars Elemental's dire wolf renderer
+# darkens the model while the wolf is wet (setColor(shade, shade, shade) around super.render, then white again); with no row the call was a no-op.
+# In the client the dire wolf's renderer draws it twice into a buffer source that reads the model's colour when the model asks for a buffer:
+# dry ffffff, wet bfbfbf (the 0.75 shade of a wolf that has not started shaking), white again afterwards.
+mods: 1.20.1 ars_elemental-1.20.1
+mods: 1.20.1 ars_nouveau-1.20.1
+mods: 1.20.1 curios-forge-5.14.1
+mods: 1.20.1 geckolib-forge-1.20.1
+mods: 1.20.1 Patchouli-1.20.1
+wait 40
+expect ^WOLF dry=ffffff wet=bfbfbf after=ffffff$ :: (function(){try{var E=Java.type('net.minecraft.world.entity.EntityType');var w=E.byString('ars_elemental:summon_direwolf').get().create(mc.level);w.moveTo(mc.player.getX()+2,mc.player.getY(),mc.player.getZ(),0,0);var r=mc.getEntityRenderDispatcher().getRenderer(w);var m=r.getModel();var cf=null;for(var k=m.getClass();k!=null&&cf==null;k=k.getSuperclass()){try{cf=k.getDeclaredField('color');}catch(e){}}cf.setAccessible(true);var VC=Java.type('com.mojang.blaze3d.vertex.VertexConsumer');var vc;vc=new (Java.extend(VC,{addVertex:function(a,b,c){return vc;},setColor:function(a,b,c,d){return vc;},setUv:function(a,b){return vc;},setUv1:function(a,b){return vc;},setUv2:function(a,b){return vc;},setNormal:function(a,b,c){return vc;}}))();var seen=[];var MBS=Java.type('net.minecraft.client.renderer.MultiBufferSource');var bs=new (Java.extend(MBS,{getBuffer:function(rt){seen.push(cf.getInt(m)&0xFFFFFF);return vc;}}))();var wf=Java.type('net.minecraft.world.entity.animal.Wolf').class.getDeclaredField('isWet');wf.setAccessible(true);var PS=Java.type('com.mojang.blaze3d.vertex.PoseStack');wf.setBoolean(w,false);r.render(w,0,0,new PS(),bs,15728880);var dry=seen.length?seen[0]:-1;seen=[];wf.setBoolean(w,true);r.render(w,0,0,new PS(),bs,15728880);var wet=seen.length?seen[0]:-1;var after=cf.getInt(m)&0xFFFFFF;return 'WOLF dry='+Java.type('java.lang.Integer').toHexString(dry)+' wet='+Java.type('java.lang.Integer').toHexString(wet)+' after='+Java.type('java.lang.Integer').toHexString(after);}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,15);k++){o+=' | '+st[k];}return o;}})()

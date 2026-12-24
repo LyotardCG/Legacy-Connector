@@ -135,6 +135,25 @@ class PalladiumMixinCompat1201Test implements Opcodes {
     }
 
     @Test
+    void scoreboardHandlerKeepsWorkingWhenTheGenericMigrationAlreadyMadeTheDisplayLookupStatic() {
+        ClassNode node = new ClassNode();
+        node.name = "net/threetag/palladium/mixin/ServerScoreboardMixin";
+        String oldSet = "(IL" + OBJECTIVE + ";" + CI + ")V";
+        MethodNode setDisplay = new MethodNode(ACC_PUBLIC, "setDisplayObjective", oldSet, null, null);
+        setDisplay.instructions.add(new VarInsnNode(ALOAD, 0));
+        setDisplay.instructions.add(new VarInsnNode(ILOAD, 1));
+        setDisplay.instructions.add(new MethodInsnNode(INVOKESTATIC,
+                "org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201", "getDisplayObjective",
+                "(Lnet/minecraft/world/scores/Scoreboard;I)L" + OBJECTIVE + ";", false));
+        setDisplay.instructions.add(new InsnNode(POP));
+        setDisplay.instructions.add(new InsnNode(RETURN));
+        node.methods.add(setDisplay);
+        PalladiumMixinCompat1201.apply(node);
+        assertTrue(hasCall(setDisplay, INVOKEVIRTUAL, "net/minecraft/world/scores/Scoreboard",
+                "getDisplayObjective", "(L" + SLOT + ";)L" + OBJECTIVE + ";"));
+    }
+
+    @Test
     void playerListScoreboardReplayUsesPlayerScoreEntriesAndTheNewScorePacket() {
         ClassNode node = new ClassNode();
         node.name = "net/threetag/palladium/mixin/PlayerListMixin";
@@ -212,6 +231,68 @@ class PalladiumMixinCompat1201Test implements Opcodes {
                 "(Ljava/lang/String;Ljava/lang/String;ILjava/util/Optional;Ljava/util/Optional;)V"));
         assertFalse(hasCall(handler, INVOKEVIRTUAL, LEGACY_SCORE, "getOwner", "()Ljava/lang/String;"));
         assertFalse(hasCall(handler, INVOKEVIRTUAL, LEGACY_SCORE, "getScore", "()I"));
+        assertEquals(0, PalladiumMixinCompat1201.apply(node),
+                "the already-migrated scoreboard replay must be idempotent");
+        assertClassCanBeSerialized(node);
+    }
+
+    @Test
+    void playerListScoreboardReplayAfterTheGenericScoreListingMigrationOnlyNeedsTheNewScorePacket() {
+        ClassNode node = new ClassNode();
+        node.name = "net/threetag/palladium/mixin/PlayerListMixin";
+        String handlerDesc = "(L" + SERVER_SCOREBOARD
+                + ";Lnet/minecraft/server/level/ServerPlayer;" + CI + ")V";
+        MethodNode handler = new MethodNode(ACC_PROTECTED, "updateEntireScoreboard",
+                handlerDesc, null, null);
+
+        String scoresDesc = "(L" + OBJECTIVE + ";)Ljava/util/Collection;";
+        handler.instructions.add(new VarInsnNode(ALOAD, 1));
+        handler.instructions.add(new VarInsnNode(ALOAD, 6));
+        handler.instructions.add(new MethodInsnNode(INVOKESTATIC,
+                "org/kylepitcock/legacyconnector/v1_20_1/migrate/MiddleCompat", "sortedScores",
+                "(Lnet/minecraft/world/scores/Scoreboard;L" + OBJECTIVE + ";)Ljava/util/Collection;", false));
+        handler.instructions.add(new VarInsnNode(ASTORE, 7));
+        handler.instructions.add(new VarInsnNode(ALOAD, 8));
+        handler.instructions.add(new TypeInsnNode(CHECKCAST, LEGACY_SCORE));
+        handler.instructions.add(new VarInsnNode(ASTORE, 8));
+
+        String oldPacketDesc = "(L" + SERVER_SCOREBOARD
+                + "$Method;Ljava/lang/String;Ljava/lang/String;I)V";
+        // Mirror the real mixin: the packet listener receiver is already on
+        // the operand stack when the packet object and constructor arguments are built.
+        handler.instructions.add(new VarInsnNode(ALOAD, 2));
+        handler.instructions.add(new FieldInsnNode(GETFIELD, "net/minecraft/server/level/ServerPlayer",
+                "connection", "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;"));
+        handler.instructions.add(new TypeInsnNode(NEW, SET_SCORE_PACKET));
+        handler.instructions.add(new InsnNode(DUP));
+        handler.instructions.add(new FieldInsnNode(GETSTATIC, SERVER_SCOREBOARD + "$Method",
+                "CHANGE", "L" + SERVER_SCOREBOARD + "$Method;"));
+        handler.instructions.add(new VarInsnNode(ALOAD, 6));
+        handler.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, OBJECTIVE,
+                "getName", "()Ljava/lang/String;", false));
+        handler.instructions.add(new VarInsnNode(ALOAD, 8));
+        handler.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, LEGACY_SCORE,
+                "getOwner", "()Ljava/lang/String;", false));
+        handler.instructions.add(new VarInsnNode(ALOAD, 8));
+        handler.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, LEGACY_SCORE,
+                "getScore", "()I", false));
+        handler.instructions.add(new MethodInsnNode(INVOKESPECIAL, SET_SCORE_PACKET,
+                "<init>", oldPacketDesc, false));
+        handler.instructions.add(new MethodInsnNode(INVOKEVIRTUAL,
+                "net/minecraft/server/network/ServerGamePacketListenerImpl", "send",
+                "(Lnet/minecraft/network/protocol/Packet;)V", false));
+        handler.instructions.add(new InsnNode(RETURN));
+        handler.maxLocals = 9;
+        handler.maxStack = 7;
+        node.methods.add(handler);
+
+        assertEquals(1, PalladiumMixinCompat1201.apply(node));
+
+        assertTrue(hasCall(handler, INVOKEVIRTUAL, LEGACY_SCORE, "getOwner", "()Ljava/lang/String;"));
+        assertTrue(hasCall(handler, INVOKEVIRTUAL, LEGACY_SCORE, "getScore", "()I"));
+        assertTrue(hasCall(handler, INVOKESTATIC, "java/util/Optional", "empty", "()Ljava/util/Optional;"));
+        assertTrue(hasCall(handler, INVOKESPECIAL, SET_SCORE_PACKET, "<init>",
+                "(Ljava/lang/String;Ljava/lang/String;ILjava/util/Optional;Ljava/util/Optional;)V"));
         assertEquals(0, PalladiumMixinCompat1201.apply(node),
                 "the already-migrated scoreboard replay must be idempotent");
         assertClassCanBeSerialized(node);
@@ -555,22 +636,21 @@ class PalladiumMixinCompat1201Test implements Opcodes {
         assertClassCanBeSerialized(node);
     }
 
+    /**
+     * The ModelPart.compile invoker is the generic reshape's (Mixin1201.reshapeBridgedInvoker, Mixin1201InvokerTypeMapTest): it re-declares the invoker and
+     * records the reshape, so the calls of the old descriptor (SodiumFixMixin) go through a bridge that packs the colour. Re-declaring it here first left
+     * those calls without a bridge (a soft link).
+     */
     @Test
-    void modelPartInvokerUsesTheNewPackedColorCompileSignature() {
+    void modelPartInvokerIsLeftToTheGenericReshape() {
         ClassNode node = new ClassNode();
         node.name = "net/threetag/palladium/mixin/client/ModelPartInvoker";
         String oldDesc = "(L" + POSE + "$Pose;L" + VERTEX + ";IIFFFF)V";
-        String newDesc = "(L" + POSE + "$Pose;L" + VERTEX + ";III)V";
         MethodNode method = new MethodNode(ACC_PUBLIC, "invokeCompile", oldDesc, null, null);
-        method.invisibleParameterAnnotations = parameterAnnotations(8, 7);
-        method.invisibleAnnotableParameterCount = 8;
         node.methods.add(method);
 
-        assertEquals(1, PalladiumMixinCompat1201.apply(node));
-        assertTrue(find(node, "invokeCompile", newDesc) != null);
-        assertNull(method.invisibleParameterAnnotations);
-        assertEquals(0, method.invisibleAnnotableParameterCount);
-        assertClassCanBeSerialized(node);
+        assertEquals(0, PalladiumMixinCompat1201.apply(node));
+        assertEquals(oldDesc, method.desc);
     }
 
     @Test

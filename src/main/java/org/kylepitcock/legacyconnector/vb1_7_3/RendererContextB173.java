@@ -86,6 +86,8 @@ public final class RendererContextB173 {
     private static int channel(float value){return Math.round(Math.max(0,Math.min(1,value))*255);}
     public static void bind(String path){var s=CURRENT.get();var texture=s.textures.apply(path);s.texture=texture==null?ResourceLocation.withDefaultNamespace("missingno"):texture;}
     public static int textureId(String path){var s=CURRENT.get();for(var entry:s.textureIds.entrySet())if(entry.getValue().equals(path))return entry.getKey();int id=s.textureIds.size()+1;s.textureIds.put(id,path);return id;}
+    /** Binds a texture by location (a raw texture's snapshot, {@link RawGlB173#snapshot}). */
+    public static void bind(ResourceLocation location){CURRENT.get().texture=location;}
     public static void bind(int id){var path=CURRENT.get().textureIds.get(id);if(path==null)throw new IllegalArgumentException("Unknown Beta model texture "+id);bind(path);}
     public static void item(legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity entity,legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){var s=CURRENT.get();s.extras.item(entity,stack,matrix(),style());}
     public static void text(String text,float x,float y,int argb,boolean shadow){var s=CURRENT.get();s.extras.text(text,x,y,argb,shadow,matrix(),style());}

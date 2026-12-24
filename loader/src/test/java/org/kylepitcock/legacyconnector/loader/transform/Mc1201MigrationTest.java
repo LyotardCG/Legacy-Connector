@@ -89,6 +89,39 @@ class Mc1201MigrationTest implements Opcodes {
         assertNull(findDeclared(server, "location", desc), "its subclass inherits it");
     }
 
+    /**
+     * Forbidden Arcanus: {@code ItemPredicate.register(id, ModifierItemPredicate::fromJson)}, its own static method in a class extending ItemPredicate. The
+     * handle stays the mod's; redirected to the vanilla {@code fromJson} helper, the registered factory called the helper, which called the factory again
+     * (StackOverflowError when an advancement was read).
+     */
+    @Test
+    void aHandleToAModsOwnStaticMethodWithAMinecraftNameStaysTheMods() {
+        String pred = "net/minecraft/advancements/critereon/ItemPredicate";
+        String desc = "(Lcom/google/gson/JsonElement;)L" + pred + ";";
+        ClassNode own = cls("test/ModifierItemPredicate", pred);
+        MethodNode fromJson = method(own, ACC_PUBLIC | ACC_STATIC, "fromJson", desc);
+        fromJson.instructions.add(new InsnNode(ACONST_NULL));
+        fromJson.instructions.add(new InsnNode(ARETURN));
+        ClassNode setup = cls("test/CommonSetup", "java/lang/Object");
+        MethodNode m = method(setup, ACC_PUBLIC | ACC_STATIC, "init", "()V");
+        org.objectweb.asm.Handle bsm = new org.objectweb.asm.Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        var indy = new org.objectweb.asm.tree.InvokeDynamicInsnNode("apply", "()Ljava/util/function/Function;", bsm,
+                org.objectweb.asm.Type.getType("(Ljava/lang/Object;)Ljava/lang/Object;"), new org.objectweb.asm.Handle(H_INVOKESTATIC, own.name, "fromJson", desc, false),
+                org.objectweb.asm.Type.getType(desc));
+        // ItemPredicate.register(null, ModifierItemPredicate::fromJson), as the mod's setup does
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(indy);
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, pred, "register", "(Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Function;)V", false));
+        m.instructions.add(new InsnNode(RETURN));
+
+        apply(setup, own);
+
+        org.objectweb.asm.Handle impl = (org.objectweb.asm.Handle) indy.bsmArgs[1];
+        assertEquals(own.name, impl.getOwner(), "the mod's own fromJson, not the vanilla helper");
+        assertEquals("fromJson", impl.getName());
+    }
+
     private static Mc1201Migration.Counts apply(ClassNode... nodes) {
         Mc1201Hierarchy h = new Mc1201Hierarchy();
         for (ClassNode n : nodes) h.add(n);
@@ -166,6 +199,75 @@ class Mc1201MigrationTest implements Opcodes {
         assertNull(findDeclared(recipe, "getResultItem", shaped), "the class inherits the default");
     }
 
+    /**
+     * A 1.18.2 mod interface over BakedModel whose default {@code getQuads(state, side, rand, data)} picks the model's key from the model data (Immersive
+     * Engineering's cache key models): the interface gets the 1.21.1 five-argument default through Render1182 and extends the marker it calls through, so
+     * the game's call reaches the data form instead of NeoForge's three-argument default with empty data. The implementing class inherits it.
+     */
+    @Test
+    void a1182ModelInterfaceWithADefaultDataGetQuadsGetsThe1211Default() {
+        String baked = "net/minecraft/client/resources/model/BakedModel";
+        String head = "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;";
+        String md = "Lnet/neoforged/neoforge/client/model/data/ModelData;";
+        String old = "(" + head + "Ljava/util/Random;" + md + ")Ljava/util/List;";
+        String shaped = "(" + head + "Lnet/minecraft/util/RandomSource;" + md + "Lnet/minecraft/client/renderer/RenderType;)Ljava/util/List;";
+        ClassNode itf = cls("mod/ICacheKeyProvider", "java/lang/Object");
+        itf.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        itf.interfaces.add(baked);
+        MethodNode def = method(itf, ACC_PUBLIC, "getQuads", old);
+        def.instructions.add(new InsnNode(ACONST_NULL));
+        def.instructions.add(new InsnNode(ARETURN));
+        def.maxStack = 1;
+        def.maxLocals = 5;
+        ClassNode model = cls("mod/GeneralModel", "java/lang/Object");
+        model.interfaces.add(itf.name);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(itf);
+        h.add(model);
+        Mc1201Tables t = Mc1201Tables.forSource("1.18.2");
+        Mc1201Migration.apply(itf, h, t);
+        Mc1201Migration.apply(model, h, t);
+
+        MethodNode bridge = findDeclared(itf, "getQuads", shaped);
+        assertNotNull(bridge, "the interface gets the 1.21.1-shaped default");
+        assertEquals(0, bridge.access & ACC_ABSTRACT);
+        assertNotNull(find(bridge, "org/kylepitcock/legacyconnector/v1_18_2/migrate/Render1182", "getQuads"));
+        assertTrue(itf.interfaces.contains("org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyQuads1182"), "the interface extends the marker");
+        assertNull(findDeclared(model, "getQuads", shaped), "the class inherits the default");
+    }
+
+    /**
+     * Forge 37-47 models declare {@code useAmbientOcclusion(state)} (and from Forge 41 {@code useAmbientOcclusion(state, renderType)}); 1.21.1 asks
+     * {@code useAmbientOcclusion(state, data, renderType)}. A 1.18.2 and a 1.20.1 model each get exactly one such bridge, through AmbientOcclusionClient1201.
+     */
+    @Test
+    void forge37To47AmbientOcclusionOverridesAnswerThe1211Method() {
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String shaped = "(" + state + "Lnet/neoforged/neoforge/client/model/data/ModelData;Lnet/minecraft/client/renderer/RenderType;)Lnet/neoforged/neoforge/common/util/TriState;";
+        for (String source : List.of("1.18.2", "1.20.1")) {
+            ClassNode model = cls("mod/CompositeModel", "java/lang/Object");
+            model.interfaces.add("net/minecraft/client/resources/model/BakedModel");
+            MethodNode byState = method(model, ACC_PUBLIC, "useAmbientOcclusion", "(" + state + ")Z");
+            byState.instructions.add(new InsnNode(ICONST_0));
+            byState.instructions.add(new InsnNode(IRETURN));
+            byState.maxStack = 1;
+            byState.maxLocals = 2;
+            MethodNode byType = method(model, ACC_PUBLIC, "useAmbientOcclusion", "(" + state + "Lnet/minecraft/client/renderer/RenderType;)Z");
+            byType.instructions.add(new InsnNode(ICONST_1));
+            byType.instructions.add(new InsnNode(IRETURN));
+            byType.maxStack = 1;
+            byType.maxLocals = 3;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(model);
+            Mc1201Migration.apply(model, h, Mc1201Tables.forSource(source));
+            long bridges = model.methods.stream().filter(m -> m.name.equals("useAmbientOcclusion") && m.desc.equals(shaped)).count();
+            assertEquals(1, bridges, source);
+            MethodNode bridge = findDeclared(model, "useAmbientOcclusion", shaped);
+            assertNotNull(find(bridge, "org/kylepitcock/legacyconnector/v1_20_1/migrate/AmbientOcclusionClient1201", "useAmbientOcclusion"), source);
+            assertTrue(model.interfaces.contains("org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyAmbientOcclusionClient1201"), source);
+        }
+    }
+
     private static MethodInsnNode specialCall(MethodNode m, String owner) {
         for (AbstractInsnNode in : m.instructions) {
             if (in instanceof MethodInsnNode c && c.getOpcode() == INVOKESPECIAL && c.owner.equals(owner)) return c;
@@ -191,6 +293,33 @@ class Mc1201MigrationTest implements Opcodes {
 
         apply(id, user);
         assertEquals(own, reference.bsmArgs[1]);
+    }
+
+    /** Forge's DyeColor.getColor(ItemStack) also read the colour dye tags; NeoForge's answers only for DyeItems: direct calls and method references go to the helper. */
+    @Test
+    void dyeColorOfAStackKeepsForgesTagLookup() {
+        String dye = "net/minecraft/world/item/DyeColor";
+        String desc = "(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/DyeColor;";
+        ClassNode user = cls("test/DyeUser", "java/lang/Object");
+        MethodNode direct = method(user, ACC_STATIC, "direct", desc);
+        direct.instructions.add(new VarInsnNode(ALOAD, 0));
+        direct.instructions.add(new MethodInsnNode(INVOKESTATIC, dye, "getColor", desc, false));
+        direct.instructions.add(new InsnNode(ARETURN));
+        direct.maxLocals = 1;
+        MethodNode make = method(user, ACC_STATIC, "make", "()Ljava/util/function/Function;");
+        Handle bootstrap = new Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        InvokeDynamicInsnNode reference = new InvokeDynamicInsnNode("apply", make.desc, bootstrap,
+                Type.getMethodType("(Ljava/lang/Object;)Ljava/lang/Object;"), new Handle(H_INVOKESTATIC, dye, "getColor", desc, false), Type.getMethodType(desc));
+        make.instructions.add(reference);
+        make.instructions.add(new InsnNode(ARETURN));
+
+        apply(user);
+
+        assertEquals(INVOKESTATIC, find(direct, MIGRATE + "MiscCompat", "dyeColorOf").getOpcode());
+        Handle target = (Handle) reference.bsmArgs[1];
+        assertEquals("dyeColorOf", target.getName(), "the method reference points at the helper");
+        assertEquals(MIGRATE + "MiscCompat", target.getOwner());
     }
 
     @Test
@@ -294,6 +423,81 @@ class Mc1201MigrationTest implements Opcodes {
                 "(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;" + state + ")L" + STACK + ";");
         assertEquals(INVOKESTATIC, find(bridge, marks, "forward").getOpcode());
         assertEquals(INVOKESPECIAL, find(bridge, block, "getCloneItemStack").getOpcode());
+    }
+
+    /**
+     * A mod block's old {@code getBeaconColorMultiplier} (floats) gets the 1.21.1 method (an ARGB Integer) that calls it; its super call answers the
+     * default (no tint) without going through the bridge again; another class's call of the old method reaches the block through the new one.
+     */
+    @Test
+    void beaconColorOverrideIsBridgedAndItsSuperCallAnswersTheDefault() {
+        String block = "net/minecraft/world/level/block/Block";
+        String old = "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)[F";
+        ClassNode node = cls("test/GlassBlock", block);
+        MethodNode color = method(node, ACC_PUBLIC, "getBeaconColorMultiplier", old);
+        color.instructions.add(new VarInsnNode(ALOAD, 0));
+        color.instructions.add(new VarInsnNode(ALOAD, 1));
+        color.instructions.add(new VarInsnNode(ALOAD, 2));
+        color.instructions.add(new VarInsnNode(ALOAD, 3));
+        color.instructions.add(new VarInsnNode(ALOAD, 4));
+        color.instructions.add(new MethodInsnNode(INVOKESPECIAL, block, "getBeaconColorMultiplier", old, false));
+        color.instructions.add(new InsnNode(ARETURN));
+        ClassNode user = cls("test/Beam", "java/lang/Object");
+        MethodNode ask = method(user, ACC_PUBLIC | ACC_STATIC, "ask", "(L" + block + ";)[F");
+        ask.instructions.add(new VarInsnNode(ALOAD, 0));
+        ask.instructions.add(new InsnNode(ACONST_NULL));
+        ask.instructions.add(new InsnNode(ACONST_NULL));
+        ask.instructions.add(new InsnNode(ACONST_NULL));
+        ask.instructions.add(new InsnNode(ACONST_NULL));
+        ask.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, block, "getBeaconColorMultiplier", old, false));
+        ask.instructions.add(new InsnNode(ARETURN));
+
+        apply(node);
+        apply(user);
+
+        MethodNode bridge = findDeclared(node, "getBeaconColorMultiplier", old.substring(0, old.length() - 2) + "Ljava/lang/Integer;");
+        assertEquals(INVOKESTATIC, find(bridge, MIGRATE + "RemovedCalls1201", "beaconColorInt").getOpcode());
+        assertNull(find(color, block, "getBeaconColorMultiplier"), "the super call does not reach the bridge");
+        assertEquals(INVOKESTATIC, find(color, MIGRATE + "RemovedCalls1201", "superBeaconColorMultiplier").getOpcode());
+        assertEquals(INVOKESTATIC, find(ask, MIGRATE + "RemovedCalls1201", "getBeaconColorMultiplier").getOpcode());
+    }
+
+    /** A renderer's own (virtual) call of the old {@code setupRotations} keeps the call with 1.21.1's added scale (1, as 1.20.1 had no entity scale). */
+    @Test
+    void virtualSetupRotationsCallGetsTheScaleArgument() {
+        String renderer = "net/minecraft/client/renderer/entity/LivingEntityRenderer";
+        String old = "(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V";
+        ClassNode node = cls("test/BossRenderer", renderer);
+        MethodNode draw = method(node, ACC_PUBLIC, "draw", "(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;)V");
+        draw.instructions.add(new VarInsnNode(ALOAD, 0));
+        draw.instructions.add(new VarInsnNode(ALOAD, 1));
+        draw.instructions.add(new VarInsnNode(ALOAD, 2));
+        draw.instructions.add(new InsnNode(FCONST_0));
+        draw.instructions.add(new InsnNode(FCONST_0));
+        draw.instructions.add(new InsnNode(FCONST_1));
+        draw.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "test/BossRenderer", "setupRotations", old, false));
+        draw.instructions.add(new InsnNode(RETURN));
+
+        apply(node);
+
+        MethodInsnNode call = find(draw, "test/BossRenderer", "setupRotations");
+        assertEquals(INVOKEVIRTUAL, call.getOpcode());
+        assertEquals("(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", call.desc);
+        assertEquals(INVOKESTATIC, find(draw, MIGRATE + "RoundCompat", "defaultScale").getOpcode());
+    }
+
+    @Test
+    void legacyTextColorFromRgbKeepsTheHighByte() {
+        // up to 1.20.1 a TextColor kept the whole int (a mod's #AARRGGBB tooltip colour kept its alpha); 1.21.1 masks it to 24 bits
+        ClassNode node = cls("test/Colors", "java/lang/Object");
+        MethodNode m = method(node, ACC_PUBLIC | ACC_STATIC, "parse", "(I)Lnet/minecraft/network/chat/TextColor;");
+        m.instructions.add(new VarInsnNode(ILOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "net/minecraft/network/chat/TextColor", "fromRgb", "(I)Lnet/minecraft/network/chat/TextColor;", false));
+        m.instructions.add(new InsnNode(ARETURN));
+        apply(node);
+        MethodInsnNode call = find(m, MIGRATE + "RoundCompat", "fromRgb");
+        assertNotNull(call);
+        assertEquals("(I)Lnet/minecraft/network/chat/TextColor;", call.desc);
     }
 
     @Test
@@ -538,6 +742,50 @@ class Mc1201MigrationTest implements Opcodes {
         for (AbstractInsnNode in : m.instructions) assertFalse(in instanceof TypeInsnNode, "NEW and DUP are gone");
     }
 
+    /** 1.19.2's seven-argument {@code new LootContext(...)} (a recipe viewer rolling mob loot) becomes the stage C factory over {@code LootParams}. */
+    @Test
+    void lootContextConstructorBecomesTheStagedFactory() {
+        String ctx = "net/minecraft/world/level/storage/loot/LootContext";
+        String desc = "(Lnet/minecraft/util/RandomSource;FLnet/minecraft/server/level/ServerLevel;Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/Map;Ljava/util/Map;)V";
+        ClassNode c = cls("test/LootRoller", "java/lang/Object");
+        MethodNode m = method(c, ACC_PUBLIC | ACC_STATIC, "roll", "()L" + ctx + ";");
+        m.instructions.add(new TypeInsnNode(NEW, ctx));
+        m.instructions.add(new InsnNode(DUP));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(FCONST_0));
+        for (int i = 0; i < 5; i++) m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKESPECIAL, ctx, "<init>", desc, false));
+        m.instructions.add(new InsnNode(ARETURN));
+        Mc1201Migration.apply(c, hierarchy(c), Mc1201Tables.forSource("1.19.2"));
+        MethodInsnNode call = find(m, "org/kylepitcock/legacyconnector/v1_19_2/migrate/Loot1192", "newContext");
+        assertNotNull(call, "the constructor goes to the factory");
+        assertEquals(desc.replace(")V", ")L" + ctx + ";"), call.desc);
+        for (AbstractInsnNode in : m.instructions) assertFalse(in instanceof TypeInsnNode, "NEW and DUP are gone");
+    }
+
+    /** A subclass of {@code LootContext} calling the 1.19.2 constructor as its super call extends the stand-in, and the super call stays a super call. */
+    @Test
+    void lootContextSubclassExtendsTheStandIn() {
+        String ctx = "net/minecraft/world/level/storage/loot/LootContext";
+        String standIn = "org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyLootContext1192";
+        String desc = "(Lnet/minecraft/util/RandomSource;FLnet/minecraft/server/level/ServerLevel;Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/Map;Ljava/util/Map;)V";
+        ClassNode c = cls("test/RandomContext", ctx);
+        MethodNode m = method(c, ACC_PUBLIC, "<init>", "()V");
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(FCONST_0));
+        for (int i = 0; i < 5; i++) m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKESPECIAL, ctx, "<init>", desc, false));
+        m.instructions.add(new InsnNode(RETURN));
+        Mc1201Migration.apply(c, hierarchy(c), Mc1201Tables.forSource("1.19.2"));
+        assertEquals(standIn, c.superName);
+        MethodInsnNode sup = specialCall(m, standIn);
+        assertNotNull(sup, "the super call goes to the stand-in's constructor");
+        assertEquals("<init>", sup.name);
+        assertEquals(desc, sup.desc);
+        assertNull(find(m, "org/kylepitcock/legacyconnector/v1_19_2/migrate/Loot1192", "newContext"), "no factory call in a constructor");
+    }
+
     /** LibX: {@code getClass().getAnnotation(Mod.class)} on a translated mod class goes to the helper that also asks the generated entry class. */
     @Test
     void annotationLookupsGoThroughTheModEntryHelper() {
@@ -697,6 +945,62 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void damageSourceSubclassWithTheMessageIdConstructorExtendsTheStandIn() {
+        // a 1.19.2 source subclass made in a static field while the mod loads: the stand-in looks its type up per use, so a damage packet sends a
+        // registered type instead of the unregistered one fixed before any world existed
+        String source = "net/minecraft/world/damagesource/DamageSource";
+        String standIn = "org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyDamageSource1192";
+        String desc = "(Ljava/lang/String;)V";
+        ClassNode c = cls("test/ExcludedSource", source);
+        MethodNode init = method(c, ACC_PUBLIC, "<init>", desc);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, source, "<init>", desc, false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxLocals = 2;
+        init.maxStack = 2;
+        // the mod's own builder override calling super.bypassArmor(): the super call stays a super call, on the stand-in
+        String builderDesc = "()L" + source + ";";
+        MethodNode override = method(c, ACC_PUBLIC, "bypassArmor", builderDesc);
+        override.instructions.add(new VarInsnNode(ALOAD, 0));
+        override.instructions.add(new MethodInsnNode(INVOKESPECIAL, source, "bypassArmor", builderDesc, false));
+        override.instructions.add(new InsnNode(ARETURN));
+        override.maxLocals = 1;
+        override.maxStack = 1;
+        apply(c);
+        assertEquals(standIn, c.superName);
+        assertNotNull(find(init, standIn, "<init>"));
+        MethodInsnNode superCall = find(override, standIn, "bypassArmor");
+        assertNotNull(superCall, "super.bypassArmor() goes to the stand-in");
+        assertEquals(INVOKESPECIAL, superCall.getOpcode());
+
+        // with the 1.19.2 rows (stage C: DamageSource.bypassArmor has a static row), the super call still keeps no row
+        ClassNode staged = cls("test/StagedSource", source);
+        MethodNode stagedInit = method(staged, ACC_PUBLIC, "<init>", "(Ljava/lang/String;)V");
+        stagedInit.instructions.add(new VarInsnNode(ALOAD, 0));
+        stagedInit.instructions.add(new VarInsnNode(ALOAD, 1));
+        stagedInit.instructions.add(new MethodInsnNode(INVOKESPECIAL, source, "<init>", "(Ljava/lang/String;)V", false));
+        stagedInit.instructions.add(new InsnNode(RETURN));
+        stagedInit.maxLocals = 2;
+        stagedInit.maxStack = 2;
+        MethodNode stagedOverride = method(staged, ACC_PUBLIC, "bypassArmor", "()Ltest/StagedSource;");
+        stagedOverride.instructions.add(new VarInsnNode(ALOAD, 0));
+        stagedOverride.instructions.add(new MethodInsnNode(INVOKESPECIAL, source, "bypassArmor", builderDesc, false));
+        stagedOverride.instructions.add(new InsnNode(POP));
+        stagedOverride.instructions.add(new VarInsnNode(ALOAD, 0));
+        stagedOverride.instructions.add(new InsnNode(ARETURN));
+        stagedOverride.maxLocals = 1;
+        stagedOverride.maxStack = 1;
+        Mc1201Migration.apply(staged, hierarchy(staged), Mc1201Tables.forSource("1.19.2"));
+        MethodInsnNode stagedSuper = find(stagedOverride, standIn, "bypassArmor");
+        assertNotNull(stagedSuper, "the staged super call still names the stand-in");
+        assertEquals(INVOKESPECIAL, stagedSuper.getOpcode());
+        for (var in : stagedOverride.instructions) {
+            assertFalse(in instanceof MethodInsnNode call && call.getOpcode() == INVOKESTATIC, "no static row replaced the super call");
+        }
+    }
+
+    @Test
     void biomeSourceSubclassWithTheStreamConstructorExtendsTheStandIn() {
         String source = "net/minecraft/world/level/biome/BiomeSource";
         String standIn = MIGRATE + "LegacyBiomeSource";
@@ -729,8 +1033,12 @@ class Mc1201MigrationTest implements Opcodes {
         assertEquals(source, modern.superName);
     }
 
+    /**
+     * {@code new AABB(BlockPos, BlockPos)} keeps its constructor call with the six coordinates 1.20.1 took from the corners ({@code =args}), so a subclass's
+     * super call (Titanium's {@code IndexedAxisAlignedBB}) is rewritten the same way as a plain {@code new}.
+     */
     @Test
-    void legacyAabbBlockPosConstructorBecomesCompatFactoryCall() {
+    void legacyAabbBlockPosConstructorTakesTheCornersCoordinatesAlsoInASuperCall() {
         String pos = "net/minecraft/core/BlockPos";
         String aabb = "net/minecraft/world/phys/AABB";
         String constructor = "(L" + pos + ";L" + pos + ";)V";
@@ -744,19 +1052,47 @@ class Mc1201MigrationTest implements Opcodes {
         m.instructions.add(new MethodInsnNode(INVOKESPECIAL, aabb, "<init>", constructor, false));
         m.instructions.add(new InsnNode(ARETURN));
 
-        assertEquals(1, apply(c).constructors);
+        ClassNode sub = cls("test/IndexedBox", aabb);
+        MethodNode init = method(sub, ACC_PUBLIC, "<init>", constructor);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new VarInsnNode(ALOAD, 2));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, aabb, "<init>", constructor, false));
+        init.instructions.add(new InsnNode(RETURN));
 
-        MethodInsnNode factory = find(m, MIGRATE + "MiscCompat", "newAabb");
-        assertNotNull(factory);
-        assertEquals(INVOKESTATIC, factory.getOpcode());
-        assertEquals("(L" + pos + ";L" + pos + ";)L" + aabb + ";", factory.desc);
-        assertNull(find(m, aabb, "<init>"), "the removed target constructor must not remain");
-        for (AbstractInsnNode in : m.instructions) {
-            if (in instanceof TypeInsnNode type && type.getOpcode() == NEW) {
-                assertFalse(type.desc.equals(aabb), "the AABB allocation is replaced by the factory call");
-            }
+        apply(c);
+        apply(sub);
+        for (MethodNode x : List.of(m, init)) {
+            MethodInsnNode ctor = find(x, aabb, "<init>");
+            assertNotNull(ctor);
+            assertEquals("(DDDDDD)V", ctor.desc);
+            assertNotNull(find(x, MIGRATE + "RemovedCalls1201", "blockX"));
+            assertNotNull(find(x, MIGRATE + "RemovedCalls1201", "blockZ"));
         }
         verify(c);
+    }
+
+    /** GeckoLib 4.9's armor bone getters take the renderer's model: {@code getLeftArmBone()} is {@code getLeftArmBone(getGeoModel())} ({@code =args this>getter}). */
+    @Test
+    void armorBoneGetterTakesTheRenderersOwnModel() {
+        String renderer = "software/bernie/geckolib/renderer/GeoArmorRenderer";
+        String bone = "Lsoftware/bernie/geckolib/cache/object/GeoBone;";
+        ClassNode c = cls("test/ArmorBones", renderer);
+        MethodNode m = method(c, ACC_PUBLIC, "arm", "()" + bone);
+        m.instructions.add(new VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, renderer, "getLeftArmBone", "()" + bone, false));
+        m.instructions.add(new InsnNode(ARETURN));
+        m.maxLocals = 1;
+        m.maxStack = 1;
+
+        apply(c);
+        MethodInsnNode call = find(m, renderer, "getLeftArmBone");
+        assertNotNull(call);
+        assertEquals("(Lsoftware/bernie/geckolib/model/GeoModel;)" + bone, call.desc);
+        MethodInsnNode model = find(m, renderer, "getGeoModel");
+        assertNotNull(model, "the model comes from the receiver");
+        assertEquals("()Lsoftware/bernie/geckolib/model/GeoModel;", model.desc);
+        assertEquals(DUP, model.getPrevious().getOpcode());
     }
 
     @Test
@@ -1060,6 +1396,196 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     /**
+     * ATM7 pack run: Refined Storage's cover tooltip casts {@code item.getName(stack)} to 1.18.2's BaseComponent (the stand-in LegacyBaseComponent1182);
+     * the game's component is a plain MutableComponent, so the cast failed. As a value type the stand-in becomes MutableComponent: the cast, instanceof
+     * (every mutable component was a BaseComponent), the call of withStyle (virtual, on MutableComponent), plainCopy() answering the old class, and the
+     * mod's own method descriptors. A mod component still extends the stand-in and calls its constructor, and a layer helper keeps its descriptor.
+     */
+    @Test
+    void baseComponentAsAValueTypeIsMutableComponent() {
+        String base = "org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182";
+        String mc = "net/minecraft/network/chat/MutableComponent";
+        String layer = "org/kylepitcock/legacyconnector/v1_16_5/migrate/LinkGaps1165";
+        String layerDesc = "(Lnet/minecraft/commands/CommandSource;Ljava/lang/String;[Ljava/lang/Object;)L" + base + ";";
+        ClassNode c = cls("test/Cover", "java/lang/Object");
+        MethodNode tip = method(c, ACC_PUBLIC | ACC_STATIC, "name", "(Lnet/minecraft/network/chat/Component;)L" + base + ";");
+        tip.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        tip.instructions.add(new TypeInsnNode(INSTANCEOF, base));
+        tip.instructions.add(new InsnNode(POP));
+        tip.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        tip.instructions.add(new TypeInsnNode(CHECKCAST, base));
+        tip.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "net/minecraft/ChatFormatting", "GRAY", "Lnet/minecraft/ChatFormatting;"));
+        tip.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, base, "withStyle", "(Lnet/minecraft/ChatFormatting;)L" + mc + ";", false));
+        tip.instructions.add(new InsnNode(POP));
+        tip.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        tip.instructions.add(new TypeInsnNode(CHECKCAST, base));
+        tip.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, base, "plainCopy", "()L" + base + ";", false));
+        tip.instructions.add(new InsnNode(POP));
+        tip.instructions.add(new InsnNode(ACONST_NULL));
+        tip.instructions.add(new InsnNode(ACONST_NULL));
+        tip.instructions.add(new InsnNode(ACONST_NULL));
+        tip.instructions.add(new MethodInsnNode(INVOKESTATIC, layer, "componentTranslation", layerDesc, false));
+        tip.instructions.add(new InsnNode(ARETURN));
+        tip.maxStack = 3;
+        tip.maxLocals = 1;
+        ClassNode own = cls("test/OwnComponent", base);
+        MethodNode init = method(own, ACC_PUBLIC, "<init>", "()V");
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, base, "<init>", "()V", false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxStack = 1;
+        init.maxLocals = 1;
+        MethodNode copy = method(own, ACC_PUBLIC, "plainCopy", "()L" + base + ";");
+        copy.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        copy.instructions.add(new MethodInsnNode(INVOKESPECIAL, base, "plainCopy", "()L" + base + ";", false));
+        copy.instructions.add(new InsnNode(ARETURN));
+        copy.maxStack = 1;
+        copy.maxLocals = 1;
+        Mc1201Hierarchy h = hierarchy(c, own);
+
+        assertTrue(WidenedTypes.apply(c, "1.18.2", h) > 0);
+        WidenedTypes.apply(own, "1.18.2", h);
+
+        assertEquals("(Lnet/minecraft/network/chat/Component;)L" + mc + ";", tip.desc);
+        List<String> seen = new java.util.ArrayList<>();
+        for (var in : tip.instructions) {
+            if (in instanceof TypeInsnNode t) seen.add((t.getOpcode() == INSTANCEOF ? "instanceof " : "cast ") + t.desc);
+            if (in instanceof MethodInsnNode m) seen.add(m.getOpcode() + " " + m.owner + "." + m.name + m.desc);
+        }
+        assertEquals(List.of("instanceof " + mc, "cast " + mc, INVOKEVIRTUAL + " " + mc + ".withStyle(Lnet/minecraft/ChatFormatting;)L" + mc + ";",
+                "cast " + mc, INVOKEVIRTUAL + " " + mc + ".plainCopy()L" + mc + ";", INVOKESTATIC + " " + layer + ".componentTranslation" + layerDesc), seen);
+        assertEquals(base, own.superName, "a mod component still extends the stand-in");
+        MethodInsnNode superInit = find(init, base, "<init>");
+        assertEquals(INVOKESPECIAL, superInit.getOpcode());
+        assertEquals("()L" + mc + ";", copy.desc, "the mod's plainCopy overrides 1.21.1's");
+        verify(c);
+    }
+
+    /**
+     * 1.16.5 VoxelMap's EntityMeshBuilder: fields of 1.16's GenericHeadModel (SkullModel) and a method answering it hand back a DragonHeadModel, which
+     * 1.21.1 derives from SkullModelBase: the verifier rejected the class. As a value type SkullModel becomes SkullModelBase (field, return, the
+     * renderToBuffer call, a cast); new, the constructor call and instanceof keep SkullModel.
+     */
+    @Test
+    void genericHeadModelAsAValueTypeIsSkullModelBase() {
+        String skull = "net/minecraft/client/model/SkullModel";
+        String base = "net/minecraft/client/model/SkullModelBase";
+        String draw = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V";
+        ClassNode c = cls("test/Meshes", "java/lang/Object");
+        c.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "head", "L" + skull + ";", null, null));
+        MethodNode pick = method(c, ACC_PRIVATE, "pick", "(Ljava/lang/Object;)L" + skull + ";");
+        pick.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        pick.instructions.add(new TypeInsnNode(INSTANCEOF, skull));
+        pick.instructions.add(new InsnNode(POP));
+        pick.instructions.add(new TypeInsnNode(NEW, skull));
+        pick.instructions.add(new InsnNode(DUP));
+        pick.instructions.add(new InsnNode(ACONST_NULL));
+        pick.instructions.add(new MethodInsnNode(INVOKESPECIAL, skull, "<init>", "(Lnet/minecraft/client/model/geom/ModelPart;)V", false));
+        pick.instructions.add(new InsnNode(POP));
+        pick.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        pick.instructions.add(new TypeInsnNode(CHECKCAST, skull));
+        pick.instructions.add(new InsnNode(ARETURN));
+        MethodNode use = method(c, ACC_PRIVATE, "use", "()V");
+        use.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        use.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, "test/Meshes", "head", "L" + skull + ";"));
+        for (int i = 0; i < 2; i++) use.instructions.add(new InsnNode(ACONST_NULL));
+        for (int i = 0; i < 3; i++) use.instructions.add(new InsnNode(ICONST_0));
+        use.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, skull, "renderToBuffer", draw, false));
+        use.instructions.add(new InsnNode(RETURN));
+        Mc1201Hierarchy h = hierarchy(c);
+        org.junit.jupiter.api.Assumptions.assumeTrue(McMembers1201.get(base) != null, "mc-members.index.gz not on the test classpath");
+
+        assertTrue(WidenedTypes.apply(c, "1.16.5", h) > 0);
+
+        assertEquals("L" + base + ";", c.fields.get(0).desc);
+        assertEquals("(Ljava/lang/Object;)L" + base + ";", pick.desc);
+        List<String> seen = new java.util.ArrayList<>();
+        for (MethodNode m : List.of(pick, use)) for (var in : m.instructions) {
+            if (in instanceof TypeInsnNode t) seen.add((t.getOpcode() == INSTANCEOF ? "instanceof " : t.getOpcode() == NEW ? "new " : "cast ") + t.desc);
+            if (in instanceof MethodInsnNode m2) seen.add(m2.getOpcode() + " " + m2.owner + "." + m2.name + (m2.itf ? " itf" : ""));
+            if (in instanceof org.objectweb.asm.tree.FieldInsnNode f) seen.add("field " + f.desc);
+        }
+        assertEquals(List.of("instanceof " + skull, "new " + skull, INVOKESPECIAL + " " + skull + ".<init>", "cast " + base,
+                "field L" + base + ";", INVOKEVIRTUAL + " " + base + ".renderToBuffer"), seen);
+    }
+
+    /**
+     * gaps1165-client: JourneyMap casts a tropical fish renderer's model to 1.16's SegmentedModel (ListModel) and asks its parts; 1.21.1's fish models
+     * are hierarchical, so the cast failed and the icon was missing. The value type becomes EntityModel, a member EntityModel has stays a virtual call
+     * on it, a member only ListModel has goes to ListModelCalls1165 (any receiver), and instanceof keeps ListModel.
+     */
+    @Test
+    void segmentedModelAsAValueTypeIsEntityModelWithHelperCalls() {
+        String list = "net/minecraft/client/model/ListModel";
+        String entity = "net/minecraft/client/model/EntityModel";
+        String helper = "org/kylepitcock/legacyconnector/v1_16_5/client/ListModelCalls1165";
+        ClassNode c = cls("test/Icons", "java/lang/Object");
+        MethodNode icon = method(c, ACC_PRIVATE | ACC_STATIC, "icon", "(Ljava/lang/Object;)Ljava/lang/Iterable;");
+        icon.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        icon.instructions.add(new TypeInsnNode(INSTANCEOF, list));
+        icon.instructions.add(new InsnNode(POP));
+        icon.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        icon.instructions.add(new TypeInsnNode(CHECKCAST, list));
+        icon.instructions.add(new InsnNode(DUP));
+        icon.instructions.add(new InsnNode(ACONST_NULL));
+        icon.instructions.add(new InsnNode(FCONST_0));
+        icon.instructions.add(new InsnNode(FCONST_0));
+        icon.instructions.add(new InsnNode(FCONST_0));
+        icon.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, list, "prepareMobModel", "(Lnet/minecraft/world/entity/Entity;FFF)V", false));
+        icon.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, list, "parts", "()Ljava/lang/Iterable;", false));
+        icon.instructions.add(new InsnNode(ARETURN));
+        Mc1201Hierarchy h = hierarchy(c);
+        org.junit.jupiter.api.Assumptions.assumeTrue(McMembers1201.get(entity) != null, "mc-members.index.gz not on the test classpath");
+
+        assertTrue(WidenedTypes.apply(c, "1.16.5", h) > 0);
+
+        List<String> seen = new java.util.ArrayList<>();
+        for (var in : icon.instructions) {
+            if (in instanceof TypeInsnNode t) seen.add((t.getOpcode() == INSTANCEOF ? "instanceof " : "cast ") + t.desc);
+            if (in instanceof MethodInsnNode m2) seen.add(m2.getOpcode() + " " + m2.owner + "." + m2.name + m2.desc);
+        }
+        assertEquals(List.of("instanceof " + list, "cast " + entity, INVOKEVIRTUAL + " " + entity + ".prepareMobModel(Lnet/minecraft/world/entity/Entity;FFF)V",
+                INVOKESTATIC + " " + helper + ".parts(Ljava/lang/Object;)Ljava/lang/Iterable;"), seen);
+    }
+
+    /**
+     * ATM8 client run 3: a 1.19.2 mod method takes a GuiComponent (Create's texture render, CyclopsCore's progress bar) and is handed a screen; in
+     * 1.21.1 a screen is no LegacyGuiComponent, so the verifier rejected the caller. The value type becomes Object, an instance call on it goes to
+     * GuiComponentCalls1192 (any receiver), and a mod HUD class still extends the stand-in.
+     */
+    @Test
+    void guiComponentAsAValueTypeIsWidenedToObjectWithHelperCalls() {
+        String gc = "org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyGuiComponent";
+        String helper = "org/kylepitcock/legacyconnector/v1_19_2/migrate/GuiComponentCalls1192";
+        String ps = "Lcom/mojang/blaze3d/vertex/PoseStack;";
+        ClassNode c = cls("test/Textures", "java/lang/Object");
+        MethodNode render = method(c, ACC_PUBLIC | ACC_STATIC, "render", "(" + ps + "L" + gc + ";)V");
+        render.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        render.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        for (int i = 0; i < 6; i++) render.instructions.add(new InsnNode(ICONST_0));
+        render.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, gc, "blit", "(" + ps + "IIIIII)V", false));
+        render.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        render.instructions.add(new TypeInsnNode(CHECKCAST, gc));
+        render.instructions.add(new InsnNode(POP));
+        render.instructions.add(new InsnNode(RETURN));
+        render.maxStack = 8;
+        render.maxLocals = 2;
+        ClassNode hud = cls("test/Hud", gc);
+        Mc1201Hierarchy h = hierarchy(c, hud);
+
+        assertTrue(WidenedTypes.apply(c, "1.19.2", h) > 0);
+        WidenedTypes.apply(hud, "1.19.2", h);
+
+        assertEquals("(" + ps + "Ljava/lang/Object;)V", render.desc);
+        MethodInsnNode call = find(render, helper, "blit");
+        assertEquals(INVOKESTATIC, call.getOpcode());
+        assertEquals("(Ljava/lang/Object;" + ps + "IIIIII)V", call.desc);
+        for (var in : render.instructions) if (in instanceof TypeInsnNode t) assertEquals("java/lang/Object", t.desc, "no cast back to the stand-in");
+        assertEquals(gc, hud.superName, "a mod HUD class still extends the stand-in");
+        verify(c);
+    }
+
+    /**
      * ATM8 run 91: CyclopsCore's item extends Forge's ItemFluidContainer (the layer's facade) and reads 1.19.2's {@code this.category}. The hierarchy walks
      * through the facade (shim index) to Item, so the read goes to the $get$category row instead of the plain field access.
      */
@@ -1328,18 +1854,20 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
-    void directMinecraftCallsUseRenamedMemberTable() {
+    void removedPositionColorTexShaderGetterUsesTheLayerProgram() {
         String gameRenderer = "net/minecraft/client/renderer/GameRenderer";
         String shaderInstance = "net/minecraft/client/renderer/ShaderInstance";
         String desc = "()L" + shaderInstance + ";";
-        ClassNode c = cls("test/PalladiumIcon", "java/lang/Object");
+        ClassNode c = cls("test/ShaderIcon", "java/lang/Object");
         MethodNode m = method(c, ACC_PUBLIC | ACC_STATIC, "shader", desc);
         m.instructions.add(new MethodInsnNode(INVOKESTATIC, gameRenderer, "getPositionColorTexShader", desc, false));
         m.instructions.add(new InsnNode(ARETURN));
 
         assertEquals(1, apply(c).calls);
-        assertNotNull(find(m, gameRenderer, "getPositionTexColorShader"),
-                "the 1.20.1 shader getter must be renamed to its 1.21.1 equivalent");
+        // not position_tex_color: that program numbers its attributes in another order than 1.20.1's POSITION_COLOR_TEX buffers
+        assertNotNull(find(m, MIGRATE + "PositionColorTexClient1201", "get"),
+                "the removed 1.20.1 shader getter must answer the layer's position_color_tex program");
+        assertNull(find(m, gameRenderer, "getPositionTexColorShader"));
         verify(c);
     }
 
@@ -1440,6 +1968,34 @@ class Mc1201MigrationTest implements Opcodes {
         assertNotNull(virtualCall);
         assertEquals(INVOKESTATIC, virtualCall.getOpcode());
         assertNull(find(ordinaryCall, MIGRATE + "MiddleCompat", "getUpdateTagSuper"));
+        verify(c);
+    }
+
+    @Test
+    void entitySpawnPacketOverrideGetsABridgeAndItsSuperCallGetsTheTrackerEntry() {
+        String mob = "net/minecraft/world/entity/Mob";
+        String packet = "net/minecraft/network/protocol/Packet";
+        String serverEntity = "net/minecraft/server/level/ServerEntity";
+        ClassNode c = cls("test/MyMob", mob);
+        MethodNode get = method(c, ACC_PUBLIC, "getAddEntityPacket", "()L" + packet + ";");
+        get.instructions.add(new VarInsnNode(ALOAD, 0));
+        get.instructions.add(new MethodInsnNode(INVOKESPECIAL, mob, "getAddEntityPacket", "()L" + packet + ";", false));
+        get.instructions.add(new InsnNode(ARETURN));
+
+        Mc1201Migration.Counts counts = apply(c);
+        assertEquals(1, counts.bridges);
+        assertEquals(1, counts.providerCalls);
+
+        // super.getAddEntityPacket() is 1.21.1's, with the tracker entry the bridge was called with
+        MethodInsnNode sup = find(get, mob, "getAddEntityPacket");
+        assertNotNull(sup);
+        assertEquals("(L" + serverEntity + ";)L" + packet + ";", sup.desc);
+        assertNotNull(find(get, MIGRATE + "MigrateContext", "serverEntity"));
+
+        MethodNode bridge = null;
+        for (MethodNode m : c.methods) if (m.name.equals("getAddEntityPacket") && m.desc.startsWith("(L" + serverEntity)) bridge = m;
+        assertNotNull(bridge);
+        assertNotNull(find(bridge, MIGRATE + "MigrateContext", "remember"));
         verify(c);
     }
 
@@ -1933,6 +2489,31 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void widgetOverridingOnlyRenderKeepsCallingTheInheritedDrawingWithoutRecursion() {
+        // a 1.16 button overriding render(...) and drawn by this.renderButton(...) inherited from Button
+        String button = "net/minecraft/client/gui/components/Button";
+        String desc = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
+        ClassNode node = cls("test/SortButton", button);
+        MethodNode render = method(node, ACC_PUBLIC, "render", desc);
+        render.instructions.add(new VarInsnNode(ALOAD, 0));
+        render.instructions.add(new VarInsnNode(ALOAD, 1));
+        render.instructions.add(new VarInsnNode(ILOAD, 2));
+        render.instructions.add(new VarInsnNode(ILOAD, 3));
+        render.instructions.add(new VarInsnNode(FLOAD, 4));
+        render.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, node.name, "renderWidget", desc, false));
+        render.instructions.add(new InsnNode(RETURN));
+        render.maxStack = render.maxLocals = 5;
+
+        apply(node);
+
+        assertSame(render, findDeclared(node, "renderWidget", desc));
+        MethodInsnNode drawing = find(render, button, "renderWidget");
+        assertNotNull(drawing, "the inherited drawing is called on the superclass");
+        assertEquals(INVOKESPECIAL, drawing.getOpcode());
+        assertNull(find(render, node.name, "renderWidget"), "no call of the renamed override itself (it recursed)");
+    }
+
+    @Test
     void overrideOfFinalRenderThroughImageButtonMovesToRenderWidget() {
         String graphics = "net/minecraft/client/gui/GuiGraphics";
         String desc = "(L" + graphics + ";IIF)V";
@@ -2404,6 +2985,38 @@ class Mc1201MigrationTest implements Opcodes {
         assertNotNull(find(m, MIGRATE + "ClientRenderChunkInfo1201", "inFrustum"));
         assertNotNull(find(m, section, "getCompiled"));
         for (var in : m.instructions) assertFalse(in instanceof FieldInsnNode f && f.name.equals("renderChunksInFrustum"), "field access left");
+    }
+
+    /** authlib 4 response getters are authlib 6 record accessors; the removed error getters, textures-by-type and the GET request go to AuthlibCompat. */
+    @Test
+    void authlibFourCallsReachAuthlibSix() {
+        String response = "com/mojang/authlib/yggdrasil/response/MinecraftProfilePropertiesResponse";
+        String sessions = "com/mojang/authlib/minecraft/MinecraftSessionService";
+        String service = "com/mojang/authlib/yggdrasil/YggdrasilAuthenticationService";
+        ClassNode c = cls("test/Profiles", "java/lang/Object");
+        MethodNode m = method(c, ACC_PUBLIC, "read", "(L" + response + ";L" + sessions + ";L" + service + ";)V");
+        m.instructions.add(new VarInsnNode(ALOAD, 1));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, response, "getId", "()Ljava/util/UUID;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 1));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, response, "getErrorMessage", "()Ljava/lang/String;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 2));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ICONST_1));
+        m.instructions.add(new MethodInsnNode(INVOKEINTERFACE, sessions, "getTextures", "(Lcom/mojang/authlib/GameProfile;Z)Ljava/util/Map;", true));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new VarInsnNode(ALOAD, 3));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, service, "performGetRequest", "(Ljava/net/URL;)Ljava/lang/String;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(RETURN));
+        apply(c);
+        assertNotNull(find(m, response, "id"));
+        assertNotNull(find(m, MIGRATE + "AuthlibCompat", "noError"));
+        assertNotNull(find(m, MIGRATE + "AuthlibCompat", "getTextures"));
+        assertNotNull(find(m, MIGRATE + "AuthlibCompat", "performGetRequest"));
+        assertNull(find(m, response, "getId"));
     }
 
     /** Forge's three-argument RecipeSerializer.fromJson(id, json, context) goes to the recipe helper with the context (1.21.1 has no such method). */
@@ -3279,6 +3892,488 @@ class Mc1201MigrationTest implements Opcodes {
         assertEquals("structureManager", call.name);
     }
 
+    /**
+     * ProjectRed exploration (Scala): {@code ((Decoratable) feature.squared()).count(n)}. A 1.21.1 configured feature is no {@code Decoratable}, so
+     * the interface cast in front of the call (its one argument a local) goes with the call to the helper that takes the receiver as Object.
+     */
+    @Test
+    void interfaceCastInFrontOfACallWithAPlainArgumentGoesWithTheHelperCall() {
+        String dec = "org/kylepitcock/legacyconnector/v1_17_1/world/Decoratable1171";
+        ClassNode node = cls("mod/Ores", "java/lang/Object");
+        MethodNode m = method(node, ACC_STATIC, "ores", "(Ljava/lang/Object;I)Ljava/lang/Object;");
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        m.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(CHECKCAST, dec));
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ILOAD, 1));
+        m.instructions.add(new MethodInsnNode(INVOKEINTERFACE, dec, "count", "(I)Ljava/lang/Object;", true));
+        m.instructions.add(new InsnNode(ARETURN));
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        for (var in : m.instructions) {
+            if (in instanceof org.objectweb.asm.tree.TypeInsnNode t) assertFalse(t.desc.equals(dec), "the interface cast is left in the method");
+        }
+        MethodInsnNode call = (MethodInsnNode) java.util.Arrays.stream(m.instructions.toArray()).filter(i -> i instanceof MethodInsnNode).findFirst().orElseThrow();
+        assertEquals("org/kylepitcock/legacyconnector/v1_16_5/world/Decoratables1165", call.owner);
+        assertEquals("(Ljava/lang/Object;I)Ljava/lang/Object;", call.desc);
+    }
+
+    /**
+     * Loss row 2: a 1.16 entity's {@code remove()} and {@code remove(keepData)} overrides answer 1.21.1's {@code remove(reason)} (kill, discard) through the
+     * layer, and their super calls go to Forge 36's defaults (never back into the override through a virtual call).
+     */
+    @Test
+    void a1165RemoveOverrideAnswersRemoveWithAReason() {
+        String entity = "net/minecraft/world/entity/Entity";
+        String e = "org/kylepitcock/legacyconnector/v1_16_5/migrate/Entities1165";
+        String hooks = "org/kylepitcock/legacyconnector/v1_16_5/migrate/Hooks1165";
+        for (String desc : List.of("()V", "(Z)V")) {
+            ClassNode node = cls("mod/Ghost", entity);
+            MethodNode m = method(node, ACC_PUBLIC, "remove", desc);
+            m.instructions.add(new VarInsnNode(ALOAD, 0));
+            if (desc.equals("(Z)V")) m.instructions.add(new VarInsnNode(ILOAD, 1));
+            m.instructions.add(new MethodInsnNode(INVOKESPECIAL, entity, "remove", desc, false));
+            m.instructions.add(new InsnNode(RETURN));
+            m.maxStack = 2;
+            m.maxLocals = 2;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+            assertTrue(node.interfaces.contains(hooks + (desc.equals("()V") ? "$Remove" : "$RemoveKeep")), desc);
+            MethodNode bridge = node.methods.stream().filter(x -> x.name.equals("remove") && x.desc.equals("(L" + entity + "$RemovalReason;)V"))
+                    .findFirst().orElseThrow();
+            MethodInsnNode call = find(bridge, e, "remove");
+            assertNotNull(call, desc);
+            assertEquals("(Ljava/lang/Object;L" + entity + "$RemovalReason;)V", call.desc);
+            assertNotNull(find(m, e, desc.equals("()V") ? "removeDefault" : "removeKeepDefault"), "the super call runs Forge 36's default: " + desc);
+            assertNull(find(m, entity, "discard"), desc);
+        }
+    }
+
+    /** Loss row 9: a Forge 36 tool modification override is marked and answers NeoForge's question through the layer (which asks it only for 1.16's abilities). */
+    @Test
+    void a1165ToolModificationOverrideIsAskedThroughTheLayer() {
+        String block = "net/minecraft/world/level/block/Block";
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String old = "(" + state + "Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;"
+                + "Lnet/minecraft/world/item/ItemStack;Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ToolType1165;)" + state;
+        ClassNode node = cls("mod/Bark", block);
+        MethodNode m = method(node, ACC_PUBLIC, "getToolModifiedState", old);
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ARETURN));
+        m.maxStack = 1;
+        m.maxLocals = 7;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        assertTrue(node.interfaces.contains("org/kylepitcock/legacyconnector/v1_16_5/migrate/Hooks1165$ToolModified"));
+        MethodNode bridge = node.methods.stream().filter(x -> x.name.equals("getToolModifiedState") && x.desc.equals("(" + state
+                + "Lnet/minecraft/world/item/context/UseOnContext;Lnet/neoforged/neoforge/common/ItemAbility;Z)" + state)).findFirst().orElseThrow();
+        assertNotNull(find(bridge, "org/kylepitcock/legacyconnector/v1_16_5/migrate/Harvest1165", "toolModifiedByOverride"));
+    }
+
+    /** A 1.16 block's canCreatureSpawn override is marked for the on-ground spawn check; its super call answers Forge 36's default. */
+    @Test
+    void a1165CreatureSpawnOverrideIsMarkedAndItsSuperCallIsTheDefault() {
+        // Forge 37 (1.17.1) kept Forge 36's name; the rows stand in stage A2, which both chains run
+        for (String source : new String[] {"1.16.5", "1.17.1"}) {
+            String block = "net/minecraft/world/level/block/Block";
+            String d = "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;"
+                    + "Lnet/minecraft/world/entity/SpawnPlacementType;Lnet/minecraft/world/entity/EntityType;)Z";
+            ClassNode node = cls("mod/Moss", block);
+            MethodNode m = method(node, ACC_PUBLIC, "canCreatureSpawn", d);
+            for (int i = 0; i < 6; i++) m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, i));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, block, "canCreatureSpawn", d, false));
+            m.instructions.add(new InsnNode(Opcodes.IRETURN));
+            m.maxStack = 6;
+            m.maxLocals = 6;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource(source));
+            String marker = "org/kylepitcock/legacyconnector/v1_16_5/migrate/Hooks1165$CreatureSpawn";
+            assertEquals(1, node.interfaces.stream().filter(marker::equals).count(), source + ": " + node.interfaces);
+            assertNotNull(find(m, "org/kylepitcock/legacyconnector/v1_16_5/migrate/Blocks1165", "canCreatureSpawnDefault"), source);
+        }
+    }
+
+    /** A 1.16 villager profession subclass: its getter overrides answer the record's accessors, its super call to getJobPoiType reads the record's own. */
+    @Test
+    void a1165ProfessionSubclassAnswersTheRecordsAccessors() {
+        String prof = "net/minecraft/world/entity/npc/VillagerProfession";
+        String poi = "()Lnet/minecraft/world/entity/ai/village/poi/PoiType;";
+        String set = "()Lcom/google/common/collect/ImmutableSet;";
+        ClassNode node = cls("mod/Smith", prof);
+        MethodNode job = method(node, ACC_PUBLIC, "getJobPoiType", poi);
+        job.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        job.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, prof, "getJobPoiType", poi, false));
+        job.instructions.add(new InsnNode(Opcodes.ARETURN));
+        job.maxStack = 1;
+        job.maxLocals = 1;
+        for (String name : new String[] {"getRequestedItems", "getSecondaryPoi"}) {
+            MethodNode m = method(node, ACC_PUBLIC, name, set);
+            m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, prof, name, set, false));
+            m.instructions.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+        }
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        assertNotNull(find(job, "org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182", "jobPoiTypeDefault"));
+        for (String accessor : new String[] {"heldJobSite", "acquirableJobSite"}) {
+            MethodNode bridge = node.methods.stream().filter(x -> x.name.equals(accessor) && x.desc.equals("()Ljava/util/function/Predicate;")).findFirst()
+                    .orElseThrow(() -> new AssertionError(accessor));
+            assertNotNull(find(bridge, "org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182", "jobSite"), accessor);
+        }
+        for (String accessor : new String[] {"requestedItems", "secondaryPoi"}) {
+            assertTrue(node.methods.stream().anyMatch(x -> x.name.equals(accessor) && x.desc.equals(set)), accessor);
+        }
+        MethodNode items = node.methods.stream().filter(x -> x.name.equals("getRequestedItems")).findFirst().orElseThrow();
+        assertNotNull(find(items, prof, "requestedItems"), "the super call reads the record's accessor");
+    }
+
+    /** A 1.16 point type subclass calls the record's canonical constructor, and its getters answer the accessors. */
+    @Test
+    void a1165PoiTypeSubclassCallsTheRecordConstructor() throws Exception {
+        String type = "net/minecraft/world/entity/ai/village/poi/PoiType";
+        String old = "(Ljava/lang/String;Ljava/util/Set;ILjava/util/function/Predicate;I)V";
+        ClassNode node = cls("mod/Altar", type);
+        MethodNode init = method(node, ACC_PUBLIC, "<init>", old);
+        for (int i = 0; i < 6; i++) {
+            int op = i == 3 || i == 5 ? Opcodes.ILOAD : Opcodes.ALOAD;
+            init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(op, i));
+        }
+        init.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, type, "<init>", old, false));
+        init.instructions.add(new InsnNode(Opcodes.RETURN));
+        init.maxStack = 6;
+        init.maxLocals = 6;
+        MethodNode tickets = method(node, ACC_PUBLIC, "getMaxTickets", "()I");
+        tickets.instructions.add(new InsnNode(Opcodes.ICONST_2));
+        tickets.instructions.add(new InsnNode(Opcodes.IRETURN));
+        tickets.maxStack = 1;
+        tickets.maxLocals = 1;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        MethodInsnNode sup = find(init, type, "<init>");
+        assertEquals("(Ljava/util/Set;II)V", sup.desc);
+        assertTrue(node.methods.stream().anyMatch(x -> x.name.equals("maxTickets") && x.desc.equals("()I")));
+        // the constructor still verifies (the name and the predicate are dropped from the stack)
+        new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(node.name, init);
+    }
+
+    /** A Forge 47 block's isValidSpawn override is marked for the on-ground spawn check; its super call answers Forge's default. */
+    @Test
+    void a1201SpawnRuleOverrideIsMarkedAndItsSuperCallIsTheDefault() {
+        String block = "net/minecraft/world/level/block/Block";
+        String d = "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;"
+                + "Lnet/minecraft/world/entity/SpawnPlacementType;Lnet/minecraft/world/entity/EntityType;)Z";
+        ClassNode node = cls("mod/Moss1201", block);
+        MethodNode m = method(node, ACC_PUBLIC, "isValidSpawn", d);
+        for (int i = 0; i < 6; i++) m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, i));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, block, "isValidSpawn", d, false));
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        m.maxStack = 6;
+        m.maxLocals = 6;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.20.1"));
+        assertTrue(node.interfaces.contains("org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySpawnRuleSource"), node.interfaces.toString());
+        assertNotNull(find(m, "org/kylepitcock/legacyconnector/v1_20_1/migrate/GapCompat", "blockIsValidSpawnDefault"));
+    }
+
+    /** A Forge 47 experience override's super call answers the game class above it; a plain call on a block asks the block. */
+    @Test
+    void a1201ExperienceSuperCallAndPlainCallAreTold() {
+        String block = "net/minecraft/world/level/block/Block";
+        String d = "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/util/RandomSource;"
+                + "Lnet/minecraft/core/BlockPos;II)I";
+        ClassNode node = cls("mod/Ore1201", block);
+        MethodNode m = method(node, ACC_PUBLIC, "getExpDrop", d);
+        for (int i = 0; i < 5; i++) m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, i));
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ILOAD, 5));
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ILOAD, 6));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, block, "getExpDrop", d, false));
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        m.maxStack = 7;
+        m.maxLocals = 7;
+        MethodNode other = method(node, ACC_PUBLIC, "askOther", "(Lnet/minecraft/world/level/block/Block;" + d.substring(1));
+        for (int i = 1; i < 6; i++) other.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, i));
+        other.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ILOAD, 6));
+        other.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ILOAD, 7));
+        other.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, block, "getExpDrop", d, false));
+        other.instructions.add(new InsnNode(Opcodes.IRETURN));
+        other.maxStack = 7;
+        other.maxLocals = 8;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.20.1"));
+        assertNotNull(find(m, "org/kylepitcock/legacyconnector/v1_20_1/migrate/GapCompat", "blockExpDropDefault"));
+        assertNotNull(find(other, "org/kylepitcock/legacyconnector/v1_20_1/migrate/GapCompat", "blockExpDrop"));
+    }
+
+    /**
+     * Loss row 33: a Forge 36 dispatcher subclass (put into Minecraft by the mod) answers 1.21.1's section compiler: its {@code renderModel(..., Random,
+     * modelData)} override is called from {@code renderBatched(..., RandomSource, modelData, layer)}, and its call of another dispatcher's
+     * {@code renderBlockDamage} goes to the layer.
+     */
+    @Test
+    void a1165DispatcherSubclassOverridesAnswerTheSectionCompiler() {
+        String disp = "net/minecraft/client/renderer/block/BlockRenderDispatcher";
+        String head = "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;"
+                + "Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        String md = "Lnet/neoforged/neoforge/client/model/data/ModelData;";
+        ClassNode node = cls("mod/Dispatcher", disp);
+        MethodNode m = method(node, ACC_PUBLIC, "renderModel", "(" + head + "ZLjava/util/Random;" + md + ")Z");
+        m.instructions.add(new InsnNode(ICONST_1));
+        m.instructions.add(new InsnNode(IRETURN));
+        m.maxStack = 1;
+        m.maxLocals = 9;
+        MethodNode damage = method(node, ACC_PUBLIC, "damage", "(L" + disp + ";)V");
+        damage.instructions.add(new VarInsnNode(ALOAD, 1));
+        for (int i = 0; i < 6; i++) damage.instructions.add(new InsnNode(ACONST_NULL));
+        damage.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, disp, "renderBlockDamage", "(" + head + md + ")V", false));
+        damage.instructions.add(new InsnNode(RETURN));
+        damage.maxStack = 7;
+        damage.maxLocals = 2;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        MethodNode bridge = findDeclared(node, "renderBatched", "(" + head + "ZLnet/minecraft/util/RandomSource;" + md + "Lnet/minecraft/client/renderer/RenderType;)V");
+        assertNotNull(bridge, "renderBatched answers the 1.16 override");
+        assertNotNull(find(bridge, "mod/Dispatcher", "renderModel"));
+        // the random goes through Random1182.random (the layer is Render1165's, set around the section's draws)
+        assertNotNull(find(bridge, "org/kylepitcock/legacyconnector/v1_18_2/migrate/Random1182", "random"));
+        assertNull(find(bridge, "org/kylepitcock/legacyconnector/v1_16_5/migrate/ClientCalls1165", "chunkRandom"));
+        assertNotNull(find(damage, "org/kylepitcock/legacyconnector/v1_16_5/client/BlockRender1165", "renderBlockDamage"));
+    }
+
+    /**
+     * Forge 37-40 dispatcher subclasses (1.17.1 and 1.18.2 jars) answer the 1.21.1 draw calls too: their {@code renderBatched(..., Random, modelData)},
+     * {@code renderSingleBlock(..., modelData)} and fluid draw overrides get exactly one bridge each, the 1.16 fluid draw too (1.16.5 and 1.17.1).
+     */
+    @Test
+    void a1171And1182DispatcherSubclassOverridesAnswerTheSectionCompiler() {
+        String disp = "net/minecraft/client/renderer/block/BlockRenderDispatcher";
+        String head = "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;"
+                + "Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        String md = "Lnet/neoforged/neoforge/client/model/data/ModelData;";
+        String single = "(Lnet/minecraft/world/level/block/state/BlockState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II" + md;
+        String fluidHead = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        String fluid = "Lnet/minecraft/world/level/material/FluidState;";
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        for (String source : new String[] {"1.16.5", "1.17.1", "1.18.2"}) {
+            boolean old = !source.equals("1.18.2");
+            ClassNode node = cls("mod/Dispatcher", disp);
+            String[][] overrides = {
+                    {"renderBatched", "(" + head + "ZLjava/util/Random;" + md + ")Z"},
+                    {"renderSingleBlock", single + ")V"},
+                    {"renderLiquid", fluidHead + (old ? "" : state) + fluid + ")Z"}};
+            for (String[] o : overrides) {
+                MethodNode m = method(node, ACC_PUBLIC, o[0], o[1]);
+                m.instructions.add(new InsnNode(o[1].endsWith("Z") ? ICONST_1 : NOP));
+                m.instructions.add(new InsnNode(o[1].endsWith("Z") ? IRETURN : RETURN));
+                m.maxStack = 1;
+                m.maxLocals = 10;
+            }
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource(source));
+            String[][] bridges = {
+                    {"renderBatched", "(" + head + "ZLnet/minecraft/util/RandomSource;" + md + "Lnet/minecraft/client/renderer/RenderType;)V"},
+                    {"renderSingleBlock", single + "Lnet/minecraft/client/renderer/RenderType;)V"},
+                    {"renderLiquid", fluidHead + state + fluid + ")V"}};
+            for (String[] b : bridges) {
+                long n = node.methods.stream().filter(x -> x.name.equals(b[0]) && x.desc.equals(b[1])).count();
+                assertEquals(1, n, source + " " + b[0]);
+            }
+        }
+    }
+
+    /**
+     * Calls whose member Forge 36-40, or the log4j of Minecraft 1.16-1.19.2, had and 1.21.1 changed: every source version up to the last one with the
+     * member goes to the helper (the row sits in the latest stage that still had it, so every older source passes it); newer sources keep the call.
+     */
+    @Test
+    void removedServerTextureAndLog4jCallsOfEverySourceGoToTheirHelpers() {
+        String[][] calls = {
+                // owner, name, desc, helper owner, helper name, last source that had the member
+                {"net/minecraft/server/level/ServerLevel", "removeEntity", "(Lnet/minecraft/world/entity/Entity;)V",
+                        "org/kylepitcock/legacyconnector/v1_16_5/migrate/ServerLevels1165", "removeEntity", "1.18.2"},
+                {"net/minecraft/server/level/ServerLevel", "removeEntity", "(Lnet/minecraft/world/entity/Entity;Z)V",
+                        "org/kylepitcock/legacyconnector/v1_16_5/migrate/ServerLevels1165", "removeEntity", "1.18.2"},
+                {"net/minecraft/server/level/ServerLevel", "removePlayer", "(Lnet/minecraft/server/level/ServerPlayer;Z)V",
+                        "org/kylepitcock/legacyconnector/v1_16_5/migrate/ServerLevels1165", "removePlayer", "1.18.2"},
+                {"net/minecraft/client/renderer/texture/MipmapGenerator", "generateMipLevels",
+                        "(Lcom/mojang/blaze3d/platform/NativeImage;I)[Lcom/mojang/blaze3d/platform/NativeImage;",
+                        "org/kylepitcock/legacyconnector/v1_16_5/client/Sprites1165", "generateMipLevels", "1.19.2"},
+                {"org/apache/logging/log4j/core/script/ScriptManager", "addScript", "(Lorg/apache/logging/log4j/core/script/AbstractScript;)V",
+                        "org/kylepitcock/legacyconnector/v1_19_2/migrate/Log4j1192", "addScript", "1.19.2"}};
+        java.util.List<String> sources = java.util.List.of("1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1");
+        for (String source : sources) {
+            for (String[] c : calls) {
+                boolean had = sources.indexOf(source) <= sources.indexOf(c[5]);
+                ClassNode node = cls("mod/Caller", "java/lang/Object");
+                MethodNode m = method(node, ACC_PUBLIC | ACC_STATIC, "call", "()V");
+                m.instructions.add(new MethodInsnNode(c[1].equals("generateMipLevels") ? INVOKESTATIC : INVOKEVIRTUAL, c[0], c[1], c[2], false));
+                m.instructions.add(new InsnNode(RETURN));
+                m.maxStack = 4;
+                m.maxLocals = 1;
+                Mc1201Hierarchy h = new Mc1201Hierarchy();
+                h.add(node);
+                Mc1201Migration.apply(node, h, Mc1201Tables.forSource(source));
+                String what = source + " " + c[0] + "." + c[1] + c[2];
+                MethodInsnNode helper = find(m, c[3], c[4]);
+                if (had) {
+                    assertNotNull(helper, what);
+                    assertEquals(INVOKESTATIC, helper.getOpcode(), what);
+                } else {
+                    assertNull(helper, what);
+                }
+            }
+        }
+    }
+
+    /**
+     * A dispatcher subclass's override that calls {@code super} on the old draw method (1.16 {@code renderModel}, Forge 37-40 {@code renderBatched},
+     * {@code renderSingleBlock}, the fluid draws): the super call goes to the helper marked, and the bridge it reaches passes it on to Minecraft's own
+     * method, never back into the override.
+     */
+    @Test
+    void dispatcherSuperCallsOfBridgedDrawsDoNotLoopThroughTheBridge() {
+        String disp = "net/minecraft/client/renderer/block/BlockRenderDispatcher";
+        String head = "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;"
+                + "Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        String md = "Lnet/neoforged/neoforge/client/model/data/ModelData;";
+        String rt = "Lnet/minecraft/client/renderer/RenderType;";
+        String single = "(Lnet/minecraft/world/level/block/state/BlockState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;II" + md;
+        String fluidHead = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/VertexConsumer;";
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String fluid = "Lnet/minecraft/world/level/material/FluidState;";
+        String batchedNew = "(" + head + "ZLnet/minecraft/util/RandomSource;" + md + rt + ")V";
+        String liquidNew = fluidHead + state + fluid + ")V";
+        // source, old name, old descriptor, new name, new descriptor
+        String[][] cases = {
+                {"1.16.5", "renderModel", "(" + head + "ZLjava/util/Random;" + md + ")Z", "renderBatched", batchedNew},
+                {"1.16.5", "renderLiquid", fluidHead + fluid + ")Z", "renderLiquid", liquidNew},
+                {"1.16.5", "renderBlockDamage", "(" + head + md + ")V", "renderBreakingTexture", "(" + head + md + ")V"},
+                {"1.16.5", "renderBlock", single + ")V", "renderSingleBlock", single + rt + ")V"},
+                {"1.17.1", "renderLiquid", fluidHead + fluid + ")Z", "renderLiquid", liquidNew},
+                {"1.18.2", "renderBatched", "(" + head + "ZLjava/util/Random;" + md + ")Z", "renderBatched", batchedNew},
+                {"1.18.2", "renderSingleBlock", single + ")V", "renderSingleBlock", single + rt + ")V"},
+                {"1.18.2", "renderLiquid", fluidHead + state + fluid + ")Z", "renderLiquid", liquidNew}};
+        String marks = MIGRATE + "SuperCalls";
+        for (String[] c : cases) {
+            ClassNode node = cls("mod/Dispatcher", disp);
+            MethodNode m = method(node, ACC_PUBLIC, c[1], c[2]);
+            org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(c[2]);
+            m.instructions.add(new VarInsnNode(ALOAD, 0));
+            int slot = 1;
+            for (org.objectweb.asm.Type a : args) {
+                m.instructions.add(new VarInsnNode(a.getOpcode(ILOAD), slot));
+                slot += a.getSize();
+            }
+            m.instructions.add(new MethodInsnNode(INVOKESPECIAL, disp, c[1], c[2], false));
+            m.instructions.add(new InsnNode(c[2].endsWith("Z") ? IRETURN : RETURN));
+            m.maxStack = slot + 1;
+            m.maxLocals = slot;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource(c[0]));
+            String what = c[0] + " " + c[1];
+            assertNotNull(find(m, marks, "enter"), what);
+            // the key is the old name and descriptor (ClientCalls1165.renderModel asks SuperCalls.pending with it)
+            assertTrue(java.util.stream.StreamSupport.stream(m.instructions.spliterator(), false)
+                    .anyMatch(i -> i instanceof org.objectweb.asm.tree.LdcInsnNode l && (c[1] + c[2]).equals(l.cst)), "super call key: " + what);
+            assertNotNull(find(m, marks, "exit"), what);
+            assertNull(find(m, disp, c[1]) != null && find(m, disp, c[1]).desc.equals(c[2]) ? find(m, disp, c[1]) : null,
+                    "the super call of the removed method is gone: " + what);
+            MethodNode bridge = findDeclared(node, c[3], c[4]);
+            assertNotNull(bridge, what);
+            assertNotNull(find(bridge, marks, "forward"), what);
+            MethodInsnNode up = find(bridge, disp, c[3]);
+            assertNotNull(up, what);
+            assertEquals(INVOKESPECIAL, up.getOpcode(), what);
+            assertEquals(c[4], up.desc, what);
+        }
+    }
+
+    /** Forge 36-40 mods read DimensionSpecialEffects.EFFECTS (to put their own effects): the read answers the layer's view. */
+    @Test
+    void a1165DimensionEffectsMapIsTheLayersView() {
+        for (String source : new String[] {"1.16.5", "1.17.1", "1.18.2"}) {
+            ClassNode node = cls("mod/SkyClient", "java/lang/Object");
+            MethodNode m = method(node, ACC_PUBLIC | Opcodes.ACC_STATIC, "effects", "()Ljava/lang/Object;");
+            m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/client/renderer/DimensionSpecialEffects", "EFFECTS",
+                    "Lit/unimi/dsi/fastutil/objects/Object2ObjectMap;"));
+            m.instructions.add(new InsnNode(ARETURN));
+            m.maxStack = 1;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource(source));
+            MethodInsnNode call = find(m, "org/kylepitcock/legacyconnector/v1_16_5/client/DimensionEffects1165", "effects");
+            assertNotNull(call, source);
+            assertEquals("()Lit/unimi/dsi/fastutil/objects/Object2ObjectMap;", call.desc, source);
+        }
+    }
+
+    /** A 1.16 point type made with its predicate keeps it; a subclass's getPredicate override is marked, its super call reads the made one. */
+    @Test
+    void a1165PoiTypePredicates() {
+        String type = "net/minecraft/world/entity/ai/village/poi/PoiType";
+        String villagers = "org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182";
+        ClassNode node = cls("mod/Shrine", type);
+        MethodNode pred = method(node, ACC_PUBLIC, "getPredicate", "()Ljava/util/function/Predicate;");
+        pred.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        pred.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, type, "getPredicate", "()Ljava/util/function/Predicate;", false));
+        pred.instructions.add(new InsnNode(Opcodes.ARETURN));
+        pred.maxStack = 1;
+        pred.maxLocals = 1;
+        String old = "(Ljava/lang/String;Ljava/util/Set;ILjava/util/function/Predicate;I)V";
+        MethodNode make = method(node, ACC_PUBLIC | Opcodes.ACC_STATIC, "make", "()Ljava/lang/Object;");
+        make.instructions.add(new TypeInsnNode(Opcodes.NEW, type));
+        make.instructions.add(new InsnNode(Opcodes.DUP));
+        make.instructions.add(new InsnNode(ACONST_NULL));
+        make.instructions.add(new InsnNode(ACONST_NULL));
+        make.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        make.instructions.add(new InsnNode(ACONST_NULL));
+        make.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        make.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, type, "<init>", old, false));
+        make.instructions.add(new InsnNode(ARETURN));
+        make.maxStack = 7;
+        make.maxLocals = 0;
+        MethodNode init = method(node, ACC_PUBLIC, "<init>", "(Ljava/util/function/Predicate;)V");
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        init.instructions.add(new InsnNode(ACONST_NULL));
+        init.instructions.add(new InsnNode(ACONST_NULL));
+        init.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 1));
+        init.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        init.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, type, "<init>", old, false));
+        init.instructions.add(new InsnNode(Opcodes.RETURN));
+        init.maxStack = 6;
+        init.maxLocals = 2;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
+        assertTrue(node.interfaces.contains("org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyPoiPredicate"), node.interfaces.toString());
+        assertNotNull(find(pred, villagers, "predicateDefault"));
+        assertNotNull(find(make, villagers, "newPoiType"));
+        // the subclass's own super call: the record's constructor, then the predicate it passed is kept against the new object
+        MethodInsnNode sup = find(init, type, "<init>");
+        assertNotNull(sup);
+        assertEquals("(Ljava/util/Set;II)V", sup.desc);
+        MethodInsnNode keep = find(init, villagers, "keepPredicate");
+        assertNotNull(keep, "post hook after the super call");
+        assertEquals("(Ljava/lang/Object;Ljava/lang/Object;)V", keep.desc);
+        assertTrue(init.instructions.indexOf(keep) > init.instructions.indexOf(sup));
+        try {
+            new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(node.name, init);
+        } catch (org.objectweb.asm.tree.analysis.AnalyzerException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     /** ATM7 run 106: a mod's trunk placer called 1.18.2's static TrunkPlacer.placeLog (an instance method since 1.19) through its own class. */
     @Test
     void the1182StaticPlaceLogCallGoesToTheHelper() {
@@ -3305,6 +4400,279 @@ class Mc1201MigrationTest implements Opcodes {
         assertEquals("org/kylepitcock/legacyconnector/v1_18_2/migrate/Trees1182", call.owner);
         assertEquals("placeLog", call.name);
         assertEquals(d, call.desc);
+    }
+
+    /**
+     * ATM7 boot f48: instance fields 1.19 dropped or retyped, read by subclasses (Ars Nouveau's and Tinkers' explosions fill and shuffle toBlow, Botania's
+     * skyblock generator hands runtimeBiomeSource to the blender): the reads go to the helpers instead of reading null.
+     */
+    @Test
+    void a1182SubclassReadOfADroppedInstanceFieldGoesToItsHelper() {
+        String[][] cases = {
+                {"net/minecraft/world/level/Explosion", "toBlow", "Ljava/util/List;", "toBlow"},
+                {"net/minecraft/world/level/chunk/ChunkGenerator", "runtimeBiomeSource", "Lnet/minecraft/world/level/biome/BiomeSource;", "runtimeBiomeSource"},
+                {"net/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess", "levelPath", "Ljava/nio/file/Path;", "levelPath"}};
+        for (String[] c : cases) {
+            ClassNode node = new ClassNode();
+            node.version = Opcodes.V17;
+            node.access = Opcodes.ACC_PUBLIC;
+            node.name = "mod/Sub" + c[3];
+            node.superName = c[0].contains("$") ? "java/lang/Object" : c[0];
+            String owner = c[0].contains("$") ? c[0] : node.name;
+            MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "read", "(L" + owner + ";)" + c[2], null, null);
+            m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+            m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(Opcodes.GETFIELD, owner, c[1], c[2]));
+            m.instructions.add(new InsnNode(Opcodes.ARETURN));
+            m.maxStack = 1;
+            m.maxLocals = 1;
+            node.methods.add(m);
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.18.2"));
+            MethodInsnNode call = (MethodInsnNode) java.util.Arrays.stream(m.instructions.toArray()).filter(i -> i instanceof MethodInsnNode).findFirst().orElseThrow(() -> new AssertionError(c[1] + ": not rewritten"));
+            assertEquals(Opcodes.INVOKESTATIC, call.getOpcode(), c[1]);
+            assertEquals("org/kylepitcock/legacyconnector/v1_18_2/migrate/Misc1182", call.owner, c[1]);
+            assertEquals(c[3], call.name, c[1]);
+        }
+    }
+
+    /**
+     * ATM7 boot f48, the other soft-linked fields: client fields a subclass reads (PackMenu's splash, lostcities' world options flag), writes of the
+     * BufferUploader binding caches (Quartz) and of a toast component's slot array (ToastControl), and the title screen's accessibility texture.
+     */
+    /**
+     * The 1.16.5 shapes a 1.18.2 jar still calls (ATM7 soft-link survey): the 1.16.5 stage does not run for 1.18.2 jars, so the 1.18.2 tables carry the
+     * same rows. Each key resolves for a 1.18.2 jar to the 1.16.5 stage's helper, and a call is rewritten.
+     */
+    /**
+     * 1.18.2 calls the ATM7 survey found unlinked: the disk configuration record's state()/targets() (1.19.2 rows: the record lasted until 1.19.3) answer
+     * with what the disk was made with, the constructor keeps them; Forge 40's ticking region tickets are NeoForge's with forceTicks; the campfire's
+     * placeFood gains no entity; the Random methods WorldgenRandom inherited go through the Random view.
+     */
+    @Test
+    void a1182JarsDiskTicketCampfireAndWorldgenRandomCallsHaveRows() {
+        Mc1201Tables t = Mc1201Tables.forSource("1.18.2");
+        String disk = "net/minecraft/world/level/levelgen/feature/configurations/DiskConfiguration";
+        assertEquals("disk", t.calls.get(disk + ".<init>(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/valueproviders/IntProvider;ILjava/util/List;)V").helperName());
+        assertEquals("diskState", t.calls.get(disk + ".state()Lnet/minecraft/world/level/block/state/BlockState;").helperName());
+        assertEquals("diskTargets", t.calls.get(disk + ".targets()Ljava/util/List;").helperName());
+        String ticket = "(Lnet/minecraft/server/level/TicketType;Lnet/minecraft/world/level/ChunkPos;ILjava/lang/Object;)V";
+        assertEquals("=args:addRegionTicket", t.calls.get("net/minecraft/server/level/ServerChunkCache.registerTickingTicket" + ticket).helper());
+        assertEquals("=args:removeRegionTicket", t.calls.get("net/minecraft/server/level/ServerChunkCache.releaseTickingTicket" + ticket).helper());
+        assertEquals("null,0,1", t.calls.get("net/minecraft/world/level/block/entity/CampfireBlockEntity.placeFood(Lnet/minecraft/world/item/ItemStack;I)Z").helperName());
+        assertTrue(Mc1201Tables.forSource("1.19.2").calls.containsKey(disk + ".targets()Ljava/util/List;"), "1.19.2 jars still had the record");
+        String material = "(Lnet/minecraft/world/level/block/entity/BannerPattern;)Lnet/minecraft/client/resources/model/Material;";
+        assertEquals("bannerMaterial", t.calls.get("net/minecraft/client/renderer/Sheets.createBannerMaterial" + material).helperName());
+        assertEquals("shieldMaterial", t.calls.get("net/minecraft/client/renderer/Sheets.createShieldMaterial" + material).helperName());
+        assertTrue(!Mc1201Tables.forSource("1.19.2").calls.containsKey("net/minecraft/client/renderer/Sheets.createBannerMaterial" + material),
+                "1.19 takes a pattern key");
+        assertEquals("renderSlot", t.calls.get("net/minecraft/client/gui/Gui.renderSlot(IIFLnet/minecraft/world/entity/player/Player;"
+                + "Lnet/minecraft/world/item/ItemStack;I)V").helperName());
+        assertEquals("drawChunkLayer", t.calls.get("com/mojang/blaze3d/vertex/VertexBuffer.drawChunkLayer()V").helperName());
+        assertEquals("meleeAttackRangeSqr", t.calls.get("net/minecraft/world/entity/Mob.getMeleeAttackRangeSqr(Lnet/minecraft/world/entity/LivingEntity;)D").helperName());
+        assertEquals("isWithinMeleeAttackRange", t.calls.get("net/minecraft/world/entity/ai/behavior/BehaviorUtils.isWithinMeleeAttackRange("
+                + "Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/entity/LivingEntity;)Z").helperName());
+        assertEquals("blockPathType", t.calls.get("net/minecraft/world/level/block/state/BlockState.getBlockPathType(Lnet/minecraft/world/level/BlockGetter;"
+                + "Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;").helperName());
+        assertEquals("readChunk", t.calls.get("net/minecraft/server/level/ChunkMap.readChunk(Lnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/nbt/CompoundTag;")
+                .helperName());
+        assertEquals("totalCookTime", t.calls.get("net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getTotalCookTime("
+                + "Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/Container;)I").helperName());
+        assertEquals("beaconPart", t.calls.get("net/minecraft/client/renderer/blockentity/BeaconRenderer.renderPart(Lcom/mojang/blaze3d/vertex/PoseStack;"
+                + "Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFIIFFFFFFFFFFFF)V").helperName());
+        assertEquals("animationTicker", t.calls.get("net/minecraft/client/renderer/texture/TextureAtlasSprite.getAnimationTicker()"
+                + "Lnet/minecraft/client/renderer/texture/Tickable;").helperName());
+        assertEquals("noteInstrument", t.calls.get("net/minecraft/world/level/block/state/properties/NoteBlockInstrument.byState("
+                + "Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/properties/NoteBlockInstrument;").helperName());
+        assertEquals("rebuildCache", t.calls.get("net/minecraft/client/renderer/block/BlockModelShaper.rebuildCache()V").helperName());
+        assertEquals("canBeControlledByRider", t.calls.get("net/minecraft/world/entity/Mob.canBeControlledByRider()Z@virtual").helperName());
+        assertEquals("canBeControlledByRiderSuper", t.calls.get("net/minecraft/world/entity/Mob.canBeControlledByRider()Z@special").helperName());
+        assertEquals("treeDoPlace", t.calls.get("net/minecraft/world/level/levelgen/feature/TreeFeature.doPlace(Lnet/minecraft/world/level/WorldGenLevel;"
+                + "Ljava/util/Random;Lnet/minecraft/core/BlockPos;Ljava/util/function/BiConsumer;Ljava/util/function/BiConsumer;"
+                + "Lnet/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration;)Z").helperName());
+        assertEquals("checkConsistencyWithBlocks", t.calls.get("net/minecraft/world/entity/ai/village/poi/PoiManager.checkConsistencyWithBlocks("
+                + "Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/LevelChunkSection;)V").helperName());
+        assertEquals("randomSlot", t.calls.get("net/minecraft/world/level/block/entity/DispenserBlockEntity.getRandomSlot()I").helperName());
+        assertTrue(t.fields.containsKey("net/minecraft/world/level/block/PowderSnowCauldronBlock.LEVEL:Lnet/minecraft/world/level/block/state/properties/IntegerProperty;"));
+        assertEquals("newSection", t.calls.get("net/minecraft/world/level/chunk/LevelChunkSection.<init>(I"
+                + "Lnet/minecraft/world/level/chunk/PalettedContainer;Lnet/minecraft/world/level/chunk/PalettedContainer;)V").helperName());
+        assertEquals("entryBuilderConditions", t.calls.get("net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer$Builder.getConditions("
+                + ")[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;").helperName());
+        assertEquals("vanillaPack", t.calls.get("net/minecraft/server/packs/VanillaPackResources.<init>("
+                + "Lnet/minecraft/server/packs/metadata/pack/PackMetadataSection;[Ljava/lang/String;)V").helperName());
+        assertEquals("org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182$Entry",
+                t.classes.get("net/minecraft/commands/synchronization/ArgumentTypes$Entry"));
+        assertEquals("org/kylepitcock/legacyconnector/v1_16_5/migrate/BufferVertexConsumer1165", t.classes.get("com/mojang/blaze3d/vertex/BufferVertexConsumer"));
+        assertTrue(t.coremodTargets.containsKey("net/minecraft/world/level/levelgen/WorldGenSettings.<init>(JZZLnet/minecraft/core/Registry;Ljava/util/Optional;)V"));
+        assertEquals("flatFromString", t.calls.get("net/minecraft/client/gui/screens/PresetFlatWorldScreen.fromString(Lnet/minecraft/core/Registry;"
+                + "Lnet/minecraft/core/Registry;Ljava/lang/String;Lnet/minecraft/world/level/levelgen/flat/FlatLevelGeneratorSettings;)"
+                + "Lnet/minecraft/world/level/levelgen/flat/FlatLevelGeneratorSettings;").helperName());
+        assertEquals("worldGenSettings", t.calls.get("net/minecraft/world/level/levelgen/WorldGenSettings.<init>(JZZLnet/minecraft/core/Registry;)V").helperName());
+        assertEquals("handleChat", t.calls.get("net/minecraft/client/multiplayer/ClientPacketListener.handleChat("
+                + "Lnet/minecraft/network/protocol/game/ClientboundChatPacket;)V").helperName());
+        assertEquals("org/kylepitcock/legacyconnector/v1_16_5/migrate/MatchToolSerializer1165",
+                t.classes.get("net/minecraft/world/level/storage/loot/predicates/MatchTool$Serializer"));
+        assertEquals("org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyTooltipAccessor1192", t.classes.get("net/minecraft/client/gui/components/TooltipAccessor"));
+        assertEquals("enchantSpawnedArmor", t.calls.get("net/minecraft/world/entity/Mob.enchantSpawnedArmor(FLnet/minecraft/world/entity/EquipmentSlot;)V").helperName());
+        assertEquals("toTransformation", t.calls.get("net/neoforged/neoforge/common/util/TransformationHelper.toTransformation("
+                + "Lnet/minecraft/client/renderer/block/model/ItemTransform;)Lcom/mojang/math/Transformation;").helperName());
+        assertEquals("addMessage", t.calls.get("net/minecraft/client/gui/components/ChatComponent.addMessage(Lnet/minecraft/network/chat/Component;I)V").helperName());
+        assertEquals("startedLayers", t.calls.get("net/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection.$get$hasLayer()Ljava/util/Set;").helperName());
+        assertEquals("difficultyButton", t.calls.get("net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.$get$difficultyButton()"
+                + "Lnet/minecraft/client/gui/components/CycleButton;").helperName());
+        assertEquals("setData", t.calls.get("net/minecraft/network/syncher/SynchedEntityData.set(Lnet/minecraft/network/syncher/EntityDataAccessor;Ljava/lang/Object;)V").helperName());
+        assertEquals("basePose", t.calls.get("net/minecraft/world/item/ArmorStandItem.randomizePose(Lnet/minecraft/world/entity/decoration/ArmorStand;"
+                + "Ljava/util/Random;)V@special").helperName());
+        assertEquals("ignoreDurabilityDrop", t.calls.get("org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDigDurabilityEnchantment.shouldIgnoreDurabilityDrop("
+                + "Lnet/minecraft/world/item/ItemStack;ILjava/util/Random;)Z").helperName());
+        assertEquals("net/minecraft/world/level/gameevent/GameEventListenerRegistry", t.classes.get("net/minecraft/world/level/gameevent/GameEventDispatcher"));
+        assertEquals("featuresPerStep", t.calls.get("net/minecraft/world/level/biome/BiomeSource.featuresPerStep()Ljava/util/List;").helperName());
+        assertEquals("unbind", t.calls.get("com/mojang/blaze3d/vertex/VertexBuffer.unbindVertexArray()V").helperName());
+        assertEquals("end", t.calls.get("com/mojang/blaze3d/vertex/BufferUploader._end(Ljava/nio/ByteBuffer;Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;"
+                + "Lcom/mojang/blaze3d/vertex/VertexFormat;ILcom/mojang/blaze3d/vertex/VertexFormat$IndexType;IZ)V").helperName());
+        String level = "net/minecraft/server/level/ServerLevel.<init>(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;"
+                + "Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;"
+                + "Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;Lnet/minecraft/server/level/progress/ChunkProgressListener;"
+                + "Lnet/minecraft/world/level/chunk/ChunkGenerator;ZJLjava/util/List;Z)V";
+        assertTrue(t.calls.get(level).helperName().contains("Levels1182.levelStem@5+7"), t.calls.get(level).helperName());
+        assertTrue(t.calls.get(level).helperDesc().endsWith("Lnet/minecraft/world/RandomSequences;)V"), t.calls.get(level).helperDesc());
+        String locate = "(Lcom/mojang/brigadier/context/CommandContext;Ljava/lang/String;)Lnet/minecraft/commands/arguments/ResourceOrTagKeyArgument$Result;";
+        assertEquals("getBiome", t.calls.get("net/minecraft/commands/arguments/ResourceOrTagKeyArgument.getBiome" + locate).helperName());
+        assertEquals("getStructureFeature", t.calls.get("net/minecraft/commands/arguments/ResourceOrTagKeyArgument.getStructureFeature" + locate).helperName());
+        assertEquals("respawnPacket", t.calls.get("net/minecraft/network/protocol/game/ClientboundRespawnPacket.<init>(Lnet/minecraft/core/Holder;"
+                + "Lnet/minecraft/resources/ResourceKey;JLnet/minecraft/world/level/GameType;Lnet/minecraft/world/level/GameType;ZZZ)V").helperName());
+        assertEquals("tick", t.calls.get("net/minecraft/advancements/critereon/TickTrigger$TriggerInstance.<init>("
+                + "Lnet/minecraft/advancements/critereon/ContextAwarePredicate;)V").helperName());
+        assertEquals("portalForcerInfo", t.calls.get("net/minecraft/world/level/portal/PortalForcer.getPortalInfo(Lnet/minecraft/world/entity/Entity;"
+                + "Lnet/minecraft/server/level/ServerLevel;Ljava/util/function/Function;)Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPortalInfo;").helperName());
+
+        ClassNode node = new ClassNode();
+        node.version = Opcodes.V17;
+        node.access = Opcodes.ACC_PUBLIC;
+        node.name = "mod/Noise";
+        node.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "noise", "(Lnet/minecraft/world/level/levelgen/WorldgenRandom;)D", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new LdcInsnNode(2.0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/world/level/levelgen/WorldgenRandom", "nextDouble", "(D)D", false));
+        m.instructions.add(new InsnNode(Opcodes.DRETURN));
+        node.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, t);
+        MethodInsnNode call = (MethodInsnNode) m.instructions.get(2);
+        assertEquals(Opcodes.INVOKESTATIC, call.getOpcode());
+        assertEquals("org/kylepitcock/legacyconnector/v1_18_2/migrate/Random1182", call.owner);
+        assertEquals("(Lnet/minecraft/util/RandomSource;D)D", call.desc);
+
+        // =args "null": the campfire call gets a null entity before the stack and cook time
+        String campfire = "net/minecraft/world/level/block/entity/CampfireBlockEntity";
+        MethodNode place = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "place", "(L" + campfire + ";Lnet/minecraft/world/item/ItemStack;)Z", null, null);
+        place.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        place.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        place.instructions.add(new org.objectweb.asm.tree.IntInsnNode(Opcodes.BIPUSH, 100));
+        place.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, campfire, "placeFood", "(Lnet/minecraft/world/item/ItemStack;I)Z", false));
+        place.instructions.add(new InsnNode(Opcodes.IRETURN));
+        place.maxStack = 3;
+        place.maxLocals = 2;
+        node.methods.add(place);
+        Mc1201Migration.apply(node, h, t);
+        boolean nulled = false;
+        MethodInsnNode placed = null;
+        for (AbstractInsnNode insn : place.instructions) {
+            if (insn.getOpcode() == Opcodes.ACONST_NULL) nulled = true;
+            if (insn instanceof MethodInsnNode mi && mi.name.equals("placeFood")) placed = mi;
+        }
+        assertTrue(nulled, "a null entity is passed");
+        assertEquals("(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;I)Z", placed.desc);
+    }
+
+    @Test
+    void a1182JarGetsThe1165RowsOfTheShapesItStillCalls() {
+        String[] keys = {
+                "net/minecraft/world/level/levelgen/WorldGenSettings.isDebug()Z",
+                "net/minecraft/network/syncher/SynchedEntityData.clearDirty()V",
+                "net/minecraft/world/level/storage/LevelSummary.getIcon()Ljava/io/File;",
+                "net/minecraft/client/multiplayer/ServerList.add(Lnet/minecraft/client/multiplayer/ServerData;)V",
+                "com/mojang/blaze3d/platform/TextureUtil.readResourceAsString(Ljava/io/InputStream;)Ljava/lang/String;",
+                "net/minecraft/world/level/block/entity/JigsawBlockEntity.getPool()Lnet/minecraft/resources/ResourceLocation;",
+                "net/minecraft/world/entity/Mob.populateDefaultEquipmentEnchantments(Lnet/minecraft/world/DifficultyInstance;)V"};
+        Mc1201Tables t1182 = Mc1201Tables.forSource("1.18.2");
+        Mc1201Tables t1165 = Mc1201Tables.forSource("1.16.5");
+        for (String k : keys) {
+            assertNotNull(t1182.calls.get(k), k);
+            assertEquals(t1165.calls.get(k).toString(), t1182.calls.get(k).toString(), k);
+        }
+        ClassNode node = new ClassNode();
+        node.version = Opcodes.V17;
+        node.access = Opcodes.ACC_PUBLIC;
+        node.name = "mod/Debug";
+        node.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "debug", "(Lnet/minecraft/world/level/levelgen/WorldGenSettings;)Z", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/world/level/levelgen/WorldGenSettings", "isDebug", "()Z", false));
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        node.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, t1182);
+        MethodInsnNode call = (MethodInsnNode) m.instructions.get(1);
+        assertEquals(Opcodes.INVOKESTATIC, call.getOpcode());
+        assertEquals("org/kylepitcock/legacyconnector/v1_16_5/world/Levels1165", call.owner);
+    }
+
+    @Test
+    void a1182SubclassWriteOrClientReadOfADroppedFieldGoesToItsHelper() {
+        String ts = "net/minecraft/client/gui/screens/TitleScreen";
+        String cw = "net/minecraft/client/gui/screens/worldselection/CreateWorldScreen";
+        String bu = "com/mojang/blaze3d/vertex/BufferUploader";
+        String tc = "net/minecraft/client/gui/components/toasts/ToastComponent";
+        String slots = "[Lorg/kylepitcock/legacyconnector/v1_19_2/migrate/ToastInstance1192;";
+        // super class, opcode, field owner (null: the mod class), name, descriptor, expected helper owner, expected helper name
+        String[][] cases = {
+                {ts, "GETFIELD", null, "splash", "Ljava/lang/String;", "org/kylepitcock/legacyconnector/v1_19_2/migrate/Splashes1192", "titleSplash"},
+                {cw, "GETFIELD", null, "worldGenSettingsVisible", "Z", "org/kylepitcock/legacyconnector/v1_16_5/client/ScreenFields1165", "displayOptions"},
+                {"java/lang/Object", "PUTSTATIC", bu, "lastVertexArrayObject", "I", "org/kylepitcock/legacyconnector/v1_18_2/migrate/Render1182", "forgetBinding"},
+                {"java/lang/Object", "PUTSTATIC", bu, "lastFormat", "Lcom/mojang/blaze3d/vertex/VertexFormat;", "org/kylepitcock/legacyconnector/v1_18_2/migrate/Render1182", "forgetFormat"},
+                {tc, "PUTFIELD", null, "visible", slots, "org/kylepitcock/legacyconnector/v1_19_2/migrate/Toasts1192", "setVisible"},
+                {"com/mojang/blaze3d/vertex/VertexBuffer", "PUTFIELD", null, "sequentialIndices", "Z", "org/kylepitcock/legacyconnector/v1_18_2/migrate/Render1182", "sequentialIndices"},
+                {"com/mojang/blaze3d/vertex/VertexBuffer", "GETFIELD", null, "sequentialIndices", "Z", "org/kylepitcock/legacyconnector/v1_18_2/migrate/Render1182", "sequentialIndices"},
+                {"net/minecraft/client/renderer/texture/TextureAtlasSprite", "GETFIELD", "net/minecraft/client/renderer/texture/TextureAtlasSprite", "animatedTexture",
+                        "Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;", "org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyAtlasSprite1192",
+                        "animatedTexture"},
+                {"java/lang/Object", "GETSTATIC", ts, "ACCESSIBILITY_TEXTURE", "Lnet/minecraft/resources/ResourceLocation;", "org/kylepitcock/legacyconnector/v1_20_1/migrate/Round15ClientCompat", "accessibilityTexture"}};
+        int n = 0;
+        for (String[] c : cases) {
+            ClassNode node = new ClassNode();
+            node.version = Opcodes.V17;
+            node.access = Opcodes.ACC_PUBLIC;
+            node.name = "mod/Field" + (n++);
+            node.superName = c[0];
+            String owner = c[2] == null ? node.name : c[2];
+            int op = switch (c[1]) {
+                case "GETFIELD" -> Opcodes.GETFIELD;
+                case "PUTFIELD" -> Opcodes.PUTFIELD;
+                case "PUTSTATIC" -> Opcodes.PUTSTATIC;
+                default -> Opcodes.GETSTATIC;
+            };
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "touch", "()V", null, null);
+            if (op == Opcodes.GETFIELD || op == Opcodes.PUTFIELD) m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+            if (op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC) m.instructions.add(new InsnNode(c[4].equals("I") || c[4].equals("Z") ? Opcodes.ICONST_0 : Opcodes.ACONST_NULL));
+            m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(op, owner, c[3], c[4]));
+            if (op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC) m.instructions.add(new InsnNode(c[4].equals("Z") ? Opcodes.POP : Opcodes.POP));
+            m.instructions.add(new InsnNode(Opcodes.RETURN));
+            m.maxStack = 2;
+            m.maxLocals = 1;
+            node.methods.add(m);
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(node);
+            Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.18.2"));
+            MethodInsnNode call = (MethodInsnNode) java.util.Arrays.stream(m.instructions.toArray()).filter(i -> i instanceof MethodInsnNode).findFirst()
+                    .orElseThrow(() -> new AssertionError(c[3] + ": not rewritten"));
+            assertEquals(Opcodes.INVOKESTATIC, call.getOpcode(), c[3]);
+            assertEquals(c[5], call.owner, c[3]);
+            assertEquals(c[6], call.name, c[3]);
+        }
     }
 
     /** ATM7 run 96: YUNG's API lists the structure starts of a section with 1.18.2's startsForFeature. */
@@ -3650,5 +5018,72 @@ class Mc1201MigrationTest implements Opcodes {
         assertEquals("(Lcom/google/gson/GsonBuilder;)Lcom/google/gson/Gson;", create.desc);
         assertNotNull(find(m, helper, "newGson"), "new Gson() goes to the layer");
         assertNotNull(find(m, "com/google/gson/GsonBuilder", "<init>"), "the builder itself is the mod's");
+    }
+    /** 1.20.1 members 1.21.1 removed that mods call at run time: each call reaches its helper. */
+    @Test
+    void removedRuntimeMembersReachTheirHelpers() {
+        String bundle = "net/minecraft/world/item/BundleItem";
+        String stack = "Lnet/minecraft/world/item/ItemStack;";
+        String functions = "net/minecraft/server/ServerFunctionManager";
+        ClassNode c = cls("test/Calls", "java/lang/Object");
+        MethodNode m = method(c, ACC_PUBLIC, "run", "(L" + functions + ";)I");
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, bundle, "add", "(" + stack + stack + ")I", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "net/minecraft/world/level/NaturalSpawner", "canSpawnAtBody",
+                "(Lnet/minecraft/world/entity/SpawnPlacementType;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntityType;)Z", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(ICONST_0));
+        m.instructions.add(new InsnNode(IRETURN));
+        apply(c);
+        assertNotNull(find(m, MIGRATE + "MissingMembers1201", "bundleAdd"));
+        assertNotNull(find(m, MIGRATE + "MissingMembers1201", "canSpawnAtBody"));
+    }
+
+    /**
+     * 1.20.1's client Timer is the game's own DeltaTracker.Timer (its fields renamed in mc-members, so reflection and accessors find the game's timer),
+     * with the old constructor and advanceTime as calls for a mod's own clock; blaze3d MemoryTracker is a layer stand-in with its old members.
+     */
+    @Test
+    void removedClassesBecomeTheirStandIns() throws Exception {
+        try (var in = ForwardStage.D_1201.open("mc-classes.tsv")) {
+            String t = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(t.contains("net/minecraft/client/Timer\tnet/minecraft/client/DeltaTracker$Timer"));
+            assertTrue(t.contains("com/mojang/blaze3d/platform/MemoryTracker\t" + MIGRATE + "LegacyMemoryTracker"));
+        }
+    }
+
+
+    /** Group 3: more 1.20.1 members mods call at run time reach their helpers (repair recipe input, filtered lookup, effect predicate). */
+    @Test
+    void moreRemovedRuntimeMembersReachTheirHelpers() {
+        ClassNode c = cls("test/Calls3", "java/lang/Object");
+        MethodNode m = method(c, ACC_PUBLIC, "run", "()V");
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "net/minecraft/world/item/crafting/RepairItemRecipe", "matches",
+                "(Lnet/minecraft/world/inventory/CraftingContainer;Lnet/minecraft/world/level/Level;)Z", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKEINTERFACE, "net/minecraft/core/HolderLookup", "filterElements",
+                "(Ljava/util/function/Predicate;)Lnet/minecraft/core/HolderLookup;", true));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new InsnNode(ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "net/minecraft/advancements/critereon/MobEffectsPredicate", "and",
+                "(Lnet/minecraft/world/effect/MobEffect;)Lnet/minecraft/advancements/critereon/MobEffectsPredicate;", false));
+        m.instructions.add(new InsnNode(POP));
+        m.instructions.add(new InsnNode(RETURN));
+        apply(c);
+        assertNotNull(find(m, MIGRATE + "RoundCompat", "craftInput"));
+        assertNotNull(find(m, MIGRATE + "MissingMembers1201", "filterElements"));
+        assertNotNull(find(m, MIGRATE + "MissingMembers1201", "effectsAnd"));
     }
 }

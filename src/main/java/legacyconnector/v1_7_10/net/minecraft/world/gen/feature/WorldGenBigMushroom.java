@@ -26,12 +26,13 @@ public class WorldGenBigMushroom extends WorldGenerator {
         int type = random.nextInt(2);
         if (mushroomType >= 0) type = mushroomType;
         int height = random.nextInt(3) + 4;
-        if (y < 1 || y + height + 1 >= 256) return false;
+        int bottom = world.mcc$buildBottom(), buildTop = world.mcc$buildTop();
+        if (y < bottom + 1 || y + height + 1 >= buildTop) return false;
         for (int by = y; by <= y + 1 + height; by++) {
             int r = by <= y + 3 ? 0 : 3;
             for (int bx = x - r; bx <= x + r; bx++) {
                 for (int bz = z - r; bz <= z + r; bz++) {
-                    if (by < 0 || by >= 256) return false;
+                    if (by < bottom || by >= buildTop) return false;
                     Block b = world.getBlock(bx, by, bz);
                     if (!b.isAir(world, bx, by, bz) && !b.isLeaves(world, bx, by, bz)) return false;
                 }

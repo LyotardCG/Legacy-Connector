@@ -25,7 +25,17 @@ class LegacyStdoutTest {
 
     @AfterEach
     void stop() {
-        if (context != null) context.stop();
+        if (context == null) return;
+        // stopping waits for appender calls in flight: with a deadlocked appender it never returns, so never wait for it
+        LoggerContext c = context;
+        Thread stopper = new Thread(c::stop, "stop-context");
+        stopper.setDaemon(true);
+        stopper.start();
+        try {
+            stopper.join(3_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Forwards to a target set after the appender is built (the appender and the wrapper need each other). */
@@ -81,5 +91,70 @@ class LegacyStdoutTest {
         assertTrue(out.contains("[some.mod.Logger] an event of another logger"), out);
         assertTrue(out.contains("[STDOUT] a raw print"), out);
         assertTrue(out.indexOf("an event of another logger") == out.lastIndexOf("an event of another logger"), out);
+    }
+
+    /**
+     * Issue 698: thread A prints (holds the wrapper's lock, logs, waits for the appender's monitor) while thread B is inside the
+     * appender holding that monitor and writes to the wrapped stream, as log4j's TerminalConsoleAppender does. Must not deadlock.
+     */
+    @Test
+    @org.junit.jupiter.api.Timeout(60)
+    void printingAndAppenderWritingToTheStreamDoNotDeadlock() throws Exception {
+        ByteArrayOutputStream console = new ByteArrayOutputStream();
+        PrintStream original = new PrintStream(console, true, StandardCharsets.UTF_8);
+        Object monitor = new Object();
+        java.util.concurrent.CountDownLatch bHasMonitor = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch aStarted = new java.util.concurrent.CountDownLatch(1);
+        PrintStream[] wrapped = new PrintStream[1];
+
+        context = new LoggerContext("legacy-stdout-deadlock-test");
+        context.start();
+        Configuration config = context.getConfiguration();
+        Appender appender = new org.apache.logging.log4j.core.appender.AbstractAppender("Term", null, null, true, org.apache.logging.log4j.core.config.Property.EMPTY_ARRAY) {
+            @Override
+            public void append(org.apache.logging.log4j.core.LogEvent event) {
+                synchronized (monitor) {
+                    if (!event.getMessage().getFormattedMessage().equals("probe")) return;
+                    bHasMonitor.countDown();
+                    try {
+                        aStarted.await();
+                        Thread.sleep(300); // let A take the stream's lock and block on the monitor
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    wrapped[0].println("written by the appender");
+                }
+            }
+        };
+        appender.start();
+        config.addAppender(appender);
+        LoggerConfig root = config.getRootLogger();
+        for (String name : root.getAppenders().keySet()) root.removeAppender(name);
+        root.addAppender(appender, Level.INFO, null);
+        root.setLevel(Level.INFO);
+        context.updateLoggers();
+        wrapped[0] = LegacyStdout.wrap(original, context.getLogger("STDOUT"), false);
+
+        Thread a = new Thread(() -> {
+            try {
+                bHasMonitor.await();
+            } catch (InterruptedException e) {
+                return;
+            }
+            aStarted.countDown();
+            wrapped[0].println("raw print");
+        }, "printer");
+        Thread b = new Thread(() -> context.getLogger("some.mod").info("probe"), "logger");
+        a.setDaemon(true);
+        b.setDaemon(true);
+        a.start();
+        b.start();
+        a.join(10_000);
+        b.join(10_000);
+        long[] dead = java.lang.management.ManagementFactory.getThreadMXBean().findDeadlockedThreads();
+        assertTrue(!a.isAlive() && !b.isAlive() && dead == null,
+                "deadlock between printing and the appender: " + (dead == null ? "stalled" : dead.length + " threads"));
+        String out = console.toString(StandardCharsets.UTF_8);
+        assertTrue(out.contains("written by the appender"), out);
     }
 }

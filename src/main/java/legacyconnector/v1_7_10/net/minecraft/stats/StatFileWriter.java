@@ -35,6 +35,7 @@ public class StatFileWriter {
         if (achievement == null) return false;
         EntityPlayer player = mcc$serverPlayer();
         if (player != null) return player.hasAchievementUnlocked(achievement);
+        if (achievement.mcc$advancement != null) return org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.advancementDone(achievement.mcc$advancement, null);
         return mcc$values.getOrDefault(achievement.statId, 0) > 0;
     }
 

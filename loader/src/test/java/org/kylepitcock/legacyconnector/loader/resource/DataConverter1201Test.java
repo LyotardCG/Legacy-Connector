@@ -13,6 +13,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tiny hand-written samples of the Forge 1.20.1 formats (shaped like real corpus files), converted to what NeoForge 1.21.1 reads. */
@@ -64,6 +65,19 @@ class DataConverter1201Test {
         assertEquals("m:b", out.getAsJsonObject().getAsJsonObject("gog").getAsJsonObject("result").get("id").getAsString());
     }
 
+    /** Botania's water rod: a key of the mod's own fuzzy NBT type keeps its "nbt" (the mod's serializer reads it); a plain item key loses it. */
+    @Test
+    void aModIngredientTypeKeepsItsNbt() {
+        JsonElement out = one("data/m/recipes/rod.json", """
+                {"type":"minecraft:crafting_shaped","pattern":["B","T"],
+                 "key":{"B":{"type":"m:fuzzy_nbt","item":"minecraft:potion","nbt":"{Potion:\\"minecraft:water\\"}"},
+                        "T":{"item":"minecraft:stick","nbt":"{a:1b}"}},"result":{"item":"m:rod"}}
+                """, "data/m/recipe/rod.json");
+        JsonObject key = out.getAsJsonObject().getAsJsonObject("key");
+        assertEquals("{Potion:\"minecraft:water\"}", key.getAsJsonObject("B").get("nbt").getAsString());
+        assertFalse(key.getAsJsonObject("T").has("nbt"));
+    }
+
     @Test
     void pathsBecomeSingular() {
         assertEquals("data/m/recipe/a.json", DataConverter1201.mapPath("data/m/recipes/a.json"));
@@ -72,6 +86,10 @@ class DataConverter1201Test {
         assertEquals("data/m/structure/house.nbt", DataConverter1201.mapPath("data/m/structures/house.nbt"));
         assertEquals("data/m/tags/block/ores.json", DataConverter1201.mapPath("data/m/tags/blocks/ores.json"));
         assertEquals("data/m/tags/entity_type/x.json", DataConverter1201.mapPath("data/m/tags/entity_types/x.json"));
+        // Forge 36's own tag folders of three vanilla registries
+        assertEquals("data/m/tags/block_entity_type/x.json", DataConverter1201.mapPath("data/m/tags/tile_entity_types/x.json"));
+        assertEquals("data/m/tags/potion/x.json", DataConverter1201.mapPath("data/m/tags/potions/x.json"));
+        assertEquals("data/m/tags/enchantment/x.json", DataConverter1201.mapPath("data/m/tags/enchantments/x.json"));
         assertEquals("data/m/tags/worldgen/biome/x.json", DataConverter1201.mapPath("data/m/tags/worldgen/biome/x.json"));
         assertEquals("data/m/worldgen/biome/x.json", DataConverter1201.mapPath("data/m/worldgen/biome/x.json"));
         assertEquals("assets/m/models/block/x.json", DataConverter1201.mapPath("assets/m/models/block/x.json"));
@@ -83,6 +101,88 @@ class DataConverter1201Test {
                 one("assets/m/models/block/x.json",
                         "{\"parent\":\"minecraft:block/cross\",\"textures\":{\"cross\":\"minecraft:block/grass\",\"p\":\"block/grass\",\"own\":\"m:block/grass\",\"r\":\"#cross\"}}",
                         "assets/m/models/block/x.json"));
+    }
+
+    @Test
+    void forgeWhiteAndThePlayerSkinAreRepointedAlsoInsideLoaderParts() {
+        same("{\"textures\":{\"w\":\"neoforge:white\",\"s\":\"minecraft:entity/player/wide/steve\",\"own\":\"m:white\"},"
+                        + "\"children\":{\"a\":{\"textures\":{\"w\":\"neoforge:white\"}}}}",
+                one("assets/m/models/block/x.json",
+                        "{\"textures\":{\"w\":\"forge:white\",\"s\":\"minecraft:entity/steve\",\"own\":\"m:white\"},"
+                                + "\"children\":{\"a\":{\"textures\":{\"w\":\"forge:white\"}}}}",
+                        "assets/m/models/block/x.json"));
+        assertEquals("neoforge:white", DataConverter1201.renamedTexture("forge:white"));
+        assertEquals("neoforge:item/mask/bucket_fluid", DataConverter1201.renamedTexture("forge:item/mask/bucket_fluid"));
+        assertNull(DataConverter1201.renamedTexture("forge:block/unknown"));
+        assertEquals("entity/player/wide/steve", DataConverter1201.renamedTexture("entity/steve"));
+        assertNull(DataConverter1201.renamedTexture("m:block/grass"));
+    }
+
+    /** Shaped like a jar model with a solid cork and a translucent glass layer: Forge's multi-layer loader becomes NeoForge's composite. */
+    @Test
+    void multiLayerModelBecomesCompositeWithRenderTypes() {
+        same("{\"parent\":\"m:block/jar\",\"loader\":\"neoforge:composite\",\"textures\":{\"particle\":\"m:blocks/side\"},"
+                        + "\"children\":{\"solid\":{\"parent\":\"m:block/cork\",\"render_type\":\"minecraft:solid\"},"
+                        + "\"translucent\":{\"parent\":\"m:block/glass\",\"textures\":{\"0\":\"m:blocks/side\"},\"render_type\":\"minecraft:translucent\"}}}",
+                one("assets/m/models/block/jar_tinted.json",
+                        "{\"parent\":\"m:block/jar\",\"loader\":\"forge:multi-layer\",\"layers\":{\"solid\":{\"parent\":\"m:block/cork\"},"
+                                + "\"translucent\":{\"parent\":\"m:block/glass\",\"textures\":{\"0\":\"m:blocks/side\"}}},\"textures\":{\"particle\":\"m:blocks/side\"}}",
+                        "assets/m/models/block/jar_tinted.json"));
+    }
+
+    /** Forge 36's multi-layer loader read only the chunk layer names: a "base" layer or stray "textures" under layers was never drawn. */
+    @Test
+    void multiLayerKeysThatAreNoChunkLayerAreLeftOut() {
+        same("{\"parent\":\"m:block/ore\",\"loader\":\"neoforge:composite\",\"children\":{\"solid\":{\"parent\":\"m:block/stone\",\"render_type\":\"minecraft:solid\"},"
+                        + "\"cutout\":{\"parent\":\"m:block/gem\",\"render_type\":\"minecraft:cutout\"}}}",
+                one("assets/m/models/block/ore.json",
+                        "{\"parent\":\"m:block/ore\",\"loader\":\"forge:multi-layer\",\"layers\":{\"base\":{\"parent\":\"m:block/stone\"},"
+                                + "\"solid\":{\"parent\":\"m:block/stone\"},\"textures\":{\"0\":\"m:block/gem\"},\"cutout\":{\"parent\":\"m:block/gem\"}}}",
+                        "assets/m/models/block/ore.json"));
+    }
+
+    /** A loot table guarded by a library's top-level global_conditions (mod_loaded of another mod) is guarded by NeoForge's conditions instead. */
+    @Test
+    void globalConditionsBecomeNeoForgeConditions() {
+        JsonObject out = one("data/m/loot_tables/blocks/x.json",
+                "{\"global_conditions\":[{\"modid\":\"other\",\"type\":\"forge:mod_loaded\"}],\"type\":\"minecraft:block\",\"pools\":[]}",
+                "data/m/loot_table/blocks/x.json").getAsJsonObject();
+        assertFalse(out.has("global_conditions"));
+        JsonArray conds = out.getAsJsonArray("neoforge:conditions");
+        assertEquals(1, conds.size());
+        assertEquals("neoforge:mod_loaded", conds.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("other", conds.get(0).getAsJsonObject().get("modid").getAsString());
+    }
+
+    /**
+     * A loot table a library guards with a top-level conditions list (its own reload hook skipped the table when one failed, such as a disabled module):
+     * NeoForge's conditions do it now. Pool conditions stay vanilla loot conditions.
+     */
+    @Test
+    void topLevelLootTableConditionsBecomeNeoForgeConditions() {
+        JsonObject out = one("data/m/loot_tables/chests/x.json",
+                "{\"conditions\":[{\"type\":\"m:module\",\"module\":\"adventure\"}],\"pools\":[{\"rolls\":1,\"conditions\":[{\"condition\":"
+                        + "\"minecraft:random_chance\",\"chance\":0.5}],\"entries\":[]}]}",
+                "data/m/loot_table/chests/x.json").getAsJsonObject();
+        assertFalse(out.has("conditions"));
+        assertEquals("m:module", out.getAsJsonArray("neoforge:conditions").get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals(1, out.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("conditions").size());
+    }
+
+    /** A fishing table's location check on biomes 1.18 removed or renamed: 1.21.1 would fail the whole table on the removed id. */
+    @Test
+    void removedVanillaBiomesNeverMatchAndRenamedOnesGetTheirNewId() {
+        JsonObject out = one("data/m/loot_tables/gameplay/fishing/deep.json", """
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:cod"}],
+                 "conditions":[{"condition":"minecraft:alternative","terms":[{"condition":"minecraft:location_check","predicate":{"biome":"minecraft:deep_warm_ocean"}}]},
+                               {"condition":"minecraft:location_check","predicate":{"biomes":["minecraft:deep_lukewarm_ocean","minecraft:mountains",
+                                "minecraft:desert_hills","m:own"]}}]}]}
+                """, "data/m/loot_table/gameplay/fishing/deep.json").getAsJsonObject();
+        JsonArray conds = out.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("conditions");
+        JsonObject nested = conds.get(0).getAsJsonObject().getAsJsonArray("terms").get(0).getAsJsonObject();
+        assertEquals(new JsonArray(), nested.getAsJsonObject("predicate").get("biomes"), nested.toString());
+        JsonArray kept = conds.get(1).getAsJsonObject().getAsJsonObject("predicate").getAsJsonArray("biomes");
+        assertEquals("[\"minecraft:deep_lukewarm_ocean\",\"minecraft:windswept_hills\",\"m:own\"]", kept.toString());
     }
 
     @Test
@@ -121,6 +221,22 @@ class DataConverter1201Test {
         same("""
                 {"type":"minecraft:crafting_shaped","category":"misc","pattern":["#"],"key":{"#":{"tag":"c:ingots/iron"}},
                  "result":{"id":"m:thing","count":2},"neoforge:conditions":[{"type":"neoforge:mod_loaded","modid":"x"}]}""", r);
+    }
+
+    /**
+     * A recipe a mod's own pack serves that is already in 1.21.1's shape (the layer's vanilla recipe builders write their results that way at run time)
+     * passes through unchanged.
+     */
+    @Test
+    void aRecipeAlreadyInTheNewShapeIsLeftAlone() {
+        String shaped = """
+                {"type":"minecraft:crafting_shaped","category":"building","key":{"#":{"item":"minecraft:oak_planks"}},"pattern":["#  ","## ","###"],
+                 "result":{"count":4,"id":"minecraft:oak_stairs"},"show_notification":true}""";
+        same(shaped, one("data/m/recipes/stairs.json", shaped, "data/m/recipe/stairs.json"));
+        String blasting = """
+                {"type":"minecraft:blasting","category":"misc","cookingtime":100,"experience":0.15,"ingredient":{"item":"minecraft:oak_log"},
+                 "result":{"count":1,"id":"minecraft:charcoal"}}""";
+        same(blasting, one("data/m/recipes/charcoal.json", blasting, "data/m/recipe/charcoal.json"));
     }
 
     @Test
@@ -183,6 +299,34 @@ class DataConverter1201Test {
 
     @Test
     void patchouliPotionStacksBecomeComponentArguments() {
+        withNativePatchouli(DataConverter1201Test::patchouliPotionStacks);
+    }
+
+    /** A hosted legacy Patchouli parses the stack strings it was written with: the {Potion:...} tag stays. */
+    @Test
+    void patchouliPotionStacksStayForAHostedLegacyPatchouli() {
+        var before = DataConverter1201.nativeBuild;
+        DataConverter1201.nativeBuild = id -> false;
+        try {
+            String path = "data/m/patchouli_books/guide/en_us/entries/potion.json";
+            String legacy = "{\"icon\":\"minecraft:potion{Potion:'m:drink'}\"}";
+            same(legacy, one(path, legacy, path));
+        } finally {
+            DataConverter1201.nativeBuild = before;
+        }
+    }
+
+    private static void withNativePatchouli(Runnable check) {
+        var before = DataConverter1201.nativeBuild;
+        DataConverter1201.nativeBuild = "patchouli"::equals;
+        try {
+            check.run();
+        } finally {
+            DataConverter1201.nativeBuild = before;
+        }
+    }
+
+    private static void patchouliPotionStacks() {
         String path = "assets/m/patchouli_books/guide/en_us/entries/potion.json";
         same("""
                 {"icon":"minecraft:potion[minecraft:potion_contents={potion:\\\"m:drink\\\"}]",
@@ -196,6 +340,10 @@ class DataConverter1201Test {
 
     @Test
     void patchouliPotionStackListsConvertEachStack() {
+        withNativePatchouli(DataConverter1201Test::patchouliPotionStackLists);
+    }
+
+    private static void patchouliPotionStackLists() {
         String path = "assets/m/patchouli_books/guide/en_us/entries/potions.json";
         same("""
                 {"pages":[{"type":"patchouli:spotlight",
@@ -225,6 +373,118 @@ class DataConverter1201Test {
         assertEquals("data/m/recipe/c_alt1.json", outs.get(1).path());
         String second = new String(outs.get(1).data(), StandardCharsets.UTF_8);
         assertTrue(second.contains("\"neoforge:not\"") && second.contains("\"id\":\"x:w\"") && second.contains("neoforge:conditions"), second);
+    }
+
+    /**
+     * A mod's own shears-only match_tool (1.16 "item", now "items"; or 1.20 "items") also takes NeoForge's shears_dig ability, as NeoForge gave vanilla's
+     * tables; a match_tool with more than the item stays as it is.
+     */
+    @Test
+    void shearsOnlyMatchToolAlsoTakesTheShearsAbility() {
+        JsonElement r = one("data/m/loot_tables/blocks/leaves.json", """
+                {"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:alternatives","children":[
+                  {"type":"minecraft:item","name":"m:leaves","conditions":[{"condition":"minecraft:match_tool","predicate":{"item":"minecraft:shears"}}]},
+                  {"type":"minecraft:item","name":"m:vine","conditions":[{"condition":"match_tool","predicate":{"items":["shears"]}}]},
+                  {"type":"minecraft:item","name":"m:sapling","conditions":[{"condition":"minecraft:inverted","term":
+                    {"condition":"minecraft:match_tool","predicate":{"items":["minecraft:shears"],"count":{"min":1}}}}]}]}]}]}""",
+                "data/m/loot_table/blocks/leaves.json");
+        String any = "{\"condition\":\"minecraft:any_of\",\"terms\":[%s,{\"condition\":\"neoforge:can_item_perform_ability\",\"ability\":\"shears_dig\"}]}";
+        same("""
+                {"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:alternatives","children":[
+                  {"type":"minecraft:item","name":"m:leaves","conditions":[%s]},
+                  {"type":"minecraft:item","name":"m:vine","conditions":[%s]},
+                  {"type":"minecraft:item","name":"m:sapling","conditions":[{"condition":"minecraft:inverted","term":
+                    {"condition":"minecraft:match_tool","predicate":{"items":["minecraft:shears"],"count":{"min":1}}}}]}]}]}]}""".formatted(
+                any.formatted("{\"condition\":\"minecraft:match_tool\",\"predicate\":{\"items\":\"minecraft:shears\"}}"),
+                any.formatted("{\"condition\":\"match_tool\",\"predicate\":{\"items\":[\"shears\"]}}")), r);
+    }
+
+    /** 1.16's single "item" of an item predicate is 1.17's "items": 1.21.1 ignores the old key, and a predicate without items matches anything. */
+    @Test
+    void sixteenItemPredicateItemBecomesItems() {
+        JsonElement r = one("data/m/loot_tables/blocks/ore.json", """
+                {"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:ore",
+                  "conditions":[{"condition":"minecraft:match_tool","predicate":{"item":"m:hammer","enchantments":[{"enchantment":"minecraft:silk_touch","levels":{"min":1}}]}}]}]}]}""",
+                "data/m/loot_table/blocks/ore.json");
+        same("""
+                {"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:ore",
+                  "conditions":[{"condition":"minecraft:match_tool","predicate":{"items":"m:hammer",
+                    "predicates":{"minecraft:enchantments":[{"enchantments":"minecraft:silk_touch","levels":{"min":1}}]}}}]}]}]}""", r);
+    }
+
+    /** 1.16 location predicates in loot: "biome", "feature", a block's "block" and a fluid's "tag" are 1.17+ holder sets (1.21.1 ignored the old keys). */
+    @Test
+    void sixteenLocationPredicateKeys() {
+        JsonElement r = one("data/m/loot_tables/gameplay/fishing/junk.json", """
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:a","conditions":[
+                  {"condition":"minecraft:location_check","predicate":{"biome":"minecraft:deep_frozen_ocean"}},
+                  {"condition":"minecraft:location_check","predicate":{"feature":"Village","block":{"block":"m:b","state":{"half":"upper"}},"fluid":{"tag":"minecraft:water"}}},
+                  {"condition":"minecraft:location_check","predicate":{"feature":"m:tower"}}]}]}]}""",
+                "data/m/loot_table/gameplay/fishing/junk.json");
+        same("""
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:a","conditions":[
+                  {"condition":"minecraft:location_check","predicate":{"biomes":"minecraft:deep_frozen_ocean"}},
+                  {"condition":"minecraft:location_check","predicate":{"block":{"state":{"half":"upper"},"blocks":"m:b"},"fluid":{"fluids":"#minecraft:water"},"structures":"#minecraft:village"}},
+                  {"condition":"minecraft:location_check","predicate":{"structures":"m:tower"}}]}]}]}""", r);
+    }
+
+    /**
+     * A vanilla biome 1.21.1 does not have (a pre-1.18 name) matched nothing on 1.20.1; on 1.21.1 it fails the whole table, so it becomes an empty
+     * biome list. Existing vanilla biomes and mod biomes stay.
+     */
+    @Test
+    void absentVanillaBiomeMatchesNothingInsteadOfFailingTheTable() {
+        JsonElement r = one("data/m/loot_tables/gameplay/fishing/deep.json", """
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:a","conditions":[{"condition":"minecraft:any_of","terms":[
+                  {"condition":"minecraft:location_check","predicate":{"biome":"minecraft:deep_warm_ocean"}},
+                  {"condition":"minecraft:location_check","predicate":{"biome":"minecraft:warm_ocean"}},
+                  {"condition":"minecraft:location_check","predicate":{"biome":"m:reef"}}]}]}]}]}""",
+                "data/m/loot_table/gameplay/fishing/deep.json");
+        same("""
+                {"type":"minecraft:fishing","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"m:a","conditions":[{"condition":"minecraft:any_of","terms":[
+                  {"condition":"minecraft:location_check","predicate":{"biomes":[]}},
+                  {"condition":"minecraft:location_check","predicate":{"biomes":"minecraft:warm_ocean"}},
+                  {"condition":"minecraft:location_check","predicate":{"biomes":"m:reef"}}]}]}]}]}""", r);
+    }
+
+    /** 1.16 entity predicates: "player", "fishing_hook" and "catType" are type_specific sub-predicates; a game mode is a list. */
+    @Test
+    void sixteenEntityPredicateKeys() {
+        JsonElement r = one("data/m/advancements/a.json", """
+                {"criteria":{"a":{"trigger":"minecraft:tick","conditions":{"player":{"player":{"gamemode":"survival","stats":[{"type":"minecraft:used","stat":"m:x","value":{"min":115}}]}}}},
+                  "b":{"trigger":"minecraft:fishing_rod_hooked","conditions":{"entity":{"fishing_hook":{"in_open_water":true}}}},
+                  "c":{"trigger":"minecraft:tame_animal","conditions":{"entity":{"catType":"minecraft:textures/entity/cat/black.png"}}}}}""",
+                "data/m/advancement/a.json");
+        JsonObject crit = r.getAsJsonObject().getAsJsonObject("criteria");
+        same("""
+                {"type_specific":{"gamemode":["survival"],"stats":[{"type":"minecraft:used","stat":"m:x","value":{"min":115}}],"type":"minecraft:player"}}""",
+                crit.getAsJsonObject("a").getAsJsonObject("conditions").get("player"));
+        same("""
+                {"type_specific":{"in_open_water":true,"type":"minecraft:fishing_hook"}}""", crit.getAsJsonObject("b").getAsJsonObject("conditions").get("entity"));
+        same("""
+                {"type_specific":{"type":"minecraft:cat","variant":"minecraft:black"}}""", crit.getAsJsonObject("c").getAsJsonObject("conditions").get("entity"));
+    }
+
+    /** 1.16 damage source flags ("is_projectile"...) are 1.19.4's damage type tags; "is_magic" is the witch's resistance tag, "bypasses_magic" the effects one. */
+    @Test
+    void sixteenDamageSourceFlags() {
+        JsonElement r = one("data/m/advancements/d.json", """
+                {"criteria":{"a":{"trigger":"minecraft:player_hurt_entity","conditions":{"damage":{"type":{"is_projectile":true,"is_magic":false,
+                  "direct_entity":{"type":"m:trident"}}}}}}}""", "data/m/advancement/d.json");
+        same("""
+                {"direct_entity":{"type":"m:trident"},"tags":[{"id":"minecraft:is_projectile","expected":true},{"id":"minecraft:witch_resistant_to","expected":false}]}""",
+                r.getAsJsonObject().getAsJsonObject("criteria").getAsJsonObject("a").getAsJsonObject("conditions").getAsJsonObject("damage").get("type"));
+    }
+
+    /** An item predicate of a type a mod registered with Forge (its own fields): kept whole as the layer's sub-predicate, which asks the mod's factory. */
+    @Test
+    void customItemPredicateTypeIsKeptForItsFactory() {
+        JsonElement r = one("data/m/advancements/c.json", """
+                {"criteria":{"a":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"type":"m:tool","materials":["m:iron"],"item":"m:pick"}]}}}}""",
+                "data/m/advancement/c.json");
+        same("""
+                [{"predicates":{"legacyconnector:legacy_item_predicate":{"type":"m:tool","materials":["m:iron"],"item":"m:pick"}}}]""",
+                r.getAsJsonObject().getAsJsonObject("criteria").getAsJsonObject("a").getAsJsonObject("conditions").get("items"));
     }
 
     @Test
@@ -372,6 +632,20 @@ class DataConverter1201Test {
     }
 
     @Test
+    void setLootTableWithoutATypeGetsTheChest() {
+        String s = one("data/m/loot_tables/chests/c.json", "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"minecraft:chest\","
+                + "\"functions\":[{\"function\":\"minecraft:set_loot_table\",\"name\":\"minecraft:chests/end_city_treasure\"}]}]}]}",
+                "data/m/loot_table/chests/c.json").toString();
+        assertTrue(s.contains("\"type\":\"minecraft:chest\"") && s.contains("\"name\":\"minecraft:chests/end_city_treasure\""), s);
+    }
+
+    @Test
+    void lootModifierWithoutATypeNamesItsOwnId() {
+        String s = one("data/m/loot_modifiers/fiery_pick.json", "{\"conditions\":[]}", "data/m/loot_modifiers/fiery_pick.json").toString();
+        assertTrue(s.contains("\"type\":\"m:fiery_pick\""), s);
+    }
+
+    @Test
     void oldDimensionTypeGetsHeightAndATagInfiniburn() {
         JsonObject o = one("data/m/dimension_type/d.json", "{\"logical_height\":128,\"infiniburn\":\"minecraft:infiniburn_overworld\"}", "data/m/dimension_type/d.json")
                 .getAsJsonObject();
@@ -379,6 +653,31 @@ class DataConverter1201Test {
         assertEquals(256, o.get("height").getAsInt());
         assertEquals(128, o.get("logical_height").getAsInt());
         assertEquals("#minecraft:infiniburn_overworld", o.get("infiniburn").getAsString());
+    }
+
+    @Test
+    void aDimensionsInlineTypeGetsTheSameFields() {
+        JsonObject o = one("data/m/dimension/d.json", "{\"type\":{\"name\":\"m:d\",\"logical_height\":256,\"infiniburn\":\"minecraft:infiniburn_overworld\"},"
+                + "\"generator\":{\"type\":\"minecraft:debug\"}}", "data/m/dimension/d.json").getAsJsonObject().getAsJsonObject("type");
+        assertEquals(256, o.get("height").getAsInt());
+        assertEquals("#minecraft:infiniburn_overworld", o.get("infiniburn").getAsString());
+        assertEquals(0, o.get("monster_spawn_block_light_limit").getAsInt());
+        assertTrue(o.has("monster_spawn_light_level"));
+    }
+
+    @Test
+    void aDimensionsInlineTypeBecomesATypeFileOfTheDimensionsId() {
+        Map<String, byte[]> m = new java.util.LinkedHashMap<>();
+        m.put("data/m/dimension/d.json", ("{\"type\":{\"name\":\"m:d\",\"logical_height\":256,\"infiniburn\":\"minecraft:infiniburn_overworld\"},"
+                + "\"generator\":{\"type\":\"minecraft:debug\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = DataConverter1201.inlineDimensionTypes(m, stats);
+        JsonObject dim = JsonParser.parseString(new String(out.get("data/m/dimension/d.json"), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        assertEquals("m:d", dim.get("type").getAsString());
+        JsonObject type = JsonParser.parseString(new String(out.get("data/m/dimension_type/d.json"), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+        assertFalse(type.has("name"));
+        assertEquals(256, type.get("logical_height").getAsInt());
+        assertEquals(1, stats.counts.get("dimension_type_inline_extracted"));
     }
 
     @Test
@@ -511,6 +810,22 @@ class DataConverter1201Test {
         JsonObject config = converted.getAsJsonObject().getAsJsonObject("config");
         same("{\"type\":\"uniform\",\"min_inclusive\":0,\"max_inclusive\":3}", config.get("radius"));
         same("{\"type\":\"minecraft:uniform\",\"min_inclusive\":1,\"max_inclusive\":3}", config.get("branch_count"));
+    }
+
+    @Test
+    void spawnEntriesWithoutMobsAreLeftOutAndZeroMinimumsBecomeOne() {
+        JsonElement converted = one("data/m/worldgen/structure/monument.json", """
+                {"type":"minecraft:jigsaw","spawn_overrides":{"monster":{"bounding_box":"piece","spawns":[
+                  {"type":"minecraft:guardian","weight":1,"minCount":0,"maxCount":0},
+                  {"type":"minecraft:drowned","weight":20,"minCount":0,"maxCount":3},
+                  {"type":"minecraft:zombie","weight":1,"minCount":0,"maxCount":1},
+                  {"type":"minecraft:husk","weight":5,"minCount":2,"maxCount":4}]}}}
+                """, "data/m/worldgen/structure/monument.json");
+        JsonArray spawns = converted.getAsJsonObject().getAsJsonObject("spawn_overrides").getAsJsonObject("monster").getAsJsonArray("spawns");
+        // min 0 -> 1: weight times max / (max + 1), rounded, at least 1 (20 * 3/4 = 15; 1 * 1/2 = 0.5 -> 1); an entry with min >= 1 is unchanged
+        same("[{\"type\":\"minecraft:drowned\",\"weight\":15,\"minCount\":1,\"maxCount\":3},"
+                + "{\"type\":\"minecraft:zombie\",\"weight\":1,\"minCount\":1,\"maxCount\":1},"
+                + "{\"type\":\"minecraft:husk\",\"weight\":5,\"minCount\":2,\"maxCount\":4}]", spawns);
     }
 
     @Test
@@ -1005,5 +1320,92 @@ class DataConverter1201Test {
 
         byte[] clean = "{\"pack\":{\"pack_format\":15,\"description\":\"plain\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         org.junit.jupiter.api.Assertions.assertSame(clean, DataConverter1201.packDescription(clean), "an unchanged pack keeps its bytes");
+    }
+
+    /** Alex's Caves "Yellow Brick Road": a steppingOn block tag inside a loot-condition player list; the old "tag" key made the predicate match every block (granted on join, #519). */
+    @Test
+    void advancementSteppingOnBlockTagInPlayerConditionListIsConverted() {
+        JsonElement r = one("data/m/advancements/a.json", """
+                {"criteria":{"c":{"trigger":"minecraft:location","conditions":{"player":[{"condition":"minecraft:entity_properties","entity":"this",
+                 "predicate":{"stepping_on":{"block":{"tag":"m:rock_candies"}}}}]}}}}""", "data/m/advancement/a.json");
+        String out = r.toString();
+        assertTrue(out.contains("\"blocks\":\"#m:rock_candies\""), out);
+        assertFalse(out.contains("\"tag\""), out);
+    }
+
+    /** Lithostitched modifiers: the whole mod predicate (any_of, not, nested all_of) is the file's NeoForge condition (ATM9: ctov's byg and croptopia add-ons). */
+    @Test
+    void lithostitchedPredicatesBecomeConditions() {
+        String path = "data/ctov/lithostitched/worldgen_modifier/byg/beach.json";
+        JsonObject o = one(path, "{\"type\":\"lithostitched:add_structure_set_entries\",\"predicate\":{\"type\":\"lithostitched:all_of\",\"predicates\":["
+                + "{\"type\":\"lithostitched:mod_loaded\",\"mod_id\":\"ctov\"},{\"type\":\"lithostitched:any_of\",\"predicates\":["
+                + "{\"type\":\"lithostitched:mod_loaded\",\"mod_id\":\"byg\"},{\"type\":\"lithostitched:not\",\"predicate\":"
+                + "{\"type\":\"lithostitched:mod_loaded\",\"mod_id\":\"terralith\"}}]}]}}", path).getAsJsonObject();
+        same("[{\"type\":\"neoforge:mod_loaded\",\"modid\":\"ctov\"},{\"type\":\"neoforge:or\",\"values\":[{\"type\":\"neoforge:mod_loaded\",\"modid\":\"byg\"},"
+                + "{\"type\":\"neoforge:not\",\"value\":{\"type\":\"neoforge:mod_loaded\",\"modid\":\"terralith\"}}]}]", o.get("neoforge:conditions"));
+        assertTrue(o.has("predicate"), "the mod's own predicate stays");
+    }
+
+    /** An unknown predicate kind: dropped inside all_of (the rest stays required), no condition when it is an alternative or the only predicate. */
+    @Test
+    void lithostitchedUnknownPredicateKinds() {
+        String path = "data/m/lithostitched/worldgen_modifier/x.json";
+        JsonObject a = one(path, "{\"predicate\":{\"type\":\"lithostitched:all_of\",\"predicates\":[{\"type\":\"lithostitched:mod_loaded\",\"mod_id\":\"a\"},"
+                + "{\"type\":\"other:kind\"}]}}", path).getAsJsonObject();
+        same("[{\"type\":\"neoforge:mod_loaded\",\"modid\":\"a\"}]", a.get("neoforge:conditions"));
+        JsonObject b = one(path, "{\"predicate\":{\"type\":\"lithostitched:any_of\",\"predicates\":[{\"type\":\"lithostitched:mod_loaded\",\"mod_id\":\"a\"},"
+                + "{\"type\":\"other:kind\"}]}}", path).getAsJsonObject();
+        assertTrue(!b.has("neoforge:conditions"));
+        JsonObject c = one(path, "{\"predicate\":{\"type\":\"lithostitched:true\"}}", path).getAsJsonObject();
+        assertTrue(!c.has("neoforge:conditions"));
+    }
+
+    /**
+     * 1.21 has no minecraft:music_discs (jukebox songs); NeoForge keeps the discs in c:music_discs, which a legacy read of the old tag reaches. The discs a
+     * jar's data adds to the old tag are added there too, never replacing NeoForge's own entries, merged with the jar's own c:music_discs file.
+     */
+    @Test
+    void discsAddedToTheRemovedVanillaTagAlsoJoinTheConventionTag() {
+        Map<String, byte[]> in = new LinkedHashMap<>();
+        in.put("data/minecraft/tags/items/music_discs.json", "{\"replace\":true,\"values\":[\"m:disc_a\"]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/forge/tags/items/music_discs.json", "{\"values\":[\"m:disc_b\"]}".getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = DataConverter1201.convertAll(in, stats);
+
+        JsonObject c = JsonParser.parseString(new String(out.get("data/c/tags/item/music_discs.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        assertFalse(c.has("replace") && c.get("replace").getAsBoolean(), "the convention tag keeps NeoForge's discs: " + c);
+        List<String> values = new java.util.ArrayList<>();
+        for (JsonElement v : c.getAsJsonArray("values")) values.add(v.isJsonObject() ? v.getAsJsonObject().get("id").getAsString() : v.getAsString());
+        assertTrue(values.contains("m:disc_a") && values.contains("m:disc_b"), "both the old tag's disc and the jar's own convention entry: " + values);
+        assertTrue(out.containsKey("data/minecraft/tags/item/music_discs.json"), "the old tag file stays (a key built under its name reads the convention tag)");
+
+        Map<String, byte[]> none = DataConverter1201.convertAll(Map.of("data/m/tags/items/other.json", "{\"values\":[]}".getBytes(StandardCharsets.UTF_8)), new DataConverter1201.Stats());
+        assertFalse(none.containsKey("data/c/tags/item/music_discs.json"), "no old tag, no copy");
+    }
+
+    /**
+     * ATM9 census: Caupona's cooking recipes key their conditions by item tag ({"type": "forge:raw_beef"}, a tag the jar ships). Read as a Forge id it
+     * became "neoforge:raw_beef" and the recipe failed to parse ("null"). A type naming a forge: tag the jar ships is that tag in its converted name;
+     * a Forge id (here a condition) stays a NeoForge id.
+     */
+    @Test
+    void aTypeNamingATagTheJarShipsIsThatTag() {
+        Map<String, byte[]> in = new LinkedHashMap<>();
+        in.put("data/forge/tags/items/raw_beef.json", "{\"values\":[\"minecraft:beef\"]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/caupona/recipes/cooking/goulash.json", ("{\"type\":\"caupona:cooking\",\"allow\":[{\"type\":\"forge:raw_beef\",\"cond\":\"mainly\"},"
+                + "{\"type\":\"caupona:vegetables\",\"cond\":\"contains\"}],\"conditions\":[{\"type\":\"forge:mod_loaded\",\"modid\":\"caupona\"}],"
+                + "\"output\":\"caupona:goulash\"}").getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = DataConverter1201.convertAll(in, new DataConverter1201.Stats());
+        JsonObject recipe = JsonParser.parseString(new String(out.get("data/caupona/recipe/cooking/goulash.json"), StandardCharsets.UTF_8)).getAsJsonObject();
+        String tag = "c:" + DataConverter1201.conventionTagPath("raw_beef");
+        assertEquals(tag, recipe.getAsJsonArray("allow").get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("caupona:vegetables", recipe.getAsJsonArray("allow").get(1).getAsJsonObject().get("type").getAsString());
+        assertEquals("neoforge:mod_loaded", recipe.getAsJsonArray("neoforge:conditions").get(0).getAsJsonObject().get("type").getAsString());
+        // the converted tag file is where that name points
+        assertTrue(out.containsKey("data/c/tags/item/" + DataConverter1201.conventionTagPath("raw_beef") + ".json"), out.keySet().toString());
+        // outside convertAll (a single file) nothing is known about the jar: the old reading
+        String single = new String(DataConverter1201.convert("data/caupona/recipes/cooking/goulash.json", in.get("data/caupona/recipes/cooking/goulash.json"),
+                new DataConverter1201.Stats()).get(0).data(), StandardCharsets.UTF_8);
+        assertTrue(single.contains("neoforge:raw_beef"), single);
     }
 }

@@ -57,6 +57,9 @@ public class Template {
         if (endPos.getX() < 1 || endPos.getY() < 1 || endPos.getZ() < 1) return;
         BlockPos end = startPos.add(endPos).add(-1, -1, -1);
         blocks.clear();
+        // vanilla's order, which placement follows: full blocks, then blocks with tile entities, then the rest (torches, plants: what needs support)
+        List<BlockInfo> withTiles = new ArrayList<>();
+        List<BlockInfo> partial = new ArrayList<>();
         for (BlockPos.MutableBlockPos p : BlockPos.getAllInBoxMutable(startPos, end)) {
             BlockPos rel = p.subtract(startPos);
             IBlockState state = worldIn.getBlockState(p);
@@ -72,8 +75,12 @@ public class Template {
             var modern = worldIn.mcc$access() == null ? null : worldIn.mcc$access().getBlockState(new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ()));
             BlockInfo info = new BlockInfo(rel, state, tag);
             info.mcc$modern = modern;
-            blocks.add(info);
+            if (tag != null) withTiles.add(info);
+            else if (!state.isFullBlock() && !state.isFullCube()) partial.add(info);
+            else blocks.add(info);
         }
+        blocks.addAll(withTiles);
+        blocks.addAll(partial);
         size = endPos;
         entities.clear();
         if (takeEntities) takeEntitiesFromWorld(worldIn, startPos, end.add(1, 1, 1));
@@ -147,9 +154,11 @@ public class Template {
             if (processed == null) continue;
             Block block = processed.blockState == null ? null : processed.blockState.getBlock();
             if (replaced != null && replaced == block) continue;
-            if (placementIn.getIgnoreStructureBlock() && processed.mcc$modern != null
-                    && processed.mcc$modern.is(net.minecraft.world.level.block.Blocks.STRUCTURE_BLOCK)) continue;
+            // a processor's new BlockInfo has no modern state, so the legacy block decides too
+            if (placementIn.getIgnoreStructureBlock() && (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.STRUCTURE_BLOCK
+                    || processed.mcc$modern != null && processed.mcc$modern.is(net.minecraft.world.level.block.Blocks.STRUCTURE_BLOCK))) continue;
             if (box != null && !box.isVecInside(at)) continue;
+            if (processed.tileentityData != null) clearForReplacement(worldIn, at);
             boolean placed;
             if (processed.mcc$modern != null && processed.blockState == info.blockState && access != null) {
                 // the vanilla state, turned like the placement, straight into the modern world
@@ -161,7 +170,52 @@ public class Template {
             }
             if (placed && processed.tileentityData != null) fillTileEntity(worldIn, at, processed.tileentityData, placementIn);
         }
+        notifyPlaced(worldIn, pos, placementIn, replaced, box);
         if (!placementIn.getIgnoreEntities()) addEntitiesToWorld(worldIn, pos, placementIn.getMirror(), placementIn.getRotation(), box);
+    }
+
+    /**
+     * Vanilla 1.12.2, before a template block with tile data replaces a block that has a tile entity: the old inventory is emptied and a
+     * barrier written without updates (flag 4), so the old block drops nothing and its tile entity goes. Written like the template's own
+     * blocks ({@link World#mcc$setModernState}), so a generation region gets it the same way.
+     */
+    private static void clearForReplacement(World world, BlockPos at) {
+        TileEntity old = world.getTileEntity(at);
+        if (old == null) return;
+        if (old instanceof legacyconnector.v1_12_2.net.minecraft.inventory.IInventory inventory) inventory.clear();
+        else if (old.mcc$host instanceof net.minecraft.world.Container container) container.clearContent();
+        world.mcc$setModernState(at, net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState(), 4);
+    }
+
+    /**
+     * Vanilla 1.12.2's second pass: each template block inside the box notifies its neighbours and its tile entity is marked changed. Only
+     * on the level's own thread with a live level: in a generation region (or a level read from a generator thread) the modern game does
+     * no neighbour updates either, and the region's chunks are saved as generated. Positions whose neighbours are not loaded are skipped,
+     * so no chunk is loaded for an update.
+     */
+    private void notifyPlaced(World world, BlockPos origin, PlacementSettings placement, Block replaced, StructureBoundingBox box) {
+        if (!mcc$liveThread(world.mcc$access())) return;
+        var level = (net.minecraft.world.level.Level) world.mcc$access();
+        for (BlockInfo info : blocks) {
+            Block block = info.blockState == null ? null : info.blockState.getBlock();
+            if (block == null || replaced != null && replaced == block) continue;
+            BlockPos at = transformedBlockPos(placement, info.pos).add(origin);
+            if (box != null && !box.isVecInside(at)) continue;
+            var p = new net.minecraft.core.BlockPos(at.getX(), at.getY(), at.getZ());
+            if (!level.hasChunksAt(p.offset(-1, 0, -1), p.offset(1, 0, 1))) continue;
+            world.notifyNeighborsRespectDebug(at, block, false);
+            if (info.tileentityData != null) {
+                TileEntity te = world.getTileEntity(at);
+                if (te != null) te.markDirty();
+            }
+        }
+    }
+
+    /** Whether block updates may run on {@code access} from this thread: a level (not a generation region), on its own thread. */
+    static boolean mcc$liveThread(net.minecraft.world.level.LevelAccessor access) {
+        if (!(access instanceof net.minecraft.world.level.Level level)) return false;
+        if (level instanceof net.minecraft.server.level.ServerLevel server) return server.getServer().isSameThread();
+        return true;
     }
 
     /** Places the original template entity data using the legacy entity factory and its orientation callbacks. */
@@ -437,6 +491,7 @@ public class Template {
             if (info.blockState == null && info.mcc$modern == null) continue;
             blocks.add(info);
         }
+        mergeDoorHalves();
         NBTTagList entityList = compound.getTagList("entities", 10);
         for (int i = 0; i < entityList.tagCount(); i++) {
             NBTTagCompound entry = entityList.getCompoundTagAt(i);
@@ -446,6 +501,30 @@ public class Template {
             entities.add(new EntityInfo(new Vec3d(pos.getDoubleAt(0), pos.getDoubleAt(1), pos.getDoubleAt(2)),
                     new BlockPos(blockPos.mcc$modern().getInt(0), blockPos.mcc$modern().getInt(1), blockPos.mcc$modern().getInt(2)),
                     entry.getCompoundTag("nbt")));
+        }
+    }
+
+    /**
+     * 1.12.2 stores a door's state in two halves of the metadata: the lower block has facing and open, the upper block hinge and powered, and
+     * a template (saved from the raw block states) holds each half with the other half's properties at their defaults. A modern door has all
+     * four on both halves, so the halves of every vanilla door in the template are combined: facing/open from the lower, hinge/powered from the
+     * upper. Without it a building's doors came out half open, with mismatched hinges (#339).
+     */
+    private void mergeDoorHalves() {
+        Map<BlockPos, BlockInfo> at = new HashMap<>();
+        for (BlockInfo info : blocks) if (info.mcc$modern != null && info.mcc$modern.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) at.put(info.pos, info);
+        for (BlockInfo lower : at.values()) {
+            var ls = lower.mcc$modern;
+            if (ls.getValue(net.minecraft.world.level.block.DoorBlock.HALF) != net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) continue;
+            BlockInfo upper = at.get(lower.pos.up());
+            if (upper == null || upper.mcc$modern.getBlock() != ls.getBlock()
+                    || upper.mcc$modern.getValue(net.minecraft.world.level.block.DoorBlock.HALF) != net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER) continue;
+            var us = upper.mcc$modern;
+            var hinge = us.getValue(net.minecraft.world.level.block.DoorBlock.HINGE);
+            var powered = us.getValue(net.minecraft.world.level.block.DoorBlock.POWERED);
+            lower.mcc$modern = ls.setValue(net.minecraft.world.level.block.DoorBlock.HINGE, hinge).setValue(net.minecraft.world.level.block.DoorBlock.POWERED, powered);
+            upper.mcc$modern = us.setValue(net.minecraft.world.level.block.DoorBlock.FACING, ls.getValue(net.minecraft.world.level.block.DoorBlock.FACING))
+                    .setValue(net.minecraft.world.level.block.DoorBlock.OPEN, ls.getValue(net.minecraft.world.level.block.DoorBlock.OPEN));
         }
     }
 

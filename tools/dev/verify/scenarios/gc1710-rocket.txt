@@ -1,0 +1,27 @@
+# #666 Galacticraft 1.7.10: nine landing pads placed by the player form a pad, a tier 1 rocket used on it docks there and is drawn,
+# standing on it (its bottom at the pad's y + 0.4, as 1.7.10 placed it), and the rocket held in the hand in third person
+# (shots gc1710-rocket-pad, gc1710-rocket-held), and a cape on the back of the player the mod's renderer draws (red wool
+# stands in for a cape, the offline player has none; shot gc1710-rocket-cape)
+mods: 1.7.10 Galacticraft-1.7-3.0.12
+cmd /fill -3 148 -3 9 148 3 minecraft:stone
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect PADS \S+ :: (function(){var r="";server.executeBlocking(function(){try{var BP=Java.type("net.minecraft.core.BlockPos"),V=Java.type("net.minecraft.world.phys.Vec3"),H=Java.type("net.minecraft.world.phys.BlockHitResult"),D=Java.type("net.minecraft.core.Direction"),HA=Java.type("net.minecraft.world.InteractionHand"),R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),IS=Java.type("net.minecraft.world.item.ItemStack");var ids=[];R.ITEM.keySet().forEach(function(k){var s=String(k);if(s.indexOf("galacticraft")==0&&(s.toLowerCase().indexOf("pad")>=0||s.toLowerCase().indexOf("rocket")>=0||s.toLowerCase().indexOf("spaceship")>=0))ids.push(s);});log.info("GCIDS "+ids.join(" "));var pad=null;R.ITEM.keySet().forEach(function(k){var s=String(k).toLowerCase();if(pad==null&&s.indexOf("galacticraftcore:")==0&&s.indexOf("landing")>=0&&s.indexOf("pad")>=0&&!/_\d+$/.test(s))pad=R.ITEM.get(k);});var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var out=[];for(var x=4;x<=6;x++)for(var z=-1;z<=1;z++){p.setItemInHand(HA.MAIN_HAND,new IS(pad));out.push(String(p.gameMode.useItemOn(p,lv,p.getMainHandItem(),HA.MAIN_HAND,new H(new V(x+0.5,149,z+0.5),D.UP,new BP(x,148,z),false))));}var bs=[];for(var x=4;x<=6;x++)for(var z=-1;z<=1;z++){bs.push(String(lv.getBlockState(new BP(x,149,z))));}r="PADS "+R.ITEM.getKey(pad)+" "+out.join(",")+" | "+bs.join(" ; ");}catch(e){r="error: "+e;}});log.info("GCPAD "+r);return r;})()
+wait 20
+expect ROCKET :: (function(){var r="";server.executeBlocking(function(){try{var BP=Java.type("net.minecraft.core.BlockPos"),V=Java.type("net.minecraft.world.phys.Vec3"),H=Java.type("net.minecraft.world.phys.BlockHitResult"),D=Java.type("net.minecraft.core.Direction"),HA=Java.type("net.minecraft.world.InteractionHand"),R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),IS=Java.type("net.minecraft.world.item.ItemStack"),AB=Java.type("net.minecraft.world.phys.AABB");var rocket=null;R.ITEM.keySet().forEach(function(k){var s=String(k).toLowerCase();if(rocket==null&&s.indexOf("galacticraftcore:")==0&&(s.indexOf("spaceship")>=0||s.indexOf("rocket")>=0)&&s.indexOf("fin")<0&&s.indexOf("engine")<0&&s.indexOf("launcher")<0)rocket=R.ITEM.get(k);});var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();p.setItemInHand(HA.MAIN_HAND,new IS(rocket));var res=p.gameMode.useItemOn(p,lv,p.getMainHandItem(),HA.MAIN_HAND,new H(new V(5.5,149.2,0.5),D.UP,new BP(5,149,0),false));var es=lv.getEntities(null,new AB(0,140,-6,12,170,6));var en=[];for(var i=0;i<es.size();i++)en.push(String(R.ENTITY_TYPE.getKey(es.get(i).getType()))+"@"+es.get(i).position());r="ROCKET "+R.ITEM.getKey(rocket)+" use="+res+" held="+p.getMainHandItem()+" entities="+en.join(" ");p.setItemInHand(HA.MAIN_HAND,new IS(rocket));}catch(e){r="error: "+e;}});log.info("GCROCKET "+r);return r;})()
+wait 20
+expect ents .*galacticraftcore:spaceship@\(5\.5, 149\.4\d*, 0\.5\) :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),AB=Java.type("net.minecraft.world.phys.AABB");var es=server.overworld().getEntities(null,new AB(0,140,-6,12,170,6));var en=[];for(var i=0;i<es.size();i++)en.push(String(R.ENTITY_TYPE.getKey(es.get(i).getType()))+"@"+es.get(i).position());return "ents "+en.join(" ");})()
+expect EMPTY :: (function(){server.executeBlocking(function(){var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type("net.minecraft.world.InteractionHand").MAIN_HAND,Java.type("net.minecraft.world.item.ItemStack").EMPTY);});return "EMPTY";})()
+cmd /tp @s -4.5 152 -9.5 -40 10
+wait 40
+shot gc1710-rocket-pad
+expect HELD :: (function(){server.executeBlocking(function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries"),r=null;R.ITEM.keySet().forEach(function(k){if(String(k)=="galacticraftcore:spaceship")r=R.ITEM.get(k);});var p=server.getPlayerList().getPlayers().get(0);p.setItemInHand(Java.type("net.minecraft.world.InteractionHand").MAIN_HAND,new (Java.type("net.minecraft.world.item.ItemStack"))(r));});return "HELD";})()
+cmd /tp @s 0.5 149 -6.5 0 10
+wait 20
+shot gc1710-rocket-held-first
+expect CAM :: (function(){var C=Java.type("net.minecraft.client.CameraType");mc.execute(function(){mc.options.setCameraType(C.THIRD_PERSON_FRONT);});return "CAM ok";})()
+wait 30
+shot gc1710-rocket-held
+expect CAPE hasCape=true :: (function(){var lp=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge").wrap(mc.player);var RL=Java.type("legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation");lp.onSkinAvailable(Java.type("com.mojang.authlib.minecraft.MinecraftProfileTexture$Type").CAPE,new RL("textures/block/red_wool.png"));var C=Java.type("net.minecraft.client.CameraType");mc.execute(function(){mc.options.setCameraType(C.THIRD_PERSON_BACK);});var r="CAPE hasCape="+lp.hasCape();log.info(r);return r;})()
+wait 30
+shot gc1710-rocket-cape

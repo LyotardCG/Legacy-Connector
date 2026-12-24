@@ -56,6 +56,11 @@ public final class BlockEntity1165 {
         return p != null ? p.pos() : BlockPos.ZERO;
     }
 
+    /** {@link #pos(Object)} as {@code =args} rows call it: with the constructor's type argument as typed (forward/1.16.5 mc-calls). */
+    public static BlockPos pos(net.minecraft.world.level.block.entity.BlockEntityType<?> type) {
+        return pos((Object) type);
+    }
+
     /**
      * The block state for the legacy constructor: the recorded one when the type accepts it, else the default state of one of the type's blocks (1.21.1's
      * constructor refuses a state the type does not list), else air. {@code typeOrClass} is the constructor's type argument, or the vanilla block entity
@@ -118,10 +123,19 @@ public final class BlockEntity1165 {
         };
     }
 
-    /** {@code type.create()}: a block entity without a place yet (origin and a state of the type's first block; the world sets the real one). */
+    /**
+     * {@code type.create()}: inside the {@code newBlockEntity(pos, state)} the stage gives a block whose {@code createTileEntity} calls {@code type.create()}
+     * (the usual Forge 1.16 way), the recorded place; otherwise (an item renderer's block entity, say) the origin and a state of the type's first block, as
+     * the world sets the real place when it adds the block entity.
+     * <p>The place matters: 1.21.1's {@code LevelChunk.setBlockEntity} binds a block entity to the level at {@code getBlockPos()}, and refuses one whose
+     * position holds no block entity block. A tile made at the origin was handed to the mod unbound ({@code getLevel()} null), where 1.16's
+     * {@code World.getBlockEntity} from a block's {@code onPlace} gave a tile with its level and position set (Forge 36 {@code Chunk.getBlockEntity(pos,
+     * IMMEDIATE)} -> {@code World.setBlockEntity} -> {@code setLevelAndPosition}, {@code clearRemoved}; {@code onLoad} through the fresh block entity list).</p>
+     */
     public static BlockEntity create(BlockEntityType<?> type) {
+        BlockPos pos = pos((Object) type);
         BlockState state = state((Object) type);
-        return type.create(BlockPos.ZERO, state);
+        return type.create(pos, state);
     }
 
     /** Bridge argument of {@code load(BlockState, CompoundTag)}: the block entity's own state. */
@@ -129,10 +143,64 @@ public final class BlockEntity1165 {
         return ((BlockEntity) blockEntity).getBlockState();
     }
 
-    /** {@code BlockEntity.setLevelAndPosition(level, pos)}: the level, and the position (fixed at construction since 1.17; opened by the layer's access transformer). */
+    /**
+     * {@code BlockEntity.setLevelAndPosition(level, pos)} called by a mod (its own {@code super.setLevelAndPosition} included): the position (fixed at
+     * construction since 1.17; opened by the layer's access transformer), then the level through 1.21.1's {@code setLevel}. A call from outside the mod's
+     * override thus reaches the override ({@link #legacySetLevel}); the override's own super call, made inside it, sets the level.
+     */
     public static void setLevelAndPosition(BlockEntity be, Level level, BlockPos pos) {
-        be.setLevel(level);
         if (pos != null && !pos.equals(be.getBlockPos())) be.worldPosition = pos.immutable();
+        be.setLevel(level);
+    }
+
+    /** Per block entity class: its {@code setLevelAndPosition(Level, BlockPos)} override (a 1.16 mod's), or null. */
+    private static final ClassValue<java.lang.invoke.MethodHandle> LEGACY_SET_LEVEL = new ClassValue<>() {
+        @Override
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class && !c.getName().startsWith("net.minecraft."); c = c.getSuperclass()) {
+                java.lang.reflect.Method m;
+                try {
+                    m = c.getDeclaredMethod("setLevelAndPosition", Level.class, BlockPos.class);
+                } catch (NoSuchMethodException | LinkageError e) {
+                    continue;
+                }
+                if (java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
+                try {
+                    m.setAccessible(true);
+                    return java.lang.invoke.MethodHandles.lookup().unreflect(m);
+                } catch (RuntimeException | IllegalAccessException e) {
+                    return null;
+                }
+            }
+            return null;
+        }
+    };
+
+    /** The block entities whose {@code setLevelAndPosition} override runs on this thread (its super call then sets the level itself). */
+    private static final ThreadLocal<java.util.Set<Object>> IN_LEGACY_SET_LEVEL =
+            ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /**
+     * 1.21.1's {@code BlockEntity.setLevel(level)} (a chunk binding a block entity it loads or a structure places, the level adding one): until 1.17
+     * the world called {@code setLevelAndPosition(level, pos)}, which Forge 1.16 mods override to join the level's state (Immersive Engineering's
+     * connectors find their wire network there). True when the block entity's class has such an override and it ran (with the block entity's own
+     * position); false inside that override (its {@code super.setLevelAndPosition}), so vanilla sets the level, and for every other block entity.
+     */
+    public static boolean legacySetLevel(Object be, Level level, BlockPos pos) {
+        java.lang.invoke.MethodHandle override = LEGACY_SET_LEVEL.get(be.getClass());
+        if (override == null) return false;
+        java.util.Set<Object> running = IN_LEGACY_SET_LEVEL.get();
+        if (!running.add(be)) return false;
+        try {
+            override.invoke(be, level, pos);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new RuntimeException(t);
+        } finally {
+            running.remove(be);
+        }
+        return true;
     }
 
     /** The registry access a 1.21.1 load needs ({@code super.load(state, tag)} became {@code super.loadAdditional(tag, provider)}). */
@@ -154,7 +222,12 @@ public final class BlockEntity1165 {
     /** The ticker the block gives, or {@link #TICKER} for a legacy ticking block entity when the block gives none. */
     @SuppressWarnings("unchecked")
     public static <T extends BlockEntity> BlockEntityTicker<T> tickerFor(BlockEntityTicker<T> fromBlock, BlockEntity be) {
-        if (fromBlock != null || !(be instanceof TickableBlockEntity1165)) return fromBlock;
+        if (!(be instanceof TickableBlockEntity1165)) return fromBlock;
+        // a 1.16 furnace, hive or chest subclass that overrides tick() (and may call super.tick()) is ticked through it, as 1.16 did, not by the game's
+        // ticker (a chest's lid: a mod chest counting its own viewers opened its lid in its tick, the game's lid controller never hears of them)
+        if (fromBlock != null && !(be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity)
+                && !(be instanceof net.minecraft.world.level.block.entity.BeehiveBlockEntity)
+                && !(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity)) return fromBlock;
         return (BlockEntityTicker<T>) TICKER;
     }
 

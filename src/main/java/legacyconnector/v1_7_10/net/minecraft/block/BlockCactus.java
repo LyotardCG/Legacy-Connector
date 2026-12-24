@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister;
@@ -38,6 +39,8 @@ public class BlockCactus extends Block {
         int height = 1;
         while (world.getBlock(x, y - height, z) == this) ++height;
         if (height >= 3) return;
+        // a coremod's growth places (CoremodSitesPlants): DENY stops the growth, the hooks are told after either branch
+        if (CoremodSitesPlants.ask(CoremodSitesPlants.Plant.CACTUS, this, world, x, y, z, random) == CoremodSitesPlants.DENY) return;
         int age = world.getBlockMetadata(x, y, z);
         if (age == 15) {
             world.setBlock(x, y + 1, z, this);
@@ -46,6 +49,7 @@ public class BlockCactus extends Block {
         } else {
             world.setBlockMetadataWithNotify(x, y, z, age + 1, 4);
         }
+        CoremodSitesPlants.grew(CoremodSitesPlants.Plant.CACTUS, this, world, x, y, z, age);
     }
 
     @Override

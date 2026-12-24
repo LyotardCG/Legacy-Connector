@@ -1,0 +1,18 @@
+# #311, 1.7.10 side: legacy client code sends C07PacketPlayerDigging with addToSendQueue (area tools ask the server to break the blocks
+# around the one mined). The packet reaches the server as the modern player action, carrying the client's latest prediction sequence, so a
+# break the client predicted just before stays acknowledged: the server's later change at that position shows on the client. Before, the
+# 1.7.10 packet was never sent at all. Any 1.7.10 jar boots the platform (The Erebus here).
+mods: 1.7.10 TheErebus-0.4.7
+wait 40
+cmd /gamemode creative
+cmd /fill -4 148 -3 4 152 6 minecraft:air
+cmd /fill -4 148 -3 4 148 6 minecraft:stone
+cmd /setblock 0 149 2 minecraft:stone
+cmd /setblock 2 149 2 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 30
+wait 20
+expect ^DIG predicted=true sent=true$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var BP=Java.type('net.minecraft.core.BlockPos');var D=Java.type('net.minecraft.core.Direction');var ok=mc.gameMode.startDestroyBlock(new BP(0,149,2),D.UP);var LM=Java.type('legacyconnector.v1_7_10.net.minecraft.client.Minecraft');var C07=Java.type('legacyconnector.v1_7_10.net.minecraft.network.play.client.C07PacketPlayerDigging');LM.getMinecraft().getNetHandler().addToSendQueue(new C07(0,2,149,2,1));var r='DIG predicted='+ok+' sent=true';log.info(r);return r;}catch(e){return 'ERR '+e;}}})).get()
+wait 10
+cmd /setblock 0 149 2 minecraft:cobblestone
+wait 10
+expect ^DIGSEEN server=cobblestone,air client=cobblestone,air$ :: (function(){var BP=Java.type('net.minecraft.core.BlockPos');var BI=Java.type('net.minecraft.core.registries.BuiltInRegistries');function n(l,x){return BI.BLOCK.getKey(l.getBlockState(new BP(x,149,2)).getBlock()).getPath();}var sl=server.overworld();var cl=mc.level;var r='DIGSEEN server='+n(sl,0)+','+n(sl,2)+' client='+n(cl,0)+','+n(cl,2);log.info(r);return r;})()

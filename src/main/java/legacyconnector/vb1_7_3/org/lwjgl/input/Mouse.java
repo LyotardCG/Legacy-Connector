@@ -2,8 +2,19 @@ package legacyconnector.vb1_7_3.org.lwjgl.input;
 
 /** LWJGL 2 mouse polling on top of the modern game's window. */
 public class Mouse {
+    /**
+     * Only a client has a window. On a dedicated server (Beta client mods' hooks run there for each player) every answer is "no input": a
+     * load of the client's Minecraft class there fails, and the loader logs each attempt, so the shim must not try.
+     */
+    private static boolean window() {
+        var dist = net.neoforged.fml.loading.FMLEnvironment.dist;
+        return dist != null && dist.isClient();
+    }
+
     public static boolean isButtonDown(int button) {
         try {
+            if (org.kylepitcock.legacyconnector.core.input.MouseButtons.forced(button)) return true;
+            if (!window()) return false;
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getWindow() == null) return false;
             if (org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), button) == org.lwjgl.glfw.GLFW.GLFW_PRESS) return true;
@@ -41,6 +52,7 @@ public class Mouse {
     }
 
     public static int getX() {
+        if (!window()) return 0;
         try {
             var mc = net.minecraft.client.Minecraft.getInstance();
             return (int) (mc.mouseHandler.xpos() + offsetX());
@@ -51,6 +63,7 @@ public class Mouse {
 
     /** LWJGL 2's origin is the bottom left. */
     public static int getY() {
+        if (!window()) return 0;
         try {
             var mc = net.minecraft.client.Minecraft.getInstance();
             return (int) (mc.getWindow().getHeight() - (int) mc.mouseHandler.ypos() - 1 + offsetY());
@@ -70,6 +83,7 @@ public class Mouse {
 
     /** Movement since the last call, in window pixels (up is positive in LWJGL 2's y axis). */
     public static int getDX() {
+        if (!window()) return 0;
         try {
             double x = net.minecraft.client.Minecraft.getInstance().mouseHandler.xpos();
             int d = Double.isNaN(lastX) ? 0 : (int) (x - lastX);
@@ -81,6 +95,7 @@ public class Mouse {
     }
 
     public static int getDY() {
+        if (!window()) return 0;
         try {
             double y = net.minecraft.client.Minecraft.getInstance().mouseHandler.ypos();
             int d = Double.isNaN(lastY) ? 0 : (int) (lastY - y);
@@ -114,6 +129,7 @@ public class Mouse {
     }
 
     public static boolean isGrabbed() {
+        if (!window()) return false;
         try {
             return net.minecraft.client.Minecraft.getInstance().mouseHandler.isMouseGrabbed();
         } catch (RuntimeException | LinkageError e) {
@@ -168,6 +184,7 @@ public class Mouse {
 
     /** Moves the pointer to (x, y) in window pixels, y from the bottom (LWJGL 2's origin). */
     public static void setCursorPosition(int x, int y) {
+        if (!window()) return;
         var window = net.minecraft.client.Minecraft.getInstance().getWindow();
         if (window == null) return;
         org.lwjgl.glfw.GLFW.glfwSetCursorPos(window.getWindow(), x, window.getScreenHeight() - y);
@@ -195,6 +212,7 @@ public class Mouse {
     public static Cursor setNativeCursor(Cursor cursor) throws legacyconnector.vb1_7_3.org.lwjgl.LWJGLException {
         Cursor previous = nativeCursor;
         nativeCursor = cursor;
+        if (!window()) return previous;
         var mc = net.minecraft.client.Minecraft.getInstance();
         Runnable apply = () -> {
             Cursor wanted = nativeCursor;

@@ -58,13 +58,12 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
             view = VIEWS.computeIfAbsent(player, PlayerViewB173::new);
         }
         view.sync();
-        if(PlayerApiB173.hasRegistered()){
-            if(view.playerScreenHandler==null){
-                view.playerScreenHandler=new legacyconnector.vb1_7_3.net.minecraft.screen.PlayerScreenHandler(view.inventory,!view.world.isRemote);
-                view.currentScreenHandler=view.playerScreenHandler;
-            }
-            PlayerApiLifecycleB173.initializeView(view);
+        // Beta's EntityPlayer built its own container (inventorySlots) in its constructor: mods read it as the player's inventory window
+        if(view.playerScreenHandler==null){
+            view.playerScreenHandler=new legacyconnector.vb1_7_3.net.minecraft.screen.PlayerScreenHandler(view.inventory,!view.world.isRemote);
+            if(view.currentScreenHandler==null)view.currentScreenHandler=view.playerScreenHandler;
         }
+        if(PlayerApiB173.hasRegistered())PlayerApiLifecycleB173.initializeView(view);
         return view;
     }
 

@@ -1,0 +1,10 @@
+# A 1.20.1 mod's RETURN injection into Minecraft.clearLevel(screen) (1.21.1 tears the client world down in disconnect(screen, keepPacks)): leaving a
+# world runs it. The mod's handler puts its config environment back to the menu one (and reloads the configs the server synchronized).
+mods: 1.20.1 configuration-forge-1.20.1-3.1.0
+wait 40
+expect ^merged :: (function(){var ms=mc.getClass().getDeclaredMethods();for(var i=0;i<ms.length;i++)if((''+ms[i].getName()).indexOf('configuration$reloadClientConfigs')>=0)return 'merged '+ms[i].getName();return 'none';})()
+expect ^PLAYING$ :: (function(){var C=Java.type('dev.toma.configuration.config.io.ConfigIO');C.setEnvironment(Java.type('dev.toma.configuration.config.io.ConfigIO$ConfigEnvironment').PLAYING);return ''+C.getEnvironment();})()
+title
+wait 20
+expect ^MENU$ :: ''+Java.type('dev.toma.configuration.config.io.ConfigIO').getEnvironment()
+logabsent MinecraftMixin.*(failed|dropped)

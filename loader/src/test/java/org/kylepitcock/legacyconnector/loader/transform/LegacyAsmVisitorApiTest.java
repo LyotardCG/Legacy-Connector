@@ -70,4 +70,45 @@ class LegacyAsmVisitorApiTest implements Opcodes {
         ClassVisitor visitor = (ClassVisitor) ctor.newInstance(ASM5, new ClassWriter(0));
         assertDoesNotThrow(() -> new ClassReader(record).accept(visitor, 0));
     }
+
+    /**
+     * An ASM4 method visitor that overrides only the 4-argument visitMethodInsn and inserts a call after the one it passes on (Player API's
+     * constructor visitor): raised to ASM9 it must still see every call, and an interface call the old API cannot express goes on unchanged.
+     */
+    private static byte[] oldMethodVisitor(int version) {
+        ClassWriter w = new ClassWriter(0);
+        w.visit(version, ACC_PUBLIC, "fixture/OldMethodVisitor", null, "org/objectweb/asm/MethodVisitor", null);
+        MethodVisitor m = w.visitMethod(ACC_PUBLIC, "<init>", "(Lorg/objectweb/asm/MethodVisitor;)V", null, null);
+        m.visitCode(); m.visitVarInsn(ALOAD, 0); m.visitLdcInsn(ASM4); m.visitVarInsn(ALOAD, 1);
+        m.visitMethodInsn(INVOKESPECIAL, "org/objectweb/asm/MethodVisitor", "<init>", "(ILorg/objectweb/asm/MethodVisitor;)V", false);
+        m.visitInsn(RETURN); m.visitMaxs(3, 2); m.visitEnd();
+        String old = "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V";
+        m = w.visitMethod(ACC_PUBLIC, "visitMethodInsn", old, null, null);
+        m.visitCode();
+        m.visitVarInsn(ALOAD, 0); m.visitVarInsn(ILOAD, 1); m.visitVarInsn(ALOAD, 2); m.visitVarInsn(ALOAD, 3); m.visitVarInsn(ALOAD, 4);
+        m.visitMethodInsn(INVOKESPECIAL, "org/objectweb/asm/MethodVisitor", "visitMethodInsn", old, false);
+        m.visitVarInsn(ALOAD, 0); m.visitIntInsn(SIPUSH, INVOKESTATIC); m.visitLdcInsn("x/Hook"); m.visitLdcInsn("after"); m.visitLdcInsn("()V");
+        m.visitMethodInsn(INVOKESPECIAL, "org/objectweb/asm/MethodVisitor", "visitMethodInsn", old, false);
+        m.visitInsn(RETURN); m.visitMaxs(5, 5); m.visitEnd();
+        w.visitEnd();
+        return w.toByteArray();
+    }
+
+    @Test void anOldMethodVisitorStillSeesMethodCallsWhenRaised() throws Exception {
+        for (int version : new int[] {V1_6, V1_8}) {
+            byte[] upgraded = LegacyAsmVisitorApi.upgrade(oldMethodVisitor(version));
+            assertSame(upgraded, LegacyAsmVisitorApi.upgrade(upgraded));
+            class FixtureLoader extends ClassLoader {
+                FixtureLoader() { super(LegacyAsmVisitorApiTest.class.getClassLoader()); }
+                Class<?> define(byte[] b) { return defineClass("fixture.OldMethodVisitor", b, 0, b.length); }
+            }
+            org.objectweb.asm.tree.MethodNode out = new org.objectweb.asm.tree.MethodNode(ASM9);
+            MethodVisitor visitor = (MethodVisitor) new FixtureLoader().define(upgraded).getConstructor(MethodVisitor.class).newInstance(out);
+            visitor.visitMethodInsn(INVOKESPECIAL, "a/Super", "<init>", "()V", false);
+            visitor.visitMethodInsn(INVOKESTATIC, "a/Iface", "of", "()V", true);
+            var calls = new java.util.ArrayList<String>();
+            for (var n : out.instructions) if (n instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.owner + "." + c.name + " " + c.itf);
+            assertEquals(java.util.List.of("a/Super.<init> false", "x/Hook.after false", "a/Iface.of true"), calls, "version " + version);
+        }
+    }
 }

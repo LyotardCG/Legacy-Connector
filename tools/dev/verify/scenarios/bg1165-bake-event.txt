@@ -1,0 +1,12 @@
+# Forge 36 posted ModelBakeEvent after the model manager took the new bake, so a handler asking the manager or the block dispatcher got a model;
+# NeoForge posts ModifyBakingResult before, and on the first load the manager answers null (Building Gadgets' handler read the stone model's
+# particle sprite there, threw, and the load guard left the mod out on the next launch). ModelManagerBakeView1165Mixin answers what would be null
+# from the bake while the event runs. Checks: the mod's handler put its own model on the construction block's states, and no handler failure is
+# logged. Run it twice into the same client folder (the second launch is the one a left-out mod would miss), quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh bg1165-bake-event
+mods: 1.16.5 buildinggadgets-1.16.5
+wait 40
+expect ^construction mod model missing true$ :: (function(){ var r='none'; mc.executeBlocking(function(){ try { var MRL=Java.type('net.minecraft.client.resources.model.ModelResourceLocation'); var RL=Java.type('net.minecraft.resources.ResourceLocation'); var mm=mc.getModelManager(); var m=mm.getModel(new MRL(RL.fromNamespaceAndPath('buildinggadgets','construction_block'), 'ambient_occlusion=false,bright=false,neighbor_brightness=false')); var n=m.getClass().getName(); r='construction '+(n.indexOf('buildinggadgets')>=0 ? 'mod model' : n)+' missing '+(mm.getMissingModel()!=null); } catch (ex) { r='error '+ex; } }); return r; })()
+logabsent mod buildinggadgets threw
+logabsent mod buildinggadgets cannot run here
+logabsent Mixin apply failed

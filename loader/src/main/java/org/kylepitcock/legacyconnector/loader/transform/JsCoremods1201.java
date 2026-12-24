@@ -42,7 +42,9 @@ final class JsCoremods1201 {
      * (logged) when the copy shows the classic break of a coremod written against older vanilla bytecode: a local slot it loads by number and hands
      * straight to its own call holds another type in this version (Twilight Forest 1.19.2's book title hook loaded the book's CompoundTag from slot 2,
      * where 1.21.1 keeps a WrittenBookContent: the VerifyError stopped the vanilla bootstrap of the whole pack). Only a mismatch the method itself
-     * proves (every store to the slot has a known, different type) skips a transformer; anything else, or a failing check, runs it as before. The
+     * proves (every store to the slot has a known, different type) skips a transformer; so does a static call the patch adds right after an original
+     * instruction whose value it takes, when the call wants a final JDK class and the instruction yields another type (Apotheosis 1.16.5's UUID hook in
+     * {@code AttributeModifier.load}, where 1.21.1 has a DataResult). Anything else, or a failing check, runs it as before. The
      * coremod sandbox has no ASM analysis package, hence this narrow check in the script itself.
      */
     static final String GUARD = """
@@ -54,6 +56,8 @@ final class JsCoremods1201 {
               var lcArrayList = Java.type('java.util.ArrayList');
               var lcType = Java.type('org.objectweb.asm.Type');
               var lcIdentity = Java.type('java.util.IdentityHashMap');
+              var lcInsn = Java.type('org.objectweb.asm.tree.InsnNode');
+              var lcCall = Java.type('org.objectweb.asm.tree.MethodInsnNode');
               function lcLog(text) {
                 try { Java.type('net.neoforged.coremod.api.ASMAPI').log('WARN', text); } catch (e) { print(text); }
               }
@@ -75,6 +79,35 @@ final class JsCoremods1201 {
                 }
                 return out;
               }
+              // the type an original instruction leaves on the stack (a call's return, a cast, a field read), or null when it is not that simple
+              function lcProduced(p) {
+                var op = p.getOpcode();
+                if (op === 192) return String(p.desc);
+                if (lcIsCall(op)) { var r = lcType.getReturnType(p.desc); return r.getSort() === lcType.OBJECT ? r.getInternalName() : null; }
+                if (op === 180 || op === 178) { var f = lcType.getType(p.desc); return f.getSort() === lcType.OBJECT ? f.getInternalName() : null; }
+                return null;
+              }
+              // final JDK classes: no other type can stand for them, so a different value type proves the mismatch
+              var lcFinal = ['java/util/UUID', 'java/lang/String', 'java/lang/Integer', 'java/lang/Long', 'java/lang/Float', 'java/lang/Double',
+                             'java/lang/Boolean', 'java/lang/Short', 'java/lang/Byte', 'java/lang/Character'];
+              // a call the patch added right after an original instruction, taking that instruction's value as its only argument: in 1.21.1 the value
+              // is another type (Apotheosis 1.16.5 wraps the UUID AttributeModifier.load read from the tag; 1.21.1 stores a DataResult there)
+              function lcStackMismatch(m, before) {
+                var insns = m.instructions.toArray();
+                for (var i = 0; i < insns.length; i++) {
+                  var n = insns[i];
+                  if (before.containsKey(n) || !lcIsCall(n.getOpcode()) || n.getOpcode() !== 184) continue;
+                  var args = lcType.getArgumentTypes(n.desc);
+                  if (args.length !== 1 || args[0].getSort() !== lcType.OBJECT) continue;
+                  var want = args[0].getInternalName();
+                  if (lcFinal.indexOf(want) < 0) continue;
+                  var j = lcReal(insns, i - 1, -1);
+                  if (j < 0 || !before.containsKey(insns[j])) continue;
+                  var got = lcProduced(insns[j]);
+                  if (got !== null && got !== want) return 'the value it passes to ' + n.owner + '.' + n.name + ' is a ' + got + ' here, not a ' + want;
+                }
+                return null;
+              }
               function lcMismatch(m, before) {
                 var params = (lcType.getArgumentsAndReturnSizes(m.desc) >> 2) - ((m.access & 8) !== 0 ? 1 : 0);
                 var insns = m.instructions.toArray();
@@ -88,6 +121,11 @@ final class JsCoremods1201 {
                   var want = args[args.length - 1].getInternalName();
                   if (want === 'java/lang/Object') continue;
                   var stored = lcStored(insns, before, n['var']);
+                  // a subclass of the type the hook takes is that type (ClientLevel for Level); the slot-type guard's table lists them
+                  var subs = typeof lcSubtypeTable !== 'undefined' ? lcSubtypeTable[want] : null;
+                  var fits = stored.length > 0 && subs != null;
+                  for (var s = 0; fits && s < stored.length; s++) if (subs.indexOf(stored[s]) < 0) fits = false;
+                  if (fits) continue;
                   if (stored.length > 0 && stored.indexOf(want) < 0) return 'local slot ' + n['var'] + ' holds ' + stored.join('/') + ' here, the patch passes it as ' + want;
                 }
                 return null;
@@ -125,6 +163,32 @@ final class JsCoremods1201 {
                   if (before.containsKey(n) || !lcIsCall(n.getOpcode())) continue;
                   if (String(n.desc).indexOf('Lorg/kylepitcock/legacyconnector/') >= 0 && lcRedirectable(n)) n.desc = lcVanillaDesc(n.desc);
                 }
+              }
+              // EntityModel.renderToBuffer took the colour as four floats in 1.20.1 and takes one packed ARGB int in 1.21.1; the converter points a
+              // patch's anchor at the 1.21.1 call. A static hook the patch put right before the call took the alpha float and answered a new one
+              // (fading an entity): it gets the packed colour's alpha and puts its answer back. Any other code the patch put there was written for
+              // the floats and cannot run on the int: the patch is undone (returns the reason).
+              var lcPackedRender = '(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V';
+              var lcPackedColor = 'org/kylepitcock/legacyconnector/v1_20_1/migrate/PackedColor1201';
+              function lcPackedAlpha(m, before, fix) {
+                var insns = m.instructions.toArray();
+                for (var i = 0; i < insns.length; i++) {
+                  var c = insns[i];
+                  if (!before.containsKey(c) || !lcIsCall(c.getOpcode()) || String(c.name) !== 'renderToBuffer' || String(c.desc) !== lcPackedRender) continue;
+                  var j = lcReal(insns, i - 1, -1);
+                  if (j < 0 || before.containsKey(insns[j])) continue;
+                  var h = insns[j];
+                  if (h.getOpcode() !== 184 || !(String(h.desc).indexOf('(F') === 0 && String(h.desc).slice(-2) === ')F')) {
+                    return 'it changes the colour floats renderToBuffer took in 1.20.1; 1.21.1 passes one packed int';
+                  }
+                  if (!fix) continue;
+                  var s = j;
+                  while (s - 1 >= 0 && !before.containsKey(insns[s - 1])) s--;
+                  m.instructions.insertBefore(insns[s], new lcInsn(89)); // DUP: the colour stays below for the repack
+                  m.instructions.insertBefore(insns[s], new lcCall(184, lcPackedColor, 'alpha', '(I)F', false));
+                  m.instructions.insert(h, new lcCall(184, lcPackedColor, 'withAlpha', '(IF)I', false));
+                }
+                return null;
               }
               function lcMark(methods) {
                 var before = new lcIdentity();
@@ -209,7 +273,9 @@ final class JsCoremods1201 {
                   }
                   try {
                     var why = lcMismatch(copy, before);
+                    if (why === null) why = lcStackMismatch(copy, before);
                     if (why === null) { var call = lcLayerCall(copy, before); if (call !== null) why = 'it adds a call to ' + call + ', a type vanilla code does not hold'; }
+                    if (why === null) why = lcPackedAlpha(copy, before, false);
                     if (why !== null) {
                       lcLog('Legacy Connector: skipped the legacy coremod patch ' + key + ' of ' + target['class'] + '.' + method.name
                           + ': it was written for older vanilla bytecode (' + why + ')');
@@ -224,6 +290,7 @@ final class JsCoremods1201 {
                   for (var i = 0; i < real.length; i++) realBefore.put(real[i], true);
                   var out = transformer(method);
                   lcRedirect(out ? out : method, realBefore);
+                  lcPackedAlpha(out ? out : method, realBefore, true);
                   return out;
                 };
               }
@@ -231,6 +298,17 @@ final class JsCoremods1201 {
                 var map = lcOriginal.apply(this, arguments);
                 for (var key in map) {
                   var e = map[key];
+                  // a vanilla method the patch targets that 1.21.1 lacks, moved to the 1.21.1 method with the same slots (coremod-targets.tsv)
+                  if (e && e.target && e.target.type === 'METHOD' && typeof lcRetargets !== 'undefined') {
+                    var moved = lcRetargets[String(e.target['class']).split('.').join('/') + '.' + e.target.methodName + e.target.methodDesc];
+                    if (moved) {
+                      lcLog('Legacy Connector: legacy coremod patch ' + key + ' of ' + e.target['class'] + '.' + e.target.methodName
+                          + ' moved to ' + moved[0] + '.' + moved[1] + moved[2] + ' (the 1.21.1 method with the same slots)');
+                      e.target['class'] = moved[0].split('/').join('.');
+                      e.target.methodName = moved[1];
+                      e.target.methodDesc = moved[2];
+                    }
+                  }
                   if (e && e.target && e.target.type === 'METHOD' && typeof e.transformer === 'function'
                       && String(e.target['class']).indexOf('net.minecraft.') === 0) {
                     e.transformer = lcGuard(key, e.target, e.transformer);
@@ -252,6 +330,25 @@ final class JsCoremods1201 {
         return converted + GUARD;
     }
 
+    /** As {@link #guarded(String)}, with the retargets of {@code coremod-targets.tsv} that the script names defined for the guard. */
+    static String guarded(String converted, Map<String, String[]> retargets) {
+        StringBuilder defs = new StringBuilder();
+        for (var e : retargets.entrySet()) {
+            String key = e.getKey();
+            String owner = key.substring(0, key.indexOf('.'));
+            if (!converted.contains(owner.replace('/', '.')) && !converted.contains(owner)) continue;
+            String[] v = e.getValue();
+            defs.append(defs.isEmpty() ? "" : ",\n  ").append(js(key)).append(": [").append(js(v[0])).append(", ").append(js(v[1])).append(", ")
+                    .append(js(v[2])).append("]");
+        }
+        if (defs.isEmpty()) return guarded(converted);
+        return converted + "\nvar lcRetargets = {\n  " + defs + "\n};\n" + GUARD;
+    }
+
+    private static String js(String s) {
+        return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'";
+    }
+
     /** The script paths {@code coremods.json} lists (empty when the jar has none or the file does not parse). */
     static Set<String> scripts(byte[] coremodsJson) {
         Set<String> out = new LinkedHashSet<>();
@@ -265,6 +362,34 @@ final class JsCoremods1201 {
             }
         } catch (RuntimeException ex) {
             // not a coremod list
+        }
+        return out;
+    }
+
+    /** {@code ASMAPI.loadFile('coremods/core_functions.js')}: a file of the jar a coremod script loads and runs in its own scope. */
+    private static final Pattern LOAD_FILE = Pattern.compile("\\bloadFile\\s*\\(\\s*['\"]([^'\"]+)['\"]");
+
+    /**
+     * The files the listed scripts load with {@code ASMAPI.loadFile}, and the files those load, that the jar holds and {@code coremods.json} does not
+     * list. They run inside the script that loads them and name the same Forge classes (ForgeEndertech's shared {@code core_functions.js} opens with
+     * the old ASMAPI: its ClassNotFoundException stopped the coremod scan of the whole pack), so they take the same conversion; they get no guard,
+     * which wraps a script's own {@code initializeCoreMod}.
+     */
+    static Set<String> loadedFiles(Set<String> scripts, java.util.function.Function<String, byte[]> read) {
+        Set<String> out = new LinkedHashSet<>();
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(scripts);
+        Set<String> seen = new java.util.HashSet<>(scripts);
+        while (!todo.isEmpty()) {
+            byte[] data = read.apply(todo.poll());
+            if (data == null) continue;
+            Matcher m = LOAD_FILE.matcher(new String(data, StandardCharsets.UTF_8));
+            while (m.find()) {
+                String file = strip(m.group(1));
+                if (seen.add(file) && read.apply(file) != null) {
+                    out.add(file);
+                    todo.add(file);
+                }
+            }
         }
         return out;
     }
@@ -326,8 +451,72 @@ final class JsCoremods1201 {
             m.appendTail(out);
             s = out.toString();
         }
+        s = packedColour(s);
+        s = callDescriptors(s);
         s = MAP_CALL.matcher(s).replaceAll(Matcher.quoteReplacement("(function (n) { return n; })("));
         return typeGuarded(s);
+    }
+
+    /** {@code EntityModel.renderToBuffer} of 1.20.1 (four colour floats) and of 1.21.1 (one packed ARGB int). */
+    static final String RENDER_FLOATS = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V";
+    static final String RENDER_PACKED = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V";
+
+    /**
+     * A patch that finds the {@code renderToBuffer} call by its 1.20.1 descriptor looks for the 1.21.1 one: the guard ({@link #GUARD},
+     * {@code lcPackedAlpha}) fits an alpha hook placed before it to the packed colour and undoes any other code placed there. A target's own
+     * {@code methodDesc} is left: a model's renderToBuffer patched as a target has other parameters now, which the patch's slot numbers do not know.
+     */
+    static String packedColour(String s) {
+        if (!s.contains(RENDER_FLOATS)) return s;
+        java.util.List<int[]> targets = new java.util.ArrayList<>();
+        for (Matcher t = TARGET_DESC.matcher(s); t.find();) targets.add(new int[] {t.start(1), t.end(1)});
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        for (int at = s.indexOf(RENDER_FLOATS); at >= 0; at = s.indexOf(RENDER_FLOATS, at + 1)) {
+            int here = at;
+            if (targets.stream().anyMatch(r -> here >= r[0] && here < r[1])) continue;
+            out.append(s, from, at).append(RENDER_PACKED);
+            from = at + RENDER_FLOATS.length();
+        }
+        return out.append(s.substring(from)).toString();
+    }
+
+    /**
+     * Vanilla calls whose descriptor changed in 1.21.1 while the value on top of the stack at the call stayed: owner, name, old descriptor (1.16.5
+     * to 1.20.1), new descriptor. A patch placed before or after such a call keeps its stack effect.
+     *
+     * <ul>
+     *   <li>{@code GameRenderer.render(float, long, boolean)} is {@code render(DeltaTracker, boolean)}: {@code Minecraft.runTick} still calls it
+     *       once per frame with {@code renderLevel} on top, the value a hook placed before it takes and gives back.</li>
+     * </ul>
+     */
+    static final String[][] CALL_DESCRIPTORS = {
+        {"net/minecraft/client/renderer/GameRenderer", "render", "(FJZ)V", "(Lnet/minecraft/client/DeltaTracker;Z)V"},
+    };
+
+    /**
+     * A patch that finds a call by owner, name and descriptor ({@code insertOnInvoke(node, list, true, 'net/minecraft/client/renderer/GameRenderer',
+     * 'render', 'func_195458_a', '(FJZ)V')}) looks for the 1.21.1 descriptor of the calls in {@link #CALL_DESCRIPTORS}: the old descriptor is
+     * replaced on a line that names the owner and the method as strings, never in a target's {@code methodDesc} (the method itself is patched there,
+     * with the old parameters' slots). Without it the patch silently found no call and its hook never ran.
+     */
+    static String callDescriptors(String s) {
+        String[] lines = s.split("\n", -1);
+        boolean changed = false;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (TARGET_DESC.matcher(line).find()) continue;
+            for (String[] row : CALL_DESCRIPTORS) {
+                if (!line.contains(row[2]) || !line.contains(row[0]) || !(line.contains("'" + row[1] + "'") || line.contains("\"" + row[1] + "\"")))
+                    continue;
+                line = line.replace("'" + row[2] + "'", "'" + row[3] + "'").replace("\"" + row[2] + "\"", "\"" + row[3] + "\"");
+            }
+            if (!line.equals(lines[i])) {
+                lines[i] = line;
+                changed = true;
+            }
+        }
+        return changed ? String.join("\n", lines) : s;
     }
 
     private static final Pattern GAME_DESC = Pattern.compile("L((?:net/minecraft|com/mojang)/[A-Za-z0-9_$/]+);");

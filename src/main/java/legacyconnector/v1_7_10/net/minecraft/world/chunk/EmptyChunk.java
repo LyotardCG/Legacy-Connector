@@ -57,7 +57,7 @@ public class EmptyChunk extends Chunk {
      */
     @Override
     public void mcc$rawStorageWrite(int x, int y, int z, Block block, int meta) {
-        if (worldObj == null || y < 0 || y > 255) return;
+        if (worldObj == null || y < worldObj.mcc$buildBottom() || y >= worldObj.mcc$buildTop()) return;
         try {
             int wx = (xPosition << 4) + (x & 15), wz = (zPosition << 4) + (z & 15);
             if (block != null) worldObj.setBlock(wx, y, wz, block, meta < 0 ? 0 : meta, 2);

@@ -150,9 +150,12 @@ public final class LegacyJarTransformer {
 
     /** {@code source} is the jar's {@link LegacyJar#sourceVersion} (null for the jars hosted as what they are); 1.11.2 adds its MCP names and class renames. */
     private LegacyRemapper remapperFor(LegacyVersion version, LegacyVersion source, SynthDemand demand) {
-        boolean from1112 = source == LegacyVersion.V1_11_2 && version == LegacyVersion.V1_12_2;
+        boolean from1112 = source != null && source.isSourceOn1122() && version == LegacyVersion.V1_12_2;
         LegacyRemapper remapper = new LegacyRemapper(version, McpMappings.forVersion(from1112 ? source : version), shim, demand);
-        if (from1112) remapper.sourceRenames(org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.forVersion(source));
+        if (from1112) {
+            remapper.sourceRenames(org.kylepitcock.legacyconnector.loader.mapping.ForwardRenames.forVersion(source));
+            remapper.sourceMembers(org.kylepitcock.legacyconnector.loader.mapping.ForwardMembers.forVersion(source));
+        }
         remapper.crossVersion(crossVersion);
         remapper.crossFills(crossVersionFit.fills().getOrDefault(version.family(), CrossFillTable.NONE));
         return remapper;
@@ -168,6 +171,20 @@ public final class LegacyJarTransformer {
     public LegacyJarTransformer patcher(ClassPatcher patcher) {
         this.patcher = patcher;
         return this;
+    }
+
+    /** For which translations the user's jar serves the unchanged files (class-only cache, {@link org.kylepitcock.legacyconnector.loader.OverlayJars}); null writes whole jars. */
+    private java.util.function.BiPredicate<LegacyJar, Path> overlays;
+
+    /** Writes class-only translations for the jars and outputs {@code which} accepts (the game launch; offline tools keep whole jars). */
+    public LegacyJarTransformer overlays(java.util.function.BiPredicate<LegacyJar, Path> which) {
+        this.overlays = which;
+        return this;
+    }
+
+    /** The user's jar that serves the unchanged files of {@code output}, or null to write it whole. */
+    Path overlayOriginal(LegacyJar jar, Path output) {
+        return overlays != null && overlays.test(jar, output) ? jar.existing() : null;
     }
 
     private LegacyAccessTransformers accessTransformers;
@@ -209,7 +226,7 @@ public final class LegacyJarTransformer {
         // Beta 1.7.3 jars are obfuscated: named first, then relocated like the other families
         if (jar.version == LegacyVersion.VB1_7_3) c.notes.addAll(BetaDeobfuscator.apply(jar, c.classes,shim));
         // Minecraft 1.2.5 jars (opt-in) are renamed to 1.4.7's obfuscation first and are 1.4.7 jars from here on
-        if (jar.sourceVersion == LegacyVersion.V1_2_5) {
+        if (jar.sourceVersion == LegacyVersion.V1_2_5 || jar.sourceVersion == LegacyVersion.V1_3_2) {
             if (!jar.droppedClasses.isEmpty()) {
                 int before = c.classes.size();
                 c.classes.keySet().removeAll(jar.droppedClasses);
@@ -242,6 +259,8 @@ public final class LegacyJarTransformer {
         public final List<String> softSymbols = new ArrayList<>();
         /** The part of {@link #softSymbols} that mixin handler bodies refer to (same format). */
         public final List<String> softMixinSymbols = new ArrayList<>();
+        /** Per entry of {@link #softSymbols}: the methods ({@code class.name(desc)}) that refer to it (offline gap report only). */
+        public final Map<String, java.util.Set<String>> softSites = new java.util.TreeMap<>();
     }
 
     /** Raw contents of a legacy jar. */
@@ -575,6 +594,20 @@ public final class LegacyJarTransformer {
     }
 
     /**
+     * The report line of the bridge methods. A 1.11.2 jar is translated as 1.12.2, whose {@link LegacyVersion#forward()} is null, and bridges its 1.11.2
+     * signatures (the tables of its source version) to the 1.12.2 shape: naming the version through {@code forward()} alone threw, and the whole translation
+     * of the mod set stopped (every 1.11.2 jar with an old-signature override).
+     */
+    static String bridgeNote(int count, LegacyVersion version, LegacyVersion source) {
+        LegacyVersion from = source != null && source.isSourceOn1122() && version == LegacyVersion.V1_12_2 ? source : version;
+        return count + " bridge method(s)/call(s) from " + from.id() + " method signatures to their " + forwardId(from) + " shape";
+    }
+
+    private static String forwardId(LegacyVersion version) {
+        return version.forward() != null ? version.forward().id() : version.id();
+    }
+
+    /**
      * Copies of obfuscated vanilla classes a mod jar carries in its default package (Crafting Dead ships the reobfuscated ModelBiped,
      * RenderPlayer and ThreadDownloadImageData$1 of its build): Forge's class loader read the game's own jar first, so the copy was never
      * used. Dropping it lets the mod's references resolve to the vanilla class they name, as they did. Recognised by a notch name of the
@@ -651,7 +684,7 @@ public final class LegacyJarTransformer {
 
     /** @param peers classes of the other legacy jars of the same version (see {@link #scan}), by name */
     public Result transform(LegacyJar jar, Path output, Map<String, ClassInfo> peers) throws IOException {
-        if (jar.version == LegacyVersion.V1_20_1) return new Forge1201Transformer(shim).transform(jar, output, peers);
+        if (jar.version == LegacyVersion.V1_20_1) return new Forge1201Transformer(shim).overlayOriginal(overlayOriginal(jar, output)).transform(jar, output, peers);
         Result result = new Result();
         LegacyVersion version = jar.version;
         LegacyRemapper remapper = remapperFor(version, jar.sourceVersion, result.demand);
@@ -757,8 +790,19 @@ public final class LegacyJarTransformer {
             for (ClassNode node : nodes.values()) potionGuards += PotionIdCeiling.apply(node, version.linkPrefix());
             if (potionGuards > 0) result.notes.add(potionGuards + " potion id guard(s) at 128 raised to the layer's 256");
         }
+        if (version == LegacyVersion.VB1_7_3) {
+            int counters = 0;
+            for (ClassNode node : nodes.values()) counters += ByteLoopCounter.apply(node);
+            if (counters > 0) result.notes.add(counters + " byte loop counter(s) kept as int (a Beta height loop bounded by 127 would wrap forever in the taller world)");
+        }
         int clientGuards = 0;
-        for (ClassNode node : nodes.values()) clientGuards += ClientOnlyMethodGuard.apply(node, version.linkPrefix());
+        java.util.function.UnaryOperator<String> superOf = name -> {
+            ClassNode local = nodes.get(name);
+            if (local != null) return local.superName;
+            ClassInfo info = hierarchy.find(name);
+            return info == null ? null : info.superName;
+        };
+        for (ClassNode node : nodes.values()) clientGuards += ClientOnlyMethodGuard.apply(node, version.linkPrefix(), superOf);
         if (clientGuards > 0) result.notes.add(clientGuards + " method(s) that always reach client classes return at once on a dedicated server (single player runs them)");
         int downloaders = 0;
         for (ClassNode node : nodes.values()) downloaders += DependencyLoaderStubs.apply(node);
@@ -835,7 +879,8 @@ public final class LegacyJarTransformer {
         int crossCalls = 0, crossBridges = 0, crossSupers = 0, crossSkipped = 0, crossChecks = 0;
         for (ClassNode node : nodes.values()) {
             CrossVersionCalls.Result r = CrossVersionCalls.apply(node, version, crossVersionFit, hierarchy, shim, this::foreignDesc);
-            if (r.bridges() > 0) hierarchy.addLocal(ClassInfo.of(node));
+            // bridges, and the static helpers that stand for cross calls in class files older than Java 7, are members of the class from here on
+            if (r.bridges() > 0 || r.calls() > 0) hierarchy.addLocal(ClassInfo.of(node));
             crossCalls += r.calls();
             crossBridges += r.bridges();
             crossSupers += r.superConstructors();
@@ -863,17 +908,23 @@ public final class LegacyJarTransformer {
         int dropsMeta = 0;
         int intPools = 0;
         int floorClamps = 0;
+        int floorReads = 0;
         int forwardCalls = 0;
         int bridgeMethods = 0;
+        int emptyStackConversions = 0;
         int livingCasts = 0;
         for (ClassNode node : nodes.values()) {
-            if (LegacyAsmVisitorApi.upgrade(node)) result.compatRedirects++;
+            if (LegacyAsmVisitorApi.upgrade(node)) {
+                result.compatRedirects++;
+                // an ASM4 method visitor may have gained methods (its super helper and the 5-argument override): the link check must see them
+                hierarchy.addLocal(ClassInfo.of(node));
+            }
             result.compatRedirects += JavaCompatRedirects.apply(node);
             int superWrappers = SuperWrappers.apply(node);
             if (superWrappers > 0) result.notes.add(superWrappers + " SuperWrapper placeholder(s) in " + node.name.replace('/', '.') + " call the target class's own method");
             if (jar.sourceVersion == LegacyVersion.V1_2_5) result.compatRedirects += SingleWorldRemote.apply(node);
             // a 1.11.2 jar reads the tables of its own source version on top of the 1.12.2 pipeline
-            LegacyVersion tables = jar.sourceVersion == LegacyVersion.V1_11_2 && version == LegacyVersion.V1_12_2 ? LegacyVersion.V1_11_2 : version;
+            LegacyVersion tables = jar.sourceVersion != null && jar.sourceVersion.isSourceOn1122() && version == LegacyVersion.V1_12_2 ? jar.sourceVersion : version;
             if (jar.sourceVersion == LegacyVersion.V1_7_2) result.compatRedirects += Mc172Calls.apply(node);
             result.compatRedirects += ForwardRedirects.apply(node, tables);
             InterfaceFlags.apply(node, hierarchy);
@@ -882,7 +933,8 @@ public final class LegacyJarTransformer {
                 hierarchy.addLocal(ClassInfo.of(node));
                 bridgeMethods += bridged;
             }
-            forwardCalls += ForwardCalls.apply(node, hierarchy, version);
+            forwardCalls += ForwardCalls.apply(node, hierarchy, tables);
+            emptyStackConversions += Forward1102.apply(node, hierarchy, tables);
             livingCasts += LivingCasts152.apply(node, hierarchy, version);
             ClassLoaderCasts.apply(node, hierarchy, version);
             intPools += IntArrayPools.apply(node);
@@ -891,6 +943,7 @@ public final class LegacyJarTransformer {
             result.virtualFieldRedirects += ShimLinker.apply(node, hierarchy, result.links, shim.size() == 0 ? null : result.demand);
             result.compatRedirects += Wildcard147.apply(node, version);
             buildHeightChecks += BuildHeightRewriter.apply(node, hierarchy, version);
+            floorReads += WorldFloorReadRewriter.apply(node, hierarchy, version);
             dropsMeta += DropsMetaParameter.apply(node, version);
             org.kylepitcock.legacyconnector.loader.transform.compat.BuildCraftChestPairing.apply(node, version);
             if (org.kylepitcock.legacyconnector.loader.transform.compat.Ic2MinerDepth.apply(node, version) > 0) result.notes.add("The mining machine digs down to the bottom of the world, not only to y=0");
@@ -916,16 +969,19 @@ public final class LegacyJarTransformer {
             result.classes++;
         }
 
-        if (bridgeMethods > 0) result.notes.add(bridgeMethods + " bridge method(s)/call(s) from " + version.id() + " method signatures to their " + version.forward().id() + " shape");
-        if (forwardCalls > 0) result.notes.add(forwardCalls + " call(s) of " + version.id() + " API now call their " + version.forward().id() + " equivalent");
+        if (bridgeMethods > 0) result.notes.add(bridgeNote(bridgeMethods, version, jar.sourceVersion));
+        if (emptyStackConversions > 0) result.notes.add(emptyStackConversions + " null/EMPTY conversion(s) of item stacks at the boundary to the 1.12.2 API (1.10.2: an empty stack is null)");
+        if (forwardCalls > 0) result.notes.add(forwardCalls + " call(s) of " + version.id() + " API now call their " + forwardId(version) + " equivalent");
         if (livingCasts > 0) result.notes.add(livingCasts + " use(s) of members only EntityLiving has (1.5.2 has no EntityLivingBase) now cast to it");
         if (intPools > 0) result.notes.add(intPools + " shared int array pool(s) (copies of IntCache) hand out new arrays, as world generation uses several threads");
         if (dropsMeta > 0) result.notes.add(dropsMeta + " getDrops metadata read(s) of the already removed block use the metadata parameter");
         if (buildHeightChecks > 0) result.notes.add(buildHeightChecks + " hard-coded 0..256 height check(s) on a y coordinate now use the world's build range");
+        if (floorReads > 0) result.notes.add(floorReads + " read(s) of 1.7.10's bedrock layer at y=0 now read the world's bottom layer");
         if (floorClamps > 0) result.notes.add(floorClamps + " tile entity height clamp(s) to 1.7.10's bedrock floor now count from the world's bottom");
 
         // Resources.
-        LegacyResourceConverter resources = new LegacyResourceConverter().bareSoundsAreVanilla(version == LegacyVersion.V1_12_2 || version == LegacyVersion.V1_20_1);
+        LegacyResourceConverter resources = new LegacyResourceConverter().bareSoundsAreVanilla(version == LegacyVersion.V1_12_2 || version == LegacyVersion.V1_20_1)
+                .squareAnimationFrames(version != LegacyVersion.V1_20_1);
         Map<String, byte[]> outResources = new LinkedHashMap<>();
         for (var e : other.entrySet()) {
             String name = e.getKey();
@@ -969,7 +1025,8 @@ public final class LegacyJarTransformer {
         if (LegacyMixinConfigs.handles(version) && jar.hasMods()) {
             jar.mixinConfigResources.clear();
             java.util.Set<String> droppedMixins = new java.util.HashSet<>();
-            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map));
+            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map,
+                    id -> presentMods.contains(id.toLowerCase(java.util.Locale.ROOT))));
             // a mixin that is not applied is never loaded: what it references of the legacy API is not a placeholder in use
             result.links.forgetReferencesFrom(droppedMixins);
         }
@@ -987,6 +1044,11 @@ public final class LegacyJarTransformer {
             // under the name the class has in the translated jar: a relocated package moves the plugin too (Rival Rebels beside a modern mod, #338)
             String plugin = remapper.map(jar.coreModClass.trim().replace('.', '/')).replace('/', '.');
             outResources.put(COREMOD_RESOURCE, (plugin + "\n" + version.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        if (!jar.hasMods() && jar.containerMod != null) {
+            // a coremod's mod container listed as a mod (CoreModContainers): a mod file, so NeoForge registers its mixin configs; no legacy lifecycle
+            outResources.put("META-INF/neoforge.mods.toml", ModMetadataGenerator.modsToml(jar));
+            outClasses.put(ModMetadataGenerator.entrypointName(jar.containerMod) + ".class", ModMetadataGenerator.entrypointClass(jar, jar.containerMod));
         }
         if (jar.hasMods()) {
             outResources.put("META-INF/mods.toml", ModMetadataGenerator.modsToml(jar));
@@ -1014,7 +1076,7 @@ public final class LegacyJarTransformer {
         org.kylepitcock.legacyconnector.loader.Provenance.addManifest(outManifest.getMainAttributes(), jar, originalSha);
         outResources.put(org.kylepitcock.legacyconnector.loader.Provenance.RESOURCE,
                 org.kylepitcock.legacyconnector.loader.Provenance.json(jar, originalSha, TRANSFORMER_VERSION));
-        write(output, outManifest, outClasses, outResources);
+        write(output, outManifest, outClasses, outResources, overlayOriginal(jar, output));
         return result;
     }
 
@@ -1178,16 +1240,26 @@ public final class LegacyJarTransformer {
         }
         attrs.putValue("LegacyConnector-Legacy-Version", jar.version.id());
         attrs.putValue("LegacyConnector-Source", jar.fileName());
-        if (!jar.hasMods()) attrs.putValue("FMLModType", "GAMELIBRARY");
+        if (!jar.hasMods() && jar.containerMod == null) attrs.putValue("FMLModType", "GAMELIBRARY");
         return out;
     }
 
     static void write(Path output, Manifest manifest, Map<String, byte[]> classes, Map<String, byte[]> resources) throws IOException {
+        write(output, manifest, classes, resources, null);
+    }
+
+    /**
+     * {@code original}: the user's jar, which then serves the resources it holds unchanged ({@link org.kylepitcock.legacyconnector.loader.OverlayJars}):
+     * they are left out of {@code output} and listed in its index; null writes every entry.
+     */
+    static void write(Path output, Manifest manifest, Map<String, byte[]> classes, Map<String, byte[]> resources, Path original) throws IOException {
         // Mixin generates org.spongepowered.asm.synthetic.* itself (module mixin_synthetic); a mod jar that ships a stray Dummy there (Blueprint)
         // exports the same package from a second module and the module layer fails to resolve with any other mod that has synthetic classes.
         classes = withoutMixinSynthetic(classes);
         resources = withoutMixinSynthetic(resources);
         Files.createDirectories(output.getParent());
+        Map<String, org.kylepitcock.legacyconnector.loader.OverlayJars.Served> served = original == null ? Map.of()
+                : org.kylepitcock.legacyconnector.loader.OverlayJars.servedByOriginal(original, classes, resources);
         Path tmp = output.resolveSibling(output.getFileName() + ".tmp");
         try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream jos = new JarOutputStream(os, manifest)) {
             // directory entries too: a mod that mounts a folder of its own jar (ComputerCraft's ROM) looks it up with ZipFile.getEntry("lua/rom")
@@ -1201,8 +1273,9 @@ public final class LegacyJarTransformer {
                 jos.putNextEntry(entry);
                 jos.closeEntry();
             }
-            for (var e : resources.entrySet()) put(jos, e.getKey(), e.getValue());
+            for (var e : resources.entrySet()) if (!served.containsKey(e.getKey())) put(jos, e.getKey(), e.getValue());
             for (var e : classes.entrySet()) put(jos, e.getKey(), e.getValue());
+            if (!served.isEmpty()) put(jos, org.kylepitcock.legacyconnector.loader.OverlayJars.INDEX, org.kylepitcock.legacyconnector.loader.OverlayJars.index(served, resources));
         }
         moveIntoPlace(tmp, output);
     }

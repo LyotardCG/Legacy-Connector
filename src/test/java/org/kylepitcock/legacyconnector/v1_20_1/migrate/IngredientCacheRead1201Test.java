@@ -138,4 +138,40 @@ class IngredientCacheRead1201Test {
         assertEquals(0, ingredient.getItems().length);
         assertEquals(1, ingredient.computed);
     }
+
+    /** Tinkers' material ingredient: its getItems() expands what super.getItems() answers (one stack per variant), and caches that in a field of its own. */
+    static final class ExpandsSuper extends Ingredient {
+        ItemStack[] expanded;
+
+        ExpandsSuper(Ingredient.Value... values) {
+            super(java.util.Arrays.stream(values));
+        }
+
+        @Override
+        public ItemStack[] getItems() {
+            if (expanded == null) {
+                ItemStack[] plain = super.getItems();
+                expanded = java.util.Arrays.stream(plain).flatMap(s -> java.util.stream.Stream.of(named(s, "a"), named(s, "b"))).toArray(ItemStack[]::new);
+            }
+            return expanded;
+        }
+    }
+
+    static ItemStack named(ItemStack stack, String name) {
+        ItemStack out = stack.copy();
+        out.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(name));
+        return out;
+    }
+
+    /** ATM7 pack run: an adopted subclass's super.getItems() answered its own override's expanded list, which it then expanded again. */
+    @Test
+    void anAdoptedSubclassesSuperGetItemsIsItsValues() {
+        ItemStack stick = new ItemStack(net.minecraft.world.item.Items.STICK);
+        ExpandsSuper ingredient = new ExpandsSuper(new Ingredient.ItemValue(stick));
+        legacyconnector.v1_20_1.net.minecraftforge.common.crafting.AbstractIngredient.Bridge.adopt(ingredient, null);
+        ItemStack[] items = ingredient.getItems();
+        assertEquals(2, items.length, "one plain stack, expanded once: " + java.util.Arrays.toString(items));
+        assertEquals("a", items[0].getHoverName().getString());
+        assertEquals("b", items[1].getHoverName().getString());
+    }
 }

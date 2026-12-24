@@ -8,6 +8,7 @@ renames of the tables) and ranks every injection target the proof drops, counted
 whole mixin classes dropped (missing target class / @Shadow member). Targets that TargetRemap (forward/1.20.1/mixin-targets.tsv) already remaps do not show:
 the proof turns them into repairs.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

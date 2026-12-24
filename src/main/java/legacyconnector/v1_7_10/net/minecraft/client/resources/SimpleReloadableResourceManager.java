@@ -35,8 +35,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     protected final java.util.Set setResourceDomains = new java.util.LinkedHashSet();
 
     /**
-     * Puts a pack on top of its domains' managers: legacy lookups find its resources first, and the game is served them
-     * (from the next resource reload for domains it did not have).
+     * Puts a pack on top of its domains' managers: legacy lookups find its resources first, and the game is served them (from the
+     * next resource reload; until then textures the game does not have are read through the pack, {@code ClasspathTextures.modServed}).
      */
     public void reloadResourcePack(legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack pack) {
         if (pack == null) return;
@@ -54,6 +54,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
                 domainResourceManagers.put(domain, fallback);
             }
             fallback.addResourcePack(pack);
+            org.kylepitcock.legacyconnector.v1_7_10.client.ClasspathTextures.forgetDomain(domain);
         }
     }
 

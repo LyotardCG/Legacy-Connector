@@ -1,0 +1,28 @@
+# #375 ExtraPlanets 0.8.0 on Galacticraft 1.12.2 client: the Galaxy Map with the extra systems (reported transparent, green and following the mouse) and the sky of the extra planets
+mods: 1.12.2 Galacticraft-1.12.2-4.0.6
+mods: 1.12.2 ExtraPlanets-1.12.2
+mods: 1.12.2 MJRLegendsLib
+wait 20
+creative
+expect ^MAP :: (function(){var r='';mc.executeBlocking(function(){try{var G=Java.type('micdoodle8.mods.galacticraft.core.client.gui.screen.GuiCelestialSelection');Java.type('legacyconnector.v1_12_2.net.minecraft.client.Minecraft').getMinecraft().displayGuiScreen(new G(true,null,true));r='MAP '+mc.screen;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+wait 40
+shot ep-galaxy-map
+mouse 100 100
+mouse 320 20
+wait 20
+expect ^MAPAT 0(\.0)?,0(\.0)? :: (function(){var r='';mc.executeBlocking(function(){try{var s=mc.screen;var find=function(o){var c=o.getClass();while(c!=null){try{var f=c.getDeclaredField('translation');f.setAccessible(true);return f.get(o);}catch(e){}c=c.getSuperclass();}return null;};var v=find(s);var lf=s.getClass().getDeclaredFields();for(var i=0;v==null&&i<lf.length;i++){lf[i].setAccessible(true);var o=lf[i].get(s);if(o!=null&&typeof o==='object'&&o.getClass)v=find(o);}r=v==null?'no map in '+s:'MAPAT '+v.x+','+v.y;}catch(e){r='error: '+e;}});log.info('GCMAP '+r);return r;})()
+shot ep-galaxy-map-moved
+key 256
+wait 10
+expect ^KEPLER :: (function(){var r='';server.executeBlocking(function(){try{var GR=Java.type('micdoodle8.mods.galacticraft.api.galaxies.GalaxyRegistry');var id=null,nm=null;[GR.getRegisteredPlanets(),GR.getRegisteredMoons()].forEach(function(m){m.values().forEach(function(b){if(id==null&&String(b.getName()).toLowerCase()=='kepler22b'){id=b.getDimensionID();nm=b.getName();}});});if(id==null){r='no body kepler22b';return;}var before={};server.getAllLevels().forEach(function(l){before[String(l.dimension().location())]=1;});Java.type('legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager').initDimension(id);var lv=null;server.getAllLevels().forEach(function(l){var k=String(l.dimension().location());if(lv==null&&(k.indexOf('kepler22b')>=0||!before[k]))lv=l;});var p=server.getPlayerList().getPlayers().get(0);if(lv==null){var ks=[];server.getAllLevels().forEach(function(l){ks.push(String(l.dimension().location()));});r='no level for '+nm+' ('+id+') in '+ks.join(' ');return;}p.teleportTo(lv,0.5,150,0.5,0,0);p.getAbilities().flying=true;p.onUpdateAbilities();r='KEPLER '+nm+' '+id+' '+lv.dimension().location();}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 120
+expect ^SURFACE :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var HM=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types');var h=lv.getHeight(HM.MOTION_BLOCKING,8,8);p.connection.teleport(8.5,h+1,8.5,0,0);r='SURFACE y='+h;}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 60
+look 0 -20
+shot ep-kepler22b-sky
+expect ^MARS :: (function(){var r='';server.executeBlocking(function(){try{var GR=Java.type('micdoodle8.mods.galacticraft.api.galaxies.GalaxyRegistry');var id=null,nm=null;[GR.getRegisteredPlanets(),GR.getRegisteredMoons()].forEach(function(m){m.values().forEach(function(b){if(id==null&&String(b.getName()).toLowerCase()=='mars'){id=b.getDimensionID();nm=b.getName();}});});if(id==null){r='no body mars';return;}var before={};server.getAllLevels().forEach(function(l){before[String(l.dimension().location())]=1;});Java.type('legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager').initDimension(id);var lv=null;server.getAllLevels().forEach(function(l){var k=String(l.dimension().location());if(lv==null&&(k.indexOf('mars')>=0||!before[k]))lv=l;});var p=server.getPlayerList().getPlayers().get(0);if(lv==null){var ks=[];server.getAllLevels().forEach(function(l){ks.push(String(l.dimension().location()));});r='no level for '+nm+' ('+id+') in '+ks.join(' ');return;}p.teleportTo(lv,0.5,150,0.5,0,0);p.getAbilities().flying=true;p.onUpdateAbilities();r='MARS '+nm+' '+id+' '+lv.dimension().location();}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 120
+expect ^SURFACE :: (function(){var r='';server.executeBlocking(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var HM=Java.type('net.minecraft.world.level.levelgen.Heightmap$Types');var h=lv.getHeight(HM.MOTION_BLOCKING,8,8);p.connection.teleport(8.5,h+1,8.5,0,0);r='SURFACE y='+h;}catch(e){r='error: '+e;}});log.info('GCSTEP '+r);return r;})()
+wait 60
+look 0 -20
+shot ep-mars-sky

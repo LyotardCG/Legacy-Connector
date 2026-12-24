@@ -58,4 +58,18 @@ public class ConfigFileTypeHandler {
     }
 
     public void unload(Path configBasePath, ModConfig config) {}
+
+    /**
+     * Forge's {@code backUpConfig(config)}: a copy of the config file beside it ({@code <name>.bak}) before a mod replaces a broken file. Forge kept
+     * five numbered zips; one copy keeps the last good state.
+     */
+    public static void backUpConfig(CommentedFileConfig config) {
+        Path file = config.getNioPath();
+        if (file == null || !Files.exists(file)) return;
+        try {
+            Files.copy(file, file.resolveSibling(file.getFileName() + ".bak"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Could not back up config file {}", file, e);
+        }
+    }
 }

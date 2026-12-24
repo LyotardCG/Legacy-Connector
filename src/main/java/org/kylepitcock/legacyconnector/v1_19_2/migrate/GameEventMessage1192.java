@@ -21,6 +21,15 @@ public record GameEventMessage1192(GameEvent gameEvent, Vec3 source, GameEvent.C
         return new GameEventMessage1192(event.value(), source, context, recipient, at);
     }
 
+    /**
+     * The message a 1.19.2 mixin of {@code VibrationListener.handleGameEvent(level, message)} is handed when its injector moved to 1.21.1's
+     * {@code VibrationSystem.Listener.handleGameEvent(level, event, context, position)}: 1.21.1 does not pass the listener's owner, so there is no
+     * recipient and the recipient position is the source.
+     */
+    public static GameEventMessage1192 sent(Holder<GameEvent> event, GameEvent.Context context, Vec3 source) {
+        return new GameEventMessage1192(event.value(), source, context, null, source);
+    }
+
     /** 1.19.2: messages were delivered nearest first. */
     @Override
     public int compareTo(GameEventMessage1192 other) {

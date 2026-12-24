@@ -161,6 +161,8 @@ com/illusivesoulworks/caelus/api/CaelusApi	getFlightAttribute	()Lnet/minecraft/w
 # BEGIN library bridges from the 1.21.1 API diff (Jade 15, JEI 19, Architectury 13; helpers JadeCompat/JeiCompat/ArchitecturyCompat)
 # Jade 15: providers are IComponentProvider<Accessor>; the block/entity provider interfaces are sub-interfaces of it
 # Jade 11 ran every provider registered under one uid for a class; Jade 15 refuses duplicates: JadeCompat merges them
+# Jade 11 added a plugin's option at once; Jade 15's session adds them after the providers' own, so an option named like a provider was added twice
+snownee/jade/api/IWailaClientRegistration	addConfig	(Lnet/minecraft/resources/ResourceLocation;Z)V@native	JadeCompat	addConfig	(Lsnownee/jade/api/IWailaClientRegistration;Lnet/minecraft/resources/ResourceLocation;Z)V
 snownee/jade/api/IWailaClientRegistration	registerBlockComponent	(Lsnownee/jade/api/IBlockComponentProvider;Ljava/lang/Class;)V	JadeCompat	registerBlockComponent	-
 snownee/jade/api/IWailaClientRegistration	registerBlockIcon	(Lsnownee/jade/api/IBlockComponentProvider;Ljava/lang/Class;)V	JadeCompat	registerBlockIcon	-
 snownee/jade/api/IWailaClientRegistration	registerEntityComponent	(Lsnownee/jade/api/IEntityComponentProvider;Ljava/lang/Class;)V	JadeCompat	registerEntityComponent	-
@@ -168,12 +170,20 @@ snownee/jade/api/IWailaClientRegistration	registerEntityIcon	(Lsnownee/jade/api/
 snownee/jade/api/IWailaCommonRegistration	registerBlockDataProvider	(Lsnownee/jade/api/IServerDataProvider;Ljava/lang/Class;)V@native	JadeCompat	registerBlockDataProvider	(Lsnownee/jade/api/IWailaCommonRegistration;Lsnownee/jade/api/IServerDataProvider;Ljava/lang/Class;)V
 snownee/jade/api/IWailaCommonRegistration	registerEntityDataProvider	(Lsnownee/jade/api/IServerDataProvider;Ljava/lang/Class;)V@native	JadeCompat	registerEntityDataProvider	(Lsnownee/jade/api/IWailaCommonRegistration;Lsnownee/jade/api/IServerDataProvider;Ljava/lang/Class;)V
 snownee/jade/api/ITooltip	getElementHelper	()Lsnownee/jade/api/ui/IElementHelper;	JadeCompat	elementHelper	-
+snownee/jade/api/config/IWailaConfig$IConfigFormatting	getModName	()Ljava/lang/String;	JadeCompat	modNameFormat	-
+snownee/jade/impl/Tooltip$Line	getAlignedElements	(Lsnownee/jade/api/ui/IElement$Align;)Ljava/util/List;	=	alignedElements
 snownee/jade/api/ITooltip	remove	(Lnet/minecraft/resources/ResourceLocation;)V	JadeCompat	remove	-
 snownee/jade/api/ui/IElementHelper	text	(Lnet/minecraft/network/chat/Component;)Lsnownee/jade/api/ui/IElement;	=	-	(Lnet/minecraft/network/chat/Component;)Lsnownee/jade/api/ui/ITextElement;
 # JEI 19: crafting category type, fluid holders, subtype interpreters
 mezz/jei/api/registration/IVanillaCategoryExtensionRegistration	getCraftingCategory	()Lmezz/jei/api/recipe/category/extensions/IExtendableRecipeCategory;	=	-	()Lmezz/jei/api/recipe/category/extensions/vanilla/crafting/IExtendableCraftingRecipeCategory;
 mezz/jei/api/helpers/IPlatformFluidHelper	create	(Lnet/minecraft/world/level/material/Fluid;J)Ljava/lang/Object;	JeiCompat	createFluid	(Lmezz/jei/api/helpers/IPlatformFluidHelper;Lnet/minecraft/world/level/material/Fluid;J)Ljava/lang/Object;
 mezz/jei/api/helpers/IPlatformFluidHelper	create	(Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Ljava/lang/Object;	JeiCompat	createFluid	(Lmezz/jei/api/helpers/IPlatformFluidHelper;Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Ljava/lang/Object;
+mezz/jei/api/gui/builder/IRecipeSlotBuilder	addFluidStack	(Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Lmezz/jei/api/gui/builder/IRecipeSlotBuilder;	JeiCompat	addFluidStack	(Lmezz/jei/api/gui/builder/IRecipeSlotBuilder;Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Lmezz/jei/api/gui/builder/IRecipeSlotBuilder;
+mezz/jei/api/gui/builder/IIngredientAcceptor	addFluidStack	(Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Ljava/lang/Object;	JeiCompat	addFluidStack	(Lmezz/jei/api/gui/builder/IIngredientAcceptor;Lnet/minecraft/world/level/material/Fluid;JLnet/minecraft/nbt/CompoundTag;)Ljava/lang/Object;
+# JEI 15's IngredientSupplierHelper answered its IIngredientSupplier (gone in JEI 19, whose helper answers RecipeIngredientSupplier, an API IIngredientSupplier:
+# lib-classes.tsv), read through JeiCompat
+mezz/jei/library/util/IngredientSupplierHelper	getIngredientSupplier	(Ljava/lang/Object;Lmezz/jei/api/recipe/category/IRecipeCategory;Lmezz/jei/api/runtime/IIngredientManager;)Lmezz/jei/api/ingredients/IIngredientSupplier;	JeiCompat	ingredientSupplier	(Ljava/lang/Object;Lmezz/jei/api/recipe/category/IRecipeCategory;Lmezz/jei/api/runtime/IIngredientManager;)Ljava/lang/Object;
+mezz/jei/api/ingredients/IIngredientSupplier	getIngredients	(Lmezz/jei/api/recipe/RecipeIngredientRole;)Ljava/util/Collection;	JeiCompat	supplierIngredients	(Ljava/lang/Object;Lmezz/jei/api/recipe/RecipeIngredientRole;)Ljava/util/Collection;
 mezz/jei/api/registration/ISubtypeRegistration	useNbtForSubtypes	([Lnet/minecraft/world/item/Item;)V	JeiCompat	useNbtForSubtypes	-
 # Architectury 13: FluidStack carries a component patch, not a tag
 dev/architectury/fluid/FluidStack	getTag	()Lnet/minecraft/nbt/CompoundTag;	ArchitecturyCompat	fluidGetTag	(Ljava/lang/Object;)Lnet/minecraft/nbt/CompoundTag;
@@ -662,7 +672,6 @@ com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createFuel
 com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createRareBlock	(Ljava/lang/String;Ljava/util/function/Supplier;Lnet/minecraft/world/item/Rarity;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1,2	(Ljava/lang/String;Ljava/util/function/Supplier;Lnet/minecraft/world/item/Rarity;)Lnet/neoforged/neoforge/registries/DeferredBlock;
 com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createStandingAndWallBlock	(Ljava/lang/String;Ljava/util/function/Supplier;Ljava/util/function/Supplier;Lnet/minecraft/core/Direction;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1,2,3	(Ljava/lang/String;Ljava/util/function/Supplier;Ljava/util/function/Supplier;Lnet/minecraft/core/Direction;)Lnet/neoforged/neoforge/registries/DeferredBlock;
 com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createTrappedChestBlock	(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1,2	(Ljava/lang/String;Ljava/lang/String;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/neoforged/neoforge/registries/DeferredBlock;
-com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createTrappedChestBlock	(Ljava/lang/String;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1	(Ljava/lang/String;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/neoforged/neoforge/registries/DeferredBlock;
 com/teamabnormals/blueprint/core/util/registry/ItemSubRegistryHelper	createItem	(Ljava/lang/String;Ljava/util/function/Supplier;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1	(Ljava/lang/String;Ljava/util/function/Supplier;)Lnet/neoforged/neoforge/registries/DeferredItem;
 com/teamabnormals/blueprint/core/util/registry/ItemSubRegistryHelper	createSpawnEggItem	(Ljava/lang/String;Ljava/util/function/Supplier;II)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0,1,2,3	(Ljava/lang/String;Ljava/util/function/Supplier;II)Lnet/neoforged/neoforge/registries/DeferredItem;
 com/teamabnormals/blueprint/core/util/registry/SoundSubRegistryHelper	createSoundEvent	(Ljava/lang/String;)Lnet/neoforged/neoforge/registries/DeferredHolder;	=args	0	(Ljava/lang/String;)Lnet/neoforged/neoforge/registries/DeferredHolder;
@@ -766,6 +775,7 @@ mezz/jei/api/registration/IRecipeRegistration	addRecipes	(Lmezz/jei/api/recipe/R
 mezz/jei/api/recipe/IRecipeManager	addRecipes	(Lmezz/jei/api/recipe/RecipeType;Ljava/util/List;)V@native	JeiCompat	addRecipes	(Lmezz/jei/api/recipe/IRecipeManager;Lmezz/jei/api/recipe/RecipeType;Ljava/util/List;)V
 mezz/jei/api/recipe/IRecipeManager	hideRecipes	(Lmezz/jei/api/recipe/RecipeType;Ljava/util/Collection;)V@native	JeiCompat	hideRecipes	(Lmezz/jei/api/recipe/IRecipeManager;Lmezz/jei/api/recipe/RecipeType;Ljava/util/Collection;)V
 mezz/jei/api/recipe/IRecipeManager	unhideRecipes	(Lmezz/jei/api/recipe/RecipeType;Ljava/util/Collection;)V@native	JeiCompat	unhideRecipes	(Lmezz/jei/api/recipe/IRecipeManager;Lmezz/jei/api/recipe/RecipeType;Ljava/util/Collection;)V
+mezz/jei/api/recipe/IRecipeLookup	get	()Ljava/util/stream/Stream;@native	JeiCompat	lookupStream	(Lmezz/jei/api/recipe/IRecipeLookup;)Ljava/util/stream/Stream;
 # JEI 19: the crafting category takes one extension that gets the recipe holder (addExtension) and is no longer an IExtendableRecipeCategory; a
 # 1.20.1 plugin's per-recipe factory is adapted (JeiCraftingExtensions). @native: the old interface and method still exist in JEI 19
 mezz/jei/api/recipe/category/extensions/IExtendableRecipeCategory	addCategoryExtension	(Ljava/lang/Class;Ljava/util/function/Function;)V@native	JeiCraftingExtensions	addCategoryExtension	(Ljava/lang/Object;Ljava/lang/Class;Ljava/util/function/Function;)V
@@ -776,3 +786,44 @@ mezz/jei/api/registration/ISubtypeRegistration	registerSubtypeInterpreter	(Lnet/
 mezz/jei/api/gui/builder/IRecipeLayoutBuilder	createFocusLink	([Lmezz/jei/api/gui/builder/IIngredientAcceptor;)V@native	JeiCompat	createFocusLink	(Lmezz/jei/api/gui/builder/IRecipeLayoutBuilder;[Lmezz/jei/api/gui/builder/IIngredientAcceptor;)V
 # Jade 11 built a tool handler from a name, a block tag and tools (Jade 15: create(uid, tools))
 snownee/jade/addon/harvest/SimpleToolHandler	<init>	(Ljava/lang/String;Lnet/minecraft/tags/TagKey;[Lnet/minecraft/world/item/Item;)V	JadeCompat	newSimpleToolHandler	(Ljava/lang/String;Lnet/minecraft/tags/TagKey;[Lnet/minecraft/world/item/Item;)Lsnownee/jade/addon/harvest/SimpleToolHandler;
+# Jade 11 progress bars and box styles (JadeCompat, JadeBoxStyle1201). Keyed by the names after lib-classes.tsv: IProgressStyle is ProgressStyle,
+# BoxStyle/IBoxStyle the stand-in, ProgressArrowElement IElement (calls are matched after the class renames)
+snownee/jade/api/ui/IElementHelper	progress	(FLnet/minecraft/network/chat/Component;Lsnownee/jade/api/ui/ProgressStyle;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;Z)Lsnownee/jade/api/ui/IElement;	JadeCompat	progress	-
+snownee/jade/api/ui/IElementHelper	box	(Lsnownee/jade/api/ITooltip;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;)Lsnownee/jade/api/ui/IBoxElement;	JadeCompat	box	-
+snownee/jade/api/ui/ProgressStyle	vertical	(Z)Lsnownee/jade/api/ui/ProgressStyle;	JadeCompat	vertical	-
+snownee/jade/api/ui/IElement	<init>	(F)V	JadeCompat	newProgressArrow	(F)Lsnownee/jade/api/ui/IElement;
+# Jade 11 storage extensions: the default providers asked by target, the Forge helpers, the dropped group background (JadeCompat)
+snownee/jade/addon/universal/ItemStorageProvider	getGroups	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/Object;Z)Ljava/util/List;	JadeCompat	itemGroups	(Ljava/lang/Object;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/Object;Z)Ljava/util/List;
+snownee/jade/addon/universal/FluidStorageProvider	getGroups	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/Object;Z)Ljava/util/List;	JadeCompat	fluidGroups	(Ljava/lang/Object;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerLevel;Ljava/lang/Object;Z)Ljava/util/List;
+snownee/jade/addon/universal/ItemStorageProvider	getClientGroups	(Lsnownee/jade/api/Accessor;Ljava/util/List;)Ljava/util/List;	JadeCompat	itemClientGroups	(Ljava/lang/Object;Lsnownee/jade/api/Accessor;Ljava/util/List;)Ljava/util/List;
+snownee/jade/addon/universal/FluidStorageProvider	getClientGroups	(Lsnownee/jade/api/Accessor;Ljava/util/List;)Ljava/util/List;	JadeCompat	fluidClientGroups	(Ljava/lang/Object;Lsnownee/jade/api/Accessor;Ljava/util/List;)Ljava/util/List;
+snownee/jade/util/JadeForgeUtils	fromFluidStack	(Lnet/neoforged/neoforge/fluids/FluidStack;J)Lnet/minecraft/nbt/CompoundTag;	JadeCompat	fluidTag	-
+snownee/jade/util/JadeForgeUtils	fromItemHandler	(Lnet/neoforged/neoforge/items/IItemHandler;II)Lsnownee/jade/api/view/ViewGroup;	JadeCompat	itemGroup	-
+snownee/jade/api/view/ClientViewGroup	$set$bgColor	(I)V	JadeCompat	setGroupBgColor	(Lsnownee/jade/api/view/ClientViewGroup;I)V
+snownee/jade/api/view/ClientViewGroup	$get$bgColor	()I	JadeCompat	groupBgColor	(Lsnownee/jade/api/view/ClientViewGroup;)I
+# JEI 15 (1.20.1) -> 19 (1.21.1): IGuiProperties accessors lost their get prefix (lib-bridges.tsv answers a 1.20.1 implementation)
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenClass	()Ljava/lang/Class;	=	screenClass
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiLeft	()I	=	guiLeft
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiTop	()I	=	guiTop
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiXSize	()I	=	guiXSize
+mezz/jei/api/gui/handlers/IGuiProperties	getGuiYSize	()I	=	guiYSize
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenWidth	()I	=	screenWidth
+mezz/jei/api/gui/handlers/IGuiProperties	getScreenHeight	()I	=	screenHeight
+# LWJGL 3.2's MemoryUtil.memFree(PointerBuffer): 3.3 frees any CustomBuffer (PointerBuffer is one)
+org/lwjgl/system/MemoryUtil	memFree	(Lorg/lwjgl/PointerBuffer;)V	LwjglCompat	memFree	-
+# GeckoLib 4.8 armor bone getters read the renderer's own model; 4.9's take it (a mod calling the inherited getter; overrides: lib-bridges.tsv)
+software/bernie/geckolib/renderer/GeoArmorRenderer	getHeadBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getBodyBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getRightArmBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getLeftArmBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getRightLegBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getLeftLegBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getRightBootBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+software/bernie/geckolib/renderer/GeoArmorRenderer	getLeftBootBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
+# Guava 33 dropped Files.fileTreeTraverser (its TreeTraverser: lib-classes.tsv): the same file tree from GuavaCompat
+com/google/common/io/Files	fileTreeTraverser	()Llegacyconnector/v1_12_2/com/google/common/collect/TreeTraverser;	org/kylepitcock/legacyconnector/compat/jdk/GuavaCompat	fileTreeTraverser1122	-
+# TerraBlender 3.0 (1.20.1) to 4.x: Config.add/addNumber took (comment, key relative to the pushed section, ...); 4.x takes (full path, ..., comment)
+terrablender/config/Config	addNumber	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Number;Ljava/lang/Number;Ljava/lang/Number;)Ljava/lang/Number;	TerraBlenderCompat	addNumber	-
+terrablender/config/Config	add	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;	TerraBlenderCompat	add	-
+# Log4j 2.19 (Forge 1.20.1) -> the Log4j of NeoForge 1.21.1: ScriptManager.addScript now answers whether the script was added
+org/apache/logging/log4j/core/script/ScriptManager	addScript	(Lorg/apache/logging/log4j/core/script/AbstractScript;)V	Log4jCompat	addScript	-

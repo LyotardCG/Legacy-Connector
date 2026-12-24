@@ -26,7 +26,7 @@ jobs:
   probe:
     if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350   # every version may be probed twice (dependency rounds); results are published per version
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,6 +55,7 @@ jobs:
       - name: Probe
         env:
           LIMIT: ${{ inputs.limit || '700' }}
+          GAP_HEAP: 8g   # forward gap tasks (1.16.5-1.20.1): 400+ jars need more than the 3g default
         run: |
           chmod +x gradlew
           # Version recorded with the run. A release event keeps the release version; scheduled and manual runs probe master, which is usually
@@ -72,6 +73,8 @@ jobs:
           echo "PROBE_VERSION=$VERSION" >> "$GITHUB_ENV"
           # a mod that got worse than in the previous run fails the job, but only after the results are committed (next step)
           REGRESSED=0
+          # --resolve-deps: mods the probe finds missing (a required mod id, another mod's API packages) are downloaded from Modrinth and the
+          # version is probed again, so a mod is not rated by another mod's absence (tools/compat/resolve_probe_deps.py)
           # every supported legacy version; 1.20.1 is a gap report against the NeoForge artifacts of a build (content mods only, fewer jars)
           ./gradlew compileJava -q
           for MC in 1.7.10 1.12.2 1.6.4 1.5.2 1.4.7 b1.7.3 1.20.1; do
@@ -86,7 +89,9 @@ jobs:
             if [ "$MC" = "b1.7.3" ] && [ "$(ls "$RUNNER_TEMP/jars-$MC" | wc -l)" -lt 20 ]; then
               echo "skipping $MC: Modrinth yielded only $(ls "$RUNNER_TEMP/jars-$MC" | wc -l) jars (fewer than 20), not a representative sample"; continue
             fi
-            python3 tools/compat/probe.py "$RUNNER_TEMP/jars-$MC" --mc "$MC" --version "$VERSION" --source modrinth --fail-on-regression || REGRESSED=1
+            ROUNDS=2; [ "$MC" = "1.20.1" ] && ROUNDS=1   # the forward gap run is the long one: one dependency round
+            python3 tools/compat/probe.py "$RUNNER_TEMP/jars-$MC" --mc "$MC" --version "$VERSION" --source modrinth --resolve-deps "$ROUNDS" --fail-on-regression || REGRESSED=1
+            bash tools/compat/site_data.sh push "Automated compatibility results: $MC" || true   # per version: a later crash or the time limit keeps what is done
           done
           echo "REGRESSED=$REGRESSED" >> "$GITHUB_ENV"
 
@@ -102,23 +107,26 @@ jobs:
           python3 tools/compat/fetch_mcarchive_mods.py 1.2.5 "$RUNNER_TEMP/jars-1.2.5" --limit 120 || true
           if [ -z "$(ls "$RUNNER_TEMP/jars-1.2.5" 2>/dev/null)" ]; then echo "::warning::1.2.5 skipped: no jars from MCArchive"; exit 0; fi
           # no --fail-on-regression: a beta version must not turn the weekly run red
-          python3 tools/compat/probe.py "$RUNNER_TEMP/jars-1.2.5" --mc 1.2.5 --version "$PROBE_VERSION" --source mcarchive || echo "::warning::1.2.5 probe failed"
+          python3 tools/compat/probe.py "$RUNNER_TEMP/jars-1.2.5" --mc 1.2.5 --version "$PROBE_VERSION" --source mcarchive --resolve-deps 2 || echo "::warning::1.2.5 probe failed"
 
-      # Alpha versions (1.19.2, 1.18.2, 1.17.1, 1.16.5 via forward gap tasks; 1.11.2 via checkLegacyMod on the 1.12.2 shim).
+      # Alpha versions (1.19.2, 1.18.2, 1.17.1, 1.16.5 via forward gap tasks; 1.11.2, 1.10.2, 1.9.4 and 1.8.9 via checkLegacyMod on the 1.12.2 shim; 1.7.2 on the 1.7.10 shim).
       # No --fail-on-regression and continue-on-error so alpha churn never turns the weekly run red.
-      - name: Probe 1.11.2 and 1.16.5-1.19.2 (alpha)
+      - name: Probe 1.7.2, 1.8.9, 1.9.4, 1.10.2, 1.11.2 and 1.16.5-1.19.2 (alpha)
         continue-on-error: true
         env:
           LIMIT: ${{ inputs.limit || '700' }}
+          GAP_HEAP: 8g   # forward gap tasks (1.16.5-1.20.1): 400+ jars need more than the 3g default
         run: |
-          for MC in 1.19.2 1.18.2 1.17.1 1.16.5 1.11.2; do
-            if [ "$MC" = "1.11.2" ]; then
+          for MC in 1.19.2 1.18.2 1.17.1 1.16.5 1.11.2 1.10.2 1.9.4 1.8.9 1.7.2; do
+            if [ "$MC" = "1.11.2" ] || [ "$MC" = "1.10.2" ] || [ "$MC" = "1.9.4" ] || [ "$MC" = "1.8.9" ] || [ "$MC" = "1.7.2" ]; then
               python3 tools/compat/fetch_probe_mods.py "$MC" "$RUNNER_TEMP/jars-$MC" --limit "$LIMIT" || true
             else
               python3 tools/compat/fetch_probe_mods.py "$MC" "$RUNNER_TEMP/jars-$MC" --limit 400 --content || true
             fi
             if [ -z "$(ls "$RUNNER_TEMP/jars-$MC" 2>/dev/null)" ]; then echo "::warning::no jars for $MC"; continue; fi
-            python3 tools/compat/probe.py "$RUNNER_TEMP/jars-$MC" --mc "$MC" --version "$PROBE_VERSION" --source modrinth || echo "::warning::$MC probe failed"
+            ROUNDS=1; if [ "$MC" = "1.11.2" ] || [ "$MC" = "1.10.2" ] || [ "$MC" = "1.9.4" ] || [ "$MC" = "1.8.9" ] || [ "$MC" = "1.7.2" ]; then ROUNDS=2; fi
+            python3 tools/compat/probe.py "$RUNNER_TEMP/jars-$MC" --mc "$MC" --version "$PROBE_VERSION" --source modrinth --resolve-deps "$ROUNDS" || echo "::warning::$MC probe failed"
+            bash tools/compat/site_data.sh push "Automated compatibility results: $MC" || true
           done
 
       - name: Publish to the site-data branch

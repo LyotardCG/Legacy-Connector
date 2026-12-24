@@ -56,6 +56,24 @@ public final class EntityBridge1122 {
         return view;
     }
 
+    /**
+     * The 1.12.2 thrown entity of a modern entity: its view when that is one, else (a modern entity that hosts another legacy version's thrown
+     * entity, such as 1.7.10 Botania's mana burst, which 1.12.2 add-ons' lenses take as an {@code EntityThrowable}) a thrown-entity view of it,
+     * which becomes its view. Null for any other entity.
+     */
+    public static legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable throwable(net.minecraft.world.entity.Entity modern) {
+        Entity view = wrap(modern);
+        if (view instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable t) return t;
+        if (!(view instanceof View)) return null; // a typed view of something that is not thrown
+        synchronized (ENTITIES) {
+            Entity now = ENTITIES.get(modern);
+            if (now instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable t) return t;
+            HostedThrowableView t = new HostedThrowableView(modern);
+            ENTITIES.put(modern, t);
+            return t;
+        }
+    }
+
     /** The view already made for a modern entity, or null (no view is created). */
     public static Entity existing(net.minecraft.world.entity.Entity modern) {
         return modern == null ? null : ENTITIES.get(modern);
@@ -416,6 +434,17 @@ public final class EntityBridge1122 {
 
     public static final class ThrowableView extends legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable {
         ThrowableView(net.minecraft.world.entity.projectile.ThrowableProjectile modern) {
+            super(modern);
+        }
+
+        @Override
+        protected void onImpact(legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult result) {
+        }
+    }
+
+    /** A modern entity hosting another legacy version's thrown entity, seen as a 1.12.2 one ({@link #throwable}). */
+    public static final class HostedThrowableView extends legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable {
+        HostedThrowableView(net.minecraft.world.entity.Entity modern) {
             super(modern);
         }
 

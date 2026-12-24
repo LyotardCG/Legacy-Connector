@@ -162,17 +162,27 @@ public final class GuiBridge {
         PacketDistributor.sendToPlayer(player, new LegacyPayload(FAMILY, "bar", 0, ProgressBars.encode(windowId, id, value)));
     }
 
-    private static void receive(LegacyPayload payload, IPayloadContext context) {
-        if (!FMLEnvironment.dist.isClient()) return;
+    /** The mod id of an "open" message: a length and UTF-8 bytes; null when the length is no mod id's or more than there is. */
+    static String readModId(ByteBuf buf) {
+        if (buf.readableBytes() < 4) return null;
+        int length = buf.readInt();
+        if (length < 0 || length > 1024 || length > buf.readableBytes()) return null;
+        byte[] modId = new byte[length];
+        buf.readBytes(modId);
+        return new String(modId, StandardCharsets.UTF_8);
+    }
+
+    static void receive(LegacyPayload payload, IPayloadContext context) {
+        if (!FMLEnvironment.dist.isClient() || context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
         ByteBuf buf = org.kylepitcock.legacyconnector.core.network.LegacyBuffers.wrap(payload.data());
         context.enqueueWork(() -> {
             switch (payload.channel()) {
                 case "bar" -> Client.progressBar(buf.readInt(), buf.readInt(), buf.readInt());
                 case "manual" -> Client.manualOpen(buf.readInt());
                 case "open" -> {
-                    byte[] modId = new byte[buf.readInt()];
-                    buf.readBytes(modId);
-                    Client.openFromServer(new String(modId, StandardCharsets.UTF_8), payload.discriminator(), buf.readInt(), buf.readInt(), buf.readInt());
+                    String modId = readModId(buf);
+                    if (modId == null || buf.readableBytes() < 12) return;
+                    Client.openFromServer(modId, payload.discriminator(), buf.readInt(), buf.readInt(), buf.readInt());
                 }
                 default -> { }
             }

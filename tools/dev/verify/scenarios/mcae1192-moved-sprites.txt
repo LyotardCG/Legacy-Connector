@@ -1,0 +1,41 @@
+# Sprites 1.21.1 moved or no longer stitches, in a real client (1.19.2 mods). A colony mod's hut models put the 1.20.4 map icon sheet
+# (minecraft:map/map_icons, split into single icons in 1.20.5) on their faces; the layer rebuilds the sheet. A network mod builds its cable
+# core sprite names in code (a folder constant + "/" + colour) and 1.19.2 stitched them through its geometry; the layer lists that folder.
+# Both must be real sprites in the block atlas (not missingno), and a few huts and covered cables of several colours are placed and shot.
+# Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-atm8/mcae VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh mcae1192-moved-sprites
+mods: 1.19.2 minecolonies-1.19.2
+mods: 1.19.2 structurize-1.19.2
+mods: 1.19.2 domum_ornamentum-1.19
+mods: 1.19.2 blockui-1.19.2
+mods: 1.19.2 multipiston-1.19.2
+mods: 1.19.2 appliedenergistics2-forge
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+cmd /gamemode creative @s
+cmd /setblock 3 149 -2 minecolonies:blockhutfletcher
+cmd /setblock 3 149 0 minecolonies:blockhutdyer
+cmd /setblock 3 149 2 minecolonies:blockhutuniversity
+cmd /setblock 3 149 4 minecolonies:blockhutbeekeeper
+cmd /give @s ae2:red_covered_cable 8
+cmd /give @s ae2:blue_covered_cable 8
+cmd /give @s ae2:lime_covered_cable 8
+cmd /give @s ae2:black_covered_cable 8
+wait 20
+look 270 45
+slot 0
+useat 1 148 -2
+wait 5
+slot 1
+useat 1 148 0
+wait 5
+slot 2
+useat 1 148 2
+wait 5
+slot 3
+useat 1 148 4
+wait 40
+expect ^sprites ok$ :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');var atlas=mc.getModelManager().getAtlas(RL.withDefaultNamespace('textures/atlas/blocks.png'));var ids=['minecraft:map/map_icons','ae2:part/cable/core/covered/red','ae2:part/cable/core/covered/black','ae2:part/cable/core/glass/blue'];var bad=[];for(var i=0;i<ids.length;i++){var s=atlas.getSprite(RL.parse(ids[i]));if(String(s.contents().name()).indexOf('missingno')>=0)bad.push(ids[i]);}var n=0;var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var lv=mc.level;for(var z=-2;z<=4;z+=2){if(String(BR.BLOCK.getKey(lv.getBlockState(new (Java.type('net.minecraft.core.BlockPos'))(1,149,z)).getBlock())).indexOf('ae2:')==0)n++;}return bad.length?'missing '+bad.join(' '):(n==4?'sprites ok':'cables placed '+n);})()
+shot mcae1192-moved-sprites
+logabsent Missing textures in model minecolonies:
+logabsent Missing textures in model ae2:

@@ -32,6 +32,8 @@ final class Forge1201Holdbacks {
 
     /** Languages every NeoForge 1.21.1 game has. */
     private static final Set<String> BUILTIN_LANGUAGES = Set.of("javafml", "lowcodefml");
+    /** The language whose NeoForge 1.21.1 provider (Scalable Cats Force) brings the Scala library a Scorge mod needs. */
+    static final String SCALA_PROVIDER = "kotori_scala";
     /** Dependency ids the game itself provides. */
     private static final Set<String> BUILTIN_IDS = Set.of("forge", "minecraft", "neoforge", "fml", "java");
     static final String LANGUAGE_SERVICE = "META-INF/services/net.neoforged.neoforgespi.language.IModLanguageLoader";
@@ -65,6 +67,8 @@ final class Forge1201Holdbacks {
         for (LegacyJar j : jars) {
             if (j.version != LegacyVersion.V1_20_1 || j.mods.isEmpty()) continue;
             String language = language(j);
+            // a Scorge (Forge 1.16 Scala) mod runs on the Java loader (ScorgeEntries1201) with the Scala of the pack's Scala language provider
+            if (language != null && language.equalsIgnoreCase("scorge")) language = SCALA_PROVIDER;
             if (language == null || BUILTIN_LANGUAGES.contains(language.toLowerCase(Locale.ROOT))) continue;
             if (tokens == null) tokens = languageTokens(nativeJars);
             if (provided(language, tokens)) continue;

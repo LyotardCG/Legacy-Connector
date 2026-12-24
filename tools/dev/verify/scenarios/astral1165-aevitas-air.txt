@@ -1,0 +1,41 @@
+# Astral Sorcery 1.16.5: the Aevitas mantle lets a player walk on air (MantleEffectAevitas$PlayerWalkableAir, registered with the mod's
+# CollisionManager: a full block box under a player on the ground over air, not crouching, with alignment charge). In 1.16 the mod's coremods put the
+# call into Entity.collideBoundingBoxHeuristically and VoxelShapeSpliterator, which 1.17 replaced; AstralCollision1165Mixin makes the entity call at
+# 1.21's Entity.collideBoundingBox. Checks: walking off a pillar without the mantle falls; with an Aevitas mantle (research maximized) the player
+# walks on in the air at the pillar's height. The pillar top is at y 100: the mod's own clip (CollisionHelper.onEntityCollision, box top minus
+# the player's box grown by 1e-7, compared with 1e-7) misses by rounding at many heights (in 1.16 too), and a player standing still there sinks to
+# the next height where it holds. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh astral1165-aevitas-air
+mods: 1.16.5 astralsorcery-1.16-1.16.5-1.13.12
+mods: 1.16.5 observerlib-1.16.5
+mods: 1.16.5 curios-forge-1.16.5
+cmd /gamemode survival @s
+cmd /effect give @s minecraft:resistance 600 4 true
+cmd /setblock 10 99 10 minecraft:stone
+cmd /setblock 20 99 10 minecraft:stone
+wait 60
+# without the mantle: off the pillar and down
+cmd /tp @s 10.5 100 10.5 180 0
+wait 40
+expect ^start y 100\.00 ground true$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var p=server.getPlayerList().getPlayers().get(0); var s=java.lang.System.getProperties(); s.setProperty('lc.x0',''+p.getX()); s.setProperty('lc.z0',''+p.getZ()); return 'start y '+p.getY().toFixed(2)+' ground '+p.onGround(); } catch (ex) { return 'error '+ex; } }})).get(); })()
+walk forward 20
+wait 30
+expect ^plain y (-\d+|\d|[1-8]\d|9[0-7])\.\d+ moved [1-9]\.\d+ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var p=server.getPlayerList().getPlayers().get(0); var s=java.lang.System.getProperties(); var x0=Number(s.getProperty('lc.x0')), z0=Number(s.getProperty('lc.z0')); return 'plain y '+p.getY().toFixed(2)+' moved '+Math.sqrt(Math.pow(p.getX()-x0,2)+Math.pow(p.getZ()-z0,2)).toFixed(2)+' ground '+p.onGround(); } catch (ex) { return 'error '+ex; } }})).get(); })()
+# with the Aevitas mantle
+cmd /as maximize @s
+wait 20
+expect ^mantle effect true support true$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var p=server.getPlayerList().getPlayers().get(0); var A=Java.type('hellfirepvp.astralsorcery.common.lib.ConstellationsAS').aevitas; var M=Java.type('hellfirepvp.astralsorcery.common.lib.ItemsAS').MANTLE; var st=new (Java.type('net.minecraft.world.item.ItemStack'))(M); M.setConstellation(st, A); p.setItemSlot(Java.type('net.minecraft.world.entity.EquipmentSlot').CHEST, st); var E=Java.type('hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectAevitas'); var I=Java.type('hellfirepvp.astralsorcery.common.item.armor.ItemMantle'); return 'mantle effect '+(I.getEffect(p, A)!=null)+' support '+E.canSupportEffect(p); } catch (ex) { return 'error '+ex; } }})).get(); })()
+# @CapabilityInject: the mod's chunk capability (registered in its common setup) reached the annotated field
+expect ^chunk fluid hellfirepvp/astralsorcery/common/capability/ChunkFluidEntry$ :: (function(){ try { var c=Java.type('hellfirepvp.astralsorcery.common.lib.CapabilitiesAS').CHUNK_FLUID; return 'chunk fluid '+(c==null?'null':c.getName()); } catch (ex) { return 'error '+ex; } })()
+wait 100
+expect ^client support true$ :: (function(){ var r='none'; mc.executeBlocking(function(){ try { var A=Java.type('hellfirepvp.astralsorcery.common.lib.ConstellationsAS').aevitas; var E=Java.type('hellfirepvp.astralsorcery.common.constellation.mantle.effect.MantleEffectAevitas'); var I=Java.type('hellfirepvp.astralsorcery.common.item.armor.ItemMantle'); r='client support '+(I.getEffect(mc.player, A)!=null && E.canSupportEffect(mc.player)); } catch (ex) { r='error '+ex; } }); return r; })()
+cmd /tp @s 20.5 100 10.5 180 0
+wait 40
+expect ^start y 100\.00 ground true$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var p=server.getPlayerList().getPlayers().get(0); var s=java.lang.System.getProperties(); s.setProperty('lc.x0',''+p.getX()); s.setProperty('lc.z0',''+p.getZ()); return 'start y '+p.getY().toFixed(2)+' ground '+p.onGround(); } catch (ex) { return 'error '+ex; } }})).get(); })()
+walk forward 20
+wait 30
+expect ^aevitas y 100\.0\d moved [1-9]\.\d+ ground true$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ try { var p=server.getPlayerList().getPlayers().get(0); var s=java.lang.System.getProperties(); var x0=Number(s.getProperty('lc.x0')), z0=Number(s.getProperty('lc.z0')); return 'aevitas y '+p.getY().toFixed(2)+' moved '+Math.sqrt(Math.pow(p.getX()-x0,2)+Math.pow(p.getZ()-z0,2)).toFixed(2)+' ground '+p.onGround(); } catch (ex) { return 'error '+ex; } }})).get(); })()
+shot astral-aevitas-air
+logabsent Astral Sorcery's entity collision hook failed
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError

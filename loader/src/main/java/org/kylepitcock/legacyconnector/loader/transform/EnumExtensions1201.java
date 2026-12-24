@@ -43,6 +43,12 @@ public final class EnumExtensions1201 {
     public static final String RESOURCE = "META-INF/legacyconnector/enumextensions.json";
 
     /**
+     * The mod's own constant names the pass rewrote ({@code enum TAB field TAB name}, one per line): code that reads the constant's {@code name()}
+     * (a rarity's name in a registry name, say) gets the name the mod passed, not the declared field (EnumBind.originalName).
+     */
+    public static final String NAMES = "META-INF/legacyconnector/enum-names.tsv";
+
+    /**
      * One layer helper standing for a Forge {@code create}: its owner, name and descriptor, the argument that is the constant name, the enum it
      * extends and the NeoForge constructor used, with its placeholder arguments as JSON ({@code "@name"} = a name parameter: mod id + ":" + the lower
      * case constant name, which the helper replaces by the mod's own serialized name).
@@ -84,6 +90,8 @@ public final class EnumExtensions1201 {
         public final List<Entry> entries = new ArrayList<>();
         /** Calls whose constant name is not a string constant: the helper reports them at run time. */
         public final List<String> unresolved = new ArrayList<>();
+        /** enum TAB field -> the mod's constant name, for the constants whose name the pass rewrote. */
+        public final Map<String, String> renamed = new LinkedHashMap<>();
     }
 
     /** The field name NeoForge accepts for the mod's constant name: the name itself when it starts with the mod id (any case), else MODID_name. */
@@ -160,6 +168,7 @@ public final class EnumExtensions1201 {
                     for (String p : spec.params()) params.add(p.equals("@name") ? quote(key) : p);
                     seen.putIfAbsent(spec.enumName() + "." + field, new Entry(spec.enumName(), field, spec.ctor(), params));
                     if (!field.equals(ldc.cst)) {
+                        result.renamed.putIfAbsent(spec.enumName() + "\t" + field, (String) ldc.cst);
                         // the constant may be shared with other uses: a fresh instruction feeds only this call
                         m.instructions.set(ldc, new LdcInsnNode(field));
                         changed = true;
@@ -307,7 +316,15 @@ public final class EnumExtensions1201 {
             resources.put(RESOURCE, json(result.entries).getBytes(StandardCharsets.UTF_8));
             resources.put("META-INF/neoforge.mods.toml", withDeclaration(toml).getBytes(StandardCharsets.UTF_8));
         }
+        if (!result.renamed.isEmpty()) resources.put(NAMES, names(result.renamed).getBytes(StandardCharsets.UTF_8));
         return result;
+    }
+
+    /** The {@link #NAMES} file: {@code enum TAB field TAB name} per line. */
+    static String names(Map<String, String> renamed) {
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<String, String> e : renamed.entrySet()) out.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+        return out.toString();
     }
 
     private static Spec spec(MethodInsnNode call) {

@@ -17,11 +17,64 @@ import org.kylepitcock.legacyconnector.vb1_7_3.MenusB173;
 public class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
     private static final ThreadLocal<Minecraft> SCOPED=new ThreadLocal<>();
-    public static void mcc$scope(Minecraft minecraft,Runnable callback){Minecraft previous=SCOPED.get();SCOPED.set(minecraft);try{callback.run();}finally{if(previous==null)SCOPED.remove();else SCOPED.set(previous);}}
+    /**
+     * What a mod reading the private instance field by reflection ({@code Minecraft.class.getDeclaredField("a").get(null)}) gets: the
+     * instance of the hook running on the reading thread, else the base instance. Reflective reads go to {@link #mcc$get$mcc$reflect$INSTANCE}
+     * ({@code ReflectionCompat.get} prefers an accessor), so a hook scoped on the server thread never shows through to the client's screens.
+     */
+    private static final Minecraft mcc$reflect$INSTANCE=INSTANCE;
+    public static Minecraft mcc$get$mcc$reflect$INSTANCE(){return mcc$instance();}
+    public static void mcc$scope(Minecraft minecraft,Runnable callback){
+        Minecraft previous=SCOPED.get();SCOPED.set(minecraft);
+        try{callback.run();}finally{if(previous==null)SCOPED.remove();else SCOPED.set(previous);}
+    }
 
-    public World world;
+    /**
+     * Beta's {@code theWorld}, a virtual field ({@link #mcc$get$world}). Beta ran every mod on one thread and one world. Here the shared
+     * instance ({@code ModLoader.getMinecraftInstance()}, cached by mods) is used by the client's render thread and the server's threads at
+     * once, so it keeps one world per side: what the server thread set for a block callback never shows through to a client screen, and
+     * the reverse. A per-call instance (a hook's, a screen's) is used on one thread and keeps one world. Inside a {@link #mcc$scope}, the
+     * shared instance answers for the scoped one, as {@link #mcc$get$player} does.
+     */
+    private World mcc$world;
+    private volatile World mcc$clientWorld, mcc$serverWorld;
+    /** True on the client's render thread; tests substitute it ({@link #mcc$clientThreadCheck}). */
+    private static volatile java.util.function.BooleanSupplier CLIENT_THREAD=Minecraft::mcc$renderThread;
+    private static boolean mcc$renderThread(){
+        var dist=net.neoforged.fml.loading.FMLEnvironment.dist;if(dist==null||!dist.isClient())return false;
+        try{var game=net.minecraft.client.Minecraft.getInstance();return game!=null&&game.isSameThread();}
+        catch(RuntimeException|LinkageError error){return false;}
+    }
+    /** For tests: which threads count as the client's render thread (null restores the real check). */
+    public static void mcc$clientThreadCheck(java.util.function.BooleanSupplier check){CLIENT_THREAD=check==null?Minecraft::mcc$renderThread:check;}
+    private static Minecraft mcc$active(Minecraft minecraft){Minecraft scoped=SCOPED.get();return scoped==null?minecraft:scoped;}
+    public static World mcc$get$world(Minecraft minecraft){
+        Minecraft active=mcc$active(minecraft);
+        if(active!=INSTANCE)return active.mcc$world;
+        if(!CLIENT_THREAD.getAsBoolean())return active.mcc$serverWorld;
+        World world=active.mcc$clientWorld;
+        return world!=null?world:mcc$clientLevel();
+    }
+    /**
+     * On the client, Beta's theWorld was always the client's world: until a hook sets one, the client's current level answers. The lookup
+     * lives in a client-only class (typed as a plain Level here), so this class still verifies on a dedicated server.
+     */
+    private static World mcc$clientLevel(){
+        try{var level=org.kylepitcock.legacyconnector.vb1_7_3.client.ClientLevelB173.current();return level==null?null:World.mcc$wrap(level);}
+        catch(RuntimeException|LinkageError error){return null;}
+    }
+    public static void mcc$set$world(Minecraft minecraft,World world){
+        Minecraft active=mcc$active(minecraft);
+        if(active!=INSTANCE)active.mcc$world=world;
+        else if(CLIENT_THREAD.getAsBoolean())active.mcc$clientWorld=world;
+        else active.mcc$serverWorld=world;
+    }
+    /** Reflective reads of {@code theWorld} by its Beta name go through the same per-thread accessor. */
+    private World mcc$reflect$world;
+    public static World mcc$get$mcc$reflect$world(Minecraft minecraft){return mcc$get$world(minecraft);}
+    public static void mcc$set$mcc$reflect$world(Minecraft minecraft,World world){mcc$set$world(minecraft,world);}
     /** Beta single player ran the server in-process: a client world is remote only when it is not the integrated server's. */
-    public boolean isWorldRemote(){return world!=null&&world.isRemote;}
+    public boolean isWorldRemote(){World world=mcc$get$world(this);return world!=null&&world.isRemote;}
     public legacyconnector.vb1_7_3.net.minecraft.client.util.Session session=legacyconnector.vb1_7_3.net.minecraft.client.util.Session.mcc$current();
     private legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity explicitPlayer;
     private record Context(World world,legacyconnector.vb1_7_3.net.minecraft.entity.Entity focus){}
@@ -36,10 +89,10 @@ public class Minecraft {
         private final Context previous;private final legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity override;
         private final org.kylepitcock.legacyconnector.vb1_7_3.HookActorStateB173.Scope actor;
         private ContextScope(World world,legacyconnector.vb1_7_3.net.minecraft.entity.Entity focus){
-            previous=CONTEXT.get();override=PLAYER_OVERRIDE.get();World previousWorld=mcc$instance().world;
-            CONTEXT.set(new Context(world,focus));if(world!=null)mcc$instance().world=world;PLAYER_OVERRIDE.remove();
+            previous=CONTEXT.get();override=PLAYER_OVERRIDE.get();World previousWorld=mcc$get$world(mcc$instance());
+            CONTEXT.set(new Context(world,focus));if(world!=null)mcc$set$world(mcc$instance(),world);PLAYER_OVERRIDE.remove();
             try{actor=org.kylepitcock.legacyconnector.vb1_7_3.HookActorStateB173.forContext(world,focus);}
-            catch(RuntimeException|Error error){mcc$instance().world=previousWorld;if(previous==null)CONTEXT.remove();else CONTEXT.set(previous);if(override==null)PLAYER_OVERRIDE.remove();else PLAYER_OVERRIDE.set(override);throw error;}
+            catch(RuntimeException|Error error){mcc$set$world(mcc$instance(),previousWorld);if(previous==null)CONTEXT.remove();else CONTEXT.set(previous);if(override==null)PLAYER_OVERRIDE.remove();else PLAYER_OVERRIDE.set(override);throw error;}
         }
         @Override public void close(){try{actor.close();}finally{if(previous==null)CONTEXT.remove();else CONTEXT.set(previous);if(override==null)PLAYER_OVERRIDE.remove();else PLAYER_OVERRIDE.set(override);}}
     }
@@ -61,7 +114,7 @@ public class Minecraft {
         var overridden=PLAYER_OVERRIDE.get();if(overridden!=null)return overridden;
         var actor=MenusB173.currentActor();
         if(actor!=null)return (legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(actor);
-        Context context=CONTEXT.get();World world=context==null?active.world:context.world;
+        Context context=CONTEXT.get();World world=context==null?mcc$get$world(active):context.world;
         if(world!=null&&world.mcc$level()!=null&&!world.isRemote){
             if(context!=null&&context.focus instanceof legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity player)return player;
             net.minecraft.world.entity.player.Player closest=mcc$contextPlayer(world.mcc$level().players(),
@@ -87,13 +140,16 @@ public class Minecraft {
     }
     /** Beta's {@code renderViewEntity}: the entity the camera follows, the player unless a mod set another. */
     public static legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity mcc$get$camera(Minecraft minecraft){
-        Minecraft active=SCOPED.get()==null?minecraft:SCOPED.get();
-        return active.cameraEntity!=null?active.cameraEntity:mcc$get$player(minecraft);
+        Minecraft active=mcc$active(minecraft);
+        var camera=active!=INSTANCE?active.cameraEntity:CLIENT_THREAD.getAsBoolean()?active.clientCamera:active.cameraEntity;
+        return camera!=null?camera:mcc$get$player(minecraft);
     }
     public static void mcc$set$camera(Minecraft minecraft,legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity camera){
-        (SCOPED.get()==null?minecraft:SCOPED.get()).cameraEntity=camera;
+        Minecraft active=mcc$active(minecraft);
+        if(active==INSTANCE&&CLIENT_THREAD.getAsBoolean())active.clientCamera=camera;else active.cameraEntity=camera;
     }
-    private legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity cameraEntity;
+    /** The camera entity a mod set; on the shared instance, the server threads' (the client's render thread keeps {@link #clientCamera}). */
+    private volatile legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity cameraEntity,clientCamera;
     /** Beta's {@code objectMouseOver}: what the player's crosshair points at (blocks within the survival reach; null for nothing). */
     public static legacyconnector.vb1_7_3.net.minecraft.util.hit.HitResult mcc$get$crosshairTarget(Minecraft minecraft){
         var player=mcc$get$player(minecraft);
@@ -130,7 +186,7 @@ public class Minecraft {
     }
 
     /** Beta's {@code changeWorld1(World)} / {@code changeWorld(World, String)}: the client switches to another world view. */
-    public void setWorld(World world){if(world!=null)this.world=world;}
+    public void setWorld(World world){if(world!=null)mcc$set$world(this,world);}
     public void setWorld(World world,String message){setWorld(world);}
 
     /** Beta's {@code usePortal()}: the player goes through a portal, between the overworld and the Nether (the Nether's dimension id is -1). */
@@ -145,12 +201,16 @@ public class Minecraft {
         Minecraft scoped=SCOPED.get();return scoped==null?INSTANCE:scoped;
     }
 
-    /** The world legacy code is about to run on (set before a block callback or a mod's tick). */
+    /**
+     * The world legacy code is about to run on (set before a block callback or a mod's tick). The acting entity of the current context
+     * stays when the world is the same: a block callback inside a player's action (placing a block) still sees that player as
+     * {@code thePlayer}, as Beta's single player did.
+     */
     public static void mcc$use(World world) {
-        if (world != null){mcc$instance().world=world;CONTEXT.set(new Context(world,null));}
+        if (world != null){Context current=CONTEXT.get();mcc$set$world(mcc$instance(),world);CONTEXT.set(new Context(world,current!=null&&current.world==world?current.focus:null));}
     }
     public static void mcc$use(World world,legacyconnector.vb1_7_3.net.minecraft.entity.Entity focus){
-        if(world!=null){mcc$instance().world=world;CONTEXT.set(new Context(world,focus));}
+        if(world!=null){mcc$set$world(mcc$instance(),world);CONTEXT.set(new Context(world,focus));}
     }
 
     /**

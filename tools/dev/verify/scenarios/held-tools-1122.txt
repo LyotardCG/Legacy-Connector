@@ -1,0 +1,54 @@
+# 1.12.2 held tools: Thermal Innovation's drill and saw (Forge blockstate item models with their own hand transforms) beside Redstone Arsenal's
+# flux tools and a vanilla pickaxe, in first person and third person. Judge the shots: a held tool is pickaxe-sized and lit like the vanilla one.
+mods: 1.12.2 redstoneflux-1.12
+mods: 1.12.2 codechickenlib-1.12.2
+mods: 1.12.2 cofhcore-1.12.2
+mods: 1.12.2 cofhworld-1.12.2
+mods: 1.12.2 thermalfoundation-1.12.2
+mods: 1.12.2 thermalexpansion-1.12.2
+mods: 1.12.2 thermalinnovation-1.12.2
+mods: 1.12.2 redstonearsenal-1.12.2
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 6 6 152 6 minecraft:oak_planks
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /clear @s
+wait 20
+js (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var RL=Java.type("net.minecraft.resources.ResourceLocation");var o=[];var it=R.ITEM.keySet().iterator();while(it.hasNext()){var k=it.next();var ns=String(k.getNamespace());if(ns=="thermalinnovation"||ns=="redstonearsenal"){o.push(String(k));var r=mc.getResourceManager().getResource(RL.fromNamespaceAndPath(ns,"models/item/"+k.getPath()+".json"));if(r.isPresent()){var rd=r.get().openAsReader();var t="";var l;while((l=rd.readLine())!=null)t+=l;rd.close();log.info("HELDMODEL "+k+" "+t);}}}log.info("HELDITEMS "+o.join(" "));return "listed "+o.length;})()
+expect ^ok :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var S=Java.type("net.minecraft.world.item.ItemStack");var want=[["thermalinnovation",/^standard4$/],["thermalinnovation",/^drill$/],["thermalinnovation",/^saw_standard4$/],["redstonearsenal",/pickaxe/],["redstonearsenal",/sword/],["minecraft",/^iron_pickaxe$/],["minecraft",/^iron_sword$/],["thermalinnovation",/^standard2$/],["thermalfoundation",/pickaxe/]];var inv=mc.player.getInventory();var got=[];var all=[];var it=R.ITEM.keySet().iterator();while(it.hasNext()){var k=it.next();all.push(k);}for(var i=0;i<want.length;i++){var hit=null;for(var j=0;j<all.length&&hit==null;j++){var k=all[j];if(String(k.getNamespace())==want[i][0]&&want[i][1].test(String(k.getPath())))hit=k;}if(hit!=null){var st=new S(R.ITEM.get(hit));inv.setItem(i,st);mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).getInventory().setItem(i,st.copy());}got.push(i+"="+hit);}log.info("HELDTOOLS "+got.join(" "));return "ok "+got.join(" ");})()
+look 0 25
+slot 0
+wait 20
+shot fp-0
+slot 1
+wait 20
+shot fp-1
+slot 2
+wait 20
+shot fp-2
+slot 3
+wait 20
+shot fp-3
+slot 5
+wait 20
+shot fp-5
+slot 7
+wait 20
+shot fp-7
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").THIRD_PERSON_FRONT); "tp"
+look 0 10
+slot 0
+wait 20
+shot tp-0
+slot 1
+wait 20
+shot tp-1
+slot 3
+wait 20
+shot tp-3
+slot 5
+wait 20
+shot tp-5
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").FIRST_PERSON); "fp"
+logabsent Legacy item renderer .* failed

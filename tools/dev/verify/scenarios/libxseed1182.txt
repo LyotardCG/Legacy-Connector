@@ -1,0 +1,9 @@
+# ATM7 (1.18.2): LibX's JavaScript coremod stores the world seed at the end of WorldGenSettings' constructor (seed, features, bonus chest,
+# dimensions, legacy options), which 1.19.3 split; coremod-targets.tsv moves the patch to WorldOptions' constructor (the seed is slot 1 in both).
+# LibX-based generators read that seed (WorldSeedHolder). Checks that the patch is moved and that LibX holds this world's seed.
+#   SEARCH_EXTRA=<ATM7 jar folder> tools/dev/verify-client.sh libxseed1182
+mods: 1.18.2 LibX-1.18.2-3.2.19
+world: minecraft:flat
+wait 60
+expect ^seed held$ :: (function(){ var held=String(Java.type('io.github.noeppi_noeppi.libx.impl.world.WorldSeedHolderImpl').seed); var real=String(server.getWorldData().worldGenOptions().seed()); return held==real && real!='0' ? 'seed held' : 'seed ' + held + ' world ' + real; })()
+logabsent Failed to patch WorldGenSettings|skipped the legacy coremod patch world_seed

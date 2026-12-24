@@ -1,11 +1,14 @@
 # Renamed methods and fields (owner TAB name TAB descriptor (fields: ':' + descriptor) TAB new name TAB provenance); gen rows are replaced on every run,
 # hand rows win.
+# Forge 43's TransformType.getSerializeName(): the JSON name of the display context, 1.21.1's ItemDisplayContext.getSerializedName() (same names)
+# ChunkAccess/LevelChunk.getEventDispatcher(sectionY) of 1.19.2 is the later getListenerRegistry (a mod's own chunk class overrides it)
+net/minecraft/world/level/chunk/ChunkAccess	getEventDispatcher	(I)Lnet/minecraft/world/level/gameevent/GameEventListenerRegistry;	getListenerRegistry	hand
+net/minecraft/world/level/chunk/LevelChunk	getEventDispatcher	(I)Lnet/minecraft/world/level/gameevent/GameEventListenerRegistry;	getListenerRegistry	hand
+net/minecraft/client/renderer/block/model/ItemTransforms$TransformType	getSerializeName	()Ljava/lang/String;	getSerializedName	hand
 com/mojang/realmsclient/exception/RealmsServiceException	toString	()Ljava/lang/String;	getMessage	gen
 com/mojang/realmsclient/gui/screens/RealmsBackupInfoScreen	TEXT_UNKNOWN	:Lnet/minecraft/network/chat/Component;	UNKNOWN	gen
-net/minecraft/WorldVersion	getWorldVersion	()I	getProtocolVersion	gen
 net/minecraft/client/GuiMessage	headerSignature	()Lnet/minecraft/network/chat/MessageSignature;	signature	gen
 net/minecraft/client/GuiMessage	headerSignature	:Lnet/minecraft/network/chat/MessageSignature;	signature	gen
-net/minecraft/client/GuiMessageTag	chatFiltered	()Lnet/minecraft/client/GuiMessageTag;	systemSinglePlayer	gen
 net/minecraft/client/Minecraft	createTelemetryManager	()Lnet/minecraft/client/ClientTelemetryManager;	getTelemetryManager	gen
 net/minecraft/client/Minecraft	getServiceSignatureValidator	()Lnet/minecraft/util/SignatureValidator;	getProfileKeySignatureValidator	gen
 net/minecraft/client/OptionInstance$OptionInstanceSliderButton	tooltip	:Lnet/minecraft/client/OptionInstance$TooltipSupplier;	tooltipSupplier	gen
@@ -58,21 +61,16 @@ net/minecraft/nbt/NbtAccounter	accountBits	(J)V	accountBytes	gen
 net/minecraft/nbt/NbtAccounter$1	accountBits	(J)V	accountBytes	gen
 net/minecraft/nbt/ShortTag	SELF_SIZE_IN_BITS	:I	SELF_SIZE_IN_BYTES	gen
 net/minecraft/nbt/StringTag	SELF_SIZE_IN_BITS	:I	SELF_SIZE_IN_BYTES	gen
-net/minecraft/network/FriendlyByteBuf	readWithCodec	(Lcom/mojang/serialization/Codec;)Ljava/lang/Object;	readJsonWithCodec	gen
-net/minecraft/network/FriendlyByteBuf	writeWithCodec	(Lcom/mojang/serialization/Codec;Ljava/lang/Object;)V	writeJsonWithCodec	gen
 net/minecraft/network/chat/LastSeenMessagesValidator	pendingMessagesCount	()I	trackedMessagesCount	gen
 net/minecraft/network/chat/OutgoingPlayerChatMessage	serverContent	()Lnet/minecraft/network/chat/Component;	content	gen
 net/minecraft/network/chat/PlayerChatMessage	headerSignature	()Lnet/minecraft/network/chat/MessageSignature;	signature	gen
 net/minecraft/network/chat/PlayerChatMessage	headerSignature	:Lnet/minecraft/network/chat/MessageSignature;	signature	gen
-net/minecraft/network/chat/SignedMessageChain	<init>	()V	<clinit>	gen
-net/minecraft/network/chat/SignedMessageChain$Decoder	UNSIGNED	:Lnet/minecraft/network/chat/SignedMessageChain$Decoder;	REJECT_ALL	gen
 net/minecraft/network/chat/SignedMessageValidator$KeyBased	isChainConsistent	:Z	isChainValid	gen
 net/minecraft/network/protocol/game/ClientboundSetEntityDataPacket	getUnpackedData	()Ljava/util/List;	packedItems	gen
 net/minecraft/network/protocol/login/ClientboundHelloPacket	getNonce	()[B	getChallenge	gen
 net/minecraft/network/protocol/login/ClientboundHelloPacket	nonce	:[B	challenge	gen
 net/minecraft/network/protocol/login/ServerboundKeyPacket	isNonceValid	([BLjava/security/PrivateKey;)Z	isChallengeValid	gen
 net/minecraft/network/protocol/status/ClientboundStatusResponsePacket	getStatus	()Lnet/minecraft/network/protocol/status/ServerStatus;	status	gen
-net/minecraft/network/protocol/status/ServerStatus	<init>	()V	<clinit>	gen
 net/minecraft/network/protocol/status/ServerStatus	getDescription	()Lnet/minecraft/network/chat/Component;	description	gen
 net/minecraft/server/MinecraftServer	getServiceSignatureValidator	()Lnet/minecraft/util/SignatureValidator;	getProfileKeySignatureValidator	gen
 net/minecraft/server/PlayerAdvancements	ensureVisibility	(Lnet/minecraft/advancements/Advancement;)V	markForVisibilityUpdate	gen
@@ -87,9 +85,7 @@ net/minecraft/util/FutureChain	executor	:Ljava/util/concurrent/Executor;	checked
 net/minecraft/util/GsonHelper	fromJson	(Lcom/google/gson/Gson;Ljava/lang/String;Lcom/google/gson/reflect/TypeToken;)Ljava/lang/Object;	fromNullableJson	gen
 net/minecraft/util/GsonHelper	fromJson	(Lcom/google/gson/Gson;Ljava/lang/String;Lcom/google/gson/reflect/TypeToken;Z)Ljava/lang/Object;	fromNullableJson	gen
 net/minecraft/world/damagesource/CombatEntry	getSource	()Lnet/minecraft/world/damagesource/DamageSource;	source	gen
-net/minecraft/world/effect/MobEffectInstance$FactorData	effectChangedTimestamp	:I	ticksActive	gen
 net/minecraft/world/effect/MobEffectInstance$FactorData	update	(Lnet/minecraft/world/effect/MobEffectInstance;)V	tick	gen
-net/minecraft/world/entity/Entity	getControllingPassenger	()Lnet/minecraft/world/entity/Entity;	getControlledVehicle	gen
 net/minecraft/world/entity/Entity	getLevel	()Lnet/minecraft/world/level/Level;	level	gen
 net/minecraft/world/entity/Entity	playAmethystStepSound	(Lnet/minecraft/world/level/block/state/BlockState;)V	playMuffledStepSound	gen
 net/minecraft/world/entity/ai/behavior/Behavior	toString	()Ljava/lang/String;	debugString	gen
@@ -114,7 +110,6 @@ net/minecraft/world/entity/vehicle/ContainerEntity	getLevel	()Lnet/minecraft/wor
 net/minecraft/world/inventory/InventoryMenu$1	set	(Lnet/minecraft/world/item/ItemStack;)V	setByPlayer	gen
 net/minecraft/world/item/ArmorItem	getSlot	()Lnet/minecraft/world/entity/EquipmentSlot;	getEquipmentSlot	gen
 net/minecraft/world/level/Explosion	getSourceMob	()Lnet/minecraft/world/entity/LivingEntity;	getIndirectSourceEntity	gen
-net/minecraft/world/level/SpawnData	DEFAULT_TYPE	:Ljava/lang/String;	ENTITY_TAG	gen
 net/minecraft/world/level/block/FlowerBlock	getSuspiciousStewEffect	()Lnet/minecraft/world/effect/MobEffect;	getSuspiciousEffect	gen
 net/minecraft/world/level/block/entity/JukeboxBlockEntity	setRecord	(Lnet/minecraft/world/item/ItemStack;)V	setRecordWithoutPlaying	gen
 net/minecraft/world/level/block/entity/SkullBlockEntity	dragonHeadAnimation	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/SkullBlockEntity;)V	animation	gen
@@ -131,3 +126,23 @@ net/minecraft/server/packs/PackResources	getName	()Ljava/lang/String;	packId	han
 # 1.19.3 folded the owned-registry lookups into registry/registryOrThrow
 net/minecraft/core/RegistryAccess	ownedRegistryOrThrow	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/Registry;	registryOrThrow	hand
 net/minecraft/core/RegistryAccess	ownedRegistry	(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;	registry	hand
+net/minecraft/world/level/pathfinder/BlockPathTypes	DAMAGE_CACTUS	:Lnet/minecraft/world/level/pathfinder/BlockPathTypes;	DAMAGE_OTHER	hand
+net/minecraft/world/level/pathfinder/BlockPathTypes	DANGER_CACTUS	:Lnet/minecraft/world/level/pathfinder/BlockPathTypes;	DANGER_OTHER	hand
+net/minecraft/world/entity/item/ItemEntity	getOwner	()Ljava/util/UUID;	getTarget	hand
+# GameVersion.getWorldVersion() answered the world data version (3120 for 1.19.2), not the protocol: kept, Bridge1192.worldVersion answers it (mc-calls.tsv)
+net/minecraft/WorldVersion	getWorldVersion	()I	getWorldVersion	hand
+# Forge 36-43 exposed the face baking of BlockModel as the static makeBakedQuad; Forge 47 (1.20.1) named it bakeFace (same arguments)
+net/minecraft/client/renderer/block/model/BlockModel	makeBakedQuad	(Lnet/minecraft/client/renderer/block/model/BlockElement;Lnet/minecraft/client/renderer/block/model/BlockElementFace;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/core/Direction;Lnet/minecraft/client/resources/model/ModelState;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/block/model/BakedQuad;	bakeFace	hand
+# fallback resource manager (round 10, fork A): 1.19.3 renamed add(pack) to push(pack)
+net/minecraft/server/packs/resources/FallbackResourceManager	add	(Lnet/minecraft/server/packs/PackResources;)V	push	hand
+
+# chunk statuses (round 10, fork B): 1.16-1.19's ChunkHolder.FullChunkStatus BORDER / TICKING are 1.20's FullChunkStatus FULL / BLOCK_TICKING (keyed by the stage's source name: the class is renamed in this stage)
+net/minecraft/server/level/ChunkHolder$FullChunkStatus	BORDER	:*	FULL	hand
+net/minecraft/server/level/ChunkHolder$FullChunkStatus	TICKING	:*	BLOCK_TICKING	hand
+# MouseHandler.accumulatedScroll: the vertical wheel since 1.20.2 added horizontal scrolling (accessor mixins read it)
+net/minecraft/client/MouseHandler	accumulatedScroll	:D	accumulatedScrollY	hand
+# LevelRenderer.playingRecords: the jukebox sounds playing by position, playingJukeboxSongs since 1.21 (same map)
+net/minecraft/client/renderer/LevelRenderer	playingRecords	:Ljava/util/Map;	playingJukeboxSongs	hand
+# Entity.getControllingPassenger() kept: 1.19.4 typed it LivingEntity, and the generated match to 1.20's getControlledVehicle (the vehicle this entity
+# steers, the other way round) answered null for a mount's rider. The call and the override are bridged (mc-calls.tsv, mc-bridges.tsv, Entities1192)
+net/minecraft/world/entity/Entity	getControllingPassenger	()Lnet/minecraft/world/entity/Entity;	getControllingPassenger	hand

@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Coremod hook site (generic, {@code CoremodSites.HEAL_RATE}): 1.7.10 coremods that changed the 80 ticks between natural heals are called here.
+ * Coremod hook sites (generic, {@code CoremodSites.HEAL_RATE}, {@code CoremodSitesFood.STARVATION_RATE}): 1.7.10 coremods that changed the 80 ticks
+ * between natural heals, or between two starvation hits, are called here.
  * Without the hook list: MOD-SPECIFIC COMPAT (Fisk's Superheroes): its coremod asked {@code ASMHooks.getHealRate} for the number of ticks between natural
  * heals (healing factors heal faster, some powers not at all). See {@code compat.fiskheroes.FiskHeroesHooks}; a no-op without the mod.
  */
@@ -25,9 +26,19 @@ public abstract class FoodDataHealRateMixin {
         legacyconnector$player = player;
     }
 
-    @ModifyConstant(method = "tick", constant = @Constant(intValue = 80), require = 0)
+    @ModifyConstant(method = "tick", constant = @Constant(intValue = 80, ordinal = 0), require = 0)
     private int legacyconnector$slowHealRate(int rate) {
         return legacyconnector$player == null ? rate : legacyconnector$rate(rate);
+    }
+
+    /** The second 80, between two starvation hits: its own place (a coremod that patched both 80s has one hook at each). */
+    @ModifyConstant(method = "tick", constant = @Constant(intValue = 80, ordinal = 1), require = 0)
+    private int legacyconnector$starveRate(int rate) {
+        if (legacyconnector$player == null) return rate;
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesFood.STARVATION_RATE.listed()
+                ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesFood.starvationRate(legacyconnector$player, rate)
+                : org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.HEAL_RATE.listed() ? rate
+                : org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.healRate(legacyconnector$player, rate);
     }
 
     @ModifyConstant(method = "tick", constant = @Constant(intValue = 10), require = 0)

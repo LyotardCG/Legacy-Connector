@@ -54,6 +54,9 @@ public final class Platform1122 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.v1_12_2.bridge.CommonSynth1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyBiomeClimate1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122.register();
+        org.kylepitcock.legacyconnector.v1_12_2.entity.ModAttributeSync1122.install();
+        org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.install();
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.RecipeTransfer1122.install();
     }
 
     /** The modern server's lifecycle as FML's server events, sent to every 1.12.2 mod's {@code @Mod.EventHandler} methods. */
@@ -499,9 +502,13 @@ public final class Platform1122 implements LegacyPlatform {
     @Override
     public void interMod(LegacyModRecord mod) throws Exception {
         Loader.mcc$setState(LoaderState.INITIALIZATION);
-        // IMC is delivered after every mod's init and before any postInit
+        // IMC is delivered after every mod's init and before any postInit. FML 1.12 posted the IMCEvent to every mod, messages or not
+        // (Loader.initializeMods: distributeStateMessage(IMCEvent.class)); mods set themselves up in their IMC handler (1.12.2 EnderIO reads its
+        // own recipe files there)
+        org.kylepitcock.legacyconnector.core.crossversion.CrossImc.imcStarting("1.12.2", mod.legacyId);
         var messages = legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms.mcc$drain(mod.legacyId);
-        if (!messages.isEmpty()) dispatch(mod, new legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms.IMCEvent(messages));
+        dispatch(mod, new legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLInterModComms.IMCEvent(messages));
+        org.kylepitcock.legacyconnector.core.crossversion.CrossImc.imcDone("1.12.2", mod.legacyId);
     }
 
     @Override
@@ -528,7 +535,11 @@ public final class Platform1122 implements LegacyPlatform {
     public void registryEvents() {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
+        // hybrid blocks swapped into an older parent's fields that no 1.12.2 registry took (the parent's 1.12.2 release registered them itself)
+        org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.registerUnclaimedHybrids();
+        MISSING_BLOCK_HOLDERS.clear();
         injectObjectHolders(); // Forge fills the holders after each registry event: item registration reads block holders
+        java.util.Set<String> blocksMissingForItems = new java.util.TreeSet<>(MISSING_BLOCK_HOLDERS);
         // Forge registers the enabled universal bucket during the item registry event.
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.registerForgeBucket();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
@@ -574,7 +585,14 @@ public final class Platform1122 implements LegacyPlatform {
         MISSING_HOLDERS.clear();
         injectObjectHolders();
         if (!MISSING_HOLDERS.isEmpty()) LOG.warn("Object holders with nothing registered under their name: {}", MISSING_HOLDERS);
+        // block holders the item registry event saw empty although the name exists by now: item blocks made from them got a null block
+        blocksMissingForItems.removeAll(MISSING_HOLDERS);
+        if (!blocksMissingForItems.isEmpty()) LOG.warn("Block holders still empty when the items were registered (their names came later): {}", blocksMissingForItems);
         injectItemStackHolders(); // Forge injects these after all registry events, before init
+        // declared version bridges: another version's old names of a hosted 1.12.2 mod get its items
+        org.kylepitcock.legacyconnector.core.crossversion.VersionBridges.registerItems("1.12.2",
+                org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossVersion1122::bridgeItem);
+        org.kylepitcock.legacyconnector.core.crossversion.VersionBridges.itemsReady("1.12.2");
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -586,7 +604,9 @@ public final class Platform1122 implements LegacyPlatform {
     }
 
     private static final java.util.Set<String> LOG_MODDED_HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<String> MISMATCHED_HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final java.util.Set<String> MISSING_HOLDERS = new java.util.TreeSet<>();
+    private static final java.util.Set<String> MISSING_BLOCK_HOLDERS = new java.util.TreeSet<>();
 
     /** Populate static stack holders from the active item registry, preserving metadata and SNBT. */
     private static void injectItemStackHolders() {
@@ -690,9 +710,13 @@ public final class Platform1122 implements LegacyPlatform {
                         reg == null ? "no registry holds " + f.getType().getName() : "nothing registered in " + reg.getRegistrySuperType().getSimpleName(), key);
             }
         }
+        else if (org.kylepitcock.legacyconnector.core.crossversion.Hybrid.class.isAssignableFrom(f.getType())) value = hybridHolder(f.getType(), key);
         if (value == null || !f.getType().isInstance(value)) {
             if (value == null && (legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())
                     || legacyconnector.v1_12_2.net.minecraft.item.Item.class.isAssignableFrom(f.getType()))) MISSING_HOLDERS.add(name);
+            if (value == null && legacyconnector.v1_12_2.net.minecraft.block.Block.class.isAssignableFrom(f.getType())) MISSING_BLOCK_HOLDERS.add(name);
+            // found under the name, but not the field's type: the holder stays as it was (Forge 1.12 did the same); say why, once per field
+            if (value != null && MISMATCHED_HOLDERS.add(f.getDeclaringClass().getName() + "." + f.getName())) LOG.warn(Holders1122.describeMismatch(f, name, value));
             return;
         }
         try {
@@ -700,6 +724,21 @@ public final class Platform1122 implements LegacyPlatform {
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.warn("Cannot inject {} into {}: {}", name, f, e.toString());
         }
+    }
+
+    /**
+     * A holder typed by an add-on's hybrid class (a 1.12.2 block or item extending another version's): the 1.12 registry holds the hybrid's
+     * 1.12.2 view under the name, and the field takes the hybrid itself, as the add-on's own 1.12 registry would have handed it (its item
+     * blocks are made from the field). Null when the name holds no view of it.
+     */
+    static Object hybridHolder(Class<?> type, legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation key) {
+        Object found = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.containsKey(key)
+                ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(key) : null;
+        if (!(found instanceof org.kylepitcock.legacyconnector.core.crossversion.Hybrid.View)) {
+            found = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.containsKey(key)
+                    ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValue(key) : null;
+        }
+        return Holders1122.hybridOf(found, type);
     }
 
     static void post(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event event) {
@@ -724,6 +763,7 @@ public final class Platform1122 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.compat.Compat1122.beforeFluids();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.register();
         org.kylepitcock.legacyconnector.compat.Compat1122.afterFluids();
+        org.kylepitcock.legacyconnector.core.crossversion.VersionBridges.itemsReady("1.12.2"); // the subtypes are complete by now
         org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerType();
         if (org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("curios")) org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122.registerItems();
         org.kylepitcock.legacyconnector.compat.waila.Waila1122.processPlugins();

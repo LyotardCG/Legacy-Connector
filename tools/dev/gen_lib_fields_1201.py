@@ -7,6 +7,7 @@ The report's "retype" lines have the old field descriptor and the new one. The t
 reads the new field and converts it back: nothing when the new type is a DeferredHolder subtype (DeferredItem, DeferredBlock), RegistryCompat.fromSupplier
 for a Supplier, RegistryCompat.fromHolder for a Holder. The block between the markers of <library label> is replaced; the rest of the file is kept.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import re, sys, pathlib
 
 OLD = "Lnet/minecraftforge/registries/RegistryObject;"

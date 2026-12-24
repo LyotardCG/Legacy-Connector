@@ -8,6 +8,7 @@ MixinConfigs, *.mixins.json, refmaps and the naming style inside them: SRG func_
 access transformers (META-INF/accesstransformer.cfg and their SRG ids), jar-in-jar, Fabric/Quilt markers, resource folder layout (plural 1.16 to 1.20.1 names vs
 1.21 singular), world generation JSON (worldgen/*), and the data features the 1.20.1 data converter handles (forge: ids, loot modifiers, conditions).
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, json, pathlib, re, sys, zipfile
 
 SRG = re.compile(rb"\b(func_\d+_[A-Za-z]+_?|field_\d+_[A-Za-z]+_?|m_\d+_|f_\d+_)\b")

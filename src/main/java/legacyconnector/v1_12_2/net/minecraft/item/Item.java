@@ -97,7 +97,11 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return defaultKey(stack);
     }
 
-    /** The unoverridden key of a stack (the item's key; an ItemBlock's is its block's). */
+    /**
+     * The unoverridden key of a stack (the item's key; an ItemBlock's is its block's). Vanilla item classes of the shim (ItemCloth, ItemSlab...) name
+     * their subtypes here, never by overriding getUnlocalizedName(ItemStack): a mod subclass's own getTranslationKey must still win (it did in 1.12),
+     * and its super call must reach this name.
+     */
     protected String defaultKey(ItemStack stack) {
         String vanilla = stack == null ? null : mcc$vanillaKey(stack.getMetadata());
         if (vanilla != null) return vanilla;
@@ -235,9 +239,37 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return bFull3D;
     }
 
+    /** 1.8 forms of the use hooks: what an item does without an override (a mod's own override is bridged to the 1.12 form). */
+    public ItemStack onItemRightClick(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        return stack;
+    }
+
+    public boolean onItemUse(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side, float hitX, float hitY, float hitZ) {
+        return false;
+    }
+
     /** The stacks the creative inventory lists for this item: one, or one per subtype for items with subtypes (override). */
     public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
         mcc$defaultSubItems(tab, items);
+    }
+
+    /**
+     * 1.8 to 1.10's {@code item.getSubItems(item, tab, list)} on a vanilla item: the item listed itself for any tab it was asked about (a mod's tab that
+     * shows the dyes), where 1.11+ lists only for the item's own tab. The stacks for any tab when the ordinary call gave none.
+     */
+    public final void mcc$subItemsAnyTab(CreativeTabs tab, NonNullList<ItemStack> items) {
+        int before = items.size();
+        getSubItems(tab, items);
+        if (items.size() != before || mcc$vanilla == null) return;
+        String subs = mcc$vanilla.get("subs");
+        if (subs != null && !subs.isEmpty()) {
+            for (String m : subs.split(",")) {
+                if (!m.isEmpty()) items.add(new ItemStack(this, 1, Integer.parseInt(m)));
+            }
+        } else {
+            items.add(new ItemStack(this));
+        }
     }
 
     /** What {@link #getSubItems} does without an override: the target of a 1.11.2 mod's {@code super.getSubItems(item, tab, list)} (see Redirects1112). */
@@ -245,6 +277,24 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (mcc$vanillaSubItems(tab, items)) return;
         if (isInCreativeTab(tab)) items.add(new ItemStack(this));
     }
+
+    /** 1.8: the tint of an item layer (a dyed palette); a mod overrides it. */
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        return 0xFFFFFF;
+    }
+
+    /** 1.8: whether an item's class (below the shim's own classes) overrides {@link #getColorFromItemStack}. */
+    public static final ClassValue<Boolean> MCC_COLOR18 = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> c) {
+            for (Class<?> k = c; k != null && k != Item.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
+                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
+                    if (m.getName().equals("getColorFromItemStack") && m.getParameterCount() == 2 && m.getParameterTypes()[0] == ItemStack.class) return true;
+                }
+            }
+            return false;
+        }
+    };
 
     protected boolean isInCreativeTab(CreativeTabs targetTab) {
         for (CreativeTabs t : getCreativeTabs()) if (t != null && t == targetTab) return true;
@@ -273,6 +323,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         public static final ToolMaterial STONE = new ToolMaterial("STONE", 1, 131, 4.0F, 1.0F, 5);
         public static final ToolMaterial IRON = new ToolMaterial("IRON", 2, 250, 6.0F, 2.0F, 14);
         public static final ToolMaterial DIAMOND = new ToolMaterial("DIAMOND", 3, 1561, 8.0F, 3.0F, 10);
+        /** 1.8's name of the diamond tier. */
+        public static final ToolMaterial EMERALD = DIAMOND;
         public static final ToolMaterial GOLD = new ToolMaterial("GOLD", 0, 32, 12.0F, 0.0F, 22);
 
         private final String name;

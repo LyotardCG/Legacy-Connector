@@ -19,9 +19,20 @@ public class RegistrySimple<K, V> implements IRegistry<K, V> {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public void putObject(K key, V value) {
-        registryObjects.put(key, value);
+        V kept = (V) mcc$adapt(value); // erased: a value of another legacy version reaches mcc$adapt, not a cast
+        registryObjects.put(key, kept);
+        mcc$kept(key, kept);
     }
+
+    /** The value a registry of one value type keeps for one of another legacy version's (Dispensers1122); the value itself here. */
+    protected Object mcc$adapt(Object value) {
+        return value;
+    }
+
+    /** After {@link #putObject}: what the registry does with the value it kept; nothing here. */
+    protected void mcc$kept(Object key, Object value) {}
 
     @Override
     public Set<K> getKeys() {

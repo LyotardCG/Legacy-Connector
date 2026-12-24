@@ -238,28 +238,24 @@ public final class FacadeCompat {
     // ---- WalkNodeEvaluator.evaluateBlockPathType --------------------------------------------------------------------------------------------
 
     /**
-     * {@code evaluator.evaluateBlockPathType(getter, pos, base)}: 1.20.1 refined the type of a block with a look at its 26 neighbours (a walkable block next
-     * to a cactus is dangerous, next to lava is a fire danger...); 1.21.1 does that in {@code checkNeighbourBlocks} on a mob context. Same rules here,
-     * on the block getter (a super call of a mod's own override lands here; the override itself is not called by 1.21.1).
+     * {@code evaluator.evaluateBlockPathType(getter, mobPos, type)}: 1.20.1 adjusted the type of each block in the mob's box for doors and rails (a closed
+     * wooden door is walkable for a mob that opens and passes doors, an open door is blocked for one that does not pass doors, a rail is not passable
+     * unless the mob stands on or above a rail). 1.21.1 does the same inline in {@code getPathTypeWithinMobBB}. Same rules here (a super call of a
+     * mod's own override lands here; WalkNodeEvaluatorLegacyEvaluate1201Mixin calls the override).
      */
     public static net.minecraft.world.level.pathfinder.PathType evaluateBlockPathType(net.minecraft.world.level.pathfinder.WalkNodeEvaluator evaluator,
-            net.minecraft.world.level.BlockGetter getter, BlockPos pos, net.minecraft.world.level.pathfinder.PathType base) {
-        if (base != net.minecraft.world.level.pathfinder.PathType.WALKABLE) return base;
-        for (int i = -1; i <= 1; i++) {
-            for (int j = -1; j <= 1; j++) {
-                for (int k = -1; k <= 1; k++) {
-                    if (i == 0 && k == 0) continue;
-                    var t = net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeFromState(getter, pos.offset(i, j, k));
-                    if (t == net.minecraft.world.level.pathfinder.PathType.DAMAGE_OTHER) return net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER;
-                    if (t == net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE || t == net.minecraft.world.level.pathfinder.PathType.LAVA) {
-                        return net.minecraft.world.level.pathfinder.PathType.DANGER_FIRE;
-                    }
-                    if (t == net.minecraft.world.level.pathfinder.PathType.WATER) return net.minecraft.world.level.pathfinder.PathType.WATER_BORDER;
-                    if (t == net.minecraft.world.level.pathfinder.PathType.DAMAGE_CAUTIOUS) return net.minecraft.world.level.pathfinder.PathType.DAMAGE_CAUTIOUS;
-                }
-            }
+            net.minecraft.world.level.BlockGetter getter, BlockPos pos, net.minecraft.world.level.pathfinder.PathType type) {
+        boolean passDoors = evaluator.canPassDoors();
+        if (type == net.minecraft.world.level.pathfinder.PathType.DOOR_WOOD_CLOSED && evaluator.canOpenDoors() && passDoors) {
+            type = net.minecraft.world.level.pathfinder.PathType.WALKABLE_DOOR;
         }
-        return base;
+        if (type == net.minecraft.world.level.pathfinder.PathType.DOOR_OPEN && !passDoors) type = net.minecraft.world.level.pathfinder.PathType.BLOCKED;
+        if (type == net.minecraft.world.level.pathfinder.PathType.RAIL
+                && !(getter.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock)
+                && !(getter.getBlockState(pos.below()).getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock)) {
+            type = net.minecraft.world.level.pathfinder.PathType.UNPASSABLE_RAIL;
+        }
+        return type;
     }
 
     // ---- ClientIntentionPacket(host, port, protocol) -------------------------------------------------------------------------------------

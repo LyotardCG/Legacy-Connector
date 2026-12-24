@@ -142,9 +142,15 @@ public final class Mc125Jars {
 
     /** The line the compatibility report shows for such a jar. */
     public static String reportLine(String fileName, String evidence) {
+        if (evidence.startsWith(Mc132Jars.PREFIX)) return Mc132Jars.reportLine(fileName, evidence.substring(Mc132Jars.PREFIX.length()));
         if (evidence.startsWith(OTHER_VERSION)) return fileName + ": Minecraft 1.2.x release other than 1.2.5 (not supported): " + evidence.substring(OTHER_VERSION.length()) + "; not loaded";
         if (evidence.contains("no 1.2.5 name table")) return fileName + ": Minecraft 1.2.5 (not supported in this build, which has no 1.2.5 name table; use a release or nightly build): " + evidence + "; not loaded";
         return fileName + ": Minecraft 1.2.5 (" + (enabled() ? "not supported" : "support is switched off") + "): " + evidence + "; not loaded" + (enabled() ? "" : " (" + HOW_TO_ENABLE + ")");
+    }
+
+    /** Records a jar found to be 1.3.2 that is not hosted (support switched off): the locator reports it through {@link #reportLine}. */
+    static void record132(Path path, String evidence) {
+        UNSUPPORTED.put(path, Mc132Jars.PREFIX + evidence);
     }
 
     static void record(Path path, String evidence) {

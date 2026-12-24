@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites;
+import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision;
 import org.spongepowered.asm.mixin.Mixin;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 
@@ -22,8 +23,10 @@ public abstract class CollisionGetterHookMixin {
         Level level = (Level) (Object) this;
         if (CoremodSites.COLLISION_BOXES.listed()) {
             List<VoxelShape> shapes = CoremodSites.collisionShapes(level, entity, region);
-            if (shapes != null) return shapes;
+            if (shapes != null) return CoremodSitesCollision.withExtraBoxes(level, entity, region, shapes);
         }
-        return () -> new BlockCollisions<>(level, entity, region, false, (pos, shape) -> shape);
+        Iterable<VoxelShape> own = () -> new BlockCollisions<>(level, entity, region, false, (pos, shape) -> shape);
+        // boxes 1.7.10 coremods added after the blocks' own
+        return CoremodSitesCollision.EXTRA_BOXES.listed() ? CoremodSitesCollision.withExtraBoxes(level, entity, region, own) : own;
     }
 }

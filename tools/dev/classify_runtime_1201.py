@@ -6,6 +6,7 @@ usage: classify_runtime_1201.py <results.json> [<results.json> ...] [--md out.md
 Per failed mod one class (first matching rule of CLASSES, over `cause` + `trace`) and a symbol key (the missing member / class / mixin target / registry key,
 so that one missing member that blocks ten mods shows as one line with ten mods). Output: counts per class, then per class the symbols ranked by mods.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import collections, json, re, sys
 
 # (class id, title, regex over cause+trace). First match wins; keep the order from the most specific to the most general.
@@ -60,7 +61,7 @@ def main():
     args = [a for a in args if a not in (str(top), md)]
     results = {}
     for f in args:
-        results.update(json.load(open(f)))
+        results.update(json.load(open(f, encoding="utf-8")))
     status = collections.Counter(r["status"] for r in results.values())
     classes = collections.defaultdict(lambda: collections.defaultdict(list))
     for jar, r in results.items():
@@ -83,7 +84,7 @@ def main():
     out = "\n".join(lines)
     print(out)
     if md:
-        open(md, "w").write(out + "\n")
+        open(md, "w", encoding="utf-8").write(out + "\n")
 
 
 if __name__ == "__main__":

@@ -339,6 +339,13 @@ public class RenderManager {
         renderEntity(entityIn, x - renderPosX, y - renderPosY, z - renderPosZ, yaw, partialTicks, hideDebugBox);
     }
 
+    /** 1.8: draws an entity at a position (a tile entity renderer drawing a fish in a tank); true when it was drawn. */
+    public boolean renderEntityWithPosYaw(Entity entityIn, double x, double y, double z, float yaw, float partialTicks) {
+        if (entityIn == null || getEntityRenderObject(entityIn) == null) return false;
+        renderEntity(entityIn, x, y, z, yaw, partialTicks, false);
+        return true;
+    }
+
     public void renderEntity(Entity entityIn, double x, double y, double z, float yaw, float partialTicks, boolean hideDebugBox) {
         var drawSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ENTITY_DRAW; // coremod hook site (no-op unless listed)
         if (drawSite.listed() && drawSite.active() && entityIn != null) drawSite.fire(entityIn);

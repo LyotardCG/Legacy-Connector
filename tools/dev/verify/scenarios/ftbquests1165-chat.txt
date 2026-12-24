@@ -1,0 +1,25 @@
+# 1.16.5 FTB Quests (+ Architectury, FTB Library, FTB Teams, Item Filters) from ATM 6: Architectury's client chat hook calls Forge 36's
+# ClientChatReceivedEvent.getType(), which NeoForge does not have (the old ChatType enum is LegacyChatType1182 here; ClientEvents1165.chatType: a system
+# message is GAME_INFO on the action bar, else SYSTEM; a player's message is CHAT). Before, every chat packet threw and the client was disconnected
+# ("Network Protocol Error"). A player's message (sent from the client, echoed by the integrated server), a system message and an action bar message.
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh ftbquests1165-chat
+mods: 1.16.5 ftb-quests-forge-1605
+mods: 1.16.5 architectury-1.28
+mods: 1.16.5 ftb-library-forge-1605
+mods: 1.16.5 item-filters-forge-1605
+mods: 1.16.5 ftb-teams-forge-1605
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+wait 20
+js (function(){ mc.player.connection.sendChat('legacy connector chat probe'); return 'sent'; })()
+wait 20
+cmd /tellraw @s {"text":"legacy connector system probe"}
+cmd /title @s actionbar {"text":"legacy connector actionbar probe"}
+wait 40
+expect ^ftbquests$ :: String(Java.type('net.neoforged.fml.ModList').get().getModContainerById('ftbquests').map(function(c){ return c.getModId(); }).orElse('missing'))
+expect ^connected$ :: mc.getConnection() != null && mc.player != null ? 'connected' : 'disconnected'
+expect ^chat system$ :: (function(){ var t = String(new java.lang.String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get('logs/latest.log')))); return [t.indexOf('[CHAT] <') >= 0 && t.indexOf('legacy connector chat probe') >= 0 ? 'chat' : 'nochat', t.indexOf('[CHAT] legacy connector system probe') >= 0 ? 'system' : 'nosystem'].join(' '); })()
+logabsent Network Protocol Error
+logabsent LegacyChatType1182
+logabsent NoSuchMethodError
+logabsent Legacy 1.16.5 mod 'ftbquests' cannot run here

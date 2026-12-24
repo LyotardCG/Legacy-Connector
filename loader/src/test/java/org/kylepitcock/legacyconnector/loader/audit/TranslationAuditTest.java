@@ -202,6 +202,34 @@ class TranslationAuditTest {
         assertEquals(java.util.Set.of("v1_7_10:net/Base.dead()V"), r.findings.get(TranslationAudit.OVERRIDE_DEAD).keySet());
     }
 
+    /** A forward version's bridge (synthetic, of the live shape) calls the mod's old-shaped override: that override is reached. */
+    @Test
+    void overrideALiveBridgeCallsIsNotDead(@TempDir Path dir) throws IOException {
+        var r = audit(modJar(dir, cw -> {
+            method(cw, ACC_PUBLIC, "dead", "()V", m -> m.visitInsn(RETURN));
+            method(cw, ACC_PUBLIC | ACC_SYNTHETIC, "live", "()V", m -> {
+                m.visitVarInsn(ALOAD, 0);
+                m.visitMethodInsn(INVOKEVIRTUAL, "mod/M", "dead", "()V", false);
+                m.visitInsn(RETURN);
+            });
+        }));
+        assertFalse(r.findings.containsKey(TranslationAudit.OVERRIDE_DEAD));
+    }
+
+    /** ... but a synthetic method that is itself never called by the layer rescues nothing. */
+    @Test
+    void aDeadBridgeDoesNotMakeItsCalleeLive(@TempDir Path dir) throws IOException {
+        var r = audit(modJar(dir, cw -> {
+            method(cw, ACC_PUBLIC, "stubby", "()V", m -> m.visitInsn(RETURN));
+            method(cw, ACC_PUBLIC | ACC_SYNTHETIC, "dead", "()V", m -> {
+                m.visitVarInsn(ALOAD, 0);
+                m.visitMethodInsn(INVOKEVIRTUAL, "mod/M", "stubby", "()V", false);
+                m.visitInsn(RETURN);
+            });
+        }));
+        assertEquals(java.util.Set.of("v1_7_10:net/Base.stubby()V"), r.findings.getOrDefault(TranslationAudit.OVERRIDE_DEAD, java.util.Map.of()).keySet());
+    }
+
     @Test
     void overrideThatImplementsAnInterfaceMethodTheLayerCallsIsNotDead(@TempDir Path dir) throws IOException {
         ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
@@ -322,6 +350,36 @@ class TranslationAuditTest {
             m.visitInsn(RETURN);
         })));
         assertEquals(java.util.Set.of("v1_7_10:net/Base.nope [field]"), r.findings.get(TranslationAudit.REFLECT_UNRESOLVED).keySet());
+    }
+
+    /** One malformed line among good ones: the lenient read skips it, names it, and keeps the others; the strict read refuses the file. */
+    @Test
+    void aBadAllowlistLineIsSkippedNotTheWholeList() throws IOException {
+        String text = "override-never-called\t*Base.dead*\tbecause\n"
+                + "override-never-called\t*Base.konst*\n"
+                + "# a comment\n"
+                + "call-to-stub\t*Base.stubby*\talso because\n";
+        List<String> problems = new ArrayList<>();
+        var a = AuditAllowlist.read(new ByteArrayInputStream(text.getBytes()), problems::add);
+        assertEquals(2, a.size());
+        assertTrue(a.allows(TranslationAudit.OVERRIDE_DEAD, "v1_7_10:net/Base.dead()V"));
+        assertTrue(a.allows(TranslationAudit.CALL_STUB, "v1_7_10:net/Base.stubby()V"));
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0).startsWith("line 2:"), problems.get(0));
+        assertThrows(IOException.class, () -> AuditAllowlist.read(new ByteArrayInputStream(text.getBytes())));
+    }
+
+    /** The shipped allowlist parses (load() would hide a bad line as an empty list) and holds the ModLoader entry points. */
+    @Test
+    void shippedAllowlistParses() throws IOException {
+        AuditAllowlist a;
+        try (var in = AuditAllowlist.class.getResourceAsStream(AuditAllowlist.RESOURCE)) {
+            a = AuditAllowlist.read(in);
+        }
+        assertTrue(a.size() > 0);
+        assertTrue(a.allows(TranslationAudit.OVERRIDE_SHIM_ONLY, "v1_6_4:net/minecraft/src/BaseMod.load()V"));
+        assertTrue(a.allows(TranslationAudit.OVERRIDE_SHIM_ONLY, "v1_6_4:net/minecraft/src/BaseMod.addRenderer(Ljava/util/Map;)V"));
+        assertFalse(a.allows(TranslationAudit.OVERRIDE_SHIM_ONLY, "v1_6_4:net/minecraft/src/BaseMod.loaded()V"));
     }
 
     @Test

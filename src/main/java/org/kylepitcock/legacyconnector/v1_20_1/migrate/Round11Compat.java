@@ -365,13 +365,15 @@ public final class Round11Compat {
     }
 
     /**
-     * {@code new ClientboundMapItemDataPacket(id, scale, locked, decorations, patch)}: the map id is a component, decorations and patch are optional.
+     * {@code new ClientboundMapItemDataPacket(id, scale, locked, decorations, patch)}: the map id is a component. Made through the packet's own
+     * (MapId, scale, locked, decorations, patch) constructor, its counterpart of the old one, so legacy injections at the end of the old constructor
+     * (moved there by mixin-targets.tsv) run for it as for the game's own packets; the record's canonical constructor would skip them.
      */
     public static net.minecraft.network.protocol.game.ClientboundMapItemDataPacket mapItemPacket(int id, byte scale, boolean locked,
             java.util.Collection<net.minecraft.world.level.saveddata.maps.MapDecoration> decorations,
             net.minecraft.world.level.saveddata.maps.MapItemSavedData.MapPatch patch) {
         return new net.minecraft.network.protocol.game.ClientboundMapItemDataPacket(new net.minecraft.world.level.saveddata.maps.MapId(id), scale, locked,
-                decorations == null ? Optional.empty() : Optional.of(List.copyOf(decorations)), Optional.ofNullable(patch));
+                decorations, patch);
     }
 
     /** {@code scoreboard.addObjective(name, criteria, displayName, renderType)}: auto-update off and no number format, as 1.20.1 had neither. */
@@ -384,11 +386,6 @@ public final class Round11Compat {
     /** {@code GsonHelper.convertToItem(json, member)}: a holder in 1.21.1. */
     public static Item convertToItem(com.google.gson.JsonElement json, String member) {
         return net.minecraft.util.GsonHelper.convertToItem(json, member).value();
-    }
-
-    /** {@code LootContextParamSets.getKey(set)}: the id a set is registered under (null for an unregistered one). */
-    public static ResourceLocation paramSetKey(net.minecraft.world.level.storage.loot.parameters.LootContextParamSet set) {
-        return net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.REGISTRY.inverse().get(set);
     }
 
     /** {@code menuType.create(id, inventory, buffer)} (Forge's menu type extension): the extra data buffer carries registry access now. */
@@ -405,16 +402,16 @@ public final class Round11Compat {
 
     // ---- chunk holders -----------------------------------------------------------------------------------------------------------------------
 
-    private static final Either<net.minecraft.world.level.chunk.ChunkAccess, Object> UNLOADED = Either.right("unloaded");
+    private static final Either<net.minecraft.world.level.chunk.ChunkAccess, Object> UNLOADED = Either.right(LegacyChunkLoadingFailure.UNLOADED);
 
     private static Either<net.minecraft.world.level.chunk.ChunkAccess, Object> either(net.minecraft.server.level.ChunkResult<net.minecraft.world.level.chunk.ChunkAccess> r) {
         net.minecraft.world.level.chunk.ChunkAccess c = r.orElse(null);
-        return c != null ? Either.left(c) : Either.right(r);
+        return c != null ? Either.left(c) : Either.right(LegacyChunkLoadingFailure.UNLOADED);
     }
 
     /**
      * {@code ChunkHolder.getOrScheduleFuture(status, map)}: 1.21.1 answers a {@code ChunkResult}; the 1.20.1 {@code Either<ChunkAccess, ChunkLoadingFailure>} is
-     * built from it (APPROXIMATION: the failure side is the result object, not a {@code ChunkLoadingFailure}, which no longer exists).
+     * built from it (the failure side is {@link LegacyChunkLoadingFailure#UNLOADED}, as 1.20.1 failed its futures).
      */
     public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.ChunkAccess, Object>> chunkScheduleFuture(
             net.minecraft.server.level.ChunkHolder holder, net.minecraft.world.level.chunk.status.ChunkStatus status, net.minecraft.server.level.ChunkMap map) {
@@ -427,6 +424,50 @@ public final class Round11Compat {
         net.minecraft.world.level.chunk.ChunkAccess c = holder.getChunkIfPresent(status);
         return java.util.concurrent.CompletableFuture.completedFuture(c != null ? Either.left(c) : UNLOADED);
     }
+
+    /**
+     * {@code ChunkHolder.getFutureIfPresentUnchecked(status)}: the same without the holder's ticket level check (a chunk pregenerator asking whether a
+     * chunk already reached a status: {@code getNow(UNLOADED_CHUNK).left().isPresent()}).
+     */
+    public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.ChunkAccess, Object>> chunkFutureIfPresentUnchecked(
+            net.minecraft.server.level.ChunkHolder holder, net.minecraft.world.level.chunk.status.ChunkStatus status) {
+        net.minecraft.world.level.chunk.ChunkAccess c = holder.getChunkIfPresentUnchecked(status);
+        return java.util.concurrent.CompletableFuture.completedFuture(c != null ? Either.left(c) : UNLOADED);
+    }
+
+    // --- ATM8 client gaps
+    /**
+     * {@code ChunkHolder.getFullChunkFuture()} / {@code getTickingChunkFuture()} / {@code getEntityTickingChunkFuture()}: 1.20.1 code reads the result as an
+     * {@code Either} (left: the chunk; right: not loaded), 1.21.1's futures hold a {@code ChunkResult}. A colony mod's chunk check ({@code getNow(UNLOADED)
+     * .left().isPresent()}) cast the ChunkResult to Either and the server crashed while ticking the player (pack client run 38).
+     */
+    public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.LevelChunk, Object>> fullChunkFuture(net.minecraft.server.level.ChunkHolder holder) {
+        return asEither(holder.getFullChunkFuture());
+    }
+
+    public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.LevelChunk, Object>> tickingChunkFuture(net.minecraft.server.level.ChunkHolder holder) {
+        return asEither(holder.getTickingChunkFuture());
+    }
+
+    public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.LevelChunk, Object>> entityTickingChunkFuture(net.minecraft.server.level.ChunkHolder holder) {
+        return asEither(holder.getEntityTickingChunkFuture());
+    }
+
+    /** {@code ServerChunkCache.getChunkFuture(x, z, status, load)}: the same Either (a machine mod's chunk check, pack client run 40). */
+    public static java.util.concurrent.CompletableFuture<Either<net.minecraft.world.level.chunk.ChunkAccess, Object>> chunkCacheFuture(
+            net.minecraft.server.level.ServerChunkCache cache, int x, int z, net.minecraft.world.level.chunk.status.ChunkStatus status, boolean load) {
+        return asEither(cache.getChunkFuture(x, z, status, load));
+    }
+
+    static <T> java.util.concurrent.CompletableFuture<Either<T, Object>> asEither(java.util.concurrent.CompletableFuture<net.minecraft.server.level.ChunkResult<T>> future) {
+        return future.thenApply(Round11Compat::eitherOf);
+    }
+
+    static <T> Either<T, Object> eitherOf(net.minecraft.server.level.ChunkResult<T> result) {
+        T value = result == null ? null : result.orElse(null);
+        return value != null ? Either.left(value) : Either.right(LegacyChunkLoadingFailure.UNLOADED);
+    }
+    // --- END ATM8 client gaps
 
     /** {@code ChunkHolder.getChunkToSave()}: a completed future of the newest chunk the holder has. */
     public static java.util.concurrent.CompletableFuture<net.minecraft.world.level.chunk.ChunkAccess> chunkToSave(net.minecraft.server.level.ChunkHolder holder) {
@@ -481,11 +522,6 @@ public final class Round11Compat {
         return id == null ? null : ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE, id);
     }
 
-    /** {@code super.getDefaultLootTable()} of a mod entity: the table of its type, as the id 1.20.1 returned. */
-    public static ResourceLocation superDefaultLootTable(net.minecraft.world.entity.LivingEntity entity) {
-        return entity.getType().getDefaultLootTable().location();
-    }
-
     /** {@code LootItemRandomChanceWithLootingCondition.percent}: the unenchanted chance. */
     public static float bonusPercent(LootItemRandomChanceWithEnchantedBonusCondition c) {
         return c.unenchantedChance();
@@ -505,6 +541,8 @@ public final class Round11Compat {
     }
 
     public static com.google.gson.JsonElement intsToJson(net.minecraft.advancements.critereon.MinMaxBounds.Ints bounds) {
+        // 1.20.1 wrote an unbounded range as JSON null
+        if (bounds == null || bounds.isAny()) return com.google.gson.JsonNull.INSTANCE;
         return net.minecraft.advancements.critereon.MinMaxBounds.Ints.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, bounds).result()
                 .orElse(com.google.gson.JsonNull.INSTANCE);
     }
@@ -545,9 +583,17 @@ public final class Round11Compat {
         net.minecraft.sounds.SoundEvent.DIRECT_STREAM_CODEC.encode(buffer, event);
     }
 
-    /** {@code EnchantRandomlyFunction.randomApplicableEnchantment()}: needs the registries in 1.21.1. */
+    /**
+     * {@code EnchantRandomlyFunction.randomApplicableEnchantment()}: needs the registries in 1.21.1. Before a world exists (a mod building loot entries
+     * in common setup: Placebo 1.16's ChestBuilder) there is no enchantment registry: the tag is looked up when the loot rolls instead
+     * ({@link RollTimeEnchantRandomly1201}), so the same enchantments roll as in 1.16.
+     */
     public static net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction.Builder randomApplicableEnchantment() {
-        return net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction.randomApplicableEnchantment(MigrateContext.provider());
+        var provider = MigrateContext.provider();
+        if (provider == null || provider.lookup(net.minecraft.core.registries.Registries.ENCHANTMENT).isEmpty()) {
+            return new RollTimeEnchantRandomly1201.Builder();
+        }
+        return net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction.randomApplicableEnchantment(provider);
     }
 
     /** {@code predicate.checkState(definition, onInvalid)}: 1.21.1 answers the problem as an optional string. */
@@ -556,8 +602,19 @@ public final class Round11Compat {
         predicate.checkState(definition).ifPresent(onInvalid);
     }
 
+    /** {@code ChunkHolder.UNLOADED_CHUNK} (an {@code Either<ChunkAccess, ChunkLoadingFailure>} in 1.20.1): the failure side, as the chunk future helpers answer. */
+    public static Either<net.minecraft.world.level.chunk.ChunkAccess, Object> unloadedChunk() {
+        return UNLOADED;
+    }
+
     /** {@code ChunkHolder.UNLOADED_LEVEL_CHUNK} (an {@code Either} in 1.20.1): the failure side, the same object the chunk future helpers answer. */
     public static Either<net.minecraft.world.level.chunk.LevelChunk, Object> unloadedLevelChunk() {
-        return Either.right("unloaded");
+        return Either.right(LegacyChunkLoadingFailure.UNLOADED);
+    }
+
+    /** {@code ChorusPlantBlock.getStateForPlacement(level, pos)} (1.20.5: the static {@code getStateWithConnections}): the plant's state with its connections. */
+    public static net.minecraft.world.level.block.state.BlockState chorusPlacement(net.minecraft.world.level.block.ChorusPlantBlock block,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        return net.minecraft.world.level.block.ChorusPlantBlock.getStateWithConnections(level, pos, block.defaultBlockState());
     }
 }

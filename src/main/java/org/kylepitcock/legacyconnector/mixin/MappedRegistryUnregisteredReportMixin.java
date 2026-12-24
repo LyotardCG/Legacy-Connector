@@ -19,7 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * what it had built; the mod is quarantined), and so are those of jars written before 1.18.2 (1.7.10, 1.12.2, 1.16.5...): those versions had no
  * intrusive holders, so a mod could build blocks it never registered (ones its config turned off, a 1.7.10 mod's block made for a recipe at world start,
  * which made the freeze on leaving a world fail); a translated 1.20.1 mod's other objects are put on that
- * mod ({@code LoadGuard1201.containUnregistered}); everything else keeps vanilla's failure.
+ * mod ({@code LoadGuard1201.containUnregistered}), unless the mod bound the holder itself to leave the object out (the freeze of 1.18.2 and 1.19.2
+ * failed only on unbound holders); everything else keeps vanilla's failure.
  */
 @Mixin(MappedRegistry.class)
 public abstract class MappedRegistryUnregisteredReportMixin {
@@ -40,7 +41,13 @@ public abstract class MappedRegistryUnregisteredReportMixin {
         // through the registry, so they are dropped instead of failing the freeze
         java.util.List<String> dropped = new java.util.ArrayList<>();
         // the map is rebuilt, not trimmed in place: vanilla trusts its count (IntrusiveHolders)
+        int[] dismissed = {0};
         org.kylepitcock.legacyconnector.core.IntrusiveHolders.Result first = org.kylepitcock.legacyconnector.core.IntrusiveHolders.rebuildWithout(pending, value -> {
+            // a translated mod bound the holder itself: left out on purpose, as the freeze of its version allowed (LoadGuard1201)
+            if (org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.dismissedByTranslatedMod(value, pending.get(value))) {
+                dismissed[0]++;
+                return true;
+            }
             if (value != null && preHolderVersion(value)) {
                 if (dropped.size() < 20) dropped.add(value.getClass().getName() + " (" + org.kylepitcock.legacyconnector.util.LegacyCallers.builtBy(value) + " mod)");
                 return true;
@@ -53,6 +60,14 @@ public abstract class MappedRegistryUnregisteredReportMixin {
             if (dropped.size() < 20) dropped.add(value.getClass().getName());
             return true;
         });
+        // objects vanilla built for a registration a hook replaced with another object (a mod replacing a vanilla block by id): unreachable
+        int replaced = org.kylepitcock.legacyconnector.core.IntrusiveHolders.rebuildWithout(pending, org.kylepitcock.legacyconnector.core.ReplacedRegistrations::replaced).dropped();
+        if (replaced > 0)
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registry").info("Registry {}: {} object(s) vanilla built and a register hook replaced with another are left out",
+                    key.location(), replaced);
+        if (dismissed[0] > 0)
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registry").info("Registry {}: {} object(s) a translated mod built and dismissed (it bound their holders itself) are left out",
+                    key.location(), dismissed[0]);
         if (first.countWasWrong())
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registry").warn("Registry {}: its unregistered-holder map counted {} but held {} on thread {}; rebuilt",
                     key.location(), first.reportedSize(), first.entries(), Thread.currentThread().getName());

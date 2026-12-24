@@ -1,3 +1,4 @@
+# WAITS FOR H: (2026-12-21): its Traincraft-4.4.1 jar is only on H:; do not run it on a partial jar set (a missing jar SKIPs, a wrong build passes for nothing)
 # Issue 113 (Kindred Legacy, 1.12.2): an enchanted vanilla tool must still save after the world was left and opened again in the same game session
 # ("Element ... is not valid in current registry set": vanilla's EncoderCache served a failed encode of a stale holder for the valid one).
 # Steps: enchant a hoe, save, quit to the title, open the same world again (a new registry access), use and enchant again, save, check the log.

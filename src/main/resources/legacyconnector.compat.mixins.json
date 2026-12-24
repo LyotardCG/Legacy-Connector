@@ -16,13 +16,17 @@
     "ThermalDuctSubtypeMixin",
     "DragonApiBiomeIdMixin",
     "KubeJSBlockBuilderLegacyAliasesMixin",
+    "KubeJSLegacyScriptTagsMixin",
+    "KubeJSLegacyScriptSourceMixin",
     "KubeJSBlockEntityLegacyInventoryMixin",
     "KubeJSItemBuilderLegacyGlowMixin",
     "KubeJSItemModificationLegacyBuilderMixin",
     "KubeJSBlockEntityTickLegacyViewMixin",
     "KubeJSConsoleExecutorShutdownRaceMixin",
     "UniDictIeIntegrationGuardMixin",
-    "UniversalTweaksDimensionUnloadMixin"
+    "UniversalTweaksDimensionUnloadMixin",
+    "AstralCollision1165Mixin",
+    "AstralCollisionLithium1165Mixin"
   ],
   "client": [
     "BetterQuestingStencilBootstrapMixin",
@@ -32,7 +36,13 @@
     "KubeJSKeybindLegacyMappingMixin",
     "PalladiumCoreRendererRegistryProbeMixin",
     "SodiumMeshingHeldFluidMixin",
-    "SodiumSliceHeldFluidMixin"
+    "SodiumMeshingLegacyBlockEntityMixin",
+    "SodiumSliceHeldFluidMixin",
+    "SodiumSliceSkyLightMixin",
+    "SodiumOcclusionSideMixin",
+    "SodiumSectionDirtyMixin",
+    "SodiumExpFogMixin",
+    "IrisExpFogMixin"
   ],
   "injectors": {
     "defaultRequire": 0

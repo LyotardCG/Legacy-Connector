@@ -44,6 +44,12 @@ public final class ItemCallbacks {
         ItemStack view = ItemStack.mcc$wrap(modern);
         if (view == null) return InteractionResultHolder.pass(modern);
         if (level.isClientSide && org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.singleWorld(legacy)) return InteractionResultHolder.pass(modern);
+        // A legacy sword "blocks" by being held in use (1.7.10 had no shield). With a modern shield in the other hand the shield takes the click, as it does
+        // with a modern sword in the main hand; the sword's own use would consume the click and the shield could never be raised.
+        if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().canPerformAction(net.minecraftforge.common.ToolActions.SHIELD_BLOCK)
+                && legacy.getItemUseAction(view) == legacyconnector.v1_7_10.net.minecraft.item.EnumAction.block) {
+            return InteractionResultHolder.pass(modern);
+        }
         int before = modern.getCount();
         ItemStack result = legacy.onItemRightClick(view, World.mcc$wrap(level), player(player));
         net.minecraft.world.item.ItemStack out = result == null ? net.minecraft.world.item.ItemStack.EMPTY : result.mcc$modern();

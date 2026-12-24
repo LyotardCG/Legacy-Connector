@@ -12,6 +12,7 @@ Steps (every network answer and class scan is cached in --out, so a re-run is ch
   3. One primary cause per jar (a engine/perf is checked before c/d), written to the TSV (jar, class, detail) and a JSON summary used by the wiki page.
 Only reads jars; writes nothing outside --out and --tsv.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, hashlib, json, pathlib, re, struct, sys, time, urllib.parse, urllib.request, zipfile
 
 UA = "legacyconnector-failure-classes (https://github.com/KyleBeep)"
@@ -100,9 +101,9 @@ def main():
         if k != "refs":
             miss[j].append((k, s.replace(".", "/", 0) if k != "class" else s))
     cache_f = out / "modrinth-cache.json"
-    cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
+    cache = json.loads(cache_f.read_text(encoding="utf-8")) if cache_f.exists() else {}
     scan_f = out / "scan.json"
-    scan = json.loads(scan_f.read_text()) if scan_f.exists() else {}
+    scan = json.loads(scan_f.read_text(encoding="utf-8")) if scan_f.exists() else {}
     rows, summary = [], {}
     failing = [j for j in jars if j["cat"] == "unresolved"]
     for n, j in enumerate(failing):
@@ -116,24 +117,24 @@ def main():
         if not a.no_modrinth and path.exists():
             nat = native_of(path, mid, cache)
             if n % 20 == 0:
-                cache_f.write_text(json.dumps(cache))
+                cache_f.write_text(json.dumps(cache), encoding="utf-8")
         if name not in scan and path.exists():
             scan[name] = scan_entry(path, syms)
             if n % 10 == 0:
-                scan_f.write_text(json.dumps(scan))
+                scan_f.write_text(json.dumps(scan), encoding="utf-8")
         print(n, name, nat.get("project"), nat.get("native"), file=sys.stderr)
         summary[name] = {"id": mid, "name": j["name"], "native": nat, "scan": scan.get(name)}
-    cache_f.write_text(json.dumps(cache))
-    scan_f.write_text(json.dumps(scan))
+    cache_f.write_text(json.dumps(cache), encoding="utf-8")
+    scan_f.write_text(json.dumps(scan), encoding="utf-8")
     # the jars that link: which of them also have a native 1.21.1 build (the proposed rating excludes those too)
     links = {}
     for j in (x for x in jars if x["cat"] == "links"):
         path = mods / j["jar"]
         if not a.no_modrinth and path.exists():
             links[j["jar"]] = native_of(path, j["id"], cache)
-    (out / "links-native.json").write_text(json.dumps(links, indent=1))
-    cache_f.write_text(json.dumps(cache))
-    (out / "classes.json").write_text(json.dumps(summary, indent=1))
+    (out / "links-native.json").write_text(json.dumps(links, indent=1), encoding="utf-8")
+    cache_f.write_text(json.dumps(cache), encoding="utf-8")
+    (out / "classes.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     classify(summary, pathlib.Path(a.tsv), out)
 
 
@@ -190,7 +191,7 @@ def classify(summary, tsv, out):
         res[name] = {"class": cls, "detail": det, **info, "id": rec["id"], "name": rec["name"]}
         rows.append((name, cls, det + ("  [soft: every unresolved reference sits in an integration class or no class reachable from @Mod/mixins]" if soft else "  [hard: reachable]")))
     tsv.write_text("jar\tclass\tdetail\n" + "\n".join("%s\t%s\t%s" % r for r in rows) + "\n", encoding="utf-8")
-    (out / "classified.json").write_text(json.dumps(res, indent=1))
+    (out / "classified.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     print(collections.Counter(r["class"] for r in res.values()))
 
 

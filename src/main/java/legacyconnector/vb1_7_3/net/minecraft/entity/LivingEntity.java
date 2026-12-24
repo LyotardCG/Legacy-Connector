@@ -216,6 +216,16 @@ public abstract class LivingEntity extends Entity {
     public legacyconnector.vb1_7_3.net.minecraft.util.math.Vec3d getLookVector() {
         return getLookVector(1.0F);
     }
-    /** Beta's {@code prevHealth}: the health at the previous tick (the hurt flash compares it). */
-    public int prevHealth = 10;
+    /**
+     * Beta's {@code prevHealth} (obfuscated {@code au}, MCP {@code field_9346_af}; the name is a mapping's guess): the damage already taken
+     * in the current hurt window. A hit inside the window only deals what it exceeds this by (modern {@code lastHurt}); projectiles reset
+     * it to 0 before they hit so each one counts in full. Read from the modern entity and written back when a mod changed it.
+     */
+    public int prevHealth;
+    /** {@link #prevHealth} as last read from or written to the modern entity. */
+    public int mcc$seenLastHurt;
+    /** Writes a {@link #prevHealth} a mod changed since it was read into the modern entity's {@code lastHurt}. */
+    public void mcc$writeLastHurt(net.minecraft.world.entity.LivingEntity modern){if(modern!=null&&prevHealth!=mcc$seenLastHurt){modern.lastHurt=prevHealth;mcc$seenLastHurt=prevHealth;}}
+    /** Reads the modern entity's {@code lastHurt} (after writing back a change of the mod's, which a re-read must not lose). */
+    public void mcc$readLastHurt(net.minecraft.world.entity.LivingEntity modern){if(modern==null)return;mcc$writeLastHurt(modern);prevHealth=mcc$seenLastHurt=Math.round(modern.lastHurt);}
 }

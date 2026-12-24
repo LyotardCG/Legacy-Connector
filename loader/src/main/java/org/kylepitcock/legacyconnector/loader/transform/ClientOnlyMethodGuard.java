@@ -34,6 +34,32 @@ final class ClientOnlyMethodGuard {
 
     private ClientOnlyMethodGuard() {}
 
+    /**
+     * Beta 1.7.3 shim bases the layer itself drives on a dedicated server: an original GUI screen runs there as a server GUI session
+     * (its drawing calls become frames for the player's client), and an original entity model or renderer is rendered there to capture its
+     * geometry (the hosted mob's draw list and the renderer checks).
+     * The shim's copies are headless-safe. Guarded, every drawing method of a mod's screen or model returned at once on the server, so the
+     * session sent no drawing commands and the model captured no parts.
+     */
+    static final String[] BETA_HOST_DRIVEN = {"legacyconnector/vb1_7_3/net/minecraft/client/gui/screen/Screen",
+            "legacyconnector/vb1_7_3/net/minecraft/client/render/entity/model/EntityModel",
+            "legacyconnector/vb1_7_3/net/minecraft/client/render/entity/EntityRenderer"};
+
+    /** True when {@code name} extends one of {@link #BETA_HOST_DRIVEN} (looked up through {@code superOf}, which answers null when unknown). */
+    static boolean betaHostDriven(String name, java.util.function.UnaryOperator<String> superOf) {
+        for (int depth = 0; name != null && depth < 64 && !name.startsWith("java/"); depth++) {
+            for (String base : BETA_HOST_DRIVEN) if (name.equals(base)) return true;
+            name = superOf.apply(name);
+        }
+        return false;
+    }
+
+    /** As {@link #apply(ClassNode, String)}; a Beta class the layer drives on the server (see {@link #BETA_HOST_DRIVEN}) is left alone. */
+    static int apply(ClassNode node, String linkPrefix, java.util.function.UnaryOperator<String> superOf) {
+        if (linkPrefix.contains("vb1_7_3") && betaHostDriven(node.superName, superOf)) return 0;
+        return apply(node, linkPrefix);
+    }
+
     /** Number of methods given the dedicated-server return. */
     static int apply(ClassNode node, String linkPrefix) {
         String[] client = {linkPrefix + "net/minecraft/client/", linkPrefix + "cpw/mods/fml/client/", linkPrefix + "net/minecraftforge/fml/client/",
@@ -43,6 +69,7 @@ final class ClientOnlyMethodGuard {
         for (MethodNode m : node.methods) {
             if (!m.desc.endsWith(")V") || m.name.startsWith("<") || (m.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) continue;
             if (m.instructions.size() == 0) continue;
+            if (linkPrefix.contains("vb1_7_3") && layerCapturedRegistration(m)) continue;
             if (alwaysTouchesClient(m, client)) {
                 if (lifecycleHandler(m)) {
                     // an FML init handler does common work before it reaches the client (Thaumic Exploration's load registers wand rods, then
@@ -57,6 +84,15 @@ final class ClientOnlyMethodGuard {
             }
         }
         return n;
+    }
+
+    /**
+     * Beta ModLoader's {@code BaseMod.AddRenderer(Map)}: the Beta host calls it on both sides and reads the renderers it puts in the map, to know
+     * which of the mod's mobs it can host. Dropping it on a dedicated server (it always builds client models) left the server without
+     * the mobs the client registers, so it is never guarded.
+     */
+    static boolean layerCapturedRegistration(MethodNode m) {
+        return m.name.equals("AddRenderer") && m.desc.equals("(Ljava/util/Map;)V") && (m.access & Opcodes.ACC_STATIC) == 0;
     }
 
     private static final String SKIP = GUARD + "$ServerSkip";
@@ -118,7 +154,12 @@ final class ClientOnlyMethodGuard {
             // against a detached atlas to fill the icon arrays its subtype listing counts (SideOnlyStripper keeps such registrars).
             // Guarded, the registrar returned at once there and the arrays stayed null: the server listed fewer subtypes than its
             // clients (Caveworld's ores and gems, metadata 0 only).
-            "net/minecraft/client/renderer/texture/IIconRegister"};
+            "net/minecraft/client/renderer/texture/IIconRegister",
+            // FML 1.2.5-1.7.10's renderer registry was part of the universal jar a dedicated server ran: mods registered their block render
+            // handlers in common init code (a 1.6.4 storage mod's load, before its tick handlers, items and API stacks), and on the
+            // server that only filled a map. The shim's copy is the same (entity renderers return on a server). Taken for a client use,
+            // the init handler returned there on a dedicated server and everything after it was lost.
+            "cpw/mods/fml/client/registry/RenderingRegistry"};
 
     static boolean isClient(String owner, String[] client) {
         if (owner == null) return false;

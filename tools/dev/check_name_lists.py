@@ -4,6 +4,7 @@ Every list: three tab-separated columns (modid, legacy id or name, readable name
 resource path as the name, numeric keys for dimensions, no mod and key twice and no mod with one name twice across the shared list and
 the mod-specific (compat) lists of a kind; every compat list is named in compat/index.txt and exists.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import os
 import sys
 

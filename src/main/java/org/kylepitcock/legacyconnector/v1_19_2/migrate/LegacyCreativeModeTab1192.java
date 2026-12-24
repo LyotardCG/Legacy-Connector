@@ -87,9 +87,14 @@ public abstract class LegacyCreativeModeTab1192 {
     private static synchronized int addGroupSafe(int index, LegacyCreativeModeTab1192 tab) {
         if (index == -1) index = TABS.length;
         if (index >= TABS.length) {
+            int end = TABS.length;
             LegacyCreativeModeTab1192[] grown = new LegacyCreativeModeTab1192[index + 1];
-            System.arraycopy(TABS, 0, grown, 0, TABS.length);
+            System.arraycopy(TABS, 0, grown, 0, end);
             TABS = grown;
+            // A tab made at an explicit index past the end (another tab's id + 2) left the slots between empty, and mods that walk TABS call
+            // every slot. Under Forge's parallel mod construction another mod's tab usually took them; here an empty tab stands there until a
+            // tab is made at that index.
+            for (int skipped = end; skipped < index; skipped++) TABS[skipped] = new Empty(skipped);
         }
         TABS[index] = tab;
         return index;
@@ -246,6 +251,22 @@ public abstract class LegacyCreativeModeTab1192 {
         return "CreativeModeTab[" + langId + "]";
     }
 
+    /** A slot skipped by a tab made at an explicit index: lists nothing and is never a 1.21.1 tab. */
+    static final class Empty extends LegacyCreativeModeTab1192 {
+        Empty(int index) {
+            super(index, "legacyconnector_empty_" + index, true);
+        }
+
+        @Override
+        public ItemStack makeIcon() {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public void fillItemList(NonNullList<ItemStack> items) {
+        }
+    }
+
     /** One of the vanilla constants. */
     static final class Vanilla extends LegacyCreativeModeTab1192 {
         private final ResourceKey<CreativeModeTab> key;
@@ -265,6 +286,17 @@ public abstract class LegacyCreativeModeTab1192 {
         @Override
         public ResourceKey<CreativeModeTab> modernKey() {
             return key;
+        }
+
+        /**
+         * The mods' items that name this tab, then what 1.21.1 shows in the tab that took its content and no 1.19.2 mod placed (vanilla's own items and
+         * native mods'). On Forge 1.19.2 vanilla's items named their tab themselves; in 1.21.1 they have none, so a mod that builds its item list from
+         * the tabs (a recipe viewer walking {@code TABS}) found no vanilla item at all.
+         */
+        @Override
+        public void fillItemList(NonNullList<ItemStack> items) {
+            super.fillItemList(items);
+            Tabs1192.addModernItems(key, items);
         }
     }
 }

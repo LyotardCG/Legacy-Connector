@@ -16,6 +16,7 @@ One Gradle run per script (writeScreenshotTestLaunch), then every client is star
 Results: <out>/client-results.json (per seed jar: status client-ok, client-problems, client-fails or client-stuck; the problem counts
 and examples of each of its mod ids), <out>/shots/cN/*.png, <out>/logs/cN.log and cN.report.txt.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse
 import json
 import os
@@ -42,7 +43,7 @@ def prepare(env):
     log = ROOT / "build/devtools/corpus-client-launch-gradle.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     cmd = ([str(ROOT / "gradlew.bat")] if WINDOWS else ["./gradlew"]) + ["writeScreenshotTestLaunch", "-q", "--priority", "low", "--max-workers=2"] + SHOT_PROPS
-    with open(log, "w") as out:
+    with open(log, "w", encoding="utf-8") as out:
         rc = subprocess.run(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
     launch, envfile = ROOT / "build/moddev/screenshotTestLaunch.txt", ROOT / "build/moddev/screenshotTestLaunchEnv.txt"
     if rc != 0 or not launch.exists():
@@ -63,8 +64,8 @@ def setup(rd, jars, natives):
     for j in list(jars) + list(natives):
         shutil.copy2(j, rd / "mods" / j.name)
     (rd / "config").mkdir()
-    (rd / "config/fml.toml").write_text("earlyWindowControl = false\n")   # FML's early loading window would open on the desktop
-    (rd / "options.txt").write_text(OPTIONS)
+    (rd / "config/fml.toml").write_text("earlyWindowControl = false\n", encoding="utf-8")   # FML's early loading window would open on the desktop
+    (rd / "options.txt").write_text(OPTIONS, encoding="utf-8")
 
 
 def kill_tree(p):
@@ -90,7 +91,7 @@ def run_client(rd, launch, timeout):
         if cr.SHARED_CACHE[0]:
             env["LEGACYCONNECTOR_SHARED_CACHE"] = cr.SHARED_CACHE[0]
         glog = rd.parent / (rd.name + "-out.log")
-        with open(glog, "w") as out:
+        with open(glog, "w", encoding="utf-8") as out:
             p = subprocess.Popen(argv, cwd=rd, env=env, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                  **({"creationflags": 0x4000} if WINDOWS else {"start_new_session": True}))   # below normal priority
             log = rd / "logs/latest.log"
@@ -174,7 +175,7 @@ def main():
 
     loads = set()
     for rf in a.results:
-        for name, r in json.loads(pathlib.Path(rf).read_text()).items():
+        for name, r in json.loads(pathlib.Path(rf).read_text(encoding="utf-8")).items():
             if r.get("status") == "loads":
                 loads.add(name)
     index = {}
@@ -220,7 +221,7 @@ def main():
         fr = [f.lower() for f in a.only.split(",")]
         seeds = [p for p in seeds if any(f in p.name.lower() for f in fr)]
     resfile = out / "client-results.json"
-    results = json.loads(resfile.read_text()) if resfile.exists() else {}
+    results = json.loads(resfile.read_text(encoding="utf-8")) if resfile.exists() else {}
     if a.skip_done:
         seeds = [p for p in seeds if p.name not in results]
     print("client seeds: %d" % len(seeds), flush=True)
@@ -264,7 +265,7 @@ def main():
                 r = {"status": "client-problems" if total else "client-ok"}
             r.update(run=name, mods=mods)
             results[s.name] = r
-        resfile.write_text(json.dumps(results, indent=1))
+        resfile.write_text(json.dumps(results, indent=1), encoding="utf-8")
 
     for i in range(0, len(seeds), a.batch):
         b = seeds[i:i + a.batch]

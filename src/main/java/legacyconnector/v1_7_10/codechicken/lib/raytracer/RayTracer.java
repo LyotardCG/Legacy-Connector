@@ -112,6 +112,16 @@ public class RayTracer {
         return head.add(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
     }
 
+    /** The block at (x, y, z) traced from the player's eyes along the look, with the block's own ray trace (its parts, its bounds). */
+    public static MovingObjectPosition retraceBlock(World world, EntityPlayer player, int x, int y, int z) {
+        Block block = world.getBlock(x, y, z);
+        Vec3 head = getCorrectedHeadVec(player).toVec3D();
+        Vec3 look = player.getLook(1.0F);
+        double reach = getBlockReachDistance(player);
+        Vec3 end = head.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
+        return block.collisionRayTrace(world, x, y, z, head, end);
+    }
+
     /** What the player is looking at, in the world (liquids included), as the block the cursor points to. */
     public static MovingObjectPosition reTrace(World world, EntityPlayer player) {
         return reTrace(world, player, getBlockReachDistance(player));

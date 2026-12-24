@@ -1,0 +1,5 @@
+# Minecraft 1.16.5: Quark with AutoRegLib, Supplementaries with Selene (2026-12-20 top-80 survey); jars in test-mods-1165/ (gitignored)
+1.16.5 Quark-r2
+1.16.5 AutoRegLib
+1.16.5 supplementaries-1.16.5
+1.16.5 selene-1.16.5

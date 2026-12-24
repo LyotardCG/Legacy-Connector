@@ -17,7 +17,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 DOCS_DATA = HERE.parents[1] / "docs" / "data"
 ALIASES = HERE / "report-aliases.tsv"
 # keep in step with SUPPORTED + PLANNED of docs/assets/site.js (test_site_data.py checks it)
-MC_VERSIONS = ["1.7.10", "1.12.2", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "1.11.2", "b1.7.3", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5"]
+MC_VERSIONS = ["1.7.10", "1.12.2", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "b1.7.3", "1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5"]
 PLACEHOLDER = re.compile(r"mod name|mod version|legacy minecraft version", re.I)
 NOISE = {"mod", "mods", "jar", "forge", "neoforge", "fabric", "minecraft", "mc", "connector", "legacyconnector", "nightly", "version", "snapshot", "the mod", "modpack"}
 VERSIONISH = re.compile(r"(?:v|x|rv|r|b|pr|pre|beta|alpha|build)?\d[\w.,+]*$", re.I)

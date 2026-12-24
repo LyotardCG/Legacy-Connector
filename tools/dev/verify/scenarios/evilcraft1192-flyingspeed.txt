@@ -1,0 +1,11 @@
+# 1.19.2 LivingEntity.flyingSpeed on a player: EvilCraft's Effortless Ring writes the field from its inventoryTick while the player is in the air
+# (more air speed). 1.21.1's Player overrides getFlyingSpeed, so the value kept on the entity never answered for a player.
+# PlayerFlyingSpeed1165Mixin answers with it (unless the player flies by abilities) and clears it when aiStep ends, as 1.19.2's Player.aiStep reset the
+# field after the movement. The ring's own inventoryTick runs on an airborne player: the speed rises; a few ticks later, without the ring in the
+# inventory, it is back to the default.
+mods: 1.19.2 EvilCraft-1.19.2
+mods: 1.19.2 CyclopsCore-1.19.2
+wait 40
+expect ^RING item=.*effortless_ring .*changed=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var P=server.getPlayerList().getPlayers().get(0);var M=Java.type('net.minecraft.world.entity.player.Player').class.getDeclaredMethod('getFlyingSpeed');M.setAccessible(true);var I=Java.type('net.minecraft.core.registries.BuiltInRegistries').ITEM.get(Java.type('net.minecraft.resources.ResourceLocation').parse('evilcraft:effortless_ring'));var S=new (Java.type('net.minecraft.world.item.ItemStack'))(I);P.getAbilities().flying=false;P.setOnGround(false);var b=M.invoke(P);I.inventoryTick(S,P.level(),P,0,false);var a=M.invoke(P);return 'RING item='+I+' before='+b+' after='+a+' changed='+(a>b);}catch(x){return 'ERR '+x;}}})).join()
+wait 5
+expect ^RESET now=0\.0(2|19999) :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var P=server.getPlayerList().getPlayers().get(0);var M=Java.type('net.minecraft.world.entity.player.Player').class.getDeclaredMethod('getFlyingSpeed');M.setAccessible(true);return 'RESET now='+M.invoke(P);}catch(x){return 'ERR '+x;}}})).join()

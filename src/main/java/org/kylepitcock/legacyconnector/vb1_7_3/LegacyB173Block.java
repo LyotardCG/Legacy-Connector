@@ -414,17 +414,21 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         PLACED_SIDE.remove();
         if (level.isClientSide) return;
         World w = view(level);
-        // Beta ran onBlockAdded (which makes the tile entity of many blocks) before onBlockPlaced and onBlockPlacedBy; NeoForge runs onPlace after setPlacedBy
-        Long placed = ADDED_BY_PLACE.remove(level.dimension().location() + "@" + pos.asLong());
-        if ((placed == null || level.getGameTime() - placed > 1) && level.getBlockState(pos).is(this)) {
-            ADDED_EARLY.put(level.dimension().location() + "@" + pos.asLong(), level.getGameTime());
-            call("onBlockAdded", () -> legacy.onPlaced(view(level), pos.getX(), pos.getY(), pos.getZ()));
-        }
-        if (side != null) call("onBlockPlaced", () -> legacy.onPlaced(w, pos.getX(), pos.getY(), pos.getZ(), side[0]));
-        if (placer instanceof net.minecraft.world.entity.player.Player player) {
-            PlayerViewB173 view = PlayerViewB173.of(player);
-            call("onBlockPlacedBy", () -> legacy.onPlaced(w, pos.getX(), pos.getY(), pos.getZ(), view));
-            view.writeBack();
+        PlayerViewB173 view = placer instanceof net.minecraft.world.entity.player.Player player ? PlayerViewB173.of(player) : null;
+        // Beta placed blocks in single player: the placing player was Minecraft.thePlayer while the placement callbacks ran (a block that
+        // faces its placer reads its yaw there), so they run in a context naming that player
+        try (var context = view == null ? null : legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(w, view)) {
+            // Beta ran onBlockAdded (which makes the tile entity of many blocks) before onBlockPlaced and onBlockPlacedBy; NeoForge runs onPlace after setPlacedBy
+            Long placed = ADDED_BY_PLACE.remove(level.dimension().location() + "@" + pos.asLong());
+            if ((placed == null || level.getGameTime() - placed > 1) && level.getBlockState(pos).is(this)) {
+                ADDED_EARLY.put(level.dimension().location() + "@" + pos.asLong(), level.getGameTime());
+                call("onBlockAdded", () -> legacy.onPlaced(view(level), pos.getX(), pos.getY(), pos.getZ()));
+            }
+            if (side != null) call("onBlockPlaced", () -> legacy.onPlaced(w, pos.getX(), pos.getY(), pos.getZ(), side[0]));
+            if (view != null) {
+                call("onBlockPlacedBy", () -> legacy.onPlaced(w, pos.getX(), pos.getY(), pos.getZ(), view));
+                view.writeBack();
+            }
         }
     }
 

@@ -1,0 +1,11 @@
+# A 1.20.1 settings mod and its companion jar: the companion is a ModLauncher transformation service with no mod metadata. Forge loaded it from mods/
+# and ran it before the game started (it restores a pack's default options on the first start). The layer hosts it as a game library and runs its
+# service before Minecraft reads its options; before, the mod failed with ClassNotFoundException and was left out.
+mods: 1.20.1 DefaultSettings-1.20.x-4.0.7-Forge
+mods: 1.20.1 JCPlugin-1.17.x-1.20.x-4.0.4-Forge
+cmd /tp @s 0.5 150 0.5
+wait 40
+expect ^svc true true :: (function(){var P=Java.type('net.jomcraft.jcplugin.JCPlugin');var F=Java.type('net.jomcraft.jcplugin.FileUtilNoMC');var L=Java.type('net.neoforged.fml.ModList');return 'svc '+P.checksSuccessful+' '+L.get().isLoaded('defaultsettings');})()
+logabsent missing the JCPlugin mod
+logabsent can't start up
+logabsent could not run legacy ModLauncher service

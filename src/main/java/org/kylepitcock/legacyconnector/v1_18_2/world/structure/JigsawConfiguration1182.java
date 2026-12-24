@@ -16,11 +16,24 @@ public class JigsawConfiguration1182 implements FeatureConfiguration {
             Codec.intRange(0, 7).fieldOf("size").forGetter(JigsawConfiguration1182::maxDepth)
     ).apply(i, JigsawConfiguration1182::new));
 
-    private final Holder<StructureTemplatePool> startPool;
+    private volatile Holder<StructureTemplatePool> startPool;
+    /** 1.16's start pool supplier, read on first use as 1.16 read it at placement (the pool may be registered after the configuration is made). */
+    private final java.util.function.Supplier<StructureTemplatePool> pending;
     private final int maxDepth;
 
     public JigsawConfiguration1182(Holder<StructureTemplatePool> startPool, int maxDepth) {
         this.startPool = startPool;
+        this.pending = null;
+        this.maxDepth = maxDepth;
+    }
+
+    /**
+     * 1.16's {@code VillageConfig(Supplier<JigsawPattern>, int)}, which 1.16 mods' own configurations call as their super constructor (Pixelmon 9's
+     * gym, shrine and den configurations). Without it their structure class could not initialize.
+     */
+    public JigsawConfiguration1182(java.util.function.Supplier<StructureTemplatePool> startPool, int maxDepth) {
+        this.startPool = null;
+        this.pending = startPool;
         this.maxDepth = maxDepth;
     }
 
@@ -29,6 +42,8 @@ public class JigsawConfiguration1182 implements FeatureConfiguration {
     }
 
     public Holder<StructureTemplatePool> startPool() {
-        return startPool;
+        Holder<StructureTemplatePool> h = startPool;
+        if (h == null && pending != null) startPool = h = org.kylepitcock.legacyconnector.v1_16_5.world.RegistrySuppliers1165.holder(pending);
+        return h;
     }
 }

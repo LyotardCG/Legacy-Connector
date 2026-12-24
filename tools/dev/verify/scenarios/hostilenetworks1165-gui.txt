@@ -1,0 +1,16 @@
+# Hostile Neural Networks 1.0.4 (1.16.5) with Placebo. Its RenderType mixin handler takes 1.16's (1.20.1's) end(BufferBuilder, int, int, int)
+# arguments; 1.21.1's draw(MeshData) has none, so the layer calls MixinTargetCompat.noBuffer before the handler. The handler takes BufferBuilder
+# as the layer's CompatBufferBuilder, and the helper was typed with the game's class: NoSuchMethodError on the loading screen's first draw, which
+# crashed the ATM6 pack. The game must reach the world and draw with the handler in place.
+# Run quiet and off the system drive, e.g.
+#   SEARCH_EXTRA="<test jars>/test-mods-1165/modrinth <test jars>/test-mods-1165/atm6" VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh hostilenetworks1165-gui
+mods: 1.16.5 HostileNeuralNetworks-1.16.5-1.0.4
+mods: 1.16.5 Placebo-1.16.5-4.6.1
+world: minecraft:flat
+wait 40
+expect ^drawn$ :: (function(){ return Java.type('net.minecraft.client.Minecraft').getInstance().level != null ? 'drawn' : 'no level'; })()
+expect ^handler merged$ :: (function(){ var ms=Java.type('net.minecraft.client.renderer.RenderType').class.getDeclaredMethods(); for (var i=0;i<ms.length;i++) if (ms[i].getName().indexOf('hostilenetworks')>=0) return 'handler merged'; return 'no handler'; })()
+shot hnn-world
+logabsent NoSuchMethodError
+logabsent Legacy 1.16.5 mod 'hostilenetworks' cannot run here

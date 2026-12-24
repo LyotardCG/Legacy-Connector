@@ -61,6 +61,15 @@ public class Advancement {
         return mcc$of(holder.getParent());
     }
 
+    /** The advancements whose parent this is: 1.12 kept them on the advancement, 1.21 on the server's advancement tree. */
+    public Iterable<Advancement> getChildren() {
+        java.util.List<Advancement> out = new java.util.ArrayList<>();
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (holder == null || server == null) return out;
+        for (var child : holder.getChildren()) out.add(mcc$of(child));
+        return out;
+    }
+
     /** The criteria by name (each names its modern trigger). */
     public java.util.Map<String, Criterion> getCriteria() {
         if (holder == null) return criteria;
@@ -90,7 +99,131 @@ public class Advancement {
     /** How it shows in the advancements screen (null for a hidden-root or recipe advancement without display). */
     public DisplayInfo getDisplay() {
         if (holder == null) return display;
+        DisplayInfo own = org.kylepitcock.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.display(holder.getId().toString());
+        if (own != null) return own;
         return DisplayInfo.mcc$of(holder.getDisplay());
+    }
+
+    /**
+     * 1.12's advancement builder: parent, display, rewards, criteria and requirements, before the advancement is made. Mods build them in code or read
+     * them from 1.12 JSON ({@link AdvancementManager#GSON}); the layer gives the ones the game is loading as views of their files and loads the ones a mod
+     * puts in their place (the coremod hook "advancements about to be built") as converted 1.12 advancements.
+     */
+    public static class Builder {
+        private ResourceLocation parentId;
+        private Advancement parent;
+        private final DisplayInfo display;
+        private final AdvancementRewards rewards;
+        private java.util.Map<String, Criterion> criteria;
+        private final String[][] requirements;
+        /** The 1.12 JSON this builder was read from, or null. */
+        private com.google.gson.JsonObject mcc$source;
+        /** The (modern) file this builder is a view of, while the game loads it, or null. */
+        private com.google.gson.JsonElement mcc$file;
+
+        public Builder(ResourceLocation parentIdIn, DisplayInfo displayIn, AdvancementRewards rewardsIn, java.util.Map<String, Criterion> criteriaIn,
+                String[][] requirementsIn) {
+            this.parentId = parentIdIn;
+            this.display = displayIn;
+            this.rewards = rewardsIn == null ? AdvancementRewards.EMPTY : rewardsIn;
+            this.criteria = criteriaIn;
+            this.requirements = requirementsIn;
+        }
+
+        /** A builder of 1.12 JSON (its parts are read when asked). */
+        public static Builder mcc$read(com.google.gson.JsonObject json) {
+            ResourceLocation parent = json.has("parent") && json.get("parent").isJsonPrimitive() ? new ResourceLocation(json.get("parent").getAsString()) : null;
+            Builder b = new Builder(parent, null, AdvancementRewards.EMPTY, null, null);
+            b.mcc$source = json;
+            return b;
+        }
+
+        /** The view of a file the game is loading (modern JSON). */
+        public static Builder mcc$view(com.google.gson.JsonElement file) {
+            ResourceLocation parent = null;
+            if (file != null && file.isJsonObject() && file.getAsJsonObject().has("parent") && file.getAsJsonObject().get("parent").isJsonPrimitive()) {
+                parent = new ResourceLocation(file.getAsJsonObject().get("parent").getAsString());
+            }
+            Builder b = new Builder(parent, null, AdvancementRewards.EMPTY, null, null);
+            b.mcc$file = file;
+            return b;
+        }
+
+        public static Builder deserialize(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
+            return mcc$read(json);
+        }
+
+        /** Looks the parent up by its id: false when it has a parent id that names nothing. */
+        public boolean resolveParent(java.util.function.Function<ResourceLocation, Advancement> lookup) {
+            if (parentId == null) return true;
+            if (parent == null) parent = lookup.apply(parentId);
+            return parent != null;
+        }
+
+        public Advancement build(ResourceLocation id) {
+            return new Advancement(id, parent, display, rewards, getCriteria(), requirements);
+        }
+
+        /** The criteria by name: a mod's own, or read from the 1.12 JSON through the triggers' deserializers. */
+        public java.util.Map<String, Criterion> getCriteria() {
+            if (criteria != null) return criteria;
+            java.util.Map<String, Criterion> out = new java.util.LinkedHashMap<>();
+            com.google.gson.JsonObject json = mcc$source != null ? mcc$source : mcc$file != null && mcc$file.isJsonObject() ? mcc$file.getAsJsonObject() : null;
+            if (json != null && json.has("criteria") && json.get("criteria").isJsonObject()) {
+                for (var e : json.getAsJsonObject("criteria").entrySet()) {
+                    if (!e.getValue().isJsonObject()) continue;
+                    var c = e.getValue().getAsJsonObject();
+                    String trigger = c.has("trigger") ? c.get("trigger").getAsString() : "impossible";
+                    ICriterionInstance instance = null;
+                    var known = CriteriaTriggers.get(new ResourceLocation(trigger));
+                    if (known != null && mcc$source != null) {
+                        try {
+                            instance = known.deserializeInstance(c.has("conditions") ? c.getAsJsonObject("conditions") : new com.google.gson.JsonObject(), null);
+                        } catch (RuntimeException ignored) {
+                            // a condition the trigger cannot read: the criterion keeps its trigger only
+                        }
+                    }
+                    out.put(e.getKey(), new Criterion(instance != null ? instance
+                            : new legacyconnector.v1_12_2.net.minecraft.advancements.critereon.AbstractCriterionInstance(new ResourceLocation(trigger))));
+                }
+            }
+            criteria = out;
+            return out;
+        }
+
+        public ResourceLocation mcc$parentId() {
+            return parentId != null ? parentId : parent == null ? null : parent.getId();
+        }
+
+        public DisplayInfo mcc$display() {
+            return display;
+        }
+
+        public AdvancementRewards mcc$rewards() {
+            return rewards;
+        }
+
+        public String[][] mcc$requirements() {
+            return requirements;
+        }
+
+        /** The criteria a mod gave the constructor (null for a builder of JSON). */
+        public java.util.Map<String, Criterion> mcc$givenCriteria() {
+            return mcc$source != null || mcc$file != null ? null : criteria;
+        }
+
+        public com.google.gson.JsonObject mcc$source() {
+            return mcc$source;
+        }
+
+        public com.google.gson.JsonElement mcc$file() {
+            return mcc$file;
+        }
+
+        @Override
+        public String toString() {
+            return "Task Advancement{parentId=" + mcc$parentId() + ", display=" + display + ", rewards=" + rewards + ", criteria=" + criteria + '}';
+        }
     }
 
     @Override

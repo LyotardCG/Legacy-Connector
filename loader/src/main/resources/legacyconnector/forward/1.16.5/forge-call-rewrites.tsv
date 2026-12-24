@@ -10,6 +10,8 @@ net/neoforged/neoforge/common/CommonHooks.canHarvestBlock(Lnet/minecraft/world/l
 net/neoforged/fml/ModLoadingContext.registerExtensionPoint(Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ExtensionPoint1165;Ljava/util/function/Supplier;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/Forge1165.registerExtensionPoint
 net/neoforged/fml/ModContainer.registerExtensionPoint(Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ExtensionPoint1165;Ljava/util/function/Supplier;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/Forge1165.registerExtensionPoint
 net/neoforged/fml/ModContainer.getCustomExtension(Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ExtensionPoint1165;)Ljava/util/Optional;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Forge1165.getCustomExtension
+# ModContainer.dispatchConfigEvent (Forge 36: posted to the mod bus; NeoForge: acceptEvent)
+net/neoforged/fml/ModContainer.dispatchConfigEvent(Lnet/neoforged/fml/event/config/ModConfigEvent;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/Forge1165.dispatchConfigEvent
 # batch 4: Forge 36 helpers Forge 37 removed or reshaped (names after the class renames)
 net/neoforged/neoforge/client/gui/ScreenUtils.drawHoveringText(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;IIIIILnet/minecraft/client/gui/Font;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/Render1165.drawHoveringText
 net/neoforged/fml/DeferredWorkQueue.runLater(Ljava/lang/Runnable;)Ljava/util/concurrent/CompletableFuture;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.runLater
@@ -26,5 +28,28 @@ net/neoforged/neoforge/client/gui/ScreenUtils.preItemToolTip(Lnet/minecraft/worl
 net/neoforged/neoforge/client/gui/ScreenUtils.postItemToolTip()V	org/kylepitcock/legacyconnector/v1_16_5/migrate/Render1165.postItemToolTip
 # batch 10: BlockToolInteractEvent.getToolType() (the event is NeoForge's BlockToolModificationEvent); config comments of blank lines only
 net/neoforged/neoforge/event/level/BlockEvent$BlockToolModificationEvent.getToolType()Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ToolType1165;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Harvest1165.toolType
-net/neoforged/neoforge/common/ModConfigSpec$Builder.comment(Ljava/lang/String;)Lnet/neoforged/neoforge/common/ModConfigSpec$Builder;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.configComment
-net/neoforged/neoforge/common/ModConfigSpec$Builder.comment([Ljava/lang/String;)Lnet/neoforged/neoforge/common/ModConfigSpec$Builder;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.configComment
+net/neoforged/neoforge/common/ModConfigSpec$Builder.comment(Ljava/lang/String;)Lnet/neoforged/neoforge/common/ModConfigSpec$Builder;	org/kylepitcock/legacyconnector/v1_16_5/migrate/ConfigSpecs1165.configComment
+net/neoforged/neoforge/common/ModConfigSpec$Builder.comment([Ljava/lang/String;)Lnet/neoforged/neoforge/common/ModConfigSpec$Builder;	org/kylepitcock/legacyconnector/v1_16_5/migrate/ConfigSpecs1165.configComment
+# world generation round 5 (2026-12-18): Forge 36's numeric biome ids (the game's biomes keep their 1.16 numbers, which 1.16 biome layers hard-code)
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistry.getID(Ljava/lang/Object;)I	org/kylepitcock/legacyconnector/v1_16_5/newbiome/LegacyBiomeIds1165.forgeGetID
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistry.getID(Lnet/minecraft/resources/ResourceLocation;)I	org/kylepitcock/legacyconnector/v1_16_5/newbiome/LegacyBiomeIds1165.forgeGetID
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistry.getValue(I)Ljava/lang/Object;	org/kylepitcock/legacyconnector/v1_16_5/newbiome/LegacyBiomeIds1165.forgeGetValue
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistry.getKey(I)Lnet/minecraft/resources/ResourceLocation;	org/kylepitcock/legacyconnector/v1_16_5/newbiome/LegacyBiomeIds1165.forgeGetKey
+# batch 4 (mc1165-tooling): ModLoadingContext's language extension (NeoForge keeps only the active container)
+net/neoforged/fml/ModLoadingContext.extension()Ljava/lang/Object;	org/kylepitcock/legacyconnector/v1_16_5/migrate/LinkGaps1165.contextExtension
+net/neoforged/fml/ModLoadingContext.setActiveContainer(Lnet/neoforged/fml/ModContainer;Ljava/lang/Object;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/LinkGaps1165.setActiveContainer
+# ForgeHooksClient.bossBarRenderPre/Post (a mod drawing its own boss bars): Forge 43 left only CustomizeGuiOverlayEvent.BossEventProgress; post Forge 36's events
+net/neoforged/neoforge/client/ClientHooks.bossBarRenderPre(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/platform/Window;Lnet/minecraft/client/gui/components/LerpingBossEvent;III)Lorg/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$BossInfo;	org/kylepitcock/legacyconnector/v1_16_5/client/BossBar1165.bossBarRenderPre
+net/neoforged/neoforge/client/ClientHooks.bossBarRenderPost(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/platform/Window;)V	org/kylepitcock/legacyconnector/v1_16_5/client/BossBar1165.bossBarRenderPost
+# IForgePacketBuffer.getBuffer() (Forge 36: the buffer itself, for default-method access from a packet helper); NeoForge's buffer extension has no such member
+net/neoforged/neoforge/common/extensions/IFriendlyByteBufExtension.getBuffer()Lnet/minecraft/network/FriendlyByteBuf;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.packetBuffer
+# ModList.isLoaded: a library installed with a different API than the 1.16.5 one reads as absent (#659)
+net/neoforged/fml/ModList.isLoaded(Ljava/lang/String;)Z	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.modListIsLoaded
+# Forge 36: a world type's "Customize" screen, kept with the type (ForgeWorldType1165.registerEditor)
+net/neoforged/neoforge/client/ForgeWorldTypeScreens.registerFactory(Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/ForgeWorldType1165;Lorg/kylepitcock/legacyconnector/v1_16_5/client/PresetEditor1165;)V	org/kylepitcock/legacyconnector/v1_16_5/migrate/ForgeWorldType1165.registerEditor
+# Forge 36 ModFile.findResource(String): one slash-separated path (Forge 37: the segments, findResource(String...))
+net/neoforged/fml/loading/moddiscovery/ModFile.findResource(Ljava/lang/String;)Ljava/nio/file/Path;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.modFileFindResource
+# Forge 36 RegistryObject.of(name, Supplier<Class>) (Forge 37 kept only the class forms): the registry of the supplied entry class
+net/neoforged/neoforge/registries/DeferredHolder.create(Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Supplier;)Lnet/neoforged/neoforge/registries/DeferredHolder;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Misc1165.registryObjectOf
+# ConfigGuiHandler.getGuiFactoryFor(ModInfo): Forge 39 renamed it getScreenFactoryFor(IModInfo) (a mod opening another mod's config screen)
+legacyconnector/v1_20_1/net/minecraftforge/client/ConfigScreenHandler.getGuiFactoryFor(Lnet/neoforged/fml/loading/moddiscovery/ModInfo;)Ljava/util/Optional;	org/kylepitcock/legacyconnector/v1_16_5/migrate/Forge1165.guiFactoryFor

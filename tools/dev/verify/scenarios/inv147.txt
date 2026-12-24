@@ -1,6 +1,9 @@
+# WAITS FOR H: (2026-12-21): its RedPower 1.4.7 jars (Core, Mechanical, Digital, Compat) are only on H:; do not run it on a partial jar set (a missing jar SKIPs, a wrong build passes for nothing)
 # #248 / sheet-based item renderers 1.4.7: Thermal Expansion Machine Frame, BuildCraft pipe items and RedPower items draw their textures in the inventory
-mods: 1.4.7 CoFHCore-1.4.7
-mods: 1.4.7 ThermalExpansion-2
+# Thermal Expansion 2.2.2.2 is the last 1.4.7 build (mcmod.info mcversion 1.4.7; 2.4.x are 1.5.1/1.5.2) and needs CoFHCore 1.4.7.3
+# (1.4.7.0 lacks CoFHCore.clothFireproof, CoreUtils.dropItemIntoWorld and the gui tabs' backgroundColor)
+mods: 1.4.7 CoFHCore-1.4.7.3
+mods: 1.4.7 ThermalExpansion-2.2.2.2
 mods: 1.4.7 buildcraft-A-1.4.7-3.4.6
 mods: 1.4.7 RedPowerCore
 mods: 1.4.7 RedPowerMechanical

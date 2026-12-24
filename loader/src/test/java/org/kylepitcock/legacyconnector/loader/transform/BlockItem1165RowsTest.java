@@ -1,0 +1,158 @@
+package org.kylepitcock.legacyconnector.loader.transform;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
+/** The 1.16.5 block and item members of gap round 10 (stage A1 rows of BlockItem1165): what a 1.16 call, field use or override becomes. */
+class BlockItem1165RowsTest {
+    private static final String HELPER = "org/kylepitcock/legacyconnector/v1_16_5/migrate/BlockItem1165";
+
+    private static ClassNode modClass(String name, String superName) {
+        ClassNode node = new ClassNode();
+        node.version = Opcodes.V17;
+        node.access = Opcodes.ACC_PUBLIC;
+        node.name = name;
+        node.superName = superName;
+        return node;
+    }
+
+    private static List<MethodInsnNode> calls(MethodNode m) {
+        return Arrays.stream(m.instructions.toArray()).filter(i -> i instanceof MethodInsnNode).map(i -> (MethodInsnNode) i).toList();
+    }
+
+    private static void migrate(ClassNode node) {
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.load(ForwardStage.A1_1165));
+    }
+
+    @Test
+    void staticBlockHelpersReachBlockItem1165() {
+        ClassNode node = modClass("mod/Lighter", "java/lang/Object");
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "fire", "(Lnet/minecraft/world/level/block/Block;)Z", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/minecraft/world/level/block/SoulFireBlock", "canSurviveOnBlock",
+                "(Lnet/minecraft/world/level/block/Block;)Z", false));
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        m.maxStack = 1;
+        m.maxLocals = 1;
+        node.methods.add(m);
+        migrate(node);
+        MethodInsnNode c = calls(m).get(0);
+        assertEquals(HELPER + ".soulFireBase(Lnet/minecraft/world/level/block/Block;)Z", c.owner + "." + c.name + c.desc);
+    }
+
+    @Test
+    void craftingGridMenuFieldIsReadThroughTheHelper() {
+        ClassNode node = modClass("mod/GridReader", "java/lang/Object");
+        String grid = "net/minecraft/world/inventory/CraftingContainer";
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "menu", "(L" + grid + ";)Lnet/minecraft/world/inventory/AbstractContainerMenu;", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new FieldInsnNode(Opcodes.GETFIELD, grid, "menu", "Lnet/minecraft/world/inventory/AbstractContainerMenu;"));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        m.maxStack = 1;
+        m.maxLocals = 1;
+        node.methods.add(m);
+        migrate(node);
+        assertTrue(Arrays.stream(m.instructions.toArray()).noneMatch(i -> i instanceof FieldInsnNode), "no field read is left");
+        MethodInsnNode c = calls(m).get(0);
+        assertEquals(HELPER + ".craftingMenu", c.owner + "." + c.name);
+    }
+
+    @Test
+    void stemSuperCallGetsTheKeysAndTheSeedAfterwards() {
+        String stem = "net/minecraft/world/level/block/StemBlock";
+        String props = "net/minecraft/world/level/block/state/BlockBehaviour$Properties";
+        ClassNode node = modClass("mod/ModStem", stem);
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "(L" + props + ";)V", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/world/level/block/Blocks", "MELON", "Lnet/minecraft/world/level/block/Block;"));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, stem, "<init>", "(Lnet/minecraft/world/level/block/Block;L" + props + ";)V", false));
+        m.instructions.add(new InsnNode(Opcodes.RETURN));
+        m.maxStack = 3;
+        m.maxLocals = 2;
+        node.methods.add(m);
+        migrate(node);
+        List<String> c = calls(m).stream().map(x -> x.owner + "." + x.name).toList();
+        int init = c.indexOf(stem + ".<init>");
+        assertTrue(init >= 0, c.toString());
+        MethodInsnNode sup = calls(m).get(init);
+        assertEquals("(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;L" + props + ";)V", sup.desc);
+        assertTrue(c.subList(0, init).contains(HELPER + ".stemSeedOf"), c.toString());
+        assertTrue(c.subList(init, c.size()).contains(HELPER + ".stemSeedLater"), c.toString());
+    }
+
+    @Test
+    void merchantOfferTagSuperCallBuildsTheFullConstructor() {
+        String offer = "net/minecraft/world/item/trading/MerchantOffer";
+        ClassNode node = modClass("mod/TraderRecipe", offer);
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "<init>", "(Lnet/minecraft/nbt/CompoundTag;)V", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, offer, "<init>", "(Lnet/minecraft/nbt/CompoundTag;)V", false));
+        m.instructions.add(new InsnNode(Opcodes.RETURN));
+        m.maxStack = 2;
+        m.maxLocals = 2;
+        node.methods.add(m);
+        migrate(node);
+        MethodInsnNode sup = calls(m).stream().filter(x -> x.name.equals("<init>")).findFirst().orElseThrow();
+        assertEquals("(Lnet/minecraft/world/item/trading/ItemCost;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IIZIIFI)V", sup.desc);
+        long tagReads = calls(m).stream().filter(x -> x.owner.equals(HELPER) && x.name.startsWith("offerTag")).count();
+        assertEquals(10, tagReads);
+    }
+
+    @Test
+    void furnaceSubclassOverridingTickIsALegacyTicker() {
+        String furnace = "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity";
+        ClassNode node = modClass("mod/FastFurnace", furnace);
+        node.access |= Opcodes.ACC_ABSTRACT;
+        MethodNode tick = new MethodNode(Opcodes.ACC_PUBLIC, "tick", "()V", null, null);
+        tick.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        tick.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, furnace, "tick", "()V", false));
+        tick.instructions.add(new InsnNode(Opcodes.RETURN));
+        tick.maxStack = 1;
+        tick.maxLocals = 1;
+        node.methods.add(tick);
+        MethodNode cook = new MethodNode(Opcodes.ACC_PROTECTED, "getTotalCookTime", "()I", null, null);
+        cook.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        cook.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, furnace, "getTotalCookTime", "()I", false));
+        cook.instructions.add(new InsnNode(Opcodes.IRETURN));
+        cook.maxStack = 1;
+        cook.maxLocals = 1;
+        node.methods.add(cook);
+        migrate(node);
+        assertTrue(node.interfaces.contains("org/kylepitcock/legacyconnector/v1_16_5/migrate/TickableBlockEntity1165"), node.interfaces.toString());
+        assertTrue(node.interfaces.contains(HELPER + "$OwnCookTime"), node.interfaces.toString());
+        List<String> tickCalls = calls(tick).stream().map(x -> x.owner + "." + x.name).toList();
+        assertTrue(tickCalls.contains(HELPER + ".tickFurnaceDefault"), tickCalls.toString());
+        assertTrue(tickCalls.stream().noneMatch(x -> x.startsWith("net/minecraft/")), "no call of the removed method is left: " + tickCalls);
+        List<String> cookCalls = calls(cook).stream().map(x -> x.owner + "." + x.name).toList();
+        assertTrue(cookCalls.contains(HELPER + ".furnaceCookTimeDefault"), cookCalls.toString());
+        assertTrue((cook.access & Opcodes.ACC_PUBLIC) != 0, "the interface method is public");
+    }
+
+    @Test
+    void growersAndStaticFieldsCompose() {
+        Mc1201Tables t = Mc1201Tables.forSource("1.16.5");
+        for (String n : List.of("Oak", "Birch", "Spruce", "Jungle", "Acacia", "DarkOak")) {
+            assertEquals("org/kylepitcock/legacyconnector/v1_16_5/migrate/" + n + "TreeGrower1165", t.classes.get("net/minecraft/world/level/block/grower/" + n + "TreeGrower"));
+        }
+        assertEquals(HELPER + ".axeMaterials", t.fields.get("net/minecraft/world/item/AxeItem.DIGGABLE_MATERIALS:Ljava/util/Set;").post());
+        assertEquals("Lnet/minecraft/world/item/crafting/RecipeSerializer;", t.fields.get("net/minecraft/world/item/crafting/RecipeSerializer.BANNER_DUPLICATE:"
+                + "Lorg/kylepitcock/legacyconnector/v1_19_2/migrate/LegacySimpleRecipeSerializer1192;").newDesc());
+        assertTrue(t.bridges.stream().anyMatch(b -> b.owner().equals("net/minecraft/world/level/block/entity/ChestBlockEntity") && b.oldName().equals("signalOpenCount")
+                && b.newDesc().startsWith("(Lnet/minecraft/world/level/Level;")));
+    }
+}

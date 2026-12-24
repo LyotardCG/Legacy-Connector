@@ -31,7 +31,7 @@ public final class LegacyNetwork {
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         var receiver = RECEIVERS.get(payload.version());
         if (receiver == null) {
-            LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", payload.version());
+            LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", PeerNames.shown(payload.version()));
             return;
         }
         receiver.accept(payload, context);

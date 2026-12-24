@@ -12,8 +12,12 @@ public final class AnimationSelfTest {
         new AssetsB173().contribute(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,assets);
         var entries=AnimationsB173.entries();
         var factory=entries.stream().filter(e->e.effect().getClass().getName().equals("fizz.minefactoryreloaded.TextureFrameAnimFX")).toList();
+        // other MineFactory builds (1.1.x keeps its classes in another package and animates three terrain sprites from its own images):
+        // their effects are checked for registration, atlas delivery and changing pixels, not against the later build's file list
+        var otherFactory=entries.stream().filter(e->e.effect().getClass().getSimpleName().equals("TextureFrameAnimFX")&&!factory.contains(e)).toList();
         var portal=entries.stream().filter(e->e.effect().getClass().getSimpleName().equals("TextAnimFramesFX")).toList();
-        if(ContentB173.isModLoaded("mod_MineFactory"))require(factory.size()==8,"eight original factory animations registered; got "+entries.stream().map(e->e.effect().getClass().getName()+"@"+e.sheet()+"#"+e.effect().sprite).toList());
+        if(ContentB173.isModLoaded("mod_MineFactory")&&!otherFactory.isEmpty())require(factory.isEmpty(),"one MineFactory build at a time");
+        if(ContentB173.isModLoaded("mod_MineFactory")&&otherFactory.isEmpty())require(factory.size()==8,"eight original factory animations registered; got "+entries.stream().map(e->e.effect().getClass().getName()+"@"+e.sheet()+"#"+e.effect().sprite).toList());
         if(ContentB173.isModLoaded("mod_PortalGun"))require(portal.size()==1,"original fizzler animation registered");
         String[] names={"conveyor","conveyorR","harvester","rancher","fertilizer","vet","blockbreaker","crafter"};
         var sources=new LinkedHashMap<AnimationsB173.Entry,BufferedImage>();
@@ -22,10 +26,16 @@ public final class AnimationSelfTest {
             sources.put(entry,read("/fizz/MineFactory/animations/"+names[i]+".png"));
         }
         for(var entry:portal){require(entry.sheet().equals("/terrain.png"),"default terrain atlas binding");sources.put(entry,read("/portalgun/Block_PortalFizzler.png"));}
-        for(var block:ContentB173.blocks())if(block.getClass().getSimpleName().equals("BlockFactoryConveyor")){
+        for(var block:ContentB173.blocks())if(!factory.isEmpty()&&block.getClass().getSimpleName().equals("BlockFactoryConveyor")){
             var belt=factory.getFirst();require(AssetsB173.worldTextures(block).get(block.textureId).equals(AnimationsB173.target(belt.sheet(),belt.effect().sprite)),"conveyor renderer uses the animated atlas sprite");
         }
-        int ticks=sources.values().stream().mapToInt(i->i.getWidth()/i.getHeight()).max().orElse(1)*2;
+        int ticks=Math.max(otherFactory.isEmpty()?0:64,sources.values().stream().mapToInt(i->i.getWidth()/i.getHeight()).max().orElse(1)*2);
+        var otherDistinct=new HashMap<AnimationsB173.Entry,Set<Integer>>();
+        for(var entry:otherFactory){
+            String target=AnimationsB173.target(entry.sheet(),entry.effect().sprite);require(target!=null,"animation has atlas target");
+            require(assets.containsKey("assets/"+target.replace(":","/textures/")+".png"),"animated sprite PNG generated");
+            otherDistinct.put(entry,new HashSet<>());
+        }
         var distinct=new HashMap<AnimationsB173.Entry,Set<Integer>>();
         for(var entry:sources.keySet()){
             String target=AnimationsB173.target(entry.sheet(),entry.effect().sprite);require(target!=null,"animation has atlas target");
@@ -44,13 +54,18 @@ public final class AnimationSelfTest {
                 require(Arrays.equals(frame.pixels(),rgba(source,expected,frame.size())),"original frame pixels/order "+entry.effect().getClass()+" tick "+tick);
                 distinct.get(entry).add(Arrays.hashCode(frame.pixels()));
             }
+            for(var entry:otherFactory){
+                var frames=delivered.get(AnimationsB173.target(entry.sheet(),entry.effect().sprite));require(frames!=null&&!frames.isEmpty(),"registered frame delivered to atlas sink");
+                for(var frame:frames)otherDistinct.get(entry).add(Arrays.hashCode(frame.pixels()));
+            }
         }
         for(var pair:distinct.entrySet())require(pair.getValue().size()>1,"actual animation changes pixels "+pair.getKey().effect().getClass());
+        for(var pair:otherDistinct.entrySet())require(pair.getValue().size()>1,"actual animation changes pixels "+pair.getKey().effect().getClass()+"@"+pair.getKey().effect().sprite);
         int count=entries.size();new AssetsB173().contribute(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,new HashMap<>());
         require(AnimationsB173.entries().size()==count,"resource reload replaces effects without duplicates");
         require(AnimationsB173.FAILURES.get()==failures,"no animation registration/tick failures");
         stripTiming();
-        org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").info("B1.7.3 ACTUAL ANIMATION TEST: {} factory + {} portal animations, {} ticks of source-pixel/atlas checks, reload and strip timing passed",factory.size(),portal.size(),ticks);
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").info("B1.7.3 ACTUAL ANIMATION TEST: {} factory + {} portal animations, {} ticks of source-pixel/atlas checks, reload and strip timing passed",factory.size()+otherFactory.size(),portal.size(),ticks);
     }
     private static BufferedImage read(String path){try{byte[] bytes=AssetsB173.resourceBytes(path);require(bytes!=null,"actual animation resource "+path);return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));}catch(java.io.IOException e){throw new IllegalStateException(e);}}
     private static byte[] rgba(BufferedImage image,int frame,int size){

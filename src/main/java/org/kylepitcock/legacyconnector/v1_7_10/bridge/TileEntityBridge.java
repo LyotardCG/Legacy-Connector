@@ -207,7 +207,7 @@ public final class TileEntityBridge {
                 be = a.newBlockEntity(pos, state);
                 if (be != null) live.setBlockEntity(be);
             }
-        } else if (be == null && world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region && region.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        } else if (be == null && world.mcc$level() instanceof net.minecraft.server.level.WorldGenRegion region && org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, pos.getX() >> 4, pos.getZ() >> 4)) {
             // the same during generation: a populator that places a block and asks for its tile entity right away (ChromatiCraft's pylons
             // colour theirs); the generation chunk would only warn "accessed before it was created" and answer null
             var state = region.getBlockState(pos);
@@ -223,6 +223,9 @@ public final class TileEntityBridge {
             }
         }
         if (be == null) return stateView(world, pos);
+        // another version's block entity hosting a 1.7.10 hybrid tile (a 1.12.2 add-on's block, the tile on a 1.7.10 mod's): its 1.7.10 host
+        LegacyBlockEntity foreign = org.kylepitcock.legacyconnector.v1_7_10.adapter.ForeignHost1710.hostIn(be);
+        if (foreign != null) be = foreign;
         if (be instanceof LegacyBlockEntity l) {
             TileEntity te = l.legacy(world);
             // A tile entity placed while a chunk is generated has no level yet: it lives in the world it was asked through.
@@ -297,6 +300,10 @@ public final class TileEntityBridge {
             view = new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityNote(level, pos);
         } else if (block instanceof net.minecraft.world.level.block.FlowerPotBlock) {
             view = new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityFlowerPot(level, pos);
+        } else if (block instanceof net.minecraft.world.WorldlyContainerHolder holder) {
+            // a block that is an inventory without a block entity (the composter): its container, as a hopper reaches it
+            var state = level.getBlockState(pos);
+            view = new VanillaSidedInventoryTile(holder.getContainer(state, level, pos));
         } else {
             return null;
         }
@@ -307,8 +314,38 @@ public final class TileEntityBridge {
         return view;
     }
 
+    private static final class HolderView {
+        static final VanillaInventoryTile VIEW = new VanillaInventoryTile(new net.minecraft.world.SimpleContainer(1));
+    }
+
+    /** What a block renderer sees at a block that is an inventory without a block entity (composter): an inventory, nothing it could change. */
+    public static TileEntity renderViewOfHolder(net.minecraft.world.level.block.state.BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.WorldlyContainerHolder ? HolderView.VIEW : null;
+    }
+
+    /**
+     * The cached legacy view of a vanilla or foreign block entity for a block renderer (chunk meshing threads: no state is refreshed, the
+     * position and the client world are set so the view answers like the one {@link #legacyAt} gives). Null when no legacy view applies.
+     */
+    public static TileEntity renderViewOf(net.minecraft.world.level.block.entity.BlockEntity be, BlockPos pos) {
+        TileEntity view = VIEWS.computeIfAbsent(be, TileEntityBridge::view);
+        if (view == null) return null;
+        if (view.worldObj == null) {
+            var level = be.getLevel();
+            if (level != null) view.worldObj = World.mcc$wrap(level);
+        }
+        view.xCoord = pos.getX();
+        view.yCoord = pos.getY();
+        view.zCoord = pos.getZ();
+        return view;
+    }
+
     /** A legacy view over a vanilla or foreign block entity (a fresh one; the cached one is TileEntityBridge.legacyAt). */
     public static TileEntity viewOf(net.minecraft.world.level.block.entity.BlockEntity be) {
+        // a block entity hosting a 1.7.10 tile is that tile (a 1.12.2 add-on's tile built on a 1.7.10 mod's, met through its 1.12.2 view)
+        if (be instanceof LegacyBlockEntity own && own.legacy() != null) return own.legacy();
+        LegacyBlockEntity foreign = org.kylepitcock.legacyconnector.v1_7_10.adapter.ForeignHost1710.hostIn(be);
+        if (foreign != null) return foreign.legacy();
         return view(be);
     }
 
@@ -316,6 +353,8 @@ public final class TileEntityBridge {
         TileEntity view = null;
         if (be instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity spawner) {
             view = new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityMobSpawner(spawner);
+        } else if (be instanceof LegacyMovingPiston1710 own) {
+            return own.legacy();
         } else if (be instanceof net.minecraft.world.level.block.piston.PistonMovingBlockEntity moving) {
             view = new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityPiston(moving);
         } else if (be instanceof net.minecraft.world.level.block.entity.HopperBlockEntity hopper) {
@@ -390,10 +429,20 @@ public final class TileEntityBridge {
         if (be instanceof LegacyBlockEntity l) {
             l.replaceLegacy(te);
             if (te != null && te.worldObj == null) te.worldObj = world;
-        } else if (te instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityPiston piston && world.mcc$level() != null
+        } else if (te != null && world.mcc$level() != null
                 && world.mcc$level().getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.piston.MovingPistonBlock) {
-            // a mod's piston moving a block: the legacy moving piston becomes the modern one
+            // a mod's piston moving a block: the legacy moving piston becomes the modern one; a mod's own subclass of it, or a tile entity of the
+            // mod's own that is no moving piston at all (its own fields, its own move and renderer), stays the mod's object inside a modern
+            // moving piston that runs it (the moving block hosted any tile entity set there)
             var level = world.mcc$level();
+            if (!(te instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityPiston piston) || LegacyMovingPiston1710.isModOwn(piston)) {
+                te.worldObj = world;
+                te.xCoord = pos.getX();
+                te.yCoord = pos.getY();
+                te.zCoord = pos.getZ();
+                if (level instanceof net.minecraft.world.level.Level live) live.setBlockEntity(new LegacyMovingPiston1710(pos, level.getBlockState(pos), te));
+                return;
+            }
             var modern = piston.mcc$toModern(pos, level.getBlockState(pos));
             if (modern != null && modern != be && level instanceof net.minecraft.world.level.Level live) live.setBlockEntity(modern);
         } else if (te != null) {

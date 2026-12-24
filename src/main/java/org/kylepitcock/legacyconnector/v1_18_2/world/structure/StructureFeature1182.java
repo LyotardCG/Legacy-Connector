@@ -121,4 +121,17 @@ public class StructureFeature1182<C extends FeatureConfiguration> implements Str
         HolderSet<Biome> set = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.tag(Registries.BIOME, biomes);
         return new ConfiguredStructureFeature1182<>(this, config, set, adaptNoise, spawnOverrides);
     }
+
+    /** {@code StructureFeature.bootstrap()} (1.18.2): empty there too; callers ran it to make sure the class (and its features) were initialized. */
+    public static void bootstrap() {
+    }
+
+    /**
+     * {@code StructureFeature.getLocatePos(placement, chunk)} (1.18.2, static): where locating reports a random spread structure of that chunk (the
+     * chunk's corner at y 0 moved by the placement's locate offset; 1.19.3 made it the placement's own {@code getLocatePos}).
+     */
+    public static net.minecraft.core.BlockPos getLocatePos(net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement placement,
+            net.minecraft.world.level.ChunkPos chunk) {
+        return placement.getLocatePos(chunk);
+    }
 }

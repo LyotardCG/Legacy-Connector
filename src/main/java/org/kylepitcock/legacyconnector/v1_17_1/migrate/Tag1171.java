@@ -20,6 +20,11 @@ public interface Tag1171<T> {
         return values.get(random.nextInt(values.size()));
     }
 
+    /** 1.17 and 1.18's {@code Tag.empty()}: a tag without values. */
+    static <T> Tag1171<T> empty() {
+        return fromSet(Set.of());
+    }
+
     /** 1.17's {@code Tag.fromSet}: a tag of exactly these values. */
     static <T> Tag1171<T> fromSet(Set<T> values) {
         List<T> list = List.copyOf(values);
@@ -36,8 +41,29 @@ public interface Tag1171<T> {
         };
     }
 
+    /**
+     * 1.16 and 1.17's {@code Tag.codec(Supplier<TagCollection<T>>)}: a tag written as its name, read from the collection the supplier answers when a value is
+     * decoded or encoded (not when the codec is built: mods build theirs in static initializers, before any tags are loaded).
+     */
+    static <T> com.mojang.serialization.Codec<Tag1171<T>> codec(java.util.function.Supplier<TagCollection1171<T>> tags) {
+        return ResourceLocation.CODEC.flatXmap(
+                id -> {
+                    Tag1171<T> tag = tags.get().getTag(id);
+                    return tag != null ? com.mojang.serialization.DataResult.success(tag) : com.mojang.serialization.DataResult.error(() -> "Unknown tag: " + id);
+                },
+                tag -> {
+                    ResourceLocation id = tags.get().getId(tag);
+                    return id != null ? com.mojang.serialization.DataResult.success(id) : com.mojang.serialization.DataResult.error(() -> "Unknown tag");
+                });
+    }
+
     /** 1.17's {@code Tag.Named} (and Forge 37's {@code Tags.IOptionalNamedTag}): a tag with its name. */
     interface Named<T> extends Tag1171<T> {
         ResourceLocation getName();
+
+        /** Forge 36's {@code Tags.IOptionalNamedTag.isDefaulted()}: no data pack defined the tag, so it holds only its defaults. */
+        default boolean isDefaulted() {
+            return false;
+        }
     }
 }

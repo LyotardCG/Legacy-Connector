@@ -6,13 +6,15 @@
 // A patch that inserts a call to a mod's own hook names the hook's 1.20.1 parameter types; where the layer gave a 1.20.1 game class a stand-in in
 // translated code (Enchantment is LegacyEnchantment there), the translated hook takes the stand-in. Handed a stand-in value (the patched class is
 // translated code), the call takes the stand-in too; handed anything else (a 1.21.1 game class), the call cannot link and the patch is undone.
+// the game classes below each game type the script names (the patch-snapshot guard appended after this one reads it too)
+var lcSubtypeTable = __LC_SUBTYPES__;
 (function () {
     var LC_Op = Java.type('org.objectweb.asm.Opcodes');
     var LC_Type = Java.type('org.objectweb.asm.Type');
     var LC_MethodNode = Java.type('org.objectweb.asm.tree.MethodNode');
     var LC_Identity = Java.type('java.util.IdentityHashMap');
     var LC_ArrayList = Java.type('java.util.ArrayList');
-    var LC_SUBTYPES = __LC_SUBTYPES__;
+    var LC_SUBTYPES = lcSubtypeTable;
     var LC_RENAMES = __LC_RENAMES__;
 
     function real(i) { while (i != null && i.getOpcode() < 0) i = i.getNext(); return i; }
@@ -66,14 +68,65 @@
 
     function vanilla(n) { return n != null && (n.indexOf('net/minecraft/') == 0 || n.indexOf('com/mojang/') == 0); }
 
-    function misfit(m, owner, old) {
+    // labels a jump, a switch or an exception handler can enter: a path other than the straight one reaches the code after them
+    function entered(m) {
+        var t = new LC_Identity();
+        for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) {
+            var k = i.getType();
+            if (k == 7) t.put(i.label, true);                       // JUMP_INSN
+            else if (k == 11 || k == 12) {                          // TABLESWITCH_INSN, LOOKUPSWITCH_INSN
+                t.put(i.dflt, true);
+                for (var a = 0; a < i.labels.size(); a++) t.put(i.labels.get(a), true);
+            }
+        }
+        if (m.tryCatchBlocks != null) for (var b = 0; b < m.tryCatchBlocks.size(); b++) { t.put(m.tryCatchBlocks.get(b).start, true); t.put(m.tryCatchBlocks.get(b).handler, true); }
+        return t;
+    }
+
+    // the method's own store to the slot that the load follows on a straight path (no other way in between), or null
+    function storedStraight(m, ld, slot, old, targets) {
+        for (var i = ld.getPrevious(); i != null; i = i.getPrevious()) {
+            if (targets.containsKey(i)) return null;
+            if (!old.containsKey(i)) continue;
+            var op = i.getOpcode();
+            if (op == LC_Op.ASTORE && i['var'] == slot) return i;
+            if (op == LC_Op.GOTO || op == LC_Op.ATHROW || (op >= LC_Op.IRETURN && op <= LC_Op.RETURN)) return null;
+        }
+        return null;
+    }
+
+    // a 1.20.1 slot number that holds another type in 1.21.1: the one local of the method the hook can take (every store of it a type the hook
+    // takes) that was stored on the straight path right before the patch is the value the patch meant; -1 when there is not exactly one
+    function carried(m, owner, ld, subs, old) {
+        var targets = entered(m), found = -1, seenSlots = {};
+        for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) {
+            if (!old.containsKey(i) || i.getOpcode() != LC_Op.ASTORE || seenSlots[i['var']]) continue;
+            var slot = i['var'];
+            seenSlots[slot] = true;
+            var t = slotType(m, owner, slot, old);
+            if (t == null || subs.indexOf(t) < 0) continue;
+            if (found >= 0) return -1;
+            found = slot;
+        }
+        if (found < 0 || storedStraight(m, ld, found, old, targets) == null) return -1;
+        return found;
+    }
+
+    function misfit(m, owner, old, name) {
         for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) {
             if (old.containsKey(i) || i.getOpcode() != LC_Op.ALOAD) continue;
             var want = expected(i, old);
             var subs = want == null ? null : LC_SUBTYPES[want];
             if (subs == null) continue;
             var have = slotType(m, owner, i['var'], old);
-            if (vanilla(have) && subs.indexOf(have) < 0) return 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' on 1.21.1, the patch passes it as ' + want;
+            if (!vanilla(have) || subs.indexOf(have) >= 0) continue;
+            var to = carried(m, owner, i, subs, old);
+            if (to >= 0) {
+                note(name, 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' on 1.21.1; the ' + want + ' the patch passes is local ' + to + ' there, which it now loads');
+                i['var'] = to;
+                continue;
+            }
+            return 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' on 1.21.1, the patch passes it as ' + want;
         }
         return null;
     }
@@ -133,12 +186,20 @@
         }
     }
 
+    function note(name, what) {
+        try {
+            Java.type('net.neoforged.coremod.api.ASMAPI').log('INFO', 'Legacy Connector: coremod patch {} carried over: {}', name, what);
+        } catch (e) {
+            print('Legacy Connector: coremod patch ' + name + ' carried over: ' + what);
+        }
+    }
+
     function guardMethod(name, owner, fn) {
         return function (m) {
             var old = seen(m), before = copy(m);
             var out = fn(m);
             var node = out == null ? m : out;
-            var why = misfit(node, owner, old);
+            var why = misfit(node, owner, old, name);
             if (why == null) why = callMisfit(node, owner, old);
             if (why == null) return out;
             warn(name, why);
@@ -157,7 +218,7 @@
             for (var k = 0; k < methods.length; k++) {
                 var idx = node.methods.indexOf(methods[k]);
                 if (idx < 0) continue;
-                var why = misfit(methods[k], node.name, olds[k]);
+                var why = misfit(methods[k], node.name, olds[k], name);
                 if (why == null) why = callMisfit(methods[k], node.name, olds[k]);
                 if (why == null) continue;
                 warn(name, why);

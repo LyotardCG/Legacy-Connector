@@ -1,0 +1,18 @@
+# 1.16.5 Tinkers' Construct (+ Mantle) rendering: its head models (built from 1.16's SkullTileEntityRenderer.MODEL_BY_TYPE during client setup,
+# before the game's entity model set is loaded: the layer answers an early set) and the terracube (1.16's MagmaCubeModel, 1.17's LavaSlimeModel).
+# The terracube and a skeleton skull stand in front of the player. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch> tools/dev/verify-client.sh tconstruct1165-render
+mods: 1.16.5 TConstruct-1.16.5-3.3
+mods: 1.16.5 Mantle-1.16.5
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /gamerule doMobSpawning false
+cmd /difficulty easy
+cmd /summon tconstruct:terracube 0.5 149 4.5 {NoAI:1b,Size:1}
+cmd /setblock 2 149 3 minecraft:skeleton_skull
+wait 40
+expect ^terracube$ :: (function(){ var it = mc.level.entitiesForRendering().iterator(); while (it.hasNext()) { var e = it.next(); if (String(Java.type('net.minecraft.world.entity.EntityType').getKey(e.getType())) == 'tconstruct:terracube') return 'terracube'; } return 'none'; })()
+shot tconstruct1165-render
+logabsent No model for layer
+logabsent threw in its FMLClientSetupEvent handler
+logabsent renderer factory for

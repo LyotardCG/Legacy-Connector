@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
  *       stop) gets its threads written to {@code logs/legacyconnector-exit-threads.txt}. Nothing is stopped there: a save in progress is
  *       never cut short.</li>
  *   <li>When {@code System.exit} runs, a shutdown hook starts a daemon thread; if the process is still alive after the grace time (default
- *       20 s, {@code -Dlegacyconnector.exitGraceSeconds}, 0 = off) it writes the threads to the same file and halts the JVM. The world is saved
+ *       60 s, {@code -Dlegacyconnector.exitGraceSeconds}, 0 = off) it writes the threads to the same file and halts the JVM. The world is saved
  *       by then (the client exits after the integrated server stopped).</li>
  * </ul>
  */
@@ -37,11 +37,12 @@ public final class ExitWatchdog {
     public static synchronized void install() {
         if (installed) return;
         installed = true;
-        long grace = org.kylepitcock.legacyconnector.core.flags.Flags.EXIT_GRACE_SECONDS.getInt(20);
+        long grace = org.kylepitcock.legacyconnector.core.flags.Flags.EXIT_GRACE_SECONDS.getInt(60);
         if (grace > 0) {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> daemon("LegacyConnector exit watchdog", () -> {
                 sleep(grace * 1000L);
-                dump("the process was still running " + grace + " s after System.exit (a shutdown hook did not return); halting it");
+                dump("the process was still running " + grace + " s after System.exit; shutdown hooks that did not return: " + stillRunning()
+                        + "; halting it");
                 Runtime.getRuntime().halt(0);
             }), "LegacyConnector exit watchdog starter"));
         }
@@ -69,6 +70,29 @@ public final class ExitWatchdog {
         }
     }
 
+    /**
+     * The threads still alive besides this watchdog, the JVM's own and the thread waiting in {@code System.exit}: during shutdown those are
+     * the hook threads that have not returned. Each with its first frame outside the JDK, which names the mod or library code that hangs.
+     */
+    static String stillRunning() {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+            Thread t = e.getKey();
+            if (t == Thread.currentThread() || !t.isAlive() || t.isDaemon() || "DestroyJavaVM".equals(t.getName())) continue;
+            StackTraceElement[] st = e.getValue();
+            boolean exiting = false;
+            StackTraceElement own = null;
+            for (StackTraceElement f : st) {
+                if (f.getClassName().equals("java.lang.Shutdown")) exiting = true;
+                if (own == null && !f.getClassName().startsWith("java.") && !f.getClassName().startsWith("jdk.") && !f.getClassName().startsWith("sun.")) own = f;
+            }
+            if (exiting) continue;
+            if (sb.length() > 0) sb.append(", ");
+            sb.append('"').append(t.getName()).append("\" at ").append(own != null ? own : st.length > 0 ? st[0] : "?");
+        }
+        return sb.length() == 0 ? "none found" : sb.toString();
+    }
+
     private static void dump(String why) {
         StringBuilder sb = new StringBuilder();
         sb.append(LocalDateTime.now()).append(": ").append(why).append("\n\n");
@@ -86,6 +110,6 @@ public final class ExitWatchdog {
         } catch (IOException | RuntimeException ex) {
             System.err.println("[Legacy Connector] " + why + "; could not write the thread dump: " + ex);
         }
-        LOG.warn("{}", why);
+        LOG.error("{}", why);
     }
 }

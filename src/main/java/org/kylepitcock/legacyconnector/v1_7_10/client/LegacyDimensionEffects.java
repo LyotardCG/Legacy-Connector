@@ -142,6 +142,23 @@ public final class LegacyDimensionEffects extends DimensionSpecialEffects {
         return fogColor.multiply(brightness * 0.94F + 0.06F, brightness * 0.94F + 0.06F, brightness * 0.91F + 0.09F);
     }
 
+    /**
+     * The sunrise and sunset glow a provider overrides {@code calcSunriseSunsetColors} with (a planet without dawn returns null, a red
+     * world tints it): 1.7.10's sky renderer asked the provider with the celestial angle, which is the {@code timeOfDay} handed in here.
+     */
+    @Override
+    public float[] getSunriseColor(float timeOfDay, float partialTick) {
+        WorldProvider p = provider();
+        if (p == null || FAILED.contains(p.getClass().getName() + ":calcSunriseSunsetColors")
+                || !overridesCached(p, "calcSunriseSunsetColors", float.class, float.class)) return super.getSunriseColor(timeOfDay, partialTick);
+        try {
+            return p.calcSunriseSunsetColors(timeOfDay, partialTick);
+        } catch (RuntimeException | LinkageError e) {
+            fail(p, "calcSunriseSunsetColors", e);
+            return super.getSunriseColor(timeOfDay, partialTick);
+        }
+    }
+
     @Override
     public boolean isFoggyAt(int x, int z) {
         WorldProvider p = provider();

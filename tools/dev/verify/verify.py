@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Log parsing, baseline comparison and report formatting for tools/dev/verify.sh (standard library only).
 
-  verify.py parse <latest.log> [<crash-dir>]                  prints the metrics as JSON
+  verify.py parse <latest.log> [<crash-dir> [<degraded.txt>]] prints the metrics as JSON
   verify.py compare <baseline.json> <suite> <metrics.json>    prints {"status", "regressions"} as JSON
   verify.py report <baseline.json> <results.json> [--update]  prints the table, exit 1 when a suite failed
   verify.py report [<baseline.json>] --run <id> [--dir D] [--update]   same, rebuilt from the per-suite result files of run <id>
@@ -25,12 +25,28 @@ TOLERANCES = {"entities_alive": 0.10}
 # a drop of this many (or fewer) is never a regression: the entity self test places the types at random spots, and a mod's explosive
 # entity (Tinkers' slime explosive, a landmine) kills whichever neighbour happens to stand next to it
 ABS_SLACK = {"entities_alive": 1}
+# per-suite absolute slack (suite -> metric -> slack, replaces ABS_SLACK when larger); the global slack and the baseline numbers stay untouched.
+# smoke-small1122: 16..19 alive of 42 in identical runs (measured 19 on master 9d9a52619, 18 on c7fd30f61, 16 by the lead): quark:arrow_explosive
+# kills neighbours (quark:foxhound, quark:stoneling "KILLED, damage explosion") and botania:vine_ball discards itself when it finds no target.
+# tc4 has the same kind of noise (33..35 alive of 50: eldritch crab, firebat, mind spider, tiny taintacle "KILLED, damage mob" by neighbouring
+# hostile mobs) but keeps a floor in its baseline (entities_alive_min 31), which already covers it. entities_failed / entities_not_spawned stay strict.
+SUITE_SLACK = {"smoke-small1122": {"entities_alive": 3}}
+# a suite whose count spreads more than that between identical runs (projectiles that may or may not hit the arena wall, mobs that may or may
+# not kill a neighbour) keeps a floor in its baseline: "<metric>_min", the lowest count of several runs. With a floor only a count below it
+# is a regression, and "--update" keeps the floor (one run cannot measure a spread)
+FLOORS = ["entities_alive"]
 # the diagnostics ledgers (LEDGER SUMMARY line of core/degraded/LedgerSummary): distinct keys per heading; more keys than the baseline is
 # a regression past a small slack (stub hits and swallowed failures depend a little on tick timing); miss_name and miss_reflection are
 # recorded but not compared (mods probe for absent names on purpose)
 LEDGERS = ["swallowed", "stub_hit", "miss_reflection", "miss_class", "miss_name", "event_never_posted", "packet_dropped", "gen_dropped",
            "gen_tile_lost", "gen_entity_rejected", "render_empty", "render_texture", "model_empty", "shader"]
-LEDGER_BAD = ["ledger_" + n for n in LEDGERS if n not in ("miss_reflection", "miss_name")]
+LEDGER_BAD = ["ledger_" + n for n in LEDGERS if n not in ("miss_reflection", "miss_name")] + ["ledger_event_never_posted_pairs"]
+# ledger_event_never_posted_pairs: the (mod, event) pairs of the end-of-session logs/legacyconnector-degraded.txt, when the run wrote one. The
+# summary line is written when the self test ends, before the session's last events (saves, shutdown, the last chunk loads) are posted, so
+# its event_never_posted key count moves between identical runs (85, 91, 97 on one mod set), while the final file lists the same pairs every
+# time. Both are measured; a suite's baseline compares the keys it holds, and "--update" stores the pairs without the summary count, so
+# old baselines keep comparing the summary count until their next update.
+NEVER_POSTED_HEADING = re.compile(r"^    legacy event with subscribers that the layer never posted: (\d+) distinct")
 COLUMNS = ["b173_mods_constructed", "b173_blocks", "b173_callbacks_failed", "b173_tests_failed", "mods_failed", "mods_failed_1201", "mods_loaded_1201", "blocks_placed", "blocks_ok", "blocks_problems", "entities_alive", "entities_failed", "entities_not_spawned",
            "silent_failed", "placement_placed", "placement_total", "content_items", "content_blocks", "content_entities",
            "crash_reports", "verify_errors", "real_level_sites", "mixins_applied", "mixins_not_applied", "launcher_fatal", "server_done", "reached_selftest",
@@ -58,7 +74,7 @@ PATTERNS = [
 ]
 
 
-def parse_log(text, crash_dir=None):
+def parse_log(text, crash_dir=None, degraded_text=None):
     m = {}
     compiled = [(re.compile(p), g) for p, g in PATTERNS]
     for line in text.splitlines():
@@ -93,7 +109,35 @@ def parse_log(text, crash_dir=None):
     if crash_dir and os.path.isdir(crash_dir):
         n = len([f for f in os.listdir(crash_dir) if os.path.isfile(os.path.join(crash_dir, f))])
     m["crash_reports"] = n
+    never = never_posted_pairs(degraded_text, text)
+    if never is not None:
+        m["ledger_event_never_posted_pairs"] = never
     return m
+
+
+def baseline_entry(metrics):
+    """What "--update" stores for a run: its metrics, without the summary's never-posted count once the stable pair count was measured."""
+    out = dict(metrics)
+    if "ledger_event_never_posted_pairs" in out:
+        out.pop("ledger_event_never_posted", None)
+    return out
+
+
+def never_posted_pairs(degraded_text, log_text=""):
+    """Distinct (mod, event) pairs subscribed and never posted, from the end-of-session degraded file (sum of its per-mod headings); None when
+    there is no file or it was written before this log began (a leftover of an earlier run in the same folder)."""
+    if not degraded_text:
+        return None
+    written = re.search(r"\(written (\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\)", degraded_text)
+    began = re.search(r"\[(\d\d)([A-Z][a-z]{2})(\d{4}) (\d\d):(\d\d):(\d\d)", log_text or "")
+    if written and began:
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        if began.group(2) in months:
+            w = tuple(int(x) for x in written.groups())
+            b = (int(began.group(3)), months.index(began.group(2)) + 1, int(began.group(1))) + tuple(int(began.group(i)) for i in (4, 5, 6))
+            if w < b:
+                return None
+    return sum(int(h.group(1)) for h in (NEVER_POSTED_HEADING.match(l) for l in degraded_text.splitlines()) if h)
 
 
 def failed_mods_1201(text):
@@ -122,8 +166,27 @@ def failed_mods_1201(text):
     return out
 
 
-def compare(baseline, metrics):
-    """baseline: {metric: value} or None. Returns (status, [regression strings])."""
+def unstable_metrics(suite, suites_dir=None):
+    """Metrics a suite file exempts from the comparison: lines '# unstable: <metric> - <reason>' (the reason is required). The value is still
+    measured and printed; every other metric of the suite is compared as usual."""
+    d = suites_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), "suites")
+    out = set()
+    try:
+        with open(os.path.join(d, suite + ".txt"), encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"#\s*unstable:\s*([a-z0-9_]+)\s*(?:-|\u2014)\s*\S", line)
+                if m:
+                    out.add(m.group(1))
+    except OSError:
+        pass
+    return out
+
+
+def compare(baseline, metrics, unstable=(), suite=None):
+    """baseline: {metric: value} or None. Returns (status, [regression strings]). Metrics in unstable are not compared."""
+    if unstable:
+        baseline = None if baseline is None else {k: v for k, v in baseline.items() if k not in unstable}
+        metrics = {k: v for k, v in metrics.items() if k not in unstable}
     regs = []
     if not metrics.get("reached_selftest"):
         regs.append("reached_selftest: baseline %s, measured 0" % (baseline or {}).get("reached_selftest", 1))
@@ -142,7 +205,11 @@ def compare(baseline, metrics):
         if k == "reached_selftest" or k not in baseline:
             continue
         b, v = baseline[k], metrics.get(k, 0)
-        if v < b * (1 - TOLERANCES.get(k, TOLERANCE)) and b - v > ABS_SLACK.get(k, 0):
+        if k in FLOORS and k + "_min" in baseline:
+            if v < baseline[k + "_min"]:
+                regs.append("%s: floor %s (baseline %s), measured %s" % (k, baseline[k + "_min"], b, v))
+            continue
+        if v < b * (1 - TOLERANCES.get(k, TOLERANCE)) and b - v > max(ABS_SLACK.get(k, 0), SUITE_SLACK.get(suite, {}).get(k, 0)):
             regs.append("%s: baseline %s, measured %s" % (k, b, v))
     return ("FAIL" if regs else "PASS"), regs
 
@@ -222,11 +289,15 @@ def main(argv):
     if len(argv) >= 3 and argv[1] == "parse":
         with open(argv[2], encoding="utf-8", errors="replace") as f:
             text = f.read()
-        print(json.dumps(parse_log(text, argv[3] if len(argv) > 3 else None), indent=1, sort_keys=True))
+        degraded = None
+        if len(argv) > 4 and os.path.isfile(argv[4]):
+            with open(argv[4], encoding="utf-8", errors="replace") as f:
+                degraded = f.read()
+        print(json.dumps(parse_log(text, argv[3] if len(argv) > 3 else None, degraded), indent=1, sort_keys=True))
         return 0
     if len(argv) >= 5 and argv[1] == "compare":
         base = load(argv[2], {}).get(argv[3])
-        status, regs = compare(base, load(argv[4], {}))
+        status, regs = compare(base, load(argv[4], {}), unstable_metrics(argv[3]), argv[3])
         print(json.dumps({"status": status, "regressions": regs}))
         return 0
     if len(argv) >= 6 and argv[1] == "result-write":
@@ -272,20 +343,24 @@ def main(argv):
         rows = []
         for r in results:
             if r.get("setup"):
-                rows.append({"suite": r["suite"], "status": "SETUP", "note": "ambiguous jar pick for: " + r["setup"] + " (see build/devtools/verify-" + r["suite"] + "-jars.txt)"})
+                rows.append({"suite": r["suite"], "status": "SETUP", "note": "ambiguous or drifted jar pick for: " + r["setup"] + " (see build/devtools/verify-" + r["suite"] + "-jars.txt)"})
                 continue
             if r.get("skipped"):
                 rows.append({"suite": r["suite"], "status": "SKIP", "note": "missing jar: " + r["skipped"]})
                 continue
             if update and r["metrics"].get("reached_selftest"):
-                base[r["suite"]] = dict(r["metrics"])
+                floors = {k + "_min": base[r["suite"]][k + "_min"] for k in FLOORS if k + "_min" in base.get(r["suite"], {})}
+                base[r["suite"]] = dict(baseline_entry(r["metrics"]), **floors)
                 rows.append({"suite": r["suite"], "status": "PASS", "metrics": r["metrics"], "regressions": [], "note": "baseline updated"})
                 continue
-            status, regs = compare(base.get(r["suite"]), r["metrics"])
+            unstable = unstable_metrics(r["suite"])
+            status, regs = compare(base.get(r["suite"]), r["metrics"], unstable, r["suite"])
             if r.get("note"):
                 regs = regs + [r["note"]]
                 status = "FAIL"
-            rows.append({"suite": r["suite"], "status": status, "metrics": r["metrics"], "regressions": regs})
+            seen = ", ".join("%s %s" % (k, r["metrics"][k]) for k in sorted(unstable) if k in r["metrics"])
+            rows.append({"suite": r["suite"], "status": status, "metrics": r["metrics"], "regressions": regs,
+                         "note": ("measured, not compared (unstable): " + seen) if seen else None})
         if update:
             with open(baseline_path, "w", encoding="utf-8") as f:
                 json.dump(base, f, indent=1, sort_keys=True)

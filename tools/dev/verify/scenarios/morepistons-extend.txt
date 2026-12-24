@@ -1,0 +1,24 @@
+# More Pistons 1.5.0 for 1.6.4 (#669): each piston of the mod, placed facing down (legacy metadata 0) in the air and powered by a redstone block
+# above it, extends (its rods and head below it, no moving block left over: the mod's own tile entity at the moving block runs its move) and
+# retracts when the power goes; its tile renderer, told of the world as in 1.7.10 (onWorldChange), draws the moving rods without failing; the heads draw with the vanilla piston icons, as 1.7.10's BlockPistonExtension.getIcon gave them.
+mods: 1.6.4 More_Pistons-1.5.0
+mods: 1.6.4 GollumCoreLib-1.0.0
+cmd /gamemode creative
+cmd /fill -12 -58 -2 92 -40 2 minecraft:air
+cmd /tp @s 0.5 -52 8.5 180 0
+wait 40
+expect ids=.*morepistons.* :: (function(){var BR=Java.type("net.minecraft.core.registries.BuiltInRegistries");var o=[];BR.BLOCK.keySet().forEach(function(k){if(String(k).indexOf("morepiston")>=0)o.push(String(k));});var r="ids="+o.join(",");log.info(r);return r;})()
+expect placed=.* :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var BR=Java.type("net.minecraft.core.registries.BuiltInRegistries");var l=server.overworld();var ids=[];BR.BLOCK.keySet().forEach(function(k){var s=String(k);if(s.indexOf("morepiston")>=0&&/piston/.test(s)&&!/extension|rod|moving|head/.test(s))ids.push(k);});ids.sort();var x=-10;var o=[];ids.forEach(function(k){l.setBlockAndUpdate(new BP(x,-45,0),BR.BLOCK.get(k).defaultBlockState());o.push(String(k)+"@"+x);x+=2;});l.setBlockAndUpdate(new BP(x,-45,0),Java.type("net.minecraft.world.level.block.Blocks").PISTON.defaultBlockState().setValue(Java.type("net.minecraft.world.level.block.state.properties.BlockStateProperties").FACING,Java.type("net.minecraft.core.Direction").DOWN));o.push("vanilla@"+x);r="placed="+o.join(",");});log.info(r);return r;})()
+wait 20
+shot morepistons-placed
+expect powered=.* :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var B=Java.type("net.minecraft.world.level.block.Blocks");var l=server.overworld();for(var x=-10;x<=92;x+=2){if(!l.getBlockState(new BP(x,-45,0)).isAir())l.setBlockAndUpdate(new BP(x,-44,0),B.REDSTONE_BLOCK.defaultBlockState());}r="powered=ok";});log.info(r);return r;})()
+wait 60
+expect ^below=(?!.*moving_piston).*morepistonsextension :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var l=server.overworld();var o=[];for(var x=-10;x<=92;x+=2){var st=l.getBlockState(new BP(x,-45,0));if(st.isAir())continue;var col=[];for(var y=-46;y>=-54;y--){var b=l.getBlockState(new BP(x,y,0));if(b.isAir())continue;col.push((-45-y)+":"+String(b.getBlock().builtInRegistryHolder().key().location()).replace(/^.*:/,"")+"/"+b);}var be=l.getBlockEntity(new BP(x,-45,0));o.push(x+" "+String(st.getBlock().builtInRegistryHolder().key().location())+" "+st+" be="+(be==null?"-":be.getClass().getSimpleName())+" below=["+col.join(" ")+"]");}r="below="+o.join(" | ");});log.info(r);return r;})()
+shot morepistons-extended
+expect ^retracting :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var B=Java.type("net.minecraft.world.level.block.Blocks");var l=server.overworld();for(var x=-10;x<=92;x+=2){l.setBlockAndUpdate(new BP(x,-44,0),B.AIR.defaultBlockState());}});return "retracting";})()
+wait 60
+expect ^retracted left=0 :: (function(){var r="";server.executeBlocking(function(){var BP=Java.type("net.minecraft.core.BlockPos");var l=server.overworld();var left=[];for(var x=-10;x<=92;x+=2){for(var y=-46;y>=-54;y--){var b=l.getBlockState(new BP(x,y,0));var id=String(b.getBlock().builtInRegistryHolder().key().location());if(/morepistonsrod|morepistonsextension|moving_piston|piston_head/.test(id))left.push(x+":"+(-45-y)+":"+id.replace(/^.*:/,""));}}r="retracted left="+left.length+" "+left.slice(0,12).join(",");});log.info(r);return r;})()
+shot morepistons-retracted
+logabsent Legacy renderer .* failed
+logabsent Exception.*morepistons
+logabsent BlockMorePistonsExtension (returned null|has no icon)

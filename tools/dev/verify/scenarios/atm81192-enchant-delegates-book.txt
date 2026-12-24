@@ -1,0 +1,23 @@
+# 1.19.2 mods that change what every item answers for its enchantments, and a book screen hook:
+#  - a mod rewriting the defaults of Forge's IForgeItem.getEnchantmentLevel / getAllEnchantments (a "gold tools have Fortune" tweak): NeoForge
+#    1.21.1 asks through its enchantment level event, where the layer runs the mod's own delegate (LegacyEnchantLevelHooks): a golden pickaxe
+#    reports the baked Fortune level for one enchantment and in the whole set, an iron pickaxe reports none;
+#  - a written book whose tag marks it as written in antique ink: the mod's mixin of the written book access moves onto 1.21.1's BookAccess record
+#    (constructor work run where fromItem makes it), so the record the screen shows carries the ink flag; the mod's screen hook after the page
+#    texture bind moves to just before 1.21.1's draws, which take the texture it binds (page and arrow buttons in the tattered look), and the
+#    page buttons get the flag. The shot shows the tattered page.
+# Run: SEARCH_EXTRA=<atm8 pack mods folder> tools/dev/verify-client.sh atm81192-enchant-delegates-book
+mods: 1.19.2 Quark-3.4
+mods: 1.19.2 AutoRegLib-1.8.2
+mods: 1.19.2 supplementaries-1.19.2
+mods: 1.19.2 moonlight-1.19.2
+world: minecraft:flat
+wait 60
+expect ^GOLD fortune=[1-9] helper=[1-9] all=[1-9] iron=0$ :: (function(){var out='not run';server.executeBlocking(function(){try{var RK=Java.type('net.minecraft.core.registries.Registries');var E=Java.type('net.minecraft.world.item.enchantment.Enchantments');var EH=Java.type('net.minecraft.world.item.enchantment.EnchantmentHelper');var IS=Java.type('net.minecraft.world.item.ItemStack');var I=Java.type('net.minecraft.world.item.Items');var reg=server.registryAccess().registryOrThrow(RK.ENCHANTMENT);var f=reg.getHolderOrThrow(E.FORTUNE);var gold=new IS(I.GOLDEN_PICKAXE);var all=gold.getAllEnchantments(server.registryAccess().lookupOrThrow(RK.ENCHANTMENT));out='GOLD fortune='+gold.getEnchantmentLevel(f)+' helper='+EH.getItemEnchantmentLevel(f,gold)+' all='+all.getLevel(f)+' iron='+new IS(I.IRON_PICKAXE).getEnchantmentLevel(f);}catch(e){out='GOLD error '+e;}});log.info('SCENARIO '+out);return out;})()
+cmd /give @s written_book[written_book_content={title:"Old Notes",author:"Dev",pages:['"Written in antique ink."']},custom_data={AntiqueInk:1b}] 1
+wait 5
+expect ^BOOK open=true antique=true access=true$ :: (function(){var out='not run';try{var BVS=Java.type('net.minecraft.client.gui.screens.inventory.BookViewScreen');var stack=mc.player.getInventory().getItem(0);if(stack.isEmpty())throw 'no book in slot 0';var H=Java.type('net.mehvahdjukaar.supplementaries.common.misc.AntiqueInkHelper');var P=Java.type('net.mehvahdjukaar.supplementaries.api.IAntiqueTextProvider');var acc=BVS.BookAccess.fromItem(stack);mc.setScreen(new BVS(acc));out='BOOK open='+(mc.screen instanceof BVS)+' antique='+H.hasAntiqueInk(stack)+' access='+(P.class.isInstance(acc)&&acc.hasAntiqueInk());}catch(e){out='BOOK error '+e;}log.info('SCENARIO '+out);return out;})()
+wait 20
+expect ^PAGES forward=true back=true$ :: (function(){var out='not run';try{var BVS=Java.type('net.minecraft.client.gui.screens.inventory.BookViewScreen');var P=Java.type('net.mehvahdjukaar.supplementaries.api.IAntiqueTextProvider');var f=BVS.class.getDeclaredField('forwardButton');f.setAccessible(true);var b=BVS.class.getDeclaredField('backButton');b.setAccessible(true);var fw=f.get(mc.screen),bk=b.get(mc.screen);out='PAGES forward='+(P.class.isInstance(fw)&&fw.hasAntiqueInk())+' back='+(P.class.isInstance(bk)&&bk.hasAntiqueInk());}catch(e){out='PAGES error '+e;}log.info('SCENARIO '+out);return out;})()
+shot supplementaries-antique-book
+logabsent (?i)(Exception|Error).*(BookViewScreen|WrittenBookAccess|PageButton|AntiqueInk|ForgeItemDelegate|EnchantLevels)

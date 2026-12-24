@@ -1,6 +1,5 @@
 # Renamed methods and fields (owner TAB name TAB descriptor (fields: ':' + descriptor) TAB new name TAB provenance); gen rows are replaced on every run,
 # hand rows win.
-com/mojang/blaze3d/audio/Library	NUM_OPEN_DEVICE_RETRIES	:I	NO_DEVICE	gen
 com/mojang/blaze3d/audio/Library	device	:J	currentDevice	gen
 com/mojang/realmsclient/client/RealmsError	create	(Ljava/lang/String;)Lcom/mojang/realmsclient/client/RealmsError;	parse	gen
 net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	isHoveredOrFocused	gen
@@ -21,7 +20,6 @@ net/minecraft/network/protocol/game/ClientboundLoginPacket	getDimension	()Lnet/m
 net/minecraft/network/protocol/game/ClientboundLoginPacket	getSeed	()J	seed	gen
 net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getChatVisibility	()Lnet/minecraft/world/entity/player/ChatVisiblity;	chatVisibility	gen
 net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getMainHand	()Lnet/minecraft/world/entity/HumanoidArm;	mainHand	gen
-net/minecraft/server/level/ChunkMap	noPlayersCloseForSpawning	(Lnet/minecraft/world/level/ChunkPos;)Z	anyPlayerCloseEnoughForSpawning	gen
 net/minecraft/tags/Tag$BuilderEntry	getEntry	()Lnet/minecraft/tags/Tag$Entry;	entry	gen
 net/minecraft/tags/Tag$BuilderEntry	getSource	()Ljava/lang/String;	source	gen
 net/minecraft/world/entity/ai/behavior/AnimalPanic	PANIC_DISTANCE_HORIZANTAL	:I	PANIC_DISTANCE_HORIZONTAL	gen
@@ -43,3 +41,6 @@ net/minecraft/world/level/levelgen/structure/BoundingBox	inflate	(I)Lnet/minecra
 net/minecraft/world/level/storage/LevelSummary	requiresConversion	:Z	requiresManualConversion	gen
 # 1.18 BlockStateParser.getTag() answers a TagKey; the 1.16/1.17 one (a ResourceLocation) is the stand-in's getTagId (v1_19_2/migrate/BlockStateParser1192)
 net/minecraft/commands/arguments/blocks/BlockStateParser	getTag	()Lnet/minecraft/resources/ResourceLocation;	getTagId	hand
+# worldgen gaps of 2026-12-17: berry bush features renamed in 1.18
+net/minecraft/data/worldgen/BiomeDefaultFeatures	addSparseBerryBushes	(Lnet/minecraft/world/level/biome/BiomeGenerationSettings$Builder;)V	addRareBerryBushes	hand
+net/minecraft/data/worldgen/BiomeDefaultFeatures	addBerryBushes	(Lnet/minecraft/world/level/biome/BiomeGenerationSettings$Builder;)V	addCommonBerryBushes	hand

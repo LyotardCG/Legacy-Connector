@@ -74,7 +74,7 @@ public final class OriginalInventoryScreenB173 {
         }catch(IllegalAccessException error){throw new IllegalStateException(error);}
         book=found;
         if(book!=null){bookBeforeX=bookAppliedX=book.getX();bookBeforeY=bookAppliedY=book.getY();}
-        minecraft.world=view.world;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,view);
+        legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,view.world);legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,view);
         try(var context=legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$context(view.world,view)){
             gui.init(minecraft,screen.width,screen.height);
         }
@@ -230,7 +230,7 @@ public final class OriginalInventoryScreenB173 {
         int centerX=(screen.width-gui.mcc$backgroundWidth())/2,centerY=(screen.height-gui.mcc$backgroundHeight())/2;
         int dx=screen.getGuiLeft()-centerX,dy=screen.getGuiTop()-centerY;
         var view=PlayerViewB173.of(Minecraft.getInstance().player);
-        gui.width=screen.width;gui.height=screen.height;minecraft.world=view.world;
+        gui.width=screen.width;gui.height=screen.height;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,view.world);
         legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,view);
         // A separate pose stack contains even an original renderer that fails before balancing GL push/pop.
         GuiGraphics originalGraphics=new GuiGraphics(Minecraft.getInstance(),g.bufferSource());

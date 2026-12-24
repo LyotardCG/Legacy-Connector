@@ -99,6 +99,7 @@ public final class LegacyConnectorForge {
         org.kylepitcock.legacyconnector.core.DirectMemoryGuard.start();
         org.kylepitcock.legacyconnector.core.LegacyLogFilter.install();
         org.kylepitcock.legacyconnector.core.EntityCensus.register();
+        org.kylepitcock.legacyconnector.core.RecipeSyncGuard.register();
         org.kylepitcock.legacyconnector.core.problems.LegacyProblems.register(modBus);
         org.kylepitcock.legacyconnector.core.LegacyCrashInfo.register();
         org.kylepitcock.legacyconnector.core.SelfTestWatchdogGuard.register();
@@ -125,7 +126,6 @@ public final class LegacyConnectorForge {
         BIOME_SOURCES.register(modBus);
         STRUCTURE_TYPES.register(modBus);
         STRUCTURE_PIECES.register(modBus);
-        org.kylepitcock.legacyconnector.core.SilentFailureChecks.register();
         // vanilla's trigger map is a plain registry on 1.20.1 (no TRIGGER_TYPE registry)
         net.minecraft.advancements.CriteriaTriggers.register(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyTrigger1122.INSTANCE);
         modBus.addListener(org.kylepitcock.legacyconnector.core.worldgen.BiomePlacement::onCommonSetup);

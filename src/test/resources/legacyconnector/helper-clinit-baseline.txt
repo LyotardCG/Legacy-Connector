@@ -1,0 +1,71 @@
+# Layer helpers whose static initialiser touched a Minecraft class when HelperStaticInitTest came in (2026-12-21). May only shrink:
+# fix one (build the value on first use) and delete its line. Not listed: helpers that only read ResourceLocation, ResourceKey or Registries
+# (loaded before any mod) and helpers that extend a Minecraft class (the test skips both).
+# Reviewed 2026-12-21: the private caches of blocks, direction-like enums and codecs were moved into holder classes. What reads Blocks, Direction
+# or Heightmap.Types here are stand-ins whose public constants mirror the original class's own (SurfaceBuilder1165 and its badlands builder,
+# OrePredicates1171, FeaturesDecorators1171, HeightmapConfiguration1171, ContextKeys): mods read them where they read the original's.
+org/kylepitcock/legacyconnector/v1_16_5/client/Atlases1165
+org/kylepitcock/legacyconnector/v1_16_5/client/BlockRender1165
+org/kylepitcock/legacyconnector/v1_16_5/client/LevelRender1165
+org/kylepitcock/legacyconnector/v1_16_5/client/NarratorChatListener1165
+org/kylepitcock/legacyconnector/v1_16_5/client/Particles1165
+org/kylepitcock/legacyconnector/v1_16_5/client/RemovedFields1165
+org/kylepitcock/legacyconnector/v1_16_5/client/Renderers1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/BadlandsSurfaceBuilder1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Entities1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/EntityAi1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Fields1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/GrowingPlant1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Mineshaft1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/PackFiles1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Palettes1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Pathing1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/RenderTypes1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/ServerLevels1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Spawner1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165
+org/kylepitcock/legacyconnector/v1_16_5/migrate/Variants1165
+org/kylepitcock/legacyconnector/v1_16_5/permission/context/ContextKeys
+org/kylepitcock/legacyconnector/v1_16_5/world/Carvers1165
+org/kylepitcock/legacyconnector/v1_16_5/world/Features1165
+org/kylepitcock/legacyconnector/v1_16_5/world/ForestFlowerProvider1165
+org/kylepitcock/legacyconnector/v1_16_5/world/NoiseSettings1165
+org/kylepitcock/legacyconnector/v1_16_5/world/Registries1165
+org/kylepitcock/legacyconnector/v1_17_1/migrate/StaticTagHelper1171
+org/kylepitcock/legacyconnector/v1_17_1/world/ConfiguredDecorator1171
+org/kylepitcock/legacyconnector/v1_17_1/world/FeaturesDecorators1171
+org/kylepitcock/legacyconnector/v1_17_1/world/HeightmapConfiguration1171
+org/kylepitcock/legacyconnector/v1_17_1/world/OrePredicates1171
+org/kylepitcock/legacyconnector/v1_17_1/world/RangeDecoratorConfiguration1171
+org/kylepitcock/legacyconnector/v1_18_2/migrate/Arguments1182
+org/kylepitcock/legacyconnector/v1_18_2/migrate/ItemParser1182
+org/kylepitcock/legacyconnector/v1_18_2/migrate/Members1182
+org/kylepitcock/legacyconnector/v1_18_2/migrate/Villagers1182
+org/kylepitcock/legacyconnector/v1_18_2/migrate/WorldMembers1182
+org/kylepitcock/legacyconnector/v1_18_2/world/Noise1182
+org/kylepitcock/legacyconnector/v1_18_2/world/structure/NoiseEffect1182
+org/kylepitcock/legacyconnector/v1_19_2/migrate/Atlases1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/Blocks1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/ClientGaps1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/Damage1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/EntityLoot1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/Foliage1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/HolderSets1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyCreativeModeTab1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyLootContextBuilder1192
+org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyMaterial1192
+org/kylepitcock/legacyconnector/v1_20_1/migrate/AbstractGaps1201
+org/kylepitcock/legacyconnector/v1_20_1/migrate/AmbientOcclusionClient1201
+org/kylepitcock/legacyconnector/v1_20_1/migrate/ApiCompat
+org/kylepitcock/legacyconnector/v1_20_1/migrate/BlueprintCompat$CauldronInteraction
+org/kylepitcock/legacyconnector/v1_20_1/migrate/EntityCompat
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEntryPointSource
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPotionUtils
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LootCompat
+org/kylepitcock/legacyconnector/v1_20_1/migrate/MigrateContext
+org/kylepitcock/legacyconnector/v1_20_1/migrate/Round17Compat
+org/kylepitcock/legacyconnector/v1_20_1/migrate/ShadowFields1201
+org/kylepitcock/legacyconnector/v1_20_1/migrate/VanillaPackets1201
+org/kylepitcock/legacyconnector/v1_20_1/migrate/VillagerTradeFields1201

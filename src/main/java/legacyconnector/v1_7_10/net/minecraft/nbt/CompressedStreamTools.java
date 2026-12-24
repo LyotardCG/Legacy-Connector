@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import org.kylepitcock.legacyconnector.core.network.PeerNbt;
 
 /** NBT file/stream IO (the format did not change between 1.7.10 and 1.21). */
 public class CompressedStreamTools {
@@ -61,16 +62,19 @@ public class CompressedStreamTools {
     }
 
     public static NBTTagCompound decompress(byte[] data, NBTSizeTracker tracker) throws IOException {
-        return decompress(data);
+        if (tracker == null) return decompress(data);
+        return new NBTTagCompound(PeerNbt.readCompressed(data, bytes -> tracker.func_152450_a(bytes * 8L), tracker.mcc$max()));
     }
 
+    /** The bytes read are charged to the tracker, which refuses a tag over its limit. */
     public static NBTTagCompound read(DataInput in, NBTSizeTracker tracker) throws IOException {
-        return read(in);
+        if (tracker == null) return read(in);
+        return new NBTTagCompound(PeerNbt.read(in, bytes -> tracker.func_152450_a(bytes * 8L), tracker.mcc$max()));
     }
 
     /** 1.7.10's MCP mappings never named this one, so mods call it by its SRG name (DragonAPI's NBT files). */
     public static NBTTagCompound func_152456_a(DataInput in, NBTSizeTracker tracker) throws IOException {
-        return read(in);
+        return read(in, tracker);
     }
 
     public static NBTTagCompound readFromFile(File file, NBTSizeTracker tracker) throws IOException {

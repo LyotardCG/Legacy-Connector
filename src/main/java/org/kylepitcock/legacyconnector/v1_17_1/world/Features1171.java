@@ -17,8 +17,8 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 import net.minecraft.world.level.levelgen.placement.RarityFilter;
 import net.minecraft.world.level.levelgen.feature.WeightedPlacedFeature;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.Registries;
 import org.kylepitcock.legacyconnector.v1_19_2.migrate.Worldgen1192;
 
@@ -43,7 +43,11 @@ public final class Features1171 {
         features.register("random_patch_1171", () -> RandomPatchFeature1171.INSTANCE);
         features.register(modBus);
         Placements1171.register(modBus);
-        modBus.addListener((net.minecraftforge.registries.NewRegistryEvent e) -> e.register(DECORATORS));
+        modBus.addListener((net.neoforged.neoforge.registries.NewRegistryEvent e) -> {
+            e.register(DECORATORS);
+            e.register(BlockPlacerType1171.REGISTRY);
+        });
+        org.kylepitcock.legacyconnector.v1_16_5.world.Registries1165.register(modBus);
     }
 
     /**
@@ -53,16 +57,16 @@ public final class Features1171 {
     public static final net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<FeatureDecorator1171<?>>> DECORATOR_KEY =
             net.minecraft.resources.ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "decorator_1171"));
     private static final net.minecraft.core.Registry<FeatureDecorator1171<?>> DECORATORS =
-            new net.minecraftforge.registries.RegistryBuilder<>(DECORATOR_KEY).sync(false).create();
+            new net.neoforged.neoforge.registries.RegistryBuilder<>(DECORATOR_KEY).sync(false).create();
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry decorators() {
         return new legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistryWrapper(DECORATORS);
     }
 
-    /** 1.18 dropped {@code ParticleTypes.BARRIER} (the barrier icon is {@code BLOCK_MARKER} with a block state now, not a simple type): the nearest simple one. */
+    /** 1.18 dropped {@code ParticleTypes.BARRIER} (the barrier icon is {@code BLOCK_MARKER} with a block state now): the layer's barrier type ({@link BarrierParticle1171}). */
     public static net.minecraft.core.particles.SimpleParticleType barrierParticle() {
-        return net.minecraft.core.particles.ParticleTypes.SMOKE;
+        return BarrierParticle1171.barrier();
     }
 
     /** A 1.17 mushroom block's huge mushroom: none (1.17 grew only the vanilla red and brown ones, by block identity). */
@@ -85,6 +89,16 @@ public final class Features1171 {
     /** {@code feature.configured(config)}; a 1.17 random patch configuration given to the game's patch features runs 1.17's patch (RandomPatchFeature1171). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static ConfiguredFeature<?, ?> configured(Feature<?> feature, FeatureConfiguration config) {
+        feature = AbstractFlowerFeature1171.gameFeature(feature);
+        // 1.16's marker features and configurations of their own (NO_SURFACE_ORE, SimpleBlock with placement lists): Features1165
+        ConfiguredFeature<?, ?> legacy116 = org.kylepitcock.legacyconnector.v1_16_5.world.Features1165.configured(feature, config);
+        if (legacy116 != null) return legacy116;
+        // 1.16/1.17's lake took the fluid as a block state; 1.18's takes a fluid and a barrier provider (the barrier was stone)
+        if (feature == Feature.LAKE && config instanceof net.minecraft.world.level.levelgen.feature.configurations.BlockStateConfiguration state) {
+            return new ConfiguredFeature<>(Feature.LAKE, new net.minecraft.world.level.levelgen.feature.LakeFeature.Configuration(
+                    net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider.simple(state.state),
+                    net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider.simple(net.minecraft.world.level.block.Blocks.STONE)));
+        }
         if (config instanceof RandomPatchConfiguration1171 patch && (feature == Feature.RANDOM_PATCH || feature == Feature.FLOWER || feature == Feature.NO_BONEMEAL_FLOWER)) {
             return new ConfiguredFeature<>(RandomPatchFeature1171.INSTANCE, patch);
         }
@@ -161,6 +175,8 @@ public final class Features1171 {
     static Holder<PlacedFeature> placed(ConfiguredFeature<?, ?> feature, boolean biomeCheck) {
         // a feature whose mod class failed to load (null): refused here, where the mod adds it, not when a chunk places it
         if (feature == null || feature.feature() == null) throw new IllegalStateException("a configured feature without a feature (its class did not load)");
+        // made directly on the layer's 1.17 flower stand-in (new ConfiguredFeature(Feature.FLOWER, config)): the game's feature, which has a data form
+        if (AbstractFlowerFeature1171.gameFeature(feature.feature()) != feature.feature()) feature = configured(feature.feature(), feature.config());
         List<PlacementModifier> modifiers = new ArrayList<>();
         Holder<ConfiguredFeature<?, ?>> inner;
         if (feature.feature() == DecoratedFeature1171.INSTANCE && feature.config() instanceof DecoratedFeature1171.Config decorated) {
@@ -171,7 +187,7 @@ public final class Features1171 {
         }
         if (inner.value() == null || inner.value().feature() == null) throw new IllegalStateException("a decorated feature without a feature (its class did not load)");
         if (biomeCheck) modifiers.add(BiomeFilter.biome());
-        return Holder.direct(new PlacedFeature(inner, List.copyOf(modifiers)));
+        return Holder.direct(org.kylepitcock.legacyconnector.v1_16_5.world.TwinOres1165.adaptPlacedFeature(inner, modifiers));
     }
 
     /**
@@ -210,5 +226,15 @@ public final class Features1171 {
     /** {@code generation.addFeature(stepIndex, () -> configuredFeature)}. */
     public static BiomeGenerationSettings.Builder addFeature(BiomeGenerationSettings.PlainBuilder builder, int step, Supplier<?> feature) {
         return Worldgen1192.addFeature(builder, step, placed((ConfiguredFeature<?, ?>) feature.get()));
+    }
+
+    /** A mod's decorator by its registered id (null when none). */
+    public static FeatureDecorator1171<?> decorator(net.minecraft.resources.ResourceLocation id) {
+        return id == null ? null : DECORATORS.get(id);
+    }
+
+    /** The registered id of a mod's decorator (null when it is not registered). */
+    public static net.minecraft.resources.ResourceLocation decoratorId(FeatureDecorator1171<?> decorator) {
+        return decorator == null ? null : DECORATORS.getKey(decorator);
     }
 }

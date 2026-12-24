@@ -1,0 +1,81 @@
+package org.kylepitcock.legacyconnector.core.worldgen;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+
+/**
+ * Spawner data that vanilla's data fixer leaves in its pre-1.18 shape. 1.18 (data version 2831, {@code SpawnerDataFix}) wrapped a spawner's
+ * {@code SpawnData} in {@code {entity: ...}} and turned each {@code SpawnPotentials} entry {@code {Entity, Weight}} into {@code {data: {entity}, weight}}.
+ * The fix reads the spawned entity as a typed entity, which only knows vanilla's ids: a spawner of a mod's mob comes out of
+ * {@code DataFixTypes.STRUCTURE} unchanged (the rest of the template is upgraded), and 1.21.1's spawner then rejects its data ("Invalid SpawnData") and
+ * spawns nothing. Older mods' structure templates are full of such spawners (dungeons of their own mobs), so after the fixer this makes the same change
+ * to every spawner it left in the old shape. A spawner already in the new shape, or a template made for 1.18 or later, is not touched.
+ */
+public final class LegacySpawnerData {
+    /** The data version of 1.18's spawner data change (21w37a). */
+    public static final int SPAWNER_DATA_VERSION = 2831;
+
+    private LegacySpawnerData() {}
+
+    /**
+     * Completes the spawner data change in a structure template that the data fixer upgraded from {@code fromVersion}; changes the tag in place and
+     * answers it.
+     */
+    public static CompoundTag completeTemplate(CompoundTag fixed, int fromVersion) {
+        if (fixed == null || fromVersion >= SPAWNER_DATA_VERSION) return fixed;
+        ListTag blocks = fixed.getList("blocks", Tag.TAG_COMPOUND);
+        for (int i = 0; i < blocks.size(); i++) {
+            CompoundTag block = blocks.getCompound(i);
+            if (block.contains("nbt", Tag.TAG_COMPOUND)) completeSpawner(block.getCompound("nbt"));
+        }
+        ListTag entities = fixed.getList("entities", Tag.TAG_COMPOUND);
+        for (int i = 0; i < entities.size(); i++) {
+            CompoundTag entity = entities.getCompound(i);
+            if (entity.contains("nbt", Tag.TAG_COMPOUND)) completeSpawner(entity.getCompound("nbt"));   // spawner minecarts carry the same keys
+        }
+        return fixed;
+    }
+
+    /** One spawner's data (a block entity or a spawner minecart): the 1.18 shape, as {@code SpawnerDataFix} makes it. Answers whether it changed. */
+    public static boolean completeSpawner(CompoundTag spawner) {
+        boolean changed = false;
+        if (spawner.contains("SpawnData", Tag.TAG_COMPOUND)) {
+            CompoundTag data = spawner.getCompound("SpawnData");
+            if (!data.contains("entity") && data.contains("id", Tag.TAG_STRING)) {
+                CompoundTag wrapped = new CompoundTag();
+                wrapped.put("entity", data);
+                spawner.put("SpawnData", wrapped);
+                changed = true;
+            }
+        }
+        if (spawner.contains("SpawnPotentials", Tag.TAG_LIST)) {
+            ListTag potentials = spawner.getList("SpawnPotentials", Tag.TAG_COMPOUND);
+            ListTag out = new ListTag();
+            boolean old = false;
+            for (int i = 0; i < potentials.size(); i++) {
+                CompoundTag entry = potentials.getCompound(i);
+                if (entry.contains("data") || !entry.contains("Entity", Tag.TAG_COMPOUND)) {
+                    out.add(entry);
+                    continue;
+                }
+                old = true;
+                CompoundTag rest = entry.copy();
+                int weight = rest.contains("Weight", Tag.TAG_ANY_NUMERIC) ? rest.getInt("Weight") : 1;
+                CompoundTag entity = rest.getCompound("Entity");
+                rest.remove("Weight");
+                rest.remove("Entity");
+                rest.put("entity", entity);
+                CompoundTag fixedEntry = new CompoundTag();
+                fixedEntry.put("data", rest);
+                fixedEntry.putInt("weight", weight);
+                out.add(fixedEntry);
+            }
+            if (old) {
+                spawner.put("SpawnPotentials", out);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+}

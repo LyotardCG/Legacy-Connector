@@ -1,0 +1,18 @@
+# Call redirects of 1.8.9 jars (see ForwardRedirects; format and {S} as forward/1.11.2/call-redirects.tsv). Class names are the 1.12.2 ones (class-renames.tsv applies first); targets are in Redirects189.
+static	net/minecraft/item/ItemStack	loadItemStackFromNBT	(L{S}net/minecraft/nbt/NBTTagCompound;)L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	loadItemStackFromNBT
+static	net/minecraft/util/math/AxisAlignedBB	fromBounds	(DDDDDD)L{S}net/minecraft/util/math/AxisAlignedBB;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	fromBounds
+virtual	*	playSoundAtEntity	(L{S}net/minecraft/entity/Entity;Ljava/lang/String;FF)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	playSoundAtEntity
+virtual	*	playSoundEffect	(DDDLjava/lang/String;FF)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	playSoundEffect
+virtual	*	playSound	(Ljava/lang/String;FF)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	playSound
+virtual	*	markBlockForUpdate	(L{S}net/minecraft/util/math/BlockPos;)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	markBlockForUpdate
+virtual	*	swingItem	()V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	swingItem
+virtual	*	getEquipmentInSlot	(I)L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	getEquipmentInSlot
+virtual	*	getCurrentArmor	(I)L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	getCurrentArmor
+virtual	*	setCurrentItemOrArmor	(IL{S}net/minecraft/item/ItemStack;)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	setCurrentItemOrArmor
+virtual	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	getSubItems
+virtual	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	getSubBlocks
+static	net/minecraft/world/biome/Biome	getBiomeGenArray	()[L{S}net/minecraft/world/biome/Biome;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	getBiomeGenArray
+virtual	*	getRegistryName	()Ljava/lang/String;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	registryName
+static	net/minecraft/potion/PotionHelper	getPotionEffects	(IZ)Ljava/util/List;	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	potionEffects
+virtual	*	getMetadata	()I	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	itemMeta
+virtual	*	getItemDamage	()I	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	itemDamage

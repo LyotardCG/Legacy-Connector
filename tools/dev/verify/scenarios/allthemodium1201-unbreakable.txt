@@ -1,0 +1,9 @@
+# 1.20.1 Item.canBeDepleted(): Forge 1.20.1's default isDamageable(stack) answered it, and Allthemodium's alloy tools and allthemodium armor
+# override it to answer false (they never wear down). 1.21.1 dropped the method, so the overrides were never asked and the items took damage
+# like any other. A mark row (LegacyDepletable) lets ItemStack.isDamageableItem ask the override (LegacyDurability1201). Each item takes one
+# hurtAndBreak; the damage stays 0. Control: a vanilla iron sword is damageable and takes the point.
+mods: 1.20.1 allthemodium-1.20.1
+mods: 1.20.1 alltheores-1.20.1
+mods: 1.20.1 geckolib-forge-1.20.1
+wait 40
+expect ^DEPLETE AlloySword=false/0 AlloyAxe=false/0 AlloyPaxel=false/0 Allthemodium_Boots=false/0 iron=true/1$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var IS=Java.type('net.minecraft.world.item.ItemStack');var Con=Java.type('java.util.function.Consumer');function hit(it){var s=new IS(it);var d=s.isDamageableItem();s.hurtAndBreak(1,lv,null,new Con({accept:function(x){}}));return d+'/'+s.getDamageValue();}var want=['AlloySword','AlloyAxe','AlloyPaxel','Allthemodium_Boots'];var got={};var it=BR.ITEM.iterator();while(it.hasNext()){var i=it.next();var n=i.getClass().getSimpleName();if(BR.ITEM.getKey(i).getNamespace()=='allthemodium'&&want.indexOf(n)>=0&&got[n]==null)got[n]=hit(i);}var out='DEPLETE';for(var k=0;k<want.length;k++)out+=' '+want[k]+'='+got[want[k]];var Items=Java.type('net.minecraft.world.item.Items');return out+' iron='+hit(Items.IRON_SWORD);}catch(e){return 'ERR '+e;}}})).get()

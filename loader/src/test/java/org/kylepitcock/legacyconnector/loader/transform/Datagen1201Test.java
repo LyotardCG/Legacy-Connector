@@ -1,6 +1,7 @@
 package org.kylepitcock.legacyconnector.loader.transform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -68,7 +69,7 @@ class Datagen1201Test implements Opcodes {
 
     /**
      * A run-time method that fills a generated resource pack with vanilla's JSON model builders (GTCEu's renderer {@code reinitModels}: a
-     * {@code DelegatedModel} per item, {@code BlockModelGenerators.createSimpleBlock} per block) keeps its body; a recipe builder still empties a method.
+     * {@code DelegatedModel} per item, {@code BlockModelGenerators.createSimpleBlock} per block) keeps its body; a recipe provider still empties a method.
      */
     @Test
     void aMethodBuildingModelJsonAtRunTimeIsKept() {
@@ -82,12 +83,12 @@ class Datagen1201Test implements Opcodes {
         reinit.instructions.add(new MethodInsnNode(INVOKESTATIC, "m/pack/DynamicPack", "addItemModel", "()V", false));
         reinit.instructions.add(new InsnNode(RETURN));
         renderer.methods.add(reinit);
-        MethodNode recipes = method(renderer, ACC_PUBLIC | ACC_STATIC, "recipes", "()V", "net/minecraft/data/recipes/ShapedRecipeBuilder", "shaped");
+        MethodNode recipes = method(renderer, ACC_PUBLIC | ACC_STATIC, "recipes", "()V", "net/minecraft/data/recipes/RecipeProvider", "has");
 
         Datagen1201.apply(List.of(renderer));
 
         assertEquals(6, reinit.instructions.size(), "kept");
-        assertEquals(1, recipes.instructions.size(), "a recipe builder is still data generation");
+        assertEquals(1, recipes.instructions.size(), "a recipe provider is still data generation");
         assertTrue(Datagen1201.runtimeJsonBuilder("net/minecraft/data/models/blockstates/Variant"));
         assertTrue(!Datagen1201.runtimeJsonBuilder("net/minecraft/data/models/BlockModelGenerators"));
     }
@@ -99,7 +100,7 @@ class Datagen1201Test implements Opcodes {
         provider.fields.add(new FieldNode(ACC_PUBLIC | ACC_STATIC, "TAG", "Ljava/lang/String;", null, null));
         method(provider, ACC_PUBLIC, "<init>", "(Lnet/minecraft/data/PackOutput;)V", "net/minecraft/data/recipes/RecipeProvider", "<init>");
         method(provider, ACC_PUBLIC, "<init>", "()V", "net/minecraft/data/recipes/RecipeProvider", "<init>");
-        method(provider, ACC_PUBLIC, "buildRecipes", "(Ljava/util/function/Consumer;)V", "net/minecraft/data/recipes/ShapedRecipeBuilder", "shaped");
+        method(provider, ACC_PUBLIC, "buildRecipes", "(Ljava/util/function/Consumer;)V", "net/minecraft/data/recipes/RecipeProvider", "has");
         method(provider, ACC_PUBLIC | ACC_STATIC, "<clinit>", "()V", null, null);
 
         Datagen1201.Stats stats = Datagen1201.apply(List.of(provider));
@@ -211,6 +212,21 @@ class Datagen1201Test implements Opcodes {
         assertEquals("net/neoforged/neoforge/common/loot/LootModifier", modifier.superName);
     }
 
+    /** An enum in a package called datagen is a type of the mod used at run time (Supplementaries' wood types): its values() casts an array of the enum and stays. */
+    @Test
+    void enumValuesInDatagenPackageIsKept() {
+        ClassNode wood = cls("m/datagen/types/WoodTypes", "java/lang/Enum");
+        wood.access |= ACC_ENUM | ACC_FINAL;
+        MethodNode values = method(wood, ACC_PUBLIC | ACC_STATIC, "values", "()[Lm/datagen/types/WoodTypes;", null, null);
+        values.instructions.insert(new MethodInsnNode(INVOKEVIRTUAL, "[Lm/datagen/types/WoodTypes;", "clone", "()Ljava/lang/Object;", false));
+        ClassNode provider = cls("m/datagen/MyRecipes", "net/minecraft/data/recipes/RecipeProvider");
+        int before = values.instructions.size();
+
+        Datagen1201.apply(List.of(wood, provider));
+
+        assertEquals(before, values.instructions.size());
+    }
+
     @Test
     void runtimeRecipeInDatagenPackageIsKept() {
         ClassNode recipe = cls("m/datagen/custom/ClearRecipe", "net/minecraft/world/item/crafting/ShapelessRecipe");
@@ -228,7 +244,7 @@ class Datagen1201Test implements Opcodes {
     void gatherDataHandlerAndDatagenOnlyHelpersReturnImmediately() {
         ClassNode mod = cls("m/Mod", "java/lang/Object");
         MethodNode gather = method(mod, ACC_PUBLIC | ACC_STATIC, "gather", "(Lnet/neoforged/neoforge/data/event/GatherDataEvent;)V", "m/Foo", "bar");
-        MethodNode helper = method(mod, ACC_PUBLIC | ACC_STATIC, "helper", "()V", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
+        MethodNode helper = method(mod, ACC_PUBLIC | ACC_STATIC, "helper", "()V", "net/minecraft/data/recipes/RecipeProvider", "has");
         MethodNode normal = method(mod, ACC_PUBLIC | ACC_STATIC, "normal", "()V", "m/Foo", "bar");
 
         Datagen1201.Stats stats = Datagen1201.apply(List.of(mod));
@@ -249,10 +265,10 @@ class Datagen1201Test implements Opcodes {
     void anEmptiedBuilderStepReturnsItsBuilder() {
         ClassNode base = cls("m/AbstractBuilder", "java/lang/Object");
         ClassNode builder = cls("m/FluidBuilder", "m/AbstractBuilder");
-        MethodNode own = method(builder, ACC_PUBLIC, "defaultLang", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode inherited = method(builder, ACC_PUBLIC, "lang", "()Lm/AbstractBuilder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode other = method(builder, ACC_PUBLIC, "name", "()Ljava/lang/String;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode factory = method(builder, ACC_PUBLIC | ACC_STATIC, "make", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
+        MethodNode own = method(builder, ACC_PUBLIC, "defaultLang", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode inherited = method(builder, ACC_PUBLIC, "lang", "()Lm/AbstractBuilder;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode other = method(builder, ACC_PUBLIC, "name", "()Ljava/lang/String;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode factory = method(builder, ACC_PUBLIC | ACC_STATIC, "make", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/RecipeProvider", "has");
 
         Datagen1201.apply(List.of(base, builder));
 
@@ -268,10 +284,10 @@ class Datagen1201Test implements Opcodes {
         base.interfaces.add("m/Builder");
         ClassNode fluid = cls("m/FluidBuilder", "m/AbstractBuilder");
         // lang(...) records a lang provider callback: datagen only, but the chain continues on its result
-        MethodNode lang = method(base, ACC_PUBLIC, "lang", "(Ljava/lang/String;)Lm/AbstractBuilder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode setData = method(fluid, ACC_PUBLIC, "setData", "(Ljava/lang/String;)Lm/Builder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode other = method(fluid, ACC_PUBLIC, "provider", "()Ljava/lang/String;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
-        MethodNode stat = method(fluid, ACC_PUBLIC | ACC_STATIC, "make", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
+        MethodNode lang = method(base, ACC_PUBLIC, "lang", "(Ljava/lang/String;)Lm/AbstractBuilder;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode setData = method(fluid, ACC_PUBLIC, "setData", "(Ljava/lang/String;)Lm/Builder;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode other = method(fluid, ACC_PUBLIC, "provider", "()Ljava/lang/String;", "net/minecraft/data/recipes/RecipeProvider", "has");
+        MethodNode stat = method(fluid, ACC_PUBLIC | ACC_STATIC, "make", "()Lm/FluidBuilder;", "net/minecraft/data/recipes/RecipeProvider", "has");
 
         Datagen1201.apply(List.of(base, fluid));
 
@@ -297,20 +313,123 @@ class Datagen1201Test implements Opcodes {
         assertTrue(factory.instructions.contains(query));
     }
 
+    /**
+     * Vanilla's recipe builders are run-time API (a dynamic pack building a recipe per wood type keeps that code), but a static helper of a recipe provider
+     * that builds recipes is data generation: it calls the provider's own helpers, which the shell no longer has.
+     */
     @Test
-    void helpersUsingLootDataIdAreEmptiedWithDatagenOnlyMethods() {
-        ClassNode mod = cls("m/PalladiumLootDataHelper", "java/lang/Object");
+    void recipeBuildersAreDatagenOnlyInsideAProvider() {
+        ClassNode provider = cls("m/gen/Recipes", "net/minecraft/data/recipes/RecipeProvider");
+        MethodNode planks = method(provider, ACC_PROTECTED | ACC_STATIC, "planksFromLogs", "(Ljava/util/function/Consumer;)V",
+                "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
+        ClassNode dynamic = cls("m/pack/WoodRecipes", "java/lang/Object");
+        MethodNode similar = method(dynamic, ACC_PUBLIC | ACC_STATIC, "createSimilar", "(Ljava/util/function/Consumer;)V",
+                "net/minecraft/data/recipes/ShapelessRecipeBuilder", "shapeless");
+
+        Datagen1201.apply(List.of(provider, dynamic));
+
+        assertEquals(RETURN, planks.instructions.getFirst().getOpcode());
+        assertEquals(1, planks.instructions.size());
+        assertEquals(2, similar.instructions.size(), "kept");
+    }
+
+    /**
+     * The advancement builder is run-time API (guide books sync advancements as builders), but a provider's static helper that writes advancements with
+     * it is data generation; a 1.19 advancement tab ({@code Consumer<Consumer<Advancement>>}) is a data generation class.
+     */
+    @Test
+    void advancementsWrittenByAProviderOrATabAreDatagen() {
+        ClassNode provider = cls("m/gen/Advancements", "net/minecraft/data/advancements/AdvancementProvider");
+        MethodNode main = method(provider, ACC_PRIVATE | ACC_STATIC, "mainAdvancements", "(Ljava/util/function/Consumer;)V",
+                "net/minecraft/advancements/Advancement$Builder", "advancement");
+        ClassNode sync = cls("m/book/Sync", "java/lang/Object");
+        MethodNode read = method(sync, ACC_PUBLIC | ACC_STATIC, "read", "()V", "net/minecraft/advancements/Advancement$Builder", "advancement");
+        ClassNode tab = cls("m/data/Tab", "java/lang/Object");
+        tab.interfaces = new ArrayList<>(List.of("java/util/function/Consumer"));
+        tab.signature = "Ljava/lang/Object;Ljava/util/function/Consumer<Ljava/util/function/Consumer<Lnet/minecraft/advancements/AdvancementHolder;>;>;";
+        ClassNode plain = cls("m/misc/Listener", "java/lang/Object");
+        plain.interfaces = new ArrayList<>(List.of("java/util/function/Consumer"));
+        plain.signature = "Ljava/lang/Object;Ljava/util/function/Consumer<Ljava/lang/String;>;";
+
+        Datagen1201.apply(List.of(provider, sync));
+
+        assertEquals(1, main.instructions.size());
+        assertEquals(2, read.instructions.size(), "kept outside a provider");
+        assertTrue(Datagen1201.advancementTab(tab));
+        assertFalse(Datagen1201.advancementTab(plain));
+    }
+
+    /** A static accessor or lambda of a provider shell that calls one of the shell's instance methods (gone with the shell) is emptied too. */
+    @Test
+    void aShellsStaticAccessorToItsRemovedMethodsIsEmptied() {
+        ClassNode provider = cls("m/gen/Recipes", "net/minecraft/data/recipes/RecipeProvider");
+        method(provider, ACC_PRIVATE, "smithing", "()V", "m/Foo", "bar");
+        MethodNode access = new MethodNode(ACC_STATIC | ACC_SYNTHETIC, "access$000", "(Lm/gen/Recipes;)V", null, null);
+        access.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        access.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, "m/gen/Recipes", "smithing", "()V", false));
+        access.instructions.add(new InsnNode(RETURN));
+        provider.methods.add(access);
+        MethodNode constant = method(provider, ACC_PUBLIC | ACC_STATIC, "tag", "()V", "m/Foo", "bar");
+
+        Datagen1201.apply(List.of(provider));
+
+        assertEquals(1, access.instructions.size());
+        assertEquals(2, constant.instructions.size(), "a static helper that calls nothing of the shell is kept");
+    }
+
+    /**
+     * A vanilla recipe result (the layer's stand-in) is held and returned at run time (a dynamic pack), but a class extending one, or code making one with
+     * 1.20.1's constructor, is data generation.
+     */
+    @Test
+    void makingOrExtendingAVanillaRecipeResultIsDatagen() {
+        String result = "org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult";
+        ClassNode own = cls("m/recipes/ClearRecipeBuilder$Result", result);
+        ClassNode wrapper = cls("m/recipes/Wrapper", "java/lang/Object");
+        MethodNode make = new MethodNode(ACC_PUBLIC | ACC_STATIC, "make", "()Ljava/lang/Object;", null, null);
+        make.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(NEW, result));
+        make.instructions.add(new InsnNode(ARETURN));
+        wrapper.methods.add(make);
+        MethodNode hold = new MethodNode(ACC_PUBLIC | ACC_STATIC, "hold", "(Ljava/lang/Object;)Ljava/lang/Object;", null, null);
+        hold.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        hold.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(CHECKCAST, result));
+        hold.instructions.add(new InsnNode(ARETURN));
+        wrapper.methods.add(hold);
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(own, wrapper));
+
+        assertTrue(stats.shells.contains("m/recipes/ClearRecipeBuilder$Result"));
+        assertEquals(2, make.instructions.size(), "emptied: null returned");
+        assertEquals(ACONST_NULL, make.instructions.getFirst().getOpcode());
+        assertEquals(3, hold.instructions.size(), "kept");
+    }
+
+    /** A loot viewer reads which MISC entities still have a loot table from {@code EntityLootSubProvider.SPECIAL_LOOT_TABLE_TYPES}: kept. */
+    @Test
+    void readingTheSpecialLootEntityTypesIsKept() {
+        ClassNode mod = cls("m/MobTables", "java/lang/Object");
+        MethodNode check = new MethodNode(ACC_PRIVATE | ACC_STATIC, "isNonLiving", "(Lnet/minecraft/world/entity/EntityType;)Z", null, null);
+        check.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "net/minecraft/data/loot/EntityLootSubProvider", "SPECIAL_LOOT_TABLE_TYPES", "Ljava/util/Set;"));
+        check.instructions.add(new InsnNode(POP));
+        check.instructions.add(new InsnNode(ICONST_0));
+        check.instructions.add(new InsnNode(IRETURN));
+        mod.methods.add(check);
+
+        assertEquals(0, Datagen1201.apply(List.of(mod)).methods);
+        assertEquals(4, check.instructions.size());
+    }
+
+    /** 1.20.1's loot data key {@code LootDataId} is run-time API (the layer's stand-in): a helper using it is kept. */
+    @Test
+    void helpersUsingLootDataIdAreKept() {
+        ClassNode mod = cls("m/LootDataHelper", "java/lang/Object");
         MethodNode helper = method(mod, ACC_PUBLIC | ACC_STATIC, "validateLoot",
                 "(Ljava/lang/Object;)V", "net/minecraft/world/level/storage/loot/LootDataId", "toString");
-        MethodNode normal = method(mod, ACC_PUBLIC | ACC_STATIC, "normal", "()V", "m/Foo", "bar");
 
         Datagen1201.Stats stats = Datagen1201.apply(List.of(mod));
 
-        assertEquals(0, stats.classes);
-        assertEquals(1, stats.methods);
-        assertEquals(1, helper.instructions.size());
-        assertEquals(RETURN, helper.instructions.getFirst().getOpcode());
-        assertEquals(2, normal.instructions.size());
+        assertEquals(0, stats.methods);
+        assertEquals(2, helper.instructions.size());
     }
 
     @Test
@@ -556,6 +675,53 @@ class Datagen1201Test implements Opcodes {
         assertTrue(stats.emptied.contains("m/Registrate.lambda$gen$1(Ljava/lang/Object;)V"));
     }
 
+    /** Every method the pass takes away is recorded by class (each becomes a loss note): a shell's methods and a method emptied in a run-time class. */
+    @Test
+    void everyMethodTakenAwayIsRecordedForTheLossNotes() {
+        ClassNode provider = cls("m/data/Recipes", "net/minecraft/data/recipes/RecipeProvider");
+        method(provider, ACC_PUBLIC, "buildRecipes", "(Ljava/util/function/Consumer;)V", null, null);
+        ClassNode main = cls("m/Main", "java/lang/Object");
+        method(main, ACC_PUBLIC, "gather", "(Lnet/neoforged/neoforge/data/event/GatherDataEvent;)V", "m/Other", "run");
+        method(main, ACC_PUBLIC, "tick", "()V", "m/Other", "run");
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(provider, main));
+
+        assertTrue(stats.shelled.contains("m/data/Recipes"));
+        assertEquals(java.util.Set.of("buildRecipes"), stats.lost.get("m/data/Recipes"), "the shell's dropped method is recorded");
+        assertEquals(java.util.Set.of("gather [GatherDataEvent]"), stats.lost.get("m/Main"), "the emptied method is recorded with its cause, the run-time one is not");
+    }
+
+    /**
+     * Run-time uses of data generation packages keep their code: a value type (a renderer's model face rotation, a recipe book category), a constant of
+     * another mod's class in a datagen package (a block reading a tag key), the SNBT writer with the cache-less output.
+     */
+    @Test
+    void runTimeUsesOfDatagenPackagesAreKept() {
+        ClassNode renderer = cls("m/client/DigitRenderer", "java/lang/Object");
+        MethodNode render = method(renderer, ACC_PUBLIC | ACC_STATIC, "render", "()V", null, null);
+        render.instructions.insert(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "net/neoforged/neoforge/client/model/generators/ModelBuilder$FaceRotation",
+                "ZERO", "Lnet/neoforged/neoforge/client/model/generators/ModelBuilder$FaceRotation;"));
+        ClassNode block = cls("m/ChannelBlock", "java/lang/Object");
+        MethodNode use = method(block, ACC_PUBLIC, "use", "()V", null, null);
+        use.instructions.insert(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "o/lib/datagen/LibTags$Blocks", "CHANNELS", "Lnet/minecraft/tags/TagKey;"));
+        ClassNode export = cls("m/Templates", "java/lang/Object");
+        MethodNode write = method(export, ACC_PUBLIC, "exportTemplate", "()V", null, null);
+        write.instructions.insert(new MethodInsnNode(INVOKESTATIC, "net/minecraft/data/structures/NbtToSnbt", "writeSnbt",
+                "(Lnet/minecraft/data/CachedOutput;Ljava/nio/file/Path;Ljava/lang/String;)V", false));
+        write.instructions.insert(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "net/minecraft/data/CachedOutput", "NO_CACHE", "Lnet/minecraft/data/CachedOutput;"));
+        ClassNode recipes = cls("m/Recipes", "java/lang/Object");
+        MethodNode category = method(recipes, ACC_PUBLIC | ACC_STATIC, "category", "()Lnet/minecraft/data/recipes/RecipeCategory;", null, null);
+        category.instructions.clear();
+        category.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "net/minecraft/data/recipes/RecipeCategory", "MISC", "Lnet/minecraft/data/recipes/RecipeCategory;"));
+        category.instructions.add(new InsnNode(ARETURN));
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(renderer, block, export, recipes));
+
+        assertTrue(stats.lost.isEmpty(), "nothing taken away: " + stats.lost);
+        assertEquals(3, write.instructions.size());
+        assertEquals(2, category.instructions.size());
+    }
+
     /** A builder's build() that also fills a vanilla advancement builder but makes and returns the jar's own run-time object keeps its code. */
     @Test
     void aBuildMethodReturningTheJarsRunTimeObjectIsKept() {
@@ -585,6 +751,285 @@ class Datagen1201Test implements Opcodes {
         Datagen1201.apply(List.of(holder, builder, gen));
 
         assertTrue(build.instructions.size() > 2, "build() keeps its code");
-        assertEquals(2, save.instructions.size(), "a method that only touches the advancement builder is still emptied");
+        assertEquals(3, save.instructions.size(), "a method that only touches the advancement builder keeps its code: the builder is run-time API too (network form)");
+    }
+
+    /**
+     * A run-time method that uses a data generation value only after a null check (a mod's template lookup: the file helper when set, else the
+     * server's resources) keeps its body; one that uses it unguarded is still emptied (pack client run 37).
+     */
+    @Test
+    void aNullGuardedDataGenerationBranchKeepsTheMethod() {
+        String helper = "net/neoforged/neoforge/common/data/ExistingFileHelper";
+        ClassNode mgr = cls("m/TemplateManager", "java/lang/Object");
+        mgr.fields.add(new FieldNode(ACC_STATIC, "HELPER", "L" + helper + ";", null, null));
+        MethodNode guarded = new MethodNode(ACC_STATIC, "find", "()Ljava/lang/Object;", null, null);
+        org.objectweb.asm.tree.LabelNode server = new org.objectweb.asm.tree.LabelNode();
+        guarded.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "m/TemplateManager", "HELPER", "L" + helper + ";"));
+        guarded.instructions.add(new org.objectweb.asm.tree.JumpInsnNode(IFNULL, server));
+        guarded.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "m/TemplateManager", "HELPER", "L" + helper + ";"));
+        guarded.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, helper, "getResource", "()Ljava/lang/Object;", false));
+        guarded.instructions.add(new InsnNode(ARETURN));
+        guarded.instructions.add(server);
+        guarded.instructions.add(new MethodInsnNode(INVOKESTATIC, "m/Server", "resources", "()Ljava/lang/Object;", false));
+        guarded.instructions.add(new InsnNode(ARETURN));
+        mgr.methods.add(guarded);
+        MethodNode unguarded = new MethodNode(ACC_STATIC, "gen", "()Ljava/lang/Object;", null, null);
+        unguarded.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETSTATIC, "m/TemplateManager", "HELPER", "L" + helper + ";"));
+        unguarded.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, helper, "getResource", "()Ljava/lang/Object;", false));
+        unguarded.instructions.add(new InsnNode(ARETURN));
+        mgr.methods.add(unguarded);
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(mgr));
+
+        assertFalse(stats.emptied.contains("m/TemplateManager.find()Ljava/lang/Object;"), "the guarded run-time lookup stays");
+        boolean serverKept = false;
+        for (var in : guarded.instructions) if (in instanceof MethodInsnNode c && c.owner.equals("m/Server")) serverKept = true;
+        assertTrue(serverKept);
+        assertTrue(stats.emptied.contains("m/TemplateManager.gen()Ljava/lang/Object;"), "an unguarded use is still data generation");
+    }
+
+    private static boolean calls(MethodNode m, String owner) {
+        for (var in : m.instructions) if (in instanceof MethodInsnNode c && c.owner.equals(owner)) return true;
+        return false;
+    }
+
+    /**
+     * A family of plain builders the jar wrote for itself (HammerLib's run-time recipe adapters: SmeltingRecipeBuilder extends its CookingRecipeBuilder
+     * extends its RecipeBuilder, up to Object) is run-time code: no class of it is shelled, and the recipe event's method that makes one keeps its body.
+     * The same family in a datagen package is still data generation.
+     */
+    @Test
+    void aPlainBuilderFamilyOfTheJarIsKept() {
+        ClassNode root = cls("a/recipe/RecipeBuilder", "java/lang/Object");
+        ClassNode cooking = cls("a/recipe/CookingRecipeBuilder", "a/recipe/RecipeBuilder");
+        ClassNode smelting = cls("a/recipe/SmeltingRecipeBuilder", "a/recipe/CookingRecipeBuilder");
+        MethodNode register = method(smelting, ACC_PUBLIC, "register", "()V", "a/Registry", "add");
+        ClassNode event = cls("a/event/RegisterRecipesEvent", "java/lang/Object");
+        MethodNode make = method(event, ACC_PUBLIC, "smelting", "()V", "a/recipe/SmeltingRecipeBuilder", "of");
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(root, cooking, smelting, event));
+        assertTrue(stats.shells.isEmpty(), "no shell: " + stats.shells);
+        assertTrue(calls(register, "a/Registry"));
+        assertTrue(calls(make, "a/recipe/SmeltingRecipeBuilder"));
+        assertFalse(stats.emptied.contains("a/event/RegisterRecipesEvent.smelting()V"));
+
+        ClassNode dRoot = cls("b/datagen/RecipeBuilder", "java/lang/Object");
+        ClassNode dSmelting = cls("b/datagen/SmeltingRecipeBuilder", "b/datagen/RecipeBuilder");
+        method(dSmelting, ACC_PUBLIC, "register", "()V", "b/Registry", "add");
+        Datagen1201.Stats datagen = Datagen1201.apply(List.of(dRoot, dSmelting));
+        assertTrue(datagen.shells.contains("b/datagen/SmeltingRecipeBuilder"), "a datagen package stays data generation");
+    }
+
+    /** A builder of another jar that is a plain builder family there (Solar Flux calling HammerLib's ShapedRecipeBuilder) does not empty the caller. */
+    @Test
+    void aCallOfAnotherJarsPlainBuilderIsKept() {
+        ClassNode recipes = cls("s/RecipesSF", "java/lang/Object");
+        MethodNode add = method(recipes, ACC_PUBLIC, "addRecipes", "()V", "h/recipe/ShapedRecipeBuilder", "shaped");
+        Datagen1201.apply(List.of(recipes), name -> false, name -> false, name -> false, name -> name.equals("h/recipe/ShapedRecipeBuilder"));
+        assertTrue(calls(add, "h/recipe/ShapedRecipeBuilder"));
+
+        ClassNode other = cls("s/OtherRecipes", "java/lang/Object");
+        MethodNode gen = method(other, ACC_PUBLIC, "addRecipes", "()V", "h/recipe/ShapedRecipeBuilder", "shaped");
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(other), name -> false, name -> false, name -> false);
+        assertFalse(calls(gen, "h/recipe/ShapedRecipeBuilder"), "unknown to the set: judged by its name as before");
+        assertTrue(stats.emptied.contains("s/OtherRecipes.addRecipes()V"));
+    }
+
+    /**
+     * A run-time init method that registers a JSON deserializer and then hands a callback to the jar's texture generator (a data provider) keeps the
+     * registration: only the void call of the data generation class goes, its argument popped. Emptied whole, the deserializer was never registered.
+     */
+    @Test
+    void aRunTimeInitDropsOnlyItsDataGenerationCall() {
+        ClassNode gen = cls("m/data/PartTextureGenerator", "java/lang/Object");
+        gen.interfaces = new ArrayList<>(List.of("net/minecraft/data/DataProvider"));
+        MethodNode register = new MethodNode(ACC_PUBLIC | ACC_STATIC, "registerCallback", "(Lm/data/PartTextureGenerator$Callback;)V", null, null);
+        register.instructions.add(new InsnNode(RETURN));
+        gen.methods.add(register);
+        ClassNode callbackType = cls("m/data/PartTextureGenerator$Callback", "java/lang/Object");
+        callbackType.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        ClassNode transformer = cls("m/sprite/GreyTransformer", "java/lang/Object");
+        MethodNode init = new MethodNode(ACC_PUBLIC | ACC_STATIC, "init", "()V", null, null);
+        init.instructions.add(new MethodInsnNode(INVOKESTATIC, "m/util/Serializers", "registerDeserializer", "()V", false));
+        init.instructions.add(new InsnNode(ACONST_NULL));
+        init.instructions.add(new MethodInsnNode(INVOKESTATIC, "m/data/PartTextureGenerator", "registerCallback", "(Lm/data/PartTextureGenerator$Callback;)V", false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxStack = 1;
+        transformer.methods.add(init);
+
+        var stats = Datagen1201.apply(List.of(gen, callbackType, transformer));
+
+        boolean registered = false, callback = false, popped = false;
+        for (var in : init.instructions) {
+            if (in instanceof MethodInsnNode c && c.name.equals("registerDeserializer")) registered = true;
+            if (in instanceof MethodInsnNode c && c.name.equals("registerCallback")) callback = true;
+            if (in.getOpcode() == POP) popped = true;
+        }
+        assertTrue(registered, "the run-time registration stays");
+        assertFalse(callback, "the data generation call goes");
+        assertTrue(popped, "its argument is popped");
+        assertFalse(stats.emptied.contains("m/sprite/GreyTransformer.init()V"));
+    }
+
+    /** A method whose only call is to data generation code is still emptied. */
+    @Test
+    void aMethodOnlyFeedingDataGenerationIsStillEmptied() {
+        ClassNode gen = cls("m/data/PartTextureGenerator", "java/lang/Object");
+        gen.interfaces = new ArrayList<>(List.of("net/minecraft/data/DataProvider"));
+        MethodNode register = new MethodNode(ACC_PUBLIC | ACC_STATIC, "registerCallback", "(Lm/data/PartTextureGenerator$Callback;)V", null, null);
+        register.instructions.add(new InsnNode(RETURN));
+        gen.methods.add(register);
+        ClassNode callbackType = cls("m/data/PartTextureGenerator$Callback", "java/lang/Object");
+        callbackType.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        ClassNode user = cls("m/sprite/Other", "java/lang/Object");
+        MethodNode hook = new MethodNode(ACC_PUBLIC | ACC_STATIC, "hook", "()V", null, null);
+        hook.instructions.add(new InsnNode(ACONST_NULL));
+        hook.instructions.add(new MethodInsnNode(INVOKESTATIC, "m/data/PartTextureGenerator", "registerCallback", "(Lm/data/PartTextureGenerator$Callback;)V", false));
+        hook.instructions.add(new InsnNode(RETURN));
+        user.methods.add(hook);
+
+        var stats = Datagen1201.apply(List.of(gen, callbackType, user));
+
+        assertTrue(stats.emptied.contains("m/sprite/Other.hook()V"));
+    }
+
+    @Test
+    void aShellsStaticInitializerNoLongerBuildsAShellWhoseConstructorThrows() {
+        // Immersive Petroleum: the distillation builder (under Immersive Engineering's builder, another jar) keeps a static dummy instance; its serializers
+        // call the builder's static deserializeItemStackWithChance, which first initializes the class
+        String self = "m/ip/TowerBuilder";
+        MethodNode clinit = new MethodNode(ACC_STATIC, "<clinit>", "()V", null, null);
+        clinit.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(NEW, self));
+        clinit.instructions.add(new InsnNode(DUP));
+        clinit.instructions.add(new org.objectweb.asm.tree.LdcInsnNode("x"));
+        clinit.instructions.add(new MethodInsnNode(INVOKESPECIAL, self, "<init>", "(Ljava/lang/String;)V", false));
+        clinit.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(PUTSTATIC, self, "dummy", "L" + self + ";"));
+        clinit.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(NEW, "java/lang/Object"));
+        clinit.instructions.add(new InsnNode(DUP));
+        clinit.instructions.add(new MethodInsnNode(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
+        clinit.instructions.add(new InsnNode(POP));
+        clinit.instructions.add(new InsnNode(RETURN));
+
+        assertEquals(1, Datagen1201.nullShellConstructions(clinit, java.util.Set.of(self)));
+        List<Integer> ops = new ArrayList<>();
+        for (var in : clinit.instructions) ops.add(in.getOpcode());
+        assertEquals(List.of(ACONST_NULL, DUP, LDC, POP, POP, PUTSTATIC, NEW, DUP, INVOKESPECIAL, POP, RETURN), ops);
+    }
+
+    /**
+     * The pass runs after the class remap: a class extending a Forge run-time class extends its NeoForge successor or the layer's facade by then. Such a
+     * class implementing a mod interface that only looks like data generation by name is still a run-time class (it was shelled when the guard knew only
+     * Forge's own package).
+     */
+    @Test
+    void aClassExtendingARemappedForgeClassIsNotShelledForAnInterfaceName() {
+        for (String sup : List.of("net/neoforged/neoforge/client/model/BakedModelWrapper", "legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/CapabilityProvider")) {
+            ClassNode n = cls("m/client/WrappedModel", sup);
+            n.interfaces = new java.util.ArrayList<>(List.of("m/datagen/ModelStateProvider"));
+            method(n, ACC_PUBLIC, "quads", "()Ljava/lang/Object;", null, null);
+            Datagen1201.apply(List.of(n));
+            assertEquals(sup, n.superName, sup);
+            assertEquals(1L, n.methods.stream().filter(x -> x.name.equals("quads")).count(), sup);
+        }
+    }
+
+    /**
+     * An abstract method whose descriptor names a data generation type (valhelsia_core's {@code DatapackRegistryClass.bootstrap(BootstapContext)}) is removed,
+     * and so is the jar's own call to it (the class's constructor called it): the arguments and receiver are popped, nothing is left that does not link.
+     * A call through a subclass that implements the method still links and stays.
+     */
+    @Test
+    void callsToARemovedAbstractDatagenMethodAreTakenOutWithIt() {
+        String ctx = "Lnet/minecraft/data/worldgen/BootstrapContext;";
+        ClassNode base = cls("m/reg/DatapackRegistryClass", "java/lang/Object");
+        base.access |= ACC_ABSTRACT;
+        MethodNode bootstrap = new MethodNode(ACC_PUBLIC | ACC_ABSTRACT, "bootstrap", "(" + ctx + ")V", null, null);
+        base.methods.add(bootstrap);
+        MethodNode init = new MethodNode(ACC_PUBLIC, "<init>", "(" + ctx + ")V", null, null);
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false));
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        init.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        init.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, base.name, "bootstrap", "(" + ctx + ")V", false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxStack = 2;
+        init.maxLocals = 2;
+        base.methods.add(init);
+
+        ClassNode impl = cls("m/reg/Features", base.name);
+        MethodNode concrete = new MethodNode(ACC_PUBLIC, "bootstrap", "(" + ctx + ")V", null, null);
+        concrete.instructions.add(new InsnNode(RETURN));
+        impl.methods.add(concrete);
+        MethodNode use = new MethodNode(ACC_PUBLIC, "again", "(" + ctx + ")V", null, null);
+        use.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        use.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 1));
+        use.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, impl.name, "bootstrap", "(" + ctx + ")V", false));
+        use.instructions.add(new InsnNode(RETURN));
+        impl.methods.add(use);
+
+        Datagen1201.Stats stats = Datagen1201.apply(List.of(base, impl));
+
+        assertFalse(base.methods.contains(bootstrap), "the abstract datagen method is removed");
+        assertTrue(base.methods.contains(init), "the constructor stays");
+        assertFalse(calls(init, base.name), "the constructor no longer calls the removed method");
+        List<Integer> ops = new ArrayList<>();
+        for (var in : init.instructions) ops.add(in.getOpcode());
+        assertEquals(List.of(ALOAD, INVOKESPECIAL, ALOAD, ALOAD, POP, POP, RETURN), ops);
+        assertTrue(stats.lost.getOrDefault(base.name, java.util.Set.of()).stream().anyMatch(s -> s.contains("call to removed DatapackRegistryClass.bootstrap")),
+                String.valueOf(stats.lost));
+        // a call the subclass's own (concrete) declaration answers links and stays; a call through the declaring class is taken out
+        ClassNode sub = cls("m/reg/Other", base.name);
+        MethodNode own = new MethodNode(ACC_PUBLIC, "bootstrap", "(" + ctx + ")V", null, null);
+        own.instructions.add(new InsnNode(RETURN));
+        sub.methods.add(own);
+        MethodNode viaSub = new MethodNode(ACC_PUBLIC, "viaSub", "(Ljava/lang/Object;)V", null, null);
+        viaSub.instructions.add(new InsnNode(ACONST_NULL));
+        viaSub.instructions.add(new InsnNode(ACONST_NULL));
+        viaSub.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, sub.name, "bootstrap", "(" + ctx + ")V", false));
+        viaSub.instructions.add(new InsnNode(ACONST_NULL));
+        viaSub.instructions.add(new InsnNode(ACONST_NULL));
+        viaSub.instructions.add(new MethodInsnNode(INVOKEVIRTUAL, base.name, "bootstrap", "(" + ctx + ")V", false));
+        viaSub.instructions.add(new InsnNode(RETURN));
+        sub.methods.add(viaSub);
+        int dropped = Datagen1201.dropRemovedAbstractCalls(sub, java.util.Map.of(base.name, base, sub.name, sub),
+                java.util.Set.of(base.name + ".bootstrap(" + ctx + ")V"), new Datagen1201.Stats());
+        assertEquals(1, dropped);
+        assertTrue(calls(viaSub, sub.name));
+        assertFalse(calls(viaSub, base.name));
+    }
+
+    /**
+     * A bound method reference to a removed abstract datagen method (twilightdelight's {@code item.model(type::model)}, the receiver an interface of the
+     * jar) points at a generated method of the referring class that does nothing, with the captured receiver as its first parameter.
+     */
+    @Test
+    void aMethodReferenceToARemovedAbstractDatagenMethodGetsAStub() {
+        String desc = "(Lcom/tterrag/registrate/providers/DataGenContext;Lcom/tterrag/registrate/providers/RegistrateItemModelProvider;)V";
+        ClassNode type = cls("m/delight/IFoodType", "java/lang/Object");
+        type.access = ACC_PUBLIC | ACC_INTERFACE | ACC_ABSTRACT;
+        MethodNode model = new MethodNode(ACC_PUBLIC | ACC_ABSTRACT, "model", desc, null, null);
+        type.methods.add(model);
+        ClassNode items = cls("m/TDItems", "java/lang/Object");
+        MethodNode reg = new MethodNode(ACC_PUBLIC | ACC_STATIC, "register", "(Lm/delight/IFoodType;)Ljava/lang/Object;", null, null);
+        reg.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        reg.instructions.add(new org.objectweb.asm.tree.InvokeDynamicInsnNode("accept", "(Lm/delight/IFoodType;)Lcom/tterrag/registrate/util/nullness/NonNullBiConsumer;",
+                new org.objectweb.asm.Handle(H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                        "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false),
+                org.objectweb.asm.Type.getType("(Ljava/lang/Object;Ljava/lang/Object;)V"),
+                new org.objectweb.asm.Handle(H_INVOKEINTERFACE, type.name, "model", desc, true),
+                org.objectweb.asm.Type.getType(desc)));
+        reg.instructions.add(new InsnNode(ARETURN));
+        items.methods.add(reg);
+
+        Datagen1201.apply(List.of(type, items));
+
+        assertFalse(type.methods.contains(model));
+        var indy = (org.objectweb.asm.tree.InvokeDynamicInsnNode) reg.instructions.get(1);
+        var impl = (org.objectweb.asm.Handle) indy.bsmArgs[1];
+        assertEquals(H_INVOKESTATIC, impl.getTag());
+        assertEquals(items.name, impl.getOwner());
+        MethodNode stub = items.methods.stream().filter(x -> x.name.equals(impl.getName())).findFirst().orElseThrow();
+        assertEquals("(Lm/delight/IFoodType;Lcom/tterrag/registrate/providers/DataGenContext;Lcom/tterrag/registrate/providers/RegistrateItemModelProvider;)V", stub.desc);
+        assertEquals(impl.getDesc(), stub.desc);
     }
 }

@@ -32,6 +32,7 @@ public abstract class ForgeRegistryEntry<V> {
 
     @SuppressWarnings("unchecked")
     public final Class<V> getRegistryType() {
-        return (Class<V>) getClass();
+        // the V this class declares (Forge's TypeToken), else the vanilla registry class it belongs to
+        return (Class<V>) org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.registryTypeOfPublic(getClass());
     }
 }

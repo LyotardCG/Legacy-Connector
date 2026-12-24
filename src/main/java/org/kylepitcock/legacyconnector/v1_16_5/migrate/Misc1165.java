@@ -34,6 +34,58 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Small 1.16.5 API whose shape 1.17 changed (forward stage A1, {@code forward/1.16.5/mc-calls.tsv}). */
 public final class Misc1165 {
+    /** Each block's own {@code RANDOM} (1.16's {@code AbstractBlock} field), made on first read. */
+    private static final java.util.Map<Object, java.util.Random> BLOCK_RANDOMS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** The mob's random, which 1.19's {@code populateDefaultEquipmentEnchantments(random, difficulty)} takes (1.16 used the mob's own). */
+    public static net.minecraft.util.RandomSource mobRandom(net.minecraft.world.entity.Mob mob) {
+        return mob.getRandom();
+    }
+
+    /** 1.16's {@code self.calculateEntityAnimation(entity, flying)}: the given entity's walk animation (1.21.1 animates the receiver). */
+    public static void entityAnimation(net.minecraft.world.entity.LivingEntity self, net.minecraft.world.entity.LivingEntity entity, boolean flying) {
+        entity.calculateEntityAnimation(flying);
+    }
+
+    /** 1.16's {@code AbstractBlock.RANDOM}: a block's own {@code new Random()} (gone in 1.17, which hands each call a RandomSource). */
+    public static java.util.Random blockRandom(Object block) {
+        return BLOCK_RANDOMS.computeIfAbsent(block, b -> new java.util.Random());
+    }
+
+    private static final org.apache.logging.log4j.Logger ENTITY_LOGGER = org.apache.logging.log4j.LogManager.getLogger("net.minecraft.world.entity.Entity");
+    private static final org.apache.logging.log4j.Logger BLOCK_LOGGER = org.apache.logging.log4j.LogManager.getLogger("net.minecraft.world.level.block.Block");
+
+    /** 1.16's {@code Entity.LOGGER} (protected log4j logger; 1.21.1's is a private slf4j one). */
+    public static org.apache.logging.log4j.Logger entityLogger() {
+        return ENTITY_LOGGER;
+    }
+
+    /** 1.16's {@code Block.LOGGER} (protected log4j logger; 1.21.1's is a private slf4j one). */
+    public static org.apache.logging.log4j.Logger blockLogger() {
+        return BLOCK_LOGGER;
+    }
+
+    /** 1.16's {@code TorchBlock.flameParticle}: the torch's flame; a redstone torch (no longer a TorchBlock) answers its dust, as 1.16's did. */
+    public static net.minecraft.core.particles.ParticleOptions flameParticle(Object block) {
+        if (block instanceof net.minecraft.world.level.block.TorchBlock torch) return torch.flameParticle;
+        return net.minecraft.core.particles.DustParticleOptions.REDSTONE;
+    }
+
+    /** jopt-simple 5's {@code joptsimple.internal.Strings.join(pieces, separator)} (gone in the 6.0 NeoForge ships). */
+    public static String joptJoin(String[] pieces, String separator) {
+        return joptJoin(java.util.Arrays.asList(pieces), separator);
+    }
+
+    /** jopt-simple 5's {@code joptsimple.internal.Strings.join(pieces, separator)} (gone in the 6.0 NeoForge ships). */
+    public static String joptJoin(Iterable<?> pieces, String separator) {
+        StringBuilder out = new StringBuilder();
+        for (java.util.Iterator<?> it = pieces.iterator(); it.hasNext(); ) {
+            out.append(it.next());
+            if (it.hasNext()) out.append(separator);
+        }
+        return out.toString();
+    }
+
     private Misc1165() {}
 
     /** {@code Mth.sqrt(double)}: 1.17 kept only the float overload (1.16 answered a float for both). */
@@ -85,19 +137,31 @@ public final class Misc1165 {
         }
     }
 
-    /** Forge 36 {@code Entity.remove(keepData)}: kept data meant the entity was unloaded, not killed. */
-    public static void remove(Entity entity, boolean keepData) {
-        entity.remove(keepData ? Entity.RemovalReason.UNLOADED_TO_CHUNK : Entity.RemovalReason.DISCARDED);
+    /** 1.16 {@code Entity.hasPassenger(Class)}: 1.17+ replaced it with {@code hasPassenger(Predicate)}. */
+    public static boolean hasPassenger(Entity entity, Class<?> cls) {
+        if (entity == null || cls == null) return false;
+        return entity.hasPassenger(cls::isInstance);
     }
 
-    /** The 1.16 field {@code Entity.removed}. */
-    public static boolean isRemoved(Entity entity) {
-        return entity.isRemoved();
+    /** 1.16 {@code Block.is(Block)}: removed in 1.17+ (blocks are singletons, so identity check). */
+    public static boolean isBlock(Block self, Block other) {
+        return self == other;
     }
 
-    /** A write of {@code Entity.removed = true}: the entity is discarded (1.17 removes with a reason); clearing it is not possible any more. */
-    public static void setRemoved(Entity entity, boolean removed) {
-        if (removed && !entity.isRemoved()) entity.discard();
+    /** 1.16 {@code BlockGetter.traverseBlocks(ClipContext, BiFunction, Function)}: 1.17+ takes explicit {@code (from, to, context, ...)}. */
+    public static <T> T traverseBlocks(net.minecraft.world.level.ClipContext ctx,
+            java.util.function.BiFunction<net.minecraft.world.level.ClipContext, BlockPos, T> blockTester,
+            java.util.function.Function<net.minecraft.world.level.ClipContext, T> onMiss) {
+        return net.minecraft.world.level.BlockGetter.traverseBlocks(ctx.getFrom(), ctx.getTo(), ctx, blockTester, onMiss);
+    }
+
+    /** 1.16 {@code Entity.inChunk} field read: 1.17+ tracks chunk membership via {@code isAddedToLevel()} (1.21.1: {@code isAddedToLevel}). */
+    public static boolean isInChunk(Entity entity) {
+        return entity != null && entity.isAddedToLevel();
+    }
+
+    /** 1.16 {@code Entity.inChunk} field write: managed internally by chunk section tracking in 1.17+. */
+    public static void setInChunk(Entity entity, boolean inChunk) {
     }
 
     // ------------------------------------------------------------------ menus
@@ -226,10 +290,13 @@ public final class Misc1165 {
     }
 
     /**
-     * {@code DeferredWorkQueue.runLater(work)} (Forge 36, from a parallel setup event): Forge 37 made the queue per event ({@code enqueueWork}). The work
-     * runs now, on the caller's thread; the future reports how it ended.
+     * {@code DeferredWorkQueue.runLater(work)} (Forge 36, from a parallel setup event): the work joined the stage's queue, which ran on the main thread
+     * after the parallel handlers (a map mod makes its framebuffers there). Forge 37 made the queue per event ({@code enqueueWork}), so the
+     * work goes to the event the handler runs in; called outside one, it runs now. The future reports how it ended.
      */
     public static CompletableFuture<Void> runLater(Runnable work) {
+        net.neoforged.fml.event.lifecycle.ParallelDispatchEvent event = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.currentParallelEvent();
+        if (event != null) return event.enqueueWork(work);
         try {
             work.run();
             return CompletableFuture.completedFuture(null);
@@ -266,6 +333,11 @@ public final class Misc1165 {
     }
 
     /** An int argument where 1.17 takes a float. */
+    /** {@code new LeaveVineDecorator()} of 1.16: vines on a leaf side when {@code nextInt(4) == 0}; 1.21.1's decorator takes that chance. */
+    public static float leaveVineProbability() {
+        return 0.25F;
+    }
+
     public static float toFloat(int value) {
         return value;
     }
@@ -332,9 +404,32 @@ public final class Misc1165 {
         return bucket == null || bucket == net.minecraft.world.item.Items.AIR ? ItemStack.EMPTY : new ItemStack(bucket);
     }
 
+    /**
+     * {@code ModList.isLoaded(id)} for a 1.16.5 mod: an installed library whose 1.20.1 API lacks what the 1.16.5 one had reads as absent, so the mod takes its
+     * own path without it ({@link org.kylepitcock.legacyconnector.compat.optionalapi.OptionalApiProbe}).
+     */
+    public static boolean modListIsLoaded(net.neoforged.fml.ModList list, String modId) {
+        return org.kylepitcock.legacyconnector.compat.optionalapi.OptionalApiProbe.compatible(list, modId)
+                && legacyconnector.v1_20_1.ForgeApiTail1201.modListIsLoaded(list, modId);
+    }
+
     /** {@code ModList.getModFileById(id)}: Forge 36 typed the answer as the implementation class, which NeoForge's is. */
     public static net.neoforged.fml.loading.moddiscovery.ModFileInfo modFileById(net.neoforged.fml.ModList list, String modId) {
-        return (net.neoforged.fml.loading.moddiscovery.ModFileInfo) list.getModFileById(modId);
+        return (net.neoforged.fml.loading.moddiscovery.ModFileInfo) legacyconnector.v1_20_1.ForgeApiTail1201.modListFileById(list, modId);
+    }
+
+    /**
+     * Forge 36's {@code RegistryObject.of(name, () -> EntryClass.class)}: the object of that name in the registry of that entry class. Forge asked the
+     * supplier only when the object was resolved, so does the holder ({@link LazyRegistryObject1165}).
+     */
+    @SuppressWarnings("rawtypes")
+    public static net.neoforged.neoforge.registries.DeferredHolder registryObjectOf(net.minecraft.resources.ResourceLocation name, java.util.function.Supplier type) {
+        return new LazyRegistryObject1165<>(name, type);
+    }
+
+    /** Forge 36's {@code ModFile.findResource(path)}: one slash-separated path; Forge 37 takes the path's segments ({@code findResource(String...)}). */
+    public static java.nio.file.Path modFileFindResource(net.neoforged.fml.loading.moddiscovery.ModFile file, String path) {
+        return file.findResource(path.split("/"));
     }
 
     /** {@code IForgeItem.getFontRenderer(stack)}: Forge 36's default, no font of the item's own (callers then use the game's). */
@@ -355,6 +450,20 @@ public final class Misc1165 {
         }
         if (!be.getBlockPos().equals(pos)) setPosition(be, pos);
         level.setBlockEntity(be);
+    }
+
+    /**
+     * 1.16's {@code LivingEntity.isHolding(Predicate<Item>)}: 1.17 kept the name and erased descriptor but tests the held {@code ItemStack}, so the mod's
+     * predicate got a stack where it expected an item (Create's haunted bell: ClassCastException every player tick). It is asked the stacks' items.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static boolean isHolding(net.minecraft.world.entity.LivingEntity entity, java.util.function.Predicate predicate) {
+        return entity.isHolding(stack -> predicate.test(stack.getItem()));
+    }
+
+    /** {@code new BoundingBox()} (1.16's {@code MutableBoundingBox()}, gone since 1.17): every coordinate 0, as the empty constructor left it. */
+    public static net.minecraft.world.level.levelgen.structure.BoundingBox emptyBox() {
+        return new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 0, 0, 0);
     }
 
     /** {@code new BoundingBox(a, b)} (1.16): the box spanning both corners. */
@@ -417,6 +526,28 @@ public final class Misc1165 {
         return level.getBlockState(pos);
     }
 
+    /** 1.16's {@code StructureTemplate.getSize()}: a block position (1.17: a {@code Vec3i}). */
+    public static net.minecraft.core.BlockPos templateSize(net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate template) {
+        return new net.minecraft.core.BlockPos(template.getSize());
+    }
+
+    /** 1.16's {@code StructureTemplate.getSize(rotation)}: a block position (1.17: a {@code Vec3i}). */
+    public static net.minecraft.core.BlockPos templateSize(net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate template,
+            net.minecraft.world.level.block.Rotation rotation) {
+        return new net.minecraft.core.BlockPos(template.getSize(rotation));
+    }
+
+    /** 1.16's {@code StructurePoolElement.getSize(manager, rotation)}: a block position (1.17: a {@code Vec3i}). */
+    public static net.minecraft.core.BlockPos poolElementSize(net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement element,
+            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager manager, net.minecraft.world.level.block.Rotation rotation) {
+        return new net.minecraft.core.BlockPos(element.getSize(manager, rotation));
+    }
+
+    /** 1.16's {@code UniformInt.of(base, spread)} (MCP {@code FeatureSpread}): the range {@code [base, base + spread]}. */
+    public static net.minecraft.util.valueproviders.UniformInt uniformInt(int base, int spread) {
+        return net.minecraft.util.valueproviders.UniformInt.of(base, base + Math.max(0, spread));
+    }
+
     /** {@code UniformInt.fixed(value)}: a range of one value. */
     public static net.minecraft.util.valueproviders.UniformInt fixed(int value) {
         return net.minecraft.util.valueproviders.UniformInt.of(value, value);
@@ -443,22 +574,31 @@ public final class Misc1165 {
         return entity.maxUpStep();
     }
 
-    /** {@code entity.maxUpStep = height}: the base step height of a living entity (other entities have none to set). */
+    /** {@code entity.maxUpStep = height}: the base step height of a living entity; other entities keep it in the layer. */
     public static void setMaxUpStep(Entity entity, float height) {
-        if (entity instanceof LivingEntity living) {
-            var attribute = living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
-            if (attribute != null) attribute.setBaseValue(height);
-        }
+        org.kylepitcock.legacyconnector.v1_20_1.migrate.EntityCompat.setMaxUpStep(entity, height);
     }
 
-    /** {@code new TargetingConditions()} (1.16 {@code EntityPredicate}): 1.17's combat conditions, which the plain constructor was. */
+    /** {@code new TargetingConditions()} (1.16 {@code EntityPredicate}): conditions that test as 1.16's did, with its three switches ({@link Targeting1165}). */
     public static net.minecraft.world.entity.ai.targeting.TargetingConditions targeting() {
-        return net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat();
+        return new Targeting1165();
     }
 
     /** {@code serverLevel.getEntities()} (a stream until 1.17). */
     public static Stream<Entity> entities(net.minecraft.server.level.ServerLevel level) {
         return java.util.stream.StreamSupport.stream(level.getAllEntities().spliterator(), false);
+    }
+
+    /**
+     * 1.16's {@code serverLevel.getEntities(type, predicate)}: a null type meant every entity of the level (1.16 tested {@code type == null ||
+     * entity.getType() == type}); 1.21.1's takes an entity type test, which must not be null.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static java.util.List<Entity> entitiesOfType(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.EntityType<?> type,
+            java.util.function.Predicate<? super Entity> predicate) {
+        net.minecraft.world.level.entity.EntityTypeTest test = type != null ? type
+                : net.minecraft.world.level.entity.EntityTypeTest.forClass(Entity.class);
+        return new java.util.ArrayList<>((java.util.List<Entity>) level.getEntities(test, (java.util.function.Predicate) predicate));
     }
 
     /** {@code chunkSource.isEntityTickingChunk(pos)}: a server chunk that ticks; a client one always did. */
@@ -490,11 +630,6 @@ public final class Misc1165 {
     /** {@code super.getItemStackLimit(stack)}: Forge 36's default, the item's own limit. */
     public static int defaultStackLimit(Item item, ItemStack stack) {
         return item.getDefaultMaxStackSize();
-    }
-
-    /** {@code AbstractContainerMenu.consideredTheSameItem(a, b)}: same item and same data. */
-    public static boolean sameItem(ItemStack a, ItemStack b) {
-        return ItemStack.isSameItemSameComponents(a, b);
     }
 
     /** {@code be.clearCache()}: 1.16 dropped the cached block state; 1.17 keeps it current, nothing to drop. */
@@ -540,6 +675,40 @@ public final class Misc1165 {
     /** {@code SpawnData.getTag()}. */
     public static net.minecraft.nbt.CompoundTag spawnTag(net.minecraft.world.level.SpawnData data) {
         return data.entityToSpawn();
+    }
+
+    /**
+     * A write of 1.16's {@code WeightedSpawnerEntity.tag} (a spawner editor building its entry): 1.21.1's spawn data is a record whose entity tag is
+     * final, so the tag it holds takes the new tag's contents.
+     */
+    public static void setSpawnTag(net.minecraft.world.level.SpawnData data, net.minecraft.nbt.CompoundTag tag) {
+        net.minecraft.nbt.CompoundTag held = data.entityToSpawn();
+        if (held == tag) return;
+        for (String key : new java.util.ArrayList<>(held.getAllKeys())) held.remove(key);
+        if (tag != null) held.merge(tag);
+    }
+
+    /** Built on first use: a Minecraft class loaded by this helper's own initialiser could not be mixed into any more (HelperStaticInitTest). */
+    private static final class LookCooldown {
+        static final java.lang.invoke.VarHandle LOOK_AT_COOLDOWN;
+        static {
+            try {
+                LOOK_AT_COOLDOWN = java.lang.invoke.MethodHandles.privateLookupIn(net.minecraft.world.entity.ai.control.LookControl.class,
+                        java.lang.invoke.MethodHandles.lookup()).findVarHandle(net.minecraft.world.entity.ai.control.LookControl.class, "lookAtCooldown", int.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
+    /** 1.16's {@code LookController.hasWanted} (a look target set for the next tick): 1.17 made it a countdown, set to 2 by {@code setLookAt}. */
+    public static boolean lookHasWanted(net.minecraft.world.entity.ai.control.LookControl control) {
+        return (int) LookCooldown.LOOK_AT_COOLDOWN.get(control) > 0;
+    }
+
+    /** A write of {@code hasWanted}: true as {@code setLookAt} sets the countdown, false clears it. */
+    public static void setLookHasWanted(net.minecraft.world.entity.ai.control.LookControl control, boolean wanted) {
+        LookCooldown.LOOK_AT_COOLDOWN.set(control, wanted ? 2 : 0);
     }
 
     /** {@code LootPool.Builder.bonusRolls(min, max)}. */
@@ -590,12 +759,12 @@ public final class Misc1165 {
 
     /** Forge 36 {@code AddReloadListenerEvent.getDataPackRegistries()}. */
     public static ServerResources1165 serverResources(net.neoforged.neoforge.event.AddReloadListenerEvent event) {
-        return new ServerResources1165(event.getServerResources(), null);
+        return ServerResources1165.current(event.getServerResources(), null);
     }
 
     /** Forge 36 {@code MinecraftServer.getDataPackRegistries()}. */
     public static ServerResources1165 serverResourcesOf(net.minecraft.server.MinecraftServer server) {
-        return new ServerResources1165(null, server);
+        return ServerResources1165.current(null, server);
     }
 
     /** 1.16 {@code WorldgenRandom.setBaseChunkSeed(x, z)}. */
@@ -634,7 +803,7 @@ public final class Misc1165 {
 
     /** 1.16 {@code new SpawnData(weight, entity)}: the entity to spawn (the weight moved to the spawner's list in 1.17). */
     public static net.minecraft.world.level.SpawnData spawnData(int weight, net.minecraft.nbt.CompoundTag entity) {
-        return new net.minecraft.world.level.SpawnData(entity, java.util.Optional.empty(), java.util.Optional.empty());
+        return Spawner1165.weighted(new net.minecraft.world.level.SpawnData(entity, java.util.Optional.empty(), java.util.Optional.empty()), weight);
     }
 
     /** 1.16 {@code new SpawnData(saved)}: from the tag {@link #spawnDataSave} writes. */
@@ -642,17 +811,17 @@ public final class Misc1165 {
         return spawnData(saved.getInt("Weight"), saved.getCompound("Entity"));
     }
 
-    /** 1.16 {@code spawnData.save()}: its weight (1) and entity. */
+    /** 1.16 {@code spawnData.save()}: its weight ({@link Spawner1165#weightOf}) and entity. */
     public static net.minecraft.nbt.CompoundTag spawnDataSave(net.minecraft.world.level.SpawnData data) {
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.put("Entity", data.entityToSpawn());
-        tag.putInt("Weight", 1);
+        tag.putInt("Weight", Spawner1165.weightOf(data));
         return tag;
     }
 
-    /** 1.16 {@code spawnData.weight}: a single entry weighs 1. */
+    /** 1.16 {@code spawnData.weight}: the weight the entry was made with, or the one its spawner's list gives it ({@link Spawner1165#weightOf}). */
     public static int spawnDataWeight(net.minecraft.world.level.SpawnData data) {
-        return 1;
+        return Spawner1165.weightOf(data);
     }
 
     // ---- batch 10: found by the first 1.16.5 server run
@@ -668,10 +837,16 @@ public final class Misc1165 {
         return builder;
     }
 
-    /** Forge 36 {@code FMLHandshakeHandler.indexFirst/biConsumerFor(ThreeConsumer)}: the handler's consumer of a login message. */
+    /** Forge 36 {@code FMLHandshakeHandler.biConsumerFor(ThreeConsumer)}: the handler's consumer of a login message. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static java.util.function.BiConsumer handshake(ThreeConsumer1165 consumer) {
         return legacyconnector.v1_20_1.net.minecraftforge.network.HandshakeHandler.biConsumerFor((h, m, c) -> consumer.accept(h, m, c));
+    }
+
+    /** Forge 36 {@code FMLHandshakeHandler.indexFirst(ThreeConsumer)}: the message's login index is acknowledged, then the consumer runs. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static java.util.function.BiConsumer handshakeIndexFirst(ThreeConsumer1165 consumer) {
+        return legacyconnector.v1_20_1.net.minecraftforge.network.HandshakeHandler.indexFirst((h, m, c) -> consumer.accept(h, m, c));
     }
 
     /**
@@ -704,20 +879,6 @@ public final class Misc1165 {
         return parts[1];
     }
 
-    /**
-     * {@code ForgeConfigSpec.Builder.comment(...)} with nothing but blank lines: Forge 36 wrote an empty comment, NeoForge refuses the option ("comprises
-     * entirely of blank lines/whitespace"). Such a comment is left out; any other goes on as written.
-     */
-    public static net.neoforged.neoforge.common.ModConfigSpec.Builder configComment(net.neoforged.neoforge.common.ModConfigSpec.Builder builder, String comment) {
-        return comment == null || comment.isBlank() ? builder : builder.comment(comment);
-    }
-
-    public static net.neoforged.neoforge.common.ModConfigSpec.Builder configComment(net.neoforged.neoforge.common.ModConfigSpec.Builder builder, String[] comment) {
-        if (comment == null) return builder;
-        for (String line : comment) if (line != null && !line.isBlank()) return builder.comment(comment);
-        return builder;
-    }
-
     /** 1.16's {@code Block.box} (pixels): inverted bounds gave an empty shape, where 1.17 throws. */
     public static net.minecraft.world.phys.shapes.VoxelShape box(double x1, double y1, double z1, double x2, double y2, double z2) {
         return net.minecraft.world.phys.shapes.Shapes.create(x1 / 16.0, y1 / 16.0, z1 / 16.0, x2 / 16.0, y2 / 16.0, z2 / 16.0);
@@ -734,21 +895,78 @@ public final class Misc1165 {
     }
 
     /**
-     * 1.16's static {@code Level.isInWorldBounds(pos)} (1.17 made it an instance method over the level's own height): inside the world border's
-     * 30 million blocks and within the widest height a 1.21 level can have (the level is not known here; 1.16 had 0 to 255).
+     * 1.16's static {@code Level.isInWorldBounds(pos)} where the calling method has no level in reach (loader {@code LevelHeight1165Pass} passes one
+     * when it has): inside the world border's 30 million blocks and the build height of the overworld (1.16 had one height, 0 to 255, for every
+     * level; 1.17 made the check an instance method over the level's own height).
      */
     public static boolean isInWorldBounds(net.minecraft.core.BlockPos pos) {
-        return !isOutsideBuildHeight(pos) && pos.getX() >= -30000000 && pos.getZ() >= -30000000 && pos.getX() < 30000000 && pos.getZ() < 30000000;
+        return isInWorldBounds(pos, null);
     }
 
-    /** 1.16's static {@code Level.isOutsideBuildHeight(pos)}: outside the widest height a 1.21 level can have. */
+    /** 1.16's static {@code Level.isOutsideBuildHeight(pos)} with no level in reach: the overworld's build height. */
     public static boolean isOutsideBuildHeight(net.minecraft.core.BlockPos pos) {
-        return isOutsideBuildHeight(pos.getY());
+        return isOutsideBuildHeight(pos.getY(), null);
     }
 
-    /** 1.16's static {@code Level.isOutsideBuildHeight(y)}. */
+    /** 1.16's static {@code Level.isOutsideBuildHeight(y)} with no level in reach: the overworld's build height. */
     public static boolean isOutsideBuildHeight(int y) {
+        return isOutsideBuildHeight(y, null);
+    }
+
+    /**
+     * 1.16's static {@code Level.isInWorldBounds(pos)}, answered for the level of the calling method ({@code context}: a level, block getter, chunk,
+     * use context, block entity or entity the caller holds; see {@link #heightOf}), as 1.21.1's {@code Level.isInWorldBounds} does.
+     */
+    public static boolean isInWorldBounds(net.minecraft.core.BlockPos pos, Object context) {
+        return !isOutsideBuildHeight(pos.getY(), context) && pos.getX() >= -30000000 && pos.getZ() >= -30000000 && pos.getX() < 30000000 && pos.getZ() < 30000000;
+    }
+
+    /** 1.16's static {@code Level.isOutsideBuildHeight(pos)} for the caller's level ({@link #isInWorldBounds(net.minecraft.core.BlockPos, Object)}). */
+    public static boolean isOutsideBuildHeight(net.minecraft.core.BlockPos pos, Object context) {
+        return isOutsideBuildHeight(pos.getY(), context);
+    }
+
+    /** 1.16's static {@code Level.isOutsideBuildHeight(y)} for the caller's level: below its minimum or at or above its maximum build height. */
+    public static boolean isOutsideBuildHeight(int y, Object context) {
+        net.minecraft.world.level.LevelHeightAccessor h = heightOf(context);
+        if (h == null) h = overworldHeight();
+        if (h != null) {
+            try {
+                return h.isOutsideBuildHeight(y);
+            } catch (AbstractMethodError e) {
+                // a mod's own block getter that never declared the 1.17 height methods: the overworld's height below
+                net.minecraft.world.level.LevelHeightAccessor o = overworldHeight();
+                if (o != null && o != h) return o.isOutsideBuildHeight(y);
+            }
+        }
         return y < net.minecraft.world.level.dimension.DimensionType.MIN_Y || y > net.minecraft.world.level.dimension.DimensionType.MAX_Y;
+    }
+
+    /**
+     * The height of the level behind a value the caller holds: a level, block getter or chunk is one (BlockGetter extends LevelHeightAccessor
+     * since 1.17), a use or placement context, block entity or entity has one; anything else (or a block entity not yet placed) has none. An
+     * array (the caller's this and object parameters, when none has a level-like type) answers its first element that has one.
+     */
+    static net.minecraft.world.level.LevelHeightAccessor heightOf(Object context) {
+        if (context instanceof Object[] candidates) {
+            for (Object c : candidates) {
+                if (c instanceof Object[]) continue;
+                net.minecraft.world.level.LevelHeightAccessor h = heightOf(c);
+                if (h != null) return h;
+            }
+            return null;
+        }
+        if (context instanceof net.minecraft.world.level.LevelHeightAccessor h) return h;
+        if (context instanceof net.minecraft.world.item.context.UseOnContext c) return c.getLevel();
+        if (context instanceof net.minecraft.world.level.block.entity.BlockEntity be) return be.getLevel();
+        if (context instanceof net.minecraft.world.entity.Entity e) return e.level();
+        return null;
+    }
+
+    /** The overworld of the running server (dedicated or integrated); null before a server runs (e.g. a client on another server). */
+    private static net.minecraft.world.level.LevelHeightAccessor overworldHeight() {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        return server == null ? null : server.overworld();
     }
 
     /** 1.16's {@code ArmorItem.slot}: the armor's equipment slot. */
@@ -759,10 +977,142 @@ public final class Misc1165 {
     /**
      * Forge 36's {@code BannerPattern.create(enumName, fileName, hashName, hasPatternItem)}: a pattern whose asset is 1.16's texture name (1.16 read
      * {@code textures/entity/banner/<fileName>.png} in the minecraft namespace) and whose translation key is 1.16's
-     * {@code block.minecraft.banner.<fileName>}. 1.21 patterns are data: this one is not in the banner pattern registry, so it is not offered on looms.
+     * {@code block.minecraft.banner.<fileName>}. 1.21 patterns are data: {@link BannerData1165} puts it in the generated pack.
      */
     public static net.minecraft.world.level.block.entity.BannerPattern bannerPattern(String enumName, String fileName, String hashName, boolean hasPatternItem) {
-        return new net.minecraft.world.level.block.entity.BannerPattern(net.minecraft.resources.ResourceLocation.withDefaultNamespace(fileName),
-                "block.minecraft.banner." + fileName);
+        return BannerData1165.create(enumName, fileName, hashName, hasPatternItem);
+    }
+
+    /** {@code IForgePacketBuffer.getBuffer()} (Forge 36): the buffer itself. */
+    public static net.minecraft.network.FriendlyByteBuf packetBuffer(net.neoforged.neoforge.common.extensions.IFriendlyByteBufExtension self) {
+        return (net.minecraft.network.FriendlyByteBuf) self;
+    }
+
+    private static final java.util.Map<Object, Integer> EFFECT_INDEX = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** {@code GameRenderer.effectIndex} (1.16-1.20 cycled post effects by it; 1.21.1 has no such field): the value a mod last stored, else the old "none" slot. */
+    public static int effectIndex(net.minecraft.client.renderer.GameRenderer renderer) {
+        return EFFECT_INDEX.getOrDefault(renderer, 0);
+    }
+
+    public static void setEffectIndex(net.minecraft.client.renderer.GameRenderer renderer, int index) {
+        EFFECT_INDEX.put(renderer, index);
+    }
+
+    private static final java.util.Map<Object, Boolean> CAMERA_MIRROR = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** {@code Camera.mirror} (1.16's "looking back" flag, only set by the setup call; 1.21.1 has no such field): the value a mod last stored, else false. */
+    public static boolean cameraMirror(net.minecraft.client.Camera camera) {
+        return CAMERA_MIRROR.getOrDefault(camera, Boolean.FALSE);
+    }
+
+    public static void setCameraMirror(net.minecraft.client.Camera camera, boolean mirror) {
+        CAMERA_MIRROR.put(camera, mirror);
+    }
+
+    // 1.16.5 members of other mods' calls that 1.21.1 dropped or reshaped (top-80 survey, 2026-12-20)
+
+    /** {@code Mth.intFloorDiv}: Java's own floor division. */
+    public static int intFloorDiv(int a, int b) {
+        return Math.floorDiv(a, b);
+    }
+
+    /** {@code FriendlyByteBuf.getVarIntSize(int)} was static; the size helper moved to {@code VarInt}. */
+    public static int getVarIntSize(int value) {
+        return net.minecraft.network.VarInt.getByteSize(value);
+    }
+
+    /** {@code ClientboundRemoveEntitiesPacket.getEntityIds()} gave an {@code int[]}; 1.21 gives an {@code IntList}. */
+    public static int[] removedEntityIds(net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket packet) {
+        return packet.getEntityIds().toIntArray();
+    }
+
+    /** {@code listener.onDisconnect(reason)}: 1.21 passes the reason inside {@code DisconnectionDetails}. */
+    public static void onDisconnect(net.minecraft.server.network.ServerGamePacketListenerImpl listener, net.minecraft.network.chat.Component reason) {
+        listener.onDisconnect(new net.minecraft.network.DisconnectionDetails(reason));
+    }
+
+    /** {@code block.newBlockEntity(world)} (Forge 36's {@code ITileEntityProvider}): the block's own block entity at the origin, as {@link #createTileEntity}. */
+    public static net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(EntityBlock block, BlockGetter world) {
+        return block instanceof Block b ? block.newBlockEntity(BlockPos.ZERO, b.defaultBlockState()) : null;
+    }
+
+    /** {@code chunk.removeEntity(entity)}: chunks hold no entity lists any more (the level's entity sections do), so there is nothing to remove. */
+    public static void chunkRemoveEntity(net.minecraft.world.level.chunk.LevelChunk chunk, Entity entity) {
+    }
+
+    // ------------------------------------------------------------------ worldgen tail (1.16 members a few mods still reach)
+
+    /** 1.16's {@code new MutableBoundingBox(x0, z0, x1, z1)}: a column box, y 1 to 512 (as 1.16's constructor set them). */
+    public static net.minecraft.world.level.levelgen.structure.BoundingBox columnBox(int minX, int minZ, int maxX, int maxZ) {
+        return new net.minecraft.world.level.levelgen.structure.BoundingBox(minX, 1, minZ, maxX, 512, maxZ);
+    }
+
+    /**
+     * 1.16's {@code StructureBlockTileEntity.loadStructure(level, requireSameSize)}: in LOAD mode with a name, finds the template; with
+     * {@code requireSameSize} it places it only when the block's size already matches (else records the new size and answers false), otherwise it
+     * places it. 1.21.1 splits this into {@code placeStructureIfSameSize} and {@code placeStructure}; the block update 1.16 sent when the size
+     * changed is sent here too.
+     */
+    public static boolean loadStructure(net.minecraft.world.level.block.entity.StructureBlockEntity be, net.minecraft.server.level.ServerLevel level,
+            boolean requireSameSize) {
+        Vec3i before = be.getStructureSize();
+        boolean placed;
+        if (requireSameSize) {
+            placed = be.placeStructureIfSameSize(level);
+        } else if (be.getMode() != net.minecraft.world.level.block.state.properties.StructureMode.LOAD || !be.hasStructureName()
+                || be.getStructureName() == null
+                || level.getStructureManager().get(net.minecraft.resources.ResourceLocation.tryParse(be.getStructureName())).isEmpty()) {
+            return false;
+        } else {
+            be.placeStructure(level);
+            placed = true;
+        }
+        if (!before.equals(be.getStructureSize())) {
+            BlockState state = level.getBlockState(be.getBlockPos());
+            level.sendBlockUpdated(be.getBlockPos(), state, state, 3);
+        }
+        return placed;
+    }
+
+    /** 1.16's {@code WritableRegistry.register(key, value, lifecycle)} answered the value (1.18.2 a holder): registered as 1.19.2's call is. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object registerValue(WritableRegistry registry, ResourceKey key, Object value, com.mojang.serialization.Lifecycle lifecycle) {
+        return org.kylepitcock.legacyconnector.v1_19_2.migrate.Common1192.register(registry, key, value, lifecycle).value();
+    }
+
+    /** 1.16's {@code registerOrOverride(id, key, value, lifecycle)} answered the value: registered (or kept) as 1.19.2's call is. */
+    @SuppressWarnings("rawtypes")
+    public static Object registerOrOverrideValue(WritableRegistry registry, java.util.OptionalInt id, ResourceKey key, Object value,
+            com.mojang.serialization.Lifecycle lifecycle) {
+        return org.kylepitcock.legacyconnector.v1_19_2.migrate.Pools1192.registerOrOverride(registry, id, key, value, lifecycle).value();
+    }
+
+    /** {@code playerProvider.getPlayers(pos, boundaryOnly)} on the interface (1.16 answered a stream). */
+    public static Stream<ServerPlayer> providerPlayers(net.minecraft.server.level.ChunkHolder.PlayerProvider provider, ChunkPos pos, boolean boundaryOnly) {
+        return provider.getPlayers(pos, boundaryOnly).stream();
+    }
+
+    /**
+     * 1.16's {@code ProtocolType.createPacket(direction, id)}: an empty packet of that id, built with its no-argument constructor, or null for an id
+     * without one. 1.17 made packets read their contents in the constructor and 1.20.5 builds them only from stream codecs, so no packet can be made
+     * empty by id: null, as 1.16 answered past the last id. Callers are packet-id listings (a mod's debug dump stops at the first null).
+     */
+    public static net.minecraft.network.protocol.Packet<?> createPacket(net.minecraft.network.ConnectionProtocol protocol,
+            net.minecraft.network.protocol.PacketFlow flow, int id) {
+        return null;
+    }
+
+    /**
+     * 1.16's {@code Entity.yChunk}: the chunk section (y) the entity was filed in, which followed it as it moved (1.17 files entities in section
+     * storage by position): the section of its position now.
+     */
+    public static int yChunk(net.minecraft.world.entity.Entity entity) {
+        return net.minecraft.core.SectionPos.blockToSectionCoord(entity.getBlockY());
+    }
+
+    /** Forge 36's {@code entity.getDimensionsForge(pose)} (a hook over vanilla's size; Forge 37 dropped it): the entity's size in that pose. */
+    public static net.minecraft.world.entity.EntityDimensions dimensionsForge(net.minecraft.world.entity.Entity entity, net.minecraft.world.entity.Pose pose) {
+        return entity.getDimensions(pose);
     }
 }

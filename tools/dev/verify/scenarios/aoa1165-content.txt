@@ -1,0 +1,26 @@
+# Advent of Ascension alone: its content loads as Forge 36 code gave it. Its carver configuration class implemented 1.16's carver configuration
+# interface, a class now (Carver1165Pass rebases it on CarverConfiguration1165); its biomes name their music by sound location (inline sound events)
+# and its own decorators read 1.16's range numbers (RangeDecoratorConfiguration1171's codec reads both forms); its NativePatching reads Item.toolClasses
+# by reflection (a stand-in writing through to the item's tool types); its renderers build head models during client setup. The world holds its
+# biomes. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh aoa1165-content
+mods: 1.16.5 AoA3-1.16.5
+cmd /gamemode creative @s
+wait 100
+expect ^aoa3 biomes [1-9][0-9] :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var R=Java.type('net.minecraft.core.registries.Registries'); var n=0; var it=server.registryAccess().registryOrThrow(R.BIOME).keySet().iterator(); while (it.hasNext()) { if (String(it.next().getNamespace()) == 'aoa3') n++; } return 'aoa3 biomes ' + n; } })).get(); })()
+# one AoA mob summoned in front of the player: it exists and renders (shot)
+cmd /difficulty easy
+cmd /tp @s ~ ~ ~ 0 20
+cmd /summon aoa3:charger ~ ~ ~4 {NoAI:1b}
+wait 40
+expect ^chargers [1-9] :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var p=server.getPlayerList().getPlayers().get(0); var l=p.level().getEntities(p, p.getBoundingBox().inflate(32)); var n=0; for (var i=0;i<l.size();i++) { if (String(Java.type('net.minecraft.core.registries.BuiltInRegistries').ENTITY_TYPE.getKey(l.get(i).getType()))=='aoa3:charger') n++; } return 'chargers ' + n; } })).get(); })()
+shot aoa-charger
+# its dimensions' settings give its own structures their 1.16 grids (Candyland: gingerbread_house 32/8), and the structure's set has that grid in
+# Candyland. Each AoA structure has one grid in every dimension that lists it, so this does not reach the per-dimension copy of a set that a
+# structure spaced otherwise in a second dimension gets (StructureSpacing1165, loss row 100; unit tests only)
+expect ^gingerbread_house 32/8$ :: (function(){ return server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ var R=Java.type('net.minecraft.core.registries.Registries'); var RL=Java.type('net.minecraft.resources.ResourceLocation'); var K=Java.type('net.minecraft.resources.ResourceKey'); var l=server.getLevel(K.create(R.DIMENSION, RL.parse('aoa3:candyland'))); if (l == null) return 'no candyland'; var sets=l.getChunkSource().getGeneratorState().possibleStructureSets(); var out='gingerbread_house not in a set'; for (var i=0;i<sets.size();i++) { var set=sets.get(i).value(); var es=set.structures(); for (var j=0;j<es.size();j++) { var k=es.get(j).structure().unwrapKey(); if (k.isPresent() && k.get().location().toString()=='aoa3:gingerbread_house') { var p=set.placement(); out = p.spacing ? 'gingerbread_house ' + p.spacing() + '/' + p.separation() : 'gingerbread_house ' + p; } } } return out; } })).get(); })()
+logabsent IncompatibleClassChangeError
+logabsent NoSuchFieldException: toolClasses
+logabsent No model for layer
+logabsent Failed to get element ResourceKey\[minecraft:sound_event / aoa3
+logabsent No key height in MapLike

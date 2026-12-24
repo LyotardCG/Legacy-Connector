@@ -25,8 +25,8 @@ public class ItemColored extends ItemBlock {
     }
 
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
-        String base = super.getUnlocalizedName(stack);
+    protected String defaultKey(ItemStack stack) {
+        String base = super.defaultKey(stack);
         if (subtypeNames == null) return base;
         int meta = stack.getMetadata();
         return meta >= 0 && meta < subtypeNames.length ? base + "." + subtypeNames[meta] : base;

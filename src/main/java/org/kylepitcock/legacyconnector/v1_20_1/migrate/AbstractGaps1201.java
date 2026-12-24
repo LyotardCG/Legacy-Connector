@@ -257,12 +257,36 @@ public final class AbstractGaps1201 {
         return new AABB(x - dx, y - dy, z - dz, x + dx, y + dy, z + dz);
     }
 
+    /**
+     * {@code getMaxStackSize(ItemStack)} of an item that is also a {@code Container}: the answer of NeoForge's item extension (the stack's max stack size
+     * component), which was the only default of that method in 1.20.1; Container's would ask the stack again, which asks the item.
+     */
+    public static int itemMaxStackSize(Object self, ItemStack stack) {
+        return stack.getOrDefault(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1);
+    }
+
     /** {@code ContainerSingleItem.getTheItem()}: 1.20.1 single-item containers implemented {@code getItem(0)}. */
     public static ItemStack getTheItem(Object container) {
         return ((Container) container).getItem(0);
     }
 
     public static void setTheItem(Object container, ItemStack stack) {
+        ((Container) container).setItem(0, stack);
+    }
+
+    /**
+     * 1.20.1 {@code ContainerSingleItem.getFirstItem()}, {@code removeFirstItem()} and {@code setFirstItem(stack)}: defaults over slot 0 of the
+     * container's own methods (1.21.1 renamed them to the TheItem methods, abstract or built on {@code getTheItem}). Called the 1.20.1 way.
+     */
+    public static ItemStack firstItem(Object container) {
+        return ((Container) container).getItem(0);
+    }
+
+    public static ItemStack removeFirstItem(Object container) {
+        return ((Container) container).removeItemNoUpdate(0);
+    }
+
+    public static void setFirstItem(Object container, ItemStack stack) {
         ((Container) container).setItem(0, stack);
     }
 
@@ -345,6 +369,12 @@ public final class AbstractGaps1201 {
     public static ComponentContents.Type<?> contentsType(Object self) {
         return LEGACY_CONTENTS;
     }
+
+    /**
+     * A block-sensitive buffer's {@code ignoreMidBlock(boolean)}, added to the shader library's interface after its 1.20.1 builds: it tells the buffer to
+     * skip the mid-block attribute it fills for shader packs. A 1.20.1 buffer has no such attribute, so there is nothing to skip (a no-op is what it did).
+     */
+    public static void ignoreMidBlock(Object self, boolean ignore) {}
 
     /** {@code SkullBlock.Type.getSerializedName()}: 1.21.1 skull types are named; 1.20.1 ones were plain markers (an enum constant's lower-case name). */
     public static String skullTypeName(Object self) {

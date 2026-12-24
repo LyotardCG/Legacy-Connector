@@ -12,7 +12,11 @@ import net.minecraft.world.entity.animal.Animal;
 /** 1.12.2 EntityAnimal: breeding (love mode, breeding items). Views of modern animals use the modern state. */
 public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     protected legacyconnector.v1_12_2.net.minecraft.block.Block spawnableBlock;
-    private int inLove;
+    /** Phantom: the love-mode ticks; a view of a modern animal reads and writes the animal's own (flowers and items set it directly to breed animals). */
+    @Deprecated
+    public int inLove;
+    /** The love-mode ticks of a hosted animal without a modern Animal behind it. */
+    private int mcc$inLove;
     private java.util.UUID playerInLove;
 
     public EntityAnimal(World world) {
@@ -27,9 +31,20 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
         return mcc$entity instanceof Animal a ? a : null;
     }
 
+    public static int mcc$get$inLove(EntityAnimal e) {
+        Animal a = e.mcc$animal();
+        return a != null ? a.getInLoveTime() : e.mcc$inLove;
+    }
+
+    public static void mcc$set$inLove(EntityAnimal e, int value) {
+        Animal a = e.mcc$animal();
+        if (a != null) a.setInLoveTime(value);
+        else e.mcc$inLove = value;
+    }
+
     @Override
     protected void updateAITasks() {
-        if (getGrowingAge() != 0) inLove = 0;
+        if (getGrowingAge() != 0) mcc$inLove = 0;
         super.updateAITasks();
     }
 
@@ -37,10 +52,10 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     public void onLivingUpdate() {
         super.onLivingUpdate();
         if (mcc$animal() != null || mcc$entity == null) return;
-        if (getGrowingAge() != 0) inLove = 0;
-        if (inLove > 0) {
-            --inLove;
-            if (inLove % 10 == 0 && mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+        if (getGrowingAge() != 0) mcc$inLove = 0;
+        if (mcc$inLove > 0) {
+            --mcc$inLove;
+            if (mcc$inLove % 10 == 0 && mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel sl) {
                 sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, mcc$entity.getRandomX(1.0D), mcc$entity.getRandomY() + 0.5D,
                         mcc$entity.getRandomZ(1.0D), 1, 0, 0, 0, 0);
             }
@@ -50,7 +65,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     @Override
     public boolean attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource source, float amount) {
         if (isEntityInvulnerable(source)) return false;
-        inLove = 0;
+        mcc$inLove = 0;
         return super.attackEntityFrom(source, amount);
     }
 
@@ -66,7 +81,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     protected void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         if (mcc$animal() != null) return;
-        tag.setInteger("InLove", inLove);
+        tag.setInteger("InLove", mcc$inLove);
         if (playerInLove != null) tag.setUniqueId("LoveCause", playerInLove);
     }
 
@@ -79,7 +94,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     protected void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         if (mcc$animal() != null) return;
-        inLove = tag.getInteger("InLove");
+        mcc$inLove = tag.getInteger("InLove");
         playerInLove = tag.hasUniqueId("LoveCause") ? tag.getUniqueId("LoveCause") : null;
     }
 
@@ -121,7 +136,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     protected boolean processInteract(EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
         if (!stack.isEmpty()) {
-            if (isBreedingItem(stack) && getGrowingAge() == 0 && inLove <= 0) {
+            if (isBreedingItem(stack) && getGrowingAge() == 0 && mcc$get$inLove(this) <= 0) {
                 consumeItemFromStack(player, stack);
                 setInLove(player);
                 return true;
@@ -145,9 +160,14 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
             a.setInLove(player == null ? null : player.mcc$player());
             return;
         }
-        inLove = 600;
+        mcc$inLove = 600;
         if (player != null) playerInLove = player.getUniqueID();
         if (mcc$entity != null) mcc$entity.level().broadcastEntityEvent(mcc$entity, (byte) 18);
+    }
+
+    /** 1.11.2's name of {@link #getLoveCause} (typed EntityPlayer then); 1.11.2 jars call it on their own animals too. */
+    public legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer getPlayerInLove() {
+        return getLoveCause();
     }
 
     public EntityPlayerMP getLoveCause() {
@@ -163,13 +183,13 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
 
     public boolean isInLove() {
         Animal a = mcc$animal();
-        return a != null ? a.isInLove() : inLove > 0;
+        return a != null ? a.isInLove() : mcc$inLove > 0;
     }
 
     public void resetInLove() {
         Animal a = mcc$animal();
         if (a != null) a.resetLove();
-        else inLove = 0;
+        else mcc$inLove = 0;
     }
 
     public boolean canMateWith(EntityAnimal other) {

@@ -104,8 +104,30 @@ public final class AdvancementsB173 {
             return;
         }
         if(StatisticsB173.increment(player,stat,amount))return;
-        var persistent=player.getPersistentData();var counters=persistent.getCompound("legacyconnector_beta_stats");
-        String key=stat.mcc$namespace+":"+stat.id;
-        counters.putInt(key,(int)Math.min(Integer.MAX_VALUE,(long)counters.getInt(key)+amount));persistent.put("legacyconnector_beta_stats",counters);
+        count(player.getPersistentData(),stat.mcc$namespace+":"+stat.id,amount);
+    }
+
+    /** The mod statistics' counters, kept under {@code PlayerPersisted} (the part of a player's data the game copies to the respawned player). */
+    static final String STATS_TAG="legacyconnector_beta_stats",PERSISTED_TAG="PlayerPersisted";
+
+    /**
+     * The counters of a player's persistent data. Beta kept statistics through death; counters stored before at the top level (where the
+     * game drops them on respawn) move under {@code PlayerPersisted} the first time they are read, added to any already there.
+     */
+    static net.minecraft.nbt.CompoundTag counters(net.minecraft.nbt.CompoundTag data){
+        var persisted=data.getCompound(PERSISTED_TAG);var counters=persisted.getCompound(STATS_TAG);
+        if(data.contains(STATS_TAG,10)){
+            var old=data.getCompound(STATS_TAG);
+            for(String key:old.getAllKeys())counters.putInt(key,(int)Math.min(Integer.MAX_VALUE,(long)counters.getInt(key)+old.getInt(key)));
+            data.remove(STATS_TAG);
+        }
+        persisted.put(STATS_TAG,counters);data.put(PERSISTED_TAG,persisted);
+        return counters;
+    }
+
+    /** Adds to one counter (capped at the int maximum) and returns its new value. */
+    static int count(net.minecraft.nbt.CompoundTag data,String key,int amount){
+        var counters=counters(data);int value=(int)Math.min(Integer.MAX_VALUE,(long)counters.getInt(key)+amount);
+        counters.putInt(key,value);return value;
     }
 }

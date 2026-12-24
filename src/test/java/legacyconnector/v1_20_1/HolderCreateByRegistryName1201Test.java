@@ -32,6 +32,8 @@ class HolderCreateByRegistryName1201Test {
         assertEquals(ResourceLocation.parse("neoforge:fluid_type"), m.invoke(null, ResourceLocation.parse("forge:fluid_type")));
         assertEquals(ResourceLocation.parse("forge:no_such_registry"), m.invoke(null, ResourceLocation.parse("forge:no_such_registry")));
         assertEquals(ResourceLocation.parse("mymod:actions"), m.invoke(null, ResourceLocation.parse("mymod:actions")));
+        // ATM7 run 27: Registrate's enchantment holders (Create's capacity, potato recovery) read the registry the legacy enchantments live in
+        assertEquals(ResourceLocation.parse("legacyconnector:legacy_enchantment"), m.invoke(null, ResourceLocation.parse("minecraft:enchantment")));
         var holder = legacyconnector.v1_20_1.ForgeApiTail1201.holderCreateWithRegistryName(ResourceLocation.parse("mymod:a"), ResourceLocation.parse("mymod:actions"), "mymod");
         assertEquals(ResourceLocation.parse("mymod:actions"), holder.getKey().registry());
         assertEquals(ResourceLocation.parse("mymod:a"), holder.getId());

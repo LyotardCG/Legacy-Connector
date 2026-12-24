@@ -52,6 +52,18 @@ public final class CrossFills {
      * Runs the {@code init} classes' {@code install()} of the APIs an older version's jar serves in this game (the anchor class is there, and the
      * loader counted the mod as fitting). Called once, before the newer family's mods are set up.
      */
+    /**
+     * Whether an {@code api} row ({@code api  version  anchor  holder-family:mod}) applies to {@code family}'s add-ons: the loader lists the mods of
+     * another version that count as loaded as {@code family:mod} pairs of the family that calls them ({@code 1.12.2:botania} for 1.7.10 Botania
+     * serving 1.12.2 add-ons), not of the family holding the mod.
+     */
+    static boolean apiActive(String[] row, String family, String crossVersionMods) {
+        if (row.length <= 3 || !row[1].equals(family)) return false;
+        String wanted = family + ":" + row[3].substring(row[3].indexOf(':') + 1);
+        for (String pair : crossVersionMods.split(",")) if (pair.strip().equals(wanted)) return true;
+        return false;
+    }
+
     public static void install(String family) {
         try (InputStream in = CrossFills.class.getResourceAsStream(TABLE)) {
             if (in == null) return;
@@ -60,7 +72,7 @@ public final class CrossFills {
             for (String l; (l = r.readLine()) != null; ) {
                 String[] c = l.split("\t");
                 if (c[0].equals("api")) {
-                    active = c[1].equals(family) && c.length > 3 && org.kylepitcock.legacyconnector.core.flags.Flags.CROSS_VERSION_MODS.get("").contains(c[3]);
+                    active = apiActive(c, family, org.kylepitcock.legacyconnector.core.flags.Flags.CROSS_VERSION_MODS.get(""));
                 } else if (active && c[0].equals("init")) {
                     try {
                         Class.forName(c[1].replace('/', '.'), true, CrossFills.class.getClassLoader()).getMethod("install").invoke(null);
@@ -79,7 +91,9 @@ public final class CrossFills {
         var members = FILLS.get(owner);
         String fill = members == null ? null : members.get(member);
         if (fill == null) return null;
-        String name = member.equals("<init>") ? "create" : member;
+        // a constructor: create(args) for new, superInit(self, args) for a subclass's super(...) whose shape the class lacks (the loader runs the
+        // class's no-argument constructor first)
+        String name = member.equals("<init>") ? (kind == CrossCalls.SPECIAL ? "superInit" : "create") : member;
         if (kind == CrossCalls.PUT_FIELD || kind == CrossCalls.PUT_STATIC) return null;
         Class<?> c = Class.forName(fill, true, CrossFills.class.getClassLoader());
         List<Method> fits = new ArrayList<>();

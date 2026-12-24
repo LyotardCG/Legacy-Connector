@@ -54,6 +54,7 @@ public final class FrameStallLog {
     }
 
     private static void watch(long limitNanos) {
+        long sampled = 0;
         while (REPORTS.get() < MAX_REPORTS) {
             try {
                 Thread.sleep(100);
@@ -64,7 +65,9 @@ public final class FrameStallLog {
                 }
                 long frame = lastFrame;
                 Thread render = renderThread;
-                if (render == null || !inWorld || System.nanoTime() - frame < ARM_NANOS) continue;
+                // one report per frozen frame: a frame still frozen after the minute of sampling is not reported again every 100 ms
+                if (render == null || !inWorld || frame == sampled || System.nanoTime() - frame < ARM_NANOS) continue;
+                sampled = frame;
                 sample(render, frame, limitNanos);
             } catch (InterruptedException e) {
                 return;

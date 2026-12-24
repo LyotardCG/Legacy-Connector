@@ -54,9 +54,49 @@ public final class EarlyServerConfigs1201 {
             LOG.warn("Could not give the server configs their defaults before the world loads; legacy mods that read one early may fail", ex);
             return;
         }
+        DEFAULTS_LOADED = true;
         PRELOADED.clear();
         PRELOADED.addAll(legacy);
         LOG.info("Server configs hold their defaults until the world's files load ({} of legacy mods, read while the first data packs load)", legacy.size());
+    }
+
+    /** Set when {@link #preload} gave the server configs NeoForge's in-memory defaults; cleared when the first world's files replace them. */
+    private static boolean DEFAULTS_LOADED;
+
+    /**
+     * Right before NeoForge opens the world's server config files ({@code ServerLifecycleHooks.handleServerAboutToStart}, through
+     * {@code ServerConfigDefaultsDropMixin}): the in-memory defaults {@link #preload} gave are dropped, as NeoForge's own client never holds them, so
+     * opening the files does not warn "Opening a config that was already loaded" once per server config. No event: the files' Loading event follows.
+     */
+    public static synchronized void beforeWorldConfigs() {
+        if (!DEFAULTS_LOADED) return;
+        DEFAULTS_LOADED = false;
+        Set<ModConfig> server = FacadeCompat.configSets(null).get(ModConfig.Type.SERVER);
+        if (server == null) return;
+        java.lang.reflect.Field field;
+        try {
+            field = ModConfig.class.getDeclaredField("loadedConfig");
+            field.setAccessible(true);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return;
+        }
+        for (ModConfig c : server) {
+            if (c.getLoadedConfig() == null || !inMemory(c)) continue;
+            try {
+                field.set(c, null);
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // the open below warns, as before
+            }
+        }
+    }
+
+    private static boolean inMemory(ModConfig c) {
+        try {
+            c.getFullPath();
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 
     static synchronized void afterWorldConfigs() {

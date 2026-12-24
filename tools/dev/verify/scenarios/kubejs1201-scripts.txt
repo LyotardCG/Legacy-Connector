@@ -1,0 +1,37 @@
+# KubeJS 1.20.1 API calls of scripts, one section per former scenario (kubejs1201-itemmod, kubejs1201-tridentattrs, kubejs1201-enchant-vanilla, kubejs1201-advchildren); same mods, one world.
+mods: 1.20.1 kubejs-forge-2001.6.5
+mods: 1.20.1 rhino-forge-2001.2.3
+mods: 1.20.1 architectury-9.2.14-forge
+data: kubejs-itemmod-1201
+cmd /tp @s 0.5 150 0.5
+wait 40
+
+# --- kubejs1201-itemmod ---
+# KubeJS's item modification (startup script ItemEvents.modification) writes 1.20.1 Item fields through accessors of its Item mixin: maxStackSize,
+# isFireResistant, rarity, foodProperties. 1.21.1 keeps them as default components; the accessors get bodies calling ItemComponentFields1201, which
+# keeps the writes until ModifyDefaultComponentsEvent. The data zip holds kubejs/startup_scripts/itemmod.js:
+#   ItemEvents.modification(event => { event.modify('minecraft:stick', item => { item.maxStackSize = 16; item.fireResistant = true;
+#     item.rarity = 'epic'; item.foodProperties = food => { food.hunger(3); food.saturation(0.5) } }) })
+expect ^ITEMMOD stack=16 fire=true rarity=EPIC food=3 :: (function(){try{var I=Java.type('net.minecraft.world.item.Items');var DC=Java.type('net.minecraft.core.component.DataComponents');var c=I.STICK.components();var f=c.get(DC.FOOD);return 'ITEMMOD stack='+c.get(DC.MAX_STACK_SIZE)+' fire='+c.has(DC.FIRE_RESISTANT)+' rarity='+c.get(DC.RARITY)+' food='+(f==null?'none':f.nutrition());}catch(x){return 'ERR '+x;}})()
+
+# --- kubejs1201-tridentattrs ---
+# KubeJS's TridentItem accessor (kjs$get/setAttributeMap, an @Accessor of 1.20.1's TridentItem.defaultModifiers): 1.21.1 keeps a trident's
+# main-hand modifiers in its default attribute_modifiers component, like SwordItem's and DiggerItem's. The accessor now goes through the same
+# helper; a write after the default components were built (a script mod's item modification) replaces the item's default components.
+expect ^TRIDENT before=2 after=3 stack=3 luck=true :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var I=Java.type('net.minecraft.world.item.Items');var A=Java.type('net.minecraft.world.entity.ai.attributes.Attributes');var AM=Java.type('net.minecraft.world.entity.ai.attributes.AttributeModifier');var RL=Java.type('net.minecraft.resources.ResourceLocation');var DC=Java.type('net.minecraft.core.component.DataComponents');var IS=Java.type('net.minecraft.world.item.ItemStack');var before=I.TRIDENT.kjs$getAttributeMap().size();var m=Java.type('com.google.common.collect.ArrayListMultimap').create(I.TRIDENT.kjs$getAttributeMap());m.put(A.LUCK.value(),new AM(RL.parse('lctest:luck'),3.0,Java.type('net.minecraft.world.entity.ai.attributes.AttributeModifier$Operation').ADD_VALUE));I.TRIDENT.kjs$setAttributeMap(m);var mods=new IS(I.TRIDENT).get(DC.ATTRIBUTE_MODIFIERS).modifiers();var luck=false;for(var i=0;i<mods.size();i++){if(mods.get(i).attribute().value()==A.LUCK.value())luck=true;}return 'TRIDENT before='+before+' after='+I.TRIDENT.kjs$getAttributeMap().size()+' stack='+mods.size()+' luck='+luck;}catch(x){return 'ERR '+x;}}})).join()
+
+# --- kubejs1201-enchant-vanilla ---
+# A 1.20.1 script names a vanilla enchantment by id: Item.of(...).enchant('unbreaking', 1). KubeJS turns the id into an enchantment through its registry
+# wrapper, which asks Architectury's enchantment registrar. 1.20.1's registrar held vanilla's enchantments; the layer's legacy registrar holds the mods'
+# only, so the lookup found nothing; and KubeJS registers that conversion only for registries the root registry names, which in 1.21.1 lacks enchantments
+# (data driven), so the script stopped with "Can't find method ItemStack.enchant(string,number)". The registrar answers vanilla ids and the root
+# registry seen by translated code names the enchantment registry; the last step runs the pack's script line through the server's own Rhino context.
+expect ^ench true true true$ :: (function(){var RL=Java.type('net.minecraft.resources.ResourceLocation');var RI=Java.type('dev.latvian.mods.kubejs.registry.RegistryInfo');var e=RI.ENCHANTMENT;var a=e.getValue(RL.parse('minecraft:unbreaking'));var b=e.wrap(null,'minecraft:looting');var st=new (Java.type('net.minecraft.world.item.ItemStack'))(Java.type('net.minecraft.world.item.Items').BOOK);var c=st.kjs$enchantCopy(a,1);return 'ench '+(a!=null)+' '+(b!=null)+' '+(c!=null&&!c.isEmpty());})()
+expect ^script wrapper=true book=.*looting.*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var sm=Java.type('dev.latvian.mods.kubejs.server.ServerScriptManager').instance;var cx=sm.context;var w=cx.getTypeWrappers().getWrapperFactory(Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment').class,'minecraft:looting')!=null;var r=cx.evaluateString(sm.topLevelScope,"String(Item.of('minecraft:enchanted_book').enchant('minecraft:looting', 2).getComponentsPatch())","lc_check",1,null);return 'script wrapper='+w+' book='+r;}catch(x){return 'error '+x;}}})).get()
+logabsent Can't find method net.minecraft.world.item.ItemStack.enchant
+
+# --- kubejs1201-advchildren ---
+# 1.20.1 Advancement.getChildren(): KubeJS's AdvancementJS wrapper lists an advancement's children through it (scripts walk the tree). 1.21.1
+# keeps the links in the AdvancementTree's nodes; the call had no row and answered an empty default. A new mc-calls row (B2 G3-2) reads the
+# node's children. The wrapper of minecraft:story/root lists as many children as the server tree's node has (control), and more than none.
+expect ^ADVCHILDREN ([1-9][0-9]*)=\1$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var RL=Java.type('net.minecraft.resources.ResourceLocation');var h=server.getAdvancements().get(RL.parse('minecraft:story/root'));var C=Java.type('java.lang.Class').forName('dev.latvian.mods.kubejs.player.AdvancementJS');var js=C.getConstructors()[0].newInstance(h);var n=0;var it=server.getAdvancements().tree().get(h).children().iterator();while(it.hasNext()){it.next();n++;}return 'ADVCHILDREN '+js.getChildren().size()+'='+n;}catch(e){return 'ERR '+e;}}})).get()

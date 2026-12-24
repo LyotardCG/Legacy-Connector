@@ -1,0 +1,18 @@
+# OpenBlocks 1.7.10's Sky block draws the sky through a stencil bit it takes from Forge (MinecraftForgeClient.reserveStencilBit; OpenMods
+# Lib's own framebuffer stencil hooks are only its fallback when Forge has no stencil bits). 1.7.10's shim answers 8 bits; the 1.21 main render
+# target has no stencil buffer until one is asked for, so taking a bit gives it one. Checks: the sky renderer took a Forge bit and the main
+# target has a stencil buffer; a powered and an inverted sky block side by side (screenshot: both show the sky, the unpowered normal one not).
+mods: 1.7.10 OpenModsLib-1.7.10-0.10.1
+mods: 1.7.10 OpenBlocks-1.7.10-1.6
+cmd /fill -4 148 -4 4 148 8 minecraft:stone
+cmd /fill -4 149 -6 4 153 -6 minecraft:stone
+cmd /setblock -2 150 -5 openblocks:sky[meta=0]
+cmd /setblock -2 150 -6 minecraft:redstone_block
+cmd /setblock 0 150 -5 openblocks:sky[meta=1]
+cmd /setblock 2 150 -5 openblocks:sky[meta=0]
+cmd /tp @s 0.5 149 0.5 180 10
+wait 60
+expect ^blocks sky sky sky$ :: (function(){var P=Java.type("net.minecraft.core.BlockPos"),R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var f=function(x){return R.BLOCK.getKey(mc.level.getBlockState(new P(x,150,-5)).getBlock()).getPath();};return "blocks "+f(-2)+" "+f(0)+" "+f(2);})()
+shot sky-blocks
+expect ^stencil true pool forge$ :: (function(){var r="";mc.executeBlocking(function(){try{var p=Java.type("openmods.stencil.StencilPoolManager").pool();r="stencil "+mc.getMainRenderTarget().isStencilEnabled()+" pool "+p.getType();}catch(e){r="error "+e;}});return r;})()
+logabsent Could not give the main render target a stencil buffer

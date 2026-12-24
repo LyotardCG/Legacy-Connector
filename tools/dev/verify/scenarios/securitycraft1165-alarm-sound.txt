@@ -1,0 +1,22 @@
+# Forge 36's ForgeEventFactory.onPlaySoundAtEntity (1.16.5 SecurityCraft: a powered alarm's client sound handler posts it and plays what the event
+# ends with; Events1165.onPlaySoundAtEntity posts NeoForge's PlayLevelSoundEvent.AtEntity and returns the legacy event). The alarm's sound is
+# stored once played. Run quiet and off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/modrinth VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh securitycraft1165-alarm-sound
+mods: 1.16.5 SecurityCraft v1.10.1
+cmd /gamemode creative @s
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 -6 6 152 6 minecraft:air
+cmd /tp @s 0.5 149 0.5 0 20
+cmd /setblock 0 149 3 securitycraft:alarm[facing=up]
+wait 20
+js (function(){ var S=Java.type('java.lang.System'); S.setProperty('lc.sound.atentity', ''); Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').LOWEST, true, Java.type('net.neoforged.neoforge.event.PlayLevelSoundEvent$AtEntity').class, new (Java.type('java.util.function.Consumer'))(function(ev){ var id=ev.getSound() == null ? 'none' : String(ev.getSound().getKey().location()); if (id.indexOf('securitycraft') >= 0) S.setProperty('lc.sound.atentity', id); })); return 'listening'; })()
+cmd /setblock 1 149 3 minecraft:redstone_block
+wait 120
+# the event came through the layer's hook, and the alarm kept the sound it played
+expect ^event securitycraft:alarm$ :: 'event ' + Java.type('java.lang.System').getProperty('lc.sound.atentity')
+expect ^stored [1-9] :: (function(){ var f=Java.type('net.geforcemods.securitycraft.util.AlarmSoundHandler').class.getDeclaredField('SOUND_STORAGE'); f.setAccessible(true); return 'stored ' + f.get(null).size(); })()
+shot securitycraft1165-alarm
+cmd /setblock 1 149 3 minecraft:air
+logabsent NoSuchMethodError
+logabsent Exception caught during firing event

@@ -16,9 +16,15 @@ import org.objectweb.asm.tree.VarInsnNode;
  * {@code super(list)}); 1.19.3 kept only the no-argument constructor and asks the source for them through {@code collectPossibleBiomes()}. A direct
  * subclass of {@code BiomeSource} calling the old constructor calls the new one, keeps the biomes in a field of its own, and gets
  * {@code collectPossibleBiomes()} answering them (unless it declares that method itself). Forge 1.19.2's lazy {@code super(supplier)} is read on first use.
+ * A subclass of {@code MultiNoiseBiomeSource} called {@code super(parameters, Optional<PresetInstance>)} or {@code super(parameters)}; 1.21.1 keeps
+ * {@code MultiNoiseBiomeSource(Either)} (protected by the layer's access transformer), which it now calls with the list ({@code MultiNoisePresets1192}).
  */
 final class BiomeSourceSuper1192Pass {
     static final String BIOME_SOURCE = "net/minecraft/world/level/biome/BiomeSource";
+    static final String MULTI_NOISE = "net/minecraft/world/level/biome/MultiNoiseBiomeSource";
+    private static final String MULTI_NOISE_HELPER = "org/kylepitcock/legacyconnector/v1_19_2/migrate/MultiNoisePresets1192";
+    private static final String PARAMETER_LIST = "Lnet/minecraft/world/level/biome/Climate$ParameterList;";
+    private static final String EITHER = "Lcom/mojang/datafixers/util/Either;";
     private static final String HELPER = "org/kylepitcock/legacyconnector/v1_19_2/migrate/BiomeSources1192";
     private static final String FIELD = "legacyconnector$possibleBiomes";
     private static final String STREAM_CTOR = "(Ljava/util/stream/Stream;)V";
@@ -30,6 +36,7 @@ final class BiomeSourceSuper1192Pass {
 
     /** Returns the number of constructor calls changed (plus one for the added method). */
     static int apply(ClassNode node) {
+        if (MULTI_NOISE.equals(node.superName)) return multiNoise(node);
         if (!BIOME_SOURCE.equals(node.superName)) return 0;
         int n = 0;
         for (MethodNode m : node.methods) {
@@ -69,6 +76,24 @@ final class BiomeSourceSuper1192Pass {
             c.maxStack = 1;
             node.methods.add(c);
             n++;
+        }
+        return n;
+    }
+
+    /** A multi-noise subclass's 1.19.2 super calls: the arguments go through the helper to the {@code Either} constructor. */
+    private static int multiNoise(ClassNode node) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (!m.name.equals("<init>") || m.instructions == null) continue;
+            for (AbstractInsnNode insn : m.instructions) {
+                if (insn instanceof MethodInsnNode c && c.getOpcode() == Opcodes.INVOKESPECIAL && c.owner.equals(MULTI_NOISE) && c.name.equals("<init>")
+                        && (c.desc.equals("(" + PARAMETER_LIST + "Ljava/util/Optional;)V") || c.desc.equals("(" + PARAMETER_LIST + ")V"))) {
+                    String args = c.desc.substring(0, c.desc.length() - 1);
+                    m.instructions.insertBefore(c, new MethodInsnNode(Opcodes.INVOKESTATIC, MULTI_NOISE_HELPER, "parameters", args + EITHER, false));
+                    c.desc = "(" + EITHER + ")V";
+                    n++;
+                }
+            }
         }
         return n;
     }

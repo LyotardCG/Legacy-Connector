@@ -31,6 +31,8 @@ public class LegacyBiomeSource extends BiomeSource {
     private volatile Map<ResourceLocation, Holder<Biome>> byKey = Map.of();
     private volatile WorldChunkManager manager;
     private volatile boolean failureLogged;
+    /** The level whose world provider answers the biomes (see {@link #bind}); null: the dimension's level found by id. */
+    private volatile net.minecraft.server.level.ServerLevel own;
 
     public LegacyBiomeSource(int dimension, HolderSet<Biome> biomes) {
         this.dimension = dimension;
@@ -55,6 +57,23 @@ public class LegacyBiomeSource extends BiomeSource {
 
     /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
     public static final com.mojang.serialization.Codec<LegacyBiomeSource> REGISTERED_CODEC = CODEC;
+
+    /**
+     * Binds the biomes to the world provider of the level that loads with this source's generator (LegacyChunkGenerator.bind): two levels of
+     * one id each ask their own provider's chunk manager. Tiles and the manager found by id before are dropped.
+     */
+    synchronized void bind(net.minecraft.server.level.ServerLevel level) {
+        if (own != null) return;
+        own = level;
+        manager = null;
+        for (int i = 0; i < tiles.length(); i++) tiles.set(i, null);
+    }
+
+    /** The world provider of this source's level: the bound level's, else the dimension's level found by id. */
+    private legacyconnector.v1_7_10.net.minecraft.world.WorldProvider worldProvider() {
+        var level = own;
+        return level != null ? LegacyDimensions.provider(level, dimension) : LegacyDimensions.provider(dimension);
+    }
 
     @Override
     protected com.mojang.serialization.Codec<? extends BiomeSource> codec() { return REGISTERED_CODEC;
@@ -127,7 +146,7 @@ public class LegacyBiomeSource extends BiomeSource {
     private Tile computeTile(int tx, int tz, long key) {
         WorldChunkManager m = manager;
         if (m == null) {
-            var provider = LegacyDimensions.provider(dimension);
+            var provider = worldProvider();
             if (provider != null) manager = m = provider.worldChunkMgr;
         }
         if (m == null) return customTile(tx, tz, key);
@@ -168,10 +187,13 @@ public class LegacyBiomeSource extends BiomeSource {
      */
     @SuppressWarnings("unchecked")
     private Tile customTile(int tx, int tz, long key) {
-        var provider = LegacyDimensions.provider(dimension);
+        var provider = worldProvider();
         if (!legacyconnector.v1_7_10.net.minecraft.world.World.mcc$hasCustomBiomes(provider)) return null;
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        var level = server == null ? null : server.getLevel(LegacyDimensions.levelKey(dimension));
+        var level = own;
+        if (level == null) {
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            level = server == null ? null : server.getLevel(LegacyDimensions.levelKey(dimension));
+        }
         if (level == null) return null;
         var world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
         Map<Integer, Holder<Biome>> map = byLegacyId();

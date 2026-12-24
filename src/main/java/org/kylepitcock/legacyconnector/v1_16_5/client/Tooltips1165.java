@@ -31,7 +31,7 @@ public final class Tooltips1165 {
     private static RenderTooltipEvent.Pre lastPre;
     private static Box box;
 
-    private record Box(ItemStack stack, List<FormattedText> lines, Font font, int x, int y, int width, int height) {
+    private record Box(ItemStack stack, List<FormattedText> lines, Font font, int x, int y, int width, int height, List<ClientTooltipComponent> components) {
     }
 
     private Tooltips1165() {
@@ -62,10 +62,10 @@ public final class Tooltips1165 {
             height += c.getHeight();
         }
         Vector2ic at = positioner.positionTooltip(graphics.guiWidth(), graphics.guiHeight(), mouseX, mouseY, width, height);
-        Box b = new Box(stack == null ? ItemStack.EMPTY : stack, lines(components), font, at.x(), at.y(), width, height);
+        Box b = new Box(stack == null ? ItemStack.EMPTY : stack, lines(components), font, at.x(), at.y(), width, height, components);
         box = b;
         graphics.flush();
-        NeoForge.EVENT_BUS.post(new TooltipPostBackground1165(b.stack, b.lines, graphics.pose(), b.x, b.y, b.font, b.width, b.height));
+        NeoForge.EVENT_BUS.post(new TooltipPostBackground1165(graphics, b.components, b.stack, b.lines, graphics.pose(), b.x, b.y, b.font, b.width, b.height));
     }
 
     /** After the text and images: posts {@code PostText} at the tooltip's depth. */
@@ -77,7 +77,7 @@ public final class Tooltips1165 {
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 400.0F);
         try {
-            NeoForge.EVENT_BUS.post(new TooltipPostText1165(b.stack, b.lines, graphics.pose(), b.x, b.y, b.font, b.width, b.height));
+            NeoForge.EVENT_BUS.post(new TooltipPostText1165(graphics, b.components, b.stack, b.lines, graphics.pose(), b.x, b.y, b.font, b.width, b.height));
         } finally {
             graphics.pose().popPose();
         }

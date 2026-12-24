@@ -161,6 +161,11 @@ public final class TagStandIns1201 {
         return TagKey.create((net.minecraft.resources.ResourceKey) registry, ResourceLocation.fromNamespaceAndPath("legacyconnector", path));
     }
 
+    /** 1.20.1's {@code ItemTags.TOOLS} ({@code minecraft:tools}, gone in 1.21.1): the layer's data keeps the tag with its 1.20.1 contents. */
+    public static TagKey tools() {
+        return TagKey.create(Registries.ITEM, ResourceLocation.withDefaultNamespace("tools"));
+    }
+
     public static TagKey isWater() {
         return TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_water"));
     }

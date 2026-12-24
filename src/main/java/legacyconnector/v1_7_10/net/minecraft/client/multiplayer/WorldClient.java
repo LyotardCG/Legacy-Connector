@@ -44,6 +44,15 @@ public class WorldClient extends World {
         return mcc$fullLevel() instanceof net.minecraft.client.multiplayer.ClientLevel c ? c : null;
     }
 
+    /** Phantom: 1.7.10's private {@code entityList}, every entity of the client world (health-bar mods walk it by reflection); see {@link #mcc$get$entityList}. */
+    @Deprecated
+    private java.util.Set entityList;
+
+    /** The client world's entities as a set, the same as {@code loadedEntityList} of this tick. */
+    public static java.util.Set mcc$get$entityList(WorldClient world) {
+        return new java.util.LinkedHashSet<Object>(mcc$get$loadedEntityList(world));
+    }
+
     /** Puts an entity into the client world under the given network id (client-only entities, entities a mod spawns itself). */
     public void addEntityToWorld(int id, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
         var level = mcc$client();

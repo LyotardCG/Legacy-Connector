@@ -8,6 +8,8 @@ mods: 1.12.2 CodeChickenLib-1.12.2
 mods: 1.12.2 ThermalFoundation-1.12.2
 mods: 1.12.2 ThermalExpansion-1.12.2
 mods: 1.12.2 ThermalDynamics-1.12.2
+# Kindred Legacy is the mod of the issue (was the scenario reload-twice of its own; the steps are the same)
+mods: 1.12.2 kindredlegacy
 cmd /clear @s
 wait 5
 cmd /give @s minecraft:netherite_hoe

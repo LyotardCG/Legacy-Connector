@@ -68,6 +68,22 @@ public final class CoremodHookProbe {
         }
         System.out.println(changes.size() + " transformed class version(s)");
         for (var swap : org.kylepitcock.legacyconnector.loader.transform.CoremodClassSwaps.swaps(changes)) System.out.println("class swap: " + swap.toString().replace('\t', ' '));
+        // methods a transformer replaced (in-place swap candidates; whether the shim class declares them is decided at translation)
+        java.util.Set<String> replacedSeen = new java.util.TreeSet<>();
+        for (CoremodHookScan.Change c : changes) {
+            for (var r : org.kylepitcock.legacyconnector.loader.transform.CoremodInPlaceSwaps.find(c.before(), c.after(), n -> true, new java.util.ArrayList<>())) {
+                if (replacedSeen.add(c.className() + " " + r.method())) System.out.println("replaced in place: " + c.className() + " " + r.method() + (r.moved() == null ? "" : " (original kept as " + r.moved() + ")"));
+            }
+        }
+        // methods a transformer added to a Minecraft class (overrides of a superclass method become in-place swap slots too)
+        for (CoremodHookScan.Change c : changes) {
+            java.util.Set<String> had = new java.util.HashSet<>();
+            for (var m : c.before().methods) had.add(m.name + m.desc);
+            for (var m : c.after().methods) {
+                if (had.contains(m.name + m.desc) || (m.access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0) continue;
+                if (replacedSeen.add(c.className() + " + " + m.name + m.desc)) System.out.println("added: " + c.className() + " " + m.name + m.desc);
+            }
+        }
         // The classes of the mod jars themselves (a coremod that extends another mod's class): applied at translation, listed here.
         Map<String, List<String>> modReport = new LinkedHashMap<>();
         for (CoremodHookScan.Change c : CoremodModTargets.scan(transformers, jars)) {

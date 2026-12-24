@@ -1,0 +1,7 @@
+# 1.8 mods of the #706/#707 reports (Paint This, Subway 2.0): tab listing, titles, block render types
+1.8.9 paintthis-0.0.3-1.8.9
+1.8.9 Subway_2.0
+1.8.9 cfm-4.0.1
+1.8.9 cfmce-1-0-1
+1.8.9 TooMuchTNT-3.0
+1.8.9 McFood-4.1.0

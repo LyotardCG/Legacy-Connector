@@ -13,26 +13,31 @@ import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * Forge 1.20.1's way to pick the receivers of a {@code SimpleChannel} message ({@code PacketDistributor.PLAYER.with(() -> player)}); each distributor
- * calls the matching {@code org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor} send method.
+ * calls the matching {@code net.neoforged.neoforge.network.PacketDistributor} send method.
  */
 public class PacketDistributor<T> {
-    public static final PacketDistributor<ServerPlayer> PLAYER = new PacketDistributor<>((arg, payload) -> org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayer(arg, payload));
+    public static final PacketDistributor<ServerPlayer> PLAYER = new PacketDistributor<>((arg, payload) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(arg, payload));
     public static final PacketDistributor<ResourceKey<Level>> DIMENSION = new PacketDistributor<>((dim, payload) -> {
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         ServerLevel level = server == null ? null : server.getLevel(dim);
-        if (level != null) org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayersInDimension(level, payload);
+        if (level != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayersInDimension(level, payload);
     });
     public static final PacketDistributor<TargetPoint> NEAR = new PacketDistributor<>((point, payload) -> {
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         ServerLevel level = server == null ? null : server.getLevel(point.dim);
-        if (level != null) org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayersNear(level, point.excluded, point.x, point.y, point.z, point.r, payload);
+        if (level != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, point.excluded, point.x, point.y, point.z, point.r, payload);
     });
-    public static final PacketDistributor<Void> ALL = new PacketDistributor<>((arg, payload) -> org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToAllPlayers(payload));
-    public static final PacketDistributor<Void> SERVER = new PacketDistributor<>((arg, payload) -> org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(payload));
-    public static final PacketDistributor<Entity> TRACKING_ENTITY = new PacketDistributor<>((e, payload) -> org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayersTrackingEntity(e, payload));
-    public static final PacketDistributor<Entity> TRACKING_ENTITY_AND_SELF = new PacketDistributor<>((e, payload) -> org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, payload));
+    public static final PacketDistributor<Void> ALL = new PacketDistributor<>((arg, payload) -> net.neoforged.neoforge.network.PacketDistributor.sendToAllPlayers(payload));
+    public static final PacketDistributor<Void> SERVER = new PacketDistributor<>((arg, payload) -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(payload));
+    public static final PacketDistributor<Entity> TRACKING_ENTITY = new PacketDistributor<>((e, payload) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(e, payload));
+    public static final PacketDistributor<Entity> TRACKING_ENTITY_AND_SELF = new PacketDistributor<>((e, payload) -> net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(e, payload));
+    /** Forge 36's {@code NMLIST}: the payload sent to each connection of a list (server to client). */
+    public static final PacketDistributor<java.util.List<net.minecraft.network.Connection>> NMLIST = new PacketDistributor<>((connections, payload) -> {
+        if (connections == null) return;
+        for (net.minecraft.network.Connection c : connections) c.send(new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(payload));
+    });
     public static final PacketDistributor<LevelChunk> TRACKING_CHUNK = new PacketDistributor<>((chunk, payload) -> {
-        if (chunk.getLevel() instanceof ServerLevel level) org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayersTrackingChunk(level, chunk.getPos(), payload);
+        if (chunk.getLevel() instanceof ServerLevel level) net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingChunk(level, chunk.getPos(), payload);
     });
 
     private final BiConsumer<T, CustomPacketPayload> sender;
@@ -74,7 +79,7 @@ public class PacketDistributor<T> {
     /** Sends a vanilla packet (not a mod payload) to the receivers this distributor picks for the argument. */
     @SuppressWarnings("unchecked")
     private void sendRaw(Object arg, net.minecraft.network.protocol.Packet<?> packet) {
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (this == PLAYER) {
             ServerPlayer p = (ServerPlayer) arg;
             if (p != null && p.connection != null) p.connection.send(packet);

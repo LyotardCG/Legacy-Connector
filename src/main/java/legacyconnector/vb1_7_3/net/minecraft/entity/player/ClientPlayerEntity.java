@@ -28,10 +28,16 @@ public class ClientPlayerEntity extends PlayerEntity {
         var to=from.add(sy*cp*reach,sp*reach,cy*cp*reach);
         return world==null?null:world.raycast(from,to);
     }
-    /** The server-side client player has no chat box: the line goes out as the player's own chat. */
+    /**
+     * Beta's {@code sendChatMessage}. The server-side client player has no chat box: the line goes out as the player's own chat. The client's
+     * own player (joined to a server, where Beta's EntityClientPlayerMP sent a chat packet) sends it to the server: a command when it starts
+     * with "/" (TooManyItems' multiplayer give), chat otherwise.
+     */
     public void sendChatMessage(String message){
-        if(mcc$modern instanceof net.minecraft.server.level.ServerPlayer player&&message!=null)player.getServer().getPlayerList().broadcastSystemMessage(
+        if(message==null)return;
+        if(mcc$modern instanceof net.minecraft.server.level.ServerPlayer player)player.getServer().getPlayerList().broadcastSystemMessage(
                 net.minecraft.network.chat.Component.literal("<"+player.getGameProfile().getName()+"> "+message),false);
+        else if(mcc$modern!=null&&mcc$modern.level().isClientSide())org.kylepitcock.legacyconnector.vb1_7_3.client.ChatClientB173.send(message);
     }
     /** Beta's {@code dropCurrentItem}: throws the selected stack. */
     public void dropSelectedItem(){dropItem(inventory.removeStack(inventory.selectedSlot,1),false);}

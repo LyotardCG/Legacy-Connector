@@ -1,0 +1,12 @@
+# JEI 15's IngredientSupplierHelper.getIngredientSupplier(recipe, category, ingredientManager) answered an IIngredientSupplier, an interface JEI 19
+# removed (its helper answers RecipeIngredientSupplier); ATM9 O-D-4. Super Factory Manager's JEI export (ClientExportHelper.dumpJei, its client
+# export of every JEI recipe with its ingredients for its program editor) calls both, so each recipe failed with a link error. lib-calls rows
+# send them to JeiCompat. The export runs with JEI 19: it writes the categories' recipe files, and their recipes list ingredients.
+mods: 1.20.1 (SFM)-MC1.20.1-4.26.0
+mods: . jei__jei-1.21.1-neoforge
+mods: . mezzconfig__mezz_config-1.21.1-neoforge
+wait 80
+expect ^DUMP started$ :: (function(){try{Java.type('ca.teamdman.sfm.client.export.ClientExportHelper').dumpJei(mc.player,false);return 'DUMP started';}catch(x){var st=x.getStackTrace();var o='ERR '+x;for(var k=0;k<Math.min(st.length,10);k++){o+=' | '+st[k];}return o;}})()
+wait 200
+expect ^JEIEXPORT files=some withIngredients=some ids=many$ :: (function(){try{var F=Java.type('java.nio.file.Files');var P=Java.type('java.nio.file.Path');var root=P.of('sfm');if(!F.exists(root))return 'JEIEXPORT nofolder';var files=0,withIngr=0,ids=0;var it=F.walk(root).iterator();while(it.hasNext()){var f=it.next();var n=''+f.getFileName();if(!n.endsWith('.json')||n=='items.json')continue;files++;var t=F.readString(f);var c=(t.match(/"ingredientId"/g)||[]).length;ids+=c;if(c>0)withIngr++;}return 'JEIEXPORT files='+(files>0?'some':'none')+' withIngredients='+(withIngr>0?'some':'none')+' ids='+(ids>100?'many':ids);}catch(x){return 'ERR '+x;}})()
+logabsent Could not get ingredient supplier|IIngredientSupplier|IngredientSupplierHelper.*(NoSuchMethod|NoClassDef|soft)

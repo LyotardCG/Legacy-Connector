@@ -16,6 +16,14 @@ public class ItemDye extends Item {
     }
 
     /**
+     * The wrapper of vanilla's dye: without this constructor {@code ItemBridge.vanilla} fell back to a plain {@link Item}, so a mod's
+     * {@code stack.getItem() instanceof ItemDye} (Traincraft paints a train with a dye) was false for every dye.
+     */
+    public ItemDye(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+        super(info);
+    }
+
+    /**
      * Bone meal on the block at the position (the modern bone meal logic, with Forge's bonemeal event): one item of {@code stack}
      * is used up when it worked, as in 1.7.10.
      */

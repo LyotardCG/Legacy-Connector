@@ -27,6 +27,27 @@ public class LegacyTranslatableComponent1182 extends LegacyBaseComponent1182 {
         return ((TranslatableContents) getContents()).getArgs();
     }
 
+    /**
+     * 1.16-1.18's {@code decomposedParts}: the translation split into its literal pieces and arguments, as the last {@link #decompose()} left it (empty
+     * before the first, as then).
+     */
+    public java.util.List<net.minecraft.network.chat.FormattedText> decomposedParts = new java.util.ArrayList<>();
+
+    /** 1.16-1.18's {@code decompose()}: splits the translation in the current language (1.21.1 does the same, privately) into {@link #decomposedParts}. */
+    @SuppressWarnings("unchecked")
+    public void decompose() {
+        try {
+            java.lang.reflect.Method m = TranslatableContents.class.getDeclaredMethod("decompose");
+            m.setAccessible(true);
+            m.invoke(getContents());
+            java.lang.reflect.Field f = TranslatableContents.class.getDeclaredField("decomposedParts");
+            f.setAccessible(true);
+            decomposedParts = new java.util.ArrayList<>((java.util.List<net.minecraft.network.chat.FormattedText>) f.get(getContents()));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("TranslatableContents has no decompose()/decomposedParts", e);
+        }
+    }
+
     /** 1.18.2's {@code plainCopy()} answered the component's own class. */
     @Override
     public LegacyTranslatableComponent1182 plainCopy() {

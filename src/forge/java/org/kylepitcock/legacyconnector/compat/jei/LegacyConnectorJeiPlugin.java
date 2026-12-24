@@ -66,6 +66,47 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         }
     }
 
+    /**
+     * A legacy fluid whose stacks carry a tag (Thermal's potion fluid keeps the potion in it) is one ingredient per tag: without this JEI folds
+     * every potion into one fluid ingredient, shows them cycling on one page and answers "recipes for this potion" with all of them.
+     */
+    @Override
+    public <T> void registerFluidSubtypes(mezz.jei.api.registration.ISubtypeRegistration registration, mezz.jei.api.helpers.IPlatformFluidHelper<T> helper) {
+        java.util.Set<net.minecraft.world.level.material.Fluid> placeholders = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        try {
+            for (var stack : Jei1122Bridge.untaggedStackDependentFluids()) placeholders.add(stack.getFluid());
+        } catch (RuntimeException | LinkageError e) {
+            // no placeholders: their bare stacks keep the plain uid
+        }
+        for (net.minecraft.world.level.material.Fluid fluid : net.minecraft.core.registries.BuiltInRegistries.FLUID) {
+            if (!(fluid instanceof net.minecraft.world.level.material.FlowingFluid) && !fluid.isSource(fluid.defaultFluidState())) continue;
+            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.legacyOf(fluid) == null) continue;
+            boolean placeholder = placeholders.contains(fluid);
+            try {
+                registration.registerSubtypeInterpreter(mezz.jei.api.forge.ForgeTypes.FLUID_STACK, fluid,
+                        (net.minecraftforge.fluids.FluidStack stack, mezz.jei.api.ingredients.subtypes.UidContext context) -> {
+                            var custom = stack.getTag();
+                            return fluidSubtype(placeholder, custom == null || custom.isEmpty() ? null : custom.toString());
+                        });
+            } catch (IllegalArgumentException alreadyRegistered) {
+                // another mod's plugin interpreted this fluid first
+            }
+        }
+    }
+
+    /** Subtype data of the bare stack of a placeholder fluid (see {@link #fluidSubtype}). */
+    static final String UNTAGGED = "untagged";
+
+    /**
+     * The subtype of a legacy fluid stack: its tag, or nothing. The bare stack of a placeholder fluid (one that exists only with a tag, Thermal's
+     * potion fluid) gets a subtype of its own: JEI's uid of a stack without subtype is the fluid itself, which is also the grouping uid of every
+     * tagged stack of that fluid, so hiding the bare placeholder hid every potion with it (the Fluid Transposer's bottle fills, #311).
+     */
+    static String fluidSubtype(boolean placeholder, String tag) {
+        if (tag != null) return tag;
+        return placeholder ? UNTAGGED : mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter.NONE;
+    }
+
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
         categories.clear();
@@ -135,6 +176,11 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             for (net.minecraft.world.item.ItemStack station : org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.find(
                     legacyconnector.v1_7_10.codechicken.nei.ItemList.items)) {
                 registration.addRecipeCatalyst(station, mezz.jei.api.constants.RecipeTypes.CRAFTING);
+            }
+            // powered furnaces (RedPower's Blulectric Furnace) smelt everything the furnace list holds
+            for (net.minecraft.world.item.ItemStack smelter : org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations.findSmelters(
+                    legacyconnector.v1_7_10.codechicken.nei.ItemList.items)) {
+                registration.addRecipeCatalyst(smelter, mezz.jei.api.constants.RecipeTypes.SMELTING);
             }
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("Could not list the legacy crafting stations: {}", e.toString());
@@ -227,6 +273,16 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                         return LegacyGuiIngredients.under(factory, screen.legacy(), screen.getGuiLeft(), screen.getGuiTop(), mouseX, mouseY);
                     }
                 });
+        // 1.12.2 machine GUIs: the fluid gauges answer R and U like a JEI tab's fluid does
+        registration.addGuiContainerHandler(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyContainerScreen1122.class,
+                new mezz.jei.api.gui.handlers.IGuiContainerHandler<org.kylepitcock.legacyconnector.v1_12_2.client.LegacyContainerScreen1122>() {
+                    @Override
+                    public java.util.Optional<? extends mezz.jei.api.runtime.IClickableIngredient<?>> getClickableIngredientUnderMouse(
+                            mezz.jei.api.gui.builder.IClickableIngredientFactory factory,
+                            org.kylepitcock.legacyconnector.v1_12_2.client.LegacyContainerScreen1122 screen, double mouseX, double mouseY) {
+                        return LegacyGuiIngredients.under1122(factory, screen.legacy(), screen.getGuiLeft(), screen.getGuiTop(), mouseX, mouseY);
+                    }
+                });
         // screens with their own copy of GuiContainer (Forestry's) open their ledgers over the list too
         registration.addGuiContainerHandler(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyHostedScreen.class,
                 new mezz.jei.api.gui.handlers.IGuiContainerHandler<org.kylepitcock.legacyconnector.v1_7_10.client.LegacyHostedScreen>() {
@@ -239,12 +295,210 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                 });
     }
 
+    /** JEI's runtime while it is up (key mappings for the NEI input of recipe pages). */
+    private static volatile IJeiRuntime jeiRuntime;
+
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         if (NeiBridge.emiNative()) return;
+        jeiRuntime = runtime;
+        NeiBridge.lookupOpener = (usage, ingredient) -> show(runtime, usage, ingredient);
         List<net.minecraft.world.item.ItemStack> hidden = NeiBridge.hiddenItems();
+        hidden = new ArrayList<>(hidden);
+        hidden.addAll(unnamedTechnicalItems());
         if (!hidden.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
     }
+
+    /**
+     * Items of blocks their mod never named ("tile.null", e.g. a planted crop block or a multiblock part) are technical: they have no creative tab and
+     * nothing to show but the translation key, yet JEI lists every registered item that is in no tab. Hidden from the list (recipes still work).
+     */
+    /**
+     * True for an item whose mod never named it: the unlocalized name is the placeholder {@code tile.null}/{@code item.null} (a block registered with no name)
+     * and no creative tab lists it. A named item with a missing lang entry (old mods ship incomplete lang files) is never hidden: its unlocalized name is its own.
+     */
+    static boolean neverNamed(String unlocalized, boolean hasCreativeTab) {
+        return !hasCreativeTab && ("tile.null".equals(unlocalized) || "item.null".equals(unlocalized));
+    }
+
+    private static List<net.minecraft.world.item.ItemStack> unnamedTechnicalItems() {
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        try {
+            for (legacyconnector.v1_7_10.net.minecraft.item.Item item : org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.modItems()) {
+                try {
+                    if (!neverNamed(item.getUnlocalizedName(), item.getCreativeTab() != null)) continue;
+                    for (net.minecraft.world.item.Item variant : item.mcc$variants.values()) out.add(new net.minecraft.world.item.ItemStack(variant));
+                } catch (RuntimeException | LinkageError e) {
+                    // an item whose name lookup throws stays listed
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // no legacy items loaded
+        }
+        return out;
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        jeiRuntime = null;
+        NeiBridge.lookupOpener = null;
+    }
+
+    /** NEI's {@code openRecipeGui}: JEI's recipes (output focus) or uses (input focus) of an item or fluid stack. */
+    private static boolean show(IJeiRuntime runtime, boolean usage, Object ingredient) {
+        RecipeIngredientRole role = usage ? RecipeIngredientRole.INPUT : RecipeIngredientRole.OUTPUT;
+        var focuses = runtime.getJeiHelpers().getFocusFactory();
+        if (ingredient instanceof net.minecraft.world.item.ItemStack s) runtime.getRecipesGui().show(focuses.createFocus(role, VanillaTypes.ITEM_STACK, s));
+        else if (ingredient instanceof net.minecraftforge.fluids.FluidStack f) {
+            var focus = focuses.createFocus(role, mezz.jei.api.forge.ForgeTypes.FLUID_STACK, f);
+            logEmptyFluidLookup(runtime, role, f, focus);
+            runtime.getRecipesGui().show(focus);
+        }
+        else return false;
+        return true;
+    }
+
+    private static final java.util.Set<String> EMPTY_FLUID_LOOKUPS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** A fluid a legacy handler asked JEI about that no recipe category answers (JEI then shows nothing): said once per fluid and role, with the stack that was asked. */
+    private static void logEmptyFluidLookup(IJeiRuntime runtime, RecipeIngredientRole role, net.minecraftforge.fluids.FluidStack stack, mezz.jei.api.recipe.IFocus<?> focus) {
+        try {
+            String key = role + ":" + net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(stack.getFluid());
+            if (EMPTY_FLUID_LOOKUPS.contains(key)) return;
+            long categories;
+            try (var found = runtime.getRecipeManager().createRecipeCategoryLookup().limitFocus(List.of(focus)).get()) {
+                categories = found.count();
+            }
+            if (categories == 0 && EMPTY_FLUID_LOOKUPS.add(key)) {
+                LOG.info("NEI lookup of {} (amount {}, tag {}) as {}: JEI has no recipe category for it", key, stack.getAmount(), stack.getTag(), role);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // diagnostics only
+        }
+    }
+
+    /**
+     * NEI handed the keys and clicks of its recipe screen to the handler of the recipe under the mouse ({@code keyTyped(gui, char, key, recipe)},
+     * {@code mouseClicked(gui, button, recipe)}); handlers answered with their own lookups (Thermal Expansion: the fluid of a tank it drew, through
+     * {@code GuiCraftingRecipe.openRecipeGui("liquid", fluid)}). JEI's show-recipe / show-uses keys arrive as NEI's {@code gui.recipe} /
+     * {@code gui.usage} keys, mouse buttons as themselves. JEI asks first whether a click would be taken (simulate) and only then sends it: the
+     * handler is asked with its lookups only probed ({@link NeiBridge#probing}), so it answers as it would without anything opening.
+     */
+    private record NeiInput(NeiBridge.Recipe recipe, TemplateRecipeHandler handler, int height) implements mezz.jei.api.gui.inputs.IJeiInputHandler {
+        @Override
+        public net.minecraft.client.gui.navigation.ScreenRectangle getArea() {
+            return new net.minecraft.client.gui.navigation.ScreenRectangle(0, 0, WIDTH, height);
+        }
+
+        @Override
+        public boolean handleInput(double mouseX, double mouseY, mezz.jei.api.gui.inputs.IJeiUserInput input) {
+            IJeiRuntime runtime = jeiRuntime;
+            if (runtime == null) return false;
+            var key = input.getKey();
+            boolean mouse = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE;
+            boolean showRecipe = input.is(runtime.getKeyMappings().getShowRecipe());
+            boolean showUses = input.is(runtime.getKeyMappings().getShowUses());
+            if (!mouse && !showRecipe && !showUses) return false;
+            int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY) + NeiBridge.pageShift(recipe);
+            try {
+                TemplateRecipeHandler target = pageHandler(recipe, handler);
+                replayPage(recipe, target);
+                RecipeScreen gui = new RecipeScreen(target, recipe.index(), mx, my);
+                int code = legacyconnector.v1_7_10.codechicken.nei.NEIClientConfig.getKeyBinding(showRecipe ? "gui.recipe" : "gui.usage");
+                java.util.function.Supplier<Boolean> send = mouse
+                        ? () -> gui.mouseClicked(target, key.getValue(), recipe.index())
+                        : () -> gui.keyTyped(target, showRecipe ? 'r' : 'u', code, recipe.index());
+                boolean taken = input.isSimulate() ? NeiBridge.probing(send) : send.get();
+                if (taken) return true;
+                // the handler drew the tank without a lookup of its own for it (Thermal's tabs answered nothing): the fluid it drew there is looked up
+                if (!mouse && !showRecipe && !showUses) return false;
+                var fluid = NeiBridge.fluidAt(recipe, mx, my);
+                if (fluid == null) return false;
+                boolean usage = mouse ? key.getValue() == 1 : showUses;
+                if (!input.isSimulate()) show(runtime, usage, fluid);
+                return true;
+            } catch (RuntimeException | LinkageError e) {
+                if (INPUT_FAILED.add(handler.getClass())) LOG.warn("NEI handler {} failed on a key or click: {}", handler.getClass().getName(), e.toString());
+                return false;
+            }
+        }
+    }
+
+    /** Per loaded handler, the stand-in handler of each NEI page (see {@link #pageHandler}). */
+    private static final java.util.Map<TemplateRecipeHandler, java.util.Map<Integer, TemplateRecipeHandler>> PAGE_HANDLERS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * NEI made a new handler for every lookup, and handlers keep per-frame draw state for the page they show (Thermal Expansion notes which
+     * recipe sits in each of its two page places, in an array its constructor fills, and finds the tank under the mouse by it). JEI draws
+     * every recipe of a lookup with one handler, so that state ends up mixed across pages. Keys and clicks therefore go to a copy per NEI
+     * page: made through the handler's own no-arg constructor as NEI did, sharing every field of the loaded handler (its recipes, its lookup)
+     * except arrays, which keep the constructor's fresh values. A handler without such a constructor is used as it is.
+     */
+    private static TemplateRecipeHandler pageHandler(NeiBridge.Recipe recipe, TemplateRecipeHandler h) {
+        int perPage;
+        try {
+            perPage = Math.max(1, h.recipiesPerPage());
+        } catch (RuntimeException | LinkageError e) {
+            return h;
+        }
+        int page = Math.max(0, recipe.index()) / perPage;
+        return PAGE_HANDLERS.computeIfAbsent(h, k -> new java.util.concurrent.ConcurrentHashMap<>()).computeIfAbsent(page, p -> copyForPage(h));
+    }
+
+    private static TemplateRecipeHandler copyForPage(TemplateRecipeHandler h) {
+        try {
+            var ctor = h.getClass().getDeclaredConstructor();
+            ctor.setAccessible(true);
+            TemplateRecipeHandler copy = (TemplateRecipeHandler) ctor.newInstance();
+            for (Class<?> c = h.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                for (var f : c.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    if (f.getType().isArray() && f.getType().getComponentType().isPrimitive()) continue;
+                    f.setAccessible(true);
+                    f.set(copy, f.get(h));
+                }
+            }
+            return copy;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LOG.debug("NEI handler {} has no fresh copy for its pages: {}", h.getClass().getName(), e.toString());
+            return h;
+        }
+    }
+
+    /**
+     * NEI drew the page of the recipe under the mouse each frame, in order, before a key or click reached its handler. The page is drawn
+     * again so into a buffer that is never shown, which leaves the page handler's draw state as NEI had it.
+     */
+    private static void replayPage(NeiBridge.Recipe recipe, TemplateRecipeHandler h) {
+        int index = recipe.index();
+        if (index < 0) return;
+        int perPage, count;
+        try {
+            perPage = Math.max(1, h.recipiesPerPage());
+            count = h.arecipes.size();
+        } catch (RuntimeException | LinkageError e) {
+            return;
+        }
+        int first = index - index % perPage;
+        {
+            GuiGraphics graphics = new GuiGraphics(net.minecraft.client.Minecraft.getInstance(),
+                    net.minecraft.client.renderer.MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.BufferBuilder(1536)));
+            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.beginGui(graphics);
+            try {
+                for (int i = first; i < Math.min(first + perPage, count); i++) {
+                    h.drawBackground(i);
+                    h.drawForeground(i);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                if (INPUT_FAILED.add(h.getClass())) LOG.warn("NEI handler {} failed to draw a recipe page: {}", h.getClass().getName(), e.toString());
+            } finally {
+                org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.end();
+            }
+        }
+    }
+
+    private static final java.util.Set<Class<?>> INPUT_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private record Category(RecipeType<NeiBridge.Recipe> type, Component title, int height, IDrawable icon,
                             List<NeiBridge.Recipe> recipes, TemplateRecipeHandler handler,
@@ -280,6 +534,17 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         }
 
         @Override
+        public void createRecipeExtras(mezz.jei.api.gui.widgets.IRecipeExtrasBuilder builder, NeiBridge.Recipe recipe, IFocusGroup focuses) {
+            if (recipe.handler() != null) builder.addInputHandler(new NeiInput(recipe, recipe.handler(), height));
+        }
+
+        /** The form newer JEI calls (19.7x: its default does nothing, and the form above is the older entry point). */
+        public void createRecipeExtras(mezz.jei.api.gui.widgets.IRecipeExtrasBuilder builder, NeiBridge.Recipe recipe, IRecipeSlotsView slots,
+                                       IFocusGroup focuses) {
+            createRecipeExtras(builder, recipe, focuses);
+        }
+
+        @Override
         public void setRecipe(IRecipeLayoutBuilder builder, NeiBridge.Recipe recipe, IFocusGroup focuses) {
             int shift = NeiBridge.pageShift(recipe);
             for (NeiBridge.Slot s : recipe.inputs()) slot(builder, RecipeIngredientRole.INPUT, s, shift);
@@ -307,7 +572,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             if (h == null) return List.of();
             try {
                 int mx = (int) Math.floor(mouseX), my = (int) Math.floor(mouseY) + NeiBridge.pageShift(recipe);
-                List<String> tips = new RecipeScreen(h, mx, my).getTooltip(h, recipe.index());
+                List<String> tips = new RecipeScreen(h, recipe.index(), mx, my).getTooltip(h, recipe.index());
                 if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mx, my);
                 if (tips.isEmpty()) return List.of();
                 List<Component> out = new ArrayList<>(tips.size());

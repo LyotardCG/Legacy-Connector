@@ -48,6 +48,8 @@ public abstract class RegistryDataLoaderContainmentMixin {
     @WrapMethod(method = "load(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/RegistryAccess;Ljava/util/List;)Lnet/minecraft/core/RegistryAccess$Frozen;", require = 0)
     private static RegistryAccess.Frozen legacyconnector$retryWithoutBrokenLegacyEntries(ResourceManager rm, RegistryAccess access,
                                                                                          List<RegistryDataLoader.RegistryData<?>> data, Operation<RegistryAccess.Frozen> original) {
+        // 1.16 generators built while the dimensions decode take their noise settings from these (Generators1165.worldRegistries)
+        org.kylepitcock.legacyconnector.v1_16_5.world.Generators1165.registriesLoading(access);
         for (int attempt = 0; ; attempt++) {
             try {
                 RegistryAccess.Frozen loaded = original.call(rm, access, data);

@@ -7,6 +7,7 @@ Input: the raw records `probe.py --json out.json` keeps. Output: <dir>/<prefix>-
 distinct mods that need them, each with its members (distinct mods per member) in readable form. Missing = the mod throws when it uses it; stubs = the
 layer generated an empty placeholder (links, does nothing), so the real implementation is the work. Client-only JDK/LWJGL noise is left out.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import argparse, collections, json, pathlib, re
 
 NOISE = ("java.awt.", "javax.swing.", "sun.", "com.sun.", "jdk.", "org.lwjgl.", "paulscode.")

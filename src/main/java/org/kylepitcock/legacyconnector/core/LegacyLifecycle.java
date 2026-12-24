@@ -97,6 +97,11 @@ public final class LegacyLifecycle {
         if (!failed.isEmpty()) sb.append(failed.size()).append(" legacy mod(s) failed to load and are disabled: ").append(String.join(", ", failed)).append(". ");
         if (!partial.isEmpty()) sb.append(partial.size()).append(" legacy mod(s) partly loaded (their content is in the game, loading stopped in the phase shown): ")
                 .append(String.join(", ", partial)).append(". ");
+        List<String> refused = new ArrayList<>();
+        failures().forEach((m, t) -> {
+            if (LegacyModException.versionRefused(t)) refused.add(m.legacyId);
+        });
+        if (!refused.isEmpty()) sb.append(String.join(", ", refused)).append(": ").append(LegacyModException.VERSION_REFUSED).append(". ");
         return sb.toString().trim();
     }
 
@@ -416,6 +421,40 @@ public final class LegacyLifecycle {
         void run(LegacyModRecord mod) throws Exception;
     }
 
+    /** The mod whose lifecycle step runs now (null between steps). */
+    private static volatile LegacyModRecord RUNNING;
+
+    /**
+     * The legacy mod whose construction, preInit, init, IMC or postInit runs now, of any version: code of another version's API it reaches
+     * (a 1.12.2 add-on's preInit starting 1.7.10 Botania's API class) asks its own Loader for the active mod and gets this one, as under Forge.
+     */
+    public static LegacyModRecord running() {
+        return RUNNING;
+    }
+
+    private static final Map<String, java.util.function.Supplier<LegacyModRecord>> ACTIVE_BY_FAMILY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A family's own active mod, which its event bus sets for each handler it runs (registry events, game events). */
+    public static void registerActive(String family, java.util.function.Supplier<LegacyModRecord> active) {
+        ACTIVE_BY_FAMILY.put(family, active);
+    }
+
+    /**
+     * The legacy mod of a family other than {@code family} whose code runs now: the one in its lifecycle step ({@link #running}), else the one
+     * whose handler another family's event bus runs (a 1.12.2 add-on registering its 1.7.10 parent mod's flowers in its own registry event).
+     * Null when a mod of {@code family} runs its step, or no other family's mod is active.
+     */
+    public static LegacyModRecord activeOutside(String family) {
+        LegacyModRecord running = RUNNING;
+        if (running != null) return family.equals(LegacyMods.family(running.version)) ? null : running;
+        for (Map.Entry<String, java.util.function.Supplier<LegacyModRecord>> e : ACTIVE_BY_FAMILY.entrySet()) {
+            if (e.getKey().equals(family)) continue;
+            LegacyModRecord active = e.getValue().get();
+            if (active != null) return active;
+        }
+        return null;
+    }
+
     private static void phase(List<LegacyModRecord> mods, String name, Phase phase) {
         long phaseStart = System.nanoTime();
         StringBuilder perMod = new StringBuilder();
@@ -433,6 +472,7 @@ public final class LegacyLifecycle {
             org.kylepitcock.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + name);
             try {
                 if (mod.mainClass != null) thread.setContextClassLoader(mod.mainClass.getClassLoader());
+                RUNNING = mod;
                 phase.run(mod);
             } catch (Throwable t) {
                 // the failure must be logged: a mod that broke log4j's state on this thread would make that log call throw out of the phase
@@ -464,6 +504,7 @@ public final class LegacyLifecycle {
                 org.kylepitcock.legacyconnector.api.internal.AddonHost.modFailed(mod, name);
                 // shortcut: Beta 1.7.3 is not built for Forge 1.20.1; restore when the Beta module is ported (Beta dimension cleanup)
             } finally {
+                RUNNING = null;
                 org.kylepitcock.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (" + name + ")");
                 if (numericIds) legacyconnector.v1_6_4.net.minecraft.util.Ids.leave(previousIds);
                 thread.setContextClassLoader(previous);

@@ -23,7 +23,11 @@ public final class LearnedNames {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Names");
     /** namespace TAB derived numbered path -> learned path. */
     private static Map<String, String> names;
+    /** namespace TAB derived numbered path -> the names the subtype had before (an earlier build named it differently). */
+    private static final Map<String, java.util.List<String>> FORMERS = new java.util.HashMap<>();
     private static boolean changed;
+    /** Unit tests: names set by hand, never written. */
+    private static boolean testing;
 
     private LearnedNames() {
     }
@@ -52,6 +56,9 @@ public final class LearnedNames {
                     if (line.isBlank() || line.startsWith("#")) continue;
                     String[] c = line.split("\t");
                     if (c.length >= 3 && NameMappings.ownPath(c[2]) != null) names.put(c[0] + "\t" + c[1], c[2]);
+                    if (c.length >= 4 && !c[3].isBlank()) {
+                        for (String former : c[3].split(",")) if (NameMappings.ownPath(former) != null) FORMERS.computeIfAbsent(c[0] + "\t" + c[1], k -> new java.util.ArrayList<>()).add(former);
+                    }
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -81,15 +88,60 @@ public final class LearnedNames {
         return true;
     }
 
+    /**
+     * The subtype is named differently now (a later build names it from its own key, not a stand-in's): it is registered under the new name,
+     * and the one it had stays a former name, so ids saved under it keep resolving (aliased by the caller).
+     */
+    public static synchronized void rename(String namespace, String derivedPath, String name) {
+        if (off) return;
+        String key = namespace + "\t" + derivedPath;
+        String old = names().put(key, name);
+        if (old != null && !old.equals(name)) {
+            var f = FORMERS.computeIfAbsent(key, k -> new java.util.ArrayList<>());
+            if (!f.contains(old)) f.add(old);
+        }
+        changed = true;
+    }
+
+    /** The names a subtype had before it was renamed (oldest first); empty when it never was. */
+    public static synchronized java.util.List<String> formers(String namespace, String derivedPath) {
+        names();
+        return off ? java.util.List.of() : java.util.List.copyOf(FORMERS.getOrDefault(namespace + "\t" + derivedPath, java.util.List.of()));
+    }
+
+    /** Unit tests: these names (namespace TAB derived path -> name) and no former ones, nothing read or written. */
+    static synchronized void useForTests(Map<String, String> learned) {
+        names = new TreeMap<>(learned);
+        FORMERS.clear();
+        off = false;
+        testing = true;
+        changed = false;
+    }
+
+    /** Unit tests: back to reading the (absent) config folder, which turns learned names off. */
+    static synchronized void resetForTests() {
+        names = null;
+        FORMERS.clear();
+        off = false;
+        testing = false;
+        changed = false;
+    }
+
     /** Writes the file when anything was learned. */
     public static synchronized void save() {
-        if (!changed || off) return;
+        if (!changed || off || testing) return;
         changed = false;
         StringBuilder sb = new StringBuilder();
         sb.append("# Legacy Connector: the names of legacy subtypes, kept so their ids stay the same across starts (docs/wiki/Bridges.md, \"Subtype ids\").\n")
                 .append("# namespace<TAB>numbered id<TAB>name. Used from the next start on; the numbered id stays an alias. Keep this file: a world saved\n")
-                .append("# with a learned name needs it. Delete a line to give that subtype its number back.\n");
-        names().forEach((k, v) -> sb.append(k).append('\t').append(v).append('\n'));
+                .append("# with a learned name needs it. Delete a line to give that subtype its number back. A fourth column lists names the subtype\n")
+                .append("# had before it was renamed: they stay aliases of its name.\n");
+        names().forEach((k, v) -> {
+            sb.append(k).append('\t').append(v);
+            var f = FORMERS.get(k);
+            if (f != null && !f.isEmpty()) sb.append('\t').append(String.join(",", f));
+            sb.append('\n');
+        });
         try {
             Files.createDirectories(file().getParent());
             Files.writeString(file(), sb.toString(), StandardCharsets.UTF_8);

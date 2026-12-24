@@ -1,15 +1,10 @@
 package org.kylepitcock.legacyconnector.v1_18_2.client;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 import legacyconnector.v1_20_1.net.minecraftforge.client.ClientRegistry;
 import legacyconnector.v1_20_1.net.minecraftforge.client.MinecraftForgeClient;
 import legacyconnector.v1_20_1.net.minecraftforge.client.model.ForgeModelBakery;
@@ -18,7 +13,6 @@ import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
@@ -71,26 +65,119 @@ public final class Client1182 {
     private Client1182() {}
 
     /** {@code modIds}: the mods hosted through the 1.20.1 chain (the events reach the 1.18.2 ones among them). */
+    /** The legacy mods this client hosts, for events a mod's own code has Forge post ({@link #postStitchPre}). */
+    private static volatile Collection<String> hostedMods = java.util.List.of();
+
+    /**
+     * Forge 40 to 43's {@code ForgeHooksClient.onTextureStitchedPre(atlas, sprites)}: a mod that stitches an atlas of its own posts the stitch event for
+     * it, and the mods' handlers add to its sprites.
+     */
+    public static void postStitchPre(TextureAtlas atlas, Set<ResourceLocation> sprites) {
+        Buses1182.postEach(hostedMods, () -> new TextureStitchPre1182(atlas, sprites), "TextureStitchEvent.Pre");
+    }
+
     public static void install(IEventBus layerBus, Collection<String> modIds) {
+        hostedMods = java.util.List.copyOf(modIds);
         layerBus.addListener((RegisterKeyMappingsEvent e) -> {
             for (var key : ClientRegistry.drain()) e.register(key);
         });
         layerBus.addListener(Client1182::onTooltipFactories);
+        // stacks mods added to the creative search trees (1.16-1.18 handed out trees that took them): search-only entries of the tabs
+        layerBus.addListener(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacySearchRegistry::addSearchEntries);
         layerBus.addListener(org.kylepitcock.legacyconnector.v1_18_2.fluids.FluidClient1182::registerExtensions);
         // HUD overlays and RenderGameOverlayEvent
         org.kylepitcock.legacyconnector.v1_18_2.client.gui.GuiEvents1182.install(layerBus);
         // Forge 1.18.2 posted ModelRegistryEvent before models were read: mods register model loaders and special models in it. NeoForge's first event of a
         // model reload is RegisterGeometryLoaders (its loader table is built from it); special models are handed over in RegisterAdditional.
         layerBus.addListener((ModelEvent.RegisterGeometryLoaders e) -> {
-            Buses1182.postEach(modIds, ModelRegistry1182::new, "ModelRegistryEvent");
+            // not from the early registration before the legacy stitch event (geometryLoadersReady): that runs while the mods load, before client
+            // setup, and handlers wait for their own client setup there (Patchouli's book models: the client hung); the model manager's reload posts it
+            if (!EARLY_LOADERS.get()) Buses1182.postEach(modIds, ModelRegistry1182::new, "ModelRegistryEvent");
             org.kylepitcock.legacyconnector.v1_18_2.client.model.ModelLoaderRegistry1182.register(e);
         });
         layerBus.addListener(org.kylepitcock.legacyconnector.v1_18_2.client.model.ModelLoaderRegistry1182::registerListeners);
         layerBus.addListener((ModelEvent.RegisterAdditional e) -> ForgeModelBakery.during(e, () -> {}));
         NeoForge.EVENT_BUS.addListener(Client1182::onRenderLevelStage);
-        GeneratedPack.addContributor((type, out) -> {
-            if (type == PackType.CLIENT_RESOURCES) stitchPre(modIds, out);
-        });
+        // the stitch event runs when an atlas reads its definition (after the model reload registered the geometry loaders and posted
+        // ModelRegistryEvent, and after client setup), not while the generated pack is built
+        GeneratedPack.addLateAtlasSprites(ATLAS_DEFINITIONS, definition -> lateStitch(modIds, definition));
+    }
+
+    /** The definitions of the atlases Forge posted the stitch event for (the values of {@link #atlases()}, named without touching {@code Sheets}). */
+    private static final java.util.List<ResourceLocation> ATLAS_DEFINITIONS = java.util.stream.Stream.of("blocks", "banner_patterns", "beds", "chests",
+            "shield_patterns", "signs", "shulker_boxes", "particles", "paintings", "mob_effects").map(ResourceLocation::withDefaultNamespace).toList();
+
+    /** Counted down once every mod's client setup has run ({@code CommonModLoader.load}, before its registration task; {@code ClientSetupDone1182Mixin}). */
+    private static final java.util.concurrent.CountDownLatch SIDED_SETUP = new java.util.concurrent.CountDownLatch(1);
+
+    /** Every mod's client setup has run. */
+    public static void sidedSetupDone() {
+        SIDED_SETUP.countDown();
+    }
+
+    private static final Object STITCH_LOCK = new Object();
+
+    /**
+     * Waits for the mods' client setup on a resource reload worker (only the atlas loader's own read of a definition gets here). The wait is a
+     * managed block: the reload's worker pool starts a compensating thread, so the setup work and the rest of the reload, which run on the same
+     * pool, keep going while atlases wait (several atlases load at once, each would hold a worker).
+     */
+    private static void awaitSidedSetup(ResourceLocation definition) {
+        long start = System.nanoTime();
+        long deadline = start + java.util.concurrent.TimeUnit.SECONDS.toNanos(120);
+        try {
+            java.util.concurrent.ForkJoinPool.managedBlock(new java.util.concurrent.ForkJoinPool.ManagedBlocker() {
+                @Override
+                public boolean block() throws InterruptedException {
+                    long left = deadline - System.nanoTime();
+                    return left <= 0 || SIDED_SETUP.await(left, java.util.concurrent.TimeUnit.NANOSECONDS);
+                }
+
+                @Override
+                public boolean isReleasable() {
+                    return SIDED_SETUP.getCount() == 0 || System.nanoTime() >= deadline;
+                }
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        if (SIDED_SETUP.getCount() > 0) {
+            LOG.warn("Client setup had not finished after {} s; the legacy stitch event for {} runs without it", ms / 1000, definition);
+        } else if (ms >= 1000) {
+            LOG.info("The legacy stitch event for {} waited {} ms for the mods' client setup", definition, ms);
+        }
+    }
+
+    /**
+     * Forge 36 to 40's {@code TextureStitchEvent.Pre} for the atlas of {@code definition}, posted where Forge posted it: by the model loader, after the
+     * mods' client setup and after {@code ModelRegistryEvent} (the model loaders a mod registers there are known: IE parses its dynamic models with
+     * them in its stitch handler). In 1.21.1 that is the moment the atlas reads its definition: the model reload has registered the geometry loaders
+     * (with the legacy {@code ModelRegistryEvent}) before it schedules the atlases. On the first load the mods' client setup runs at the same time, so
+     * this waits for it. The sprites the mods add join the definition. One atlas at a time, as Forge stitched them.
+     */
+    static java.util.Collection<ResourceLocation> lateStitch(Collection<String> modIds, ResourceLocation definition) {
+        if (SIDED_SETUP.getCount() > 0 && !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) awaitSidedSetup(definition);
+        synchronized (STITCH_LOCK) {
+            geometryLoadersReady();
+            ResourceLocation location = null;
+            for (var atlas : atlases().entrySet()) if (atlas.getValue().equals(definition)) location = atlas.getKey();
+            TextureAtlas texture = location == null ? null : atlas(location);
+            if (texture == null) return java.util.List.of();
+            Set<ResourceLocation> sprites = new LinkedHashSet<>();
+            // Forge 40 stitched every fluid's textures into the block atlas
+            if (location.equals(TextureAtlas.LOCATION_BLOCKS)) org.kylepitcock.legacyconnector.v1_18_2.fluids.FluidClient1182.addTextures(sprites);
+            org.kylepitcock.legacyconnector.v1_20_1.migrate.PackPaths1201.duringEarlyClientEvent(() ->
+                    Buses1182.postEach(modIds, () -> new TextureStitchPre1182(texture, sprites), "TextureStitchEvent.Pre"));
+            for (var hook : EXTRA_PRE_STITCH) {
+                try {
+                    hook.accept(texture, sprites::add);
+                } catch (RuntimeException e) {
+                    LOG.warn("Extra pre-stitch callback threw for {}: {}", definition, e.toString());
+                }
+            }
+            return sprites;
+        }
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -107,27 +194,25 @@ public final class Client1182 {
     }
 
     /**
-     * Posts the stitch event for every atlas (while the client resources load, before the atlases read their definitions) and adds the sprites the
-     * mods asked for as {@code single} sources of the atlas definitions in the generated pack (merged with what other layers put there).
+     * Forge 36-43 posted the stitch event from the model bakery, after the model loaders were registered, so a handler could read model files with
+     * Forge's model deserializer (IE parses its revolver models there). 1.21.1 registers the geometry loaders when the model manager reloads, before
+     * it schedules its atlases; an atlas read before that (none of vanilla's: the model manager's reload is registered before the other atlas
+     * holders) has them registered here first, without the legacy ModelRegistryEvent (the model manager registers them again, from a new map).
      */
-    static void stitchPre(Collection<String> modIds, Map<String, Supplier<byte[]>> out) {
-        for (var atlas : atlases().entrySet()) {
-            TextureAtlas texture = atlas(atlas.getKey());
-            if (texture == null) continue;
-            Set<ResourceLocation> sprites = new LinkedHashSet<>();
-            // Forge 40 stitched every fluid's textures into the block atlas
-            if (atlas.getKey().equals(TextureAtlas.LOCATION_BLOCKS)) org.kylepitcock.legacyconnector.v1_18_2.fluids.FluidClient1182.addTextures(sprites);
-            Buses1182.postEach(modIds, () -> new TextureStitchPre1182(texture, sprites), "TextureStitchEvent.Pre");
-            for (var hook : EXTRA_PRE_STITCH) {
-                try {
-                    hook.accept(texture, sprites::add);
-                } catch (RuntimeException e) {
-                    LOG.warn("Extra pre-stitch callback threw for {}: {}", atlas.getKey(), e.toString());
-                }
-            }
-            if (!sprites.isEmpty()) addSources(out, atlas.getValue(), sprites);
+    private static void geometryLoadersReady() {
+        if (net.neoforged.neoforge.client.model.geometry.GeometryLoaderManager.getLoaderList() != null) return;
+        EARLY_LOADERS.set(true);
+        try {
+            net.neoforged.neoforge.client.model.geometry.GeometryLoaderManager.init();
+        } catch (RuntimeException e) {
+            LOG.warn("Registering the geometry loaders before the legacy stitch event failed: {}", e.toString());
+        } finally {
+            EARLY_LOADERS.set(false);
         }
     }
+
+    /** True while the geometry loaders are registered early, for the legacy stitch event (not a model reload: no ModelRegistryEvent then). */
+    private static final ThreadLocal<Boolean> EARLY_LOADERS = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     /** The atlas texture, without registering a texture of that name when there is none yet (TextureManager.getTexture would). */
     private static TextureAtlas atlas(ResourceLocation location) {
@@ -140,19 +225,4 @@ public final class Client1182 {
         }
     }
 
-    static void addSources(Map<String, Supplier<byte[]>> out, ResourceLocation definition, Set<ResourceLocation> sprites) {
-        String path = "assets/" + definition.getNamespace() + "/atlases/" + definition.getPath() + ".json";
-        Supplier<byte[]> existing = out.get(path);
-        JsonObject json = existing == null ? new JsonObject() : JsonParser.parseString(new String(existing.get(), StandardCharsets.UTF_8)).getAsJsonObject();
-        JsonArray sources = json.has("sources") ? json.getAsJsonArray("sources") : new JsonArray();
-        for (ResourceLocation sprite : sprites) {
-            JsonObject single = new JsonObject();
-            single.addProperty("type", "single");
-            single.addProperty("resource", sprite.toString());
-            sources.add(single);
-        }
-        json.add("sources", sources);
-        byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-        out.put(path, () -> bytes);
-    }
 }

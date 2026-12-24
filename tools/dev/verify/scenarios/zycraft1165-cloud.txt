@@ -1,0 +1,19 @@
+# 1.16.5 ZYCraft: a Forge 36 custom sprite loader. The mod registers its loader with MinecraftForgeClient.registerTextureAtlasSpriteLoader, its
+# cloud textures name it in their .mcmeta ("forge": {"loader": "zycraft:cloud"}), and the loader's load(...) builds the placed sprite, a class of
+# the mod with 1.16's sprite constructor that animates through cycleFrames. The layer asks the loader at stitch with the atlas size and the
+# sprite's place; the cloud sprite of the blocks atlas is the mod's class and its pixels change from tick to tick. Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh zycraft1165-cloud
+mods: 1.16.5 ZYCraft-1.16.5-3.1.34
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5 0 10
+wait 40
+expect ^cloud .*CloudSprite$ :: (function(){ var s=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS).texturesByName.get(Java.type('net.minecraft.resources.ResourceLocation').parse('zycraft:cloud')); return 'cloud ' + (s == null ? 'none' : s.getClass().getName()); })()
+expect ^frame kept$ :: (function(){ var s=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS).texturesByName.get(Java.type('net.minecraft.resources.ResourceLocation').parse('zycraft:cloud')); if (s == null) return 'none'; var img=s.contents().byMipLevel[0]; var a=''; for (var i=0;i<16;i++) a+=img.getPixelRGBA(i, i)+','; Java.type('java.lang.System').setProperty('lc.scenario.cloud', a); return 'frame kept'; })()
+wait 20
+expect ^frames differ$ :: (function(){ var s=mc.getModelManager().getAtlas(Java.type('net.minecraft.client.renderer.texture.TextureAtlas').LOCATION_BLOCKS).texturesByName.get(Java.type('net.minecraft.resources.ResourceLocation').parse('zycraft:cloud')); if (s == null) return 'none'; var img=s.contents().byMipLevel[0]; var a=''; for (var i=0;i<16;i++) a+=img.getPixelRGBA(i, i)+','; return a == Java.type('java.lang.System').getProperty('lc.scenario.cloud') ? 'frames same' : 'frames differ'; })()
+expect Player :: mc.player == null ? "none" : "Player"
+logabsent NoSuchMethodError
+logabsent NoClassDefFoundError
+logabsent AbstractMethodError
+logabsent IllegalAccessError
+logabsent SpriteLoaders

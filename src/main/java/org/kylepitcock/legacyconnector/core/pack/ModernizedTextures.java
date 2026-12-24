@@ -42,7 +42,39 @@ public final class ModernizedTextures {
     public static void register() {
         GeneratedPack.addLateContributor((type, out) -> {
             if (type == PackType.CLIENT_RESOURCES && LegacyConfig.modernizeTexturesEnabled()) contribute(out);
+            if (type == PackType.CLIENT_RESOURCES) waterCopies(out);
         });
+    }
+
+    /**
+     * The vanilla water textures multiplied by the default water colour (0x3F76E4): what legacy models mean by {@code blocks/water_still} (1.13
+     * made the textures grey and tints them in code); the loader points untinted references at these copies. Animation data is kept.
+     */
+    private static void waterCopies(Map<String, Supplier<byte[]>> out) {
+        for (String name : new String[] {"water_still", "water_flow", "water_overlay"}) {
+            String target = "assets/legacyconnector/textures/block/" + name + "_legacy.png";
+            if (out.containsKey(target)) continue;
+            byte[] png = vanillaTexture("block/" + name);
+            if (png == null) continue;
+            try {
+                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+                for (int y = 0; y < image.getHeight(); y++) {
+                    for (int x = 0; x < image.getWidth(); x++) {
+                        int p = image.getRGB(x, y);
+                        int r = ((p >> 16) & 255) * 0x3F / 255, g = ((p >> 8) & 255) * 0x76 / 255, b = (p & 255) * 0xE4 / 255;
+                        image.setRGB(x, y, (p & 0xFF000000) | r << 16 | g << 8 | b);
+                    }
+                }
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(image, "png", bytes);
+                byte[] made = bytes.toByteArray();
+                out.put(target, () -> made);
+                byte[] mcmeta = vanillaResource("textures/block/" + name + ".png.mcmeta");
+                if (mcmeta != null) out.put(target + ".mcmeta", () -> mcmeta);
+            } catch (IOException | RuntimeException e) {
+                LOG.debug("Could not tint {}", name, e);
+            }
+        }
     }
 
     private static void contribute(Map<String, Supplier<byte[]>> out) {
@@ -72,7 +104,7 @@ public final class ModernizedTextures {
             List<TextureModernizer.Hit> hits = SCANNED.getOrDefault(jar, List.of());
             if (hits.isEmpty()) continue;
             int exact = 0, base = 0;
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
+            try (ZipFile zip = org.kylepitcock.legacyconnector.core.TranslatedJars.open(jar)) {
                 // the modernised textures of this jar, made in parallel; added to the pack below in the jar's order
                 List<TextureModernizer.Hit> wanted = new ArrayList<>();
                 for (TextureModernizer.Hit hit : hits) {
@@ -226,7 +258,7 @@ public final class ModernizedTextures {
             // scan again
         }
         List<TextureModernizer.Hit> hits;
-        try (ZipFile zip = new ZipFile(jar.toFile())) {
+        try (ZipFile zip = org.kylepitcock.legacyconnector.core.TranslatedJars.open(jar)) {
             hits = modernizer.scan(zip, skipOres);
         } catch (IOException | RuntimeException e) {
             return List.of();
@@ -250,8 +282,12 @@ public final class ModernizedTextures {
 
     /** A texture of the vanilla pack ({@code block/stone}), not of resource packs: the fingerprints are vanilla's. */
     private static byte[] vanillaTexture(String name) {
+        return vanillaResource("textures/" + name + ".png");
+    }
+
+    private static byte[] vanillaResource(String path) {
         try {
-            var id = new ResourceLocation("minecraft", "textures/" + name + ".png");
+            var id = new ResourceLocation("minecraft", path);
             var resource = net.minecraft.client.Minecraft.getInstance().getVanillaPackResources().getResource(PackType.CLIENT_RESOURCES, id);
             if (resource == null) return null;
             try (InputStream in = resource.get()) {

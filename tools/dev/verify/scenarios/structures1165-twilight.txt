@@ -1,0 +1,17 @@
+# 1.16 structure pieces' addChildren(start, list, random) overrides answer 1.21.1's addChildren(start, accessor, RandomSource) (1.16.5 mc-bridges.tsv):
+# a 1.16.5 TwilightForest structure start grows its rooms and wings through those overrides, so it has more pieces than its one start piece.
+# TwilightForest starts only at the centres of its feature grid, with the feature the biome there picks: each TwilightForest structure is generated at
+# the grid centres near the origin of the Twilight Forest dimension (on the server thread), and the largest start must have children. Run quiet and
+# off the system drive, e.g.
+#   NOPERF=1 SEARCH_EXTRA=<test jars>/test-mods-1165/atm6 VERIFY_CLIENT_DIR=<scratch dir> \
+#     tools/dev/verify-client.sh structures1165-twilight
+mods: 1.16.5 twilightforest-1.16.5
+cmd /gamemode creative @s
+cmd /tp @s 0.5 150 0.5
+wait 20
+expect ^twilightforest:[a-z_]*lich[a-z_]*$ :: (function(){ var R=server.registryAccess().registryOrThrow(Java.type('net.minecraft.core.registries.Registries').STRUCTURE); var out='none'; R.keySet().forEach(function(k){ if (k.getNamespace() == 'twilightforest' && k.getPath().indexOf('lich') >= 0) out=String(k); }); return out; })()
+expect ^pieces ([2-9]|[1-9][0-9]+) twilightforest:[a-z_]+$ :: (function(){ var lvl=null; server.getAllLevels().forEach(function(l){ if (String(l.dimension().location()) == 'twilightforest:twilightforest') lvl=l; }); if (lvl == null) return 'no twilight forest level'; return server.submit(new (Java.type('java.util.function.Supplier'))(function(){ try { var R=lvl.registryAccess().registryOrThrow(Java.type('net.minecraft.core.registries.Registries').STRUCTURE); var sts=[]; R.keySet().forEach(function(k){ if (k.getNamespace() == 'twilightforest') sts.push(k); }); if (sts.length == 0) return 'no structures'; var F=R.get(sts[0]).getClass().getClassLoader().loadClass('twilightforest.TFFeature'); var I=Java.type('int').class; var center=F.getMethod('getNearestCenterXYZ', I, I); var cs=lvl.getChunkSource(); var gen=cs.getGenerator(); var CP=Java.type('net.minecraft.world.level.ChunkPos'); var seen={}; var best=0, bestName='none', tried=0; for (var cx=-48; cx<=48; cx+=16) for (var cz=-48; cz<=48; cz+=16) { var J=Java.type('java.lang.Integer'); var p=center.invoke(null, J.valueOf(String(cx)), J.valueOf(String(cz))); var key=p.getX()+','+p.getZ(); if (seen[key]) continue; seen[key]=true; var chunk=new CP(p.getX() >> 4, p.getZ() >> 4); for (var i=0; i<sts.length; i++) { tried++; var start=R.get(sts[i]).generate(lvl.registryAccess(), gen, gen.getBiomeSource(), cs.randomState(), lvl.getStructureManager(), lvl.getSeed(), chunk, 0, lvl, function(b){ return true; }); if (start.isValid() && start.getPieces().size() > best) { best=start.getPieces().size(); bestName=String(sts[i]); } } } return 'pieces ' + best + ' ' + bestName + (best > 1 ? '' : ' (' + tried + ' tried)'); } catch (x) { return 'js error ' + x; } })).get(); })()
+wait 60
+logabsent NoSuchMethodError
+logabsent AbstractMethodError
+logabsent StackOverflowError

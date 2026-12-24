@@ -1,0 +1,11 @@
+# 1.20.1 Entity.findDimensionEntryPoint(destination): Mythic Botany's thrown Mjoellnir overrides it to answer null, which kept it out of portals
+# (1.20.1's changeDimension stayed put on null). 1.21.1 takes the destination from the portal and never asked, so the hammer left its dimension.
+# A mark row and EntityLegacyEntryPoint1201Mixin (B3 G-107) ask the override first. changeDimension to the nether: the hammer stays in the
+# overworld; control: an arrow goes.
+mods: 1.20.1 MythicBotany-1.20.1
+mods: 1.20.1 Botania-1.20.1
+mods: 1.20.1 LibX-1.20.1
+mods: 1.20.1 Patchouli-1.20.1
+mods: 1.20.1 curios-forge-5.14.1
+wait 40
+expect ^STAYSPUT hammer=overworld arrow=the_nether$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var nether=server.getLevel(Java.type('net.minecraft.world.level.Level').NETHER);var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var V=Java.type('net.minecraft.world.phys.Vec3');var DT=Java.type('net.minecraft.world.level.portal.DimensionTransition');function go(id){var e=BR.ENTITY_TYPE.get(RL.parse(id)).create(lv);e.moveTo(0.5,200,0.5,0,0);lv.addFreshEntity(e);var r=e.changeDimension(new DT(nether,new V(0.5,100,0.5),V.ZERO,0,0,DT.DO_NOTHING));var where=r!=null?r.level().dimension().location().getPath():e.level().dimension().location().getPath();if(r!=null)r.discard();e.discard();return where;}return 'STAYSPUT hammer='+go('mythicbotany:mjoellnir')+' arrow='+go('minecraft:arrow');}catch(e){return 'ERR '+e;}}})).get()

@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
@@ -36,13 +37,15 @@ public class BlockCrops extends BlockBush implements IGrowable {
     @Override
     public void updateTick(World world, int x, int y, int z, Random random) {
         super.updateTick(world, x, y, z, random);
-        if (world.getBlockLightValue(x, y + 1, z) >= 9) {
+        // a coremod's growth places (CoremodSitesPlants), where the patched 1.7.10 tick had them: ALLOW passes the light check and the chance
+        int asked = CoremodSitesPlants.ask(CoremodSitesPlants.Plant.CROPS, this, world, x, y, z, random);
+        if (asked == CoremodSitesPlants.ALLOW || asked == CoremodSitesPlants.DEFAULT && world.getBlockLightValue(x, y + 1, z) >= 9) {
             int meta = world.getBlockMetadata(x, y, z);
             if (meta < 7) {
                 float growth = func_149864_n(world, x, y, z);
-                if (random.nextInt((int) (25.0F / growth) + 1) == 0) {
-                    ++meta;
-                    world.setBlockMetadataWithNotify(x, y, z, meta, 2);
+                if (asked == CoremodSitesPlants.ALLOW || random.nextInt((int) (25.0F / growth) + 1) == 0) {
+                    world.setBlockMetadataWithNotify(x, y, z, meta + 1, 2);
+                    CoremodSitesPlants.grew(CoremodSitesPlants.Plant.CROPS, this, world, x, y, z, meta);
                 }
             }
         }

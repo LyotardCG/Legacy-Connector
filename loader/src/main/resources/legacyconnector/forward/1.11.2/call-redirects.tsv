@@ -17,3 +17,9 @@ virtual	*	addRecipe	(L{S}net/minecraft/item/crafting/IRecipe;)V	org/kylepitcock/
 special	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	superSubItems
 special	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	superSubBlocks
 special	*	getDrops	(L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/block/state/IBlockState;I)Ljava/util/List;	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	superDrops
+# --- tile renderers: calls of 1.11's renderTileEntityAt/renderTileEntityFast (1.12 added the alpha); super calls reach 1.11's empty base method
+virtual	*	renderTileEntityAt	(L{S}net/minecraft/tileentity/TileEntity;DDDFI)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	renderTileEntityAt
+special	*	renderTileEntityAt	(L{S}net/minecraft/tileentity/TileEntity;DDDFI)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	superRenderTileEntityAt
+virtual	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	renderTileEntityFast
+special	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	superRenderTileEntityFast
+virtual	*	getFunctionValue	(Ljava/lang/Class;Ljava/lang/Class;)Lcom/google/common/base/Optional;	org/kylepitcock/legacyconnector/v1_11_2/bridge/Redirects1112	imcFunction

@@ -208,6 +208,18 @@ class StandIns1192Test {
     }
 
     @Test
+    void aBlockItemWithoutItsBlockFillsNothing() throws Exception {
+        // the registries are frozen here: an instance without a constructor run, its block field null as a dropped registration leaves it
+        var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafe.setAccessible(true);
+        var item = (net.minecraft.world.item.BlockItem) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(net.minecraft.world.item.BlockItem.class);
+        Tabs1192.setItemCategory(item, LegacyCreativeModeTab1192.TAB_MISC);
+        net.minecraft.core.NonNullList<net.minecraft.world.item.ItemStack> items = net.minecraft.core.NonNullList.create();
+        Tabs1192.dispatchFill(item, LegacyCreativeModeTab1192.TAB_MISC, items);
+        assertTrue(items.isEmpty());
+    }
+
+    @Test
     void itemWithoutTabHasNoCategory() {
         assertNull(Tabs1192.getItemCategory(net.minecraft.world.item.Items.STICK));
     }

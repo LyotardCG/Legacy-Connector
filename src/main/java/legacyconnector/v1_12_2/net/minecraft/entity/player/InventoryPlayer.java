@@ -272,6 +272,27 @@ public class InventoryPlayer implements IInventory {
                 && a.getCount() < getInventoryStackLimit();
     }
 
+    /** 1.8: whether any slot holds the item. */
+    public boolean hasItem(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack s = getStackInSlot(i);
+            if (s != null && !s.isEmpty() && s.getItem() == item) return true;
+        }
+        return false;
+    }
+
+    /** 1.8: takes one of the item from the first slot that has it. */
+    public boolean consumeInventoryItem(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
+        for (int i = 0; i < getSizeInventory(); i++) {
+            ItemStack s = getStackInSlot(i);
+            if (s != null && !s.isEmpty() && s.getItem() == item) {
+                decrStackSize(i, 1);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasItemStack(ItemStack stack) {
         if (mcc$own != null) {
             if (stack == null || stack.isEmpty()) return false;
@@ -419,10 +440,8 @@ public class InventoryPlayer implements IInventory {
         if (mcc$own != null) {
             for (int i = 0; i < 41; i++) {
                 if (mcc$own[i].isEmpty()) continue;
-                legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
-                tag.setByte("Slot", (byte) (i < 36 ? i : i < 40 ? i - 36 + 100 : 150));
-                mcc$own[i].writeToNBT(tag);
-                list.appendTag(tag);
+                // the format a player's inventory list has (EntityPlayer NBT holds 1.21 stacks): mods move lists between both kinds (Sync)
+                list.mcc$modern().add(mcc$saveStack(mcc$own[i], (byte) (i < 36 ? i : i < 40 ? i - 36 + 100 : 150)));
             }
             return list;
         }
@@ -437,7 +456,7 @@ public class InventoryPlayer implements IInventory {
             for (int i = 0; i < list.tagCount(); i++) {
                 legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag = list.getCompoundTagAt(i);
                 int slot = tag.getByte("Slot") & 255;
-                ItemStack stack = new ItemStack(tag);
+                ItemStack stack = mcc$readStack(tag);
                 if (stack.isEmpty()) continue;
                 if (slot < 36) mcc$own[slot] = stack;
                 else if (slot >= 100 && slot < 104) mcc$own[slot - 100 + 36] = stack;
@@ -446,7 +465,40 @@ public class InventoryPlayer implements IInventory {
             return;
         }
         LiveStacks1122.flushAll();
-        inv().load(list.mcc$modern());
+        inv().load(mcc$modernList(list));
+    }
+
+    private static boolean mcc$legacyEntry(net.minecraft.nbt.CompoundTag entry) {
+        return entry.contains("Count") || !entry.contains("count") && !entry.contains("components") && entry.contains("tag");
+    }
+
+    /** One saved slot in either format: 1.21 ({@code count}, {@code components}: a player's list, EntityPlayer NBT) or 1.12 ({@code Count}, {@code Damage}, {@code tag}). */
+    public static ItemStack mcc$readStack(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        var entry = tag.mcc$modern();
+        if (mcc$legacyEntry(entry)) return new ItemStack(tag);
+        var modern = net.minecraft.world.item.ItemStack.of(entry);
+        return modern.isEmpty() ? ItemStack.EMPTY : Stacks1122.fromModern(modern);
+    }
+
+    /** A slot entry in the 1.21 format, as {@link Inventory#save} writes it (components kept, see Stacks1122.toModern). */
+    private static net.minecraft.nbt.CompoundTag mcc$saveStack(ItemStack stack, byte slot) {
+        var entry = new net.minecraft.nbt.CompoundTag();
+        entry.putByte("Slot", slot);
+        var modern = Stacks1122.toModern(stack);
+        return modern.isEmpty() ? entry : modern.save(entry);
+    }
+
+    /** The list as {@link Inventory#load} reads it: 1.12 entries (written by a mod or another inventory) become 1.21 ones. */
+    private static net.minecraft.nbt.ListTag mcc$modernList(NBTTagList list) {
+        var modern = list.mcc$modern();
+        net.minecraft.nbt.ListTag fixed = null;
+        for (int i = 0; i < modern.size(); i++) {
+            if (!mcc$legacyEntry(modern.getCompound(i))) continue;
+            if (fixed == null) fixed = modern.copy();
+            var legacy = list.getCompoundTagAt(i);
+            fixed.set(i, mcc$saveStack(new ItemStack(legacy), legacy.getByte("Slot")));
+        }
+        return fixed != null ? fixed : modern;
     }
 
     public void copyInventory(InventoryPlayer other) {

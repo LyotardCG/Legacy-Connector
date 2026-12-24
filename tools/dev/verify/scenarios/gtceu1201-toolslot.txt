@@ -1,0 +1,8 @@
+# A 1.20.1 mod's @WrapOperation of ItemStack.isSameItemSameTags in Inventory.findSlotMatchingItem (1.21.1: isSameItemSameComponents, same call):
+# two of the mod's tools that differ only in their data (here the damage) are the same slot, so pick-block finds a worn tool. A plain item with other
+# data still does not match (vanilla rule).
+mods: 1.20.1 gtceu-1.20.1-7.2.0
+mods: 1.20.1 ldlib-forge-1.20.1
+mods: 1.20.1 configuration-forge-1.20.1
+wait 40
+expect tool=gtceu:.* worn=3 apple=-1 :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var p=server.getPlayerList().getPlayers().get(0);var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var T=Java.type('com.gregtechceu.gtceu.api.item.IGTTool');var IS=Java.type('net.minecraft.world.item.ItemStack');var tool=null,id=null;var it=BR.ITEM.iterator();while(it.hasNext()){var i=it.next();if(T.class.isInstance(i)){var s=new IS(i);if(s.isDamageableItem()){tool=s;id=BR.ITEM.getKey(i);break;}}}if(tool==null)return 'no tool';var inv=p.getInventory();inv.clearContent();var worn=tool.copy();worn.setDamageValue(5);inv.setItem(3,worn);var a=new IS(Java.type('net.minecraft.world.item.Items').APPLE);var a2=a.copy();a2.set(Java.type('net.minecraft.core.component.DataComponents').CUSTOM_NAME,Java.type('net.minecraft.network.chat.Component').literal('x'));inv.setItem(5,a2);return 'tool='+id+' worn='+inv.findSlotMatchingItem(tool)+' apple='+inv.findSlotMatchingItem(a);}catch(e){return 'ERR '+e;}}})).join()

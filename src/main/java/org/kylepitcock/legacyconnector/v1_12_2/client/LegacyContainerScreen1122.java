@@ -23,12 +23,18 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
     private final KeyRouter1122 keys = new KeyRouter1122();
     private boolean failed;
     private GuiGraphics graphics;
+    /** The GUI overrides drawSlot: slots are drawn through it, as 1.12's drawScreen drew them. */
+    private final boolean customSlotDraw;
+    private boolean slotDrawFailed;
+    private GuiGraphics slotGraphics;
+    private net.minecraft.world.inventory.Slot drawingSlot;
 
     public LegacyContainerScreen1122(LegacyMenu1122 menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.legacy = menu.clientGui() instanceof GuiContainer gc ? gc : null;
         this.customKeys = legacy != null && (LegacyMenu1122.overrides(legacy, "keyTyped", char.class, int.class)
                 || LegacyMenu1122.overrides(legacy, "handleKeyboardInput"));
+        this.customSlotDraw = legacy != null && LegacyMenu1122.overrides(legacy, "drawSlot", legacyconnector.v1_12_2.net.minecraft.inventory.Slot.class);
         if (legacy != null) legacy.mcc$attach(this);
     }
 
@@ -47,19 +53,23 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
             imageHeight = legacy.mcc$ySize();
         }
         super.init();
-        if (legacy != null) {
+        if (legacy != null && !initGuard.running()) {
             failed = false;
-            guard(() -> {
+            initGuard.run(() -> guard(() -> {
                 legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
                 // a mod's initGui may change the size: follow it
                 imageWidth = legacy.mcc$xSize();
                 imageHeight = legacy.mcc$ySize();
-                leftPos = (width - imageWidth) / 2;
-                topPos = (height - imageHeight) / 2;
-                legacy.mcc$setOrigin(leftPos, topPos);
-            });
+                // and where it put the container: initGui sets guiLeft/guiTop (centred by default; a screen with side panels shifts the main part,
+                // Tinkers' tool tables), the slots and the background are laid out from them
+                leftPos = legacy.getGuiLeft();
+                topPos = legacy.getGuiTop();
+            }));
         }
     }
+
+    /** initGui is not entered again from inside itself (a resize the init caused rebuilds the screen, #470). */
+    private final ReentryGuard initGuard = new ReentryGuard();
 
     private void syncSlots() {
         for (var slot : menu.slots) if (slot instanceof LegacySlot1122 ls) ls.syncPosition();
@@ -92,7 +102,15 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
 
     @Override
     public void mcc$renderContainer(int mouseX, int mouseY, float partialTicks) {
-        if (graphics != null) super.render(graphics, mouseX, mouseY, partialTicks);
+        if (graphics == null) return;
+        // legacy drawScreen calls this where 1.12's GuiContainer.drawScreen drew the container: a screen with side panels (Tinkers' tool tables) sets
+        // guiLeft/xSize to its main part only around that call and restores the full width afterwards, so the origin is read here, every frame
+        leftPos = legacy.getGuiLeft();
+        topPos = legacy.getGuiTop();
+        imageWidth = legacy.mcc$xSize();
+        imageHeight = legacy.mcc$ySize();
+        syncSlots();
+        super.render(graphics, mouseX, mouseY, partialTicks);
     }
 
     @Override
@@ -120,6 +138,48 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
             guard(() -> legacy.mcc$drawBackground(partialTick, mouseX, mouseY));
         } finally {
             RenderContext.end();
+        }
+    }
+
+    @Override
+    public void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+        if (!customSlotDraw || slotDrawFailed || failed || drawingSlot != null || !(slot instanceof LegacySlot1122 ls)) {
+            super.renderSlot(graphics, slot);
+            return;
+        }
+        drawingSlot = slot;
+        slotGraphics = graphics;
+        legacy.mcc$modernSlotDrawer = this::renderModernSlot;
+        RenderContext.beginGui(graphics);
+        try {
+            legacy.mcc$drawSlot(ls.legacy());
+        } catch (RuntimeException | LinkageError e) {
+            slotDrawFailed = true;
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("Slot drawing of the legacy GUI {} failed; drawing slots the modern way", legacy.getClass().getName(), e);
+        } finally {
+            RenderContext.end();
+            legacy.mcc$modernSlotDrawer = null;
+            drawingSlot = null;
+            slotGraphics = null;
+            ls.syncPosition();
+        }
+    }
+
+    /** The base drawSlot, called from a GUI's override: the modern drawing of that slot (or of another slot the GUI passes). */
+    private void renderModernSlot(legacyconnector.v1_12_2.net.minecraft.inventory.Slot legacySlot) {
+        net.minecraft.world.inventory.Slot target = drawingSlot;
+        if (target == null || !(target instanceof LegacySlot1122 ls && ls.legacy() == legacySlot)) {
+            target = null;
+            for (var s : menu.slots) if (s instanceof LegacySlot1122 ls && ls.legacy() == legacySlot) { target = s; break; }
+        }
+        if (target == null || slotGraphics == null) return;
+        var saved = drawingSlot;
+        // a GUI may move the slot for this one draw (drawn scaled about its own corner, at 0,0): draw it where the slot is now
+        if (target instanceof LegacySlot1122 ls) ls.syncPosition();
+        try {
+            super.renderSlot(slotGraphics, target);
+        } finally {
+            drawingSlot = saved;
         }
     }
 

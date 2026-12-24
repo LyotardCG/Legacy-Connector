@@ -1,0 +1,7 @@
+# Members a layer stand-in keeps from a superclass the class it stands in for had in its source version (StandInAccessors1201): a mod's accessor mixin of
+# that superclass (an interface whose methods are all @Accessor/@Invoker) also targets the stand-in when another mixin of the mod casts the stand-in to it
+# ((Accessor) (Object) this), and the stand-in declares every member the accessor reaches. Kept equal to the compiled classes by StandInOldMembers1201Test.
+# Columns: stand-in, old superclass, member (fields name:desc, methods name(desc)ret).
+# 1.18.2/1.19.2 LootTables extended SimpleJsonResourceReloadListener (its Gson and directory; Enhanced Celestials reads the Gson)
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData	net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	gson:Lcom/google/gson/Gson;
+org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData	net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	directory:Ljava/lang/String;

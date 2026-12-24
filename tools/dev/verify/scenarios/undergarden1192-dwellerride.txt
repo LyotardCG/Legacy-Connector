@@ -1,0 +1,23 @@
+# 1.19.2 item-steered riding (ItemSteerable.travel(mob, steering, input), the interface default 1.19.4 removed) and Entity.getControllingPassenger()
+# (typed Entity until 1.19.4, LivingEntity after: 1.21.1 never asked a 1.19.2 mount's override, so nobody could steer it; and the generated member
+# table had sent mods' calls of it to getControlledVehicle, the other way round). Undergarden's dweller moves only through the default, so it threw
+# on every movement tick and stood still. A saddled dweller ridden by a player holding an underbean on a stick now walks off along the rider's look at
+# the speed its steering speed gives (about 0.36 blocks a tick); a vanilla pig ridden with a carrot on a stick (about 0.12) is the control.
+mods: 1.19.2 The_Undergarden-1.19.2
+wait 40
+cmd /summon undergarden:dweller 30.5 -60 30.5 {Saddle:1b}
+cmd /summon minecraft:pig 30.5 -60 60.5 {Saddle:1b}
+wait 20
+expect ^MOUNTED ok=true saddled=true controller=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var p=server.getPlayerList().getPlayers().get(0);p.stopRiding();var d=null;var it=lv.getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(BR.ENTITY_TYPE.getKey(e.getType()).toString()=='undergarden:dweller')d=e;}if(d==null)return 'NO MOUNT';var IS=Java.type('net.minecraft.world.item.ItemStack');p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').OFF_HAND,new IS(BR.ITEM.get(RL.parse('undergarden:underbean_on_a_stick'))));var ok=p.startRiding(d,true);Java.type('java.lang.System').setProperty('lc.dweller',d.getUUID().toString());return 'MOUNTED ok='+ok+' saddled='+d.isSaddled()+' controller='+(d.getControllingPassenger()===p);}catch(x){return 'ERR '+x;}}})).join()
+expect ^FACE true controller=true$ :: (function(){var p=Java.type('net.minecraft.client.Minecraft').getInstance().player;p.setYRot(-90);p.setXRot(0);var v=p.getVehicle();return 'FACE '+(v!=null)+' controller='+(v!=null&&v.getControllingPassenger()===p);})()
+wait 40
+expect ^DWELLER MARK$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');S.setProperty('lc.x0',''+v.getX());S.setProperty('lc.t0',''+v.tickCount);return 'DWELLER MARK';})()
+wait 20
+expect ^DWELLER RATE 0\.(2[5-9]|3\d|4[0-5])$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');var dt=v.tickCount-parseInt(S.getProperty('lc.t0'));var r=Math.abs(v.getX()-parseFloat(S.getProperty('lc.x0')))/dt;return 'DWELLER RATE '+r.toFixed(2);})()
+expect ^MOUNTED ok=true saddled=true controller=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var p=server.getPlayerList().getPlayers().get(0);p.stopRiding();var d=null;var it=lv.getAllEntities().iterator();while(it.hasNext()){var e=it.next();if(BR.ENTITY_TYPE.getKey(e.getType()).toString()=='minecraft:pig')d=e;}if(d==null)return 'NO MOUNT';var IS=Java.type('net.minecraft.world.item.ItemStack');p.setItemInHand(Java.type('net.minecraft.world.InteractionHand').OFF_HAND,new IS(BR.ITEM.get(RL.parse('minecraft:carrot_on_a_stick'))));var ok=p.startRiding(d,true);Java.type('java.lang.System').setProperty('lc.pig',d.getUUID().toString());return 'MOUNTED ok='+ok+' saddled='+d.isSaddled()+' controller='+(d.getControllingPassenger()===p);}catch(x){return 'ERR '+x;}}})).join()
+expect ^FACE true controller=true$ :: (function(){var p=Java.type('net.minecraft.client.Minecraft').getInstance().player;p.setYRot(-90);p.setXRot(0);var v=p.getVehicle();return 'FACE '+(v!=null)+' controller='+(v!=null&&v.getControllingPassenger()===p);})()
+wait 40
+expect ^PIG MARK$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');S.setProperty('lc.x0',''+v.getX());S.setProperty('lc.t0',''+v.tickCount);return 'PIG MARK';})()
+wait 20
+expect ^PIG RATE 0\.(0[89]|1[0-6])$ :: (function(){var v=Java.type('net.minecraft.client.Minecraft').getInstance().player.getVehicle();var S=Java.type('java.lang.System');var dt=v.tickCount-parseInt(S.getProperty('lc.t0'));var r=Math.abs(v.getX()-parseFloat(S.getProperty('lc.x0')))/dt;return 'PIG RATE '+r.toFixed(2);})()
+logabsent (?i)soft link.*ItemSteerable|SoftLinkException.*travel

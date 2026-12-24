@@ -39,7 +39,34 @@ public class EntityFishHook extends Entity {
         setSize(0.25F, 0.25F);
         mcc$angler = player;
         var h = mcc$hook();
-        if (h != null && player != null && player.mcc$entity != null) h.setOwner(player.mcc$entity);
+        if (h != null && player != null && player.mcc$entity != null) {
+            h.setOwner(player.mcc$entity);
+            mcc$shoot(h, player.mcc$entity);
+        }
+    }
+
+    /**
+     * 1.12's constructor also cast the hook (init and shoot): at the angler's eyes, thrown along the look. Without it the hook was made at 0, 0, 0
+     * standing still, and the game discarded it on its first tick as too far from its owner: a mod's rod (its own ItemFishingRod subclass making
+     * {@code new EntityFishHook(world, player)}) cast nothing. The same throw as the game's own constructor.
+     */
+    private static void mcc$shoot(net.minecraft.world.entity.projectile.FishingHook h, net.minecraft.world.entity.Entity angler) {
+        float pitch = angler.getXRot();
+        float yaw = angler.getYRot();
+        float cosYaw = net.minecraft.util.Mth.cos(-yaw * (float) (Math.PI / 180.0) - (float) Math.PI);
+        float sinYaw = net.minecraft.util.Mth.sin(-yaw * (float) (Math.PI / 180.0) - (float) Math.PI);
+        float cosPitch = -net.minecraft.util.Mth.cos(-pitch * (float) (Math.PI / 180.0));
+        float sinPitch = net.minecraft.util.Mth.sin(-pitch * (float) (Math.PI / 180.0));
+        h.moveTo(angler.getX() - sinYaw * 0.3, angler.getEyeY(), angler.getZ() - cosYaw * 0.3, yaw, pitch);
+        var v = new net.minecraft.world.phys.Vec3(-sinYaw, net.minecraft.util.Mth.clamp(-(sinPitch / cosPitch), -5.0F, 5.0F), -cosYaw);
+        double len = v.length();
+        var r = net.minecraft.util.RandomSource.create();
+        v = v.multiply(0.6 / len + r.triangle(0.5, 0.0103365), 0.6 / len + r.triangle(0.5, 0.0103365), 0.6 / len + r.triangle(0.5, 0.0103365));
+        h.setDeltaMovement(v);
+        h.setYRot((float) (net.minecraft.util.Mth.atan2(v.x, v.z) * 180.0F / (float) Math.PI));
+        h.setXRot((float) (net.minecraft.util.Mth.atan2(v.y, v.horizontalDistance()) * 180.0F / (float) Math.PI));
+        h.yRotO = h.getYRot();
+        h.xRotO = h.getXRot();
     }
 
     public EntityFishHook(World world, EntityPlayer player, double x, double y, double z) {
@@ -69,6 +96,7 @@ public class EntityFishHook extends Entity {
     }
 
     public static void mcc$set$caughtEntity(EntityFishHook e, Entity v) {
+        if (e.mcc$hook() instanceof org.kylepitcock.legacyconnector.mixin.FishingHookHookedAccess h) h.legacyconnector$setHookedEntity(v == null ? null : v.mcc$modern());
     }
 
     public static boolean mcc$get$inGround(EntityFishHook e) {

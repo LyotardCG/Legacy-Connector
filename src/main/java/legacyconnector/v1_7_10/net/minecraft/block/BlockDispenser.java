@@ -16,6 +16,14 @@ public class BlockDispenser extends legacyconnector.v1_7_10.net.minecraft.block.
             super.putObject(key, value);
             org.kylepitcock.legacyconnector.v1_7_10.bridge.DispenserBridge.register(key, value);
         }
+
+        /** An item no 1.7.10 code registered for answers the modern dispenser's behaviour, as vanilla 1.7.10 answered its own (see DispenserBridge.modernOf). */
+        @Override
+        public Object getObject(Object key) {
+            if (containsKey(key)) return super.getObject(key);
+            Object modern = org.kylepitcock.legacyconnector.v1_7_10.bridge.DispenserBridge.modernOf(key);
+            return modern != null ? modern : super.getObject(key);
+        }
     };
 
     private static Object defaultBehavior() {

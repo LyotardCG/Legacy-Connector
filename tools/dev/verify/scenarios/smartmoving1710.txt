@@ -1,0 +1,68 @@
+# Player API 1.4 + Render Player API 1.4 + Smart Moving 15.6 + Smart Render 2.1 (1.7.10; test jars in <test jars>/smartmoving/jars-1710).
+# Player API's transformer replaces methods of EntityPlayerSP / EntityPlayerMP in place (X() -> ClientPlayerAPI.X(this), the original body kept as
+# localX()) and adds overrides (jump, isOnLadder, moveEntityWithHeading -> the API). The loader (CoremodInPlaceSwaps) puts both into the coremod
+# mixin on the shim player classes: a method the shim class declares gets a HEAD injection, one it inherits becomes an override whose moved
+# original calls super. The run time's swap slots (PlayerSwaps1710) then call those methods from the modern player (tick, aiStep, travel, jump,
+# onClimbable, isShiftKeyDown, getEyeHeight), so Smart Moving's code runs where 1.7.10 ran it.
+# Checks: the API interface is on the shim client player, the slots dispatch while the player walks, jumps, sneaks, climbs a ladder and
+# crawls through a one-block-high tunnel (Smart Moving's crawl: grab pressed while sneaking, which shrinks the player through the legacy size
+# writes; the standing 1.21 player cannot pass), and the player still moves. Not judged here: Smart Moving's other grab moves (wall climbing,
+# sliding, wall jumps); see the shots. The flat surface is y -60.
+mods: 1.7.10 PlayerAPI-1.7.10-1.4
+mods: 1.7.10 RenderPlayerAPI-1.7.10-1.4
+mods: 1.7.10 SmartMoving-1.7.10-15.6
+mods: 1.7.10 SmartRender-1.7.10-2.1
+world: minecraft:flat
+wait 40
+expect ^alive$ :: mc.level != null && mc.player != null ? 'alive' : 'gone'
+expect ^API true$ :: (function(){var r='API false';try{var C=Java.type('legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP').class;var it=C.getInterfaces();for(var i=0;i<it.length;i++)if(String(it[i].getName()).indexOf('IClientPlayerAPI')>=0)r='API true';}catch(x){r='API err '+x;}log.info(r);return r;})()
+cmd /tp @s 0.5 -60 0.5 0 20
+wait 10
+cmd /gamemode survival
+cmd /time set day
+cmd /fill 6 -60 -6 6 -53 -6 minecraft:stone
+cmd /fill 6 -60 -5 6 -53 -5 minecraft:ladder[facing=south]
+cmd /fill -7 -60 3 -7 -59 12 minecraft:stone
+cmd /fill -5 -60 3 -5 -59 12 minecraft:stone
+cmd /fill -6 -59 3 -6 -59 12 minecraft:stone
+cmd /tp @s 0.5 -60 0.5 0 20
+wait 20
+js (function(){var p=mc.player;var Sy=java.lang.System;Sy.setProperty('lc.sm.x',''+p.getX());Sy.setProperty('lc.sm.z',''+p.getZ());return 'start '+p.getX()+' '+p.getY()+' '+p.getZ()+' ground='+p.onGround();})()
+walk forward 30
+expect ^MOVED true :: (function(){var p=mc.player;var Sy=java.lang.System;var d=Math.abs(p.getX()-Number(Sy.getProperty('lc.sm.x')))+Math.abs(p.getZ()-Number(Sy.getProperty('lc.sm.z')));var r='MOVED '+(d>0.5)+' '+d.toFixed(2);log.info(r);return r;})()
+js (function(){java.lang.System.setProperty('lc.sm.y',''+mc.player.getY());return 'y '+mc.player.getY();})()
+# Smart Moving takes the jump over (its jump() only flags it; the jump itself comes from its movement code reading the jump flag): checked right away, before the player lands
+jump
+expect ^AIR true :: (function(){var p=mc.player;var r='AIR '+(!p.onGround()||p.getY()>Number(java.lang.System.getProperty('lc.sm.y'))+0.05)+' y='+p.getY().toFixed(2);log.info(r);return r;})()
+wait 20
+sneak
+wait 10
+shot smartmoving-sneak
+cmd /tp @s 6.5 -60 -3.5 180 -30
+wait 10
+walk forward 50
+expect ^CLIMBED true :: (function(){var p=mc.player;var r='CLIMBED '+(p.getY()>-57)+' y='+p.getY().toFixed(2);log.info(r);return r;})()
+shot smartmoving-ladder
+cmd /tp @s -5.5 -60 0.5 0 10
+wait 10
+# Smart Moving reads its sneak button from the keyboard (Keyboard.isKeyDown), so the LWJGL key is held as well as the modern key mapping
+forcekey 42 on
+js (function(){mc.options.keyShift.setDown(true);return 'sneak held';})()
+# crawl starts on a press of Smart Moving's grab key (default LWJGL 29, left control) while sneaking on the ground; sneak keeps it going
+wait 5
+forcekey 29 on
+wait 5
+forcekey 29 off
+# Smart Moving's crawl is slow (about 3 blocks per 100 ticks once moving)
+walk forward 200
+js (function(){var r='SM ';try{var v=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge').wrap(mc.player);r+='api='+(v.getClientPlayerAPI()!=null)+' base='+(v.getClientPlayerBase('Smart Moving')!=null);var sm=Java.type('net.smart.moving.SmartMovingFactory').getInstance(v);r+=' crawling='+sm.isCrawling+' crawlClimbing='+sm.isCrawlClimbing+' legacyH='+v.height+' legacyBox='+v.boundingBox;}catch(x){r+=' err '+x;}log.info(r);return r;})()
+expect ^CRAWLED true :: (function(){var p=mc.player;var r='CRAWLED '+(p.getZ()>5)+' z='+p.getZ().toFixed(2)+' y='+p.getY().toFixed(2)+' h='+p.getBbHeight().toFixed(2)+' pose='+p.getPose();log.info(r);return r;})()
+# the server player (stage c): Player API's server object, Smart Moving's server crawl state from the client's packet, the server box at the crawl height, no suffocation in the tunnel (its isEntityInsideOpaqueBlock)
+expect ^SERVER api=true crawling=true small=true h=0\.80 hurt=false :: (function(){var r='SERVER ';try{var mp=server.getPlayerList().getPlayers().get(0);var v=Java.type('org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge').wrap(mp);var b=Java.type('net.smart.moving.playerapi.SmartMovingServerPlayerBase').getPlayerBase(v);r+='api='+(v.getServerPlayerAPI()!=null)+' crawling='+(b!=null&&b.moving.isCrawling)+' small='+(b!=null&&b.moving.isSmall)+' h='+mp.getBbHeight().toFixed(2)+' hurt='+(mp.getHealth()<mp.getMaxHealth())+' z='+mp.getZ().toFixed(2);}catch(x){r+='err '+x;}log.info(r);return r;})()
+js (function(){mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').THIRD_PERSON_BACK);return 'third person';})()
+wait 5
+shot smartmoving-crawl
+forcekey 42 off
+js (function(){mc.options.keyShift.setDown(false);mc.options.setCameraType(Java.type('net.minecraft.client.CameraType').FIRST_PERSON);return 'released';})()
+expect ^SLOTS tick=[1-9]\d* living=[1-9]\d* travel=[1-9]\d* .*ladder=[1-9] :: (function(){var R=Java.type('org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime');var S=Java.type('org.kylepitcock.legacyconnector.core.swap.SwapSlot');var r='SLOTS tick='+R.dispatched(S.TICK)+' living='+R.dispatched(S.LIVING_UPDATE)+' travel='+R.dispatched(S.TRAVEL)+' jump='+R.dispatched(S.JUMP)+' ladder='+R.dispatched(S.LADDER)+' sneak='+R.dispatched(S.SNEAKING)+' eye='+R.dispatched(S.EYE_HEIGHT);log.info(r);return r;})()
+logabsent failed during (preinit|init|postinit|construction)|InvalidInjectionException|InjectionError|Mixin apply for mod \S+ failed|A swapped player class's \S+ override failed|StackOverflowError

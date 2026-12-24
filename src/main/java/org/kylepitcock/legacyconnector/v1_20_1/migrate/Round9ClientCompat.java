@@ -3,8 +3,6 @@ package org.kylepitcock.legacyconnector.v1_20_1.migrate;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexSorting;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 
@@ -13,17 +11,6 @@ import net.minecraft.client.renderer.SectionBufferBuilderPack;
  */
 public final class Round9ClientCompat {
     private Round9ClientCompat() {}
-
-    private static RenderStateShard.ShaderStateShard positionColorTex;
-
-    /**
-     * {@code RenderStateShard.POSITION_COLOR_TEX_SHADER}: 1.21.1 dropped the {@code position_color_tex} shader. The layer already lays the
-     * {@code POSITION_COLOR_TEX} vertex format out as {@code POSITION_TEX_COLOR}, so the shader of that layout stands in (APPROXIMATION: same fields, other order).
-     */
-    public static synchronized RenderStateShard.ShaderStateShard positionColorTexShader() {
-        if (positionColorTex == null) positionColorTex = new RenderStateShard.ShaderStateShard(GameRenderer::getPositionTexColorShader);
-        return positionColorTex;
-    }
 
     /**
      * {@code Toast.TEXTURE} ({@code textures/gui/toasts.png}): 1.21.1 draws toasts from the {@code toast/*} sprites of the GUI atlas and no longer ships the
@@ -35,6 +22,9 @@ public final class Round9ClientCompat {
 
     /** {@code ChunkBufferBuilderPack.builder(RenderType)}: the section pack hands out byte buffers now; the builder writes into the layer's own buffer. */
     public static CompatBufferBuilder packBuilder(SectionBufferBuilderPack pack, RenderType type) {
+        // inside the layer's copy of the 1.20.1 section compile: the builder that compile fills (SectionCompileScope1201)
+        CompatBufferBuilder inCompile = SectionCompileScope1201.builderOf(pack, type);
+        if (inCompile != null) return inCompile;
         return CompatBufferBuilder.over(pack.buffer(type));
     }
 

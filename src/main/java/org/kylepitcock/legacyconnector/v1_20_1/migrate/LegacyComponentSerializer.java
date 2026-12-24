@@ -15,9 +15,10 @@ import net.minecraft.network.chat.Style;
  * {@code new Component.Serializer()} of 1.20.1: a Gson type adapter for text components ({@code JsonDeserializer<MutableComponent>},
  * {@code JsonSerializer<Component>}), which mods register on their own {@code GsonBuilder} (Dark Mode Everywhere's shader config). In 1.21.1 the class only
  * holds static methods, and Gson refused the object it made ({@code registerTypeAdapter}: IllegalArgumentException). This one reads and writes through the
- * 1.21.1 component codec, as the static {@code Component.Serializer.fromJson}/{@code toJsonTree} rows do.
+ * 1.21.1 component codec, as the static {@code Component.Serializer.fromJson}/{@code toJsonTree} rows do. A mod class that extended either serializer
+ * extends this class or {@link StyleAdapter} after translation (loader {@code Mc1201Migration}), so both stay open with public constructors.
  */
-public final class LegacyComponentSerializer implements JsonDeserializer<MutableComponent>, JsonSerializer<Component> {
+public class LegacyComponentSerializer implements JsonDeserializer<MutableComponent>, JsonSerializer<Component> {
     /** The constructor row of {@code Component$Serializer.<init>()V}. */
     public static LegacyComponentSerializer create() {
         return new LegacyComponentSerializer();
@@ -39,7 +40,7 @@ public final class LegacyComponentSerializer implements JsonDeserializer<Mutable
     }
 
     /** 1.20.1 {@code Style.Serializer}: an object reads as a style (anything else as null), an empty style writes as null; through the 1.21.1 style codec. */
-    public static final class StyleAdapter implements JsonDeserializer<Style>, JsonSerializer<Style> {
+    public static class StyleAdapter implements JsonDeserializer<Style>, JsonSerializer<Style> {
         @Override
         public Style deserialize(JsonElement json, Type type, JsonDeserializationContext context) throws JsonParseException {
             if (json == null || !json.isJsonObject()) return null;

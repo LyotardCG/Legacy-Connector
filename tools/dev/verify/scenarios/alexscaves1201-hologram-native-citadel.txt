@@ -1,0 +1,29 @@
+# The hologram check of alexscaves1201-hologram with the setup of the report: Alex's Caves 1.20.1 on the layer, Citadel's native 1.21.1 build
+# (2.7.1, same PostEffectRegistry API that Alex's Caves calls) beside it. Expects the bound cow in the projector on server and client and the
+# hologram's pixels above the light cone in Citadel's effect target.
+mods: 1.20.1 alexscaves-2.0.2
+mods: . citadel-2.7.1-1.21.1
+wait 40
+cmd /gamemode creative
+cmd /clear @s
+cmd /give @s alexscaves:holocoder
+slot 0
+expect ^cow .*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var lv=p.serverLevel();var c=Java.type('net.minecraft.world.entity.EntityType').COW.create(lv);c.setNoAi(true);c.moveTo(p.getX()+2,p.getY(),p.getZ(),0,0);lv.addFreshEntity(c);return 'cow '+c.getId();}})).get()
+wait 10
+expect ^bound .*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var H=Java.type('net.minecraft.world.InteractionHand');var cow=null;var it=mc.level.entitiesForRendering().iterator();while(it.hasNext()){var e=it.next();if(String(e.getType())=='entity.minecraft.cow')cow=e;}if(cow==null)return 'bound nocow';return 'bound '+mc.gameMode.interact(mc.player,cow,H.MAIN_HAND);}})).get()
+wait 10
+expect ^holocoder .*$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var s=p.getMainHandItem();return 'holocoder '+s+' data='+s.getComponents().get(Java.type('net.minecraft.core.component.DataComponents').CUSTOM_DATA);}})).get()
+cmd /fill ~-5 ~-1 ~6 ~5 ~6 ~6 minecraft:black_concrete
+expect ^placed$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var p=server.getPlayerList().getPlayers().get(0);var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var pos=p.blockPosition().offset(0,0,3);p.serverLevel().setBlockAndUpdate(pos,BR.BLOCK.get(RL.parse('alexscaves:hologram_projector')).defaultBlockState());return 'placed';}})).get()
+wait 10
+expect ^used .*$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var H=Java.type('net.minecraft.world.InteractionHand');var pos=mc.player.blockPosition().offset(0,0,3);var hit=new (Java.type('net.minecraft.world.phys.BlockHitResult'))(Java.type('net.minecraft.world.phys.Vec3').atCenterOf(pos),Java.type('net.minecraft.core.Direction').UP,pos,false);return 'used '+mc.gameMode.useItemOn(mc.player,H.MAIN_HAND,hit);}})).get()
+wait 40
+expect ^look$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){mc.player.setYRot(0);mc.player.setXRot(10);return 'look';}})).get()
+wait 20
+shot alexscaves1201-hologram-native-citadel
+expect ^projector server=entity.minecraft.cow/entity.minecraft.cow client=entity.minecraft.cow/entity.minecraft.cow$ :: (function(){function rd(lv,pos){var be=lv.getBlockEntity(pos);if(be==null)return 'none';var f=be.getClass().getDeclaredField('entityType');f.setAccessible(true);var d=be.getDisplayEntity(lv);return f.get(be)+'/'+(d==null?'null':d.getType());}var pos=mc.player.blockPosition().offset(0,0,3);var srv=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){return rd(server.overworld(),pos);}})).get();var cli=mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){return rd(mc.level,pos);}})).get();return 'projector server='+srv+' client='+cli;})()
+wait 10
+expect ^listening$ :: mc.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var cl=mc.getClass().getClassLoader();var C=Java.type('java.lang.Class');var P=C.forName('com.github.alexmodguy.alexscaves.client.ClientProxy',true,cl);var f=P.getDeclaredField('HOLOGRAM_SHADER');f.setAccessible(true);var id=f.get(null);var R=C.forName('com.github.alexthe666.citadel.client.shader.PostEffectRegistry',true,cl);var gm=R.getMethod('getRenderTargetFor',C.forName('net.minecraft.resources.ResourceLocation',true,cl));var GL=Java.type('org.lwjgl.opengl.GL30');var GL11=Java.type('org.lwjgl.opengl.GL11');var BU=Java.type('org.lwjgl.BufferUtils');var S=Java.type('java.lang.System');var E=Java.type('net.neoforged.neoforge.client.event.RenderLevelStageEvent');var L=new (Java.type('java.util.function.Consumer'))({accept:function(e){try{if(String(e.getStage())!='minecraft:after_entities'||S.getProperty('lc.holo.above')!=null)return;var t=gm.invoke(null,id);var w=t.width,h=t.height;var b=BU.createByteBuffer(w*h*4);GL.glBindFramebuffer(0x8CA8,t.frameBufferId);GL11.glReadPixels(0,0,w,h,0x1908,0x1401,b);var above=0;for(var j=0;j<w*h;j++){if(((b.get(j*4)&255)+(b.get(j*4+1)&255)+(b.get(j*4+2)&255))>0&&((j/w)|0)>h*0.57)above++;}S.setProperty('lc.holo.above',''+above);mc.getMainRenderTarget().bindWrite(false);}catch(x){S.setProperty('lc.holo.above','err '+x);}}});Java.type('net.neoforged.neoforge.common.NeoForge').EVENT_BUS.addListener(Java.type('net.neoforged.bus.api.EventPriority').LOWEST,false,E.class,L);return 'listening';}})).get()
+wait 10
+expect ^hologram pixels above the cone [1-9][0-9]+$ :: 'hologram pixels above the cone '+Java.type('java.lang.System').getProperty('lc.holo.above')
+logabsent Exception in thread|could not find uniform named Sampler0 in the specified shader program

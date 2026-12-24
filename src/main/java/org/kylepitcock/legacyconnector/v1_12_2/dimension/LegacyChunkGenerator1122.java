@@ -49,6 +49,8 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
     private final String worldType;
     private volatile IChunkGenerator legacy;
     private volatile net.minecraft.server.level.ServerLevel attached;
+    /** The level whose world the mod's generator was made over. */
+    private volatile net.minecraft.server.level.ServerLevel legacyLevel;
     private boolean failed;
 
     public LegacyChunkGenerator1122(int dimension, BiomeSource biomeSource) {
@@ -71,8 +73,12 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
      * {@code WorldEvent.Load}: RTG reads {@code world.getChunkProvider().chunkGenerator} there). No-op for other levels.
      */
     public static void attach(net.minecraft.server.level.ServerLevel level) {
-        if (level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator1122 g && !g.worldType.isEmpty()) {
-            g.attachTo(level);
+        if (level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator1122 g) {
+            if (!g.worldType.isEmpty()) g.attachTo(level);
+            // a mod dimension's generator works on the level it was made for: two levels of one dimension id (the named key and the numeric
+            // alias of an upgraded save) must not share the level the id resolves to, or a decoration reads the other level from a worker
+            // thread and the server waits for itself (#526)
+            else g.bind(level);
         } else if (level.getChunkSource().getGenerator() instanceof SwitchGenerator1122 s) {
             s.attach(level);
         }
@@ -85,6 +91,27 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
 
     /** The one codec instance, registered and returned by codec(): the registry finds a codec by identity (a fresh CODEC made saving fail). */
     public static final com.mojang.serialization.Codec<LegacyChunkGenerator1122> REGISTERED_CODEC = CODEC;
+
+    /**
+     * A mod dimension's generator belongs to the level that loads with it. Its id alone names one level, and an upgraded save can load
+     * two levels of one id (the named key and the old {@code legacyconnector:dim_<id>}). Without this, the generator of the second level
+     * built its terrain and decoration over the first level's world: decoration on a worker then waited on that other level, whose
+     * chunk queue nothing ran while the server thread waited on this one, and the server froze. A mod generator already made over
+     * another level is made again over this one.
+     */
+    synchronized void bind(net.minecraft.server.level.ServerLevel level) {
+        if (attached != null) return;
+        attached = level;
+        if (legacy != null && legacyLevel != level) {
+            LOG.info("1.12.2 dimension {}: its generator is made again over its own level {} (it was made over {})", dimension,
+                    level.dimension().location(), legacyLevel == null ? "another level" : legacyLevel.dimension().location());
+            legacy = null;
+            failed = false;
+            idleLanes.clear();
+            lanesChecked = 0;
+            lanesOff = false;
+        }
+    }
 
     @Override
     protected com.mojang.serialization.Codec<? extends ChunkGenerator> codec() { return REGISTERED_CODEC;
@@ -278,6 +305,7 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                 try {
                     World world = WorldBridge1122.wrap(level);
                     legacy = World.mcc$get$provider(world).createChunkGenerator();
+                    legacyLevel = level;
                     if (legacy == null) {
                         LOG.warn("The world provider of 1.12.2 dimension {} has no chunk generator", dimension);
                         failed = true;
@@ -342,6 +370,7 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
                 LOG.error("1.12.2 dimension {} failed to generate chunk {},{}", dimension, cx, cz, e);
                 return chunk;
             }
+            org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.adopt(generated, chunk);
             ChunkPrimer primer = generated == null ? null : generated.mcc$primer();
             if (primer == null) return chunk;
             long copyStart = System.nanoTime();
@@ -401,6 +430,24 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
         }, Util.backgroundExecutor());
     }
 
+    /** Diagnostics (env LC_POPULATE_AUDIT=1): how often each chunk position is populated; a count above one is logged. */
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> POPULATE_AUDIT = System.getenv("LC_POPULATE_AUDIT") != null ? new java.util.concurrent.ConcurrentHashMap<>() : null;
+    private static final java.util.concurrent.atomic.AtomicInteger POPULATE_CALLS = new java.util.concurrent.atomic.AtomicInteger();
+
+    private void auditPopulate(int cx, int cz) {
+        int n = POPULATE_AUDIT.merge(((long) cx << 32) ^ (cz & 0xFFFFFFFFL), 1, Integer::sum);
+        int calls = POPULATE_CALLS.incrementAndGet();
+        if (n > 1) LOG.info("populate audit: dimension {} chunk {},{} populated {} times", dimension, cx, cz, n);
+        if (calls % 250 == 0) {
+            int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+            for (long k : POPULATE_AUDIT.keySet()) {
+                int kx = (int) (k >> 32) ^ 0, kz = (int) k;
+                minX = Math.min(minX, kx); maxX = Math.max(maxX, kx); minZ = Math.min(minZ, kz); maxZ = Math.max(maxZ, kz);
+            }
+            LOG.info("populate audit: dimension {}: {} calls, {} distinct chunks, x {}..{}, z {}..{}", dimension, calls, POPULATE_AUDIT.size(), minX, maxX, minZ, maxZ);
+        }
+    }
+
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
         IChunkGenerator generator = legacy();
@@ -412,6 +459,7 @@ public class LegacyChunkGenerator1122 extends ChunkGenerator {
             } catch (RuntimeException | LinkageError e) {
                 LOG.error("1.12.2 dimension {}: chunk load events failed before chunk {}", dimension, chunk.getPos(), e);
             }
+            if (POPULATE_AUDIT != null) auditPopulate(cx, cz);
             if (generator != null) {
                 try {
                     long t0 = System.nanoTime();

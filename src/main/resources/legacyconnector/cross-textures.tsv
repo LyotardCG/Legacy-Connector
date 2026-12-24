@@ -1,0 +1,6 @@
+# 1.12.2 texture names of a mod hosted at an older version that no rule derives (camel-case renames are derived in Assets1122.renamedTexture).
+# namespace<TAB>1.12.2 path under textures/<TAB>the older release's path under textures/ (what the 1.12.2 add-on's model draws)[<TAB>crop=x0,y0,x1,y1:
+# the part of the older image the newer texture is, as fractions of its width and height, for a texture the newer release cut out of a model sheet]
+botania	items/lens	items/lensInside
+# 1.7.10's tiny potato sheet is ModelTinyPotato's 64x32 box layout (a 4x6x4 box at 0,0, so 16x10 units); 1.12.2 cut the 16x16-unit corner
+botania	model/tiny_potato	model/tinyPotato	crop=0,0,0.25,0.5

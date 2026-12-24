@@ -11,6 +11,7 @@ Usage: py -3 tools/dev/scan_vanilla_overrides.py <repo> [blocks|items|entities .
 --all lists every method; by default blocks are limited to queries mods make of a block (IMPORTANT), items and entities skip sounds,
 icons and rendering.
 """
+import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s in (_sys.stdout, _sys.stderr) if hasattr(_s, "reconfigure")]  # Windows cp1252 consoles
 import os, re, sys
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]

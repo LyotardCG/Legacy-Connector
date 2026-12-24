@@ -7,6 +7,13 @@ import java.util.Map;
 public class NEIClientConfig {
     public static final Map<String, Integer> keyBindings = new HashMap<>();
 
+    static {
+        // NEI's own defaults (LWJGL 2 key codes R and U): recipe handlers compare the key a recipe page gets with these to open the
+        // recipes or uses of what is under the mouse (Thermal Expansion's tanks)
+        keyBindings.put("gui.recipe", 19);
+        keyBindings.put("gui.usage", 22);
+    }
+
     public static int getKeyBinding(String name) {
         return keyBindings.getOrDefault(name, 0);
     }

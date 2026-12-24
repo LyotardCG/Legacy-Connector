@@ -1,0 +1,13 @@
+# Redstone Armory (1.7.10) gates its Thermal Expansion/Foundation recipes on isModLoaded("Thermal Expansion"), a display name: FML never
+# matched those, the layer does (Loader's display-name fallback). The Transposer gets Enderium ingot + cryotheum -> Gelid Enderium ingot
+# (RArm.material@0); the names resolve to the real containers, a wrong-case name does not. Jars: the LC Test Pack's 1.7.10 set.
+mods: 1.7.10 CoFHCore-[1.7.10]3.1.4
+mods: 1.7.10 ThermalFoundation-[1.7.10]1.2.6
+mods: 1.7.10 ThermalExpansion-[1.7.10]4.1.5
+mods: 1.7.10 RedstoneArsenal-[1.7.10]1.1.2
+mods: 1.7.10 RArm
+mods: 1.7.10 EnderCore-1.7.10
+wait 20
+expect ^RECIPES total=\d+ .*in=1xitem.thermalfoundation.material@76 fluid=cryotheumx1000 out=1xitem.RArm.material@0 :: (function(){try{var T=Java.type('cofh.thermalexpansion.util.crafting.TransposerManager');var list=T.getFillRecipeList();var out='RECIPES total='+list.length;for(var i=0;i<list.length;i++){var r=list[i];var o=String(r.getOutput());var f=r.getFluid();var fn=f==null?'null':String(f.getFluid().getName());if(fn=='cryotheum')out+=' | in='+String(r.getInput())+' fluid='+fn+'x'+(f==null?0:f.amount)+' out='+o+' energy='+r.getEnergy();}log.info("PROBE "+out);return out;}catch(e){return 'RECIPES error '+e;}})()
+expect ^LOADED byName=true byId=true tfName=true lower=false indexed=LegacyModContainer1710\[ThermalExpansion\] :: (function(){try{var L=Java.type('legacyconnector.v1_7_10.cpw.mods.fml.common.Loader');var s="LOADED byName="+L.isModLoaded("Thermal Expansion")+" byId="+L.isModLoaded("ThermalExpansion")+" tfName="+L.isModLoaded("Thermal Foundation")+" lower="+L.isModLoaded("thermal expansion")+" indexed="+L.instance().getIndexedModList().get("Thermal Expansion");log.info("PROBE "+s);return s;}catch(e){return 'LOADED error '+e;}})()
+expect ^CRAFT rarmOutputs=[1-9] :: (function(){try{var R=Java.type('legacyconnector.v1_7_10.net.minecraft.item.crafting.CraftingManager').getInstance().getRecipeList();var n=0;for(var i=0;i<R.size();i++){var o=R.get(i).getRecipeOutput();if(o!=null&&String(o).toLowerCase().indexOf("rarm")>=0){n++;}}var s="CRAFT rarmOutputs="+n;log.info("PROBE "+s);return s;}catch(e){return 'CRAFT error '+e;}})()

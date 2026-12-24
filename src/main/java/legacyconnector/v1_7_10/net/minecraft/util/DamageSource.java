@@ -200,6 +200,13 @@ public class DamageSource {
         if (attacker instanceof net.minecraft.world.entity.player.Player p && !projectile) return s.playerAttack(p);
         if (attacker instanceof net.minecraft.world.entity.LivingEntity l && !projectile && !magicDamage) return s.mobAttack(l);
         if (magicDamage && direct != null) return s.indirectMagic(direct, attacker);
+        // a projectile keeps its entities and its projectile damage type, so a raised shield blocks it (a fireball fell through to inFire(),
+        // which has no source position: the shield never saw it)
+        if (projectile && direct != null && !magicDamage && !explosion) {
+            var type = fireDamage ? net.minecraft.world.damagesource.DamageTypes.FIREBALL
+                    : "arrow".equals(damageType) ? net.minecraft.world.damagesource.DamageTypes.ARROW : net.minecraft.world.damagesource.DamageTypes.THROWN;
+            return s.source(type, direct, attacker);
+        }
         return switch (damageType) {
             case "inFire" -> s.inFire();
             case "onFire" -> s.onFire();

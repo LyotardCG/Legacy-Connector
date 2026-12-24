@@ -22,7 +22,7 @@ public abstract class LivingEntityCoremodSitesMixin {
     @ModifyArg(method = "tickEffects", require = 0, index = 0,
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
     private ParticleOptions legacyconnector$coremodPotionParticleName(ParticleOptions particle) {
-        return CoremodSites.POTION_PARTICLE_NAME.listed() ? CoremodSites.potionParticle((LivingEntity) (Object) this, particle) : particle;
+        return CoremodSites.POTION_PARTICLE_NAME.listed() || CoremodSites.POTION_PARTICLE_SCALE.listed() ? CoremodSites.potionParticle((LivingEntity) (Object) this, particle) : particle;
     }
 
     @Inject(method = "getArmorCoverPercentage", at = @At("RETURN"), cancellable = true, require = 0)

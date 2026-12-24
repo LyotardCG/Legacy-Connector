@@ -17,6 +17,7 @@ import java.util.function.Function;
  *   <li>{@code minecraft:loot_table} entries: {@code value} (a table id) is {@code name} again;</li>
  *   <li>{@code minecraft:set_components} becomes {@code minecraft:set_nbt} with the 1.20.1 item tag of the components, when they add only (a
  *       removal has no tag form);</li>
+ *   <li>{@code minecraft:set_custom_data} (an SNBT tag) is {@code minecraft:set_nbt} with that tag;</li>
  *   <li>{@code minecraft:enchanted_count_increase} on looting is {@code minecraft:looting_enchant} again;</li>
  *   <li>{@code minecraft:random_chance_with_enchanted_bonus} on looting with a linear or constant bonus is {@code minecraft:random_chance_with_looting};</li>
  *   <li>item predicates ({@code match_tool}): {@code items} is a list (a {@code #tag} is {@code tag}), {@code predicates."minecraft:enchantments"} and
@@ -167,6 +168,14 @@ public final class LootJson1201 {
             JsonObject out = new JsonObject();
             out.addProperty("function", "minecraft:set_nbt");
             out.addProperty("tag", tag);
+            if (o.has("conditions")) out.add("conditions", o.get("conditions"));
+            return out;
+        }
+        if (is(o, "function", "minecraft:set_custom_data") && string(o, "tag") != null) {
+            // custom data is what a 1.20.1 item tag holds outside the keys that became components: the same tag
+            JsonObject out = new JsonObject();
+            out.addProperty("function", "minecraft:set_nbt");
+            out.add("tag", o.get("tag"));
             if (o.has("conditions")) out.add("conditions", o.get("conditions"));
             return out;
         }

@@ -1,0 +1,73 @@
+# 1.16.5 world joins that load losses blocked (each fixed generically in the translation tables):
+# - a cooking recipe serializer whose factory is a 1.16 lambda or Recipe::new (six parameters): 1.19.3 gave CookieBaker.create a book category, so
+#   reading such a recipe threw AbstractMethodError and the client's reload task died before a world opened (stage C lib-lambdas row; here the
+#   furniture mod's freezing recipes);
+# - a listener class typed by Forge 37's fmlserverevents.ServerLifecycleEvent (the base of the server lifecycle events) failed to link at ServerStarted
+#   (stage A2 forge-classes row);
+# - an accessor mixin on PotionBrewing$MixPredicate: the layer lists each mix as its own LegacyBrewing$Mix, which the accessor could not target, so the
+#   mixin was dropped and the mod's cast to its accessor failed with Mixin's IllegalClassLoadError while update_recipes was sent on join (the stand-in
+#   is now a mixin target: stand-in-mixin-targets.tsv);
+# - Forge 36's VersionChecker.CheckResult fields (a record since Forge 37) read in common setup: IllegalAccessError ended the handler before it
+#   registered the mod's command argument type, so sending the command tree on join threw "Unrecognized argument type" (stage A1 $get$ rows).
+# Two gaps the same mods showed once in the world:
+# - Forge 36-40's DynamicBucketModel, which a mod's own bucket geometry builds and bakes (a potion bucket): the layer's stand-in bakes NeoForge's
+#   DynamicFluidContainerModel (stage B forge-classes row); it was a soft link, and the bucket baked as the missing model;
+# - a @ModifyVariable of Camera.getMaxZoom's double parameter (a float since 1.20.5): it modifies the float parameter now (rewrap0 flag), it was dropped;
+# - a block whose 1.16 factory is a default method of the mod's own ITileEntityProvider subinterface: the interface gets the 1.21.1 newBlockEntity as a
+#   default (BlockEntity1165Pass), placing the block threw AbstractMethodError;
+# - recipes a mod reads from a manager during the first data load keep their ids (RecipeCompat.unwrap): the mod's recipe cache keyed by id died on a
+#   duplicate placeholder key (and a null id on the server).
+# Run quiet and off the system drive:
+#   NOPERF=1 SEARCH_EXTRA=<dir with the three jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh mc1165-load-blockers
+mods: 1.16.5 paladin-furniture-mod-1.5.1-forge-mc1.16.5
+mods: 1.16.5 armourersworkshop-forge-1.16.5-3.4.0-beta.3
+mods: 1.16.5 ImmersiveEngineering-1.16.5-5.0.7
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /tp @s 0.5 149 0.5
+wait 40
+expect ^pfm armourers_workshop immersiveengineering$ :: ['pfm','armourers_workshop','immersiveengineering'].map(function(id){ return Java.type('net.neoforged.fml.ModList').get().getModContainerById(id).map(function(c){ return c.getModId(); }).orElse('missing:' + id); }).join(' ')
+expect ^freezing [1-9][0-9]*$ :: (function(){ var R=Java.type('net.minecraft.core.registries.BuiltInRegistries').RECIPE_SERIALIZER; var n=0; var it=server.getRecipeManager().getRecipes().iterator(); while (it.hasNext()) { var h=it.next(); var k=R.getKey(h.value().getSerializer()); if (k != null && String(k) == 'pfm:freezing') n++; } return 'freezing ' + n; })()
+expect ^mix accessor true$ :: (function(){ var c=Java.type('org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBrewing$Mix').class; var names=[]; var is=c.getInterfaces(); for (var i=0;i<is.length;i++) names.push(String(is[i].getName())); return 'mix accessor ' + (names.indexOf('blusunrize.immersiveengineering.mixin.accessors.MixPredicateAccess') >= 0); })()
+expect ^bucket model baked true quads [1-9] :: (function(){ try { var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var item=R.ITEM.get(Java.type('net.minecraft.resources.ResourceLocation').parse('immersiveengineering:potion_bucket')); var stack=item.getDefaultInstance(); var model=mc.getItemRenderer().getModel(stack, null, null, 0); var missing=mc.getModelManager().getMissingModel(); var quads=model.getQuads(null, null, Java.type('net.minecraft.util.RandomSource').create(0)); return 'bucket model baked ' + (model !== missing && quads.size() > 0) + (model === missing ? ' (missing model)' : ' quads ' + quads.size()); } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+expect ^revolver model true quads [1-9][0-9]* missing sprites 0$ :: (function(){ try { var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var item=R.ITEM.get(Java.type('net.minecraft.resources.ResourceLocation').parse('immersiveengineering:revolver')); var model=mc.getItemRenderer().getModel(item.getDefaultInstance(), null, null, 0); var missing=mc.getModelManager().getMissingModel(); var quads=model.getQuads(null, null, Java.type('net.minecraft.util.RandomSource').create(0)); var MS=Java.type('net.minecraft.client.renderer.texture.MissingTextureAtlasSprite').getLocation(); var bad=0; for (var i=0;i<quads.size();i++) if (quads.get(i).getSprite().contents().name().equals(MS)) bad++; return 'revolver model ' + (model !== missing) + ' quads ' + quads.size() + ' missing sprites ' + bad; } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+expect ^zoom mixin true$ :: (function(){ try { var c=Java.type('net.minecraft.client.Camera').class; var ms=c.getDeclaredMethods(); for (var i=0;i<ms.length;i++) { if (String(ms[i].getName()).indexOf('getMaxZoom') >= 0 && String(ms[i].getName()) != 'getMaxZoom') return 'zoom mixin true'; } return 'zoom mixin false'; } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+cmd /setblock 2 149 2 armourers_workshop:armourer
+wait 10
+expect ^armourer placed true entity client true server true$ :: (function(){ try { var P=Java.type('net.minecraft.core.BlockPos'); var pos=new P(2,149,2); var lvl=server.overworld(); var id=String(Java.type('net.minecraft.core.registries.BuiltInRegistries').BLOCK.getKey(lvl.getBlockState(pos).getBlock())); var srv=server.submit(new (Java.type('java.util.function.Supplier'))({ get: function(){ return lvl.getBlockEntity(pos) != null; } })).get(); return 'armourer placed ' + (id == 'armourers_workshop:armourer') + ' entity client ' + (mc.level.getBlockEntity(pos) != null) + ' server ' + srv; } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+expect ^crusher cache [1-9][0-9]*$ :: (function(){ try { var cl=java.lang.Thread.currentThread().getContextClassLoader(); var m=java.lang.Class.forName('blusunrize.immersiveengineering.api.crafting.CrusherRecipe', true, cl).getField('recipeList').get(null); return 'crusher cache ' + (m == null ? 0 : m.size()); } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+shot mc1165-load-blockers
+# the revolver's per display context "transform" (Forge 36-40 model file): first person, third person (an armor stand's hand) and GUI place it apart
+cmd /item replace entity @s weapon.mainhand with immersiveengineering:revolver
+cmd /summon minecraft:armor_stand 0.5 149 2.5 {ShowArms:1b,NoGravity:1b,Rotation:[180f,0f],HandItems:[{id:"immersiveengineering:revolver",count:1},{}]}
+cmd /tp @s 0.5 149 0.5 0 15
+wait 20
+expect ^revolver perspectives distinct 3 identity 0 unbalanced 0$ :: (function(){ try { var R=Java.type('net.minecraft.core.registries.BuiltInRegistries'); var item=R.ITEM.get(Java.type('net.minecraft.resources.ResourceLocation').parse('immersiveengineering:revolver')); var model=mc.getItemRenderer().getModel(item.getDefaultInstance(), mc.level, mc.player, 0); var C=Java.type('net.minecraft.world.item.ItemDisplayContext'); var PS=Java.type('com.mojang.blaze3d.vertex.PoseStack'); var seen={}; var n=0, id=0, unbalanced=0; [C.FIRST_PERSON_RIGHT_HAND, C.THIRD_PERSON_RIGHT_HAND, C.GUI].forEach(function(c){ var ps=new PS(); Java.type('net.neoforged.neoforge.client.ClientHooks').handleCameraTransforms(ps, model, c, false); if (!ps.clear()) unbalanced++; var m=ps.last().pose(); var k=String(m.toString()); if (!seen[k]) { seen[k]=1; n++; } if ((m.properties() & 4) != 0) id++; }); return 'revolver perspectives distinct ' + n + ' identity ' + id + ' unbalanced ' + unbalanced; } catch (x) { var e=x; while (e.getCause && e.getCause() != null) e=e.getCause(); return 'err ' + e; } })()
+shot mc1165-revolver-held
+cmd /item replace entity @s weapon.mainhand with minecraft:air
+cmd /tp @s 0.5 149.3 1.3 0 20
+wait 10
+shot mc1165-revolver-stand
+# in the world: an item display (fixed context), an item frame and a dropped item draw through the same perspective call (no unbalanced pose stack)
+cmd /kill @e[type=minecraft:armor_stand]
+cmd /setblock -1 149 4 minecraft:stone
+cmd /summon minecraft:item_frame -1 149 3 {Facing:2b,Item:{id:"immersiveengineering:revolver",count:1}}
+cmd /summon minecraft:item_display 1.5 150 3.5 {item:{id:"immersiveengineering:revolver",count:1},item_display:"fixed"}
+cmd /summon minecraft:item 0.5 149.2 2.3 {Item:{id:"immersiveengineering:revolver",count:1},PickupDelay:32767,NoGravity:1b}
+cmd /tp @s 0.5 149 0.5 0 15
+wait 40
+shot mc1165-revolver-world
+logabsent AbstractMethodError
+logabsent Error executing task on Client
+logabsent ServerLifecycleEvent
+logabsent fmlserverevents
+logabsent VersionChecker\$CheckResult
+logabsent Unrecognized argument type
+logabsent IllegalClassLoadError
+logabsent MixPredicateAccess
+logabsent DynamicBucketModel
+logabsent aw2\$getMaxZoom
+logabsent Duplicate key
+logabsent newBlockEntity
+logabsent atlas is not initialized
+logabsent DynamicModelLoader.textureStitch
+logabsent Pose stack not empty

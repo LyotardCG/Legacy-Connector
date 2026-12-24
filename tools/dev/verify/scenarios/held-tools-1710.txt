@@ -1,0 +1,49 @@
+# 1.7.10 held tools: Redstone Arsenal's flux tools (icons chosen per stack, drawn by the layer's item renderer) beside Thermal Foundation's
+# plain tools and a vanilla pickaxe, in first person and third person. Judge the shots: a held tool is pickaxe-sized and lit like the vanilla one.
+mods: 1.7.10 cofhcore-[1.7.10]
+mods: 1.7.10 thermalfoundation-[1.7.10]
+mods: 1.7.10 thermalexpansion-[1.7.10]
+mods: 1.7.10 redstonearsenal-[1.7.10]
+cmd /fill -6 148 -6 6 148 6 minecraft:stone
+cmd /fill -6 149 6 6 152 6 minecraft:oak_planks
+cmd /tp @s 0.5 149 0.5 0 0
+cmd /time set 6000
+cmd /gamerule doDaylightCycle false
+cmd /clear @s
+wait 20
+expect ^ok :: (function(){var R=Java.type("net.minecraft.core.registries.BuiltInRegistries");var S=Java.type("net.minecraft.world.item.ItemStack");var want=[["redstonearsenal",/pickaxe/],["redstonearsenal",/sword/],["redstonearsenal",/^(?!.*pick).*axe/],["thermalfoundation",/pickaxe/],["thermalfoundation",/sword/],["minecraft",/^iron_pickaxe$/],["minecraft",/^iron_sword$/],["redstonearsenal",/bow/],["redstonearsenal",/wrench/]];var inv=mc.player.getInventory();var got=[];var all=[];var it=R.ITEM.keySet().iterator();while(it.hasNext()){var k=it.next();all.push(k);}for(var i=0;i<want.length;i++){var hit=null;for(var j=0;j<all.length&&hit==null;j++){var k=all[j];if(String(k.getNamespace())==want[i][0]&&want[i][1].test(String(k.getPath())))hit=k;}if(hit!=null){var st=new S(R.ITEM.get(hit));inv.setItem(i,st);mc.getSingleplayerServer().getPlayerList().getPlayers().get(0).getInventory().setItem(i,st.copy());}got.push(i+"="+hit);}log.info("HELDTOOLS "+got.join(" "));return "ok "+got.join(" ");})()
+look 0 25
+slot 0
+wait 20
+shot fp-0
+slot 1
+wait 20
+shot fp-1
+slot 2
+wait 20
+shot fp-2
+slot 3
+wait 20
+shot fp-3
+slot 5
+wait 20
+shot fp-5
+slot 7
+wait 20
+shot fp-7
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").THIRD_PERSON_FRONT); "tp"
+look 0 10
+slot 0
+wait 20
+shot tp-0
+slot 1
+wait 20
+shot tp-1
+slot 3
+wait 20
+shot tp-3
+slot 5
+wait 20
+shot tp-5
+js mc.options.setCameraType(Java.type("net.minecraft.client.CameraType").FIRST_PERSON); "fp"
+logabsent Legacy item renderer .* failed

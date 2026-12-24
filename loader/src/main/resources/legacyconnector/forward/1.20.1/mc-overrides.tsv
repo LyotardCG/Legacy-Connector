@@ -19,3 +19,8 @@ net/minecraft/world/entity/animal/horse/AbstractHorse	getInventorySize	()I	-
 # LivingEntity.eat(Level, ItemStack) is final in 1.21.1 (it asks the stack for its food and calls eat(level, stack, food)): the old override is set aside and
 # mc-bridges.tsv answers the three-argument method with it; its super calls go to the three-argument method of the super class (mc-calls.tsv)
 net/minecraft/world/entity/LivingEntity	eat	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;	-
+# Entity.handleNetherPortal() (G-97, G-100): the per-tick portal step is handlePortal in 1.21.1; a mob that kept out of portals by an empty override
+net/minecraft/world/entity/Entity	handleNetherPortal	()V	handlePortal
+# AbstractSelectionList.renderBackground(GuiGraphics) (G-18, G-76): the list's background hook is renderListBackground in 1.21.1 (calls: mc-calls.tsv);
+# a list that draws its own background (a map's waypoint list, a picker) drew it again in place of the menu list texture
+net/minecraft/client/gui/components/AbstractSelectionList	renderBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V	renderListBackground

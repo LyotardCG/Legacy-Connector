@@ -241,8 +241,14 @@ public class ModLoader {
         CHANNEL_MODS.put(channel, mod);
         org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.registerChannel(
                 (manager, packet, player) -> {
-                    if (player instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP mp) mod.receiveCustomPacket(packet, mp);
-                    else mod.receiveCustomPacket(packet);
+                    // FML's ModLoader: the server half gets serverCustomPayload with the sender's connection handler, the client half clientCustomPayload;
+                    // the base class sends both on to receiveCustomPacket (a universal mod's receiveCustomPacket is client code, never run on the server
+                    // when the mod overrides serverCustomPayload)
+                    if (player instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP mp) {
+                        mod.serverCustomPayload(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$get$playerNetServerHandler(mp), packet);
+                    } else {
+                        mod.clientCustomPayload(legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE, packet);
+                    }
                 }, channel, null);
     }
 
@@ -725,6 +731,25 @@ public class ModLoader {
                     clientRegistered = true;
                     TickRegistry.registerTickHandler(CLIENT, Side.CLIENT);
                 }
+                if (!gui) org.kylepitcock.legacyconnector.v1_6_4.bridge.ClientWorldLoadTick164.register(Ticks::clientWorldLoaded);
+            }
+        }
+
+        /**
+         * FML's ModLoader (1.3 to 1.6.4) let a client world load ({@code TickType.WORLDLOAD}) fire the in-game hooks on the next frame, before the
+         * player's first tick sent anything. The modern client can tick the new player before that frame, so they run here at once, and the clock
+         * is taken so a clock hook does not run again on the next frame of the same world tick. ModLoader 1.2.5 had no such tick: its mods are left
+         * out.
+         */
+        static void clientWorldLoaded() {
+            try {
+                Minecraft mc = Minecraft.getMinecraft();
+                if (Minecraft.mcc$get$theWorld(mc) == null) return;
+                World world = Minecraft.mcc$get$theWorld(mc);
+                CLIENT.game.runEach(m -> !org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.singleWorld(m), m -> m.onTickInGame(0F, mc));
+                CLIENT.clock = world.getTotalWorldTime();
+            } catch (RuntimeException e) {
+                LOG.warning("A ModLoader world-load tick hook failed: " + e);
             }
         }
 

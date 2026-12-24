@@ -35,6 +35,12 @@ public final class ClientRenderChunkInfo1201 {
         this.step = step;
     }
 
+    /** The 1.18-1.20 inner class's constructor as compiled ({@code LevelRenderer.RenderChunkInfo}: the outer renderer first, unused). */
+    public ClientRenderChunkInfo1201(net.minecraft.client.renderer.LevelRenderer renderer, SectionRenderDispatcher.RenderSection chunk,
+            net.minecraft.core.Direction sourceDirection, int step) {
+        this(chunk, sourceDirection, step);
+    }
+
     public void setDirections(byte current, net.minecraft.core.Direction direction) {
         this.directions = (byte) (this.directions | current | 1 << direction.ordinal());
     }
@@ -80,6 +86,17 @@ public final class ClientRenderChunkInfo1201 {
             f.setAccessible(true);
             return MethodHandles.lookup().unreflectGetter(f);
         } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The renderer's own {@code visibleSections} (the list 1.21.1 draws and compiles from), or null when the field is not there. */
+    @SuppressWarnings("unchecked")
+    public static ObjectArrayList<SectionRenderDispatcher.RenderSection> sections(LevelRenderer renderer) {
+        if (renderer == null || VISIBLE_SECTIONS == null) return null;
+        try {
+            return (ObjectArrayList<SectionRenderDispatcher.RenderSection>) VISIBLE_SECTIONS.invoke(renderer);
+        } catch (Throwable ignored) {
             return null;
         }
     }

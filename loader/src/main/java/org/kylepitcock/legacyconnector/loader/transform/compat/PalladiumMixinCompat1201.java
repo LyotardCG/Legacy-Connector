@@ -26,7 +26,6 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
     private static final String HUMANOID_ARMOR_MIXIN = "net/threetag/palladium/mixin/client/HumanoidArmorLayerMixin";
     private static final String GEO_RENDERER_MIXIN = "net/threetag/palladium/mixin/client/GeoRendererMixin";
     private static final String LEVEL_RENDERER_MIXIN = "net/threetag/palladium/mixin/client/LevelRendererMixin";
-    private static final String MODEL_PART_INVOKER = "net/threetag/palladium/mixin/client/ModelPartInvoker";
     private static final String VIBRATION_LISTENER_MIXIN =
             "net/threetag/palladium/mixin/VibrationListenerMixin";
     private static final String HOLDER = "net/minecraft/core/Holder";
@@ -39,6 +38,7 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
     private static final String DISPLAY_SLOT = "net/minecraft/world/scores/DisplaySlot";
     private static final String OBJECTIVE = "net/minecraft/world/scores/Objective";
     private static final String SCOREBOARD = "net/minecraft/world/scores/Scoreboard";
+    private static final String MIDDLE_COMPAT = "org/kylepitcock/legacyconnector/v1_20_1/migrate/MiddleCompat";
     private static final String SERVER_SCOREBOARD = "net/minecraft/server/ServerScoreboard";
     private static final String PLAYER_SCORE_ENTRY = "net/minecraft/world/scores/PlayerScoreEntry";
     // Mc1201Tables maps the removed 1.20.1 Score class to this stand-in before Palladium mixin adaptation runs.
@@ -69,7 +69,6 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
             case HUMANOID_ARMOR_MIXIN -> adaptHumanoidArmorMixin(node) ? 1 : 0;
             case GEO_RENDERER_MIXIN -> adaptGeoRendererMixin(node) ? 1 : 0;
             case LEVEL_RENDERER_MIXIN -> adaptLevelRendererMixin(node) ? 1 : 0;
-            case MODEL_PART_INVOKER -> adaptModelPartInvoker(node) ? 1 : 0;
             case VIBRATION_LISTENER_MIXIN -> adaptVibrationListenerMixin(node) ? 1 : 0;
             default -> 0;
         };
@@ -184,6 +183,18 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
                         && call.name.equals("getDisplayObjective")
                         && call.desc.equals("(I)L" + OBJECTIVE + ";")) {
                     call.desc = "(L" + DISPLAY_SLOT + ";)L" + OBJECTIVE + ";";
+                    changed = true;
+                } else if (instruction instanceof MethodInsnNode call
+                        && call.getOpcode() == INVOKESTATIC
+                        && call.owner.equals("org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201")
+                        && call.name.equals("getDisplayObjective")
+                        && call.desc.equals("(L" + SCOREBOARD + ";I)L" + OBJECTIVE + ";")) {
+                    // The generic call migration already turned Scoreboard.getDisplayObjective(I) into a
+                    // static helper taking the int slot; the slot is a DisplaySlot now, so call the real method.
+                    call.setOpcode(INVOKEVIRTUAL);
+                    call.owner = SCOREBOARD;
+                    call.desc = "(L" + DISPLAY_SLOT + ";)L" + OBJECTIVE + ";";
+                    call.itf = false;
                     changed = true;
                 } else if (instruction instanceof MethodInsnNode call
                         && call.owner.equals(SET_DISPLAY_PACKET)
@@ -328,8 +339,15 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
         int newListCalls = 0;
         int oldPacketCalls = 0;
         int newPacketCalls = 0;
+        int staticListCalls = 0;
         for (AbstractInsnNode instruction : handler.instructions.toArray()) {
             if (instruction instanceof MethodInsnNode call) {
+                if (call.getOpcode() == INVOKESTATIC && call.name.equals("sortedScores")
+                        && call.owner.equals(MIDDLE_COMPAT)) {
+                    // The generic call migration already replaced Scoreboard.getPlayerScores(Objective) with this
+                    // helper, which returns LegacyScore stand-ins, so the score accessors stay as they are.
+                    staticListCalls++;
+                }
                 if (call.owner.equals(SERVER_SCOREBOARD)
                         && call.name.equals("getPlayerScores")
                         && call.desc.equals(oldScoresDesc)) {
@@ -353,6 +371,14 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
                     && type.desc.equals(LEGACY_SCORE)) {
                 legacyScoreCast = type;
             }
+        }
+
+        if (staticListCalls == 1 && oldListCalls == 0 && oldPacketCalls == 1 && newPacketCalls == 0
+                && packetConstructor != null) {
+            return adaptReplayPacketOnly(handler, packetConstructor, newPacketDesc);
+        }
+        if (staticListCalls == 1 && oldPacketCalls == 0 && newPacketCalls == 1) {
+            return false;
         }
 
         // An already-adapted class is a no-op. This also makes repeated
@@ -457,6 +483,53 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
                 "ofNullable", "(Ljava/lang/Object;)Ljava/util/Optional;", false));
 
         handler.instructions.insert(dup, packetArguments);
+        packetConstructor.desc = newPacketDesc;
+        handler.maxStack = Math.max(handler.maxStack, 7);
+        return true;
+    }
+
+    /**
+     * Score replay of {@link #adaptPlayerListMixin} when the generic migration already routed the score listing through
+     * the legacy-score helper: only the packet construction is left. The old four-argument packet (mode, objective, owner,
+     * score) becomes the 1.21.1 record (owner, objective, value, display, number format), the last two empty.
+     */
+    private static boolean adaptReplayPacketOnly(MethodNode handler, MethodInsnNode packetConstructor, String newPacketDesc) {
+        AbstractInsnNode scoreValueCall = previousReal(packetConstructor);
+        AbstractInsnNode scoreValueReceiver = previousReal(scoreValueCall);
+        AbstractInsnNode scoreOwnerCall = previousReal(scoreValueReceiver);
+        AbstractInsnNode scoreOwnerReceiver = previousReal(scoreOwnerCall);
+        AbstractInsnNode objectiveNameCall = previousReal(scoreOwnerReceiver);
+        AbstractInsnNode objectiveReceiver = previousReal(objectiveNameCall);
+        AbstractInsnNode updateMode = previousReal(objectiveReceiver);
+        AbstractInsnNode duplicate = previousReal(updateMode);
+        if (!(scoreValueCall instanceof MethodInsnNode getScore) || !getScore.owner.equals(LEGACY_SCORE)
+                || !getScore.name.equals("getScore")
+                || !(scoreValueReceiver instanceof VarInsnNode scoreValueLoad) || scoreValueLoad.getOpcode() != ALOAD
+                || !(scoreOwnerCall instanceof MethodInsnNode getOwner) || !getOwner.owner.equals(LEGACY_SCORE)
+                || !getOwner.name.equals("getOwner")
+                || !(scoreOwnerReceiver instanceof VarInsnNode scoreOwnerLoad) || scoreOwnerLoad.getOpcode() != ALOAD
+                || !(objectiveNameCall instanceof MethodInsnNode getObjectiveName)
+                || !getObjectiveName.owner.equals(OBJECTIVE) || !getObjectiveName.name.equals("getName")
+                || !(objectiveReceiver instanceof VarInsnNode objectiveLoad) || objectiveLoad.getOpcode() != ALOAD
+                || !(updateMode instanceof FieldInsnNode mode) || mode.getOpcode() != GETSTATIC
+                || !mode.name.equals("CHANGE")
+                || !(duplicate instanceof InsnNode dup) || dup.getOpcode() != DUP) {
+            throw new IllegalStateException("Palladium PlayerListMixin score packet argument sequence changed; refusing a partial scoreboard migration");
+        }
+        for (AbstractInsnNode old : new AbstractInsnNode[] {
+                mode, objectiveLoad, getObjectiveName, scoreOwnerLoad, getOwner, scoreValueLoad, getScore}) {
+            handler.instructions.remove(old);
+        }
+        InsnList args = new InsnList();
+        args.add(new VarInsnNode(ALOAD, scoreOwnerLoad.var));
+        args.add(new MethodInsnNode(INVOKEVIRTUAL, LEGACY_SCORE, "getOwner", "()Ljava/lang/String;", false));
+        args.add(new VarInsnNode(ALOAD, objectiveLoad.var));
+        args.add(new MethodInsnNode(INVOKEVIRTUAL, OBJECTIVE, "getName", "()Ljava/lang/String;", false));
+        args.add(new VarInsnNode(ALOAD, scoreValueLoad.var));
+        args.add(new MethodInsnNode(INVOKEVIRTUAL, LEGACY_SCORE, "getScore", "()I", false));
+        args.add(new MethodInsnNode(INVOKESTATIC, "java/util/Optional", "empty", "()Ljava/util/Optional;", false));
+        args.add(new MethodInsnNode(INVOKESTATIC, "java/util/Optional", "empty", "()Ljava/util/Optional;", false));
+        handler.instructions.insert(dup, args);
         packetConstructor.desc = newPacketDesc;
         handler.maxStack = Math.max(handler.maxStack, 7);
         return true;
@@ -878,17 +951,6 @@ public final class PalladiumMixinCompat1201 implements Opcodes {
         }
         handler.desc = newDesc;
         handler.signature = null;
-        return true;
-    }
-
-    private static boolean adaptModelPartInvoker(ClassNode node) {
-        String oldDesc = "(L" + POSE_STACK + "$Pose;L" + VERTEX_CONSUMER + ";IIFFFF)V";
-        String newDesc = "(L" + POSE_STACK + "$Pose;L" + VERTEX_CONSUMER + ";III)V";
-        MethodNode method = find(node, "invokeCompile", oldDesc);
-        if (method == null) return false;
-        method.desc = newDesc;
-        method.signature = null;
-        clearParameterAnnotations(method);
         return true;
     }
 

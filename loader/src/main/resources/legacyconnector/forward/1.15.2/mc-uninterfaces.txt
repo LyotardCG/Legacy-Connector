@@ -1,0 +1,4 @@
+# Interfaces of 1.15.2 that are classes on the host (forward stage A0): calls on them get invokevirtual. Host names.
+# attributes: 1.15's IAttribute and IAttributeInstance were interfaces over BaseAttribute/ModifiableAttributeInstance (1.16: the classes)
+net/minecraft/world/entity/ai/attributes/Attribute
+net/minecraft/world/entity/ai/attributes/AttributeInstance

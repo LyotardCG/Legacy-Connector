@@ -116,6 +116,8 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) if (modname.equals(c.getModId())) return true;
         String lower = modname.toLowerCase(Locale.ROOT);
         if (lower.equals("forge") || lower.equals("fml") || lower.equals("mcp") || lower.equals("minecraft")) return true;
+        // a declared version bridge: a hosted release of the mod for another version answers this version's add-ons (by data)
+        if (org.kylepitcock.legacyconnector.core.crossversion.VersionBridges.loaded("1.7.10", modname)) return true;
         // a mod of the same name for another legacy version is not this one (its integration would crash on it), unless its API is the same there:
         // then every call links through the cross-version bridge
         if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return LegacyMods.crossVersionLinkable(modname, "1.7.10");
@@ -133,7 +135,42 @@ public class Loader {
         }
         // A modern mod of the same id is not the legacy one: legacy integrations call the legacy API (ChromatiCraft registered its
         // Forestry bee frame for ATM10's modern Forestry and failed on the missing forestry.api classes). Bridged APIs are above.
+        // Last: a loaded mod's display name, which FML never matched (see ModDisplayNames: the layer deliberately differs here).
+        String byName = mcc$idForDisplayName(modname);
+        if (byName != null && !byName.equals(modname)) {
+            var active = LegacyModContainer1710.active();
+            org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.logMatch(active == null ? null : active.getModId(), modname, byName);
+            return isModLoaded(byName);
+        }
         return false;
+    }
+
+    /** Display name -> mod id of the mods hosted on this shim and the coremods' containers, rebuilt when that set changes. */
+    private static volatile Map<String, String> mcc$namesIndex = Map.of();
+    private static volatile long mcc$namesStamp = -1L;
+
+    /**
+     * The mod id of the one loaded mod (hosted on this shim, or a coremod's container) whose display name is exactly {@code name}; null when
+     * none or several carry it. O(1) once the mods are constructed (mods look up thousands of absent names).
+     */
+    private static String mcc$idForDisplayName(String name) {
+        // the containers appear while the mods are constructed: until then the index is rebuilt on each call, afterwards once per state
+        LoaderState state = mcc$state;
+        long stamp = ((long) state.ordinal() << 32) | MCC$CORE_CONTAINERS.size();
+        Map<String, String> index = mcc$namesIndex;
+        if (stamp != mcc$namesStamp || state.ordinal() <= LoaderState.CONSTRUCTING.ordinal()) {
+            Map<String, String> idToName = new LinkedHashMap<>();
+            for (LegacyModRecord r : LegacyMods.ordered()) {
+                if (r.platformData instanceof LegacyModContainer1710) idToName.putIfAbsent(r.legacyId, r.name());
+            }
+            for (ModContainer c : MCC$CORE_CONTAINERS) if (c.getModId() != null) idToName.putIfAbsent(c.getModId(), c.getName());
+            index = org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.index(idToName);
+            mcc$namesIndex = index;
+            mcc$namesStamp = stamp;
+        }
+        // an id match was answered by the checks before isModLoaded's fallback: only a display-name match counts here
+        String id = org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.resolve(name, java.util.Set.of(), index);
+        return id == null || id.equalsIgnoreCase(name) ? null : id;
     }
 
     /** Minecraft's entry in the mod list. */
@@ -211,7 +248,11 @@ public class Loader {
             ModContainer c = super.get(key);
             if (c != null || !(key instanceof String s)) return c;
             for (var e : entrySet()) if (e.getKey().equalsIgnoreCase(s)) return e.getValue();
-            return isModLoaded(s) ? pseudo(s) : null;
+            if (!isModLoaded(s)) return null;
+            // a display name isModLoaded accepted: the named mod's own container
+            String byName = mcc$idForDisplayName(s);
+            ModContainer named = byName == null ? null : super.get(byName);
+            return named != null ? named : pseudo(s);
         }
 
         @Override
@@ -239,7 +280,31 @@ public class Loader {
     }
 
     public ModContainer activeModContainer() {
-        return LegacyModContainer1710.active();
+        ModContainer active = LegacyModContainer1710.active();
+        return active != null ? active : mcc$otherVersionActive();
+    }
+
+    private static final java.util.Map<org.kylepitcock.legacyconnector.core.LegacyModRecord, ModContainer> MCC_OTHER_VERSION =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * No 1.7.10 mod is active, but a legacy mod of another version is in its lifecycle step (a 1.12.2 add-on whose preInit starts the API of
+     * a hosted 1.7.10 mod): Forge answered the mod that ran the code, so the 1.7.10 view of it is answered (its id, name and version).
+     */
+    private static ModContainer mcc$otherVersionActive() {
+        var running = org.kylepitcock.legacyconnector.core.LegacyLifecycle.activeOutside("1.7.10");
+        if (running == null) return null;
+        return MCC_OTHER_VERSION.computeIfAbsent(running, r -> {
+            ModMetadata md = new ModMetadata();
+            md.modId = r.legacyId;
+            md.name = r.name();
+            try {
+                md.version = r.modVersion();
+            } catch (RuntimeException e) {
+                md.version = ""; // no version known: the answer must never throw into the code that asked (a static initializer)
+            }
+            return new DummyModContainer(md);
+        });
     }
 
     public String getMCVersionString() {

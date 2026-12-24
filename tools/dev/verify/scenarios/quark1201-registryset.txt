@@ -1,0 +1,7 @@
+# A 1.20.1 mixin wraps the first errors.add of RegistrySetBuilder$BuildState.reportRemainingUnreferencedValues (an unreferenced key, captured as a
+# local) to drop errors for its own keys. 1.21.1 moved that add into reportNotCollectedHolders (same loop and local): the R row retargets it and the
+# handler is merged into the class.
+mods: 1.20.1 Zeta-1.0-30
+mods: 1.20.1 Quark-4.0-462
+wait 40
+expect merged=true :: (function(){var ms=Java.type('java.lang.Class').forName('net.minecraft.core.RegistrySetBuilder$BuildState').getDeclaredMethods();var m=false;for(var i=0;i<ms.length;i++)if((''+ms[i].getName()).indexOf('preventInvalidGWBiome')>=0)m=true;return 'merged='+m;})()

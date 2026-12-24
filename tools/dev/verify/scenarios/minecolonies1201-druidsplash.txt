@@ -1,0 +1,10 @@
+# 1.20.1 ThrownPotion.applySplash(List, Entity): MineColonies' druid potion overrides it to pick the entities its splash reaches (its owner's
+# targets only; without an owner it reaches nobody). 1.21.1's splash is a private applySplash(Iterable, Entity) and never asked, so the druid's
+# potions hit everything around, colonists and players included. A mark row and ThrownPotionLegacySplash1201Mixin (B3 G-108) run the override.
+# A slowness potion hits a no-AI zombie: the ownerless druid potion leaves it unaffected; control: a vanilla splash potion slows it.
+mods: 1.20.1 minecolonies-1.20.1
+mods: 1.20.1 structurize-1.20.1
+mods: 1.20.1 blockui-1.20.1
+mods: 1.20.1 domum_ornamentum-1.20.1
+wait 40
+expect ^DRUIDSPLASH druid=false vanilla=true$ :: server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){try{var lv=server.overworld();var BR=Java.type('net.minecraft.core.registries.BuiltInRegistries');var RL=Java.type('net.minecraft.resources.ResourceLocation');var ET=Java.type('net.minecraft.world.entity.EntityType');var PC=Java.type('net.minecraft.world.item.alchemy.PotionContents');var Items=Java.type('net.minecraft.world.item.Items');var Potions=Java.type('net.minecraft.world.item.alchemy.Potions');var Eff=Java.type('net.minecraft.world.effect.MobEffects');var EHR=Java.type('net.minecraft.world.phys.EntityHitResult');var TP=Java.type('java.lang.Class').forName('net.minecraft.world.entity.projectile.ThrownPotion');var onHit=TP.getDeclaredMethod('onHit',Java.type('java.lang.Class').forName('net.minecraft.world.phys.HitResult'));onHit.setAccessible(true);function go(id,x){var zb=ET.ZOMBIE.create(lv);zb.setNoAi(true);zb.moveTo(x+0.5,200,0.5,0,0);lv.addFreshEntity(zb);var p=BR.ENTITY_TYPE.get(RL.parse(id)).create(lv);p.setItem(PC.createItemStack(Items.SPLASH_POTION,Potions.SLOWNESS));p.moveTo(x+0.5,201,0.5,0,0);lv.addFreshEntity(p);onHit.invoke(p,new EHR(zb));var r=zb.hasEffect(Eff.MOVEMENT_SLOWDOWN);zb.discard();p.discard();return r;}return 'DRUIDSPLASH druid='+go('minecolonies:druidpotion',40)+' vanilla='+go('minecraft:potion',80);}catch(e){return 'ERR '+e;}}})).get()

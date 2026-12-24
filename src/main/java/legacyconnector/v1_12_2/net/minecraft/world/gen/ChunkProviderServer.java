@@ -96,7 +96,7 @@ public class ChunkProviderServer implements IChunkProvider {
             return chunk == null ? null : Chunk.mcc$of(mcc$world, chunk);
         }
         // a generation region throws for a chunk outside of it even when told not to require it; mods (structure planners) probe far around
-        if (access instanceof net.minecraft.server.level.WorldGenRegion region && !region.hasChunk(x, z)) return null;
+        if (access instanceof net.minecraft.server.level.WorldGenRegion region && !org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x, z)) return null;
         var chunk = access.getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
         return chunk == null ? null : Chunk.mcc$of(mcc$world, chunk);
     }
@@ -128,6 +128,13 @@ public class ChunkProviderServer implements IChunkProvider {
 
     public Chunk loadChunk(int x, int z) {
         return getLoadedChunk(x, z);
+    }
+
+    /** Forge's loading with a callback: the chunk is looked up now and the callback runs once it is there (1.12.2 could queue it). */
+    public Chunk loadChunk(int x, int z, Runnable runnable) {
+        Chunk chunk = loadChunk(x, z);
+        if (runnable != null) runnable.run();
+        return chunk;
     }
 
     /** Phantom field: {@link #mcc$get$loadedChunks}. */

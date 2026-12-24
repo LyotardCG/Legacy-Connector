@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
 
 /** Modern block entity hosting a 1.12.2 tile entity; the legacy NBT is stored verbatim under "legacy". */
 public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entity.BlockEntity
-        implements org.kylepitcock.legacyconnector.core.perf.StaticTickers.Host {
+        implements org.kylepitcock.legacyconnector.core.perf.StaticTickers.Host, org.kylepitcock.legacyconnector.core.crossversion.Hybrid.Outer {
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
         return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyBlockEntityRenderer1122.renderBox(this);
@@ -24,6 +24,35 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/TileEntities");
     private TileEntity legacy;
+    /**
+     * Another version's tile entity this block's own code made (a carrier came back from {@code createTileEntity}: the add-on's tile extends a
+     * 1.7.10 mod's), run by its own version ({@link org.kylepitcock.legacyconnector.core.crossversion.Hybrid.Hosted}); saved under "hosted".
+     */
+    private org.kylepitcock.legacyconnector.core.crossversion.Hybrid.Hosted hosted;
+    private CompoundTag hostedPending;
+
+    @Override
+    public org.kylepitcock.legacyconnector.core.crossversion.Hybrid.Hosted mcc$hosted() {
+        return hosted;
+    }
+
+    /** The tile is a carrier of another version's hybrid tile: that version hosts the tile here, with the saved data if there is some. */
+    private void adoptHybrid() {
+        if (hosted != null || !(legacy instanceof org.kylepitcock.legacyconnector.core.crossversion.Hybrid.View view)) return;
+        hosted = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.hostTile(this, view.mcc$hybrid());
+        if (hosted != null && hostedPending != null) {
+            try {
+                hosted.load(hostedPending, registries());
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Hosted tile entity {} at {} failed to read its data: {}", view.mcc$hybrid().getClass().getName(), worldPosition, e.toString());
+            }
+            hostedPending = null;
+        }
+    }
+
+    private HolderLookup.Provider registries() {
+        return level != null ? level.registryAccess() : net.minecraft.core.RegistryAccess.EMPTY;
+    }
     private CompoundTag pending;
     private boolean failed;
 
@@ -96,6 +125,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     public void setLevel(net.minecraft.world.level.Level level) {
         super.setLevel(level);
         if (legacy != null) legacy.setWorld(WorldBridge1122.wrap(level));
+        if (hosted != null) hosted.setLevel(level);
     }
 
     private void create(legacyconnector.v1_12_2.net.minecraft.world.World world) {
@@ -113,6 +143,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
                 placedState = null;
                 if (legacy != null) {
                     bind(legacy, world);
+                    adoptHybrid();
                     // 1.12's Chunk.setBlockState told a newly placed tile entity about its block (RedstoneControl's gates take their
                     // orientation there); a loaded one restores that from its data
                     if (fresh) legacy.updateContainingBlockInfo();
@@ -142,10 +173,15 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
                 // replaced regardless
             }
         }
+        if (hosted != null) {
+            hosted.removed();
+            hosted = null;
+        }
         legacy = te;
         failed = false;
         pending = null;
         bind(te, level == null ? null : WorldBridge1122.wrap(level));
+        adoptHybrid();
         setChanged();
         tickerMayChange();
     }
@@ -185,6 +221,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     @Override
     public void setRemoved() {
+        if (hosted != null) hosted.removed();
         if (legacy != null) {
             try {
                 legacy.invalidate();
@@ -199,6 +236,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     public boolean triggerEvent(int id, int type) {
         TileEntity te = legacy();
+        if (hosted != null && hosted.host() instanceof net.minecraft.world.level.block.entity.BlockEntity own) return own.triggerEvent(id, type);
         if (te != null) {
             try {
                 if (te.receiveClientEvent(id, type)) return true;
@@ -212,6 +250,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     public void onChunkUnloaded() {
         super.onChunkUnloaded();
+        if (hosted != null) hosted.chunkUnloaded();
         TileEntity te = legacy;
         if (te != null) {
             try {
@@ -233,6 +272,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     public boolean legacyconnector$isStatic() {
         TileEntity te = legacy;
+        if (hosted != null) return false; // its own version decides when it ticks
         if (te == null) return failed && pending == null; // creation failed: none will be made
         return !(te instanceof ITickable) || te == tickFailed;
     }
@@ -248,6 +288,10 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     public void tick() {
         if (org.kylepitcock.legacyconnector.core.VirtualLevels.skipTick(level)) return;
         TileEntity te = legacy();
+        if (hosted != null) {
+            hosted.tick();
+            return;
+        }
         boolean perf = org.kylepitcock.legacyconnector.core.perf.Perf.STATIC_TILE_ENTITIES;
         if (perf && (te == null ? failed : !(te instanceof ITickable) || te == tickFailed)) {
             if (!tickerDropped) {
@@ -272,6 +316,14 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
+        if (hosted != null) {
+            tag.put("hosted", (CompoundTag) hosted.save(registries()));
+            return;
+        }
+        if (hostedPending != null) {
+            tag.put("hosted", hostedPending);
+            return;
+        }
         TileEntity te = legacy;
         if (te != null) {
             // a throwing writeNBT (or a tag the chunk writer rejects) must neither fail the chunk save nor wipe the tile's data: save the last good copy
@@ -289,6 +341,10 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
         TileEntity te = legacy();
+        if (hosted != null) {
+            tag.put("hosted", (CompoundTag) hosted.updateTag(null));
+            return tag;
+        }
         if (te != null) {
             try {
                 tag.put("legacy", te.getUpdateTag().mcc$modern());
@@ -327,6 +383,10 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     public void onDataPacket(net.minecraft.network.Connection net, net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket pkt) {
         CompoundTag tag = pkt.getTag();
+        if (tag.contains("hosted")) {
+            handleUpdateTag(tag);
+            return;
+        }
         if (!tag.contains("mcc$type")) {
             super.onDataPacket(net, pkt);
             return;
@@ -353,6 +413,11 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
      */
     @Override
     public void handleUpdateTag(CompoundTag tag) {
+        if (tag.contains("hosted") && level != null) {
+            if (legacy == null) legacy();
+            if (hosted != null) hosted.deliver(tag.getCompound("hosted"), registries());
+            return;
+        }
         if (!tag.contains("legacy") || level == null) {
             super.handleUpdateTag(tag);
             return;
@@ -383,6 +448,12 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
+        if (tag.contains("hosted")) {
+            // another version's tile this block made: its data goes back to it, or waits until the block makes it again
+            if (hosted != null) hosted.load(tag.getCompound("hosted"), registries());
+            else hostedPending = tag.getCompound("hosted");
+            return;
+        }
         CompoundTag flat = tag.contains("legacy") ? null : flatLegacyTag(tag);
         if (tag.contains("legacy") || flat != null) {
             // a tag in the 1.12 shape (fields of the tile entity at the top level: /setblock ...{color:5}, /data merge, a structure template, an item's

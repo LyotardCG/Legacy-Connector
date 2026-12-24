@@ -51,11 +51,35 @@ class Stage1182ChainTest {
         for (var e : b.entrySet()) {
             assertTrue(e.getKey().startsWith("net/minecraftforge/"), e.getKey());
             // or the erased entry interface, or an event the layer posts in place of one Forge 41 removed (v1_18_2/client), or the game class a
-            // Forge wrapper became (stage C: DataSerializerEntry is the EntityDataSerializer it wrapped)
+            // Forge wrapper became (stage C: DataSerializerEntry is the EntityDataSerializer it wrapped), or a Forge 36 stand-in of stage A1 for API
+            // that lasted until Forge 40 (the vertex pipeline, perspective and item models: v1_16_5), or a Forge 43 event no later Forge posts (stage C:
+            // the chat preview event, v1_19_2)
             assertTrue(e.getValue().startsWith("net/minecraftforge/") || e.getValue().equals("java/lang/Object")
-                    || e.getValue().startsWith("org/kylepitcock/legacyconnector/v1_18_2/") || e.getValue().startsWith("net/minecraft/"), e.getValue());
+                    || e.getValue().startsWith("org/kylepitcock/legacyconnector/v1_18_2/") || e.getValue().startsWith("org/kylepitcock/legacyconnector/v1_16_5/")
+                    || e.getValue().startsWith("org/kylepitcock/legacyconnector/v1_19_2/")
+                    || e.getValue().startsWith("net/minecraft/"), e.getValue());
             assertTrue(!e.getKey().equals(e.getValue()), e.getKey());
         }
+    }
+
+    @Test
+    void theServerLifecycleBaseEventFollowsItsSubclassesThroughForge37() {
+        // Forge 36 kept the base class of FMLServer*Event in fml/event/server, Forge 37 in fmlserverevents, Forge 38 in event/server: a mod
+        // class typed by the base (a listener for any server lifecycle event) must reach the Forge 1.20.1 name like the events themselves
+        String target = "net/minecraftforge/event/server/ServerLifecycleEvent";
+        assertEquals(target, Forge1201Transformer.forgeClasses("1.16.5").get("net/minecraftforge/fml/event/server/ServerLifecycleEvent"));
+        assertEquals(target, Forge1201Transformer.forgeClasses("1.17.1").get("net/minecraftforge/fmlserverevents/ServerLifecycleEvent"));
+        assertEquals("net/minecraftforge/event/server/ServerStartedEvent",
+                Forge1201Transformer.forgeClasses("1.16.5").get("net/minecraftforge/fml/event/server/FMLServerStartedEvent"));
+    }
+
+    @Test
+    void forgeDynamicBucketModelBecomesTheLayersStandIn() {
+        // Forge 36-40's bucket geometry (Forge 41 renamed it and dropped its tint flag): a mod that builds one inside its own bucket model (a 1.16.5
+        // potion bucket) links to the layer's stand-in, which bakes NeoForge's DynamicFluidContainerModel
+        String standIn = "org/kylepitcock/legacyconnector/v1_18_2/client/model/DynamicBucketModel1182";
+        assertEquals(standIn, Forge1201Transformer.forgeClasses("1.16.5").get("net/minecraftforge/client/model/DynamicBucketModel"));
+        assertEquals(standIn, transformer(LegacyVersion.V1_18_2).mapClass("net/minecraftforge/client/model/DynamicBucketModel"));
     }
 
     @Test
@@ -138,6 +162,17 @@ class Stage1182ChainTest {
         assertEquals("public net.minecraft.server.level.WorldGenRegion", older.renamedAtMember("public net.minecraft.server.level.WorldGenRegion"));
         assertEquals("public net.minecraft.server.level.WorldGenRegion level", older.renamedAtMember("public net.minecraft.server.level.WorldGenRegion level"));
         assertTrue(older.accessTransformer("public net.minecraft.server.level.WorldGenRegion structureFeatureManager\n").contains("WorldGenRegion structureManager"));
+    }
+
+    /** Pixelmon 1.16.5: an access transformer line opening a method a call row renamed with a new descriptor opens the method the calls go to. */
+    @Test
+    void anAccessTransformerLineFollowsAnInPlaceCallRename() {
+        Forge1201Transformer older = transformer(LegacyVersion.V1_16_5);
+        String line = "public net.minecraft.client.gui.screens.Screen addButton(Lnet/minecraft/client/gui/components/AbstractWidget;)"
+                + "Lnet/minecraft/client/gui/components/AbstractWidget; # addButton";
+        assertEquals("public net.minecraft.client.gui.screens.Screen addRenderableWidget(Lnet/minecraft/client/gui/components/events/GuiEventListener;)"
+                + "Lnet/minecraft/client/gui/components/events/GuiEventListener; # addButton", older.renamedAtMember(line));
+        assertFalse(older.accessTransformer(line + "\n").contains("dropped"));
     }
 
     /** ATM7 run 101: 1.18.2's ServerLevel.structureFeatureManager() is structureManager() since 1.19 (Structure Gel's lake hook). */
@@ -233,6 +268,57 @@ class Stage1182ChainTest {
         // the old result was Object (the erased entry interface): no cast is added, the mod's own cast to Block follows
         assertFalse(calls.get(1).getNext() instanceof org.objectweb.asm.tree.TypeInsnNode);
         assertEquals(helper + ".keyRegistryName", calls.get(2).owner + "." + calls.get(2).name);
+    }
+
+    @Test
+    void pushEntitiesUpThroughAModsBlockTakesALevelAccessor() {
+        // ATM7 audit: 1.18.2 Block.pushEntitiesUp took a Level, 1.19 a LevelAccessor; mods call it through their own block class
+        String old = "(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;";
+        MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, "x/ModBlock", "pushEntitiesUp", old, false);
+        ClassNode node = classWith(call);
+        ClassNode block = new ClassNode();
+        block.name = "x/ModBlock";
+        block.superName = "net/minecraft/world/level/block/Block";
+        block.version = Opcodes.V17;
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        h.add(block);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.18.2"));
+        assertEquals("pushEntitiesUp", call.name);
+        assertEquals(old.replace("Lnet/minecraft/world/level/Level;", "Lnet/minecraft/world/level/LevelAccessor;"), call.desc);
+    }
+
+    @Test
+    void theMobSpawnPacketIsTheEntitySpawnPacket() {
+        // ATM7 audit: 1.19 merged ClientboundAddMobPacket into ClientboundAddEntityPacket; mods build one from a buffer, write it, override
+        // recreateFromPacket with it. The class is renamed in stage B, the buffer forms (private in 1.21.1) go through the packet's codec
+        String packet = "net/minecraft/network/protocol/game/ClientboundAddEntityPacket";
+        assertEquals(packet, Mc1201Tables.forSource("1.18.2").classes.get("net/minecraft/network/protocol/game/ClientboundAddMobPacket"));
+        org.objectweb.asm.tree.TypeInsnNode created = new org.objectweb.asm.tree.TypeInsnNode(Opcodes.NEW, packet);
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "f", "(Lnet/minecraft/network/FriendlyByteBuf;)V", null, null);
+        m.instructions.add(created);
+        m.instructions.add(new InsnNode(Opcodes.DUP));
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, packet, "<init>", "(Lnet/minecraft/network/FriendlyByteBuf;)V", false));
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, packet, "write", "(Lnet/minecraft/network/FriendlyByteBuf;)V", false));
+        m.instructions.add(new InsnNode(Opcodes.RETURN));
+        ClassNode node = new ClassNode();
+        node.name = "x/Y";
+        node.superName = "java/lang/Object";
+        node.version = Opcodes.V17;
+        node.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.18.2"));
+        String helper = "org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201";
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        for (var insn : m.instructions) {
+            if (insn instanceof MethodInsnNode c) calls.add(c.owner + "." + c.name + c.desc);
+            assertFalse(insn.getOpcode() == Opcodes.NEW, "the helper creates the packet");
+        }
+        assertEquals(List.of(helper + ".addEntityPacket(Lnet/minecraft/network/FriendlyByteBuf;)L" + packet + ";",
+                helper + ".write(L" + packet + ";Lnet/minecraft/network/FriendlyByteBuf;)V"), calls);
     }
 
     @Test
@@ -366,6 +452,15 @@ class Stage1182ChainTest {
         assertEquals("MENU_TYPES", chain.get("net/minecraftforge/registries/ForgeRegistries$Keys.CONTAINER_TYPES"));
         assertEquals("java/lang/Object", Forge1201Transformer.forgeClasses("1.18.2").get("net/minecraftforge/registries/IForgeRegistryEntry"));
         assertEquals("java/lang/Object", Forge1201Transformer.forgeClasses("1.18.2").get("net/minecraftforge/registries/ForgeRegistryEntry"));
+    }
+
+    @Test
+    void forgeMembersChainIntoDescriptorQualifiedRenames() {
+        // 1.17.1 renames EntityViewRenderEvent$CameraSetup.getRenderPartialTicks -> getPartialTicks (no descriptor),
+        // then 1.18.2 renames getPartialTicks()D -> getPartialTick (descriptor-qualified): 1.16.5/1.17.1 must compose to getPartialTick
+        Map<String, String> chain1165 = Forge1201Transformer.forgeMembers("1.16.5");
+        assertEquals("getPartialTick", chain1165.get("net/minecraftforge/client/event/EntityViewRenderEvent$CameraSetup.getRenderPartialTicks()D"));
+        assertEquals("getPartialTick", chain1165.get("net/minecraftforge/client/event/GuiScreenEvent$DrawScreenEvent$Pre.getRenderPartialTicks()F"));
     }
 
     @Test
@@ -529,9 +624,10 @@ class Stage1182ChainTest {
         org.junit.jupiter.api.Assertions.assertNotNull(bridge, "the 1.21.1-shaped getQuads");
         List<String> calls = new java.util.ArrayList<>();
         for (var insn : bridge.instructions) if (insn instanceof MethodInsnNode c) calls.add(c.owner.substring(c.owner.lastIndexOf('/') + 1) + "." + c.name);
-        assertTrue(calls.contains("Random1182.random"), calls.toString());
-        assertTrue(calls.contains("Render1182.layer"), calls.toString());
-        assertTrue(calls.contains("Model.getQuads"), calls.toString());
+        // answered by Render1182.getQuads, which sets the layer around its call of the mod's method through LegacyQuads1182 (public now)
+        assertTrue(calls.contains("Render1182.getQuads"), calls.toString());
+        assertTrue(node.interfaces.contains("org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyQuads1182"), node.interfaces.toString());
+        assertTrue((m.access & Opcodes.ACC_PUBLIC) != 0);
     }
 
     @Test
