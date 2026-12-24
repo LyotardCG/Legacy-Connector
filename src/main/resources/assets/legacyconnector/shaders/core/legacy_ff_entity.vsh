@@ -36,7 +36,7 @@ out vec4 texProj;
 void main() {
     vec4 eye = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * eye;
-    vertexDistance = fog_distance(Position, FogShape);
+    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);
     eyeDepth = abs(eye.z);
     vertexColor = LegacyShading.x > 0.5 ? minecraft_mix_light(Light0_Direction, Light1_Direction, Normal, Color) : Color;
     lightMapColor = LegacyShading.y > 0.5 ? texelFetch(Sampler2, UV2 / 16, 0) : vec4(1.0);

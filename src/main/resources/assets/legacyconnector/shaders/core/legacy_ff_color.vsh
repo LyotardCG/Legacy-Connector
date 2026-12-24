@@ -21,7 +21,7 @@ out vec4 texProj;
 void main() {
     vec4 eye = ModelViewMat * vec4(Position, 1.0);
     gl_Position = ProjMat * eye;
-    vertexDistance = fog_distance(Position, FogShape);
+    vertexDistance = fog_distance(ModelViewMat, Position, FogShape);
     eyeDepth = abs(eye.z);
     vertexColor = Color;
     lightMapColor = vec4(1.0);
