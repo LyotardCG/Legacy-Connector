@@ -1995,6 +1995,8 @@ public final class RenderContext {
         // every call below is a no-op unless the format's next element is that one, so untextured corners in a textured format get UV 0,0
         if (s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s))) vc.uv((float) x[3], (float) x[4]);
         else vc.uv(0.0F, 0.0F);
+        // 1.20.1 fills elements in the format's order: position-texture-colour formats (screens, sky, particles) take the colour only here
+        vc.color(argb);
         if (entity) {
             vc.overlayCoords(overlay);
             vc.uv2(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT); // lightmap unit off: its brightness was not applied

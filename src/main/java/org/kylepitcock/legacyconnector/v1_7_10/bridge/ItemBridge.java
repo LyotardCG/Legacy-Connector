@@ -1154,6 +1154,13 @@ public final class ItemBridge {
         }
         damage = attackDamageFromModifiers(item, damage);
         ATTRIBUTES.remove(item);
+        if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor armor && armor.armorType >= 0 && armor.armorType < 4) {
+            var slot = new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}[armor.armorType];
+            if (armor.damageReduceAmount > 0) addModifier(item, slot, net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, "legacy_armor_" + armor.armorType,
+                    armor.damageReduceAmount, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+            addArmorAttributeModifiers(item, armor.armorType, slot);
+        }
         if (damage > 0) {
             // Legacy weapon damage is the total; the modern attribute adds to the player's base 1.
             double speed = registeredAttackSpeed(item, org.kylepitcock.legacyconnector.core.LegacyConfig.modernWeaponCombat(),

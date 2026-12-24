@@ -103,7 +103,14 @@ public final class HudEvents1710 {
             org.joml.Matrix4f move = null;
             if (type != null && wants(RenderGameOverlayEvent.Pre.class) && drawnForMode(type)) {
                 preTransform = null;
+                int left = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height;
+                int right = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height;
                 if (postWithRows(e.getGuiGraphics(), e.getPartialTick(), type, false)) {
+                    // a handler that drew the row itself (Tinkers' Construct's hearts) raised the legacy height: Forge's next row goes above it
+                    if (Minecraft.getInstance().gui instanceof net.minecraftforge.client.gui.overlay.ForgeGui gui) {
+                        gui.leftHeight += legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height - left;
+                        gui.rightHeight += legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height - right;
+                    }
                     e.setCanceled(true);
                     return;
                 }
