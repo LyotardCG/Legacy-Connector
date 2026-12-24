@@ -78,7 +78,7 @@ public final class PlayerHelper {
 
     public static void grantCriterion(EntityPlayerMP player, ResourceLocation advancement, String criterion) {
         if (!(player.mcc$entity instanceof net.minecraft.server.level.ServerPlayer p) || p.getServer() == null) return;
-        var holder = p.getServer().getAdvancements().get(advancement.mcc$modern());
+        var holder = p.getServer().getAdvancements().getAdvancement(advancement.mcc$modern());
         if (holder != null) p.getAdvancements().award(holder, criterion);
     }
 }

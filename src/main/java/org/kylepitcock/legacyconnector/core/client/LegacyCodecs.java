@@ -33,9 +33,9 @@ public final class LegacyCodecs {
         return data;
     }
 
-    /** Ogg Vorbis through the game's JOrbis decoder. */
+    /** Ogg Vorbis through the game's Vorbis decoder. */
     public static final class Ogg implements ICodec {
-        private net.minecraft.client.sounds.JOrbisAudioStream stream;
+        private com.mojang.blaze3d.audio.OggAudioStream stream;
         private AudioFormat format;
         private boolean reverse;
         private boolean end;
@@ -47,7 +47,7 @@ public final class LegacyCodecs {
             cleanup();
             try {
                 InputStream in = url.openStream();
-                stream = new net.minecraft.client.sounds.JOrbisAudioStream(in);
+                stream = new com.mojang.blaze3d.audio.OggAudioStream(in);
                 format = stream.getFormat();
                 end = false;
                 return true;

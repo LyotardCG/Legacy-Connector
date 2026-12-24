@@ -6203,3 +6203,5 @@ org/kylepitcock/legacyconnector/v1_6_4/bridge/TickDispatch.java
 org/kylepitcock/legacyconnector/v1_6_4/bridge/Ticks164.java
 legacyconnector/v1_6_4/forward/Thorns164.java
 legacyconnector/v1_6_4/net/minecraft/util/Vec3Pool.java
+legacyconnector/v1_12_2/compat/botania/PlayerHelper.java
+org/kylepitcock/legacyconnector/core/client/LegacyCodecs.java
