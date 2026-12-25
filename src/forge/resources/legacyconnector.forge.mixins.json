@@ -346,6 +346,7 @@
     "mixinextras.AttackArrowCheckHookMixin"
   ],
   "client": [
+    "ShaderInstanceOwnBlendMixin",
     "ClientLevelSkyDarkenHookMixin",
     "LegacyInsetFaceLightMixin",
     "BlockColorsAccess",

@@ -6231,3 +6231,4 @@ org/kylepitcock/legacyconnector/mixin/ResortTaskHook1122r8BMixin.java
 org/kylepitcock/legacyconnector/mixin/LevelRendererSectionHook1122r8BMixin.java
 org/kylepitcock/legacyconnector/mixin/RenderSectionHook1122r8BMixin.java
 org/kylepitcock/legacyconnector/mixin/ForgeGuiSectionHudHookMixin.java
+org/kylepitcock/legacyconnector/mixin/ShaderInstanceOwnBlendMixin.java
