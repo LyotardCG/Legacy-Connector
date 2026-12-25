@@ -149,7 +149,7 @@ public final class LegacyZen {
                 Scriptable scope = e.body().getParentScope();
                 Z z = new Z(this, e.version(), e.path(), e.ignoreBracketErrors(), cx, scope);
                 try {
-                    e.body().call(cx, scope, scope, new Object[] {cx.javaToJS(z, scope)});
+                    e.body().call(cx, scope, scope, new Object[] {Context.javaToJS(cx, z, scope)});
                     changes.ran.add(file);
                 } catch (RhinoException ex) {
                     String where = ex.lineNumber() > 0 ? " (translated line " + ex.lineNumber() + ")" : "";
@@ -183,7 +183,7 @@ public final class LegacyZen {
                 Scriptable scope = e.body().getParentScope();
                 Z z = new Z(this, e.version(), e.path(), e.ignoreBracketErrors(), cx, scope);
                 try {
-                    e.body().call(cx, scope, scope, new Object[] {cx.javaToJS(z, scope)});
+                    e.body().call(cx, scope, scope, new Object[] {Context.javaToJS(cx, z, scope)});
                 } catch (RuntimeException | StackOverflowError ex) {
                     changes.errors.add(e.version() + "/" + e.path() + ": " + ex);
                 }

@@ -8,6 +8,9 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "FiniteMotionMixin",
+    "ScriptItemNameMixin",
+    "RemoteRegistryNamesMixin",
     "LevelChunkCapabilities1122Mixin",
     "EffectDamageCurveMixin",
     "InventoryAdvancementHook1122Mixin",

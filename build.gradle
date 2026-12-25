@@ -164,6 +164,8 @@ dependencies {
     modCompileOnly("com.simibubi.create:create-1.20.1:6.0.8-291:slim") { transitive = false }
     modCompileOnly "maven.modrinth:pehkui:3.8.2+1.20.1-forge"
     compileOnly "dev.latvian.mods:rhino-forge:2001.2.3-build.10"
+    modCompileOnly("dev.latvian.mods:kubejs-forge:2001.6.5-build.26") { transitive = false }
+    modCompileOnly("com.github.glitchfiend:TerraBlender-forge:1.20.1-3.0.1.10") { transitive = false }
 }
 
 // The run configurations reference the loader's jar by path; without this they would launch a stale loader.

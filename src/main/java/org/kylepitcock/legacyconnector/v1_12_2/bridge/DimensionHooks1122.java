@@ -22,6 +22,7 @@ public final class DimensionHooks1122 {
 
     public static void register(IEventBus bus) {
         bus.addListener(DimensionHooks1122::onRespawn);
+        org.kylepitcock.legacyconnector.v1_12_2.compat.StructureMarkers1122.register(bus);
         bus.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer sp) DIED_IN.put(sp.getUUID(), sp.serverLevel().dimension());
         });

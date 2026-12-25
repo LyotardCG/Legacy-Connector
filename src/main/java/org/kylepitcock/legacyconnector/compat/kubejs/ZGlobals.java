@@ -184,7 +184,7 @@ final class ZGlobals {
     static ScriptRecipeJson.Items items(Z z) {
         return new ScriptRecipeJson.Items() {
             @Override public String modernId(String name, int meta) { return z.host().modernItemId(z.version(), name, meta); }
-            @Override public ResourceLocation tag(String ore) { return ResourceLocation.parse(z.host().oreTag(ore)); }
+            @Override public ResourceLocation tag(String ore) { return new ResourceLocation(z.host().oreTag(ore)); }
             @Override public ScriptRecipeJson.TagForm tagged(String name, int meta, Map<String, Object> tag) {
                 return z.host().tagged(z.version(), name, meta, tag);
             }

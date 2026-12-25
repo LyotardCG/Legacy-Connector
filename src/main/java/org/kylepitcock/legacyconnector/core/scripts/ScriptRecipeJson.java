@@ -116,8 +116,25 @@ public final class ScriptRecipeJson {
      * leave in the grid: a {@code legacyconnector:script_shaped}/{@code script_shapeless} recipe with one rule per such ingredient
      * ({@code core/scripts/ScriptCraftingRecipe}). Without one the recipe stays vanilla.
      */
-    // shortcut: transformers are ignored (ScriptCraftingRecipe is not ported): the ingredient is used up, or leaves its own container item
     private static JsonObject withRemainders(Items items, JsonObject recipe, List<Value> cells, String type) {
+        JsonArray rules = new JsonArray();
+        Set<String> seen = new LinkedHashSet<>();
+        for (Value cell : cells) {
+            if (!(cell instanceof Conditioned c) || c.remainder() == null || !seen.add(c.toString())) continue;
+            JsonObject rule = new JsonObject();
+            rule.add("ingredient", ingredient(items, c));
+            rule.addProperty("kind", c.remainder());
+            if (c.remainder().equals("damage")) rule.addProperty("damage", Math.max(1, c.damage()));
+            if (c.remainder().equals("function")) rule.addProperty("function", c.transform());
+            if (c.remainder().equals("replace")) {
+                if (c.replaceWith() == null || c.replaceWith() instanceof Null) rule.addProperty("kind", "none");
+                else rule.add("item", result(items, c.replaceWith()));
+            }
+            rules.add(rule);
+        }
+        if (rules.isEmpty()) return recipe;
+        recipe.addProperty("type", type);
+        recipe.add("remainders", rules);
         return recipe;
     }
 
@@ -174,14 +191,26 @@ public final class ScriptRecipeJson {
                 if (l.name().equalsIgnoreCase("milk")) return plain("minecraft:milk_bucket");
                 throw new IllegalArgumentException("unknown liquid " + l.name());
             }
-            // shortcut: Forge 1.20.1 has no legacyconnector:script ingredient (ScriptIngredient is not ported): only the fluid's bucket counts as holding it
-            var bucket = net.minecraft.core.registries.BuiltInRegistries.FLUID.get(new ResourceLocation(fluid)).getBucket();
-            if (bucket == net.minecraft.world.item.Items.AIR) throw new IllegalArgumentException("no bucket of liquid " + l.name());
-            return plain(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(bucket).toString());
+            JsonObject j = new JsonObject();
+            j.addProperty("type", "legacyconnector:script");
+            j.addProperty("fluid", fluid);
+            j.addProperty("amount", Math.max(1, l.amount()));
+            return j;
         }
         if (v instanceof Conditioned c) {
-            // shortcut: damage limits and script conditions are not checked (ScriptIngredient is not ported): the plain ingredient
-            return ingredient(items, c.base());
+            JsonElement base = ingredient(items, c.base());
+            if (c.minDamage() < 0 && c.maxDamage() < 0 && c.conditions().isEmpty()) return base;
+            JsonObject j = new JsonObject();
+            j.addProperty("type", "legacyconnector:script");
+            j.add("base", base);
+            if (c.minDamage() >= 0) j.addProperty("min_damage", c.minDamage());
+            if (c.maxDamage() >= 0) j.addProperty("max_damage", c.maxDamage());
+            if (!c.conditions().isEmpty()) {
+                JsonArray keys = new JsonArray();
+                c.conditions().forEach(keys::add);
+                j.add("conditions", keys);
+            }
+            return j;
         }
         if (v instanceof Ore o) {
             JsonObject j = new JsonObject();

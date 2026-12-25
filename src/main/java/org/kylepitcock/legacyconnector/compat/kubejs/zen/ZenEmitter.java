@@ -515,33 +515,33 @@ final class ZenEmitter {
 
     private String statementText(Stmt s, Scope sc, int ind) {
         String in = IND.repeat(ind);
-        return switch (s) {
-            case ExprStmt e -> in + (e.expr() instanceof Assign a ? assign(a, sc, ind) : expr(e.expr(), sc, ind)) + ";\n";
-            case VarDecl v -> {
-                String init = initValue(v.type(), v.init(), sc, ind);
-                String js = declare(sc, v.name(), Kind.VAR, init);
-                yield in + "let " + js + " = " + init + ";\n";
-            }
-            case If i -> in + ifText(i, sc, ind) + "\n";
-            case For f -> forText(f, sc, ind);
-            case While w -> in + "while (" + cond(w.cond(), sc, ind) + ") {\n" + blockBody(w.body(), new Scope(sc, true), ind + 1) + in
-                    + "}\n";
-            case Return r -> in + (r.value() == null ? "return;" : "return " + expr(r.value(), sc, ind) + ";") + "\n";
-            case Break b -> in + "break;\n";
-            case Continue c -> in + "continue;\n";
-            case Block b -> in + "{\n" + blockBody(b, new Scope(sc), ind + 1) + in + "}\n";
-            case FuncDecl f -> {
-                // A function declared inside a block or body (not ZenScript, but harmless): a local function.
-                String js = declare(sc, f.name(), Kind.FUNC, null);
-                yield in + function("function " + js, f.params(), f.body(), sc, ind, false) + "\n";
-            }
-            case Import im -> throw new Unsupported(im.pos().line(), "import inside a block");
-            case GlobalDecl g -> throw new Unsupported(g.pos().line(), "global declared inside a block");
-            case StaticDecl st -> throw new Unsupported(st.pos().line(), "static declared inside a block");
-            case ClassDecl c -> throw new Unsupported(c.pos().line(), "zenClass declared inside a block");
-            case Bad b -> throw new IllegalStateException();
-            case Empty e -> "";
-        };
+        // Java 17 (Minecraft 1.20.1): no type patterns in switch
+        if (s instanceof ExprStmt e) return in + (e.expr() instanceof Assign a ? assign(a, sc, ind) : expr(e.expr(), sc, ind)) + ";\n";
+        if (s instanceof VarDecl v) {
+            String init = initValue(v.type(), v.init(), sc, ind);
+            String js = declare(sc, v.name(), Kind.VAR, init);
+            return in + "let " + js + " = " + init + ";\n";
+        }
+        if (s instanceof If i) return in + ifText(i, sc, ind) + "\n";
+        if (s instanceof For f) return forText(f, sc, ind);
+        if (s instanceof While w) return in + "while (" + cond(w.cond(), sc, ind) + ") {\n" + blockBody(w.body(), new Scope(sc, true), ind + 1) + in
+                + "}\n";
+        if (s instanceof Return r) return in + (r.value() == null ? "return;" : "return " + expr(r.value(), sc, ind) + ";") + "\n";
+        if (s instanceof Break b) return in + "break;\n";
+        if (s instanceof Continue c) return in + "continue;\n";
+        if (s instanceof Block b) return in + "{\n" + blockBody(b, new Scope(sc), ind + 1) + in + "}\n";
+        if (s instanceof FuncDecl f) {
+            // A function declared inside a block or body (not ZenScript, but harmless): a local function.
+            String js = declare(sc, f.name(), Kind.FUNC, null);
+            return in + function("function " + js, f.params(), f.body(), sc, ind, false) + "\n";
+        }
+        if (s instanceof Import im) throw new Unsupported(im.pos().line(), "import inside a block");
+        if (s instanceof GlobalDecl g) throw new Unsupported(g.pos().line(), "global declared inside a block");
+        if (s instanceof StaticDecl st) throw new Unsupported(st.pos().line(), "static declared inside a block");
+        if (s instanceof ClassDecl c) throw new Unsupported(c.pos().line(), "zenClass declared inside a block");
+        if (s instanceof Bad b) throw new IllegalStateException();
+        if (s instanceof Empty e) return "";
+        throw new IllegalStateException(s.getClass().getName());
     }
 
     private String ifText(If i, Scope sc, int ind) {
@@ -638,39 +638,39 @@ final class ZenEmitter {
     // ---- expressions ----
 
     private String expr(Expr e, Scope sc, int ind) {
-        return switch (e) {
-            case Num n -> number(n);
-            case Str s -> str(s.value());
-            case Bool b -> b.value() ? "true" : "false";
-            case Null n -> "null";
-            case Bracket b -> "Z.bracket(" + str(b.raw()) + ")";
-            case Name n -> nameRead(n, sc);
-            case This t -> thisRef(sc);
-            case Member m -> memberRead(m, sc, ind);
-            case Index i -> "Z.index(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ")";
-            case Call c -> call(c, sc, ind);
-            case Binary b -> b.op().equals("&&") || b.op().equals("||")
-                    ? "(" + cond(b.left(), sc, ind) + " " + b.op() + " " + cond(b.right(), sc, ind) + ")"
-                    : "Z.op(" + str(b.op()) + ", " + expr(b.left(), sc, ind) + ", " + expr(b.right(), sc, ind) + ")";
-            case Unary u -> u.op().equals("!") ? "!" + cond(u.operand(), sc, ind)
-                    : u.operand() instanceof Num n && !isMarkedFloat(n) ? "-" + n.js()
-                    : u.operand() instanceof Num n ? "Z.float(-" + n.js() + ")" : "Z.op1(" + str(u.op()) + ", " + expr(u.operand(), sc, ind) + ")";
-            case Ternary t -> "(" + cond(t.cond(), sc, ind) + " ? " + expr(t.then(), sc, ind) + " : " + expr(t.otherwise(), sc, ind) + ")";
-            case Cast c -> "Z.cast(" + expr(c.value(), sc, ind) + ", " + str(c.type()) + ")";
-            case InstanceOf i -> "Z.op(\"instanceof\", " + expr(i.value(), sc, ind) + ", " + str(i.type()) + ")";
-            case ArrayLit a -> "[" + list(a.items(), sc, ind) + "]";
-            case MapLit m -> {
-                StringBuilder out = new StringBuilder("Z.map([");
-                for (int i = 0; i < m.keys().size(); i++) {
-                    out.append(i > 0 ? ", " : "").append('[').append(expr(m.keys().get(i), sc, ind)).append(", ")
-                            .append(expr(m.values().get(i), sc, ind)).append(']');
-                }
-                yield out.append("])").toString();
+        // Java 17 (Minecraft 1.20.1): no type patterns in switch
+        if (e instanceof Num n) return number(n);
+        if (e instanceof Str s) return str(s.value());
+        if (e instanceof Bool b) return b.value() ? "true" : "false";
+        if (e instanceof Null n) return "null";
+        if (e instanceof Bracket b) return "Z.bracket(" + str(b.raw()) + ")";
+        if (e instanceof Name n) return nameRead(n, sc);
+        if (e instanceof This t) return thisRef(sc);
+        if (e instanceof Member m) return memberRead(m, sc, ind);
+        if (e instanceof Index i) return "Z.index(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ")";
+        if (e instanceof Call c) return call(c, sc, ind);
+        if (e instanceof Binary b) return b.op().equals("&&") || b.op().equals("||")
+                ? "(" + cond(b.left(), sc, ind) + " " + b.op() + " " + cond(b.right(), sc, ind) + ")"
+                : "Z.op(" + str(b.op()) + ", " + expr(b.left(), sc, ind) + ", " + expr(b.right(), sc, ind) + ")";
+        if (e instanceof Unary u) return u.op().equals("!") ? "!" + cond(u.operand(), sc, ind)
+                : u.operand() instanceof Num n && !isMarkedFloat(n) ? "-" + n.js()
+                : u.operand() instanceof Num n ? "Z.float(-" + n.js() + ")" : "Z.op1(" + str(u.op()) + ", " + expr(u.operand(), sc, ind) + ")";
+        if (e instanceof Ternary t) return "(" + cond(t.cond(), sc, ind) + " ? " + expr(t.then(), sc, ind) + " : " + expr(t.otherwise(), sc, ind) + ")";
+        if (e instanceof Cast c) return "Z.cast(" + expr(c.value(), sc, ind) + ", " + str(c.type()) + ")";
+        if (e instanceof InstanceOf i) return "Z.op(\"instanceof\", " + expr(i.value(), sc, ind) + ", " + str(i.type()) + ")";
+        if (e instanceof ArrayLit a) return "[" + list(a.items(), sc, ind) + "]";
+        if (e instanceof MapLit m) {
+            StringBuilder out = new StringBuilder("Z.map([");
+            for (int i = 0; i < m.keys().size(); i++) {
+                out.append(i > 0 ? ", " : "").append('[').append(expr(m.keys().get(i), sc, ind)).append(", ")
+                        .append(expr(m.values().get(i), sc, ind)).append(']');
             }
-            case Lambda l -> lambda(l, sc, ind);
-            case Assign a -> "(" + assign(a, sc, ind) + ")";
-            case Range r -> "Z.op(\"..\", " + expr(r.from(), sc, ind) + ", " + expr(r.to(), sc, ind) + ")";
-        };
+            return out.append("])").toString();
+        }
+        if (e instanceof Lambda l) return lambda(l, sc, ind);
+        if (e instanceof Assign a) return "(" + assign(a, sc, ind) + ")";
+        if (e instanceof Range r) return "Z.op(\"..\", " + expr(r.from(), sc, ind) + ", " + expr(r.to(), sc, ind) + ")";
+        throw new IllegalStateException(e.getClass().getName());
     }
 
     /**
@@ -827,42 +827,39 @@ final class ZenEmitter {
         Expr target = a.target();
         String value = expr(a.value(), sc, ind);
         if (op != null) {
-            String current = switch (target) {
-                case Name n -> nameRead(n, sc);
-                case Member m -> memberRead(m, sc, ind);
-                case Index i -> "Z.index(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ")";
-                default -> throw new Unsupported(a.line(), "compound assignment to an expression");
-            };
+            String current;
+            if (target instanceof Name n) current = nameRead(n, sc);
+            else if (target instanceof Member m) current = memberRead(m, sc, ind);
+            else if (target instanceof Index i) current = "Z.index(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ")";
+            else throw new Unsupported(a.line(), "compound assignment to an expression");
             value = "Z.op(" + str(op) + ", " + current + ", " + value + ")";
         }
-        switch (target) {
-            case Name n -> {
-                Sym sym = sc.lookup(n.name());
-                if (sym == null || sym.kind() == Kind.GLOBAL) {
-                    throw new Unsupported(a.line(), "assignment to " + n.name() + ", which is not declared in this script");
-                }
-                return switch (sym.kind()) {
-                    case VAR -> capture(n.name(), sym, sc) + " = " + value;
-                    case FIELD -> thisRef(sc) + prop(n.name()) + " = " + value;
-                    case SFIELD -> sym.owner().js + prop(n.name()) + " = " + value;
-                    default -> throw new Unsupported(a.line(), "assignment to " + n.name() + ", which is not a variable");
-                };
+        if (target instanceof Name n) {
+            Sym sym = sc.lookup(n.name());
+            if (sym == null || sym.kind() == Kind.GLOBAL) {
+                throw new Unsupported(a.line(), "assignment to " + n.name() + ", which is not declared in this script");
             }
-            case Member m -> {
-                if (m.target() instanceof This) {
-                    return thisRef(sc) + prop(m.name()) + " = " + value;
-                }
-                ClassInfo ci = localClass(m.target(), sc);
-                if (ci != null && ci.staticFields.contains(m.name())) {
-                    return ci.js + prop(m.name()) + " = " + value;
-                }
-                return "Z.set(" + expr(m.target(), sc, ind) + ", " + str(m.name()) + ", " + value + ")";
-            }
-            case Index i -> {
-                return "Z.setIndex(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ", " + value + ")";
-            }
-            default -> throw new Unsupported(a.line(), "assignment to an expression");
+            return switch (sym.kind()) {
+                case VAR -> capture(n.name(), sym, sc) + " = " + value;
+                case FIELD -> thisRef(sc) + prop(n.name()) + " = " + value;
+                case SFIELD -> sym.owner().js + prop(n.name()) + " = " + value;
+                default -> throw new Unsupported(a.line(), "assignment to " + n.name() + ", which is not a variable");
+            };
         }
+        if (target instanceof Member m) {
+            if (m.target() instanceof This) {
+                return thisRef(sc) + prop(m.name()) + " = " + value;
+            }
+            ClassInfo ci = localClass(m.target(), sc);
+            if (ci != null && ci.staticFields.contains(m.name())) {
+                return ci.js + prop(m.name()) + " = " + value;
+            }
+            return "Z.set(" + expr(m.target(), sc, ind) + ", " + str(m.name()) + ", " + value + ")";
+        }
+        if (target instanceof Index i) {
+            return "Z.setIndex(" + expr(i.target(), sc, ind) + ", " + expr(i.index(), sc, ind) + ", " + value + ")";
+        }
+        throw new Unsupported(a.line(), "assignment to an expression");
     }
 
     // ---- names ----

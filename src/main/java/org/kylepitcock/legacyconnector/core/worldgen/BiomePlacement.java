@@ -137,6 +137,8 @@ public final class BiomePlacement {
                     // looked up by name, as the region: 1.16 biomes' own surface builders in the overworld
                     Class.forName("org.kylepitcock.legacyconnector.compat.terrablender.LegacySurfaceRules", true, BiomePlacement.class.getClassLoader())
                             .getMethod("register").invoke(null);
+                } catch (ClassNotFoundException e) {
+                    // the 1.20.1 build has no 1.16 mods, so no such builders
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     LOG.warn("1.16 surface builders could not join the overworld's surface rules: {}", e.toString());
                 }

@@ -115,6 +115,13 @@ public final class LegacyConnectorForge {
         org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodChestLoot.SERIALIZER.getId(); // class init adds the serializer to the register
         org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.REGISTER.register(modBus);
         org.kylepitcock.legacyconnector.core.emulation.LegacyEmulationLoot.REGISTER.register(modBus);
+        // legacy scripts (MineTweaker / CraftTweaker through KubeJS): recipes with remainders, script ingredients, loot, item properties,
+        // entity drops and tooltips
+        org.kylepitcock.legacyconnector.core.scripts.ScriptCraftingRecipe.register(modBus);
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent e) -> e.enqueueWork(org.kylepitcock.legacyconnector.core.scripts.ScriptItemProperties::apply));
+        game.addListener(org.kylepitcock.legacyconnector.core.scripts.ScriptEntityDrops::onLivingDrops);
+        game.addListener(org.kylepitcock.legacyconnector.core.scripts.ScriptTooltips::onDatapackSync);
+        if (FMLEnvironment.dist.isClient()) org.kylepitcock.legacyconnector.core.client.ScriptTooltipsClient.register();
         modBus.addListener(org.kylepitcock.legacyconnector.core.emulation.LegacyEmulation::onBuildTab);
         // messages Forge 1.20.1 mods send to legacy mods, delivered at Forge's IMC phase
         modBus.addListener(org.kylepitcock.legacyconnector.core.crossversion.CrossImc::deliverModern);

@@ -620,6 +620,10 @@ public final class LegacyCoreModTransformers {
             // (GTNH's): the downloader is turned off anyway (DependencyLoaderStubs), so nothing is lost
             LOG.debug("Legacy Connector: coremod plugin {} of {} is a dependency downloader that is not installed; skipped", plugin, jar.fileName());
         }
+        else if (error.get() != null && error.get().getClass().getName().equals("org.spongepowered.asm.mixin.throwables.MixinException")) {
+            // a jar with Mixin inside starting its own copy (SRParasites): the host's applies its configs, nothing is missing
+            LOG.info("Legacy Connector: coremod plugin {} of {} starts its own Mixin; the game's applies its mixins instead", plugin, jar.fileName());
+        }
         else if (error.get() != null) LOG.warn("Legacy Connector: coremod plugin {} of {} failed; its transformers are not applied: {}", plugin, jar.fileName(), rootChain(error.get()));
         return t.isAlive() ? null : result.get();
     }

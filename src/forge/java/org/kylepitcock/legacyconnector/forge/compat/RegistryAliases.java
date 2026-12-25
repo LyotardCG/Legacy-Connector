@@ -49,4 +49,50 @@ public final class RegistryAliases {
             if (!now.equals(mapping.getKey()) && active.containsKey(now)) mapping.remap(active.getValue(now));
         }
     }
+
+    /**
+     * A server's registries as this client names them. Some legacy subtypes get their id from a name their mod gives only on one side or only
+     * after a first start (core/LearnedNames), so two installs of the same mods can disagree ({@code twilightforest:spawn_12} there,
+     * {@code spawn_hydra} here) and Forge refused the connection. Both sides alias the subtype's derived id ({@code tfspawnegg_12}) to the
+     * name they use, and the snapshot carries the server's aliases: that id pairs them. Only the numbers matter afterwards.
+     */
+    public static java.util.Map<ResourceLocation, ForgeRegistry.Snapshot> localNames(java.util.Map<ResourceLocation, ForgeRegistry.Snapshot> remote) {
+        remote.forEach((registry, snapshot) -> {
+            ForgeRegistry<?> here = RegistryManager.ACTIVE.getRegistry(registry);
+            if (here == null) return;
+            var names = pair(snapshot.ids.keySet(), snapshot.aliases, here::getKeys, id -> resolve(here, id));
+            // all taken out before any goes in: one's new name can be another's old one
+            var numbers = new java.util.HashMap<ResourceLocation, Integer>();
+            names.forEach((theirs, ours) -> numbers.put(ours, snapshot.ids.removeInt(theirs)));
+            numbers.forEach((ours, number) -> snapshot.ids.put(ours, number.intValue()));
+            names.forEach((theirs, ours) -> {
+                String owner = snapshot.overrides.remove(theirs);
+                if (owner != null) snapshot.overrides.put(ours, owner);
+            });
+            if (!names.isEmpty()) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Names").info("{}: {} legacy id(s) of the server have another name here", registry, names.size());
+        });
+        return remote;
+    }
+
+    /** The server's ids this side does not have, to the id the same content has here; an id nothing pairs is left out. */
+    static java.util.Map<ResourceLocation, ResourceLocation> pair(java.util.Set<ResourceLocation> theirIds, java.util.Map<ResourceLocation, ResourceLocation> theirAliases,
+            java.util.function.Supplier<java.util.Set<ResourceLocation>> ourIds, java.util.function.UnaryOperator<ResourceLocation> ours) {
+        var here = ourIds.get();
+        var out = new java.util.HashMap<ResourceLocation, ResourceLocation>();
+        var used = new java.util.HashSet<ResourceLocation>();
+        // theirs is a derived id that this side only knows as an alias
+        for (ResourceLocation id : theirIds) {
+            ResourceLocation now = ours.apply(id);
+            if (!here.contains(id) && here.contains(now) && used.add(now)) out.put(id, now);
+        }
+        theirAliases.forEach((derived, theirName) -> {
+            if (!theirIds.contains(theirName) || out.containsKey(theirName)) return;
+            ResourceLocation now = ours.apply(derived);
+            // a name both sides have can still be different subtypes ("spawn_2"): the derived id decides
+            if (!now.equals(theirName) && here.contains(now) && (!here.contains(theirName) || !now.equals(derived)) && used.add(now)) out.put(theirName, now);
+        });
+        // a pairing onto a name another of the server's entries keeps would drop that entry
+        while (out.entrySet().removeIf(e -> theirIds.contains(e.getValue()) && !out.containsKey(e.getValue()))) { }
+        return out;
+    }
 }

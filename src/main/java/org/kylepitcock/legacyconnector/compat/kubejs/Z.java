@@ -637,7 +637,7 @@ public final class Z {
     private Object wrap(Object v) {
         if (v == null || v instanceof String || v instanceof Boolean || v instanceof Scriptable) return v;
         if (v instanceof Number n) return n;
-        return cx == null ? v : cx.javaToJS(v, scope);
+        return cx == null ? v : Context.javaToJS(cx, v, scope);
     }
 
     /** The elements of a script array (a JavaScript array or a Java list) with wrappers removed. */
