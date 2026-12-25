@@ -120,6 +120,8 @@ public final class RenderContext {
         boolean bakeColorDep;
         /** Matrices pushed by legacy code outside any context (should be rare): count only, so pops stay balanced. */
         int strayPushes;
+        /** Overlay coordinates of the hit colour a 1.12.2 renderer asked for ({@link HitTint}), or -1: the frame's own. */
+        int hitTint = -1;
         boolean texture2d = true;
         boolean alphaTest = true;
         /** GL_FOG: sky geometry fogs by it, world geometry through LegacyFixedFunction (on: the frame's or the legacy code's own fog; off: none). */
@@ -461,6 +463,7 @@ public final class RenderContext {
     public static void end() {
         State s = st();
         Frame f = s.frames.pop();
+        if (s.frames.isEmpty()) s.hitTint = -1;
         GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
         try {
             try {
@@ -859,7 +862,17 @@ public final class RenderContext {
 
     public static int overlay() {
         Frame f = frames().peek();
-        return f == null ? OverlayTexture.NO_OVERLAY : f.overlay;
+        return f == null ? OverlayTexture.NO_OVERLAY : overlay(st(), f);
+    }
+
+    private static int overlay(State s, Frame f) {
+        return s.hitTint >= 0 ? s.hitTint : f.overlay;
+    }
+
+    /** What is drawn from now on is tinted with this hit colour ({@link HitTint#coords}); -1: with the entity's own again. */
+    public static void setHitTint(int coords) {
+        State s = st();
+        s.hitTint = s.frames.isEmpty() ? -1 : coords;
     }
 
     /** This thread's glBegin/glEnd vertices (GL11's immediate mode). */
@@ -1923,7 +1936,7 @@ public final class RenderContext {
         }
         PoseStack.Pose last = p.last();
         boolean entity = s.texture2d && (!depthOnlyMask(s) || texturedDepthMask(s));
-        int overlay = s.frames.peek().overlay;
+        int overlay = overlay(s, s.frames.peek());
         emitCorner(s, buffer, last, entity, overlay, v0, nx, ny, nz);
         emitCorner(s, buffer, last, entity, overlay, v1, nx, ny, nz);
         emitCorner(s, buffer, last, entity, overlay, v2, nx, ny, nz);
@@ -2358,7 +2371,7 @@ public final class RenderContext {
         }
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
+                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
 
@@ -2372,7 +2385,7 @@ public final class RenderContext {
         State s = st();
         Frame top = s.frames.peek();
         PoseStack pose = new PoseStack();
-        Frame f = new Frame(null, pose, recorder, top.light, top.overlay, pose.last(), false, top.kind, top.exactDepthState);
+        Frame f = new Frame(null, pose, recorder, top.light, overlay(s, top), pose.last(), false, top.kind, top.exactDepthState);
         BakeRun r = new BakeRun(s, pose, f);
         s.frames.push(f);
         s.bakeColor = 1;
@@ -2483,7 +2496,7 @@ public final class RenderContext {
     private static BakeState bakeStateNow(State s, Frame f) {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
-                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, f.overlay, f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
+                s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
                 s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
 

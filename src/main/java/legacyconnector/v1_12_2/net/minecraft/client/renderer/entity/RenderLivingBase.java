@@ -211,7 +211,8 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
 
     /**
      * 1.12 tinted the model red while hurt and by {@link #getColorMultiplier} with a texture combiner. The hurt tint is the modern
-     * overlay texture (set for the whole legacy draw); a colour multiplier is applied as the current colour.
+     * overlay texture (set for the whole legacy draw); a colour multiplier is applied as the current colour. A mod's own version of this
+     * method, with other hit colours, reaches the overlay texture through GlStateManager.glTexEnv.
      */
     protected boolean setBrightness(T entitylivingbaseIn, float partialTicks, boolean combineTextures) {
         float brightness = entitylivingbaseIn.getBrightness();
@@ -228,6 +229,7 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     }
 
     protected void unsetBrightness() {
+        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setHitTint(-1);
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 

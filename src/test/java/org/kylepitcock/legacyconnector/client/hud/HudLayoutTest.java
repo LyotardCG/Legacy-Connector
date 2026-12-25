@@ -41,6 +41,18 @@ class HudLayoutTest {
     }
 
     @Test
+    void aPlaceInACornerStaysThereThroughAWindow() {
+        // drawn at the right edge's middle, dragged to the bottom left corner
+        int[] saved = {-(W - 42), H - (H / 2 - 30) - 52, W, H, W - 42, H / 2 - 30, 40, 52};
+        for (int[] size : new int[][] {{W, H}, {427, 240}, {960, 540}, {W, H}}) {
+            int[] move = HudLayout.offsetAt(saved, size[0], size[1]);
+            assertEquals(2 - 2, size[0] - 42 + move[0], "x at " + size[0]);
+            assertEquals(size[1] - 52, size[1] / 2 - 30 + move[1], "y at " + size[1]);
+        }
+        assertArrayEquals(new int[] {5, -7}, HudLayout.offsetAt(new int[] {5, -7}, 960, 540)); // a file of an older version
+    }
+
+    @Test
     void shapesSurviveTheFile() {
         var read = HudLayout.readShapes(HudLayout.writeShapes(Map.of("a.B.c#ALL", new HudLayout.Remembered(W, H, List.of(new int[] {1, 2, 30, 4})))));
         assertEquals(1, read.size());

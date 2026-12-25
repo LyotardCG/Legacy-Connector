@@ -556,7 +556,7 @@
     "ClientPayloadHandlerClientFactory1201Mixin",
     "PanoramaRenderer1201Mixin",
     "LegacyJukeboxStreaming1201Mixin",
-    "PanoramaRendererAccessor", "PlayerTabOverlayAccessor",
+    "OverlayTextureAccessor", "PanoramaRendererAccessor", "PlayerTabOverlayAccessor",
     "ScreenMenuBackground1201Mixin",
     "MenuSeparators1201Mixin",
     "MenuFooterSeparators1201Mixin",

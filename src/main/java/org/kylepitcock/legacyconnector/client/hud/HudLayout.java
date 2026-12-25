@@ -120,6 +120,10 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
     // handler -> element type -> overlay: no key string built per handler and frame
     private static final Map<String, Map<String, Overlay>> OVERLAYS = new HashMap<>();
     private static final List<Overlay> ALL = new ArrayList<>();
+    /**
+     * The player's places: {dx, dy}, then the GUI size they were chosen at and the cluster's rectangle where its mod drew it then
+     * ({dx, dy, w, h, x, y, width, height}), so the place keeps its corner at another size. Files of older versions have only {dx, dy}.
+     */
     private static final Map<String, int[]> SAVED = new HashMap<>();
     /** Shapes of earlier sessions by overlay key: an overlay has its place before it draws for the first time in this one. */
     private static final Map<String, Remembered> SHAPES = new java.util.TreeMap<>();
@@ -283,8 +287,9 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
             int[] saved = SAVED.get(o.key);
             if (saved != null) {
                 o.manual = true;
-                o.dx = saved[0];
-                o.dy = saved[1];
+                int[] move = offsetAt(saved, screenW, screenH);
+                o.dx = move[0];
+                o.dy = move[1];
             }
             Remembered r = SHAPES.get(o.key);
             if (r != null) {
@@ -561,8 +566,10 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
             for (Overlay o : c.members) {
                 if (o.manual && !c.manual) {
                     c.manual = true;
-                    c.dx = o.dx;
-                    c.dy = o.dy;
+                    // from the player's choice, not from o: clamped to a small window, o would not find its way back
+                    int[] move = offsetAt(SAVED.get(o.key), w, h);
+                    c.dx = move[0];
+                    c.dy = move[1];
                 }
                 c.whole &= o.whole;
             }
@@ -662,6 +669,14 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
         int start = Math.abs(at), middle = Math.abs(at + size / 2 - from / 2), end = Math.abs(from - at - size);
         if (start <= middle && start <= end) return at;
         return end <= middle ? at + to - from : at + to / 2 - from / 2;
+    }
+
+    /** The move of a place the player chose (see {@link #SAVED}) at this GUI size: the overlay keeps its distance to the edges it was put near. */
+    static int[] offsetAt(int[] saved, int w, int h) {
+        if (saved.length < 8 || w <= 0 || h <= 0) return new int[] {saved[0], saved[1]};
+        int fromW = saved[2], fromH = saved[3], x = saved[4], y = saved[5], width = saved[6], height = saved[7];
+        return new int[] {anchored(x + saved[0], width, fromW, w) - anchored(x, width, fromW, w),
+                anchored(y + saved[1], height, fromH, h) - anchored(y, height, fromH, h)};
     }
 
     private static boolean covered(Class<?> eventType) {
@@ -862,7 +877,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
     // ---- the editor's changes ----
 
     /** The player placed the cluster: its members keep this offset from where their mod draws them. */
-    static void place(Cluster c, int dx, int dy) {
+    static void place(Cluster c, int dx, int dy, int w, int h) {
         c.manual = true;
         c.dx = dx;
         c.dy = dy;
@@ -870,7 +885,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
             o.manual = true;
             o.dx = dx;
             o.dy = dy;
-            SAVED.put(o.key, new int[] {dx, dy});
+            SAVED.put(o.key, new int[] {dx, dy, w, h, c.rect[0], c.rect[1], c.rect[2], c.rect[3]});
         }
         dirty = true;
     }
@@ -911,7 +926,9 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
             if (root.has("offsets")) {
                 for (var e : root.getAsJsonObject("offsets").entrySet()) {
                     JsonArray a = e.getValue().getAsJsonArray();
-                    SAVED.put(e.getKey(), new int[] {a.get(0).getAsInt(), a.get(1).getAsInt()});
+                    int[] saved = new int[a.size() < 8 ? 2 : 8];
+                    for (int i = 0; i < saved.length; i++) saved[i] = a.get(i).getAsInt();
+                    SAVED.put(e.getKey(), saved);
                 }
             }
         } catch (Exception e) {
@@ -925,8 +942,7 @@ public final class HudLayout implements ReflectiveEventBus.HudHook {
         JsonObject offsets = new JsonObject();
         SAVED.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
             JsonArray a = new JsonArray();
-            a.add(e.getValue()[0]);
-            a.add(e.getValue()[1]);
+            for (int v : e.getValue()) a.add(v);
             offsets.add(e.getKey(), a);
         });
         root.add("offsets", offsets);

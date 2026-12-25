@@ -176,7 +176,7 @@ public final class HudLayoutScreen extends Screen {
         int[] r = dragging.rect;
         int[] at = HudLayout.clamp(new int[] {r[0] + startDx + (int) Math.round(x - dragX), r[1] + startDy + (int) Math.round(y - dragY), r[2], r[3]},
                 width, height);
-        HudLayout.place(dragging, at[0] - r[0], at[1] - r[1]);
+        HudLayout.place(dragging, at[0] - r[0], at[1] - r[1], width, height);
         return true;
     }
 
