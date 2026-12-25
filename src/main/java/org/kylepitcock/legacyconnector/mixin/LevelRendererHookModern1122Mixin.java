@@ -2,8 +2,8 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -36,11 +36,13 @@ public abstract class LevelRendererHookModern1122Mixin {
         else if (CoremodSitesModern1122.Client.RAIN_STRENGTH_TEST.listed() && CoremodSitesModern1122.Client.rainTestCancelled(ticks)) ci.cancel();
     }
 
-    @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;render"), require = 0)
-    private void legacyconnector$coremodModernLitParticles(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
-            LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE", remap = false, // the overload with a frustum is Forge's
+            target = "Lnet/minecraft/client/particle/ParticleEngine;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;"
+                    + "Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;FLnet/minecraft/client/renderer/culling/Frustum;)V"), require = 0)
+    private void legacyconnector$coremodModernLitParticles(PoseStack pose, float partialTick, long finishNanos, boolean renderBlockOutline, Camera camera,
+            GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci) {
         if (CoremodSitesModern1122.Client.LIT_PARTICLES.listed())
-            CoremodSitesModern1122.Client.particlesDrawn(camera, frustumMatrix, deltaTracker.getGameTimeDeltaPartialTick(false));
+            CoremodSitesModern1122.Client.particlesDrawn(camera, pose.last().pose(), partialTick);
     }
 
     @WrapOperation(method = "tickRain", at = @At(value = "INVOKE",
@@ -63,9 +65,9 @@ public abstract class LevelRendererHookModern1122Mixin {
 
     @Inject(method = "renderLevel", at = @At(value = "INVOKE_STRING",
             target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=destroyProgress"), require = 0)
-    private void legacyconnector$coremodModernEntitiesDrawn(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
-            LightTexture lightTexture, Matrix4f frustumMatrix, Matrix4f projectionMatrix, CallbackInfo ci) {
+    private void legacyconnector$coremodModernEntitiesDrawn(PoseStack pose, float partialTick, long finishNanos, boolean renderBlockOutline, Camera camera,
+            GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci) {
         if (CoremodSitesModern1122.Client.ENTITIES_DRAWN.listed())
-            CoremodSitesModern1122.Client.entitiesDrawn(camera, frustumMatrix, deltaTracker.getGameTimeDeltaPartialTick(false));
+            CoremodSitesModern1122.Client.entitiesDrawn(camera, pose.last().pose(), partialTick);
     }
 }

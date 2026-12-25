@@ -249,19 +249,18 @@ public final class CoremodSitesR8B1122 {
      * A started layer of the compile, before 1.21 builds its mesh: 1.12's {@code postRenderBlocks} and {@code uploadChunk} for it. What the hooks put in
      * the legacy buffer is appended to {@code builder}.
      */
-    public static void layerBuilt(com.mojang.blaze3d.vertex.BufferBuilder builder, SectionPos pos) {
+    public static void layerBuilt(com.mojang.blaze3d.vertex.BufferBuilder builder) {
         Compile c = COMPILING.get();
         if (c == null) return;
         RenderType type = c.type;
         c.type = null;
-        if (builder == null || pos == null) return;
+        if (builder == null) return;
         BlockRenderLayer layer = CompiledChunk.mcc$layer(type);
         if (layer == null) return;
         boolean post = POST_RENDER.listed() && POST_RENDER.active(), upload = UPLOAD.listed() && UPLOAD.active();
         if (!post && !upload) return;
-        int ox = pos.minBlockX(), oy = pos.minBlockY(), oz = pos.minBlockZ();
         net.minecraft.core.BlockPos origin = c.section.getOrigin();
-        if (origin.getX() != ox || origin.getY() != oy || origin.getZ() != oz) return; // not the section this thread was told about
+        int ox = origin.getX(), oy = origin.getY(), oz = origin.getZ();
         CompiledChunk compiled = c.compiled;
         if (compiled == null) c.compiled = compiled = new CompiledChunk();
         compiled.setLayerStarted(layer);

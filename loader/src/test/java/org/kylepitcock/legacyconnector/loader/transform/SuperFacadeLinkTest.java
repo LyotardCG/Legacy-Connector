@@ -76,4 +76,30 @@ class SuperFacadeLinkTest implements Opcodes {
     void superCallWithoutASuperDefaultUsesThePlainFacade() {
         assertEquals(List.of(INVOKESTATIC + " " + P6 + "item/Item.getIconFromDamage(L" + ITEM + ";I)I"), link(hierarchy(false), INVOKESPECIAL));
     }
+
+    /** 1.6.4 CodeChickenLib's static {@code LC.computeO} over a shim whose method is an instance one: the facade's static form, and nothing left unresolved. */
+    @Test
+    void staticCallOfAnInstanceShimMethodUsesTheStaticFacade() {
+        Map<String, ClassInfo> shim = new HashMap<>();
+        ClassInfo item = cls(ITEM, "java/lang/Object");
+        item.methods.put("make(I)I", ACC_PUBLIC);
+        ClassInfo facade = cls(P6 + "item/Item", "java/lang/Object");
+        facade.methods.put("make(I)I", ACC_PUBLIC | ACC_STATIC);
+        for (ClassInfo c : List.of(cls("java/lang/Object", null), item, facade)) shim.put(c.name, c);
+        ClassNode n = new ClassNode();
+        n.version = V1_8;
+        n.name = "mod/Sample";
+        n.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "x", "()I", null, null);
+        m.visitInsn(ICONST_1);
+        m.visitMethodInsn(INVOKESTATIC, ITEM, "make", "(I)I", false);
+        m.visitInsn(IRETURN);
+        n.methods.add(m);
+        Hierarchy h = new Hierarchy(new ShimIndex(shim), null, Map.of(), LegacyVersion.V1_6_4);
+        h.addLocal(ClassInfo.of(n));
+        LinkReport report = new LinkReport();
+        ShimLinker.apply(n, h, report, new SynthDemand());
+        assertEquals(P6 + "item/Item", ((MethodInsnNode) n.methods.get(0).instructions.get(1)).owner);
+        assertEquals(0, report.errorCount());
+    }
 }

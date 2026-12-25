@@ -23,7 +23,10 @@ public final class RegistryAliases {
     /** The id an alias chain ends at, or {@code id} itself. */
     public static ResourceLocation resolve(Registry<?> registry, ResourceLocation id) {
         ForgeRegistry<?> forge = forge(registry);
-        if (forge == null) return id;
+        return forge == null ? id : resolve(forge, id);
+    }
+
+    private static ResourceLocation resolve(ForgeRegistry<?> forge, ResourceLocation id) {
         ResourceLocation now = id;
         for (int i = 0; i < 32; i++) { // the same loop guard as the registry's own lookups
             var next = forge.aliases.get(now);
@@ -31,5 +34,19 @@ public final class RegistryAliases {
             now = next;
         }
         return now;
+    }
+
+    /**
+     * A world's registry snapshot names what this version renamed (ids a former build derived): each such name is remapped to its alias's target,
+     * so Forge neither reports it missing nor drops its number. Names without an alias stay with Forge and the mods.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void remapMissing(net.minecraftforge.registries.MissingMappingsEvent event) {
+        ForgeRegistry<?> active = RegistryManager.ACTIVE.getRegistry(event.getKey().location());
+        if (active == null) return;
+        for (net.minecraftforge.registries.MissingMappingsEvent.Mapping mapping : (java.util.List<net.minecraftforge.registries.MissingMappingsEvent.Mapping>) event.getAllMappings((net.minecraft.resources.ResourceKey) event.getKey())) {
+            ResourceLocation now = resolve(active, mapping.getKey());
+            if (!now.equals(mapping.getKey()) && active.containsKey(now)) mapping.remap(active.getValue(now));
+        }
     }
 }

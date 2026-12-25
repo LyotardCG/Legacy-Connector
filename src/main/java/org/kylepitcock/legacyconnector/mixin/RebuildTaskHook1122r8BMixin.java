@@ -2,47 +2,65 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexSorting;
-import java.util.List;
-import net.minecraft.client.renderer.SectionBufferBuilderPack;
-import net.minecraft.client.renderer.chunk.RenderChunkRegion;
-import net.minecraft.client.renderer.chunk.SectionCompiler;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
-import net.minecraft.core.SectionPos;
+import net.minecraft.client.renderer.ChunkBufferBuilderPack;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8B1122;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Coremod hook sites (generic, {@code CoremodSitesR8B1122.POST_RENDER}, {@code UPLOAD}): tells the compile places which section this thread's
- * {@code SectionCompiler.compile} builds (1.21's rebuild task reads the section's vertex sorting right before it compiles) and when that compile ended.
- * The layer places themselves are in {@link SectionCompilerHook1122r8BMixin}. A no-op without such a hook.
+ * Coremod hook sites (generic, {@code CoremodSitesR8B1122.POST_RENDER}, {@code UPLOAD}): 1.12.2 coremods see each compiled chunk layer before its buffer is
+ * finished ({@code RenderChunk.postRenderBlocks}) and before it is uploaded ({@code ChunkRenderDispatcher.uploadChunk}), and add geometry to it. 1.20.1's
+ * rebuild task does both: {@code doTask} asks its chunk for its neighbours right before it compiles, and {@code compile} finishes each started layer. The
+ * translucent layer is offered before its quads are sorted, so added geometry is sorted with them. With Sodium/Embeddium the vanilla task does not run and
+ * nothing fires. A no-op without such a hook.
  */
 @CoremodHook
-@Mixin(targets = "net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection$RebuildTask")
+@Mixin(targets = "net.minecraft.client.renderer.chunk.ChunkRenderDispatcher$RenderChunk$RebuildTask")
 public abstract class RebuildTaskHook1122r8BMixin {
-    @WrapOperation(method = "doTask", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;createVertexSorting()Lcom/mojang/blaze3d/vertex/VertexSorting;"),
+    @WrapOperation(method = "doTask", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk;hasAllNeighbors()Z"),
             require = 0)
-    private VertexSorting legacyconnector$coremodR8CompileSection(SectionRenderDispatcher.RenderSection section, Operation<VertexSorting> original) {
-        if (CoremodSitesR8B1122.COMPILE) CoremodSitesR8B1122.compileStarts(section);
-        return original.call(section);
+    private boolean legacyconnector$coremodR8CompileSection(ChunkRenderDispatcher.RenderChunk section, Operation<Boolean> original) {
+        boolean ready = original.call(section);
+        if (ready && CoremodSitesR8B1122.COMPILE) CoremodSitesR8B1122.compileStarts(section);
+        return ready;
     }
 
-    @WrapOperation(method = "doTask", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/chunk/SectionCompiler;compile(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderChunkRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Ljava/util/List;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;"),
+    /** The compile takes the buffer of the layer it works on next. */
+    @WrapOperation(method = "compile", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ChunkBufferBuilderPack;builder(Lnet/minecraft/client/renderer/RenderType;)Lcom/mojang/blaze3d/vertex/BufferBuilder;"),
             require = 0)
-    private SectionCompiler.Results legacyconnector$coremodR8Compile(SectionCompiler compiler, SectionPos pos, RenderChunkRegion region, VertexSorting sorting,
-            SectionBufferBuilderPack buffers, List<?> renderers, Operation<SectionCompiler.Results> original) {
-        if (!CoremodSitesR8B1122.COMPILE) return original.call(compiler, pos, region, sorting, buffers, renderers);
-        boolean finished = false;
-        try {
-            SectionCompiler.Results results = original.call(compiler, pos, region, sorting, buffers, renderers);
-            finished = true;
-            return results;
-        } finally {
-            CoremodSitesR8B1122.compileEnds(finished);
+    private BufferBuilder legacyconnector$coremodR8LayerType(ChunkBufferBuilderPack pack, RenderType type, Operation<BufferBuilder> original) {
+        if (CoremodSitesR8B1122.COMPILE) CoremodSitesR8B1122.layerType(type);
+        return original.call(pack, type);
+    }
+
+    @WrapOperation(method = "compile", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/vertex/BufferBuilder;setQuadSorting(Lcom/mojang/blaze3d/vertex/VertexSorting;)V"), require = 0)
+    private void legacyconnector$coremodR8TranslucentBuilt(BufferBuilder builder, VertexSorting sorting, Operation<Void> original) {
+        if (CoremodSitesR8B1122.COMPILE) CoremodSitesR8B1122.layerBuilt(builder);
+        original.call(builder, sorting);
+    }
+
+    @WrapOperation(method = "compile", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/vertex/BufferBuilder;endOrDiscardIfEmpty()Lcom/mojang/blaze3d/vertex/BufferBuilder$RenderedBuffer;"), require = 0)
+    private BufferBuilder.RenderedBuffer legacyconnector$coremodR8LayerBuilt(BufferBuilder builder, Operation<BufferBuilder.RenderedBuffer> original,
+            @Local(argsOnly = true) ChunkBufferBuilderPack pack) {
+        if (CoremodSitesR8B1122.COMPILE && (builder != pack.builder(RenderType.translucent()) || builder.isCurrentBatchEmpty())) {
+            CoremodSitesR8B1122.layerBuilt(builder);
         }
+        return original.call(builder);
+    }
+
+    @Inject(method = "compile", at = @At("RETURN"), require = 0)
+    private void legacyconnector$coremodR8Compile(CallbackInfoReturnable<?> cir) {
+        if (CoremodSitesR8B1122.COMPILE) CoremodSitesR8B1122.compileEnds(true);
     }
 }

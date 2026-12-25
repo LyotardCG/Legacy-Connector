@@ -341,7 +341,9 @@ public final class ShimLinker {
                 report.adapted(m.owner, m.name + m.desc + " (instance call of a static shim method)", from);
                 return call;
             }
-            report.missingMember(m.owner, m.name + m.desc + " (static/instance mismatch)", from, true);
+            // a facade of the forward version may declare the static form (linked below)
+            if (m.getOpcode() != Opcodes.INVOKESTATIC || h.findFacadeMethod(m.owner, m.name, m.desc, true) == null)
+                report.missingMember(m.owner, m.name + m.desc + " (static/instance mismatch)", from, true);
             l = Hierarchy.Lookup.MISSING_MEMBER;
         }
         if (l != Hierarchy.Lookup.MISSING_MEMBER && l != Hierarchy.Lookup.MISSING_CLASS) return null;

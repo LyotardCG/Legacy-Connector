@@ -22,12 +22,12 @@ public abstract class SignalGetterHookMixin {
     @Shadow
     public abstract BlockState getBlockState(BlockPos pos);
 
-    private Level legacyconnector$self() {
+    private Level legacyconnector$coremodSignalLevel() {
         return (Level) (Object) this;
     }
 
     public int getDirectSignal(BlockPos pos, Direction side) {
-        Level level = legacyconnector$self();
+        Level level = legacyconnector$coremodSignalLevel();
         if (CoremodSites1122.STRONG_POWER.listed()) {
             int power = CoremodSites1122.power(CoremodSites1122.STRONG_POWER, level, pos, side);
             if (power != 0) return power;
@@ -36,7 +36,7 @@ public abstract class SignalGetterHookMixin {
     }
 
     public int getSignal(BlockPos pos, Direction side) {
-        Level level = legacyconnector$self();
+        Level level = legacyconnector$coremodSignalLevel();
         if (CoremodSites1122.REDSTONE_POWER.listed()) {
             int power = CoremodSites1122.power(CoremodSites1122.REDSTONE_POWER, level, pos, side);
             if (power != 0) return power;
@@ -48,7 +48,7 @@ public abstract class SignalGetterHookMixin {
     }
 
     public boolean hasNeighborSignal(BlockPos pos) {
-        Level level = legacyconnector$self();
+        Level level = legacyconnector$coremodSignalLevel();
         boolean powered = getSignal(pos.below(), Direction.DOWN) > 0 || getSignal(pos.above(), Direction.UP) > 0
                 || getSignal(pos.north(), Direction.NORTH) > 0 || getSignal(pos.south(), Direction.SOUTH) > 0
                 || getSignal(pos.west(), Direction.WEST) > 0 || getSignal(pos.east(), Direction.EAST) > 0;

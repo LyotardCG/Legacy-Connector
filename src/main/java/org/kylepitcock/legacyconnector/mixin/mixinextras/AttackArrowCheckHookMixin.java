@@ -1,14 +1,10 @@
 package org.kylepitcock.legacyconnector.mixin.mixinextras;
 
-import com.llamalad7.mixinextras.expression.Definition;
-import com.llamalad7.mixinextras.expression.Expression;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.world.entity.Entity;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 
@@ -19,15 +15,8 @@ import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 @CoremodHook
 @Mixin(targets = "net.minecraft.server.network.ServerGamePacketListenerImpl$1")
 public abstract class AttackArrowCheckHookMixin {
-    @Final
-    @Shadow(aliases = "val$entity", remap = false)
-    private Entity val$entity;
-
-    // An expression on the instanceof itself: the CONSTANT/classValue target is typed Class by MixinExtras, so a boolean handler there failed at class load.
-    @Definition(id = "arrow", type = AbstractArrow.class)
-    @Expression("? instanceof arrow")
-    @ModifyExpressionValue(method = "onAttack", at = @At("MIXINEXTRAS:EXPRESSION"), require = 0)
-    private boolean legacyconnector$coremodAttackArrow(boolean arrow) {
-        return arrow && !(CoremodSites.ARROW_TARGET.listed() && !CoremodSites.isArrowTarget(val$entity));
+    @WrapOperation(method = "onAttack", at = @At(value = "CONSTANT", args = "classValue=net/minecraft/world/entity/projectile/AbstractArrow"), require = 0)
+    private boolean legacyconnector$coremodAttackArrow(Object entity, Operation<Boolean> original) {
+        return original.call(entity) && !(CoremodSites.ARROW_TARGET.listed() && !CoremodSites.isArrowTarget((Entity) entity));
     }
 }

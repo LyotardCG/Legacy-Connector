@@ -2,7 +2,6 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
@@ -21,21 +20,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @CoremodHook
 @Mixin(GameRenderer.class)
 public abstract class GameRendererHookModern1122Mixin {
-    @Inject(method = "pick", at = @At("RETURN"), require = 0)
+    @Inject(method = "pick(F)V", at = @At("RETURN"), require = 0)
     private void legacyconnector$coremodModernPicked(float partialTicks, CallbackInfo ci) {
         if (CoremodSitesModern1122.Client.MOUSE_OVER_DONE.listed()) CoremodSitesModern1122.Client.mouseOverDone(partialTicks);
     }
 
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"), require = 0)
-    private void legacyconnector$coremodModernGuiPass(Gui gui, GuiGraphics graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+            target = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;F)V"), require = 0)
+    private void legacyconnector$coremodModernGuiPass(Gui gui, GuiGraphics graphics, float partialTick, Operation<Void> original) {
         if (CoremodSitesModern1122.Client.OVERLAY_START.listed()) CoremodSitesModern1122.Client.overlay(CoremodSitesModern1122.Client.OVERLAY_START, graphics);
-        original.call(gui, graphics, deltaTracker);
+        original.call(gui, graphics, partialTick);
         if (CoremodSitesModern1122.Client.OVERLAY_END.listed()) CoremodSitesModern1122.Client.overlay(CoremodSitesModern1122.Client.OVERLAY_END, graphics);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;doEntityOutline()V"), require = 0)
-    private void legacyconnector$coremodModernWorldDrawn(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
-        if (CoremodSitesModern1122.Client.WORLD_DRAWN.listed()) CoremodSitesModern1122.Client.worldDrawn(deltaTracker.getGameTimeDeltaPartialTick(false));
+    private void legacyconnector$coremodModernWorldDrawn(float partialTick, long nanoTime, boolean renderLevel, CallbackInfo ci) {
+        if (CoremodSitesModern1122.Client.WORLD_DRAWN.listed()) CoremodSitesModern1122.Client.worldDrawn(partialTick);
     }
 }

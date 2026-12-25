@@ -2,13 +2,14 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.ItemAbility;
+import net.minecraftforge.common.ToolAction;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,14 +26,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @CoremodHook
 @Mixin(Player.class)
 public abstract class PlayerGame1122Mixin {
-    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/food/FoodProperties;)V"), require = 0)
-    private void legacyconnector$coremodFoodEaten(FoodData data, FoodProperties food, Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
-        if (!CoremodSitesGame1122.foodListed()) {
-            original.call(data, food);
+    @WrapOperation(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+            at = @At(value = "INVOKE", remap = false,
+                    target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V"), require = 0)
+    private void legacyconnector$coremodFoodEaten(FoodData data, Item item, ItemStack stack, LivingEntity eater, Operation<Void> original) {
+        FoodProperties food = CoremodSitesGame1122.foodListed() ? stack.getFoodProperties(eater) : null;
+        if (food == null) {
+            original.call(data, item, stack, eater);
             return;
         }
-        CoremodSitesGame1122.playerAte((Player) (Object) this, stack, data, food, () -> original.call(data, food));
+        CoremodSitesGame1122.playerAte((Player) (Object) this, stack, data, food, () -> original.call(data, item, stack, eater));
     }
 
     @Inject(method = "isModelPartShown", at = @At("HEAD"), cancellable = true, require = 0)
@@ -43,8 +46,8 @@ public abstract class PlayerGame1122Mixin {
     }
 
     @WrapOperation(method = "attack", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/item/ItemStack;canPerformAction(Lnet/neoforged/neoforge/common/ItemAbility;)Z"), require = 0)
-    private boolean legacyconnector$coremodSweeps(ItemStack stack, ItemAbility ability, Operation<Boolean> original) {
+            remap = false, target = "Lnet/minecraft/world/item/ItemStack;canPerformAction(Lnet/minecraftforge/common/ToolAction;)Z"), require = 0)
+    private boolean legacyconnector$coremodSweeps(ItemStack stack, ToolAction ability, Operation<Boolean> original) {
         boolean value = original.call(stack, ability);
         if (value || !CoremodSitesGame1122.SWEEPS.listed()) return value;
         return CoremodSitesGame1122.sweeps((Player) (Object) this, stack);

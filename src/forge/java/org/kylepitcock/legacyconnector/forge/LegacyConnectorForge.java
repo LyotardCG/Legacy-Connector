@@ -207,6 +207,8 @@ public final class LegacyConnectorForge {
         org.kylepitcock.legacyconnector.core.DimensionWeather.register(game);
         // legacy commands and 1.12.2 permission nodes as Forge permission nodes (core/permission)
         org.kylepitcock.legacyconnector.core.permission.NativePermissions.listen();
+        // ids of former builds in a saved world's registry snapshot
+        game.addListener(org.kylepitcock.legacyconnector.forge.compat.RegistryAliases::remapMissing);
         // renamed legacy biomes (core/NameMappings): their old ids resolve in the server's biome registry before any level reads a chunk
         game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylepitcock.legacyconnector.core.NameMappings.addAliases(
                 org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, e.getServer().registryAccess().registryOrThrow(Registries.BIOME)));

@@ -32,7 +32,7 @@ public abstract class CapeLayerHookRender1122bMixin {
     private void legacyconnector$coremodCapeShown(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
             float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch, CallbackInfo ci) {
         if (!CoremodSitesRender1122b.CAPE_SHOWN.listed() || player == null) return;
-        if (player.isInvisible() || !player.isModelPartShown(PlayerModelPart.CAPE) || player.getSkin().capeTexture() == null) return;
+        if (player.isInvisible() || !player.isModelPartShown(PlayerModelPart.CAPE) || player.getCloakTextureLocation() == null) return;
         if (!CoremodSitesRender1122b.capeShown(EntityBridge1122.wrap(player))) ci.cancel();
     }
 

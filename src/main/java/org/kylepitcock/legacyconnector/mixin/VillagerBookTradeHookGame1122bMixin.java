@@ -2,7 +2,6 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.VillagerTrades;
 import net.minecraft.world.item.trading.MerchantOffer;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * ({@code EntityVillager.ListEnchantedBookForEmeralds}). A no-op without such a hook.
  */
 @CoremodHook
-@Mixin(VillagerTrades.EnchantBookForEmeralds.class)
+@Mixin(targets = "net.minecraft.world.entity.npc.VillagerTrades$EnchantBookForEmeralds")
 public abstract class VillagerBookTradeHookGame1122bMixin {
     @Inject(method = "getOffer", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$coremodG2bEnchantedBookTrade(Entity trader, RandomSource random, CallbackInfoReturnable<MerchantOffer> cir) {

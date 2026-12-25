@@ -333,7 +333,16 @@
     "PlayerAdvancementsPlayerAccess",
     "PlayerFoodDataAccess",
     "PlayerJumpTriggerAccess",
-    "ServerPlayerDimensionChangeAccess"
+    "ServerPlayerDimensionChangeAccess",
+    "AnvilMenuGame1122Mixin",
+    "CraftingGridHookMixin",
+    "ItemSupportsEnchantmentHookMixin",
+    "FoodDataGame1122Mixin",
+    "VillagerBookTradeHookGame1122bMixin",
+    "PlayerGame1122Mixin",
+    "ItemStackBookTooltipHookModern1122bMixin",
+    "SinglePoolElementGame1122Mixin",
+    "mixinextras.AttackArrowCheckHookMixin"
   ],
   "client": [
     "ClientLevelSkyDarkenHookMixin",
@@ -478,7 +487,18 @@
     "VanillaSwapAnimate1122Mixin",
     "LevelSkyLightHookMixin",
     "FontAccess",
-    "PlayerTabOverlayAccessor"
+    "PlayerTabOverlayAccessor",
+    "AbstractClientPlayerRender1122Mixin",
+    "CapeLayerHookRender1122bMixin",
+    "LevelRendererHookModern1122Mixin",
+    "GameRendererHookModern1122Mixin",
+    "GameRendererHook1122r8AMixin",
+    "RebuildTaskHook1122r8BMixin",
+    "ResortTaskHook1122r8BMixin",
+    "LevelRendererSectionHook1122r8BMixin",
+    "RenderSectionHook1122r8BMixin",
+    "ClientGuiSectionHudHookMixin",
+    "ForgeGuiSectionHudHookMixin"
   ],
   "plugin": "org.kylepitcock.legacyconnector.forge.MixinExtrasPlugin"
 }

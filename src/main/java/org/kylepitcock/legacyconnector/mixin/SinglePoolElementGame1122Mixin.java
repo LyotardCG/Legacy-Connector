@@ -11,7 +11,6 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -49,8 +48,7 @@ public abstract class SinglePoolElementGame1122Mixin {
 
     @ModifyReturnValue(method = "place", at = @At("RETURN"), require = 0)
     private boolean legacyconnector$coremodTempleBuilt(boolean placed, StructureTemplateManager templates, WorldGenLevel level, StructureManager structures,
-            ChunkGenerator generator, BlockPos offset, BlockPos pos, Rotation rotation, BoundingBox box, RandomSource random, LiquidSettings liquid,
-            boolean keepJigsaws) {
+            ChunkGenerator generator, BlockPos offset, BlockPos pos, Rotation rotation, BoundingBox box, RandomSource random, boolean keepJigsaws) {
         if (!placed || !CoremodSitesGame1122.CHURCH_BUILT.listed()) return placed;
         ResourceLocation id = template.left().orElse(null);
         if (CoremodSitesGame1122.isVillageTemple(id)) {

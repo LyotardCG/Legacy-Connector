@@ -631,8 +631,9 @@ public final class BlockBridge {
     static void aliasRenamed(net.minecraft.core.Registry<?> registry, ResourceLocation old, ResourceLocation now) {
         if (!aliasable(old, now, registry::containsKey, id -> org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.resolve(registry, id))) return;
         // a block of that id gets its own item under it later: an alias would hand that item's id to this one (core/NameMappings moves a
-        // subtype aside when its numbered id is another block's)
-        if (registry == BuiltInRegistries.ITEM && BuiltInRegistries.BLOCK.containsKey(old)) return;
+        // subtype aside when its numbered id is another block's); Forge's containsKey follows aliases, so a block renamed from that id is not one
+        if (registry == BuiltInRegistries.ITEM && BuiltInRegistries.BLOCK.containsKey(old)
+                && org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.resolve(BuiltInRegistries.BLOCK, old).equals(old)) return;
         try {
             org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(registry, old, now);
         } catch (RuntimeException e) {

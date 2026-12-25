@@ -7,8 +7,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.ResultContainer;
-import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer;
@@ -25,14 +23,14 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class CraftingGridHookMixin {
     @WrapMethod(method = "slotChangedCraftingGrid", require = 0)
     private static void legacyconnector$coremodCraftingGrid(AbstractContainerMenu menu, Level level, Player player, CraftingContainer grid, ResultContainer result,
-            RecipeHolder<CraftingRecipe> recipe, Operation<Void> original) {
+            Operation<Void> original) {
         if (!CoremodSitesServer.WORKBENCH_INIT.listed()) {
-            original.call(menu, level, player, grid, result, recipe);
+            original.call(menu, level, player, grid, result);
             return;
         }
         var previous = CoremodSitesServer.beginCrafting(menu, player, level);
         try {
-            original.call(menu, level, player, grid, result, recipe);
+            original.call(menu, level, player, grid, result);
         } finally {
             CoremodSitesServer.endCrafting(previous);
         }
