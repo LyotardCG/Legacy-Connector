@@ -918,7 +918,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
 
     /**
      * Items a creative tab shows as its icon with a damage value that has no variant of its own (TConstruct's part tab: TitleIcon with 255,
-     * its variants are the slime eggs). Such a stack is the item's first variant carrying the damage, so that variant's static model hid it.
+     * its own variant is a slime egg). Such a stack is the item's first variant carrying the damage, so that variant's static model hid it.
      */
     private static java.util.Set<Item> tabIconsWithoutVariant() {
         java.util.Set<Item> found = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -928,7 +928,7 @@ public final class Assets1710 implements GeneratedPack.Contributor {
                 var stack = tab.getIconItemStack();
                 if (stack == null || stack.getItem() == null) continue;
                 var variants = stack.getItem().mcc$variants;
-                if (variants.size() > 1 && !variants.containsKey(stack.getItemDamage())) found.add(stack.getItem());
+                if (!ItemBridge.wornByDamage(stack.getItem()) && !variants.containsKey(stack.getItemDamage())) found.add(stack.getItem());
             } catch (RuntimeException | LinkageError ignored) {
                 // the tab falls back to its first item (CreativeTabBridge.icon)
             }
