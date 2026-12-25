@@ -81,6 +81,8 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     private float baseHeight;
     private float heightVariation;
     private float temperature;
+    /** The temperature the biome was made with: a mod that writes the field later (seasons) moves the modern biome by the difference. */
+    private float mcc$ownTemperature;
     private float rainfall;
     private final int waterColor;
     private boolean enableSnow;
@@ -195,6 +197,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
 
     public Biome setTemperatureRainfall(float temperature, float rainfall) {
         this.temperature = temperature;
+        this.mcc$ownTemperature = temperature;
         this.rainfall = rainfall;
         return this;
     }
@@ -218,6 +221,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         this.baseHeight = properties.baseHeight;
         this.heightVariation = properties.heightVariation;
         this.temperature = properties.temperature;
+        this.mcc$ownTemperature = properties.temperature;
         this.rainfall = properties.rainfall;
         this.waterColor = properties.waterColor;
         this.enableSnow = properties.enableSnow;
@@ -287,6 +291,11 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
 
     public float getHeightVariation() {
         return heightVariation;
+    }
+
+    /** How much warmer (or colder) a mod made the biome since it was built. */
+    public final float mcc$temperatureShift() {
+        return temperature - mcc$ownTemperature;
     }
 
     public float getDefaultTemperature() {
@@ -538,16 +547,24 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return getModdedBiomeFoliageColor(legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(t, r));
     }
 
-    public int getModdedBiomeGrassColor(int original) {
-        return original;
+    /** A colour after the mods' handlers of its event. */
+    public static int mcc$color(legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.BiomeColor event) {
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
+    /** Forge: the colour after {@code BiomeEvent.GetGrassColor} handlers. */
+    public int getModdedBiomeGrassColor(int original) {
+        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor(this, original));
+    }
+
+    /** Forge: the colour after {@code BiomeEvent.GetFoliageColor} handlers. */
     public int getModdedBiomeFoliageColor(int original) {
-        return original;
+        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor(this, original));
     }
 
     public int getWaterColorMultiplier() {
-        return getWaterColor();
+        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor(this, getWaterColor()));
     }
 
     public BiomeDecorator getModdedBiomeDecorator(BiomeDecorator original) {

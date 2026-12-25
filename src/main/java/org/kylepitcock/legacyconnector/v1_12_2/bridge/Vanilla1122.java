@@ -901,9 +901,99 @@ public final class Vanilla1122 {
         }
     }
 
-    /** A vanilla biome as a legacy object (named by its field; properties are not tracked). */
+    /**
+     * The climate and relief of 1.12.2's vanilla biomes (its {@code Biome.registerBiomes}): temperature, rainfall, base height, height variation, and
+     * d (no rain) or s (snow). Without them every biome read as 0.5, and a mod that cools the world a little (OverLast's autumn) froze all of it.
+     */
+    private static final Map<String, String[]> BIOME_CLIMATE = new HashMap<>();
+
+    static {
+        for (String line : """
+            OCEAN 0.5 0.5 -1 0.1 -
+            PLAINS 0.8 0.4 0.125 0.05 -
+            DESERT 2 0 0.125 0.05 d
+            EXTREME_HILLS 0.2 0.3 1 0.5 -
+            FOREST 0.7 0.8 0.1 0.2 -
+            TAIGA 0.25 0.8 0.2 0.2 -
+            SWAMPLAND 0.8 0.9 -0.2 0.1 d
+            RIVER 0.5 0.5 -0.5 0 -
+            HELL 2 0 0.1 0.2 d
+            SKY 0.5 0.5 0.1 0.2 d
+            FROZEN_OCEAN 0 0.5 -1 0.1 s
+            FROZEN_RIVER 0 0.5 -0.5 0 s
+            ICE_PLAINS 0 0.5 0.125 0.05 s
+            ICE_MOUNTAINS 0 0.5 0.45 0.3 s
+            MUSHROOM_ISLAND 0.9 1 0.2 0.3 -
+            MUSHROOM_ISLAND_SHORE 0.9 1 0 0.025 -
+            BEACH 0.8 0.4 0 0.025 -
+            DESERT_HILLS 2 0 0.45 0.3 d
+            FOREST_HILLS 0.7 0.8 0.45 0.3 -
+            TAIGA_HILLS 0.25 0.8 0.45 0.3 -
+            EXTREME_HILLS_EDGE 0.2 0.3 0.8 0.3 -
+            JUNGLE 0.95 0.9 0.1 0.2 -
+            JUNGLE_HILLS 0.95 0.9 0.45 0.3 -
+            JUNGLE_EDGE 0.95 0.8 0.1 0.2 -
+            DEEP_OCEAN 0.5 0.5 -1.8 0.1 -
+            STONE_BEACH 0.2 0.3 0.1 0.8 -
+            COLD_BEACH 0.05 0.3 0 0.025 s
+            BIRCH_FOREST 0.6 0.6 0.1 0.2 -
+            BIRCH_FOREST_HILLS 0.6 0.6 0.45 0.3 -
+            ROOFED_FOREST 0.7 0.8 0.1 0.2 -
+            COLD_TAIGA -0.5 0.4 0.2 0.2 s
+            COLD_TAIGA_HILLS -0.5 0.4 0.45 0.3 s
+            REDWOOD_TAIGA 0.3 0.8 0.2 0.2 -
+            REDWOOD_TAIGA_HILLS 0.3 0.8 0.45 0.3 -
+            EXTREME_HILLS_WITH_TREES 0.2 0.3 1 0.5 -
+            SAVANNA 1.2 0 0.125 0.05 d
+            SAVANNA_PLATEAU 1 0 1.5 0.025 d
+            MESA 2 0 0.1 0.2 d
+            MESA_ROCK 2 0 1.5 0.025 d
+            MESA_CLEAR_ROCK 2 0 1.5 0.025 d
+            VOID 0.5 0.5 0.1 0.2 d
+            MUTATED_PLAINS 0.8 0.4 0.125 0.05 -
+            MUTATED_DESERT 2 0 0.225 0.25 d
+            MUTATED_EXTREME_HILLS 0.2 0.3 1 0.5 -
+            MUTATED_FOREST 0.7 0.8 0.1 0.4 -
+            MUTATED_TAIGA 0.25 0.8 0.3 0.4 -
+            MUTATED_SWAMPLAND 0.8 0.9 -0.1 0.3 d
+            MUTATED_ICE_FLATS 0 0.5 0.425 0.45 s
+            MUTATED_JUNGLE 0.95 0.9 0.2 0.4 -
+            MUTATED_JUNGLE_EDGE 0.95 0.8 0.2 0.4 -
+            MUTATED_BIRCH_FOREST 0.6 0.6 0.2 0.4 -
+            MUTATED_BIRCH_FOREST_HILLS 0.6 0.6 0.55 0.5 -
+            MUTATED_ROOFED_FOREST 0.7 0.8 0.2 0.4 -
+            MUTATED_TAIGA_COLD -0.5 0.4 0.3 0.4 s
+            MUTATED_REDWOOD_TAIGA 0.25 0.8 0.2 0.2 -
+            MUTATED_REDWOOD_TAIGA_HILLS 0.25 0.8 0.2 0.2 -
+            MUTATED_EXTREME_HILLS_WITH_TREES 0.2 0.3 1 0.5 -
+            MUTATED_SAVANNA 1.1 0 0.3625 1.225 d
+            MUTATED_SAVANNA_ROCK 1 0 1.05 1.2125 d
+            MUTATED_MESA 2 0 0.1 0.2 d
+            MUTATED_MESA_ROCK 2 0 0.45 0.3 d
+            MUTATED_MESA_CLEAR_ROCK 2 0 0.45 0.3 d
+            """.lines().toList()) {
+            String[] part = line.trim().split(" ");
+            BIOME_CLIMATE.put(part[0], part);
+        }
+    }
+
+    /** A vanilla biome as a legacy object, named by its field, with 1.12.2's climate. */
     public static legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome(String field) {
-        var b = new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome(new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.BiomeProperties(field.toLowerCase(java.util.Locale.ROOT)));
+        var p = new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.BiomeProperties(field.toLowerCase(java.util.Locale.ROOT));
+        String[] c = BIOME_CLIMATE.get(field);
+        if (c != null) {
+            p.setTemperature(Float.parseFloat(c[1])).setRainfall(Float.parseFloat(c[2])).setBaseHeight(Float.parseFloat(c[3])).setHeightVariation(Float.parseFloat(c[4]));
+            if (c[5].equals("d")) p.setRainDisabled();
+            if (c[5].equals("s")) p.setSnowEnabled();
+        }
+        if (field.endsWith("SWAMPLAND")) p.setWaterColor(14745518);
+        // the classes mods test a biome for (instanceof BiomeOcean, BiomeHell, BiomeEnd)
+        var b = switch (field) {
+            case "OCEAN", "DEEP_OCEAN", "FROZEN_OCEAN" -> new legacyconnector.v1_12_2.net.minecraft.world.biome.BiomeOcean(p);
+            case "HELL" -> new legacyconnector.v1_12_2.net.minecraft.world.biome.BiomeHell(p);
+            case "SKY" -> new legacyconnector.v1_12_2.net.minecraft.world.biome.BiomeEnd(p);
+            default -> new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome(p);
+        };
         b.setRegistryName("minecraft", field.toLowerCase(java.util.Locale.ROOT));
         Registries1122.BIOMES.registerVanilla(b);
         return b;

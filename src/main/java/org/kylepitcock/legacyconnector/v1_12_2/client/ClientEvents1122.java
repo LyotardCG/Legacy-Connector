@@ -96,6 +96,7 @@ public final class ClientEvents1122 {
         bus.addListener(ClientEvents1122::onScreenshot);
         bus.addListener(ClientEvents1122::onSoundSource);
         bus.addListener(ClientEvents1122::onStreamingSource);
+        BiomeTintRefresh1122.register();
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> tickMusic());
         // packets an item's onBlockStartBreak sent outside a prediction still go out
         bus.addListener((org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> org.kylepitcock.legacyconnector.v1_12_2.bridge.StartBreak1122.flush());

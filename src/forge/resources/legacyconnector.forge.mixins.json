@@ -166,6 +166,7 @@
     "FireTickHook1122Mixin",
     "SwellGoalHook1122Mixin",
     "ItemFrameHook1122Mixin",
+    "BiomeClimate1122Mixin",
     "BiomeWeatherHook1122Mixin",
     "LevelHook1122Mixin",
     "EatBlockGoalHook1122Mixin",

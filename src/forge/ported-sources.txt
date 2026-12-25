@@ -6277,5 +6277,8 @@ org/kylepitcock/legacyconnector/v1_7_10/entity/PehkuiEntitySizes1710.java
 org/kylepitcock/legacyconnector/v1_12_2/compat/StructureMarkers1122.java
 org/kylepitcock/legacyconnector/mixin/ScriptItemNameMixin.java
 org/kylepitcock/legacyconnector/mixin/FiniteMotionMixin.java
+org/kylepitcock/legacyconnector/mixin/BiomeClimate1122Mixin.java
+org/kylepitcock/legacyconnector/v1_12_2/bridge/BiomeClimate1122.java
+org/kylepitcock/legacyconnector/v1_12_2/client/BiomeTintRefresh1122.java
 org/kylepitcock/legacyconnector/mixin/RemoteRegistryNamesMixin.java
 org/kylepitcock/legacyconnector/compat/terrablender/LegacyRegion.java

@@ -53,6 +53,7 @@ public final class Platform1122 implements LegacyPlatform {
         org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldSynth1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.CommonSynth1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyBiomeClimate1122.register();
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.BiomeClimate1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122.register();
         org.kylepitcock.legacyconnector.v1_12_2.entity.ModAttributeSync1122.install();
         org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.install();
