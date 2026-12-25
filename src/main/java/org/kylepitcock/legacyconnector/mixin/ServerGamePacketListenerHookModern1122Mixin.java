@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesModern1122;
 import org.spongepowered.asm.mixin.Mixin;
@@ -54,9 +53,8 @@ public abstract class ServerGamePacketListenerHookModern1122Mixin {
         return legacyconnector$vehicleFloatCheck ? CoremodSitesModern1122.vehicleConstant(CoremodSitesModern1122.VEHICLE_THRESHOLD, player, value) : value;
     }
 
-    @WrapOperation(method = "handleSetCreativeModeSlot", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getMaxStackSize()I"), require = 0)
-    private int legacyconnector$coremodModernCreativeLimit(ItemStack stack, Operation<Integer> original) {
-        int value = original.call(stack);
+    @ModifyConstant(method = "handleSetCreativeModeSlot", constant = @Constant(intValue = 64), require = 0)
+    private int legacyconnector$coremodModernCreativeLimit(int value) {
         return CoremodSitesModern1122.CREATIVE_STACK_LIMIT.listed() ? CoremodSitesModern1122.creativeStackLimit(value) : value;
     }
 }

@@ -285,7 +285,6 @@ excluded org/kylepitcock/legacyconnector/mixin/ItemStackAttributeSlotsLegacy1201
 excluded org/kylepitcock/legacyconnector/mixin/ItemStackEnchantmentNamesLegacy1201Mixin.java
 excluded org/kylepitcock/legacyconnector/mixin/ItemStackLegacyDurability1201Mixin.java
 excluded org/kylepitcock/legacyconnector/mixin/ItemStackSameComponentsHook1122Mixin.java
-excluded org/kylepitcock/legacyconnector/mixin/ItemStackShareTag1122Mixin.java
 excluded org/kylepitcock/legacyconnector/mixin/ItemStackStreamCodecCapsMixin.java
 excluded org/kylepitcock/legacyconnector/mixin/ItemStackUpgradeHoverLegacy1201Mixin.java
 excluded org/kylepitcock/legacyconnector/mixin/ItemsIfPart2Legacy1192Mixin.java
@@ -474,7 +473,6 @@ kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/BiomeBridge1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/CoremodSites1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/DimensionHooks1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/EntityEvents1122.java
-excluded org/kylepitcock/legacyconnector/v1_12_2/bridge/ShareTags1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/Shears1122.java
 excluded org/kylepitcock/legacyconnector/v1_12_2/bridge/StoredEnchantments1122.java
 kept-ours org/kylepitcock/legacyconnector/v1_12_2/bridge/SubtypeBlocks1122.java
@@ -1253,7 +1251,6 @@ kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/LegacyBiomes.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/LegacyEntitySpawns.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/RecipeBridge.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/Records1710.java
-excluded org/kylepitcock/legacyconnector/v1_7_10/bridge/ShareTags1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/TerrainEvents1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/TwinOreItems1710.java
 kept-ours org/kylepitcock/legacyconnector/v1_7_10/bridge/VanillaEquivalents.java
@@ -1348,7 +1345,7 @@ Attack/MobAttack/ArmorProtection hook mixins (replace EnchantmentHelperLegacyHoo
 the camera, render, container, creative, language and GUI-section client mixins, ProgramLegacyGlsl.
 Not adapted: ItemStackOversizedResult and StatsCustomNamespace (not needed in 1.20.1: no strict component validation, makeCustomStat parses namespaces),
 ModelBakeryProgress (cosmetic loading bar), WindowTestHidden (dev tests only), ClientGuiSectionHudHook (Forge draws the HUD through its overlays),
-EntityHook1122 gravity part (no Entity.getGravity in 1.20.1), BaseRailWaterlogged1165 / BlockEntityTypeNoBlocks1165 / BetaSpawnStateAccess (out of scope).
+(EntityHook1122 gravity part: done by core/GravityHooks), BaseRailWaterlogged1165 / BlockEntityTypeNoBlocks1165 / BetaSpawnStateAccess (out of scope).
 JEI 15 / Jade 11 bridges ported (compat/jei, compat/jade forge copies); LegacyInventoryJeiPlugin skipped (Beta 1.7.3 only). Jade 11 has no
 shouldRequestData: server data is always sent. Not tested in game.
 FrameStallLog ported (RenderTickEvent START): a client freeze over 1 s logs the render/server stacks as LegacyConnector/Stall.

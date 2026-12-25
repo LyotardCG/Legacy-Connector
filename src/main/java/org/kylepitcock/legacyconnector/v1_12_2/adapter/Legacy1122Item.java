@@ -524,4 +524,16 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
         }
         return super.canApplyAtEnchantingTable(stack, enchantment);
     }
+
+    /** What the network sends of the stack's tag (Forge 1.12's getNBTShareTag). */
+    @Override
+    public net.minecraft.nbt.CompoundTag getShareTag(net.minecraft.world.item.ItemStack stack) {
+        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ShareTags1122.outgoing(legacy(), stack);
+    }
+
+    /** What a received tag becomes (Forge 1.12's readNBTShareTag). */
+    @Override
+    public void readShareTag(net.minecraft.world.item.ItemStack stack, net.minecraft.nbt.CompoundTag tag) {
+        org.kylepitcock.legacyconnector.v1_12_2.bridge.ShareTags1122.incoming(legacy(), stack, tag);
+    }
 }

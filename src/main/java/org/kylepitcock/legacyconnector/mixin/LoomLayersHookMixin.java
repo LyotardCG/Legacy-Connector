@@ -2,7 +2,7 @@ package org.kylepitcock.legacyconnector.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import java.util.List;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.inventory.LoomMenu;
 import org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,8 +16,8 @@ import org.kylepitcock.legacyconnector.mixinplugin.CoremodHook;
 @CoremodHook
 @Mixin(LoomMenu.class)
 public abstract class LoomLayersHookMixin {
-    @WrapOperation(method = "slotsChanged", at = @At(value = "INVOKE", target = "Ljava/util/List;size()I", ordinal = 1), require = 0)
-    private int legacyconnector$coremodBannerLayers(List<?> layers, Operation<Integer> original) {
+    @WrapOperation(method = "slotsChanged", at = @At(value = "INVOKE", target = "Lnet/minecraft/nbt/ListTag;size()I"), require = 0)
+    private int legacyconnector$coremodBannerLayers(ListTag layers, Operation<Integer> original) {
         int count = original.call(layers);
         return CoremodSites1122.BANNER_LAYERS.listed() ? CoremodSites1122.bannerLayers(count) : count;
     }

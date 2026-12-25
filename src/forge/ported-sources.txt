@@ -5709,7 +5709,6 @@ org/kylepitcock/legacyconnector/mixin/TranslatablePrintfMixin.java
 org/kylepitcock/legacyconnector/mixin/ViewEntityRangeMixin1710.java
 org/kylepitcock/legacyconnector/mixin/VillagerSoundHookMixin.java
 org/kylepitcock/legacyconnector/mixin/WallConnectHookMixin.java
-org/kylepitcock/legacyconnector/mixin/WeatherCommandOwnWeatherMixin.java
 org/kylepitcock/legacyconnector/mixin/WindowHookRender1122bMixin.java
 org/kylepitcock/legacyconnector/mixin/WindowTestHiddenMixin.java
 org/kylepitcock/legacyconnector/mixin/ZombieSpawnedHookMixin.java
@@ -6205,3 +6204,9 @@ legacyconnector/v1_6_4/forward/Thorns164.java
 legacyconnector/v1_6_4/net/minecraft/util/Vec3Pool.java
 legacyconnector/v1_12_2/compat/botania/PlayerHelper.java
 org/kylepitcock/legacyconnector/core/client/LegacyCodecs.java
+org/kylepitcock/legacyconnector/core/GravityHooks.java
+org/kylepitcock/legacyconnector/mixin/GravityHookMixin.java
+org/kylepitcock/legacyconnector/mixin/LivingGravityHookMixin.java
+org/kylepitcock/legacyconnector/mixin/ThrowableGravityHookMixin.java
+org/kylepitcock/legacyconnector/v1_12_2/bridge/ShareTags1122.java
+org/kylepitcock/legacyconnector/v1_7_10/bridge/ShareTags1710.java

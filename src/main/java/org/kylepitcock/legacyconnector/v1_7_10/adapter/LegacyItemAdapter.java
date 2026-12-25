@@ -361,4 +361,10 @@ public class LegacyItemAdapter extends net.minecraft.world.item.Item implements 
             return true;
         }
     }
+
+    /** What the network sends of the stack's tag (Forge 1.7.10's getShareTag). */
+    @Override
+    public net.minecraft.nbt.CompoundTag getShareTag(net.minecraft.world.item.ItemStack stack) {
+        return org.kylepitcock.legacyconnector.v1_7_10.bridge.ShareTags1710.outgoing(legacyItem(), stack.getTag());
+    }
 }

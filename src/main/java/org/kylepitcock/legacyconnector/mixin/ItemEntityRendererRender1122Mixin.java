@@ -51,13 +51,13 @@ public abstract class ItemEntityRendererRender1122Mixin {
         return CoremodSitesRender1122.ITEM_ENTITY_SPREAD_START.listed() ? CoremodSitesRender1122.itemEntitySpread(value, stack, true) : value;
     }
 
-    @ModifyConstant(method = COPIES, constant = @Constant(floatValue = 0.09375F), require = 0)
-    private float legacyconnector$coremodRender1122Spread(float value, @Local(argsOnly = true) ItemEntity entity) {
+    @ModifyConstant(method = COPIES, constant = @Constant(doubleValue = 0.09375), require = 0)
+    private double legacyconnector$coremodRender1122Spread(double value, @Local(argsOnly = true) ItemEntity entity) {
         ItemStack stack = entity.getItem();
-        return CoremodSitesRender1122.ITEM_ENTITY_SPREAD.listed() ? CoremodSitesRender1122.itemEntitySpread(value, stack, false) : value;
+        return CoremodSitesRender1122.ITEM_ENTITY_SPREAD.listed() ? CoremodSitesRender1122.itemEntitySpread((float) value, stack, false) : value;
     }
 
-    @WrapOperation(method = COPIES, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getCount()I", ordinal = 0), require = 0)
+    @WrapOperation(method = "getRenderAmount", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;getCount()I"), require = 0)
     private int legacyconnector$coremodRender1122Count(ItemStack stack, Operation<Integer> original) {
         int count = original.call(stack);
         return CoremodSitesRender1122.ITEM_ENTITY_COUNT.listed() ? CoremodSitesRender1122.itemEntityCount(stack, count) : count;
