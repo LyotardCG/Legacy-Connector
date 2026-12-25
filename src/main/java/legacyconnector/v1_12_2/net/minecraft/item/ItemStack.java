@@ -98,9 +98,9 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     // Forge 1.20.1 port: a 1.20.1 stack still carries one NBT tag, so the legacy tag is that tag, copied both ways (NeoForge 1.21.1
     // split it into data components and synced each one; see build.neoforge history).
-    // ench is mirrored to the modern Enchantments list on commit (mcc$mirrorEnchantments).
-    // shortcut: other keys whose format changed since 1.12 (StoredEnchantments shares its key with the modern list, display.Name as JSON,
-    // book pages as JSON) pass through unconverted; upgrade when a tested mod relies on books or names on stacks.
+    // ench is mirrored to the modern Enchantments list on commit (Enchantments1122.toModern).
+    // shortcut: other keys whose format changed since 1.12 (display.Name as JSON,
+    // book pages as JSON) pass through unconverted; upgrade when a tested mod relies on written books or names on stacks.
     private void mcc$refreshTag(boolean markTouched) {
         var b = mcc$backing;
         if (b == null) return;
@@ -116,7 +116,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public void mcc$commit() {
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
-        mcc$mirrorEnchantments();
+        if (stackTagCompound != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.toModern(stackTagCompound.mcc$modern());
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
         if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
         var before = mcc$seenTag;
@@ -146,35 +146,6 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         }
         mcc$seenTag = now == null ? null : now.copy();
         b.setTag(now == null ? null : now.copy());
-    }
-
-    /**
-     * 1.12 kept enchantments as {@code ench} (numeric ids); 1.20.1 reads {@code Enchantments} (string ids), so what legacy code added
-     * (addEnchantment, EnchantmentHelper.setEnchantments, loot) never reached tooltips or combat. Mirrors ench onto Enchantments in the
-     * same tag; entries with an id ench does not name (enchanting table, modern mods) stay.
-     */
-    private void mcc$mirrorEnchantments() {
-        if (stackTagCompound == null || !stackTagCompound.hasKey("ench", 9)) return;
-        // shortcut: an enchantment legacy code removes from ench stays in Enchantments; track removals if a mod strips enchantments
-        net.minecraft.nbt.CompoundTag tag = stackTagCompound.mcc$modern();
-        var merged = new java.util.LinkedHashMap<String, Integer>();
-        for (net.minecraft.nbt.Tag t : tag.getList("Enchantments", 10)) {
-            var c = (net.minecraft.nbt.CompoundTag) t;
-            merged.put(c.getString("id"), (int) c.getShort("lvl"));
-        }
-        legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList list = stackTagCompound.getTagList("ench", 10);
-        for (int i = 0; i < list.tagCount(); i++) {
-            NBTTagCompound e = list.getCompoundTagAt(i);
-            var ench = legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByID(e.getShort("id"));
-            var name = ench == null ? null : legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getNameForObject(ench);
-            if (name == null) continue;
-            var id = new net.minecraft.resources.ResourceLocation(name.toString());
-            if (!net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.containsKey(id)) continue;
-            merged.put(id.toString(), Math.max(1, (int) e.getShort("lvl")));
-        }
-        var out = new net.minecraft.nbt.ListTag();
-        merged.forEach((id, lvl) -> out.add(net.minecraft.world.item.enchantment.EnchantmentHelper.storeEnchantment(new net.minecraft.resources.ResourceLocation(id), lvl)));
-        if (!out.equals(tag.get("Enchantments"))) tag.put("Enchantments", out);
     }
 
     private void mcc$writeCount() {

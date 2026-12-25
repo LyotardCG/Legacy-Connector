@@ -101,7 +101,7 @@ public final class Enchantments1710 {
         }
     }
 
-    private static boolean overridesTranslatedName(Class<?> c) {
+    public static boolean overridesTranslatedName(Class<?> c) {
         for (; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
             try {
                 c.getDeclaredMethod("getTranslatedName", int.class);

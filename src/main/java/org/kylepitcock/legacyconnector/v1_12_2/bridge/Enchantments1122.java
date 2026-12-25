@@ -35,6 +35,53 @@ public final class Enchantments1122 {
         return ResourceLocation.tryBuild(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()));
     }
 
+    /** The modern id of an enchantment, vanilla's included (sweeping was renamed); null for one never registered. */
+    public static ResourceLocation modernId(Enchantment enchantment) {
+        var name = enchantment == null ? null : enchantment.getRegistryName();
+        if (name == null) return null;
+        return "minecraft:sweeping".equals(name.toString()) ? new ResourceLocation("sweeping_edge") : modernId(name);
+    }
+
+    /** The 1.12 enchantment of a modern id, or null. */
+    public static Enchantment legacy(ResourceLocation id) {
+        if (id == null) return null;
+        Enchantment.getEnchantmentByID(0); // vanilla constants registered
+        for (Enchantment e : Enchantment.REGISTRY) if (id.equals(modernId(e))) return e;
+        return null;
+    }
+
+    /** The enchantment of an {@code ench} or {@code StoredEnchantments} entry: a number as 1.12 wrote it, or the modern name. */
+    public static Enchantment ofEntry(net.minecraft.nbt.CompoundTag entry) {
+        return entry.contains("id", 8) ? legacy(ResourceLocation.tryParse(entry.getString("id"))) : Enchantment.getEnchantmentByID(entry.getShort("id"));
+    }
+
+    /**
+     * 1.12 kept enchantments as numbers, in {@code ench} or a book's {@code StoredEnchantments}; 1.20.1 reads names, in {@code Enchantments} or the same
+     * book list. Mirrors ench onto Enchantments (entries ench does not name stay) and names the book's, in place.
+     */
+    public static void toModern(net.minecraft.nbt.CompoundTag tag) {
+        for (net.minecraft.nbt.Tag t : tag.getList("StoredEnchantments", 10)) {
+            var entry = (net.minecraft.nbt.CompoundTag) t;
+            ResourceLocation id = entry.contains("id", 99) ? modernId(ofEntry(entry)) : null;
+            if (id != null && BuiltInRegistries.ENCHANTMENT.containsKey(id)) entry.putString("id", id.toString());
+        }
+        if (!tag.contains("ench", 9)) return;
+        // shortcut: an enchantment legacy code removes from ench stays in Enchantments; track removals if a mod strips enchantments
+        var merged = new java.util.LinkedHashMap<String, Integer>();
+        for (net.minecraft.nbt.Tag t : tag.getList("Enchantments", 10)) {
+            var c = (net.minecraft.nbt.CompoundTag) t;
+            merged.put(c.getString("id"), (int) c.getShort("lvl"));
+        }
+        for (net.minecraft.nbt.Tag t : tag.getList("ench", 10)) {
+            var c = (net.minecraft.nbt.CompoundTag) t;
+            ResourceLocation id = modernId(ofEntry(c));
+            if (id != null && BuiltInRegistries.ENCHANTMENT.containsKey(id)) merged.put(id.toString(), Math.max(1, (int) c.getShort("lvl")));
+        }
+        var out = new net.minecraft.nbt.ListTag();
+        merged.forEach((id, lvl) -> out.add(net.minecraft.world.item.enchantment.EnchantmentHelper.storeEnchantment(new ResourceLocation(id), lvl)));
+        if (!out.isEmpty() && !out.equals(tag.get("Enchantments"))) tag.put("Enchantments", out);
+    }
+
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         Map<String, Set<String>> tags = new TreeMap<>();
         int n = 0;

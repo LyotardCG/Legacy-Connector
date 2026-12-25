@@ -50,7 +50,7 @@ public final class Dimensions1122 {
         Class<?> provider = type == null ? null : type.mcc$providerClass();
         var record = provider == null ? null : owner(provider);
         if (record != null) {
-            String namespace = (record.container != null ? record.container.getModId() : record.legacyId).toLowerCase(java.util.Locale.ROOT);
+            String namespace = org.kylepitcock.legacyconnector.core.LegacyMods.dimensionNamespace(record);
             mod = namespace;
             java.util.List<String[]> candidates = new java.util.ArrayList<>(5);
             var kind = org.kylepitcock.legacyconnector.core.NameMappings.Kind.DIMENSION;

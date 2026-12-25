@@ -146,9 +146,9 @@ final class InputEvents1122 {
 
     private static void onChatReceived(net.minecraftforge.client.event.ClientChatReceivedEvent e) {
         if (!ScreenEvents1122.wants(ClientChatReceivedEvent.class)) return;
-        // the message as formatted text (handlers read its text; an unchanged message keeps its modern form, click events included)
+        // a component with its translation key, as handlers compare; an unchanged message keeps its modern form, click events included
         legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent original =
-                new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(ClientGui1122.legacyText(e.getMessage()));
+                Fields1122.legacy(e.getMessage());
         var type = e instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System sys
                 ? (sys.isOverlay() ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.GAME_INFO : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.SYSTEM)
                 : e.isSystem() ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.SYSTEM : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.CHAT;

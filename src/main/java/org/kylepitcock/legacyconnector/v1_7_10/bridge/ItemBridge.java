@@ -1774,13 +1774,23 @@ public final class ItemBridge {
                 int id = e.getShort("id");
                 String path = null;
                 for (var en : ENCHANT_IDS.entrySet()) if (en.getValue() == id) path = en.getKey();
-                if (path == null) continue;
-                m.add(net.minecraft.world.item.enchantment.EnchantmentHelper.storeEnchantment(new ResourceLocation(path), Math.max(1, e.getShort("lvl"))));
+                var all = legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment.enchantmentsList;
+                ResourceLocation modern = path != null ? new ResourceLocation(path) : id >= 0 && id < all.length ? Enchantments1710.modernId(all[id]) : null;
+                if (modern == null) continue;
+                m.add(net.minecraft.world.item.enchantment.EnchantmentHelper.storeEnchantment(modern, Math.max(1, e.getShort("lvl"))));
             }
             legacy.mcc$modern().getOrCreateTag().put(stored ? "StoredEnchantments" : "Enchantments", m);
         } catch (Throwable t) {
             // best effort: the legacy tag stays the source of truth
         }
+    }
+
+    /** The 1.7.10 numeric id of an enchantment, vanilla's or a legacy mod's; null when 1.7.10 has none. */
+    public static Integer enchantmentId(ResourceLocation key) {
+        if (key == null) return null;
+        if ("minecraft".equals(key.getNamespace())) return ENCHANT_IDS.get(key.getPath());
+        int mod = Enchantments1710.legacyId(key);
+        return mod >= 0 ? mod : null;
     }
 
     public static NBTTagList legacyEnchantments(net.minecraft.world.item.ItemStack stack) {
@@ -1789,11 +1799,7 @@ public final class ItemBridge {
             var key = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.getKey(entry.getKey());
             // only enchantments 1.7.10 had: legacy code indexes Enchantment.enchantmentsList with the id, and the -1 written for the rest
             // (mending, modern mods' enchantments; the layer's own mod enchantments have ids, Enchantments1710) threw in every tooltip handler that did (EnderCore). They stay on the modern stack.
-            Integer id = key != null && "minecraft".equals(key.getNamespace()) ? ENCHANT_IDS.get(key.getPath()) : null;
-            if (id == null && key != null) {
-                int mod = Enchantments1710.legacyId(key);
-                if (mod >= 0) id = mod;
-            }
+            Integer id = enchantmentId(key);
             if (id == null) continue;
             NBTTagCompound e = new NBTTagCompound();
             e.setShort("id", id.shortValue());

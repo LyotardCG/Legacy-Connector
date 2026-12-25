@@ -255,6 +255,7 @@ public final class LegacyLifecycle {
                 LOG.error("Legacy {} registry events failed", p.version(), t);
             }
         }
+        org.kylepitcock.legacyconnector.forge.LegacyEnchantments.register(); // before mods enchant stacks in init
         phase(mods, "init", m -> LegacyMods.platform(m.version).init(m));
         for (LegacyPlatform p : LegacyMods.platforms()) p.coreModPhase("init");
         org.kylepitcock.legacyconnector.api.internal.AddonHost.enter(org.kylepitcock.legacyconnector.api.LegacyPhase.INTER_MOD); // addons send their messages before delivery
@@ -274,6 +275,7 @@ public final class LegacyLifecycle {
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("Modern names failed", e);
         }
+        org.kylepitcock.legacyconnector.forge.LegacyEnchantments.register(); // the ones made since
         org.kylepitcock.legacyconnector.v1_7_10.bridge.TwinOreItems1710.register(); // the ore dictionary is complete by now
         org.kylepitcock.legacyconnector.api.internal.AddonHost.enter(org.kylepitcock.legacyconnector.api.LegacyPhase.REGISTERED);
         org.kylepitcock.legacyconnector.core.flatten.VanillaFlattening.saveFixedItems();

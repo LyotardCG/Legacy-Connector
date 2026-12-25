@@ -1685,7 +1685,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
     }
 
     /**
-     * Legacy modern ids that a modern jar of the pack declares or names as a dependency, mapped to the FML id the legacy
+     * Legacy modern ids that a modern jar of the pack declares, names as a dependency or asks about in its code, mapped to the FML id the legacy
      * mod gets instead ({@code witchery -> witchery_legacy}; see {@link LegacyModDecl#fmlId()}). Addons of Legacy
      * Connector (jars depending on it) mean the legacy mods and are not counted.
      */
@@ -1722,6 +1722,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                         ids.addAll(ModsToml.allModIds(toml));
                         if (ids.contains(org.kylepitcock.legacyconnector.loader.meta.ModMetadataGenerator.RUNTIME_MOD_ID)) continue;
                         mentioned.addAll(ids);
+                        mentioned.addAll(probedIds(zip, legacyIds));
                     } catch (IOException | RuntimeException e) {
                         LOG.debug("Legacy Connector: could not read the mod ids of {}", p, e);
                     }
@@ -1738,6 +1739,26 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             out.put(id, fml);
         }
         return out;
+    }
+
+    /**
+     * The ids a modern jar's code asks about without its mods.toml naming them: a class holding the id as a string next to a mod check. Apotheosis asks
+     * {@code ModList.isLoaded("twilightforest")} and then loads the modern mod's classes, which crashed the start with 1.6.4's Twilight Forest.
+     * shortcut: jars nested in the mod's jar are not read; unpack them if one of those crashes the same way.
+     */
+    static Set<String> probedIds(java.util.zip.ZipFile zip, Set<String> legacyIds) {
+        Map<String, String> constants = new HashMap<>(); // a class file's string constant: its length (two bytes), then its text
+        for (String id : legacyIds) constants.put(id, "" + (char) 1 + (char) (id.length() >> 8) + (char) (id.length() & 255) + id);
+        return zip.stream().parallel().filter(e -> e.getName().endsWith(".class")).flatMap(e -> {
+            String c;
+            try (var in = zip.getInputStream(e)) {
+                c = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+            } catch (IOException ex) {
+                return Stream.<String>empty();
+            }
+            if (!c.contains("ModList") && !c.contains("isModLoaded") && !c.contains("isLoaded")) return Stream.<String>empty();
+            return constants.entrySet().stream().filter(k -> c.contains(k.getValue())).map(Map.Entry::getKey);
+        }).collect(java.util.stream.Collectors.toSet());
     }
 
     /**

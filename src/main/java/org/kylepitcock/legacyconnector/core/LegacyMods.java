@@ -454,6 +454,16 @@ public final class LegacyMods {
         }
     }
 
+    /**
+     * The namespace of the mod's dimensions: its own, so worlds keep them when a modern mod that only asks about this id is added (the FML id then
+     * changes to {@code <id>_legacy}); that separate id only next to the modern mod itself, which may have a dimension of the same name.
+     */
+    public static String dimensionNamespace(LegacyModRecord mod) {
+        String id = mod.container != null && (mod.modernId == null || sharedWithModernMod(mod.modernId)) ? mod.container.getModId()
+                : mod.modernId != null ? mod.modernId : mod.legacyId;
+        return id.toLowerCase(java.util.Locale.ROOT);
+    }
+
     public static synchronized boolean sharedWithModernMod(String id) {
         try {
             var list = net.minecraftforge.fml.ModList.get();

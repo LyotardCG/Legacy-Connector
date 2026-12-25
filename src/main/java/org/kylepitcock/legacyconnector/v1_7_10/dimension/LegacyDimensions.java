@@ -55,8 +55,7 @@ public final class LegacyDimensions {
         String mod = null, source = "derived";
         if (owner != null) {
             var record = org.kylepitcock.legacyconnector.core.LegacyMods.byLegacyId(owner);
-            // the mod's own NeoForge id: the separate one it gets when a modern mod already uses the name (witchery_legacy)
-            String namespace = (record != null && record.container != null ? record.container.getModId() : owner).toLowerCase(java.util.Locale.ROOT);
+            String namespace = record != null ? org.kylepitcock.legacyconnector.core.LegacyMods.dimensionNamespace(record) : owner.toLowerCase(java.util.Locale.ROOT);
             mod = namespace;
             String name = org.kylepitcock.legacyconnector.core.NameMappings.name(
                     org.kylepitcock.legacyconnector.core.NameMappings.Kind.DIMENSION, owner, record == null ? null : record.modernId, legacy);

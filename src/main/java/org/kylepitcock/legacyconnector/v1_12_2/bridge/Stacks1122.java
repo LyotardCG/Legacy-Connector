@@ -36,10 +36,11 @@ public final class Stacks1122 {
         }
         // Forge 1.20.1 port: a 1.20.1 stack keeps one NBT tag laid out much like 1.12's (Potion, CustomPotionColor, CustomPotionEffects,
         // display, pages, StoredEnchantments...), so the legacy tag becomes that tag; NeoForge 1.21.1 needed a data component per key.
-        // shortcut: keys whose format changed since 1.12 (ench -> Enchantments with string ids, display.Name as JSON text, signed book
-        // pages) are not converted; upgrade when a tested mod relies on enchantments, custom names or books.
+        // shortcut: keys whose format changed since 1.12 (display.Name as JSON text, signed book
+        // pages) are not converted; upgrade when a tested mod relies on custom names or books.
         NBTTagCompound tag = stack.getTagCompound();
         net.minecraft.nbt.CompoundTag data = tag == null ? new net.minecraft.nbt.CompoundTag() : tag.mcc$modern().copy();
+        Enchantments1122.toModern(data);
         // 1.12 kept a filled map's id in its metadata; 1.20.1 in the tag
         if (modern == net.minecraft.world.item.Items.FILLED_MAP) data.putInt("map", stack.getMetadata());
         // an item with subtypes that also uses its damage as a value (Galacticraft's canisters: damage = how empty, 0-1001, with two listed

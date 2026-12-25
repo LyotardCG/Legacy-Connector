@@ -35,10 +35,9 @@ public class EnchantmentHelper {
             if (modern > 0) return modern;
         }
         NBTTagList list = list(stack);
-        int id = Enchantment.getEnchantmentID(enchantment);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
-            if (e.getShort("id") == id) return e.getShort("lvl");
+            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern()) == enchantment) return e.getShort("lvl");
         }
         return 0;
     }
@@ -50,7 +49,7 @@ public class EnchantmentHelper {
         if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentList(list, stack);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
-            Enchantment enchantment = Enchantment.getEnchantmentByID(e.getShort("id"));
+            Enchantment enchantment = org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern());
             if (enchantment != null) out.put(enchantment, (int) e.getShort("lvl"));
         }
         return out;
