@@ -2580,6 +2580,7 @@ org/kylepitcock/legacyconnector/core/ArrivalUnstick.java
 org/kylepitcock/legacyconnector/core/DevConsoles.java
 org/kylepitcock/legacyconnector/core/Ids.java
 org/kylepitcock/legacyconnector/core/LegacyAbsorption.java
+org/kylepitcock/legacyconnector/core/LegacyCompletions.java
 org/kylepitcock/legacyconnector/core/LegacyConfig.java
 org/kylepitcock/legacyconnector/core/LegacyEnums.java
 org/kylepitcock/legacyconnector/core/LegacyLifecycle.java

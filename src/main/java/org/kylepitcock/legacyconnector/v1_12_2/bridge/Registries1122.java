@@ -600,7 +600,7 @@ public final class Registries1122 {
         }
 
         @Override
-        public synchronized boolean containsKey(ResourceLocation key) {
+        public boolean containsKey(ResourceLocation key) {
             return find(key) != null;
         }
 
@@ -611,7 +611,7 @@ public final class Registries1122 {
 
         /** The block registry has a default: an unknown name gave air in 1.12, never null (Bonsai Trees builds states from missing blocks). */
         @Override
-        public synchronized V getValue(ResourceLocation key) {
+        public V getValue(ResourceLocation key) {
             V v = find(key);
             if (v == null && key != null) {
                 ResourceLocation aliased = mcc$dealias(key);
@@ -621,10 +621,24 @@ public final class Registries1122 {
         }
 
         /** What is registered under the name, or null. */
-        @SuppressWarnings("unchecked")
-        public synchronized V find(ResourceLocation key) {
-            ensureVanilla();
+        public V find(ResourceLocation key) {
+            synchronized (this) {
+                ensureVanilla();
+            }
             Vanilla1122.ensureLoaded();
+            synchronized (this) {
+                V v = byName.get(key);
+                if (v != null) return v;
+            }
+            // Making a vanilla wrapper takes Vanilla1122's lock, which its own methods hold before this one: with this lock first, the render
+            // thread (item tooltips for the search tree) and the server thread (a block entity reading its items) froze each other for good.
+            synchronized (type == Block.class || type == Item.class ? Vanilla1122.class : this) {
+                return make(key);
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private synchronized V make(ResourceLocation key) {
             V v = byName.get(key);
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && type == legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.class) {
                 // the vanilla biomes are registered under their constant's name; 1.12 registered six of them under another (Open Terrain Generator asks for "ice_flats")

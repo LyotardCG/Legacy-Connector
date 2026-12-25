@@ -109,7 +109,6 @@ public final class CommandBridge1710 {
         String remaining = builder.getRemaining();
         String[] args = remaining.split(" ", -1);
         var sub = builder.createOffset(builder.getStart() + remaining.lastIndexOf(' ') + 1);
-        String last = args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
         try {
             ICommandSender sender = senderOf.get();
             if (sender == null) return sub.buildFuture();
@@ -123,15 +122,9 @@ public final class CommandBridge1710 {
             } finally {
                 lock.unlock();
             }
-            if (completions != null) {
-                Set<String> seen = new java.util.HashSet<>();
-                for (Object o : completions) {
-                    if (o == null) continue;
-                    String c = String.valueOf(o);
-                    // most commands filter by the typed prefix themselves (getListOfStringsMatchingLastWord); some return every option
-                    if (c.toLowerCase(java.util.Locale.ROOT).startsWith(last) && seen.add(c)) sub.suggest(c);
-                }
-            }
+            // most commands filter by the typed prefix themselves (getListOfStringsMatchingLastWord); some return every option
+            org.kylepitcock.legacyconnector.core.LegacyCompletions.fitting(completions, args,
+                    () -> command.addTabCompletionOptions(sender, new String[] {""}), sender.getCommandSenderName()).forEach(sub::suggest);
         } catch (RuntimeException | LinkageError e) {
             if (REPORTED.add("tab:" + command.getCommandName()))
                 LoggerFactory.getLogger("LegacyConnector/Commands").debug("Tab completion of legacy command /{} failed", command.getCommandName(), e);

@@ -32,21 +32,8 @@ public final class ClientCommands1122 {
                 e.getDispatcher().register(Commands.literal(name)
                         .executes(ctx -> run(ctx, command, new String[0]))
                         .then(Commands.argument("args", StringArgumentType.greedyString())
-                                .suggests((ctx, builder) -> {
-                                    String remaining = builder.getRemaining();
-                                    var sub = builder.createOffset(builder.getStart() + remaining.lastIndexOf(' ') + 1);
-                                    var sender = sender();
-                                    if (sender != null) {
-                                        try {
-                                            var list = command.getTabCompletions(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer.mcc$instance(), sender,
-                                                    remaining.split(" ", -1), sender.getPosition());
-                                            if (list != null) for (String s : list) sub.suggest(s);
-                                        } catch (RuntimeException | LinkageError ex) {
-                                            // no suggestions
-                                        }
-                                    }
-                                    return sub.buildFuture();
-                                })
+                                .suggests((ctx, builder) -> org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122.suggestions(builder, command,
+                                        ClientCommands1122::sender))
                                 .executes(ctx -> run(ctx, command, StringArgumentType.getString(ctx, "args").trim().split(" +")))));
             }
         }

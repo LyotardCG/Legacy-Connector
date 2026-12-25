@@ -135,20 +135,26 @@ public final class CommandBridge1122 {
                 .requires(src -> allowed(src, command))
                 .executes(ctx -> run(ctx, command, new String[0]))
                 .then(Commands.argument("args", StringArgumentType.greedyString())
-                        .suggests((ctx, builder) -> {
-                            String remaining = builder.getRemaining();
-                            String[] args = remaining.split(" ", -1);
-                            var sub = builder.createOffset(builder.getStart() + remaining.lastIndexOf(' ') + 1);
-                            try {
-                                ICommandSender sender = sender(ctx.getSource());
-                                List<String> completions = command.getTabCompletions(MinecraftServer.mcc$instance(), sender, args, sender.getPosition());
-                                if (completions != null) for (String s : completions) sub.suggest(s);
-                            } catch (RuntimeException | LinkageError e) {
-                                // no suggestions
-                            }
-                            return sub.buildFuture();
-                        })
+                        .suggests((ctx, builder) -> suggestions(builder, command, () -> sender(ctx.getSource())))
                         .executes(ctx -> run(ctx, command, StringArgumentType.getString(ctx, "args").trim().split(" +"))));
+    }
+
+    /** What the command itself offers for the word being typed; shared with the client-only commands. */
+    public static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestions(
+            com.mojang.brigadier.suggestion.SuggestionsBuilder builder, ICommand command, java.util.function.Supplier<? extends ICommandSender> senderOf) {
+        String remaining = builder.getRemaining();
+        String[] args = remaining.split(" ", -1);
+        var sub = builder.createOffset(builder.getStart() + remaining.lastIndexOf(' ') + 1);
+        try {
+            ICommandSender sender = senderOf.get();
+            if (sender == null) return sub.buildFuture();
+            var server = MinecraftServer.mcc$instance();
+            org.kylepitcock.legacyconnector.core.LegacyCompletions.fitting(command.getTabCompletions(server, sender, args, sender.getPosition()), args,
+                    () -> command.getTabCompletions(server, sender, new String[] {""}, sender.getPosition()), sender.getName()).forEach(sub::suggest);
+        } catch (RuntimeException | LinkageError e) {
+            // no suggestions
+        }
+        return sub.buildFuture();
     }
 
     private static boolean allowed(CommandSourceStack src, ICommand command) {
