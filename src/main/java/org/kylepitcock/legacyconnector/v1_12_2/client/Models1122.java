@@ -229,6 +229,12 @@ public final class Models1122 {
         }
     }
 
+    /** What a block's state mapper answered: the modern state locations by variant name. */
+    private record Mapped(Object mapper, Map<String, List<net.minecraft.resources.ResourceLocation>> byName) {}
+
+    /** Kept until the next reload: a mod that puts a model per state asked its mapper for all states each time (Techguns: 23 s of every start). */
+    private static final Map<Block, Mapped> MAPPED = new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
      * The modern state locations of a block variant name given by a state mapper registered after the location map was built (Extra Utilities 2
      * registers its mappers inside ModelBakeEvent): the block's current mapper is run again, for that block only.
@@ -241,15 +247,22 @@ public final class Models1122 {
             if (block == null || !(block.mcc$modern instanceof Legacy1122Block modern)) return null;
             var mapper = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stateMapper(block);
             if (mapper == null) return null;
-            List<net.minecraft.resources.ResourceLocation> found = new ArrayList<>();
+            String name = location.toString();
+            Mapped known = MAPPED.get(block);
+            if (known != null && known.mapper == mapper) {
+                var found = known.byName.get(name);
+                if (found != null) return found;
+            }
+            // not known, or a name the mapper did not give then: it is asked (again), it may name more states later in the event
+            Map<String, List<net.minecraft.resources.ResourceLocation>> byName = new HashMap<>();
             for (var e : mapper.putStateModelLocations(block).entrySet()) {
-                var mrl = e.getValue();
-                if (!mrl.getNamespace().equals(location.getNamespace()) || !mrl.getPath().equals(location.getPath()) || !mrl.getVariant().equals(variant)) continue;
                 BlockState state = org.kylepitcock.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.stateForMeta(block.getMetaFromState(e.getKey()) & 15));
                 var target = BlockModelShaper.stateToModelLocation(state);
+                var found = byName.computeIfAbsent(e.getValue().toString(), k -> new ArrayList<>());
                 if (!found.contains(target)) found.add(target);
             }
-            return found.isEmpty() ? null : found;
+            MAPPED.put(block, new Mapped(mapper, byName));
+            return byName.get(name);
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
@@ -259,6 +272,7 @@ public final class Models1122 {
     public static synchronized void invalidate() {
         locationGeneration++;
         locations = null;
+        MAPPED.clear();
     }
 
     /** The modern locations a legacy model location stands for (several item subtypes may share an inventory model). */

@@ -124,7 +124,7 @@ public final class NativeCrossCalls {
         // a class the game's own class path holds (a library a legacy jar bundles a copy of, such as JNA) is that library's, not the hosted jar's
         CrossVersionFit.Result fit = CrossVersionFit.forNative(hosted, nativePackages, c -> game != null && game.getResource(c + ".class") != null);
         if (fit.owners().isEmpty()) return;
-        String fingerprint = Integer.toHexString(new TreeMap<>(fit.owners()).hashCode());
+        String fingerprint = Integer.toHexString(new TreeMap<>(fit.owners()).toString().hashCode());
         Path cacheFile = cacheDir == null ? null : cacheDir.resolve(CACHE);
         Map<String, List<String>> cached = readCache(cacheFile, fingerprint);
         Map<String, List<String>> found = new ConcurrentHashMap<>();

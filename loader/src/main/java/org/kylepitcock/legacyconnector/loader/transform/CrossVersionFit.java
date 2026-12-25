@@ -78,7 +78,7 @@ public final class CrossVersionFit {
         /** What the rewritten calls of a translated jar depend on (part of its cache key). */
         public String fingerprint() {
             StringBuilder out = new StringBuilder().append(new java.util.TreeSet<>(fit)).append('|').append(new java.util.TreeSet<>(implemented)).append('|')
-                    .append(new java.util.TreeMap<>(owners).hashCode());
+                    .append(new java.util.TreeMap<>(owners).toString().hashCode()); // text: an enum's own hashCode differs in every launch
             for (var e : new java.util.TreeMap<>(fills).entrySet()) out.append('|').append(e.getKey()).append('=').append(e.getValue().fingerprint());
             return out.toString();
         }
