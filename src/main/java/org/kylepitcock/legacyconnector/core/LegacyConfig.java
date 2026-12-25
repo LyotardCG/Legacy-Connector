@@ -386,6 +386,7 @@ public final class LegacyConfig {
             Object previous = values().setProperty(key, change.getValue());
             if (key.startsWith("mods.alias.") && !java.util.Objects.equals(previous, change.getValue())) modAliasRevision++;
         }
+        BOOLS.clear();
         Files.write(file, lines);
     }
 
@@ -440,7 +441,19 @@ public final class LegacyConfig {
         return bool("tags.common.enabled", true);
     }
 
+    /** Parsed switches: block reads ask for some on every call, and {@link #values} takes a lock. Emptied by {@link #save}. */
+    private static final java.util.Map<String, Boolean> BOOLS = new java.util.concurrent.ConcurrentHashMap<>();
+
     private static boolean bool(String key, boolean fallback) {
+        Boolean known = BOOLS.get(key);
+        if (known != null) return known;
+        boolean read = readBool(key, fallback);
+        // an absent key answers its caller's fallback, which may differ from call to call
+        if (string(key, null) != null) BOOLS.put(key, read);
+        return read;
+    }
+
+    private static boolean readBool(String key, boolean fallback) {
         String v = string(key, null);
         if (v == null) return fallback;
         if (v.equalsIgnoreCase("true")) return true;

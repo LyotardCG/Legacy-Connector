@@ -352,6 +352,18 @@ public final class ItemStack {
 
     public boolean attemptDamageItem(int amount, Random random) {
         if (!isItemStackDamageable()) return false;
+        int unbreaking = amount <= 0 ? 0 : legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
+                legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment.unbreaking.effectId, this);
+        if (unbreaking > 0) {
+            // never more points than can still matter, so a huge hit does not loop for ever
+            amount = (int) Math.min(amount, ((long) getMaxDamage() - getItemDamage() + 1) * (unbreaking + 1) * 4);
+            int spared = 0;
+            for (int i = 0; i < amount; i++) {
+                if (legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentDurability.negateDamage(this, unbreaking, random)) spared++;
+            }
+            amount -= spared;
+            if (amount <= 0) return false;
+        }
         // added as a long and stopped just past breaking: a huge amount wrapped negative and repaired the item
         int damage = (int) Math.min((long) getItemDamage() + amount, (long) getMaxDamage() + 1);
         setItemDamage(damage);

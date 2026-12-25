@@ -477,7 +477,7 @@ public final class LegacyHosts {
         return false;
     }
 
-    static boolean isFallback(EntityType<?> type) {
+    public static boolean isFallback(EntityType<?> type) {
         return FALLBACK.containsValue(type);
     }
 

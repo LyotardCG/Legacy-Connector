@@ -132,6 +132,8 @@ public final class CreativeTabBridge {
                 // an item whose tab or listing throws stays hidden
             }
         }
+        // an item may name variants yet list none (Tinkers' Construct): its tab would be empty
+        groups.values().removeIf(items -> unlistedContents(items).isEmpty());
         UNLISTED_GROUPS.clear();
         UNLISTED_GROUPS.putAll(groups);
         if (!groups.isEmpty()) {

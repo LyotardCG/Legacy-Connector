@@ -70,6 +70,7 @@
     "FlyingMobTravelHookMixin",
     "BlockExplodedHookMixin",
     "LivingEntityTravelMixin",
+    "AttributeInstanceUncappedMixin",
     "LivingEntityLegacyArmorMixin",
     "WalkAnimationAccess",
     "TargetingConditionsMixin",

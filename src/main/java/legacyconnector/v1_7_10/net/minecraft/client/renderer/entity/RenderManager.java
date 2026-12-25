@@ -195,7 +195,8 @@ public class RenderManager {
         if (r == RenderModernEntity.INSTANCE && entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost) {
             Render projectile = mcc$projectileRenderer(entity.getClass());
             if (projectile != null) return projectile;
-            if (mcc$plainThrowable(entity.getClass())) return mcc$box();
+            // a class the mod never registered was not sent to clients at all in 1.7.10 (OreSpawn's ThunderBolt: only its particles show)
+            if (mcc$plainThrowable(entity.getClass()) && !org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.isFallback(entity.mcc$entity.getType())) return mcc$box();
         }
         return r;
     }
@@ -221,7 +222,7 @@ public class RenderManager {
     }
 
     /** 1.7.10's renderers of the vanilla projectiles and block-like entities, by class (created on first use): what a hosted entity without a renderer of its own is drawn with. */
-    private static final java.util.Map<Class<?>, java.util.function.Supplier<Render>> PROJECTILES = java.util.Map.of(
+    private static final java.util.Map<Class<?>, java.util.function.Supplier<Render>> PROJECTILES = new java.util.HashMap<>(java.util.Map.of(
             legacyconnector.v1_7_10.net.minecraft.entity.item.EntityTNTPrimed.class, RenderTNTPrimed::new,
             legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal.class, legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderEnderCrystal::new,
             legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock.class, RenderFallingBlock::new,
@@ -233,7 +234,12 @@ public class RenderManager {
             legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityEgg.class,
                     () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.egg),
             legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityPotion.class,
-                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.potionitem, 16384));
+                    () -> new RenderSnowball(legacyconnector.v1_7_10.net.minecraft.init.Items.potionitem, 16384)));
+    static {
+        // 1.7.10 sent any other fireball the server tracked to clients as the large one (spawn object 63), and a skull as a skull (66)
+        PROJECTILES.put(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball.class, () -> new RenderFireball(2.0F));
+        PROJECTILES.put(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityWitherSkull.class, RenderWitherSkull::new);
+    }
     private static final java.util.Map<Class<?>, java.util.Optional<Render>> PROJECTILE_BY_CLASS = new java.util.concurrent.ConcurrentHashMap<>();
 
     static Render mcc$projectileRenderer(Class<?> cls) {

@@ -4738,6 +4738,8 @@ org/kylepitcock/legacyconnector/v1_7_10/client/RenderEvents1710.java
 org/kylepitcock/legacyconnector/v1_7_10/client/ThirdPersonPose.java
 org/kylepitcock/legacyconnector/v1_7_10/entity/TileProbe1710.java
 # shortcut: legacyconnector/v1_7_10/minetweaker and compat/minetweaker bridge onto CraftTweaker 21 (not on this classpath); port them onto the Forge 1.20.1 CraftTweaker when a 1.7.10 MineTweaker add-on is tested.
+org/kylepitcock/legacyconnector/mixin/AttributeInstanceUncappedMixin.java
+org/kylepitcock/legacyconnector/core/UncappedAttribute.java
 org/kylepitcock/legacyconnector/mixin/LivingEntityLegacyArmorMixin.java
 org/kylepitcock/legacyconnector/core/LimbSwing.java
 org/kylepitcock/legacyconnector/mixin/WalkAnimationAccess.java

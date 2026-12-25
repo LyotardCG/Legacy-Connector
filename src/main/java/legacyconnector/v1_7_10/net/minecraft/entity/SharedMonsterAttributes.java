@@ -106,7 +106,13 @@ public class SharedMonsterAttributes {
         Attribute holder = mcc$modern(attribute);
         if (holder == null) return null;
         AttributeInstance instance = entity.getAttribute(holder);
-        return instance == null ? null : new ModernInstance(attribute, instance);
+        if (instance == null) return null;
+        // 1.7.10 had no upper limit here; the modern 1024 health / 2048 damage made a 7000 health boss act as if nearly dead
+        if (entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost
+                && (holder == Attributes.MAX_HEALTH || holder == Attributes.ATTACK_DAMAGE)) {
+            ((org.kylepitcock.legacyconnector.core.UncappedAttribute) instance).legacyconnector$uncap();
+        }
+        return new ModernInstance(attribute, instance);
     }
 
     private record ModernInstance(IAttribute attribute, AttributeInstance modern) implements IAttributeInstance {
