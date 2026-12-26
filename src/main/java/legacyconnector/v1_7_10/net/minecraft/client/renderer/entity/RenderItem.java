@@ -142,7 +142,7 @@ public class RenderItem extends Render {
             pose.pushPose();
             try {
                 pose.translate(x + 8.0F, y + 8.0F, 8.5F + Math.max(0.0F, depth));
-                pose.scale(16.0F, -16.0F, 16.0F);
+                RenderContext.scale(pose, 16.0F, -16.0F, 16.0F);
                 pose.translate(-0.5F, -0.5F, -0.5F);
                 org.kylebeep.legacyconnector.v1_7_10.client.LegacyItemRenderer.drawPlainIcon(stack, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay());
             } finally {
@@ -157,7 +157,7 @@ public class RenderItem extends Render {
             var renderer = minecraft.getItemRenderer();
             var model = renderer.getModel(modern, (net.minecraft.world.level.Level) (Object) minecraft.level, null, 0);
             pose.translate(x + 8.0F, y + 8.0F, 8.5F + Math.max(0.0F, depth));
-            pose.scale(16.0F, -16.0F, 16.0F);
+            RenderContext.scale(pose, 16.0F, -16.0F, 16.0F);
             renderer.render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
         } finally {
             mcc$worldIconDepth--;

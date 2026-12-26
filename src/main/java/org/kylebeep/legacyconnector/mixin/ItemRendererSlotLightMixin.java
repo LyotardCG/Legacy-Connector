@@ -23,7 +23,7 @@ public abstract class ItemRendererSlotLightMixin {
             original.call(stack, context, leftHand, pose, buffers, light, overlay, model);
             return;
         }
-        SlotLight.Scope before = context == ItemDisplayContext.GUI ? SlotLight.enter(stack, model) : SlotLight.enterNested(model);
+        SlotLight.Scope before = context == ItemDisplayContext.GUI ? SlotLight.enter(stack, model, pose) : SlotLight.enterNested(model, pose);
         try {
             original.call(stack, context, leftHand, pose, buffers, light, overlay, model);
         } finally {

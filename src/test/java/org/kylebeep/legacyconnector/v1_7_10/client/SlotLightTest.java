@@ -14,19 +14,22 @@ import org.junit.jupiter.api.Test;
 /** Legacy items in slots get the brightness of the old slot lights, whichever lights the modern slot uses. */
 class SlotLightTest {
     private static final Vector3f L0 = new Vector3f(0.2F, 1.0F, -0.7F).normalize(), L1 = new Vector3f(-0.2F, 1.0F, 0.7F).normalize();
-    private static final Matrix4f FLAT = new Matrix4f().rotationY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0));
-    private static final Matrix4f BLOCK = new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
+    private static final Matrix4f FLAT = new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0));
+    private static final Matrix4f BLOCK = new Matrix4f().rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
             .rotateYXZ((float) (-Math.PI / 8), (float) (Math.PI * 3.0 / 4.0), 0.0F);
 
     private static final class Last implements VertexConsumer {
         final Vector3f normal = new Vector3f();
 
-        @Override public VertexConsumer addVertex(float x, float y, float z) { return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) { return this; }
-        @Override public VertexConsumer setUv(float u, float v) { return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { normal.set(x, y, z); return this; }
+        @Override public VertexConsumer vertex(double x, double y, double z) { return this; }
+        @Override public VertexConsumer color(int r, int g, int b, int a) { return this; }
+        @Override public VertexConsumer uv(float u, float v) { return this; }
+        @Override public VertexConsumer overlayCoords(int u, int v) { return this; }
+        @Override public VertexConsumer uv2(int u, int v) { return this; }
+        @Override public VertexConsumer normal(float x, float y, float z) { normal.set(x, y, z); return this; }
+        @Override public void endVertex() {}
+        @Override public void defaultColor(int r, int g, int b, int a) {}
+        @Override public void unsetDefaultColor() {}
     }
 
     private static float shader(Matrix4f slot, Vector3f n) {
@@ -36,7 +39,7 @@ class SlotLightTest {
     @Test
     void theModernSlotDimsWhatFacesTheViewer() {
         assertEquals(0.51F, shader(BLOCK, new Vector3f(0, 0, 1)), 0.01F);
-        assertEquals(0.40F, shader(BLOCK, new Vector3f(0, 1, 0)), 0.01F);
+        assertEquals(0.40F, shader(BLOCK, new Vector3f(0, -1, 0)), 0.01F);
         assertEquals(0.84F, SlotLight.legacyBrightness(0, 0, 1), 0.01F);
         assertEquals(1.00F, SlotLight.legacyBrightness(0, -1, 0), 0.01F);
     }
@@ -65,9 +68,9 @@ class SlotLightTest {
     @Test
     void consumerKeepsLitAndUnlitApart() {
         Last out = new Last();
-        new SlotNormalConsumer(out, SlotLight.BLOCK, true).setNormal(0, 0, 1);
+        new SlotNormalConsumer(out, SlotLight.BLOCK, true).normal(0, 0, 1);
         assertEquals(0.84F, shader(BLOCK, out.normal), 0.01F);
-        new SlotNormalConsumer(out, SlotLight.BLOCK, false).setNormal(0, 1, 0);
+        new SlotNormalConsumer(out, SlotLight.BLOCK, false).normal(0, 1, 0);
         assertEquals(1.0F, shader(BLOCK, out.normal), 1.0E-4F);
     }
 

@@ -3021,7 +3021,19 @@ public final class RenderContext {
         State s = st();
         if (s.matrixMode != GL_MODELVIEW && multMatrix(s, new org.joml.Matrix4f().scaling(x, y, z))) return;
         PoseStack p = pose(s);
-        if (p != null) p.scale(x, y, z);
+        if (p != null) scale(p, x, y, z);
+    }
+
+    /** {@code PoseStack.scale}, whose cube root in 1.20.1 is wrong for a mirroring scale: the normals came out 1e25 long. */
+    public static void scale(PoseStack pose, float x, float y, float z) {
+        float volume = x * y * z;
+        if (!(volume < 0.0F)) {
+            pose.scale(x, y, z);
+            return;
+        }
+        float root = (float) Math.cbrt(-volume);
+        pose.last().pose().scale(x, y, z);
+        pose.last().normal().scale(root / x, root / y, root / z);
     }
 
     // ------------------------------------------------------------------ matrix modes (glMatrixMode)

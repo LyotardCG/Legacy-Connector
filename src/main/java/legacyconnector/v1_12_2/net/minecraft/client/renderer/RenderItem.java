@@ -172,7 +172,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             var minecraft = net.minecraft.client.Minecraft.getInstance();
             var model = modernRenderer().getModel(modern, minecraft.level, null, 0);
             pose.translate(x + 8.0F, y + 8.0F, 100.0F + zLevel);
-            pose.scale(16.0F, -16.0F, 16.0F);
+            RenderContext.scale(pose, 16.0F, -16.0F, 16.0F);
             modernRenderer().render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
         } catch (RuntimeException e) {
             org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a GUI item in the world", e);
@@ -344,7 +344,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         gui.pose().pushPose();
         try {
             gui.pose().translate((float) (x + 8), (float) (y + 8), 100.0F + zLevel);
-            gui.pose().scale(16.0F, -16.0F, 16.0F);
+            gui.pose().mulPoseMatrix(new org.joml.Matrix4f().scaling(16.0F, -16.0F, 16.0F)); // as GuiGraphics: the lights are for normals left as they are
             boolean flat = !modern.usesBlockLight();
             if (flat) com.mojang.blaze3d.platform.Lighting.setupForFlatItems();
             modernRenderer().render(Stacks1122.toModern(stack), ItemDisplayContext.GUI, false, gui.pose(), gui.bufferSource(), 15728880,

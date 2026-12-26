@@ -16,10 +16,10 @@ import org.junit.jupiter.api.Test;
  * layer emits, against the numbers the old game's code gives (1.7.10 RenderHelper with RenderItem's and ForgeHooksClient's matrices; Beta GuiContainer).
  */
 class SlotBrightnessTest {
-    /** GuiGraphics.renderItem: y up in the item, y down in the slot. */
+    /** GuiGraphics.renderItem: y up in the item, y down in the slot, normals left as they are. */
     private static PoseStack slot() {
         PoseStack pose = new PoseStack();
-        pose.scale(16.0F, -16.0F, 16.0F);
+        pose.mulPoseMatrix(new Matrix4f().scaling(16.0F, -16.0F, 16.0F));
         return pose;
     }
 
@@ -35,19 +35,22 @@ class SlotBrightnessTest {
     private static final Vector3f TOP = new Vector3f(0, 1, 0), NORTH = new Vector3f(0, 0, -1), SOUTH = new Vector3f(0, 0, 1), EAST = new Vector3f(1, 0, 0),
             WEST = new Vector3f(-1, 0, 0);
     private static final Vector3f L0 = new Vector3f(0.2F, 1.0F, -0.7F).normalize(), L1 = new Vector3f(-0.2F, 1.0F, 0.7F).normalize();
-    private static final Matrix4f FLAT = new Matrix4f().rotationY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0));
-    private static final Matrix4f BLOCK = new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
+    private static final Matrix4f FLAT = new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0));
+    private static final Matrix4f BLOCK = new Matrix4f().rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
             .rotateYXZ((float) (-Math.PI / 8), (float) (Math.PI * 3.0 / 4.0), 0.0F);
 
     private static final class Last implements VertexConsumer {
         final Vector3f normal = new Vector3f();
 
-        @Override public VertexConsumer addVertex(float x, float y, float z) { return this; }
-        @Override public VertexConsumer setColor(int r, int g, int b, int a) { return this; }
-        @Override public VertexConsumer setUv(float u, float v) { return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { normal.set(x, y, z); return this; }
+        @Override public VertexConsumer vertex(double x, double y, double z) { return this; }
+        @Override public VertexConsumer color(int r, int g, int b, int a) { return this; }
+        @Override public VertexConsumer uv(float u, float v) { return this; }
+        @Override public VertexConsumer overlayCoords(int u, int v) { return this; }
+        @Override public VertexConsumer uv2(int u, int v) { return this; }
+        @Override public VertexConsumer normal(float x, float y, float z) { normal.set(x, y, z); return this; }
+        @Override public void endVertex() {}
+        @Override public void defaultColor(int r, int g, int b, int a) {}
+        @Override public void unsetDefaultColor() {}
     }
 
     /** The shader of the modern slot over a normal as the vertex holds it (a byte a component). */
@@ -60,13 +63,18 @@ class SlotBrightnessTest {
     private static float ours(PoseStack pose, SlotLight.Lights old, boolean lit, Vector3f side) {
         Last out = new Last();
         VertexConsumer buffer = new SlotNormalConsumer(out, SlotLight.BLOCK, lit, old);
-        buffer.setNormal(pose.last(), side.x, side.y, side.z);
+        SlotLight.mirrored = SlotLight.mirrored(pose.last());
+        try {
+            buffer.normal(pose.last().normal(), side.x, side.y, side.z);
+        } finally {
+            SlotLight.mirrored = false;
+        }
         return shader(BLOCK, out.normal);
     }
 
     /** The modern slot's own brightness. */
     private static float plain(PoseStack pose, Matrix4f lights, Vector3f side) {
-        return shader(lights, pose.last().transformNormal(side.x, side.y, side.z, new Vector3f()));
+        return shader(lights, pose.last().normal().transform(new Vector3f(side)));
     }
 
     private static void sides(PoseStack pose, SlotLight.Lights old, boolean lit, Vector3f left, Vector3f right, float top, float l, float r) {
@@ -137,5 +145,17 @@ class SlotBrightnessTest {
     void iconsInTheWorldAreNoSlots() {
         assertTrue(SlotLight.perspective(new Matrix4f().setPerspective(1.2F, 1.7F, 0.05F, 1000.0F)));
         assertFalse(SlotLight.perspective(new Matrix4f().setOrtho(0, 400, 300, 0, 1000, 21000)));
+    }
+
+    /** A legacy glScale that mirrors: the same light as through the slot's own mirrored pose. */
+    @Test
+    void aMirroringScaleKeepsItsNormals() {
+        PoseStack pose = new PoseStack();
+        RenderContext.scale(pose, 16.0F, -16.0F, 16.0F);
+        assertFalse(SlotLight.mirrored(pose.last()));
+        pose.mulPose(Axis.XP.rotationDegrees(30));
+        pose.mulPose(Axis.YP.rotationDegrees(225));
+        assertEquals(1.0F, pose.last().normal().transform(new Vector3f(TOP)).length(), 1.0E-4F);
+        sides(pose, SlotLight.OLD, true, EAST, NORTH, 1.0F, 0.637F, 0.435F);
     }
 }

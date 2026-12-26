@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_7_10.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.Item;
@@ -67,9 +68,9 @@ public final class SlotLight {
         return new Lights(BETA.a, BETA.b, pose.transformDirection(new Vector3f(1.0F, 0.0F, 0.0F)), pose.transformDirection(new Vector3f(-128.0F, -1.0F, -1.0F).normalize()));
     }
 
-    /** {@code Lighting.setupForFlatItems} and {@code setupFor3DItems}. */
-    static final SlotLight FLAT = turned(new Matrix4f().rotationY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0)));
-    static final SlotLight BLOCK = turned(new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
+    /** {@code Lighting.setupForFlatItems} and {@code setupFor3DItems} of 1.20.1: for normals with y up ({@link #mirrored}), where 1.21's are for y down. */
+    static final SlotLight FLAT = turned(new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateY((float) (-Math.PI / 8)).rotateX((float) (Math.PI * 3.0 / 4.0)));
+    static final SlotLight BLOCK = turned(new Matrix4f().rotateYXZ(1.0821041F, 3.2375858F, 0.0F)
             .rotateYXZ((float) (-Math.PI / 8), (float) (Math.PI * 3.0 / 4.0), 0.0F));
 
     /** Halfway between the two lights (full light), and at right angles to both (ambient light only). */
@@ -126,13 +127,13 @@ public final class SlotLight {
     }
 
     void lit(VertexConsumer vertex, Lights old, float x, float y, float z) {
-        put(vertex, old.brightness(x, y, z));
+        put(vertex, old.brightness(x, mirrored ? -y : y, z));
     }
 
     // ------------------------------------------------------------------ the item being drawn
 
     /** What {@link #enter} replaced. */
-    public record Scope(SlotLight slot, SlotLight model, boolean modelLit, boolean nested, boolean kept, Lights lights) {}
+    public record Scope(SlotLight slot, SlotLight model, boolean modelLit, boolean nested, boolean kept, boolean mirrored, Lights lights) {}
 
     /** The lights of the slot item being drawn, and set while its baked model's quads need the old light (render thread). */
     private static SlotLight slot, model;
@@ -141,20 +142,27 @@ public final class SlotLight {
     private static boolean nested;
     /** The model's quads have the right light as they are, whatever lighting the legacy code around the slot has on (GUI tabs with item icons). */
     private static boolean kept;
+    /** 1.20.1 turns a slot's y down in the pose alone (mulPoseMatrix), so normals reach the vertices with y up; the old lights are for y down. */
+    static boolean mirrored;
+
+    static boolean mirrored(PoseStack.Pose pose) {
+        return pose.pose().determinant3x3() < 0 != pose.normal().determinant() < 0;
+    }
     /** The old lights the item was lit by in its own game. */
     private static Lights lights = OLD;
     /** The shader itself has the old lights ({@link #withOldShaderLights}): normals stay as they are. */
     private static boolean shaderOld;
 
     private static Scope scope() {
-        return new Scope(slot, model, modelLit, nested, kept, lights);
+        return new Scope(slot, model, modelLit, nested, kept, mirrored, lights);
     }
 
     /** An item model starts drawing in a slot; {@link #exit} ends it. */
-    public static Scope enter(ItemStack stack, BakedModel baked) {
+    public static Scope enter(ItemStack stack, BakedModel baked, PoseStack pose) {
         Scope before = scope();
         if (shaderOld) return before;
         kept = false;
+        mirrored = mirrored(pose.last());
         SlotLight outer = RenderContext.slotLight();
         if (outer != null) {
             // drawn by a legacy item renderer that is itself drawing a slot: the slot's lights stay
@@ -193,7 +201,7 @@ public final class SlotLight {
     }
 
     /** An item model starts drawing outside the slot pose (a display context of its own) inside a legacy item renderer that draws a slot. */
-    public static Scope enterNested(BakedModel baked) {
+    public static Scope enterNested(BakedModel baked, PoseStack pose) {
         Scope before = scope();
         SlotLight outer = shaderOld ? null : RenderContext.slotLight();
         if (outer != null) {
@@ -201,6 +209,7 @@ public final class SlotLight {
             modelLit = RenderContext.isLightingEnabled();
             nested = true;
             kept = false;
+            mirrored = mirrored(pose.last());
         }
         return before;
     }
@@ -211,6 +220,7 @@ public final class SlotLight {
         modelLit = before.modelLit;
         nested = before.nested;
         kept = before.kept;
+        mirrored = before.mirrored;
         lights = before.lights;
     }
 
