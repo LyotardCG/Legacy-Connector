@@ -94,7 +94,8 @@ public final class CacheCheck1201 {
         Map<String, ClassInfo> all = peers;
         int whole = 0, failed = 0;
         Map<LegacyJar, Future<TranslationDeps>> work = new LinkedHashMap<>();
-        try (var pool = Executors.newFixedThreadPool(2)) {
+        var pool = Executors.newFixedThreadPool(2);
+        try {
             for (LegacyJar jar : stale.keySet()) {
                 Path out = outs.get(jar);
                 Callable<TranslationDeps> one = () -> {
@@ -121,6 +122,8 @@ public final class CacheCheck1201 {
                 }
                 System.out.println("  " + e.getKey().fileName() + ": " + stale.get(e.getKey()) + result);
             }
+        } finally {
+            pool.shutdown();
         }
         // the answers given while translating have to be the ones the next launch gives
         Map<String, String> unstable = new TreeMap<>();

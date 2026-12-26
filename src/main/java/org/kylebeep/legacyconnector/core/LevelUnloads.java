@@ -18,12 +18,12 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ForcedChunksSavedData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.IOUtilities;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.world.chunk.ForcedChunkManager;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.IOUtilities;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.world.chunk.ForcedChunkManager;
+import net.minecraftforge.event.level.LevelEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,12 +71,12 @@ public final class LevelUnloads {
     private LevelUnloads() {}
 
     public static void register(IEventBus game) {
-        game.addListener(EventPriority.LOWEST, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class, e -> {
+        game.addListener(EventPriority.LOWEST, false, org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent.Post.class, e -> {
             for (var a : TICK_END) a.accept(e.getServer());
         });
         // before the levels unload: a request nobody could fulfil must not be fulfilled by, or outlive, the server's own stop
-        game.addListener(EventPriority.HIGHEST, net.neoforged.neoforge.event.server.ServerStoppingEvent.class, e -> FORGET.forEach(Runnable::run));
-        game.addListener(net.neoforged.neoforge.event.server.ServerAboutToStartEvent.class, e -> DimensionFolders.sweep(e.getServer()));
+        game.addListener(EventPriority.HIGHEST, false, net.minecraftforge.event.server.ServerStoppingEvent.class, e -> FORGET.forEach(Runnable::run));
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.event.server.ServerAboutToStartEvent.class, e -> DimensionFolders.sweep(e.getServer()));
         WorldStateReset.onServerStopped(LevelUnloads::clear);
     }
 
@@ -180,7 +180,7 @@ public final class LevelUnloads {
         }
         Opener opener = RUNTIME.getOrDefault(key, s -> openGames(s, key));
         try {
-            NeoForge.EVENT_BUS.post(new LevelEvent.Unload(level));
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new LevelEvent.Unload(level));
         } catch (RuntimeException | LinkageError e) {
             LOG.error("A handler of the unload event of {} failed", key.location(), e);
         }

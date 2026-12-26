@@ -37,7 +37,7 @@ public final class MapDrawing1122 {
     }
 
     /** Whether the frame shows a mod's map; the pose is then turned as 1.12.2 turned maps (quarter turns), before the frame event's handlers see it. */
-    public static boolean turnFrame(net.neoforged.neoforge.client.event.RenderItemInFrameEvent e) {
+    public static boolean turnFrame(net.minecraftforge.client.event.RenderItemInFrameEvent e) {
         if (Maps1122.mapItem(e.getItemStack()) == null) return false;
         int rotation = e.getItemFrameEntity().getRotation();
         e.getPoseStack().mulPose(Axis.ZP.rotationDegrees((rotation % 4 * 2 - rotation) * 45.0F));
@@ -45,7 +45,7 @@ public final class MapDrawing1122 {
     }
 
     /** The map in an item frame, instead of its flat item. */
-    public static void inFrame(net.neoforged.neoforge.client.event.RenderItemInFrameEvent e) {
+    public static void inFrame(net.minecraftforge.client.event.RenderItemInFrameEvent e) {
         PoseStack pose = e.getPoseStack();
         pose.pushPose();
         pose.mulPose(Axis.ZP.rotationDegrees(180.0F));

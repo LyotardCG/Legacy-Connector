@@ -150,6 +150,6 @@ public final class VillageBuildingMemory {
      */
     static void changed(WorldGenLevel level, ChunkPos start) {
         if (!level.hasChunk(start.x, start.z)) return;
-        level.getChunk(start.x, start.z, net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS, true).setUnsaved(true);
+        level.getChunk(start.x, start.z, net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS, true).setUnsaved(true);
     }
 }

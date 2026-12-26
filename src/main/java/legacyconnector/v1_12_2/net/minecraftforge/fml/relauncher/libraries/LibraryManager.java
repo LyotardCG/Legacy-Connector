@@ -51,6 +51,6 @@ public class LibraryManager {
 
     /** The game folder's {@code libraries} (1.12.2 took the launcher's, which holds no 1.12.2 libraries here). */
     public static Repository getDefaultRepo() {
-        return Repository.create(new File(net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().toFile(), "libraries"), "libraries");
+        return Repository.create(new File(net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile(), "libraries"), "libraries");
     }
 }

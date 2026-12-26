@@ -21,12 +21,12 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.CommonHooks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 /**
  * Crafting recipes of legacy scripts whose ingredients say what they leave in the grid (CraftTweaker / MineTweaker transformers):
@@ -95,7 +95,7 @@ public final class ScriptCraftingRecipe {
     /** A recipe's script functions: {@code function} and {@code action} keys ("" for none), {@code marks}: mark to input index. */
     public record Functions(String function, String action, Map<String, Integer> marks) {
         public static final Functions NONE = new Functions("", "", Map.of());
-        public static final MapCodec<Functions> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        public static final Codec<Functions> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.optionalFieldOf("function", "").forGetter(Functions::function),
                 Codec.STRING.optionalFieldOf("action", "").forGetter(Functions::action),
                 Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("marks", Map.of()).forGetter(Functions::marks))
@@ -225,12 +225,12 @@ public final class ScriptCraftingRecipe {
         REGISTER.register(modBus);
         ScriptIngredient.REGISTER.register(modBus);
         ScriptLootModifier.REGISTER.register(modBus);
-        NeoForge.EVENT_BUS.addListener(ScriptCraftingRecipe::onItemCrafted);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScriptCraftingRecipe::onItemCrafted);
     }
 
     /** A vanilla shaped recipe with remainder rules and script functions. */
     public static final class Shaped extends ShapedRecipe {
-        static final MapCodec<Shaped> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        static final Codec<Shaped> CODEC = RecordCodecBuilder.create(i -> i.group(
                 RecipeSerializer.SHAPED_RECIPE.codec().forGetter(r -> r.delegate),
                 Rule.CODEC.listOf().optionalFieldOf("remainders", List.of()).forGetter(r -> r.rules),
                 Functions.CODEC.forGetter(r -> r.functions)).apply(i, Shaped::new));
@@ -283,7 +283,7 @@ public final class ScriptCraftingRecipe {
 
     /** A vanilla shapeless recipe with remainder rules and script functions. */
     public static final class Shapeless extends ShapelessRecipe {
-        static final MapCodec<Shapeless> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        static final Codec<Shapeless> CODEC = RecordCodecBuilder.create(i -> i.group(
                 RecipeSerializer.SHAPELESS_RECIPE.codec().forGetter(r -> r.delegate),
                 Rule.CODEC.listOf().optionalFieldOf("remainders", List.of()).forGetter(r -> r.rules),
                 Functions.CODEC.forGetter(r -> r.functions)).apply(i, Shapeless::new));

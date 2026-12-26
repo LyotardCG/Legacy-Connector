@@ -9,8 +9,8 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.scripts.ScriptFunctions;
 import org.kylebeep.legacyconnector.core.scripts.ScriptTooltips;
@@ -30,7 +30,7 @@ public final class ScriptTooltipsClient {
             context.enqueueWork(() -> receive(data, context.player().registryAccess()));
         });
         // low, as CraftTweaker: the lines other mods add are there to clear, remove and follow
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, ScriptTooltipsClient::onTooltip);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW, ScriptTooltipsClient::onTooltip);
     }
 
     private static void receive(byte[] data, RegistryAccess access) {

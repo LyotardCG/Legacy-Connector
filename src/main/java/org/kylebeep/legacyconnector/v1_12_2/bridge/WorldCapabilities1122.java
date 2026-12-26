@@ -107,7 +107,7 @@ public final class WorldCapabilities1122 {
         }
 
         @Override
-        public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        public CompoundTag save(CompoundTag tag) {
             if (live != null) {
                 live.mcc$forEachSaved((name, data) -> {
                     try {

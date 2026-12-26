@@ -8,8 +8,8 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.potion.Potion;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.EffectCure;
-import net.neoforged.neoforge.common.EffectCures;
+import net.minecraftforge.common.EffectCure;
+import net.minecraftforge.common.EffectCures;
 
 /**
  * Forge 1.12.2's curative items as NeoForge's cures. A potion or an effect names the items that end it: the milk bucket unless the mod says otherwise,

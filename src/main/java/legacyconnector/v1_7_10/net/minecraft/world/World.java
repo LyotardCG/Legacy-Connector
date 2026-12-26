@@ -1379,13 +1379,6 @@ public class World implements IBlockAccess {
             return state;
         }
         if (!(state.getBlock() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) || a.isDeepVariant()) return state;
-        // a form another mod has for this ore (compat/backport) goes before the layer's own
-        BlockState own = org.kylebeep.legacyconnector.compat.backport.BackportOres.deep(state);
-        if (own != null) {
-            if (belowZero) return own;
-            BlockState there = level.getBlockState(p);
-            return there == own || mcc$isDeepslateOrDeepOre(there) ? own : state;
-        }
         var twin = a.familyBase().deepVariant(); // a flattened subtype block shares its base's twin
         if (twin == null) return state;
         int meta = org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.metaOf(state);

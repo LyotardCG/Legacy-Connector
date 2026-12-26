@@ -15,7 +15,7 @@ import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.LevelStem;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 import org.kylebeep.legacyconnector.core.LegacyConfig;
 import org.kylebeep.legacyconnector.core.NativeMods;
 import org.kylebeep.legacyconnector.mixin.BiomeSourcePossibleBiomesAccessor;

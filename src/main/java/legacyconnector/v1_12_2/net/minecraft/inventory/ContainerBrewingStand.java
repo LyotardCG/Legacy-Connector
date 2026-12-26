@@ -153,7 +153,7 @@ public class ContainerBrewingStand extends Container {
             if (player instanceof EntityPlayerMP mp) {
                 var type = legacyconnector.v1_12_2.net.minecraft.potion.PotionUtils.getPotionFromItem(stack);
                 if (mp.mcc$player() != null) {
-                    net.neoforged.neoforge.event.EventHooks.onPlayerBrewedPotion(mp.mcc$player(),
+                    net.minecraftforge.event.EventHooks.onPlayerBrewedPotion(mp.mcc$player(),
                             org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack));
                 }
                 legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.BREWED_POTION.trigger(mp, type);

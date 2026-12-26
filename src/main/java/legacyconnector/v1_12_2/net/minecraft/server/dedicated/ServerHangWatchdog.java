@@ -18,7 +18,7 @@ public class ServerHangWatchdog implements Runnable {
         // a limit of 0 or less means no watchdog: the game does not start one then, and neither do the mods that start their own
         if (maxTickTime <= 0) return;
         // it watches a dedicated server; in a client's own world it ends at once
-        if (net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() instanceof net.minecraft.server.dedicated.DedicatedServer host) {
+        if (net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() instanceof net.minecraft.server.dedicated.DedicatedServer host) {
             new net.minecraft.server.dedicated.ServerWatchdog(host).run();
         }
     }

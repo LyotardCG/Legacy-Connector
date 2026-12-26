@@ -412,11 +412,11 @@ final class CopyRules {
 
     /** Refuses the instruction or adds what it needs. {@code initialised}: the static field whose initialiser is being read. */
     private void scan(AbstractInsnNode i, ClassNode from, List<Need> more, OldGame.OldField initialised) {
-        switch (i) {
-            case InsnNode x when x.getOpcode() == Opcodes.MONITORENTER -> refuse(Reason.LOCKS, "synchronized block");
-            case FieldInsnNode f -> field(f, more, initialised);
-            case MethodInsnNode m -> method(m.getOpcode(), m.owner, m.name, m.desc, m.itf, more);
-            case InvokeDynamicInsnNode d -> {
+        // Forge 1.20.1 port: Java 17 has no pattern switch
+        if (i instanceof InsnNode x && x.getOpcode() == Opcodes.MONITORENTER) refuse(Reason.LOCKS, "synchronized block");
+        else if (i instanceof FieldInsnNode f) field(f, more, initialised);
+        else if (i instanceof MethodInsnNode m) method(m.getOpcode(), m.owner, m.name, m.desc, m.itf, more);
+        else if (i instanceof InvokeDynamicInsnNode d) {
                 Type made = Type.getReturnType(d.desc);
                 if (made.getSort() == Type.OBJECT) type(made.getInternalName(), "lambda of ");
                 for (Object a : d.bsmArgs) {
@@ -430,8 +430,7 @@ final class CopyRules {
                     if (h.getTag() == Opcodes.H_NEWINVOKESPECIAL && hierarchy.isSynth(h.getOwner())) more.add(new Need('C', h.getOwner(), "", ""));
                     method(op, h.getOwner(), h.getName(), h.getDesc(), h.isInterface(), more);
                 }
-            }
-            case TypeInsnNode t -> {
+        } else if (i instanceof TypeInsnNode t) {
                 String type = t.desc.startsWith("[") ? element(t.desc) : t.desc;
                 if (type == null || !hierarchy.isSynth(type)) {
                     if (type != null) clientType(type);
@@ -440,9 +439,8 @@ final class CopyRules {
                 } else if (!type.equals(from.name) && t.getOpcode() != Opcodes.ANEWARRAY) {
                     type(type, "cast or type test of ");
                 }
-            }
-            case LdcInsnNode l when l.cst instanceof Type t && t.getSort() == Type.OBJECT -> type(t.getInternalName(), "class constant ");
-            default -> { }
+        } else if (i instanceof LdcInsnNode l && l.cst instanceof Type t && t.getSort() == Type.OBJECT) {
+            type(t.getInternalName(), "class constant ");
         }
     }
 
@@ -525,13 +523,10 @@ final class CopyRules {
         }
         List<AbstractInsnNode> members = new ArrayList<>();
         for (AbstractInsnNode i : m.instructions) {
-            Hierarchy.Lookup l = switch (i) {
-                case MethodInsnNode c when !c.owner.startsWith("[") -> hierarchy.resolveMethod(c.owner, c.name, c.desc);
-                case FieldInsnNode f -> hierarchy.resolveField(f.owner, f.name, f.desc);
-                default -> null;
-            };
+            Hierarchy.Lookup l = i instanceof MethodInsnNode c && !c.owner.startsWith("[") ? hierarchy.resolveMethod(c.owner, c.name, c.desc)
+                    : i instanceof FieldInsnNode f ? hierarchy.resolveField(f.owner, f.name, f.desc) : null;
             if (l == null) continue;
-            if (l != Hierarchy.Lookup.FOUND) return new Link(List.of(), "unknown " + legacy(i instanceof MethodInsnNode c ? c.owner + "." + c.name : ((FieldInsnNode) i).owner));
+            if (l != Hierarchy.Lookup.FOUND) return new Link(List.of(), "unknown " + legacy(i instanceof MethodInsnNode call ? call.owner + "." + call.name : ((FieldInsnNode) i).owner));
             members.add(i);
         }
         return new Link(members, null);

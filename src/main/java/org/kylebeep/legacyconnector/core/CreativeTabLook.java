@@ -46,7 +46,7 @@ public final class CreativeTabLook {
 
     /** Whether a mod file has the image. Asked while mods load, before there is a resource manager. */
     private static boolean shipped(ResourceLocation id) {
-        var mods = net.neoforged.fml.ModList.get();
+        var mods = net.minecraftforge.fml.ModList.get();
         if (mods == null) return true;
         for (var info : mods.getModFiles()) {
             try {

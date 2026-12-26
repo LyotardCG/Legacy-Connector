@@ -14,9 +14,9 @@ import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.ServerChatEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.ServerChatEvent;
 
 /**
  * What legacy mods make of a player's line of chat. Up to 1.12.2 Forge's {@code ServerChatEvent} held the whole line, name included
@@ -36,7 +36,7 @@ public final class ChatLines {
 
     /** Called where a legacy version starts to listen to chat. */
     public static void listen() {
-        if (LISTENING.compareAndSet(false, true)) NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChatLines::send);
+        if (LISTENING.compareAndSet(false, true)) net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChatLines::send);
     }
 
     /** The line a mod of another legacy version put in place of the game's, null when none did. */

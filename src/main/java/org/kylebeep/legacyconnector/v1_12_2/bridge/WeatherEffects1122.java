@@ -6,10 +6,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent;
 
 /**
  * {@code World.weatherEffects} of 1.12.2 forgets what has died, as the world's own tick did ({@code World.updateEntities}). The game ticks the bolts
@@ -27,8 +27,8 @@ public final class WeatherEffects1122 {
         if (!listening) {
             listening = true;
             // before the mods' own end of the world tick
-            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (LevelTickEvent.Post e) -> tick(e.getLevel()));
-            NeoForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> clear());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (LevelTickEvent.Post e) -> tick(e.getLevel()));
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> clear());
         }
         WORLDS.add(world);
     }

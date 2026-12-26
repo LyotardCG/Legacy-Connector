@@ -18,15 +18,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import org.kylebeep.legacyconnector.api.LegacyApi;
 import org.kylebeep.legacyconnector.api.LegacyVersion;
 import org.kylebeep.legacyconnector.core.LegacyConfig;
@@ -103,7 +103,7 @@ public final class SameGridRecipes {
     private static List<ResourceLocation> ids1122(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
         String ns = org.kylebeep.legacyconnector.core.Ids.modernModId(name.getNamespace());
         String path = org.kylebeep.legacyconnector.core.Ids.normalizePath(name.getPath());
-        return List.of(ResourceLocation.fromNamespaceAndPath(ns, path.replace('/', '_') + "_code"), ResourceLocation.fromNamespaceAndPath(ns, path));
+        return List.of(new ResourceLocation(ns, path.replace('/', '_') + "_code"), new ResourceLocation(ns, path));
     }
 
     /** @param versions the legacy version of the mod that owns a namespace */
@@ -126,19 +126,19 @@ public final class SameGridRecipes {
         EqualGrids.Plan plan = EqualGrids.plan(grids);
         if (plan.clashes().isEmpty()) return;
 
-        List<RecipeHolder<?>> ordered = new ArrayList<>(crafting);
+        List<net.minecraft.world.item.crafting.Recipe<?>> ordered = new ArrayList<>(crafting);
         for (int i = 0; i < plan.order().length; i++) ordered.set(at.get(i), crafting.get(at.get(plan.order()[i])));
-        List<RecipeHolder<?>> added = new ArrayList<>();
+        List<net.minecraft.world.item.crafting.Recipe<?>> added = new ArrayList<>();
         Map<String, Integer> names = new HashMap<>();
         for (EqualGrids.Exchange x : plan.exchanges()) added.add(reader.recipe(x, names));
-        List<RecipeHolder<?>> all = new ArrayList<>(ordered);
+        List<net.minecraft.world.item.crafting.Recipe<?>> all = new ArrayList<>(ordered);
         all.addAll(added);
-        for (RecipeHolder<?> h : manager.getOrderedRecipes()) if (h.value().getType() != RecipeType.CRAFTING) all.add(h);
+        for (net.minecraft.world.item.crafting.Recipe<?> h : manager.getOrderedRecipes()) if (h.value().getType() != RecipeType.CRAFTING) all.add(h);
         manager.replaceRecipes(all);
 
         Set<ResourceLocation> second = new HashSet<>();
         for (EqualGrids.Clash c : plan.clashes()) {
-            if (c.first().family() == null) second.add(ResourceLocation.parse(c.second().id()));
+            if (c.first().family() == null) second.add(new ResourceLocation(c.second().id()));
             if (LOGGED.add(c.first().id() + ">" + c.second().id())) {
                 LOG.info("Same crafting grid: {} (makes {}) goes before {} (makes {}); {}", c.first().id(), describe(c.first()), c.second().id(), describe(c.second()),
                         switch (c.left()) {
@@ -248,7 +248,7 @@ public final class SameGridRecipes {
             return new EqualGrids.Key(made.getItem(), made.getComponentsPatch());
         }
 
-        RecipeHolder<?> recipe(EqualGrids.Exchange x, Map<String, Integer> names) {
+        net.minecraft.world.item.crafting.Recipe<?> recipe(EqualGrids.Exchange x, Map<String, Integer> names) {
             ItemStack from = stacks.get(x.from());
             ItemStack to = stacks.get(x.to()).copyWithCount(x.get());
             // an item of the game or of a modern mod is taken as it is; a legacy item only as the subtype the grid makes
@@ -258,7 +258,7 @@ public final class SameGridRecipes {
             ResourceLocation item = BuiltInRegistries.ITEM.getKey(to.getItem());
             String path = PREFIX + item.getNamespace() + "/" + item.getPath();
             int n = names.merge(path, 1, Integer::sum);
-            return new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("legacyconnector", n == 1 ? path : path + "_" + n),
+            return new RecipeHolder<>(new ResourceLocation("legacyconnector", n == 1 ? path : path + "_" + n),
                     new ShapelessRecipe("", CraftingBookCategory.MISC, to, list));
         }
     }

@@ -5,8 +5,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import org.kylebeep.legacyconnector.core.WorldStateReset;
 import org.slf4j.LoggerFactory;
 
@@ -53,7 +53,7 @@ public final class PlayerLoads {
     private static synchronized void listen() {
         if (listening) return;
         listening = true;
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer) PLAYERS.remove(e.getEntity().getUUID());
         });
         WorldStateReset.onServerStopped(PLAYERS::clear);

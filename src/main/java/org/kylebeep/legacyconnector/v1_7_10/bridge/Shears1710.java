@@ -11,9 +11,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.event.level.BlockDropsEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraftforge.common.ToolActions;
+import net.minecraftforge.event.level.BlockDropsEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder;
 

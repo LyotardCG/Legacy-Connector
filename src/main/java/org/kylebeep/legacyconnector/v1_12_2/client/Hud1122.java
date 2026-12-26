@@ -54,7 +54,7 @@ public final class Hud1122 {
      * HUD draws after them would lose its transparency.
      */
     public static void drawKeepingBlend(String method, Object... args) {
-        var before = new net.neoforged.neoforge.client.GlStateBackup();
+        var before = new net.minecraftforge.client.GlStateBackup();
         com.mojang.blaze3d.systems.RenderSystem.backupGlState(before);
         draw(method, args);
         if (before.blendEnabled) com.mojang.blaze3d.systems.RenderSystem.enableBlend();

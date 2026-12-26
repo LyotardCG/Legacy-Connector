@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.kylebeep.legacyconnector.compat.IrisState;
 
 /**
@@ -39,10 +39,10 @@ public final class LowerSky {
         float below = (float) (at.y - level.getLevelData().getHorizonHeight(level));
         if (below <= 0) return;
 
-        var colour = level.getSkyColor(at, e.getPartialTick().getGameTimeDeltaPartialTick(false));
+        var colour = level.getSkyColor(at, e.getPartialTick());
         var view = RenderSystem.getModelViewStack();
         view.pushMatrix();
-        view.set(e.getModelViewMatrix());
+        view.set(e.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();

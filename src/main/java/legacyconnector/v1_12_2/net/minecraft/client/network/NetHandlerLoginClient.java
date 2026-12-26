@@ -29,7 +29,7 @@ public class NetHandlerLoginClient implements INetHandler {
     }
 
     /** Apart: a server may look at this class, and the screens are client classes. */
-    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private static final class Client {
         static void show(GuiScreen previousGuiScreen, ITextComponent reason) {
             var game = net.minecraft.client.Minecraft.getInstance();

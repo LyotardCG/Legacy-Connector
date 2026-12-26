@@ -8,7 +8,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
+import net.minecraftforge.event.entity.player.PlayerRespawnPositionEvent;
 
 /**
  * A respawn a mod asks for itself (1.7.10 {@code ServerConfigurationManager.respawnPlayer}, 1.12.2 {@code PlayerList.recreatePlayerEntity}): the player

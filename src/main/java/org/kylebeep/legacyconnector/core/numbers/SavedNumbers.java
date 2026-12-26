@@ -97,7 +97,7 @@ public final class SavedNumbers {
 
     private static Map<String, String> loadedMods() {
         Map<String, String> out = new LinkedHashMap<>();
-        for (var mod : net.neoforged.fml.ModList.get().getMods()) out.put(mod.getModId(), mod.getVersion().toString());
+        for (var mod : net.minecraftforge.fml.ModList.get().getMods()) out.put(mod.getModId(), mod.getVersion().toString());
         return out;
     }
 
@@ -157,7 +157,7 @@ public final class SavedNumbers {
     private static void keep(CompoundTag root, Path levelDat) {
         if (!Files.isRegularFile(levelDat)) return;
         try {
-            CompoundTag before = NbtIo.readCompressed(levelDat, NbtAccounter.unlimitedHeap());
+            CompoundTag before = NbtIo.readCompressed(levelDat, NbtAccounter.UNLIMITED);
             for (String key : before.getAllKeys()) if (key.startsWith(KEY)) root.put(key, before.get(key));
         } catch (IOException | RuntimeException e) {
             LOG.error("The numbers of old blocks and items in {} cannot be read and are lost", levelDat, e);

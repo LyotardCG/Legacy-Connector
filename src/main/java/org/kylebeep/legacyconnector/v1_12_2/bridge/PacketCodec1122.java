@@ -8,8 +8,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamDecoder;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.network.connection.ConnectionType;
 
 /** What the 1.12.2 packets need to describe themselves as modern ones: packets without a public constructor and the client's current state. */
 public final class PacketCodec1122 {

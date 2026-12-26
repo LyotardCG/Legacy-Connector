@@ -26,7 +26,7 @@ public final class SpawnAgain {
         List<Packet<? super ClientGamePacketListener>> parts = new ArrayList<>();
         var type = entity.getType();
         new ServerEntity(level, entity, type.updateInterval(), type.trackDeltas(), p -> {})
-                .sendPairingData(player, new net.neoforged.neoforge.network.bundle.PacketAndPayloadAcceptor<ClientGamePacketListener>(parts::add));
+                .sendPairingData(player, new net.minecraftforge.network.bundle.PacketAndPayloadAcceptor<ClientGamePacketListener>(parts::add));
         return new ClientboundBundlePacket(parts);
     }
 }

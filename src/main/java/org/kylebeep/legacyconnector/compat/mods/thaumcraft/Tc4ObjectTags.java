@@ -12,9 +12,9 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +41,7 @@ public final class Tc4ObjectTags {
 
     public static void install() {
         // after the layer's own listeners: the ore dictionary answers with the new tags by then
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (TagsUpdatedEvent e) -> tagsBound());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (TagsUpdatedEvent e) -> tagsBound());
     }
 
     private static synchronized void tagsBound() {

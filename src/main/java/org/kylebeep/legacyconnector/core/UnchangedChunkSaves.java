@@ -7,10 +7,10 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.ImposterProtoChunk;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.ChunkDataEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ChunkDataEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent;
 
 /**
  * Chunks the old games saved though nothing in them had changed. Up to 1.12.2 a chunk was always saved when it was unloaded, and one with an entity in it
@@ -34,11 +34,11 @@ public final class UnchangedChunkSaves {
         listening = true;
         if (ticking) return;
         ticking = true;
-        NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> {
             if (e.getLevel() instanceof ServerLevel level && level.getServer().getTickCount() % EVERY == 0) mark(level);
         });
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, UnchangedChunkSaves::saves);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ChunkDataEvent.Save e) -> SAVED.remove());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, UnchangedChunkSaves::saves);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, (ChunkDataEvent.Save e) -> SAVED.remove());
     }
 
     static void saves(ChunkDataEvent.Save event) {

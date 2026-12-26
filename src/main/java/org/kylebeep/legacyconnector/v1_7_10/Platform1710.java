@@ -517,7 +517,6 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylebeep.legacyconnector.core.ArrivalUnstick.register();
         org.kylebeep.legacyconnector.core.FarChunks.install();
         org.kylebeep.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
-        org.kylebeep.legacyconnector.compat.backport.BackportBoxes.register();
         org.kylebeep.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();
         LOG.info("1.7.10: {} block(s), {} item(s), {} recipe(s) translated", adapters.size(),
                 org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.modItems().size(), org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge.count());

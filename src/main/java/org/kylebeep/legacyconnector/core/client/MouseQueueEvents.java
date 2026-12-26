@@ -3,19 +3,19 @@ package org.kylebeep.legacyconnector.core.client;
 import legacyconnector.v1_7_10.org.lwjgl.input.Mouse;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.client.ClientHooks;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.client.ClientHooks;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 /** Fills {@link MouseQueue#GAME} from the game's screen events and hands waiting events to the open screen the way the game does. */
 public final class MouseQueueEvents {
     private MouseQueueEvents() {}
 
     public static void register() {
-        var bus = NeoForge.EVENT_BUS;
+        var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseButtonPressed.Pre e) -> {
             double x = e.getMouseX(), y = e.getMouseY();
             int button = e.getButton();
@@ -34,7 +34,7 @@ public final class MouseQueueEvents {
             }, "mouseReleased event handler")) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseScrolled.Pre e) -> {
-            double x = e.getMouseX(), y = e.getMouseY(), dx = e.getScrollDeltaX(), dy = e.getScrollDeltaY();
+            double x = e.getMouseX(), y = e.getMouseY(), dx = e.getScrollDeltaX(), dy = e.getScrollDelta();
             int wheel = (int) Math.round(dy * 120.0D);
             if (wheel == 0) return;
             if (arrived(-1, false, wheel, screen -> {

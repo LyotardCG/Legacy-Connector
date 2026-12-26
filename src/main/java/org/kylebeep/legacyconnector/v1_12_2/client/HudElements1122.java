@@ -16,7 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.minecraftforge.client.gui.VanillaGuiLayers;
 import org.kylebeep.legacyconnector.util.OwnMethods;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 

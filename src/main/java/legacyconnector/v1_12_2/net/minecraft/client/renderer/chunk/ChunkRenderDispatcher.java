@@ -8,7 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.RegionRenderCacheBu
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.chunk.RenderRegionCache;
-import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import org.kylebeep.legacyconnector.v1_12_2.client.Fields1122;
 
 /**
@@ -56,20 +56,20 @@ public class ChunkRenderDispatcher {
         }
     }
 
-    private static SectionRenderDispatcher modern() {
+    private static ChunkRenderDispatcher modern() {
         Minecraft mc = Minecraft.getInstance();
         return mc == null || mc.levelRenderer == null ? null : mc.levelRenderer.getSectionRenderDispatcher();
     }
 
     @SuppressWarnings("unchecked")
     private static Runnable nextUpload() {
-        SectionRenderDispatcher d = modern();
-        var uploads = d == null ? null : (Queue<Runnable>) Fields1122.get(SectionRenderDispatcher.class, d, "toUpload");
+        ChunkRenderDispatcher d = modern();
+        var uploads = d == null ? null : (Queue<Runnable>) Fields1122.get(ChunkRenderDispatcher.class, d, "toUpload");
         return uploads == null ? null : uploads.poll();
     }
 
     public String getDebugInfo() {
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         return d == null ? "pC: 000, single-threaded" : d.getStats();
     }
 
@@ -115,14 +115,14 @@ public class ChunkRenderDispatcher {
             }
         }
         var section = chunkRenderer.mcc$section();
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         if (section == null || d == null) return updateChunkNow(chunkRenderer);
         mcc$rebuild(section, d);
         return true;
     }
 
     /** Queues a build. It reads the world on the render thread first (NeoForge's model data belongs to it), so another thread hands it over. */
-    private static void mcc$rebuild(SectionRenderDispatcher.RenderSection section, SectionRenderDispatcher d) {
+    private static void mcc$rebuild(ChunkRenderDispatcher.RenderChunk section, ChunkRenderDispatcher d) {
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) section.rebuildSectionAsync(d, new RenderRegionCache());
         else Minecraft.getInstance().execute(() -> section.rebuildSectionAsync(d, new RenderRegionCache()));
     }
@@ -141,7 +141,7 @@ public class ChunkRenderDispatcher {
             return true;
         }
         var section = chunkRenderer.mcc$section();
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         if (section == null || d == null) {
             chunkRenderer.mcc$takenForCompile(); // a chunk a mod made itself is compiled when it is drawn
             return true;
@@ -213,7 +213,7 @@ public class ChunkRenderDispatcher {
 
     boolean mcc$resort(RenderChunk chunk) {
         var section = chunk.mcc$section();
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         if (section == null || d == null) return true;
         if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return section.resortTransparency(RenderType.translucent(), d);
         Minecraft.getInstance().execute(() -> section.resortTransparency(RenderType.translucent(), d));
@@ -232,12 +232,12 @@ public class ChunkRenderDispatcher {
     }
 
     public boolean hasNoChunkUpdates() {
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         return mcc$queue().isEmpty() && mcc$uploads.isEmpty() && (d == null || d.isQueueEmpty());
     }
 
     public boolean hasNoFreeRenderBuilders() {
-        SectionRenderDispatcher d = modern();
+        ChunkRenderDispatcher d = modern();
         return d != null && d.getFreeBufferCount() == 0;
     }
 

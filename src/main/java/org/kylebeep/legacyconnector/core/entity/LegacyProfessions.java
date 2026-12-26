@@ -9,8 +9,8 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,8 +42,8 @@ public final class LegacyProfessions {
         ALL.put(profession, new Entry(key, skin, zombieSkin));
         if (registered) return;
         registered = true;
-        NeoForge.EVENT_BUS.addListener(LegacyProfessions::onJoin);
-        NeoForge.EVENT_BUS.addListener(LegacyProfessions::onVillagerTick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyProfessions::onJoin);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(LegacyProfessions::onVillagerTick);
         GeneratedPack.addContributor(LegacyProfessions::contribute);
     }
 
@@ -72,7 +72,7 @@ public final class LegacyProfessions {
      * A villager of a legacy profession has no job site to work at (legacy professions had none), so vanilla's "go to work and restock" never runs
      * and the offers stayed used up for good: its trades are restocked twice a day, as at a job site. Villagers of vanilla professions keep their own schedule.
      */
-    private static void onVillagerTick(net.neoforged.neoforge.event.tick.EntityTickEvent.Post event) {
+    private static void onVillagerTick(org.kylebeep.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Post event) {
         if (ALL.isEmpty() || !(event.getEntity() instanceof Villager villager) || villager.level().isClientSide() || villager.tickCount % 100 != 7) return;
         VillagerProfession profession = villager.getVillagerData().getProfession();
         if (profession == VillagerProfession.NONE || !ALL.containsKey(profession) || villager.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.JOB_SITE)) return;

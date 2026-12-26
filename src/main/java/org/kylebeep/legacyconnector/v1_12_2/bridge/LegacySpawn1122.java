@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import org.kylebeep.legacyconnector.core.worldgen.LegacySearches;
 import org.kylebeep.legacyconnector.v1_12_2.dimension.SwitchGenerator1122;
 import org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122;
@@ -40,7 +40,7 @@ public final class LegacySpawn1122 {
      * {@code Dimension.findSpawn(x, z, checkValid)} for each column around the spawn in 1.13 to 1.15.
      */
     public static BlockPos playerSpot(ServerLevel level, Entity player) {
-        if (!level.getServer().isSameThread() || player instanceof net.neoforged.neoforge.common.util.FakePlayer) return null;
+        if (!level.getServer().isSameThread() || player instanceof net.minecraftforge.common.util.FakePlayer) return null;
         try {
             BlockPos spot = playerSpot1122(level, player);
             if (spot == null) spot = LegacySpawn1710.playerSpot(level, player);

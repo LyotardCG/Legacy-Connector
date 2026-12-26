@@ -1,7 +1,7 @@
 package org.kylebeep.legacyconnector.v1_12_2.entity;
 
 import java.lang.reflect.Field;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 /**
  * One private field of a game class that holds what a field of a 1.12.2 class held: the shim's {@code mcc$get$} accessors read and write it,

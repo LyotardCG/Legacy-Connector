@@ -189,7 +189,7 @@ public final class LegacySearches {
     }
 
     public static boolean isClick(net.minecraft.world.entity.player.Player player) {
-        return player instanceof net.minecraft.server.level.ServerPlayer && !(player instanceof net.neoforged.neoforge.common.util.FakePlayer);
+        return player instanceof net.minecraft.server.level.ServerPlayer && !(player instanceof net.minecraftforge.common.util.FakePlayer);
     }
 
     public static boolean inAction() {

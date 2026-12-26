@@ -23,7 +23,7 @@ import org.objectweb.asm.ClassReader;
  * ({@link #KEY}), and a mod that requires one and uses its classes is not started, with a message that names the switch.
  */
 public final class BackportMods {
-    /** {@code true} loads all of them, a comma separated list of legacy mod ids those; {@code false} (default) none. */
+    /** {@code true} loads all of them, a comma separated list of legacy mod ids those; {@code false} none. Forge 1.20.1 port: true is the default, the table compares with 1.21.1. */
     public static final String KEY = "mods.loadBackports";
     private static final String CONFIG = "config/legacyconnector.properties";
 
@@ -63,7 +63,7 @@ public final class BackportMods {
     /** Reads {@link #KEY} (called when the config is read at startup). */
     static void configure(Properties config) {
         String prop = LoaderFlags.LOAD_BACKPORTS.get();
-        String value = lower(prop != null && !prop.isBlank() ? prop : config.getProperty(KEY, "false"));
+        String value = lower(prop != null && !prop.isBlank() ? prop : config.getProperty(KEY, "true"));
         loadAll = value.equals("true");
         Set<String> ids = new HashSet<>();
         if (!loadAll && !value.equals("false")) for (String id : value.split(",")) if (!id.isBlank()) ids.add(id.trim());

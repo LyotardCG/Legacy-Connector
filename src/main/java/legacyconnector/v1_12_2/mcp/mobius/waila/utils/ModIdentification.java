@@ -16,7 +16,7 @@ public class ModIdentification {
         ModContainer legacy = findModContainer(id);
         if (id != null && !id.equalsIgnoreCase(legacy.getModId())) {
             // Forge's list held every mod; the modern mods beside the legacy ones are in NeoForge's
-            var modern = net.neoforged.fml.ModList.get();
+            var modern = net.minecraftforge.fml.ModList.get();
             var container = modern == null ? null : modern.getModContainerById(id).orElse(null);
             if (container != null) return container.getModInfo().getDisplayName();
         }

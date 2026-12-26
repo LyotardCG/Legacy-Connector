@@ -6,8 +6,8 @@ import legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect;
 import legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.PotionEvent;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
@@ -51,7 +51,7 @@ final class PotionEvents1122 {
                 event = new PotionEvent.PotionRemoveEvent(entity, effect);
             } else {
                 // posted for an effect the entity does not have too, as 1.12's removePotionEffect did
-                Potion potion = potion(e.getEffect().value());
+                Potion potion = potion(e.getEffect());
                 if (potion == null) return;
                 event = new PotionEvent.PotionRemoveEvent(entity, potion);
             }

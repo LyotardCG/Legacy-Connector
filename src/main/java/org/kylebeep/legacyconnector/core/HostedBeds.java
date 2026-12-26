@@ -11,10 +11,10 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.player.CanPlayerSleepEvent;
+import net.minecraftforge.event.entity.player.PlayerWakeUpEvent;
 
 /**
  * Beds of 1.7.10 and 1.12.2 mods. Their blocks answer NeoForge's {@code isBed}, but have no modern {@code FACING} property (the direction is in the

@@ -41,7 +41,7 @@ public final class DrawStats {
     /** Every rendered frame. */
     public static void install() {
         if (!ON) return;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent.Post e) -> {
             String line = LIVE.frame(System.nanoTime(), INTERVAL_NS);
             if (line != null) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").info(line);
         });

@@ -13,12 +13,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityAttributeModificationEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 /**
  * An entity's hitbox width, hitbox height and eye height as attributes of every living entity: factors of its own size, 1 by default (what Pehkui's
@@ -34,8 +34,8 @@ public final class SizeAttributes {
     static final DeferredHolder<Attribute, Attribute> HEIGHT = attribute("hitbox_height");
     static final DeferredHolder<Attribute, Attribute> EYE_HEIGHT = attribute("eye_height");
     /** A legacy size that a pose changes in proportion, and one that is the same in every pose ({@link LegacyEntitySizes}). */
-    private static final ResourceLocation BY_POSE = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_size");
-    private static final ResourceLocation ABSOLUTE = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_size_absolute");
+    private static final ResourceLocation BY_POSE = new ResourceLocation("legacyconnector", "legacy_size");
+    private static final ResourceLocation ABSOLUTE = new ResourceLocation("legacyconnector", "legacy_size_absolute");
 
     /** An entity's size by its attributes; 0: that one is not changed. */
     record Size(float width, float height, float eyeHeight, boolean absolute) {}
@@ -56,7 +56,7 @@ public final class SizeAttributes {
         LegacyEntitySizes.install();
         // Back from the End the server's new player has no modifiers (ServerPlayer.restoreFrom takes over the base values only), but the client's new one
         // keeps the old one's (ClientPacketListener.handleRespawn): it would stay a giant that the server no longer knows.
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent event) -> {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             AttributeMap attributes = player.getAttributes();
             player.connection.send(new ClientboundUpdateAttributesPacket(player.getId(),
@@ -90,7 +90,7 @@ public final class SizeAttributes {
         AttributeInstance instance = attributes.getInstance(attribute);
         AttributeModifier now = instance.getModifier(id);
         if (now == null || now.amount() != factor - 1.0) {
-            instance.addOrUpdateTransientModifier(new AttributeModifier(id, factor - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            instance.addOrUpdateTransientModifier(new AttributeModifier(id, factor - 1.0, AttributeModifier.Operation.MULTIPLY_TOTAL));
         }
     }
 

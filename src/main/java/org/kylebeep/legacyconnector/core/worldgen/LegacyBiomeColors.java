@@ -146,9 +146,9 @@ public final class LegacyBiomeColors {
         }
 
         private static synchronized ResourceLocation read(Biome biome) {
-            var running = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            var running = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             Registry<Biome> server = running == null ? null : running.registryAccess().registry(Registries.BIOME).orElse(null);
-            Registry<Biome> client = net.neoforged.fml.loading.FMLEnvironment.dist.isClient() ? ClientSide.biomes() : null;
+            Registry<Biome> client = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() ? ClientSide.biomes() : null;
             Known now = known;
             if (server != now.server || client != now.client) {
                 Map<Biome, ResourceLocation> ids = new IdentityHashMap<>();

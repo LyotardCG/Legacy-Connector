@@ -67,14 +67,14 @@ public final class EntityKinds {
             made(fresh);
             then.accept(fresh);
         } else if (old.level() instanceof ServerLevel level) {
-            if (old.isAddedToLevel()) {
+            if (old.isAddedToWorld()) {
                 convert(mob, type, then);
                 return;
             }
             PENDING.put(old, new Change(type, then));
             level.getServer().tell(new TickTask(level.getServer().getTickCount(), () -> {
                 Change c = PENDING.remove(old);
-                if (c == null || !old.isAddedToLevel() || old.isRemoved()) return;
+                if (c == null || !old.isAddedToWorld() || old.isRemoved()) return;
                 if (old.getType() == c.type) c.then.accept(old);
                 else convert(mob, c.type, c.then);
             }));

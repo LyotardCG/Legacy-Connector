@@ -19,12 +19,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.common.crafting.ICustomIngredient;
-import net.neoforged.neoforge.common.crafting.IngredientType;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraftforge.common.crafting.ICustomIngredient;
+import net.minecraftforge.common.crafting.IngredientType;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * {@code legacyconnector:script}: an ingredient of a legacy script that a plain item or tag cannot say. {@code base}: the ingredient it
@@ -37,7 +37,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  */
 public record ScriptIngredient(Optional<Ingredient> base, Optional<ResourceLocation> fluid, int amount, int minDamage, int maxDamage,
                                Optional<String> nbt, java.util.List<String> conditions) implements ICustomIngredient {
-    public static final MapCodec<ScriptIngredient> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<ScriptIngredient> CODEC = RecordCodecBuilder.create(i -> i.group(
             Ingredient.CODEC_NONEMPTY.optionalFieldOf("base").forGetter(ScriptIngredient::base),
             ResourceLocation.CODEC.optionalFieldOf("fluid").forGetter(ScriptIngredient::fluid),
             Codec.INT.optionalFieldOf("amount", 1).forGetter(ScriptIngredient::amount),

@@ -71,28 +71,13 @@ final class WidenedStandInTests1201 {
             if (m.desc.contains(type)) return false;
             if (m.instructions != null) {
                 for (AbstractInsnNode in : m.instructions) {
-                    switch (in) {
-                        case TypeInsnNode t when t.desc.contains(standIn) && t.getOpcode() != Opcodes.CHECKCAST && t.getOpcode() != Opcodes.INSTANCEOF -> {
-                            return false;
-                        }
-                        case FieldInsnNode f when f.desc.contains(type) || f.owner.equals(standIn) && (f.getOpcode() == Opcodes.GETSTATIC || own.contains(f.name)) -> {
-                            return false;
-                        }
-                        case MethodInsnNode c when c.desc.contains(type) || c.owner.equals(standIn) && (c.getOpcode() != Opcodes.INVOKEVIRTUAL || own.contains(c.name)) -> {
-                            return false;
-                        }
-                        case InvokeDynamicInsnNode d when d.desc.contains(type) || Arrays.toString(d.bsmArgs).contains(standIn) -> {
-                            return false;
-                        }
-                        case LdcInsnNode ldc when ldc.cst instanceof Type t && t.getDescriptor().contains(type) -> {
-                            return false;
-                        }
-                        case MultiANewArrayInsnNode a when a.desc.contains(type) -> {
-                            return false;
-                        }
-                        default -> {
-                        }
-                    }
+                    // Forge 1.20.1 port: Java 17 has no pattern switch
+                    if (in instanceof TypeInsnNode t && (t.desc.contains(standIn) && t.getOpcode() != Opcodes.CHECKCAST && t.getOpcode() != Opcodes.INSTANCEOF)) return false;
+                    if (in instanceof FieldInsnNode f && (f.desc.contains(type) || f.owner.equals(standIn) && (f.getOpcode() == Opcodes.GETSTATIC || own.contains(f.name)))) return false;
+                    if (in instanceof MethodInsnNode c && (c.desc.contains(type) || c.owner.equals(standIn) && (c.getOpcode() != Opcodes.INVOKEVIRTUAL || own.contains(c.name)))) return false;
+                    if (in instanceof InvokeDynamicInsnNode d && (d.desc.contains(type) || Arrays.toString(d.bsmArgs).contains(standIn))) return false;
+                    if (in instanceof LdcInsnNode ldc && (ldc.cst instanceof Type t && t.getDescriptor().contains(type))) return false;
+                    if (in instanceof MultiANewArrayInsnNode a && (a.desc.contains(type))) return false;
                 }
             }
         }

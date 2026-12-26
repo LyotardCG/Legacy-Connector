@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
@@ -224,13 +224,13 @@ final class Content1122 {
         return new Source() {
             @Override
             public net.minecraft.world.item.ItemStack stack(String name) {
-                return BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id, name))
+                return BuiltInRegistries.ITEM.getOptional(new net.minecraft.resources.ResourceLocation(id, name))
                         .map(net.minecraft.world.item.ItemStack::new).orElse(net.minecraft.world.item.ItemStack.EMPTY);
             }
 
             @Override
             public BlockState state(String name) {
-                return BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(id, name))
+                return BuiltInRegistries.BLOCK.getOptional(new net.minecraft.resources.ResourceLocation(id, name))
                         .map(net.minecraft.world.level.block.Block::defaultBlockState).orElse(null);
             }
         };

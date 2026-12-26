@@ -20,7 +20,7 @@ public final class MapIcons1122 {
     /** By marker number; 1.8 had the first seven. */
     static final List<String> ICONS = List.of("player", "frame", "red_marker", "blue_marker", "target_x", "target_point", "player_off_map",
             "player_off_limits", "woodland_mansion", "ocean_monument");
-    private static final ResourceLocation SHEET = ResourceLocation.withDefaultNamespace("textures/map/legacy/map_icons_4x4.png");
+    private static final ResourceLocation SHEET = new ResourceLocation("textures/map/legacy/map_icons_4x4.png");
     private static boolean done;
 
     private MapIcons1122() {
@@ -44,7 +44,7 @@ public final class MapIcons1122 {
         try {
             int cell = 8;
             for (int i = 0; i < icons.length; i++) {
-                var file = resources.getResource(ResourceLocation.withDefaultNamespace("textures/map/decorations/" + ICONS.get(i) + ".png"));
+                var file = resources.getResource(new ResourceLocation("textures/map/decorations/" + ICONS.get(i) + ".png"));
                 if (file.isEmpty()) continue;
                 try (InputStream in = file.get().open()) {
                     icons[i] = NativeImage.read(in);

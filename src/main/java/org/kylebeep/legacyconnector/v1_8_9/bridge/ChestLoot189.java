@@ -10,8 +10,8 @@ import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunct
 import net.minecraft.world.level.storage.loot.functions.SetComponentsFunction;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.LootTableLoadEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.LootTableLoadEvent;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

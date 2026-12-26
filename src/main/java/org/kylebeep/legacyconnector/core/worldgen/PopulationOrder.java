@@ -15,13 +15,13 @@ import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkDependencies;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkStep;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.attachment.AttachmentType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Populates the chunks of a dimension a 1.12.2 or 1.7.10 mod makes in the order its game did, where the land allows it.
@@ -139,7 +139,7 @@ public final class PopulationOrder {
                 PASSED_OVER.incrementAndGet();
                 continue;
             }
-            if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FEATURES) || done(chunk)) continue;
+            if (chunk.getStatus().isOrAfter(ChunkStatus.FEATURES) || done(chunk)) continue;
             if (neighboursStand(region, p.x, p.z)) out.add(chunk);
             else PASSED_OVER.incrementAndGet();
         }
@@ -203,7 +203,7 @@ public final class PopulationOrder {
         if (region.getCenter().getChessboardDistance(x, z) >= region.generatingStep.directDependencies().size()) return null;
         try {
             var holder = region.cache.get(x, z);
-            return holder == null ? null : holder.getChunkIfPresentUnchecked(ChunkStatus.CARVERS);
+            return holder == null ? null : holder.getFutureIfPresentUnchecked(ChunkStatus.CARVERS).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
         } catch (RuntimeException e) {
             return null;
         }

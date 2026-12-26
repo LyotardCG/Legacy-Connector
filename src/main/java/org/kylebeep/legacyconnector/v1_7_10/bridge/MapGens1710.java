@@ -100,7 +100,7 @@ public final class MapGens1710 {
             if (held != null && held.level.get() == level) return held.generators;
             if (!listening) {
                 listening = true;
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> {
                     HELD.clear();
                     PLACED.clear();
                 });

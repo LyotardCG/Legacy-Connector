@@ -9,9 +9,9 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.common.MinecraftForge;
 import org.joml.Matrix4f;
 
 /**
@@ -62,7 +62,7 @@ public final class SecondPasses {
     public static void add(Entity entity, PoseStack pose, Pass pass) {
         if (!installed) {
             installed = true; // the first frame goes without
-            NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SecondPasses::onStage);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, SecondPasses::onStage);
         }
         COLLECTOR.add(entity, pose, RenderSystem.getModelViewMatrix(), pass);
     }

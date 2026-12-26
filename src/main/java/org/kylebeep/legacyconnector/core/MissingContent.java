@@ -11,7 +11,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import org.kylebeep.legacyconnector.compat.backport.BackportWorlds;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.MissingMappings1201;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -183,7 +182,6 @@ public final class MissingContent {
     public static void onLevelRead(CompoundTag root) {
         try {
             if (!org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.active()) MissingMappings1201.clear();
-            BackportWorlds.opened(root.getCompound(KEY));
             read(root.getCompound(KEY), lanes());
         } catch (Throwable t) {
             LOG.error("Reading the legacy names of the world failed; renamed content is not remapped", t);
@@ -193,7 +191,6 @@ public final class MissingContent {
     public static void onLevelWrite(CompoundTag root) {
         try {
             CompoundTag out = write(lanes());
-            BackportWorlds.saved(out);
             if (!out.isEmpty()) root.put(KEY, out);
         } catch (Throwable t) {
             LOG.error("Writing the legacy names of the world failed", t);
@@ -209,7 +206,7 @@ public final class MissingContent {
     public static void alias(Registry<?> registry, ResourceLocation from, ResourceLocation to) {
         if (from.equals(to) || registry.containsKey(from) || !registry.containsKey(registry.resolve(to))) return;
         try {
-            registry.addAlias(from, to);
+            org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(registry, from, to);
         } catch (IllegalArgumentException e) {
             LOG.debug("Alias {} -> {} of {} not added: {}", from, to, registry.key().location(), e.getMessage());
         }
@@ -406,8 +403,6 @@ public final class MissingContent {
                     others.put(m, list.getCompound(i));
                 }
             }
-            int copies = version.equals("1.7.10") ? takeBackports(missing, gone) : 0;
-            if (copies > 0) LOG.info("{} name(s) of this world are the game's own blocks and items now (mods.disableBackportCopies)", copies);
             if (renamed > 0) LOG.info("{} saved id(s) of this world's {} mods have another name now", renamed, version);
             if (missing.isEmpty()) return;
             if (lane != null) lane.ask(missing);
@@ -491,21 +486,6 @@ public final class MissingContent {
         lane.collect((kind, modern, name, meta) -> {
             if (kind.registry.containsKey(modern)) into.get(kind).computeIfAbsent(name, k -> new java.util.HashMap<>()).putIfAbsent(meta, modern);
         });
-    }
-
-    /** Copies of the game's content that are switched off now: aliases to the game's, without asking the mods. */
-    private static int takeBackports(List<Missing> missing, Map<Missing, List<Saved>> gone) {
-        int before = missing.size();
-        missing.removeIf(m -> {
-            if (m.kind != Kind.BLOCK && m.kind != Kind.ITEM) return false;
-            boolean done = false;
-            for (Saved s : gone.get(m)) {
-                ResourceLocation to = BackportWorlds.idOf(m.kind == Kind.BLOCK, m.name, s.meta());
-                done |= to != null && alias(m.kind, s.modern(), to);
-            }
-            return done;
-        });
-        return before - missing.size();
     }
 
     private static String nameOf(CompoundTag saved) {

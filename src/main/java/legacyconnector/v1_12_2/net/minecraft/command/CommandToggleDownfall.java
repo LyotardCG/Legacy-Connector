@@ -10,7 +10,7 @@ public class CommandToggleDownfall extends ServerCommandDelegate {
 
     /** Rain on or off in every world. */
     protected void toggleRainfall(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
-        var m = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (m == null) return;
         var data = m.getWorldData().overworldData();
         data.setRaining(!data.isRaining());
@@ -19,7 +19,7 @@ public class CommandToggleDownfall extends ServerCommandDelegate {
     /** The game has no such command any more: its {@code /weather} with the other weather. */
     @Override
     public String mcc$line(String[] args) {
-        var m = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         return m != null && m.getWorldData().overworldData().isRaining() ? "weather clear" : "weather rain";
     }
 }

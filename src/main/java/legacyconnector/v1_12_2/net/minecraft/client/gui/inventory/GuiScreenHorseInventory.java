@@ -65,7 +65,7 @@ public class GuiScreenHorseInventory extends GuiContainer {
     }
 
     private static net.minecraft.resources.ResourceLocation sprite(String name) {
-        return net.minecraft.resources.ResourceLocation.withDefaultNamespace("container/horse/" + name);
+        return new net.minecraft.resources.ResourceLocation("container/horse/" + name);
     }
 
     @Override

@@ -52,7 +52,7 @@ final class FormerKeys1122 {
 
     /** A mod registers a dimension while a world runs (or registers one again that it kept from the last world). */
     static void registered(int id) {
-        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null || server.getTickCount() >= STARTUP_TICKS) return;
         synchronized (PENDING) {
             PENDING.add(id);
@@ -81,7 +81,7 @@ final class FormerKeys1122 {
     private static void resolve() {
         synchronized (PENDING) {
             if (PENDING.isEmpty()) return;
-            MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             if (server == null) return;
             List<Entry> entries = new java.util.ArrayList<>();
             for (int id : List.copyOf(PENDING)) {
@@ -118,7 +118,7 @@ final class FormerKeys1122 {
                 continue;
             }
             // (the folder of the numbered key, legacyconnector:dim_<id>, is still used in place: DimensionStorageFolderMixin)
-            if (Files.isDirectory(folder(world, ResourceLocation.fromNamespaceAndPath("legacyconnector", "dim_" + e.id())))) continue;
+            if (Files.isDirectory(folder(world, new ResourceLocation("legacyconnector", "dim_" + e.id())))) continue;
             for (ResourceLocation plain : e.plain()) {
                 Path old = folder(world, plain);
                 if (plain.equals(e.key()) || taken.test(plain) || !Files.isDirectory(old)) continue;

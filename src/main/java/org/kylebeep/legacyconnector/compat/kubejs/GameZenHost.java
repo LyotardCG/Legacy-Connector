@@ -14,7 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.kylebeep.legacyconnector.core.scripts.ScriptRecipeJson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +53,7 @@ final class GameZenHost implements ZenHost {
             // no legacy ore dictionary of that version: the tag below
         }
         try {
-            var tag = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, ResourceLocation.parse(oreTag(ore))));
+            var tag = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, new ResourceLocation(oreTag(ore))));
             tag.ifPresent(set -> set.forEach(h -> ids.add(BuiltInRegistries.ITEM.getKey(h.value()).toString())));
         } catch (RuntimeException e) {
             // tags not bound yet
@@ -67,7 +67,7 @@ final class GameZenHost implements ZenHost {
     public Object itemProperty(String version, String name, int meta, String property) {
         String id = modernItemId(version, name, meta);
         if (id == null) return null;
-        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+        Item item = BuiltInRegistries.ITEM.get(new ResourceLocation(id));
         if (item == Items.AIR) return null;
         ItemStack stack = new ItemStack(item);
         return switch (property) {

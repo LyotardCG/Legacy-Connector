@@ -12,9 +12,9 @@ import net.minecraft.client.Minecraft;
 public final class HudShown {
     /** The events posted from inside the HUD, with their subclasses. */
     private static final Set<String> HUD_EVENTS = Set.of(
-            "net.neoforged.neoforge.client.event.RenderGuiEvent",
-            "net.neoforged.neoforge.client.event.RenderGuiLayerEvent",
-            "net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent");
+            "net.minecraftforge.client.event.RenderGuiEvent",
+            "net.minecraftforge.client.event.RenderGuiLayerEvent",
+            "net.minecraftforge.client.event.CustomizeGuiOverlayEvent");
 
     private HudShown() {}
 

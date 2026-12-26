@@ -11,7 +11,7 @@ import legacyconnector.v1_12_2.mezz.jei.input.ClickedIngredient;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.ingredients.IIngredientType;
 import mezz.jei.api.ingredients.ITypedIngredient;
-import mezz.jei.api.neoforge.NeoForgeTypes;
+import mezz.jei.api.forge.ForgeTypes;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.gui.components.EditBox;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122;
@@ -50,14 +50,14 @@ public final class Jei1122Overlay {
     /** What the function finds first among the ingredient types legacy mods know, as they know it. */
     static Object firstOf(Function<IIngredientType<?>, Object> find) {
         Object found = legacy(find.apply(VanillaTypes.ITEM_STACK));
-        if (found == null) found = legacy(find.apply(NeoForgeTypes.FLUID_STACK));
+        if (found == null) found = legacy(find.apply(ForgeTypes.FLUID_STACK));
         for (var bridged : ModIngredientTypes.all()) if (found == null) found = legacy(find.apply(bridged.type()));
         return found;
     }
 
     private static ImmutableList<Object> all(Function<IIngredientType<?>, List<?>> list) {
         var out = ImmutableList.builder();
-        List<IIngredientType<?>> types = new java.util.ArrayList<>(List.of(VanillaTypes.ITEM_STACK, NeoForgeTypes.FLUID_STACK));
+        List<IIngredientType<?>> types = new java.util.ArrayList<>(List.of(VanillaTypes.ITEM_STACK, ForgeTypes.FLUID_STACK));
         for (var bridged : ModIngredientTypes.all()) types.add(bridged.type());
         for (var type : types) {
             for (Object modern : list.apply(type)) {
@@ -88,7 +88,7 @@ public final class Jei1122Overlay {
         try {
             var visibility = rt.getJeiHelpers().getIngredientVisibility();
             if (ingredient instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemStack s) return visibility.isIngredientVisible(VanillaTypes.ITEM_STACK, Stacks1122.toModern(s));
-            if (ingredient instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) return visibility.isIngredientVisible(NeoForgeTypes.FLUID_STACK, FluidBridge1122.toModern(f));
+            if (ingredient instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack f) return visibility.isIngredientVisible(ForgeTypes.FLUID_STACK, FluidBridge1122.toModern(f));
             for (var bridged : ModIngredientTypes.all()) {
                 if (bridged.cls().isInstance(ingredient)) return visibility.isIngredientVisible(((ModIngredientTypes.Bridged<V>) bridged).type(), ingredient);
             }

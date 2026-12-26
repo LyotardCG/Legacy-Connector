@@ -12,7 +12,7 @@ public class CommandDefaultGameMode extends CommandGameMode {
     }
 
     protected void setDefaultGameType(legacyconnector.v1_12_2.net.minecraft.world.GameType type, legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
-        var m = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (m != null) m.setDefaultGameType(type.mcc$modern());
     }
 }

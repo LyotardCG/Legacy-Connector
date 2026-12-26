@@ -3,8 +3,8 @@ package org.kylebeep.legacyconnector.core;
 import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.neoforged.neoforge.event.level.ChunkDataEvent;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraftforge.event.level.ChunkDataEvent;
 
 /**
  * The {@code Level} tag of a chunk's data in Forge's chunk data events. Up to 1.17.1 the game kept the chunk in it, its position first of all, and mods read

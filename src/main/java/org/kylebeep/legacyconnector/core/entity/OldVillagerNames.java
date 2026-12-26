@@ -76,7 +76,7 @@ public final class OldVillagerNames {
     }
 
     private static final class Code implements Classes {
-        private final net.neoforged.neoforgespi.locating.IModFile file;
+        private final net.minecraftforge.forgespi.locating.IModFile file;
 
         Code(LegacyModRecord mod) {
             file = mod.container.getModInfo().getOwningFile().getFile();

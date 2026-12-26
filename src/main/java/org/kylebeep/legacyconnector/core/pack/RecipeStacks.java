@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.neoforged.neoforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.common.crafting.DataComponentIngredient;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext;
 import org.kylebeep.legacyconnector.core.EnchantmentLists;
 

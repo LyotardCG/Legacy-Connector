@@ -3,7 +3,7 @@ package org.kylebeep.legacyconnector.core.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.minecraftforge.client.gui.VanillaGuiLayers;
 
 /**
  * The texture a legacy HUD handler finds bound. Up to 1.19.2 the game drew hearts, armour, food, bubbles, the bars and the crosshair from
@@ -14,7 +14,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 public final class LegacyHudIcons {
     private LegacyHudIcons() {}
 
-    private static final ResourceLocation ICONS = ResourceLocation.withDefaultNamespace("textures/gui/icons.png");
+    private static final ResourceLocation ICONS = new ResourceLocation("textures/gui/icons.png");
 
     /** The layers once drawn from the sheet. Not the experience level: its number is text, which left the font bound. */
     private static final Set<ResourceLocation> LAYERS = Set.of(VanillaGuiLayers.CROSSHAIR, VanillaGuiLayers.BOSS_OVERLAY, VanillaGuiLayers.JUMP_METER,

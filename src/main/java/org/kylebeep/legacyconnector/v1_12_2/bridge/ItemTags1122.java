@@ -222,7 +222,7 @@ public final class ItemTags1122 {
                 BannerPattern pattern = BannerPattern.byHash(list.getCompound(i).getString("Pattern"));
                 if (pattern == null) continue;
                 DyeColor colour = DyeColor.byId(15 - (list.getCompound(i).getInt("Color") & 15));
-                registry.getHolder(ResourceKey.create(Registries.BANNER_PATTERN, ResourceLocation.withDefaultNamespace(pattern.getFileName())))
+                registry.getHolder(ResourceKey.create(Registries.BANNER_PATTERN, new ResourceLocation(pattern.getFileName())))
                         .ifPresent(holder -> layers.add(new BannerPatternLayers.Layer(holder, colour)));
             }
             if (layers.isEmpty() && !list.isEmpty()) return false;
@@ -332,7 +332,7 @@ public final class ItemTags1122 {
             if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")) return null;
             int key = VanillaFlattening.nearestLegacyKey(block.defaultBlockState());
             String name = key < 0 ? null : VanillaFlattening.legacyName(key >> 4);
-            return name == null ? null : ResourceLocation.parse(name).toString();
+            return name == null ? null : new ResourceLocation(name).toString();
         }
 
         private static synchronized List<Block> blocks(String name) {

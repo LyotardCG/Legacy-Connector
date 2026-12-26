@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.StatsCounter;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.network.PacketDistributor;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
 import org.slf4j.Logger;

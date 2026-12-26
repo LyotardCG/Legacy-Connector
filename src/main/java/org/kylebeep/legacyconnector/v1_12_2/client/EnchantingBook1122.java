@@ -14,7 +14,7 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** The open book of the enchanting table's screen, as the game's own screen draws it (1.12 set up a projection of its own for it). */
 public final class EnchantingBook1122 {
-    private static final ResourceLocation TEXTURE = ResourceLocation.withDefaultNamespace("textures/entity/enchanting_table_book.png");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("textures/entity/enchanting_table_book.png");
 
     private EnchantingBook1122() {}
 

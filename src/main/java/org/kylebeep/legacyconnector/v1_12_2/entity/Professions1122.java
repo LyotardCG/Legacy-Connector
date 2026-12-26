@@ -163,7 +163,7 @@ public final class Professions1122 {
     /** What the mod's own (converted) lang files say for the key, by file name. */
     private static Map<String, String> translations(String mod, String key) {
         Map<String, String> found = new TreeMap<>();
-        var info = net.neoforged.fml.ModList.get() == null ? null : net.neoforged.fml.ModList.get().getModFileById(mod);
+        var info = net.minecraftforge.fml.ModList.get() == null ? null : net.minecraftforge.fml.ModList.get().getModFileById(mod);
         var folder = info == null ? null : info.getFile().findResource("assets", mod, "lang");
         if (folder == null || !Files.isDirectory(folder)) return found;
         try (var files = Files.newDirectoryStream(folder, "*.json")) {

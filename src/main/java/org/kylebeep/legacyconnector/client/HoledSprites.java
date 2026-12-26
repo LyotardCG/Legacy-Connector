@@ -16,7 +16,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
 import net.minecraft.client.resources.model.Material;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,7 +68,7 @@ public final class HoledSprites {
     }
 
     static ResourceLocation copyName(ResourceLocation name) {
-        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, PREFIX + name.getNamespace() + "/" + name.getPath());
+        return new ResourceLocation(NAMESPACE, PREFIX + name.getNamespace() + "/" + name.getPath());
     }
 
     /** The image with no texel left that the old limit discarded; their colour stays, for the smaller versions of the texture. */

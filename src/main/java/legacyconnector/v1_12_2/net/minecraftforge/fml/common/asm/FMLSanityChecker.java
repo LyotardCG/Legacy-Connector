@@ -13,7 +13,7 @@ public class FMLSanityChecker {
     public static File fmlLocation = locate("legacyconnector", "neoforge");
 
     private static File locate(String... mods) {
-        var list = net.neoforged.fml.ModList.get();
+        var list = net.minecraftforge.fml.ModList.get();
         for (String mod : mods) {
             var file = list == null ? null : list.getModFileById(mod);
             Path path = file == null ? null : file.getFile().getFilePath();

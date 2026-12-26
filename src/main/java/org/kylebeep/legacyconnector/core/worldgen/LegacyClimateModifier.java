@@ -12,10 +12,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.biome.Biome;
-import net.neoforged.neoforge.common.world.BiomeModifier;
-import net.neoforged.neoforge.common.world.ModifiableBiomeInfo;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraftforge.common.world.BiomeModifier;
+import net.minecraftforge.common.world.ModifiableBiomeInfo;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Legacy mods changed the game's own biomes by writing their fields ({@code biome.temperature = 0.0F; biome.setEnableSnow();}: a winter mod makes the
@@ -25,7 +25,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
  */
 public record LegacyClimateModifier(HolderSet<Biome> biomes, Optional<Float> temperature, Optional<Float> downfall, Optional<Boolean> precipitation,
         Optional<Integer> waterColor) implements BiomeModifier {
-    public static final MapCodec<LegacyClimateModifier> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<LegacyClimateModifier> CODEC = RecordCodecBuilder.create(i -> i.group(
             Biome.LIST_CODEC.fieldOf("biomes").forGetter(LegacyClimateModifier::biomes),
             Codec.FLOAT.optionalFieldOf("temperature").forGetter(LegacyClimateModifier::temperature),
             Codec.FLOAT.optionalFieldOf("downfall").forGetter(LegacyClimateModifier::downfall),

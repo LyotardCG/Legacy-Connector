@@ -81,7 +81,7 @@ public final class LegacyStructureNames {
         RENAMED.forEach((old, now) -> {
             if (!structures.containsKey(now) || structures.containsKey(old)) return;
             try {
-                structures.addAlias(old, now);
+                org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(structures, old, now);
             } catch (RuntimeException e) {
                 LoggerFactory.getLogger("LegacyConnector/Structures").warn("No alias {} for the structure {}: {}", old, now, e.toString());
             }

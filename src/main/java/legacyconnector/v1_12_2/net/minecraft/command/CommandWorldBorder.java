@@ -9,7 +9,7 @@ public class CommandWorldBorder extends ServerCommandDelegate {
     }
 
     protected legacyconnector.v1_12_2.net.minecraft.world.border.WorldBorder getWorldBorder(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
-        var m = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         return legacyconnector.v1_12_2.net.minecraft.world.border.WorldBorder.mcc$of(m == null ? null : m.overworld().getWorldBorder());
     }
 }

@@ -23,9 +23,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.loading.FMLPaths;
-import net.neoforged.neoforge.registries.datamaps.builtin.FurnaceFuel;
-import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
+import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.registries.datamaps.builtin.FurnaceFuel;
+import net.minecraftforge.registries.datamaps.builtin.NeoForgeDataMaps;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.kylebeep.legacyconnector.core.scripts.LegacyScripts;
@@ -132,7 +132,7 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
                 ZenChanges quiet = zen.runQuiet(manager.contextFactory.enter());
                 applyLegacyProperties(quiet);
                 // a client's own run of the scripts: its functions draw the script tooltips and test script ingredients on this side
-                if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient())
+                if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient())
                     ScriptFunctions.client(quiet.functions.isEmpty() ? null : new ZenFunctions(zen, quiet.functions, manager.contextFactory::enter));
                 return quiet;
             });
@@ -199,7 +199,7 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
         for (ZenChanges.Recipe r : c.recipes.values()) {
             var result = event.parseJson(r.json().deepCopy(), SourceLine.of("legacy-scripts/" + r.file(), 0));
             if (result.result().isPresent()) {
-                result.result().get().id(new KubeResourceLocation(ResourceLocation.fromNamespaceAndPath(NS, "scripts/" + r.path())));
+                result.result().get().id(new KubeResourceLocation(new ResourceLocation(NS, "scripts/" + r.path())));
                 added++;
             } else {
                 LOG.warn("legacy-scripts/{}: recipe {} not added: {}", r.file(), r.path(),
@@ -225,7 +225,7 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
             var a = net.minecraft.world.item.ItemStack.CODEC.parse(ops, script).result();
             var b = net.minecraft.world.item.ItemStack.CODEC.parse(ops, recipe).result();
             if (a.isEmpty() || b.isEmpty()) return ScriptRecipeJson.SAME_COMPONENTS.test(script, recipe);
-            return net.minecraft.world.item.ItemStack.isSameItemSameComponents(a.get(), b.get());
+            return net.minecraft.world.item.ItemStack.isSameItemSameTags(a.get(), b.get());
         };
     }
 
@@ -251,10 +251,10 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
 
     private static void applyTags(TagKubeEvent event, ZenChanges c) {
         for (Map.Entry<String, Set<String>> e : c.tagAdds.entrySet()) {
-            event.add(ResourceLocation.parse(e.getKey()), e.getValue().toArray());
+            event.add(new ResourceLocation(e.getKey()), e.getValue().toArray());
         }
         for (Map.Entry<String, Set<String>> e : c.tagRemoves.entrySet()) {
-            event.remove(ResourceLocation.parse(e.getKey()), e.getValue().toArray());
+            event.remove(new ResourceLocation(e.getKey()), e.getValue().toArray());
         }
     }
 
@@ -289,13 +289,13 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
         if (modifiers.isEmpty()) return;
         JsonArray entries = new JsonArray();
         modifiers.forEach((path, json) -> {
-            generator.json(ResourceLocation.fromNamespaceAndPath(NS, "loot_modifiers/" + path), json);
+            generator.json(new ResourceLocation(NS, "loot_modifiers/" + path), json);
             entries.add(NS + ":" + path);
         });
         JsonObject global = new JsonObject();
         global.addProperty("replace", false);
         global.add("entries", entries);
-        generator.json(ResourceLocation.fromNamespaceAndPath("neoforge", "loot_modifiers/global_loot_modifiers"), global);
+        generator.json(new ResourceLocation("neoforge", "loot_modifiers/global_loot_modifiers"), global);
     }
 
     private static void applyFuels(KubeDataGenerator generator, ZenChanges c) {
@@ -303,12 +303,12 @@ public final class LegacyZenPlugin implements KubeJSPlugin {
         generator.dataMap(NeoForgeDataMaps.FURNACE_FUELS, file -> {
             for (Map.Entry<String, Integer> e : c.fuels.entrySet()) {
                 if (e.getKey().startsWith("#")) {
-                    var tag = net.minecraft.tags.TagKey.create(Registries.ITEM, ResourceLocation.parse(e.getKey().substring(1)));
+                    var tag = net.minecraft.tags.TagKey.create(Registries.ITEM, new ResourceLocation(e.getKey().substring(1)));
                     if (e.getValue() <= 0) file.removeTag(tag);
                     else file.addTag(tag, new FurnaceFuel(e.getValue()));
                     continue;
                 }
-                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(e.getKey()));
+                var item = BuiltInRegistries.ITEM.get(new ResourceLocation(e.getKey()));
                 if (item == Items.AIR) continue;
                 if (e.getValue() <= 0) file.remove(item);
                 else file.add(item, new FurnaceFuel(e.getValue()));

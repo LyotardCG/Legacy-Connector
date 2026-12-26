@@ -2,8 +2,8 @@ package org.kylebeep.legacyconnector.core.problems;
 
 import java.util.Arrays;
 import java.util.Map;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +23,7 @@ public final class StuckThreads {
 
     /** Dedicated server, at mod construction. */
     public static void watchServerStart() {
-        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> started = true);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStartedEvent e) -> started = true);
         Thread t = new Thread(StuckThreads::watch, "LegacyConnector-start-watchdog");
         t.setDaemon(true);
         t.start();

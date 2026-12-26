@@ -2,8 +2,8 @@ package org.kylebeep.legacyconnector.core;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 
 /**
  * The knockback strength legacy code gives an arrow ({@code setKnockbackStrength}, the old Punch) when that arrow is a real modern one. A modern
@@ -27,7 +27,7 @@ public final class LegacyArrowKnockback {
     /** Called by the event bridge of every version that has such arrows; the listener is added once. */
     public static void register(IEventBus bus) {
         if (!REGISTERED.compareAndSet(false, true)) return;
-        bus.addListener((LivingDamageEvent.Post e) -> {
+        bus.addListener((LivingDamageEvent e) -> {
             if (!(e.getSource().getDirectEntity() instanceof AbstractArrow arrow)) return;
             int strength = get(arrow);
             if (strength <= 0) return;

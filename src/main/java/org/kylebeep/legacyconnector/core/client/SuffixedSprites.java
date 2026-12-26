@@ -16,17 +16,17 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * added: a resource pack's maps stay out. Listed before the folder's own source, whose sprite of the same name replaces this one.
  */
 public record SuffixedSprites(String folder) implements SpriteSource {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("legacyconnector", "suffixed_sprites");
+    public static final ResourceLocation ID = new ResourceLocation("legacyconnector", "suffixed_sprites");
     private static final MapCodec<SuffixedSprites> CODEC = Codec.STRING.fieldOf("source").xmap(SuffixedSprites::new, SuffixedSprites::folder);
     private static final SpriteSourceType TYPE = new SpriteSourceType(CODEC);
     private static final String TEXTURES = "textures/", PNG = ".png";
     private static boolean listening;
 
     /** Announces the source (once, from each version's client install); the generated atlas file names it only after this ran ({@link #registered}). */
-    public static synchronized void install(net.neoforged.bus.api.IEventBus modBus) {
+    public static synchronized void install(net.minecraftforge.eventbus.api.IEventBus modBus) {
         if (listening) return;
         listening = true;
-        modBus.addListener((net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(ID, TYPE));
+        modBus.addListener((net.minecraftforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(ID, TYPE));
     }
 
     public static boolean registered() {

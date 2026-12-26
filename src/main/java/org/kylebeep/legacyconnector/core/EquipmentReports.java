@@ -30,7 +30,7 @@ public final class EquipmentReports {
         reporting = true;
         try {
             // a changed count alone is no other item to onEquipItem, but it is to the game's comparison
-            mob.onEquipItem(slot, ItemStack.isSameItemSameComponents(before, kept) ? ItemStack.EMPTY : before, kept);
+            mob.onEquipItem(slot, ItemStack.isSameItemSameTags(before, kept) ? ItemStack.EMPTY : before, kept);
         } finally {
             reporting = false;
         }

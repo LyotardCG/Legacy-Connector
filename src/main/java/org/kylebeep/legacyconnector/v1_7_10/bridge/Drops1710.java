@@ -24,7 +24,7 @@ public final class Drops1710 {
                 ? EnchantmentHelper.getLootingModifier(player) : 0;
     }
 
-    static void onDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) {
+    static void onDrops(net.minecraftforge.event.entity.living.LivingDropsEvent e) {
         EventBus bus = MinecraftForge.EVENT_BUS;
         boolean player = e.getEntity() instanceof Player;
         if (!bus.mcc$hasListeners(player ? PlayerDropsEvent.class : LivingDropsEvent.class)) return;
@@ -55,7 +55,7 @@ public final class Drops1710 {
      * The roll for the rare drop: a legacy mob's own one, made while it dropped its loot. The game's mobs decide on theirs in their loot tables,
      * so they get a roll of the same range that is not tied to what they dropped; 0 when 1.7.10 rolled none.
      */
-    private static int special(net.neoforged.neoforge.event.entity.living.LivingDropsEvent e, EntityLivingBase dying, int looting) {
+    private static int special(net.minecraftforge.event.entity.living.LivingDropsEvent e, EntityLivingBase dying, int looting) {
         var modern = e.getEntity();
         if (modern instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyMobHost) return dying.mcc$specialDrop;
         if (!e.isRecentlyHit() || modern.isBaby() || !modern.level().getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) return 0;

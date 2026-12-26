@@ -107,7 +107,7 @@ public final class BackportItems {
     private static String egg(String id) {
         if (!id.startsWith("etfuturum:") || !id.endsWith("_spawn_egg")) return null;
         String mob = id.substring(0, id.length() - "_spawn_egg".length()), now = BackportEntities.id(mob);
-        return !now.equals(mob) && BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse(now + "_spawn_egg")) ? now + "_spawn_egg" : null;
+        return !now.equals(mob) && BuiltInRegistries.ITEM.containsKey(new ResourceLocation(now + "_spawn_egg")) ? now + "_spawn_egg" : null;
     }
 
     private static ResourceLocation target(String name, int damage, CompoundTag data) {
@@ -175,7 +175,7 @@ public final class BackportItems {
         if (of.customEffects().isEmpty()) return of;
         List<MobEffectInstance> shorter = new ArrayList<>();
         for (MobEffectInstance e : of.customEffects()) {
-            int duration = e.getEffect().value().isInstantenous() ? e.getDuration() : Math.max(1, e.getDuration() / (arrow ? 8 : 4));
+            int duration = e.getEffect().isInstantenous() ? e.getDuration() : Math.max(1, e.getDuration() / (arrow ? 8 : 4));
             shorter.add(new MobEffectInstance(e.getEffect(), duration, e.getAmplifier()));
         }
         return new PotionContents(of.potion(), of.customColor(), shorter);
@@ -187,7 +187,7 @@ public final class BackportItems {
         CompoundTag tag = old.mcc$modern();
         String egg = egg(tag.getString("mcc:item")); // its number is the mob's of that time
         if (egg != null) {
-            var made = new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(egg)), Math.max(1, tag.getByte("Count")));
+            var made = new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation(egg)), Math.max(1, tag.getByte("Count")));
             ItemStack out = ItemStack.mcc$wrap(made);
             if (tag.contains("tag", Tag.TAG_COMPOUND)) out.setTagCompound(new NBTTagCompound(tag.getCompound("tag").copy()));
             ItemStack.mcc$set$stackSize(out, tag.getByte("Count"));

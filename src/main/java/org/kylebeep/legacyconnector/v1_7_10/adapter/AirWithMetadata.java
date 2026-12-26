@@ -38,7 +38,7 @@ public final class AirWithMetadata extends AirBlock {
     public static void register() {
         if (block != null) return;
         AirWithMetadata made = new AirWithMetadata();
-        LegacyRegistrar.register(BuiltInRegistries.BLOCK, ResourceLocation.fromNamespaceAndPath("legacyconnector", "air_with_metadata"), (Block) made);
+        LegacyRegistrar.register(BuiltInRegistries.BLOCK, new ResourceLocation("legacyconnector", "air_with_metadata"), (Block) made);
         block = made;
     }
 

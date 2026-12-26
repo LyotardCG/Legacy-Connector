@@ -24,7 +24,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 
 /**
  * A saved chunk of the present game in the shape 1.7.10 and 1.12.2 saved it, for old mods that read region files themselves (map mods): one {@code Level}
@@ -49,8 +49,8 @@ public final class OldChunkFormat {
     /** What the present game and NeoForge write into a chunk ({@code ChunkSerializer.write}); every other tag is a mod's own. */
     private static final Set<String> TODAYS = Set.of("DataVersion", "xPos", "yPos", "zPos", "LastUpdate", "InhabitedTime", "Status", "blending_data",
             "below_zero_retrogen", "UpgradeData", "sections", "isLightOn", "block_entities", "entities", "CarvingMasks", "block_ticks", "fluid_ticks",
-            "PostProcessing", "Heightmaps", "structures", net.neoforged.neoforge.common.world.LevelChunkAuxiliaryLightManager.LIGHT_NBT_KEY,
-            net.neoforged.neoforge.attachment.AttachmentHolder.ATTACHMENTS_NBT_KEY);
+            "PostProcessing", "Heightmaps", "structures", net.minecraftforge.common.world.LevelChunkAuxiliaryLightManager.LIGHT_NBT_KEY,
+            net.minecraftforge.attachment.AttachmentHolder.ATTACHMENTS_NBT_KEY);
     private static volatile boolean told;
     /** The files a mod's change was left out of: one line in the log for each. */
     private static final Set<File> TOLD_CHANGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -82,7 +82,7 @@ public final class OldChunkFormat {
         // every chunk is a compound without a name
         if (data.length > 3 && data[0] == Tag.TAG_COMPOUND && data[1] == 0 && data[2] == 0) {
             try {
-                CompoundTag old = convert(NbtIo.read(new DataInputStream(new ByteArrayInputStream(data)), NbtAccounter.unlimitedHeap()));
+                CompoundTag old = convert(NbtIo.read(new DataInputStream(new ByteArrayInputStream(data)), NbtAccounter.UNLIMITED));
                 if (old != null) {
                     int hash = old.hashCode();
                     old.putByteArray(SAVED, data);
@@ -126,7 +126,7 @@ public final class OldChunkFormat {
         if (data.length < 4 || data[0] != Tag.TAG_COMPOUND || data[1] != 0 || data[2] != 0) return null;
         CompoundTag chunk;
         try {
-            chunk = NbtIo.read(new DataInputStream(new ByteArrayInputStream(data)), NbtAccounter.unlimitedHeap());
+            chunk = NbtIo.read(new DataInputStream(new ByteArrayInputStream(data)), NbtAccounter.UNLIMITED);
         } catch (IOException | RuntimeException e) {
             return null; // a mod's own data
         }

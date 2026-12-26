@@ -10,13 +10,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.border.BorderChangeListener;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.WorldData;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.LevelEvent;
 
 /** Adds a level to a running server, built the way {@code MinecraftServer.createLevels} builds every level but the overworld. */
 public final class RuntimeLevels {
@@ -52,7 +52,7 @@ public final class RuntimeLevels {
         overworld.getWorldBorder().addListener(new BorderChangeListener.DelegateBorderChangeListener(level.getWorldBorder()));
         server.forgeGetWorldMap().put(key, level);
         server.markWorldsDirty();
-        NeoForge.EVENT_BUS.post(new LevelEvent.Load(level));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new LevelEvent.Load(level));
         // the server set the spawn types of the levels it had when it started
         level.setSpawnSettings(server.isSpawningMonsters(), server.isSpawningAnimals());
         org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionTime1710.spawnTypes(level, server.isSpawningMonsters(), server.isSpawningAnimals());

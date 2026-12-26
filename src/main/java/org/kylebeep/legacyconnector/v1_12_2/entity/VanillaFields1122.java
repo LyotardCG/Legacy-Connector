@@ -76,7 +76,7 @@ public final class VanillaFields1122 {
     /** How long the boost of a pig lasts: a synced value of the entity, so the clients of the players around hear of it. */
     public static void setPigBoostTotal(net.minecraft.world.entity.animal.Pig pig, int ticks) {
         if (pigBoostTotal == null) {
-            pigBoostTotal = net.neoforged.fml.util.ObfuscationReflectionHelper.getPrivateValue(net.minecraft.world.entity.animal.Pig.class, null, "DATA_BOOST_TIME");
+            pigBoostTotal = net.minecraftforge.fml.util.ObfuscationReflectionHelper.getPrivateValue(net.minecraft.world.entity.animal.Pig.class, null, "DATA_BOOST_TIME");
         }
         pig.getEntityData().set(pigBoostTotal, ticks);
     }

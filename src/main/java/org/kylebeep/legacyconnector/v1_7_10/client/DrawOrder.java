@@ -65,7 +65,7 @@ final class DrawOrder {
     private static RenderType layered(Layer key) {
         RenderType base = key.base();
         RenderType made = new RenderType(base + "/legacy_layer_" + key.layer(), base.format(), base.mode(), base.bufferSize(), base.affectsCrumbling(),
-                base.sortOnUpload(), base::setupRenderState, base::clearRenderState) {};
+                base.sortOnUpload, base::setupRenderState, base::clearRenderState) {};
         IrisState.copyBatchingClass(base, made);
         IrisState.liftToBlended(made);
         return made;

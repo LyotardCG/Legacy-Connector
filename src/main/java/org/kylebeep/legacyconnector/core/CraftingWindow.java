@@ -27,7 +27,7 @@ public final class CraftingWindow {
     public static AbstractContainerMenu current() {
         AbstractContainerMenu menu = CURRENT.get();
         if (menu != null) return menu;
-        var player = net.neoforged.neoforge.common.CommonHooks.getCraftingPlayer();
+        var player = net.minecraftforge.common.CommonHooks.getCraftingPlayer();
         return player == null ? null : player.containerMenu;
     }
 }

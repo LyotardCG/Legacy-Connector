@@ -21,12 +21,12 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
  * and three offers with their level cost, drawn with the modern screen's sprites and book.
  */
 public class GuiEnchantment extends GuiContainer {
-    private static final ResourceLocation BACKGROUND = ResourceLocation.withDefaultNamespace("textures/gui/container/enchanting_table.png");
-    private static final ResourceLocation BOOK = ResourceLocation.withDefaultNamespace("textures/entity/enchanting_table_book.png");
-    private static final ResourceLocation SLOT = ResourceLocation.withDefaultNamespace("container/enchanting_table/enchantment_slot");
-    private static final ResourceLocation SLOT_HOVERED = ResourceLocation.withDefaultNamespace("container/enchanting_table/enchantment_slot_highlighted");
-    private static final ResourceLocation SLOT_DISABLED = ResourceLocation.withDefaultNamespace("container/enchanting_table/enchantment_slot_disabled");
-    private static final ResourceLocation GALACTIC = ResourceLocation.withDefaultNamespace("alt");
+    private static final ResourceLocation BACKGROUND = new ResourceLocation("textures/gui/container/enchanting_table.png");
+    private static final ResourceLocation BOOK = new ResourceLocation("textures/entity/enchanting_table_book.png");
+    private static final ResourceLocation SLOT = new ResourceLocation("container/enchanting_table/enchantment_slot");
+    private static final ResourceLocation SLOT_HOVERED = new ResourceLocation("container/enchanting_table/enchantment_slot_highlighted");
+    private static final ResourceLocation SLOT_DISABLED = new ResourceLocation("container/enchanting_table/enchantment_slot_disabled");
+    private static final ResourceLocation GALACTIC = new ResourceLocation("alt");
     private final java.util.Random random = new java.util.Random();
     private final ContainerEnchantment container;
     private final String title;

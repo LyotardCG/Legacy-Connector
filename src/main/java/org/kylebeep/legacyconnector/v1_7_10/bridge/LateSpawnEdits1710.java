@@ -14,7 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.Biome;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import org.kylebeep.legacyconnector.core.SpawnCaps;
 import org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator;
 import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts;

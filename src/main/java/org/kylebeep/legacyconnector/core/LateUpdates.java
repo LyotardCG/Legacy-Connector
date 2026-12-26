@@ -37,14 +37,14 @@ public final class LateUpdates {
         synchronized (QUEUES) {
             if (!listening) {
                 listening = true;
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.LevelTickEvent.Post e) -> {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent.Post e) -> {
                     if (e.getLevel() instanceof ServerLevel server) run(server, server.getGameTime());
                 });
                 // an update holds its level: one still waiting would keep the whole world after it closed
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload e) -> {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Unload e) -> {
                     if (e.getLevel() instanceof ServerLevel server) forget(server);
                 });
-                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e) -> forget(null));
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> forget(null));
             }
             var queue = QUEUES.computeIfAbsent(level, l -> new Queue());
             BlockPos at = pos.immutable();

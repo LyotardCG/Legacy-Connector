@@ -24,7 +24,7 @@ public final class BackportCopies {
     record Row(String id, Set<String> versions, Set<String> checked, String content) {}
 
     private static final Map<String, Row> ROWS = load();
-    private static volatile boolean disable = true;
+    private static volatile boolean disable; // Forge 1.20.1 port: the tables compare with 1.21.1, so the copies stay on and the mods of BackportMods load
     private static volatile Set<String> keep = Set.of();
 
     private BackportCopies() {}
@@ -53,7 +53,7 @@ public final class BackportCopies {
     /** Reads {@link #KEY} (called when the config is read at startup). */
     static void configure(Properties config) {
         String prop = LoaderFlags.DISABLE_BACKPORT_COPIES.get();
-        String value = (prop != null && !prop.isBlank() ? prop : config.getProperty(KEY, "true")).trim();
+        String value = (prop != null && !prop.isBlank() ? prop : config.getProperty(KEY, "false")).trim();
         disable = !value.equalsIgnoreCase("false");
         Set<String> kept = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         if (disable && !value.equalsIgnoreCase("true")) for (String s : value.split(",")) if (!s.isBlank()) kept.add(s.trim());

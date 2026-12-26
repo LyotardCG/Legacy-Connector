@@ -4,8 +4,8 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * Client, main thread: tile entities whose block is still to be drawn again for a description packet. One that is described all the time redraws its chunk
@@ -32,7 +32,7 @@ public final class DescriptionRedraw {
     public static void later(BlockEntity tile, long last) {
         if (!listening) {
             listening = true;
-            NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> settle());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ClientTickEvent.Post.class, e -> settle());
         }
         WAITING.putIfAbsent(tile, last);
     }

@@ -28,7 +28,7 @@ public class GuiButtonMerchant extends GuiButton {
         if (gui == null) return;
         String arrow = "recipe_book/page_" + (mirrored ? "forward" : "backward") + (enabled && over ? "_highlighted" : "");
         if (!enabled) gui.setColor(0.35F, 0.35F, 0.35F, 1.0F);
-        gui.blitSprite(ResourceLocation.withDefaultNamespace(arrow), xPosition, yPosition + 1, 12, 17);
+        gui.blitSprite(new ResourceLocation(arrow), xPosition, yPosition + 1, 12, 17);
         if (!enabled) gui.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }

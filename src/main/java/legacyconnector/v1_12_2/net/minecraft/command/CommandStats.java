@@ -16,7 +16,7 @@ public class CommandStats extends ServerCommandDelegate {
     /** The objectives a command may write. */
     protected java.util.List<String> getObjectiveNames(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
         java.util.List<String> names = new java.util.ArrayList<>();
-        var m = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (m != null) for (var o : m.getScoreboard().getObjectives()) if (!o.getCriteria().isReadOnly()) names.add(o.getName());
         return names;
     }

@@ -15,8 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.neoforged.fml.ModLoader;
-import net.neoforged.fml.ModLoadingIssue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -253,13 +251,7 @@ final class FailedStarts {
     /** The errors FML shows, each with the messages of its causes, the last cause at the end. */
     private static List<String> issues() {
         List<String> out = new ArrayList<>();
-        for (ModLoadingIssue i : ModLoader.getLoadingErrors()) {
-            StringBuilder sb = new StringBuilder(i.translationKey());
-            for (Object a : i.translationArgs()) if (!(a instanceof Throwable)) sb.append('\n').append(a);
-            Throwable t = i.cause();
-            for (int depth = 0; t != null && depth < 16; depth++, t = t.getCause()) sb.append('\n').append(t);
-            out.add(sb.toString());
-        }
+        // Forge 1.20.1 port: the Fabric lane is off (LegacyModLocator), so there is nothing to read
         return out;
     }
 

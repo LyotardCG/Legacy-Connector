@@ -6,12 +6,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.bus.api.Event;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 /**
  * The moment a screen has drawn the dark background behind itself and nothing of its own yet. Up to 1.20 Forge posted its background event there for
@@ -48,7 +48,7 @@ public final class ContainerBackgrounds {
 
     /** Adds a listener on the game bus. */
     public static void listen(EventPriority priority, Consumer<Drawn> listener) {
-        listen(NeoForge.EVENT_BUS, priority, listener);
+        listen(net.minecraftforge.common.MinecraftForge.EVENT_BUS, priority, listener);
     }
 
     static synchronized void listen(IEventBus on, EventPriority priority, Consumer<Drawn> listener) {

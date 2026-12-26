@@ -52,10 +52,10 @@ public final class BossStatusBar {
         this.fields = fields;
     }
 
-    public static void register(net.neoforged.bus.api.IEventBus game, Fields fields) {
+    public static void register(net.minecraftforge.eventbus.api.IEventBus game, Fields fields) {
         var bar = new BossStatusBar(fields);
         var bars = new Game(new UUID(0x6c656761637962L, System.identityHashCode(bar)));
-        game.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post e) -> {
+        game.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> {
             if (Minecraft.getInstance().level == null) bar.left();
             else bar.tick(bars);
         });

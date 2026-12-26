@@ -24,9 +24,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
@@ -35,7 +35,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
  */
 public final class BackportBoxes {
     static final String NAME = "etfuturum:shulker_box", UPGRADE = "etfuturum:shulker_box_upgrade";
-    private static final ResourceLocation ID = ResourceLocation.parse(NAME);
+    private static final ResourceLocation ID = new ResourceLocation(NAME);
     /** The upgrades that fit a plain box, by their damage: iron and copper ({@code ItemShulkerBoxUpgrade}), as the box's type ({@code ShulkerBoxType}). */
     private static final int[] UPGRADES = {1, 4};
 
@@ -46,7 +46,7 @@ public final class BackportBoxes {
     }
 
     private static Block block(int colour) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(BackportSwitches.box(colour)));
+        return BuiltInRegistries.BLOCK.get(new ResourceLocation(BackportSwitches.box(colour)));
     }
 
     // ------------------------------------------------------------------ saved worlds
@@ -102,7 +102,7 @@ public final class BackportBoxes {
     }
 
     public static void register() {
-        if (on()) NeoForge.EVENT_BUS.addListener(EventPriority.LOW, BackportBoxes::click);
+        if (on()) net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, BackportBoxes::click);
     }
 
     /** {@code BlockShulkerBox.onBlockActivated} for a plain box, which is the game's now: an upgrade in the hand makes it an iron or copper one. */

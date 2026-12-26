@@ -3,9 +3,9 @@ package org.kylebeep.legacyconnector.v1_12_2.entity;
 import legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityEvent;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
@@ -16,7 +16,7 @@ final class EnteringChunk1122 {
     private EnteringChunk1122() {}
 
     static void register(IEventBus game) {
-        game.addListener((net.neoforged.neoforge.event.entity.EntityEvent.EnteringSection e) -> {
+        game.addListener((net.minecraftforge.event.entity.EntityEvent.EnteringSection e) -> {
             long now = e.getPackedNewPos();
             long before = e.getPackedOldPos();
             entered(e.getEntity(), SectionPos.x(now), SectionPos.z(now), SectionPos.x(before), SectionPos.z(before));

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 
 /**
  * Entity drop changes of legacy scripts (CraftTweaker's {@code <entity:x>.clearDrops()}, {@code removeDrop}, {@code addDrop},

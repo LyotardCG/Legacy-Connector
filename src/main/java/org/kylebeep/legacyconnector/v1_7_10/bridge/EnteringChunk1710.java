@@ -4,9 +4,9 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.EntityEvent;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 
 /**
  * Forge's {@code EntityEvent.EnteringChunk} (chunk loading carts and mobs follow their entity with it). Forge posted it in {@code Chunk.addEntity}: for an
@@ -16,7 +16,7 @@ final class EnteringChunk1710 {
     private EnteringChunk1710() {}
 
     static void register(IEventBus game) {
-        game.addListener((net.neoforged.neoforge.event.entity.EntityEvent.EnteringSection e) -> {
+        game.addListener((net.minecraftforge.event.entity.EntityEvent.EnteringSection e) -> {
             long now = e.getPackedNewPos();
             long before = e.getPackedOldPos();
             entered(e.getEntity(), SectionPos.x(now), SectionPos.z(now), SectionPos.x(before), SectionPos.z(before));

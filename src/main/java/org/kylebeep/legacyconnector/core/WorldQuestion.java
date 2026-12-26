@@ -171,7 +171,7 @@ public final class WorldQuestion {
         for (LegacyModRecord m : LegacyLifecycle.failures().keySet()) if (is(m, mod) && !LegacyLifecycle.isPartlyLoaded(m)) return Why.FAILED;
         if (!mod.isEmpty()) for (LegacyPlatform p : LegacyMods.platforms()) if (LegacyMods.byLegacyId(mod, p.version()) == null && LegacyMods.presentOnDisk(mod, p.version())) return Why.FAILED;
         for (LegacyModRecord m : LegacyMods.ordered()) if (is(m, mod)) return Why.DROPPED;
-        var list = net.neoforged.fml.ModList.get();
+        var list = net.minecraftforge.fml.ModList.get();
         return list != null && list.isLoaded(mod.toLowerCase(Locale.ROOT)) ? Why.DROPPED : Why.REMOVED;
     }
 

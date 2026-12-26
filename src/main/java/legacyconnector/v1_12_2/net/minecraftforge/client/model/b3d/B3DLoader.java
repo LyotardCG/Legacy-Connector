@@ -365,7 +365,7 @@ public enum B3DLoader implements ICustomModelLoader {
         }
     }
 
-    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private static final class BakedWrapper implements IBakedModel {
         private final B3DModel.Node root;
         private final IModelState state;

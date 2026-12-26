@@ -5,7 +5,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.event.EventHooks;
+import net.minecraftforge.event.EventHooks;
 
 /**
  * What {@code EntityItem.onCollideWithPlayer} of 1.7.10 and 1.12.2 did once the mods had been asked, for the cases the game itself cannot finish:
@@ -66,7 +66,7 @@ public final class ItemPickups {
     }
 
     /** Whether the mods are asked at all: once the delay is over, for an item that is still there and that nobody refused or took already. */
-    public static boolean asks(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) {
+    public static boolean asks(net.minecraftforge.event.entity.player.ItemEntityPickupEvent.Pre e) {
         ItemEntity entity = e.getItemEntity();
         // an entity that was merged away has an empty stack; the old games never reported those, and handlers read the stack unchecked
         return !entity.hasPickUpDelay() && entity.isAlive() && !entity.getItem().isEmpty() && !e.canPickup().isFalse();

@@ -21,7 +21,7 @@ public class ForgeModIdHelper extends AbstractModIdHelper {
         var mod = legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader.instance().getIndexedModList().get(modId);
         if (mod != null) return mod.getName();
         // Forge's list held the game itself and every mod; the modern mods beside the legacy ones are in NeoForge's
-        var list = net.neoforged.fml.ModList.get();
+        var list = net.minecraftforge.fml.ModList.get();
         return list == null ? modId : list.getModContainerById(modId).map(c -> c.getModInfo().getDisplayName()).orElse(modId);
     }
 

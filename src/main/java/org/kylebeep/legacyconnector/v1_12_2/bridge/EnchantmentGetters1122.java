@@ -12,8 +12,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import org.kylebeep.legacyconnector.mixinplugin.LegacyHookTargets;
 import org.slf4j.LoggerFactory;
 
@@ -74,7 +74,7 @@ public final class EnchantmentGetters1122 {
 
     /** The looting level of an entity's kill, in loot tables. */
     public static int level(Holder<Enchantment> enchantment, LivingEntity entity, int level) {
-        if (!Hooked.LOOTING || !enchantment.is(Enchantments.LOOTING)) return level;
+        if (!Hooked.LOOTING || !enchantment.is(Enchantments.MOB_LOOTING)) return level;
         return (int) adjusted(level, change(true, entity, "looting", EnchantmentHelper::getLootingModifier), 0);
     }
 
@@ -154,12 +154,12 @@ public final class EnchantmentGetters1122 {
         if (!Hooked.FIRE_ASPECT || direct != attacker) return;
         int change = change(true, attacker, "fire_aspect", EnchantmentHelper::getFireAspectModifier);
         if (change <= 0 || !(EntityBridge1122.wrap(attacker) instanceof EntityLivingBase view)) return;
-        target.igniteForSeconds(4.0F * (EnchantmentHelper.mcc$level("fire_aspect", view) + change));
+        target.setSecondsOnFire(4.0F * (EnchantmentHelper.mcc$level("fire_aspect", view) + change));
     }
 
     static void register(IEventBus bus) {
         // 1.12.2 lit the target before the hit, so that a killed animal drops cooked meat; the after-hit effects come too late for the loot
-        bus.addListener((LivingDamageEvent.Post e) -> {
+        bus.addListener((LivingDamageEvent e) -> {
             if (e.getEntity().isDeadOrDying() && e.getSource().getEntity() instanceof LivingEntity attacker) {
                 fire(e.getEntity(), attacker, e.getSource().getDirectEntity());
             }

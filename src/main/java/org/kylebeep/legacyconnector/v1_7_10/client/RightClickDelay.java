@@ -1,8 +1,8 @@
 package org.kylebeep.legacyconnector.v1_7_10.client;
 
 import java.lang.reflect.Field;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 /** The modern client's {@code rightClickDelay}: ticks until a held right click uses the item again. */
 public final class RightClickDelay {

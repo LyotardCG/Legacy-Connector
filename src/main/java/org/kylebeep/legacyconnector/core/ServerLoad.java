@@ -27,7 +27,7 @@ final class ServerLoad {
     /** The module names of the installed mods, translated ones too, without the game, the loader and this layer. */
     static Set<String> modModules() {
         Set<String> out = new java.util.HashSet<>();
-        for (var file : net.neoforged.fml.ModList.get().getModFiles()) out.add(file.moduleName());
+        for (var file : net.minecraftforge.fml.ModList.get().getModFiles()) out.add(file.moduleName());
         out.removeAll(Set.of("minecraft", "neoforge", LAYER));
         return out;
     }
@@ -70,7 +70,7 @@ final class ServerLoad {
             String name = f.getClassName(), module = f.getModuleName();
             if (LAYER.equals(module) || name.startsWith("org.kylebeep.legacyconnector.") || name.startsWith("legacyconnector.")) return LAYER;
             if (module != null && mods.contains(module)) return module;
-            if (!name.startsWith("net.minecraft.") && !name.startsWith("net.neoforged.neoforge.")) return null;
+            if (!name.startsWith("net.minecraft.") && !name.startsWith("net.minecraftforge.")) return null;
             Matcher m = MIXIN_METHOD.matcher(f.getMethodName());
             return m.matches() && !m.group(1).equals("neoforge") ? m.group(1) : "minecraft";
         }

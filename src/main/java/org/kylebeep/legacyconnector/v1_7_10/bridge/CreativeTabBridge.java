@@ -417,7 +417,7 @@ public final class CreativeTabBridge {
 
     private static boolean safeNonEmpty(ItemStack s) {
         try {
-            if (s.mcc$count() <= 0 || s.mcc$modern().isEmpty() || org.kylebeep.legacyconnector.compat.backport.BackportBoxes.plain(s.mcc$modern())) return false;
+            if (s.mcc$count() <= 0 || s.mcc$modern().isEmpty()) return false;
             return !org.kylebeep.legacyconnector.core.LegacyLifecycle.isFailed(BuiltInRegistries.ITEM.getKey(s.mcc$modern().getItem()).getNamespace());
         } catch (RuntimeException | LinkageError e) {
             return false;

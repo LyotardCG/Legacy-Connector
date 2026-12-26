@@ -63,7 +63,7 @@ public final class LibraryNeeds {
     }
 
     private static boolean modern(String id) {
-        var mods = net.neoforged.fml.ModList.get();
+        var mods = net.minecraftforge.fml.ModList.get();
         return mods != null && mods.isLoaded(id);
     }
 }

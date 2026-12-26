@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
  * from the sprites at the old positions.
  */
 public final class LegacyBossBarSheet {
-    public static final ResourceLocation LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/bars.png");
+    public static final ResourceLocation LOCATION = new ResourceLocation("textures/gui/bars.png");
     private static final String[] ROWS = {"pink", "blue", "red", "green", "yellow", "purple", "white", null, "notched_6", "notched_10", "notched_12", "notched_20"};
     private static boolean done;
 

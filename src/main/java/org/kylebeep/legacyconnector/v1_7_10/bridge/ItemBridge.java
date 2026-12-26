@@ -621,7 +621,7 @@ public final class ItemBridge {
                 derivedBase, domain, () -> BlockBridge.ownName(item.getUnlocalizedName()), BlockBridge::idTaken, derivedBase.getPath(), name);
         index(legacyName, takeId(), item);
         MOD_ITEMS.add(item);
-        if (org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.registered(item, legacyName) || VanillaEquivalents.considerItem(item, name)) {
+        if (VanillaEquivalents.considerItem(item, name)) {
             // its stacks are the vanilla item from now on, and that vanilla item reads back as this item: drop cached answers
             LEGACY_OF_MODERN.clear();
             cacheGeneration++;
@@ -1858,8 +1858,6 @@ public final class ItemBridge {
         // the present game's shape: a mod reads the save of one of the game's entities or chests
         var present = org.kylebeep.legacyconnector.core.OldStackTags.present(nbt.mcc$modern(), org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext::provider);
         if (present != null) return present.isEmpty() ? null : ItemStack.mcc$wrap(present);
-        ItemStack copy = org.kylebeep.legacyconnector.compat.backport.BackportItems.legacy(nbt, org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext::registries);
-        if (copy != null) return copy;
         Item item = null;
         if (nbt.hasKey("mcc:legacy")) item = byName(nbt.getString("mcc:legacy"));
         // "minecraft:air": a stack of size 0 written before its item was kept (see writeLegacyNBT); the numeric id still names it
@@ -1953,8 +1951,6 @@ public final class ItemBridge {
         if (i != null) return i;
         Item ci = BY_NAME.getIgnoreCase(full);
         if (ci != null) return ci;
-        Item copy = org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.item(full); // a copy of the game's item its mod no longer registers
-        if (copy != null) return copy;
         Block b = BlockBridge.byName(full);
         if (b != null) return fromBlock(b);
         ResourceLocation rl = ResourceLocation.tryParse(full.toLowerCase(java.util.Locale.ROOT));

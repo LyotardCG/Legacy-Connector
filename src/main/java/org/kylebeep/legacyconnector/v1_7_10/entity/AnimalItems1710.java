@@ -29,7 +29,7 @@ public final class AnimalItems1710 {
     }
 
     /** The carrot on a stick spurs a mod's pig its player rides. */
-    public static void rightClick(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
+    public static void rightClick(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
         if (e.isCanceled() || e.getLevel().isClientSide() || !e.getItemStack().is(net.minecraft.world.item.Items.CARROT_ON_A_STICK)
                 || !(e.getEntity().getVehicle() instanceof LegacyMobHost host) || !(host.mcc$legacy() instanceof EntityPig)
                 || !(EntityBridge.wrap(e.getEntity()) instanceof EntityPlayer player)) return;

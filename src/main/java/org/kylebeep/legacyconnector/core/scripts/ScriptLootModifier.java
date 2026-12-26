@@ -12,11 +12,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
-import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
-import net.neoforged.neoforge.common.loot.LootModifier;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
+import net.minecraftforge.common.loot.IGlobalLootModifier;
+import net.minecraftforge.common.loot.LootModifier;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * {@code legacyconnector:script_loot}: what a legacy script changed in loot, as a global loot modifier on the tables it names. MineTweaker's
@@ -34,15 +34,15 @@ public final class ScriptLootModifier extends LootModifier {
                 Codec.FLOAT.optionalFieldOf("chance", 1f).forGetter(Drop::chance)).apply(i, Drop::new));
     }
 
-    public static final MapCodec<ScriptLootModifier> CODEC = RecordCodecBuilder.mapCodec(inst -> codecStart(inst)
+    public static final Codec<ScriptLootModifier> CODEC = RecordCodecBuilder.create(inst -> codecStart(inst)
             .and(ResourceLocation.CODEC.listOf().fieldOf("tables").forGetter(m -> m.tables))
             .and(Codec.BOOL.optionalFieldOf("clear", false).forGetter(m -> m.clear))
             .and(ResourceLocation.CODEC.listOf().optionalFieldOf("remove", List.of()).forGetter(m -> m.remove))
             .and(Drop.CODEC.listOf().optionalFieldOf("add", List.of()).forGetter(m -> m.add))
             .apply(inst, ScriptLootModifier::new));
-    public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> REGISTER =
-            DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, "legacyconnector");
-    public static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<ScriptLootModifier>> SERIALIZER =
+    public static final DeferredRegister<Codec<? extends IGlobalLootModifier>> REGISTER =
+            DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, "legacyconnector");
+    public static final RegistryObject<Codec<ScriptLootModifier>> SERIALIZER =
             REGISTER.register("script_loot", () -> CODEC);
 
     private final List<ResourceLocation> tables;
@@ -75,7 +75,7 @@ public final class ScriptLootModifier extends LootModifier {
     }
 
     @Override
-    public MapCodec<? extends IGlobalLootModifier> codec() {
+    public Codec<? extends IGlobalLootModifier> codec() {
         return CODEC;
     }
 }

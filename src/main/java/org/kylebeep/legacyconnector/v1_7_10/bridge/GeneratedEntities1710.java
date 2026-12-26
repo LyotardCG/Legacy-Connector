@@ -13,9 +13,9 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent;
 
 /**
  * What a 1.7.10 generator learns of the entities generators spawned. A generation region answers every search for entities with nothing, so a generator
@@ -112,8 +112,8 @@ public final class GeneratedEntities1710 {
     private static synchronized void install() {
         if (installed) return;
         installed = true;
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, e -> settle());
-        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ServerTickEvent.Post.class, e -> settle());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, ServerStoppedEvent.class, e -> {
             WAITING.clear(); // the next session's generators ask again
             KNOWN.clear();
         });

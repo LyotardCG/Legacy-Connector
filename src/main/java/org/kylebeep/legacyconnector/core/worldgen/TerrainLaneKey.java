@@ -137,7 +137,7 @@ public final class TerrainLaneKey {
         if (code != null) return code;
         TerrainLaneKey key = new TerrainLaneKey();
         List<String> files = new ArrayList<>();
-        for (var info : net.neoforged.fml.ModList.get().getModFiles()) {
+        for (var info : net.minecraftforge.fml.ModList.get().getModFiles()) {
             var file = info.getFile();
             Path path = file.getFilePath();
             // a development build is several folders behind one root
@@ -147,7 +147,7 @@ public final class TerrainLaneKey {
         java.util.Collections.sort(files); // the order files were found in does not matter
         key.add("loaded", files);
         files.clear();
-        Path mods = net.neoforged.fml.loading.FMLPaths.MODSDIR.get();
+        Path mods = net.minecraftforge.fml.loading.FMLPaths.MODSDIR.get();
         if (Files.isDirectory(mods)) {
             List<Path> jars;
             try (Stream<Path> all = Files.walk(mods, 4)) {
@@ -165,7 +165,7 @@ public final class TerrainLaneKey {
     public static TerrainLaneKey ofWorld(net.minecraft.server.level.ServerLevel level) throws IOException {
         var server = level.getServer();
         java.util.Set<String> modern = new java.util.HashSet<>();
-        for (var mod : net.neoforged.fml.ModList.get().getMods()) modern.add(mod.getModId());
+        for (var mod : net.minecraftforge.fml.ModList.get().getMods()) modern.add(mod.getModId());
         for (var mod : org.kylebeep.legacyconnector.core.LegacyMods.all()) {
             modern.remove(mod.legacyId.toLowerCase(Locale.ROOT));
             modern.remove(mod.container.getModId());
@@ -178,7 +178,7 @@ public final class TerrainLaneKey {
         for (var s : org.kylebeep.legacyconnector.core.flags.Flags.all()) {
             if (s.category() != org.kylebeep.legacyconnector.core.flags.Switch.Category.INTERNAL && s.nonDefaultValue() != null) key.add(s.property(), s.nonDefaultValue());
         }
-        return key.addFolder("config", net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get(), p -> configCounts(p, modern::contains), true)
+        return key.addFolder("config", net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get(), p -> configCounts(p, modern::contains), true)
                 .addFolder("serverconfig", world.resolve("serverconfig"), p -> configCounts(p, modern::contains), true)
                 .add("world", world).add("seed", level.getSeed()).add("structures", options.generateStructures()).add("level", level.dimension().location());
     }

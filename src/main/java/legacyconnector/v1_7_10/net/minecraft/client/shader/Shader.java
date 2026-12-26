@@ -16,7 +16,7 @@ public class Shader {
     }
 
     /** A pass of a legacy group: the chain runs it through {@link #loadShader}, which a mod's pass overrides to set its uniforms. */
-    @net.neoforged.api.distmarker.OnlyIn(net.neoforged.api.distmarker.Dist.CLIENT)
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private final class Pass extends PostPass {
         Pass(String program, Framebuffer in, Framebuffer out, boolean linear) throws java.io.IOException {
             super(net.minecraft.client.Minecraft.getInstance().getResourceManager(), program, in.mcc$target(), out.mcc$target(), linear);

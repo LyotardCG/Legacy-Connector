@@ -36,7 +36,7 @@ public final class EnchantmentTags {
     private static final Map<Integer, ResourceLocation> BY_ID = new HashMap<>();
 
     static {
-        IDS.forEach((path, id) -> BY_ID.put(id, ResourceLocation.withDefaultNamespace(path)));
+        IDS.forEach((path, id) -> BY_ID.put(id, new ResourceLocation(path)));
     }
 
     /** The modern id of vanilla's enchantment with this 1.7.10 number, or null. */
@@ -51,7 +51,7 @@ public final class EnchantmentTags {
             if (vanilla != null) return vanilla;
             var all = legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment.enchantmentsList;
             ResourceLocation own = id >= 0 && id < all.length ? Enchantments1710.modernId(all[id]) : null;
-            return own != null ? own : org.kylebeep.legacyconnector.compat.backport.BackportSwitches.enchantment(id); // on a stack saved with a copy of the game's
+            return own;
         }
 
         @Override

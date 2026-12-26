@@ -16,7 +16,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.tick.LevelTickEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent;
 import org.slf4j.LoggerFactory;
 
 /** GVC Reversion 2 builds from onBlockAdded, which protochunk writes do not run. */

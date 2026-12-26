@@ -42,7 +42,7 @@ public final class OldItems {
             for (String line; (line = lines.readLine()) != null;) {
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 String[] cols = line.split("\t");
-                Item item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.withDefaultNamespace(cols[0])).orElse(null);
+                Item item = BuiltInRegistries.ITEM.getOptional(new ResourceLocation(cols[0])).orElse(null);
                 if (item == null) continue; // a later game renamed it
                 all.add(item);
                 if (cols[1].equals("1.7.10")) older.add(item);

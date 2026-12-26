@@ -594,7 +594,6 @@ public final class BlockBridge {
         IdCache.invalidate();
         MOD_BLOCKS.add(block);
         VanillaEquivalents.consider(block, legacyName);
-        org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.registered(block, legacyName);
         registerDeepVariant(block, adapter, id);
         if (GENERATOR_MODS.contains(namespace)) considerHiddenOre(block, namespace);
 
@@ -1240,8 +1239,6 @@ public final class BlockBridge {
             }
             if (stripped != null) return stripped;
         }
-        Block copy = org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.block(full); // a copy of the game's block its mod no longer registers
-        if (copy != null) return copy;
         ResourceLocation rl = ResourceLocation.tryParse(full.toLowerCase(java.util.Locale.ROOT));
         if (rl != null && BuiltInRegistries.BLOCK.containsKey(rl)) return rawLegacyBlock(org.kylebeep.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, rl).defaultBlockState());
         return null;

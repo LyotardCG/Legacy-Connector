@@ -93,7 +93,7 @@ public final class SavedTickets extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         // saved before the tickets were handed back (a stop while the server starts): what was read stays
         if (loaded != null) {
             CompoundTag kept = loaded.copy();

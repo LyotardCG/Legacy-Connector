@@ -579,7 +579,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
             // mods/b1.7.3/: Beta 1.7.3 ModLoader/Forge mods (BetaJars)
             // Fabric 1.20.1, 1.19.2, 1.18.2 and 1.16.5 mods go to Sinytra Connector (fabric/FabricLane; only 1.16.5 is on by default): out of mods/ before anything else reads it
             var fabric = new org.kylebeep.legacyconnector.loader.fabric.FabricLane();
-            fabric.collect(modsDir, autoSortMods(modsDir));
+            // Forge 1.20.1 port: Sinytra Connector and the 1.21.1 names of the Fabric lane are NeoForge only; it collects nothing here
             List<Path> modDirs = scannedFolders(modsDir);
             prefetchInspections(modDirs, context);
             for (Path dir : modDirs) {
@@ -762,7 +762,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                         if (packed.folder() == null) {
                             String text = DirectoryMods.unpackedText(packed);
                             LOG.warn("Legacy Connector: {}", text);
-                            pipeline.addIssue(ModLoadingIssue.warning("{0}", "Legacy Connector: " + text));
+                            pipeline.addIssue(LoadingIssue.warning("{0}", "Legacy Connector: " + text));
                             jar.notes.add(text);
                         }
                         legacy.add(jar);
@@ -771,10 +771,9 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                     }
                 }
             }
-            fabric.run(cacheDir, index, nativeModArchives, loaderBuildId());
             fabricNotes = List.copyOf(fabric.loaded);
             notSupportedNotes.addAll(fabric.notLoaded);
-            for (String line : fabric.notices) pipeline.addIssue(ModLoadingIssue.warning("{0}", line));
+            for (String line : fabric.notices) pipeline.addIssue(LoadingIssue.warning("{0}", line));
             // a native mod that backs a legacy mod's API with another mod stays out when the pack holds the real legacy mod
             LegacyApiProviders.standDown(legacy, nativeModArchives, context::addLocated);
             // a provider that takes classes from the user's own copy of the legacy mod (mods/<version>/api/): merged below, once translated
@@ -1565,7 +1564,7 @@ public final class LegacyModLocator extends AbstractJarFileModLocator {
                 String text = "Some legacy mods for Minecraft {0} change the game itself. Those changes are missing or incomplete, because the original files of "
                         + "Minecraft {0} or its Forge could not be downloaded. Connect to the internet and start the game again.";
                 LOG.warn("Legacy Connector: {} (or put the jars in .legacyconnector/vanilla)", text.replace("{0}", mc));
-                if ("CLIENT".equals(side())) pipeline.addIssue(ModLoadingIssue.warning(text, mc));
+                if ("CLIENT".equals(side())) pipeline.addIssue(LoadingIssue.warning(text, mc));
             }
             if (shared != null) {
                 LOG.info("Legacy Connector: {}", shared.summary());

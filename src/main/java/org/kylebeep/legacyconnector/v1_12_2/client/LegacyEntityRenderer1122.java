@@ -177,6 +177,8 @@ public class LegacyEntityRenderer1122 extends EntityRenderer<Entity> {
         Entity viewer = Minecraft.getInstance().gameRenderer.getMainCamera().getEntity();
         return viewer == null ? cam : new Vec3(Mth.lerp(partialTicks, viewer.xOld, viewer.getX()), Mth.lerp(partialTicks, viewer.yOld, viewer.getY()),
                 Mth.lerp(partialTicks, viewer.zOld, viewer.getZ()));
+    }
+
     /** {@code renderMultipass}, where 1.12's boats keep the water out and other mods draw see-through parts. */
     private static void secondPass(Render<legacyconnector.v1_12_2.net.minecraft.entity.Entity> renderer, legacyconnector.v1_12_2.net.minecraft.entity.Entity legacy, Entity entity,
             float partialTicks, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {

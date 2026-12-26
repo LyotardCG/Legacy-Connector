@@ -85,7 +85,6 @@ public final class Data1710 implements GeneratedPack.Contributor {
         }
         itemTags(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.CommonTags1710.contribute(out);
-        org.kylebeep.legacyconnector.compat.backport.BackportLists.data(out);
         org.kylebeep.legacyconnector.compat.bettercombat.BetterCombatWeapons1710.contribute(out);
     }
 

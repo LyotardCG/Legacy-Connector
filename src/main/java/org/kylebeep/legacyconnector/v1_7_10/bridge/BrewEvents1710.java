@@ -2,7 +2,7 @@ package org.kylebeep.legacyconnector.v1_7_10.bridge;
 
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
-import net.neoforged.neoforge.event.brewing.PotionBrewEvent;
+import net.minecraftforge.event.brewing.PotionBrewEvent;
 
 /**
  * The brewing stand's events for 1.7.10 mods. They saw four stacks (the bottles and the ingredient); the fuel slot the stand has since is not shown.

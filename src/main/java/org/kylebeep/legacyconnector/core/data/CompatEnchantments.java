@@ -7,8 +7,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 /** Properties of legacy enchantments that 1.21.1's enchantment data has no field for, kept as effect components of the generated entry (synced with it). */
 public final class CompatEnchantments {

@@ -19,8 +19,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ChunkEvent;
 
 /**
  * Whether a chunk of a running level was made before, for old mods that ask {@code isChunkGeneratedAt} (1.12.2) or Forge's
@@ -61,7 +61,7 @@ public final class SavedChunks {
 
     /** From here on, every chunk that is finished, new or read from its save, is remembered. */
     public static void init() {
-        NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (e.getLevel() instanceof ServerLevel level) of(level).finished(e.getChunk().getPos().x, e.getChunk().getPos().z);
         });
     }
@@ -124,7 +124,7 @@ public final class SavedChunks {
             if (in == null) return null;
             var fields = new CollectFields(new FieldSelector(StringTag.TYPE, "Status"), new FieldSelector(IntTag.TYPE, "xPos"), new FieldSelector(IntTag.TYPE, "zPos"),
                     new FieldSelector("below_zero_retrogen", StringTag.TYPE, "target_status"));
-            NbtIo.parse(in, fields, NbtAccounter.unlimitedHeap());
+            NbtIo.parse(in, fields, NbtAccounter.UNLIMITED);
             if (!(fields.getResult() instanceof CompoundTag tag)) return null;
             if (tag.contains("xPos") && tag.contains("zPos") && (tag.getInt("xPos") != x || tag.getInt("zPos") != z)) return null;
             String state = tag.getString("Status");

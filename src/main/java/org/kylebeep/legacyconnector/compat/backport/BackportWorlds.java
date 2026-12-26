@@ -333,7 +333,7 @@ public final class BackportWorlds {
     }
 
     private static BlockState block(String name) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(name)).defaultBlockState();
+        return BuiltInRegistries.BLOCK.get(new ResourceLocation(name)).defaultBlockState();
     }
 
     /** Whether 1.7.10 worked the shape out from the neighbours, and this version saves it. */

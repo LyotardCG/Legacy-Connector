@@ -84,6 +84,8 @@ public class ItemRecord extends Item {
         if (sound != null && sound.mcc$event() != null) org.kylebeep.legacyconnector.v1_7_10.bridge.Records1710.playLoose(level, at, sound.mcc$event());
         held.shrink(1);
         return legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.SUCCESS;
+    }
+
     /** 1.8: a disc names its sound ({@code records.<name>}), which {@link #getRecordResource} may place in the mod's own assets. */
     protected ItemRecord(String name) {
         this(name, org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("records." + name));

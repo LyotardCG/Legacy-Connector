@@ -89,7 +89,7 @@ public final class GameRecipes1122 {
                 var name = new ResourceLocation("minecraft", path);
                 entry.setRegistryName(name);
                 List<net.minecraft.resources.ResourceLocation> ids = new ArrayList<>();
-                if (!now.equals("-")) for (String id : now.split(",")) ids.add(net.minecraft.resources.ResourceLocation.withDefaultNamespace(id));
+                if (!now.equals("-")) for (String id : now.split(",")) ids.add(new net.minecraft.resources.ResourceLocation(id));
                 GAME.put(entry, new Game(ids, recipe));
                 made.put(name, entry);
             } catch (RuntimeException | LinkageError e) {

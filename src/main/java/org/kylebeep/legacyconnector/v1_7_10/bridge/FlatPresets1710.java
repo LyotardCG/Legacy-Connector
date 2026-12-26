@@ -100,7 +100,7 @@ public final class FlatPresets1710 {
     private static ResourceLocation biome(BiomeGenBase biome) {
         ResourceLocation id = LegacyEntitySpawns.modernBiome(biome);
         boolean made = id != null && (!biome.mcc$isModBiome() || LegacyBiomes.allModBiomes().stream().anyMatch(b -> id.equals(b.mcc$modernId())));
-        return made ? id : ResourceLocation.withDefaultNamespace("plains");
+        return made ? id : new ResourceLocation("plains");
     }
 
     /**

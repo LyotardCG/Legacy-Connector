@@ -9,8 +9,8 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.gameevent.PlayerEve
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.util.TriState;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.minecraftforge.common.util.TriState;
+import net.minecraftforge.event.entity.player.ItemEntityPickupEvent;
 import org.kylebeep.legacyconnector.core.ItemPickups;
 import org.kylebeep.legacyconnector.v1_12_2.entity.Host1122;
 import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
